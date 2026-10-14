@@ -12,12 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use super::endpoint::{ResolvedEndpoint, resolve_endpoint};
 use super::from_status::to_gax_error;
 use super::grpc_helpers;
 use super::transport_policies::TransportPolicies;
 use crate::grpc::tonic::{Extensions, Response as TonicResponse, Result as TonicResult};
 use crate::options::{ClientConfig, InstrumentationClientInfo};
-use crate::universe_domain::DEFAULT_UNIVERSE_DOMAIN;
 use google_cloud_auth::credentials::Credentials;
 use google_cloud_gax::Result as GaxResult;
 use google_cloud_gax::client_builder::{Error as BuilderError, Result as ClientBuilderResult};
@@ -28,7 +28,7 @@ use google_cloud_gax::polling_error_policy::PollingErrorPolicy;
 use grpc::client::{CallOptions, Channel, RequestHeaders};
 use grpc::credentials::rustls::client::{ClientTlsConfig, RustlsChannelCredentials};
 use grpc::credentials::{ChannelCredentials, LocalChannelCredentials};
-use http::{HeaderMap, Uri};
+use http::HeaderMap;
 use metadata::from_header_map;
 use std::sync::Arc;
 use std::time::Duration;
@@ -53,20 +53,10 @@ struct GrpcRustClientInner {
     credentials: Credentials,
     transport_metric: crate::observability::TransportMetric,
     tracing_attributes: Option<super::TracingAttributes>,
-    endpoint: ResolvedGrpcEndpoint,
+    endpoint: ResolvedEndpoint,
     invoker: Channel,
     transport_policies: TransportPolicies,
     extensions: crate::options::Extensions,
-}
-
-/// A gRPC endpoint resolved from the client configuration.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct ResolvedGrpcEndpoint {
-    target: String,
-    authority: String,
-    tls: bool,
-    server_address: String,
-    server_port: Option<u16>,
 }
 
 impl GrpcRustClient {
@@ -297,10 +287,17 @@ impl GrpcRustClient {
         let universe_domain =
             crate::universe_domain::resolve(config.universe_domain.as_deref(), &credentials)
                 .await?;
-        let endpoint = resolve_endpoint(&config, default_endpoint, &universe_domain)?;
-        let tracing_attributes = tracing_enabled
-            .then(|| make_tracing_attributes(default_endpoint, &endpoint, instrumentation))
-            .transpose()?;
+        let endpoint = resolve_endpoint(
+            config.endpoint.as_deref(),
+            default_endpoint,
+            &universe_domain,
+        )?;
+        let tracing_attributes =
+            tracing_enabled.then(|| endpoint.tracing_attributes(instrumentation));
+        // An endpoint override changes where the client connects, while
+        // requests keep the authority from `origin`.
+        let (dns_target, authority) = channel_target_and_authority(&endpoint);
+        let channel_credentials = make_channel_credentials(&endpoint)?;
 
         // NOTE: The existing Tonic-based `Client` uses
         // `Channel::balance_channel()` and inserts
@@ -312,9 +309,8 @@ impl GrpcRustClient {
         // For now, ignore `grpc_subchannel_count` and use grpc-rust's default
         // `pick_first`. If measurements show that this isn't sufficient, we
         // can consider implementing a connection pool.
-        let channel_credentials = make_channel_credentials(&endpoint)?;
-        let invoker = Channel::builder(endpoint.target.clone(), channel_credentials)
-            .authority(endpoint.authority.clone())
+        let invoker = Channel::builder(dns_target, channel_credentials)
+            .authority(authority)
             .build();
 
         Ok(Self {
@@ -376,128 +372,29 @@ impl std::fmt::Debug for GrpcRustClient {
     }
 }
 
-/// Resolves endpoint settings from [`ClientConfig`] and a default service
-/// endpoint into grpc-rust channel settings.
-///
-/// The connection target and request authority are resolved independently.
-/// VIP and private-network overrides are used as connection targets, while
-/// requests use the default service authority.
-///
-/// When no endpoint override is configured, `universe_domain` is substituted
-/// into the default endpoint. It is also used to select the request authority
-/// for Google Cloud endpoints.
-// TODO(#5991): Consider refactoring endpoint resolution with `Client`.
-fn resolve_endpoint(
-    config: &ClientConfig,
-    default_endpoint: &str,
-    universe_domain: &str,
-) -> ClientBuilderResult<ResolvedGrpcEndpoint> {
-    let endpoint_override = config.endpoint.as_deref();
-    let target_endpoint =
-        resolve_target_endpoint(endpoint_override, default_endpoint, universe_domain);
-    let authority =
-        resolve_request_authority(endpoint_override, default_endpoint, universe_domain)?;
-
-    resolve_transport_endpoint(target_endpoint, authority)
-}
-
-/// Resolves the endpoint used to derive the connection target.
-fn resolve_target_endpoint(
-    endpoint: Option<&str>,
-    default_endpoint: &str,
-    universe_domain: &str,
-) -> String {
-    endpoint
-        .map(str::to_string)
-        .unwrap_or_else(|| default_endpoint.replace(DEFAULT_UNIVERSE_DOMAIN, universe_domain))
-}
-
-/// Resolves the HTTP/2 request authority for an endpoint.
-fn resolve_request_authority(
-    endpoint: Option<&str>,
-    default_endpoint: &str,
-    universe_domain: &str,
-) -> ClientBuilderResult<String> {
-    let origin = crate::host::origin(endpoint, default_endpoint, universe_domain)
-        .map_err(|e| e.client_builder())?;
-
-    origin
+/// Returns the grpc-rust DNS target and request authority for `endpoint`.
+fn channel_target_and_authority(endpoint: &ResolvedEndpoint) -> (String, &str) {
+    let dns_target = resolve_dns_target(&endpoint.host, endpoint.port);
+    let authority = endpoint
+        .origin
         .authority()
-        .ok_or_else(|| BuilderError::transport(format!("missing authority in endpoint: {origin}")))
-        .map(|authority| authority.as_str().to_string())
-}
-
-/// Resolves a connection endpoint into grpc-rust's channel settings.
-fn resolve_transport_endpoint(
-    target_endpoint: String,
-    authority: String,
-) -> ClientBuilderResult<ResolvedGrpcEndpoint> {
-    let target_uri = target_endpoint
-        .parse::<http::Uri>()
-        .map_err(BuilderError::transport)?;
-    let target_authority = target_uri.authority().ok_or_else(|| {
-        BuilderError::transport(format!("missing authority in endpoint: {target_endpoint}"))
-    })?;
-
-    let tls = target_uri.scheme() == Some(&http::uri::Scheme::HTTPS);
-    let port = resolve_port(&target_uri, target_authority);
-    let host = target_authority.host();
-    let target = resolve_dns_target(host, port);
-
-    Ok(ResolvedGrpcEndpoint {
-        target,
-        authority,
-        tls,
-        server_address: host.to_string(),
-        server_port: port,
-    })
-}
-
-/// Gets the specified port. If there is none, infers it from the URI schema.
-fn resolve_port(uri: &Uri, authority: &http::uri::Authority) -> Option<u16> {
-    authority.port_u16().or_else(|| match uri.scheme_str() {
-        Some("https") => Some(443),
-        Some("http") => Some(80),
-        _ => None,
-    })
+        .expect("host::origin always returns a URI with an authority")
+        .as_str();
+    (dns_target, authority)
 }
 
 /// Resolves a host and port into a DNS target.
-///
-/// IPv6 literals are bracketed when needed.
 fn resolve_dns_target(host: &str, port: Option<u16>) -> String {
-    let host = if host.contains(':') && !host.starts_with('[') {
-        format!("[{host}]")
-    } else {
-        host.to_string()
-    };
-
     match port {
         Some(port) => format!("dns:///{host}:{port}"),
         None => format!("dns:///{host}"),
     }
 }
 
-fn make_tracing_attributes(
-    default_endpoint: &str,
-    endpoint: &ResolvedGrpcEndpoint,
-    instrumentation: Option<&'static InstrumentationClientInfo>,
-) -> ClientBuilderResult<super::TracingAttributes> {
-    let default_uri = default_endpoint
-        .parse::<Uri>()
-        .map_err(BuilderError::transport)?;
-    Ok(super::TracingAttributes {
-        server_address: endpoint.server_address.clone(),
-        server_port: endpoint.server_port.map(i64::from),
-        url_domain: default_uri.host().unwrap_or_default().to_string(),
-        instrumentation,
-    })
-}
-
 fn make_channel_credentials(
-    endpoint: &ResolvedGrpcEndpoint,
+    endpoint: &ResolvedEndpoint,
 ) -> ClientBuilderResult<Arc<dyn ChannelCredentials>> {
-    if endpoint.tls {
+    if endpoint.use_tls {
         Ok(make_tls_credentials()?)
     } else {
         Ok(LocalChannelCredentials::new_arc())
@@ -529,6 +426,7 @@ fn make_tls_credentials() -> ClientBuilderResult<Arc<RustlsChannelCredentials>> 
 mod tests {
     use super::*;
     use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
+    use pretty_assertions::assert_eq;
     use test_case::test_case;
 
     static TEST_INFO: InstrumentationClientInfo = InstrumentationClientInfo {
@@ -538,101 +436,40 @@ mod tests {
         default_host: "example.com",
     };
 
-    // TODO(#5991): Considering refactoring these endpoint tests and the Tonic
-    // endpoint tests.
-    #[test_case(
-        None,
-        "googleapis.com",
-        "dns:///storage.googleapis.com:443",
-        "storage.googleapis.com",
-        "storage.googleapis.com",
-        Some(443),
-        true;
-        "default"
-    )]
-    #[test_case(
-        Some("https://storage.googleapis.com"),
-        "googleapis.com",
-        "dns:///storage.googleapis.com:443",
-        "storage.googleapis.com",
-        "storage.googleapis.com",
-        Some(443),
-        true;
-        "explicit https"
-    )]
-    #[test_case(
-        Some("http://localhost:8080"),
-        "googleapis.com",
-        "dns:///localhost:8080",
-        "localhost:8080",
-        "localhost",
-        Some(8080),
-        false;
-        "emulator"
-    )]
-    #[test_case(
-        Some("http://[::1]:8080"),
-        "googleapis.com",
-        "dns:///[::1]:8080",
-        "[::1]:8080",
-        "[::1]",
-        Some(8080),
-        false;
-        "ipv6 emulator"
-    )]
-    #[test_case(
-        Some("https://private.googleapis.com"),
-        "googleapis.com",
-        "dns:///private.googleapis.com:443",
-        "storage.googleapis.com",
-        "private.googleapis.com",
-        Some(443),
-        true;
-        "private endpoint"
-    )]
-    #[test_case(
-        Some("https://us-central1-storage.googleapis.com"),
-        "googleapis.com",
-        "dns:///us-central1-storage.googleapis.com:443",
-        "us-central1-storage.googleapis.com",
-        "us-central1-storage.googleapis.com",
-        Some(443),
-        true;
-        "locational endpoint"
-    )]
-    #[test_case(
-        None,
-        "example.com",
-        "dns:///storage.example.com:443",
-        "storage.example.com",
-        "storage.example.com",
-        Some(443),
-        true;
-        "universe domain"
-    )]
-    fn resolve_endpoint_cases(
+    #[test_case(None, "dns:///storage.googleapis.com:443", "storage.googleapis.com"; "default endpoint")]
+    #[test_case(Some("https://private.googleapis.com"), "dns:///private.googleapis.com:443", "storage.googleapis.com"; "private endpoint")]
+    #[test_case(Some("http://[::1]:8080"), "dns:///[::1]:8080", "[::1]:8080"; "IPv6 emulator")]
+    fn channel_target_and_authority_cases(
         endpoint: Option<&str>,
-        universe_domain: &str,
         want_target: &str,
         want_authority: &str,
-        want_server_address: &str,
-        want_server_port: Option<u16>,
-        want_tls: bool,
     ) -> anyhow::Result<()> {
         // Arrange
-        let mut config = ClientConfig::default();
-        config.endpoint = endpoint.map(str::to_string);
+        let resolved = resolve_endpoint(
+            endpoint,
+            "https://storage.googleapis.com",
+            crate::universe_domain::DEFAULT_UNIVERSE_DOMAIN,
+        )?;
 
         // Act
-        let got = resolve_endpoint(&config, "https://storage.googleapis.com", universe_domain)?;
+        let (dns_target, authority) = channel_target_and_authority(&resolved);
 
         // Assert
-        assert_eq!(got.target, want_target);
-        assert_eq!(got.authority, want_authority);
-        assert_eq!(got.server_address, want_server_address);
-        assert_eq!(got.server_port, want_server_port);
-        assert_eq!(got.tls, want_tls);
+        assert_eq!(dns_target, want_target);
+        assert_eq!(authority, want_authority);
         Ok(())
+    }
+
+    #[test_case("storage.googleapis.com", Some(443), "dns:///storage.googleapis.com:443"; "domain")]
+    #[test_case("127.0.0.1", Some(8080), "dns:///127.0.0.1:8080"; "IPv4")]
+    #[test_case("[::1]", Some(8080), "dns:///[::1]:8080"; "bracketed IPv6")]
+    #[test_case("example.com", None, "dns:///example.com"; "domain without port")]
+    fn resolve_dns_target_cases(host: &str, port: Option<u16>, want: &str) {
+        // Act
+        let got = resolve_dns_target(host, port);
+
+        // Assert
+        assert_eq!(got, want);
     }
 
     #[tokio::test]
@@ -746,23 +583,24 @@ mod tests {
         Ok(())
     }
 
-    #[test_case(true; "tls endpoint")]
-    #[test_case(false; "non-tls endpoint")]
-    fn make_channel_credentials_succeeds(tls: bool) -> anyhow::Result<()> {
+    #[test_case("https://example.com", "tls"; "tls endpoint")]
+    #[test_case("http://localhost:8080", "local"; "non-tls endpoint")]
+    fn make_channel_credentials_selects_protocol(
+        endpoint: &str,
+        want_protocol: &str,
+    ) -> anyhow::Result<()> {
         // Arrange
-        let endpoint = ResolvedGrpcEndpoint {
-            target: "dns:///localhost:8080".to_string(),
-            authority: "localhost:8080".to_string(),
-            tls,
-            server_address: "localhost".to_string(),
-            server_port: Some(8080),
-        };
+        let resolved = resolve_endpoint(
+            Some(endpoint),
+            "https://example.com",
+            crate::universe_domain::DEFAULT_UNIVERSE_DOMAIN,
+        )?;
 
         // Act
-        let creds = make_channel_credentials(&endpoint);
+        let creds = make_channel_credentials(&resolved)?;
 
         // Assert
-        assert!(creds.is_ok());
+        assert_eq!(creds.info().security_protocol(), want_protocol);
         Ok(())
     }
 }
