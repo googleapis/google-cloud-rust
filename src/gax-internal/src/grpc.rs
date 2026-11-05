@@ -194,32 +194,25 @@ impl Client {
         Response: prost::Message + Default + 'static,
     {
         use ::tonic::IntoStreamingRequest;
-        let headers = make_headers(
+        let headers = grpc_helpers::streaming_headers(
             &self.extensions,
+            &self.credentials,
             api_client_header,
             request_params,
             &options,
-        )?;
-        let mut headers = add_auth_headers(headers, &self.credentials).await?;
-        self.intercept(&mut headers, 1);
-        crate::observability::propagation::inject_context(&tracing::Span::current(), &mut headers);
+            |headers| self.intercept(headers, 1),
+        )
+        .await?;
         let metadata = tonic::MetadataMap::from_headers(headers);
         let request = ::tonic::Request::from_parts(metadata, extensions, request);
         let codec = tonic_prost::ProstCodec::<Request, Response>::default();
         let mut inner = self.inner.clone();
         inner.ready().await.map_err(Error::io)?;
-        if let Some(recorder) = crate::observability::RequestRecorder::current() {
-            recorder.on_grpc_request(&path);
-        }
+        grpc_helpers::record_grpc_request(&path);
         let result = inner
             .streaming(request.into_streaming_request(), path, codec)
             .await;
-        if let Some(recorder) = crate::observability::RequestRecorder::current() {
-            match &result {
-                Ok(_) => recorder.on_grpc_response(),
-                Err(e) => recorder.on_grpc_error(&to_gax_error(e.clone())),
-            }
-        }
+        grpc_helpers::record_grpc_result(&result);
         Ok(result)
     }
 
@@ -349,15 +342,15 @@ impl Client {
         Response: prost::Message + Default + 'static,
     {
         use ::tonic::IntoRequest;
-        let headers = make_headers(
+        let headers = grpc_helpers::streaming_headers(
             &self.extensions,
+            &self.credentials,
             api_client_header,
             request_params,
             &options,
-        )?;
-        let mut headers = add_auth_headers(headers, &self.credentials).await?;
-        self.intercept(&mut headers, 1);
-        crate::observability::propagation::inject_context(&tracing::Span::current(), &mut headers);
+            |headers| self.intercept(headers, 1),
+        )
+        .await?;
         let metadata = tonic::MetadataMap::from_headers(headers);
         let mut request = ::tonic::Request::from_parts(metadata, extensions, request);
         if let Some(timeout) = crate::options::resolve_effective_timeout(
@@ -370,18 +363,11 @@ impl Client {
         let codec = tonic_prost::ProstCodec::<Request, Response>::default();
         let mut inner = self.inner.clone();
         inner.ready().await.map_err(Error::io)?;
-        if let Some(recorder) = crate::observability::RequestRecorder::current() {
-            recorder.on_grpc_request(&path);
-        }
+        grpc_helpers::record_grpc_request(&path);
         let result = inner
             .server_streaming(request.into_request(), path, codec)
             .await;
-        if let Some(recorder) = crate::observability::RequestRecorder::current() {
-            match &result {
-                Ok(_) => recorder.on_grpc_response(),
-                Err(e) => recorder.on_grpc_error(&to_gax_error(e.clone())),
-            }
-        }
+        grpc_helpers::record_grpc_result(&result);
         Ok(result)
     }
 
@@ -500,9 +486,7 @@ impl Client {
             let mut inner = self.inner.clone();
             inner.ready().await.map_err(Error::io)?;
 
-            if let Some(recorder) = crate::observability::RequestRecorder::current() {
-                recorder.on_grpc_request(&path);
-            }
+            grpc_helpers::record_grpc_request(&path);
 
             let pending = inner
                 .unary(request, path.clone(), codec)
