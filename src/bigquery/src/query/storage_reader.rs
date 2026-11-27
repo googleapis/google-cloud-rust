@@ -362,7 +362,7 @@ async fn forward_stream(
     tx: &mpsc::Sender<Result<RecordBatch, RowError>>,
 ) -> Result<(), RowError> {
     let mut reader =
-        SingleStreamReader::open(read_client, stream_name, session_schema, options).await?;
+        SingleStreamReader::open(read_client, stream_name, session_schema, options.clone()).await?;
     while let Some(batch) = reader.next_record_batch().await? {
         if tx.send(Ok(batch)).await.is_err() {
             return Ok(());
