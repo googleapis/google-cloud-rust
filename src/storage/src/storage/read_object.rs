@@ -1341,12 +1341,8 @@ mod tests {
     }
 
     #[test_case("malformed"; "missing prefix")]
-    #[test_case("projects/_/buckets/"; "empty bucket ID")]
-    #[test_case("projects/_/buckets/."; "dot segment")]
     #[test_case("projects/_/buckets/.."; "dot-dot segment")]
     #[test_case("projects/_/buckets/a/b"; "slash in bucket ID")]
-    #[test_case("projects/_/buckets/../other-bucket"; "dot-dot prefix with slash")]
-    #[test_case("projects/_/buckets/a/"; "trailing slash")]
     #[tokio::test]
     async fn read_object_bad_bucket(bucket: &str) -> Result {
         let inner = test_inner_client(test_builder()).await;

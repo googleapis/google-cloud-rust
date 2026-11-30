@@ -982,6 +982,13 @@ pub(crate) fn enc(value: &str) -> String {
 }
 
 /// Extracts and percent-encodes the bucket ID from a `projects/_/buckets/{bucket}` resource name.
+///
+/// Returns a binding error if the name lacks the `projects/_/buckets/` prefix, or
+/// if the bucket ID is empty, `.`, `..`, or contains `/`. This is a path-building
+/// check rather than service-side bucket validation: URL parsers resolve `.` and
+/// `..` (including percent-encoded forms) as dot segments, and a bucket ID segment
+/// in `projects/_/buckets/{bucket}` cannot be empty or contain `/`. Remaining
+/// special characters are percent-encoded via [`enc`].
 pub(crate) fn encoded_bucket_id(bucket: &str) -> crate::Result<String> {
     let bucket_id = bucket.strip_prefix("projects/_/buckets/").ok_or_else(|| {
         crate::Error::binding(format!(
@@ -990,7 +997,7 @@ pub(crate) fn encoded_bucket_id(bucket: &str) -> crate::Result<String> {
     })?;
     if bucket_id.is_empty() || matches!(bucket_id, "." | "..") || bucket_id.contains('/') {
         return Err(crate::Error::binding(format!(
-            "malformed bucket name, bucket ID must not be empty, `.`, `..`, or contain `/`: {bucket}"
+            "malformed bucket name, bucket ID must be non-empty, must not be `.` or `..`, and must not contain `/`: {bucket}"
         )));
     }
     Ok(enc(bucket_id))

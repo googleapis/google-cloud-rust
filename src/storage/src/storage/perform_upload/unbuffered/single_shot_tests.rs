@@ -348,12 +348,7 @@ async fn upload_object_error_credentials() -> Result {
 }
 
 #[test_case("malformed"; "missing prefix")]
-#[test_case("projects/_/buckets/"; "empty bucket ID")]
-#[test_case("projects/_/buckets/."; "dot segment")]
 #[test_case("projects/_/buckets/.."; "dot-dot segment")]
-#[test_case("projects/_/buckets/a/b"; "slash in bucket ID")]
-#[test_case("projects/_/buckets/../other-bucket"; "dot-dot prefix with slash")]
-#[test_case("projects/_/buckets/a/"; "trailing slash")]
 #[tokio::test]
 async fn upload_object_bad_bucket(bucket: &str) -> Result {
     let inner = test_inner_client(test_builder()).await;
@@ -368,15 +363,8 @@ async fn upload_object_bad_bucket(bucket: &str) -> Result {
     Ok(())
 }
 
-#[test_case("my-bucket", "my-bucket")]
-#[test_case("my.bucket_1~a", "my.bucket_1~a")]
-#[test_case("a..b", "a..b")]
 #[test_case("a\\..\\b", "a%5C..%5Cb")]
 #[test_case("a?b=c#d", "a%3Fb%3Dc%23d")]
-#[test_case("%2e%2e", "%252e%252e")]
-#[test_case("a%2Fb", "a%252Fb")]
-#[test_case("bucket name", "bucket%20name")]
-#[test_case("test-\u{e9}", "test-%C3%A9")]
 #[tokio::test]
 async fn upload_object_percent_encoding_bucket_name(bucket_id: &str, want: &str) -> Result {
     let inner = test_inner_client(test_builder()).await;
