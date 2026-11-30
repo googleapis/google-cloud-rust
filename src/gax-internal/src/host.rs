@@ -55,51 +55,78 @@ pub(crate) fn is_service_host_in_universe(
     default_endpoint: &str,
     universe_domain: &str,
 ) -> bool {
-    let default_host = Uri::from_str(default_endpoint)
+    let Some(service) = Uri::from_str(default_endpoint)
         .ok()
-        .and_then(|u| u.authority().map(|a| a.host().to_ascii_lowercase()));
-    let Some(service) = default_host.as_deref().and_then(|h| {
-        h.strip_suffix(DEFAULT_UNIVERSE_DOMAIN)
-            .and_then(|s| s.strip_suffix('.'))
-            .filter(|s| !s.is_empty() && !s.contains('.'))
-    }) else {
-        return false;
-    };
-
-    let host = host.to_ascii_lowercase();
-    let universe_domain = universe_domain.to_ascii_lowercase();
-    let Some(prefix) = (!universe_domain.is_empty())
-        .then(|| {
-            host.strip_suffix(&universe_domain)
-                .and_then(|s| s.strip_suffix('.'))
-        })
-        .flatten()
+        .and_then(|u| u.authority().and_then(|a| service_from_host(a.host())))
     else {
         return false;
     };
+    matches!(
+        parse_host_in_universe(host, &service, universe_domain),
+        Some(UniverseHost::Global | UniverseHost::Regional | UniverseHost::Locational)
+    )
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum UniverseHost {
+    /// Global endpoint: `{service}.{universe_domain}`
+    Global,
+    /// Regional endpoint: `{service}.{region}.rep.{universe_domain}`
+    Regional,
+    /// Locational endpoint: `{region}-{service}.{universe_domain}`
+    Locational,
+    /// Another host inside `universe_domain` (for example VPC-SC or PSC).
+    Other,
+}
+
+fn service_from_host(host: &str) -> Option<String> {
+    let host = host.to_ascii_lowercase();
+    host.strip_suffix(DEFAULT_UNIVERSE_DOMAIN)
+        .and_then(|s| s.strip_suffix('.'))
+        .filter(|s| !s.is_empty() && !s.contains('.'))
+        .map(str::to_string)
+}
+
+fn parse_host_in_universe(
+    host: &str,
+    service: &str,
+    universe_domain: &str,
+) -> Option<UniverseHost> {
+    if universe_domain.is_empty() {
+        return None;
+    }
+    let host = host.to_ascii_lowercase();
+    let universe_domain = universe_domain.to_ascii_lowercase();
+    let prefix = host
+        .strip_suffix(&universe_domain)
+        .and_then(|s| s.strip_suffix('.'))?;
 
     // Accept any valid DNS label for `{region}` because the universe domain
     // owner controls those subdomains.
     let mut parts = prefix.split('.');
-    match (parts.next(), parts.next(), parts.next(), parts.next()) {
+    let kind = match (parts.next(), parts.next(), parts.next(), parts.next()) {
         // Global endpoint: `{service}.{universe_domain}`
-        (Some(s), None, None, None) if s == service => true,
+        (Some(s), None, None, None) if s == service => UniverseHost::Global,
         // Regional endpoint: `{service}.{region}.rep.{universe_domain}`
         (Some(s), Some(region), Some("rep"), None)
             if s == service && is_valid_dns_label(region) =>
         {
-            true
+            UniverseHost::Regional
         }
         // Locational endpoint: `{region}-{service}.{universe_domain}`
-        (Some(location), None, None, None) => location
-            .strip_suffix(service)
-            .and_then(|s| s.strip_suffix('-'))
-            .is_some_and(is_valid_dns_label),
-        _ => false,
-    }
+        (Some(location), None, None, None)
+            if location
+                .strip_suffix(service)
+                .and_then(|s| s.strip_suffix('-'))
+                .is_some_and(is_valid_dns_label) =>
+        {
+            UniverseHost::Locational
+        }
+        _ => UniverseHost::Other,
+    };
+    Some(kind)
 }
 
-#[cfg(any(test, feature = "_internal-http-client"))]
 fn is_valid_dns_label(label: &str) -> bool {
     !label.is_empty()
         && !label.starts_with('-')
@@ -122,9 +149,7 @@ fn origin_and_header(
         .to_string();
     let scheme = default_origin.scheme().map(|s| s.as_str());
 
-    let default_suffix = ".googleapis.com";
-    let service = default_host.strip_suffix(default_suffix);
-    let Some(service) = service else {
+    let Some(service) = service_from_host(&default_host) else {
         // Emulators, endpoint showcase and/or test servers pass localhost and
         // should fallback to use the passed-in service host.
         return Ok((default_origin, default_host));
@@ -132,7 +157,7 @@ fn origin_and_header(
 
     let Some(endpoint) = endpoint else {
         // No endpoint provided, use the default service host.
-        return service_at_universe(scheme, service, universe_domain);
+        return service_at_universe(scheme, &service, universe_domain);
     };
     let custom_origin = Uri::from_str(endpoint).map_err(HostError::Uri)?;
     let custom_host = custom_origin
@@ -141,33 +166,23 @@ fn origin_and_header(
         .host()
         .to_string();
 
-    let universe_suffix = format!(".{universe_domain}");
-    let (prefix, universe_domain) = if let Some(prefix) = custom_host.strip_suffix(&universe_suffix)
-    {
-        (prefix, universe_domain)
-    } else if let Some(prefix) = custom_host.strip_suffix(default_suffix) {
-        (prefix, DEFAULT_UNIVERSE_DOMAIN)
-    } else {
-        // Not a GCP universe domain. Use the endpoint override.
-        return Ok((custom_origin, custom_host));
-    };
-    let parts: Vec<&str> = prefix.split(".").collect();
-    match &parts[..] {
-        // This is a regional endpoint. It should be used as the host.
-        // `{service}.{region}.rep.googleapis.com`
-        [s, _, "rep"] if *s == service => Ok((custom_origin, custom_host)),
-        // This is a locational endpoint. It should be used as the host.
-        // `{region}-{service}.googleapis.com`
-        [location]
-            if location
-                .strip_suffix(service)
-                .and_then(|s| s.strip_suffix("-"))
-                .is_some_and(|s| !s.is_empty()) =>
+    let (kind, universe_domain) =
+        if let Some(kind) = parse_host_in_universe(&custom_host, &service, universe_domain) {
+            (kind, universe_domain)
+        } else if let Some(kind) =
+            parse_host_in_universe(&custom_host, &service, DEFAULT_UNIVERSE_DOMAIN)
         {
-            Ok((custom_origin, custom_host))
+            (kind, DEFAULT_UNIVERSE_DOMAIN)
+        } else {
+            // Not a GCP universe domain. Use the endpoint override.
+            return Ok((custom_origin, custom_host));
+        };
+    match kind {
+        UniverseHost::Regional | UniverseHost::Locational => Ok((custom_origin, custom_host)),
+        // Global endpoints and VPC-SC/PSC fall back to `{service}.{universe_domain}`.
+        UniverseHost::Global | UniverseHost::Other => {
+            service_at_universe(scheme, &service, universe_domain)
         }
-        // Fallback for VPC-SC/PSC
-        _ => service_at_universe(scheme, service, universe_domain),
     }
 }
 
@@ -225,13 +240,19 @@ mod tests {
 
     #[test_case("http://www.googleapis.com", "test.googleapis.com"; "global")]
     #[test_case("http://private.googleapis.com", "test.googleapis.com"; "VPC-SC private")]
+    #[test_case("http://PRIVATE.GOOGLEAPIS.COM", "test.googleapis.com"; "VPC-SC private uppercase")]
     #[test_case("http://restricted.googleapis.com", "test.googleapis.com"; "VPC-SC restricted")]
     #[test_case("http://test-my-private-ep.p.googleapis.com", "test.googleapis.com"; "PSC custom endpoint")]
     #[test_case("https://us-central1-test.googleapis.com", "us-central1-test.googleapis.com"; "locational endpoint")]
+    #[test_case("https://US-CENTRAL1-TEST.GOOGLEAPIS.COM", "US-CENTRAL1-TEST.GOOGLEAPIS.COM"; "locational endpoint uppercase")]
     #[test_case("https://us-central1-wrong.googleapis.com", "test.googleapis.com"; "locational but with bad service")]
     #[test_case("https://us-central1test.googleapis.com", "test.googleapis.com"; "maybe locational with missing dash")]
     #[test_case("https://-test.googleapis.com", "test.googleapis.com"; "maybe locational with missing location")]
+    #[test_case("https://us-central1--test.googleapis.com", "test.googleapis.com"; "locational with invalid trailing hyphen")]
     #[test_case("https://test.us-central1.rep.googleapis.com", "test.us-central1.rep.googleapis.com"; "regional endpoint")]
+    #[test_case("https://TEST.US-CENTRAL1.REP.GOOGLEAPIS.COM", "TEST.US-CENTRAL1.REP.GOOGLEAPIS.COM"; "regional endpoint uppercase")]
+    #[test_case("https://test..rep.googleapis.com", "test.googleapis.com"; "regional with empty region")]
+    #[test_case("https://test.-us.rep.googleapis.com", "test.googleapis.com"; "regional with invalid leading hyphen")]
     #[test_case("https://test.my-universe-domain.com", "test.my-universe-domain.com"; "universe domain")]
     #[test_case("localhost:5678", "localhost"; "emulator")]
     #[test_case("https://localhost:5678", "localhost"; "emulator with scheme")]
@@ -402,6 +423,7 @@ mod tests {
     #[test_case("us-central1-storage.my-universe.com", "https://storage.googleapis.com", "my-universe.com", true; "locational custom universe")]
     #[test_case("storage.googleapis.com", "https://storage.googleapis.com", "my-universe.com", false; "cross-universe GDU rejected")]
     #[test_case("other.googleapis.com", "https://storage.googleapis.com", "googleapis.com", false; "other service rejected")]
+    #[test_case("a.storage.googleapis.com", "https://storage.googleapis.com", "googleapis.com", false; "extra subdomain rejected")]
     #[test_case("storage.googleapis.com.", "https://storage.googleapis.com", "googleapis.com", false; "trailing dot rejected")]
     #[test_case("storage..rep.googleapis.com", "https://storage.googleapis.com", "googleapis.com", false; "empty region rejected")]
     #[test_case("storage.-us.rep.googleapis.com", "https://storage.googleapis.com", "googleapis.com", false; "leading hyphen region rejected")]

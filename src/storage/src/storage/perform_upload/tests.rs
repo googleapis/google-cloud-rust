@@ -279,7 +279,9 @@ async fn resumable_upload_attempts_preserve_auth_error() -> Result {
 }
 
 #[tokio::test]
+#[serial_test::serial]
 async fn query_resumable_upload_rejects_invalid_url() -> Result {
+    let _env = scoped_env::ScopedEnv::remove("GOOGLE_CLOUD_UNIVERSE_DOMAIN");
     let mut mock = crate::storage::client::tests::MockCredentials::new();
     mock.expect_universe_domain()
         .returning(|| Some("my-universe.com".to_string()));
@@ -482,11 +484,13 @@ async fn test_client_for_universe(
     "https://us-central1-storage.my-universe.com/upload/storage/v1/b/bucket/o?upload_id=123";
     "VPC-SC custom universe to locational host"
 )]
+#[serial_test::serial]
 async fn handle_start_resumable_upload_response_allows_valid_location(
     universe_domain: Option<&str>,
     endpoint: Option<&str>,
     location: &str,
 ) -> Result {
+    let _env = scoped_env::ScopedEnv::remove("GOOGLE_CLOUD_UNIVERSE_DOMAIN");
     let inner = test_client_for_universe(universe_domain, endpoint).await;
     let response = http::Response::builder()
         .header("Location", location)
@@ -570,11 +574,13 @@ async fn handle_start_resumable_upload_response_allows_valid_location(
     "https://-storage.googleapis.com/upload/storage/v1/b/bucket/o?upload_id=session-123";
     "malformed locational host"
 )]
+#[serial_test::serial]
 async fn handle_start_resumable_upload_response_rejects_invalid_location(
     universe_domain: Option<&str>,
     endpoint: Option<&str>,
     location: &str,
 ) -> Result {
+    let _env = scoped_env::ScopedEnv::remove("GOOGLE_CLOUD_UNIVERSE_DOMAIN");
     let inner = test_client_for_universe(universe_domain, endpoint).await;
     let response = http::Response::builder()
         .header("Location", location)
