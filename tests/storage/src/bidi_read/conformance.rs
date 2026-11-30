@@ -361,6 +361,7 @@ async fn write_appendable_object(
     {
         let mut writer = client
             .open_appendable_object(bucket_name, object_name)
+            .set_if_generation_match(0)
             .send()
             .await?;
         writer.append(payload).await?;

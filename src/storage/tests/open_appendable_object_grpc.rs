@@ -836,4 +836,107 @@ mod conformance {
 
         Ok(())
     }
+
+    const IDEMPOTENCY_TOKEN_HEADER: &str = "x-goog-gcs-idempotency-token";
+
+    fn metadata_idempotency_token(metadata: &gaxi::grpc::tonic::MetadataMap) -> Option<String> {
+        metadata
+            .get(IDEMPOTENCY_TOKEN_HEADER)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string)
+    }
+
+    #[tokio::test]
+    async fn open_with_precondition_sends_and_reuses_idempotency_token() -> anyhow::Result<()> {
+        let tokens: Arc<std::sync::Mutex<Vec<Option<String>>>> = Arc::default();
+        let first_tokens = tokens.clone();
+        let second_tokens = tokens.clone();
+
+        let mut mock = MockStorage::new();
+        let mut seq = mockall::Sequence::new();
+        mock.expect_bidi_write_object()
+            .once()
+            .in_sequence(&mut seq)
+            .return_once(move |request| {
+                first_tokens
+                    .lock()
+                    .expect("never poisoned")
+                    .push(metadata_idempotency_token(request.metadata()));
+                Err(TonicStatus::unavailable("try again"))
+            });
+        mock.expect_bidi_write_object()
+            .once()
+            .in_sequence(&mut seq)
+            .return_once(move |request| {
+                second_tokens
+                    .lock()
+                    .expect("never poisoned")
+                    .push(metadata_idempotency_token(request.metadata()));
+                let (_, _, mut requests) = request.into_parts();
+                let (tx, rx) = tokio::sync::mpsc::channel(4);
+                tokio::spawn(async move {
+                    let open_req = recv_request(&mut requests).await;
+                    assert!(matches!(
+                        open_req.first_message,
+                        Some(FirstMessage::WriteObjectSpec(_))
+                    ));
+                    tx.send(Ok(resource_response(0, b"handle-token", false, None)))
+                        .await
+                        .expect("send open response");
+                });
+                Ok(TonicResponse::from(rx))
+            });
+
+        let (client, _server) = start_test_server(mock).await?;
+        let writer = client
+            .open_appendable_object(BUCKET_NAME, OBJECT_NAME)
+            .set_if_generation_match(0)
+            .send()
+            .await?;
+        assert_eq!(writer.generation(), OBJECT_GENERATION);
+
+        let recorded = tokens.lock().expect("never poisoned");
+        assert_eq!(recorded.len(), 2, "{recorded:?}");
+        let token = recorded[0]
+            .as_deref()
+            .expect("conditioned open must send an idempotency token");
+        assert!(uuid::Uuid::parse_str(token).is_ok(), "{token}");
+        assert_eq!(
+            recorded[0], recorded[1],
+            "retried open attempts must reuse the same idempotency token"
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn open_without_precondition_omits_idempotency_token_and_does_not_retry()
+    -> anyhow::Result<()> {
+        let tokens: Arc<std::sync::Mutex<Vec<Option<String>>>> = Arc::default();
+        let captured = tokens.clone();
+
+        let mut mock = MockStorage::new();
+        mock.expect_bidi_write_object()
+            .once()
+            .return_once(move |request| {
+                captured
+                    .lock()
+                    .expect("never poisoned")
+                    .push(metadata_idempotency_token(request.metadata()));
+                Err(TonicStatus::unavailable("try again"))
+            });
+
+        let (client, _server) = start_test_server(mock).await?;
+        let err = client
+            .open_appendable_object(BUCKET_NAME, OBJECT_NAME)
+            .send()
+            .await
+            .expect_err("unconditioned open must not retry transient error");
+        assert_eq!(
+            extract_status_code(&err),
+            Some(Code::Unavailable),
+            "{err:?}"
+        );
+        assert_eq!(*tokens.lock().expect("never poisoned"), vec![None]);
+        Ok(())
+    }
 }

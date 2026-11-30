@@ -23,7 +23,7 @@ use std::time::Duration;
 #[cfg_attr(docsrs, doc(cfg(feature = "unstable-stream")))]
 /// A request builder for [Storage::open_appendable_object][crate::client::Storage::open_appendable_object].
 ///
-/// By default, opening a new appendable object without a
+/// Opening a new appendable object without a
 /// [`set_if_generation_match`][Self::set_if_generation_match] precondition is
 /// treated as non-idempotent, so transient errors during the initial open
 /// handshake are not retried. Set `set_if_generation_match(0)` when creating a

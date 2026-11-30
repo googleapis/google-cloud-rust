@@ -1979,4 +1979,80 @@ mod tests {
         assert_reused_idempotency_token(&tokens);
         Ok(())
     }
+
+    #[tokio::test]
+    #[test_case::test_case(None; "redirect without generation")]
+    #[test_case::test_case(Some(42); "redirect with generation")]
+    async fn connect_open_without_precondition_redirect_then_transient_does_not_retry(
+        generation: Option<i64>,
+    ) -> Result<()> {
+        use crate::google::rpc::Status as RpcStatus;
+        use crate::google::storage::v2::BidiWriteObjectRedirectedError;
+        use gaxi::grpc::tonic::{Code as TonicCode, Status as TonicStatus};
+        use prost::Message as _;
+
+        let redirect = BidiWriteObjectRedirectedError {
+            routing_token: Some("r1".to_string()),
+            write_handle: generation.map(|_| redirect_handle()),
+            generation,
+        };
+        let redirect_any = prost_types::Any::from_msg(&redirect).expect("serialize redirect");
+        let rpc_status = RpcStatus {
+            code: TonicCode::Aborted as i32,
+            message: "redirect".to_string(),
+            details: vec![redirect_any],
+        };
+        let redirect_err = TonicStatus::with_details(
+            TonicCode::Aborted,
+            "redirect",
+            bytes::Bytes::from_owner(rpc_status.encode_to_vec()),
+        );
+
+        let mut seq = mockall::Sequence::new();
+        let mut mock = MockTestClient::new();
+        mock.expect_start()
+            .times(1)
+            .in_sequence(&mut seq)
+            .return_once(move |_, _, _, options, _, _| {
+                assert!(
+                    idempotency_token(options).is_none(),
+                    "unconditioned open must omit idempotency token before redirect"
+                );
+                Ok(Err(redirect_err))
+            });
+        mock.expect_start()
+            .times(1)
+            .in_sequence(&mut seq)
+            .return_once(move |_, _, _, options, _, params| {
+                assert!(
+                    idempotency_token(options).is_none(),
+                    "unconditioned open must still omit idempotency token after redirect"
+                );
+                assert!(
+                    params.contains("routing_token=r1"),
+                    "expected routing_token in params, got {params}"
+                );
+                Err(transient_error())
+            });
+
+        let mut connector = Connector::new(test_options(), SharedMockClient::new(mock));
+        let err = connector
+            .connect_open(open_request(None))
+            .await
+            .expect_err("expected transient error after redirect without retry");
+        assert_eq!(err.status(), transient_error().status(), "{err:?}");
+
+        let state = connector.spec.lock().expect("never poisoned").clone();
+        match (generation, state) {
+            (None, AppendObjectSpecState::Write { routing_token, .. }) => {
+                assert_eq!(routing_token.as_deref(), Some("r1"));
+            }
+            (Some(want_gen), AppendObjectSpecState::Append { spec, .. }) => {
+                assert_eq!(spec.generation, want_gen);
+                assert_eq!(spec.routing_token.as_deref(), Some("r1"));
+            }
+            (want, got) => panic!("unexpected spec state for generation={want:?}: {got:?}"),
+        }
+        Ok(())
+    }
 }

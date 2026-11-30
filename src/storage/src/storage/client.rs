@@ -288,7 +288,7 @@ where
     ///
     /// This method allows you to incrementally append data to a single object.
     ///
-    /// By default, opening a new appendable object without a
+    /// Opening a new appendable object without a
     /// [`set_if_generation_match`][OpenAppendableObject::set_if_generation_match]
     /// precondition is treated as non-idempotent, so transient errors during the
     /// initial open handshake are not retried. Set `set_if_generation_match(0)`
