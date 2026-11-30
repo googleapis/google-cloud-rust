@@ -409,7 +409,7 @@ mod tests {
     #[test_case("us-central1--storage.googleapis.com", "https://storage.googleapis.com", "googleapis.com", false; "trailing hyphen location rejected")]
     #[test_case("storage.", "https://storage.googleapis.com", "", false; "empty universe domain rejected")]
     #[test_case("localhost", "http://localhost:8080", "googleapis.com", false; "non-googleapis default endpoint rejected")]
-    #[test_case("storage.googleapis.com", "not a uri", "googleapis.com", false; "unparseable default endpoint rejected")]
+    #[test_case("storage.googleapis.com", "not a uri", "googleapis.com", false; "unparsable default endpoint rejected")]
     #[test_case("storage.googleapis.com", "/relative/path", "googleapis.com", false; "default endpoint without authority rejected")]
     #[test_case("storage.googleapis.com", "https://.googleapis.com", "googleapis.com", false; "empty service in default endpoint rejected")]
     #[test_case("a.b.googleapis.com", "https://a.b.googleapis.com", "googleapis.com", false; "multi-label service in default endpoint rejected")]
