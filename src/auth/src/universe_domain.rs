@@ -28,6 +28,7 @@ pub(crate) fn is_default_universe_domain(universe_domain: Option<&str>) -> bool 
 }
 
 pub(crate) async fn resolve(cred: &Credentials) -> String {
+    #[allow(deprecated)]
     let cred_universe = cred.universe_domain().await;
     cred_universe
         .as_deref()

@@ -904,7 +904,15 @@ where
         if let Some(universe_domain) = &self.universe_domain_override {
             return Some(universe_domain.clone());
         }
+        #[allow(deprecated)]
         self.source_credentials.universe_domain().await
+    }
+
+    async fn try_universe_domain(&self) -> Result<Option<String>> {
+        if let Some(universe_domain) = &self.universe_domain_override {
+            return Ok(Some(universe_domain.clone()));
+        }
+        self.source_credentials.try_universe_domain().await
     }
 }
 
@@ -2152,6 +2160,7 @@ mod tests {
         Builder::new(impersonated_credential)
     }
 
+    #[allow(deprecated)]
     #[test_case(service_account_builder_with_universe("my-custom-universe.com"); "service account as source")]
     #[test_case(json_builder_with_universe("my-custom-universe.com"); "credentials from json")]
     #[parallel]
@@ -2165,6 +2174,7 @@ mod tests {
         Ok(())
     }
 
+    #[allow(deprecated)]
     #[tokio::test]
     #[parallel]
     async fn universe_domain_mds_source() -> TestResult {
@@ -2177,6 +2187,7 @@ mod tests {
         Ok(())
     }
 
+    #[allow(deprecated)]
     #[test_case(service_account_builder_with_universe("my-custom-universe.com"); "service account as source")]
     #[test_case(json_builder_with_universe("my-custom-universe.com"); "credentials from json")]
     #[test_case(mds_builder(); "mds as source")]
@@ -2219,6 +2230,7 @@ mod tests {
         impersonated
     }
 
+    #[allow(deprecated)]
     #[test_case(None, None, None, None; "omitted everywhere")]
     #[test_case(Some("outer.com"), None, None, Some("outer.com"); "outer only")]
     #[test_case(Some("outer.com"), Some(None), None, Some("outer.com"); "outer with null source")]
@@ -2245,6 +2257,7 @@ mod tests {
         Ok(())
     }
 
+    #[allow(deprecated)]
     #[test_case(Some("outer.com"), None, None, Some("outer.com"); "omitted source inherits outer")]
     #[test_case(Some("outer.com"), Some(None), None, Some("outer.com"); "null source inherits outer")]
     #[test_case(Some("same.com"), Some(Some("same.com")), None, Some("same.com"); "matching source preserved")]

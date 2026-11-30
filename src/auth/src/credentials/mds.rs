@@ -401,29 +401,28 @@ where
     }
 
     async fn universe_domain(&self) -> Option<String> {
+        self.try_universe_domain().await.ok().flatten()
+    }
+
+    async fn try_universe_domain(&self) -> Result<Option<String>> {
         if let Some(ud) = &self.universe_domain_override {
-            return Some(ud.clone());
+            return Ok(Some(ud.clone()));
         }
         if let Some(ud) = self.universe_domain.get() {
-            return Some(ud.clone());
+            return Ok(Some(ud.clone()));
         }
 
         // No overrides and no cache. Try to fetch from MDS.
-        let response = self
+        let universe_domain = self
             .mds_client
             .universe_domain()
             .with_backoff_policy(self.backoff_policy.clone().into())
             .with_retry_policy(self.retry_policy.clone().into())
             .with_retry_throttler(self.retry_throttler.clone().into())
             .send()
-            .await;
-        match response {
-            Ok(universe_domain) => {
-                let _ = self.universe_domain.set(universe_domain.clone());
-                Some(universe_domain)
-            }
-            Err(_) => None,
-        }
+            .await?;
+        let _ = self.universe_domain.set(universe_domain.clone());
+        Ok(Some(universe_domain))
     }
 }
 
@@ -1172,6 +1171,11 @@ mod tests {
             retry_policy: Arc::new(get_mock_auth_retry_policy(1)),
         };
 
+        let universe_domain = creds.try_universe_domain().await?;
+        assert_eq!(
+            universe_domain.as_deref(),
+            Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN)
+        );
         let universe_domain = creds.universe_domain().await;
         assert_eq!(
             universe_domain.as_deref(),
@@ -1182,6 +1186,7 @@ mod tests {
 
     #[tokio::test]
     #[parallel]
+    #[allow(deprecated)]
     async fn get_universe_domain_override() -> TestResult {
         let creds = Builder::default()
             .with_universe_domain("my-universe-domain.com")
@@ -1331,6 +1336,55 @@ mod tests {
             universe_domain.as_deref(),
             Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN)
         );
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn try_universe_domain_errors_are_not_cached() -> TestResult {
+        for (status, body) in [(503, "transient error"), (403, "forbidden"), (200, "")] {
+            let server = Server::run();
+            server.expect(
+                Expectation::matching(all_of![request::path(MDS_UNIVERSE_DOMAIN_URI),])
+                    .times(2)
+                    .respond_with(cycle![
+                        status_code(status).body(body),
+                        status_code(200).body("my-universe-domain.com"),
+                    ]),
+            );
+
+            let mut mock = MockTokenProvider::new();
+            mock.expect_token()
+                .returning(|| Err(crate::errors::non_retryable_from_str("fail")));
+
+            let creds = MDSCredentials {
+                quota_project_id: None,
+                universe_domain_override: None,
+                universe_domain: OnceLock::new(),
+                token_provider: TokenCache::new(mock),
+                mds_client: crate::mds::client::Client::new(Some(format!(
+                    "http://{}",
+                    server.addr()
+                ))),
+                backoff_policy: Arc::new(get_mock_backoff_policy()),
+                retry_throttler: Arc::new(std::sync::Mutex::new(get_mock_retry_throttler())),
+                retry_policy: Arc::new(get_mock_auth_retry_policy(1)),
+            };
+
+            let err = creds.try_universe_domain().await.unwrap_err();
+            assert!(
+                err.to_string().contains("failed to fetch universe domain"),
+                "status={status}, body={body:?}: {err:?}"
+            );
+
+            let universe_domain = creds.try_universe_domain().await?;
+            assert_eq!(universe_domain.as_deref(), Some("my-universe-domain.com"));
+
+            // Cached on subsequent calls (server expects only 2 requests total).
+            let universe_domain = creds.try_universe_domain().await?;
+            assert_eq!(universe_domain.as_deref(), Some("my-universe-domain.com"));
+        }
 
         Ok(())
     }

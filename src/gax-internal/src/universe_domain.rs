@@ -23,6 +23,7 @@ pub(crate) async fn resolve(
     cred: &Credentials,
 ) -> Result<String> {
     let env_universe = std::env::var(UNIVERSE_DOMAIN_VAR).ok();
+    #[allow(deprecated)]
     let cred_universe = cred.universe_domain().await;
     let cred_universe = cred_universe.as_deref().unwrap_or(DEFAULT_UNIVERSE_DOMAIN);
     let client_universe = env_universe

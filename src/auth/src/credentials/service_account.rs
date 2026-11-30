@@ -895,6 +895,7 @@ mod tests {
 
     #[tokio::test]
     #[parallel]
+    #[allow(deprecated)]
     async fn universe_domain() -> TestResult {
         let private_key = PKCS8_PK.clone();
         // SA key without universe_domain

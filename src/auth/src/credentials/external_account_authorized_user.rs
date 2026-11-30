@@ -613,6 +613,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[allow(deprecated)]
     async fn universe_domain() -> TestResult {
         let json = authorized_user_json("test-token-url".to_string());
         let creds = Builder::new(json.clone()).build()?;

@@ -1607,13 +1607,13 @@ mod tests {
 
         let creds = Builder::new(contents).build().unwrap();
 
-        assert_eq!(
-            creds.universe_domain().await,
-            Some("my-custom-universe.com".to_string())
-        );
+        #[allow(deprecated)]
+        let ud = creds.universe_domain().await;
+        assert_eq!(ud, Some("my-custom-universe.com".to_string()));
     }
 
     #[tokio::test]
+    #[allow(deprecated)]
     async fn create_external_account_with_universe_domain_override() {
         let contents = json!({
             "type": "external_account",
@@ -1642,6 +1642,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[allow(deprecated)]
     async fn test_programmatic_builder_with_universe_domain() {
         let provider = Arc::new(TestSubjectTokenProvider);
         let builder = ProgrammaticBuilder::new(provider)
