@@ -156,10 +156,11 @@ where
                 "segment write stream closed before finish_write was sent",
             ));
         };
-        if u64::try_from(segment.size_bytes).ok() != Some(bytes_written) {
+        let acknowledged = u64::try_from(segment.size_bytes).map_err(Error::deser)?;
+        if acknowledged != bytes_written {
+            // Treat a size mismatch as an I/O error so retries can re-upload the segment.
             return Err(Error::io(format!(
-                "segment {segment_number} size mismatch: sent {bytes_written} bytes, server acknowledged {} bytes",
-                segment.size_bytes
+                "segment {segment_number} size mismatch: sent {bytes_written} bytes, server acknowledged {acknowledged} bytes"
             )));
         }
 
@@ -240,7 +241,7 @@ where
         while stream.next_message().await.map_err(to_gax_error)?.is_some() {}
         message
             .segment
-            .ok_or_else(|| Error::io("segment write response missing segment metadata"))
+            .ok_or_else(|| Error::deser("segment write response missing segment metadata"))
     }
 
     fn build_segment_request(
@@ -1095,20 +1096,27 @@ mod tests {
         assert!(completed(&transport).is_empty());
     }
 
-    #[test_case(None; "stream closed without response")]
-    #[test_case(Some(v2::BidiWriteSegmentResponse::default()); "missing segment metadata")]
-    #[test_case(Some(segment_response(1, 4, 0)); "short ack")]
-    #[test_case(Some(segment_response(1, 6, 0)); "long ack")]
-    #[test_case(Some(segment_response(1, -1, 0)); "negative ack")]
+    #[test_case(None, true; "stream closed without response")]
+    #[test_case(Some(v2::BidiWriteSegmentResponse::default()), false; "missing segment metadata")]
+    #[test_case(Some(segment_response(1, 4, 0)), true; "short ack")]
+    #[test_case(Some(segment_response(1, 6, 0)), true; "long ack")]
+    #[test_case(Some(segment_response(1, -1, 0)), false; "negative ack")]
     #[tokio::test]
-    async fn write_segment_invalid_response(response: Option<v2::BidiWriteSegmentResponse>) {
+    async fn write_segment_invalid_response(
+        response: Option<v2::BidiWriteSegmentResponse>,
+        expect_io: bool,
+    ) {
         let mut mock = MockTestClient::new();
         let _requests = expect_segment_stream(&mut mock, response);
 
         let transport = transport(mock, SESSION, &[]);
         let payload = SegmentPayload::new(Payload::from("hello"));
         let err = transport.write_segment(1, payload).await.unwrap_err();
-        assert!(err.is_io(), "{err:?}");
+        if expect_io {
+            assert!(err.is_io(), "{err:?}");
+        } else {
+            assert!(err.is_deserialization(), "{err:?}");
+        }
         assert!(completed(&transport).is_empty());
     }
 
