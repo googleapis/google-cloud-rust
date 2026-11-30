@@ -285,6 +285,10 @@ impl ReqwestClient {
     /// is more constrained than a `reqwest::RequestBuilder`, but also harder to
     /// use incorrectly.
     ///
+    /// `url` is validated with [`Self::validate_url()`] before creating the
+    /// request builder. Callers that want an earlier or domain-specific error
+    /// may also call [`Self::validate_url()`] directly.
+    ///
     /// # Example
     /// ```
     /// # use google_cloud_gax_internal::http::ReqwestClient;

@@ -415,6 +415,24 @@ async fn handle_start_resumable_upload_response() -> Result {
     Ok(())
 }
 
+async fn test_client_for_universe(
+    universe_domain: Option<&str>,
+    endpoint: Option<&str>,
+) -> Arc<StorageInner> {
+    let mut mock = crate::storage::client::tests::MockCredentials::new();
+    let ud = universe_domain.map(str::to_string);
+    mock.expect_universe_domain().returning(move || ud.clone());
+    let mut builder = crate::storage::client::ClientBuilder::new()
+        .with_credentials(google_cloud_auth::credentials::Credentials::from(mock));
+    if let Some(ud) = universe_domain {
+        builder = builder.with_universe_domain(ud);
+    }
+    if let Some(ep) = endpoint {
+        builder = builder.with_endpoint(ep);
+    }
+    test_inner_client(builder).await
+}
+
 #[tokio::test]
 #[test_case(
     None,
@@ -457,18 +475,7 @@ async fn handle_start_resumable_upload_response_allows_valid_location(
     endpoint: Option<&str>,
     location: &str,
 ) -> Result {
-    let mut mock = crate::storage::client::tests::MockCredentials::new();
-    let ud = universe_domain.map(str::to_string);
-    mock.expect_universe_domain().returning(move || ud.clone());
-    let mut builder = crate::storage::client::ClientBuilder::new()
-        .with_credentials(google_cloud_auth::credentials::Credentials::from(mock));
-    if let Some(ud) = universe_domain {
-        builder = builder.with_universe_domain(ud);
-    }
-    if let Some(ep) = endpoint {
-        builder = builder.with_endpoint(ep);
-    }
-    let inner = test_inner_client(builder).await;
+    let inner = test_client_for_universe(universe_domain, endpoint).await;
     let response = http::Response::builder()
         .header("Location", location)
         .body(Vec::new())?;
@@ -526,18 +533,7 @@ async fn handle_start_resumable_upload_response_rejects_invalid_location(
     endpoint: Option<&str>,
     location: &str,
 ) -> Result {
-    let mut mock = crate::storage::client::tests::MockCredentials::new();
-    let ud = universe_domain.map(str::to_string);
-    mock.expect_universe_domain().returning(move || ud.clone());
-    let mut builder = crate::storage::client::ClientBuilder::new()
-        .with_credentials(google_cloud_auth::credentials::Credentials::from(mock));
-    if let Some(ud) = universe_domain {
-        builder = builder.with_universe_domain(ud);
-    }
-    if let Some(ep) = endpoint {
-        builder = builder.with_endpoint(ep);
-    }
-    let inner = test_inner_client(builder).await;
+    let inner = test_client_for_universe(universe_domain, endpoint).await;
     let response = http::Response::builder()
         .header("Location", location)
         .body(Vec::new())?;

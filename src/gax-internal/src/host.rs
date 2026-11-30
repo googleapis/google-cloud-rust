@@ -67,28 +67,39 @@ pub(crate) fn is_service_host_in_universe(
     else {
         return false;
     };
-    let default_suffix = format!(".{DEFAULT_UNIVERSE_DOMAIN}");
-    let Some(service) = default_host.strip_suffix(&default_suffix) else {
+    let Some(service) = default_host
+        .strip_suffix(DEFAULT_UNIVERSE_DOMAIN)
+        .and_then(|s| s.strip_suffix('.'))
+    else {
         return false;
     };
     if service.is_empty() || service.contains('.') {
         return false;
     }
 
-    let universe_suffix = format!(".{}", universe_domain.to_ascii_lowercase());
     let host = host.to_ascii_lowercase();
-    let Some(prefix) = host.strip_suffix(&universe_suffix) else {
+    let universe_domain = universe_domain.to_ascii_lowercase();
+    let Some(prefix) = host
+        .strip_suffix(&universe_domain)
+        .and_then(|s| s.strip_suffix('.'))
+    else {
         return false;
     };
 
-    let parts: Vec<&str> = prefix.split('.').collect();
-    match parts.as_slice() {
+    // Accept any valid DNS label for `{region}` because the universe domain
+    // owner controls those subdomains.
+    let mut parts = prefix.split('.');
+    match (parts.next(), parts.next(), parts.next(), parts.next()) {
         // Global endpoint: `{service}.{universe_domain}`
-        [s] if *s == service => true,
+        (Some(s), None, None, None) if s == service => true,
         // Regional endpoint: `{service}.{region}.rep.{universe_domain}`
-        [s, region, "rep"] if *s == service && is_valid_dns_label(region) => true,
+        (Some(s), Some(region), Some("rep"), None)
+            if s == service && is_valid_dns_label(region) =>
+        {
+            true
+        }
         // Locational endpoint: `{region}-{service}.{universe_domain}`
-        [location] => location
+        (Some(location), None, None, None) => location
             .strip_suffix(service)
             .and_then(|s| s.strip_suffix('-'))
             .is_some_and(is_valid_dns_label),
