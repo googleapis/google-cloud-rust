@@ -228,6 +228,8 @@ where
         let Some(message) = stream.next_message().await.map_err(to_gax_error)? else {
             return Err(Error::io("segment write stream closed without a response"));
         };
+        // Drain the stream to consume trailing gRPC status and avoid RST_STREAM.
+        while stream.next_message().await.map_err(to_gax_error)?.is_some() {}
         message
             .segment
             .ok_or_else(|| Error::io("segment write response missing segment metadata"))
@@ -994,6 +996,36 @@ mod tests {
         let transport = transport(mock, SESSION, &[]);
         let err = transport.write_segment(1, many_chunks()).await.unwrap_err();
         assert!(err.is_io(), "{err:?}");
+        assert!(completed(&transport).is_empty());
+    }
+
+    #[tokio::test]
+    async fn write_segment_trailing_error() {
+        let mut mock = MockTestClient::new();
+        mock.expect_bidi_write_segment()
+            .times(1)
+            .return_once(|_, _, mut rx, _, _, _| {
+                let (resp_tx, resp_rx) = mpsc::channel(2);
+                tokio::spawn(async move {
+                    while let Some(request) = rx.recv().await {
+                        if request.finish_write {
+                            break;
+                        }
+                    }
+                    let _ = resp_tx.send(Ok(segment_response(1, 5, 42))).await;
+                    let _ = resp_tx.send(Err(transient_status())).await;
+                });
+                Ok(Ok(TonicResponse::new(resp_rx)))
+            });
+
+        let transport = transport(mock, SESSION, &[]);
+        let payload = SegmentPayload::new(Payload::from("hello"));
+        let err = transport.write_segment(1, payload).await.unwrap_err();
+        assert_eq!(
+            err.status().map(|s| s.code),
+            Some(Code::Unavailable),
+            "{err:?}"
+        );
         assert!(completed(&transport).is_empty());
     }
 
