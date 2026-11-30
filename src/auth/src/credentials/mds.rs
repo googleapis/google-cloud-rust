@@ -557,7 +557,7 @@ mod tests {
             self
         }
 
-        fn without_access_boundary(mut self) -> Self {
+        pub(crate) fn without_access_boundary(mut self) -> Self {
             self.is_access_boundary_enabled = false;
             self
         }
@@ -1386,6 +1386,43 @@ mod tests {
             assert_eq!(universe_domain.as_deref(), Some("my-universe-domain.com"));
         }
 
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn mds_signer_fails_closed_on_universe_domain_error() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/token")))
+                .times(..)
+                .respond_with(json_encoded(MDSTokenResponse {
+                    access_token: "custom-ud-token".to_string(),
+                    expires_in: Some(3600),
+                    token_type: "Bearer".to_string(),
+                })),
+        );
+        server.expect(
+            Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/email")))
+                .times(1)
+                .respond_with(status_code(200).body("test-client-email")),
+        );
+        server.expect(
+            Expectation::matching(request::path(MDS_UNIVERSE_DOMAIN_URI))
+                .times(1)
+                .respond_with(status_code(503).body("unavailable")),
+        );
+
+        let signer = Builder::default()
+            .with_endpoint(format!("http://{}", server.addr()))
+            .with_retry_policy(get_mock_auth_retry_policy(1))
+            .with_backoff_policy(get_mock_backoff_policy())
+            .with_retry_throttler(get_mock_retry_throttler())
+            .without_access_boundary()
+            .build_signer()?;
+
+        let err = signer.sign(b"test").await.unwrap_err();
+        assert!(err.is_transport(), "{err:?}");
         Ok(())
     }
 
