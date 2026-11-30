@@ -48,7 +48,9 @@ impl ParallelUploadSession {
     ///
     /// # Errors
     ///
-    /// Returns an error if reading from `segment_payload` fails or the segment upload RPC fails.
+    /// Returns an error if `segment_number` is `0`, `segment_payload` exceeds
+    /// [`segment_size_bytes`](Self::segment_size_bytes), reading from
+    /// `segment_payload` fails, or the segment upload RPC fails.
     pub async fn write_segment<T, P>(
         &self,
         segment_number: u32,

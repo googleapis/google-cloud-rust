@@ -139,6 +139,11 @@ where
         segment_number: u32,
         segment_payload: &mut SegmentPayload,
     ) -> Result<Segment> {
+        let hint = segment_payload.size_hint().await?;
+        if hint.lower() > self.segment_size_bytes {
+            return Err(self.oversized_segment_error(segment_number));
+        }
+
         let (tx, rx) = mpsc::channel(WRITE_CHANNEL_CAPACITY);
         // Send the requests while waiting for the response. The response may
         // not arrive until the service receives `finish_write`.
@@ -181,6 +186,9 @@ where
                 let split_at = chunk.len().min(MAX_WRITE_CHUNK_SIZE);
                 let piece = chunk.split_to(split_at);
                 let piece_len = piece.len() as u64;
+                if piece_len > self.segment_size_bytes - bytes_written {
+                    return Err(self.oversized_segment_error(segment_number));
+                }
 
                 let request = self.build_segment_request(
                     segment_number,
@@ -260,6 +268,13 @@ where
             common_object_request_params,
         })
     }
+
+    fn oversized_segment_error(&self, segment_number: u32) -> Error {
+        Error::binding(format!(
+            "segment {segment_number} exceeds the session segment size of {} bytes",
+            self.segment_size_bytes
+        ))
+    }
 }
 
 impl<T> ParallelUploadSession for ParallelUploadSessionTransport<T>
@@ -279,6 +294,9 @@ where
         segment_number: u32,
         mut segment_payload: SegmentPayload,
     ) -> Result<Segment> {
+        if segment_number == 0 {
+            return Err(Error::binding("segment_number must be at least 1"));
+        }
         // TODO: add per-segment retries, redirects, and hedging in follow-ups.
         self.write_segment_once(segment_number, &mut segment_payload)
             .await
@@ -849,7 +867,8 @@ mod tests {
         let mut mock = MockTestClient::new();
         let requests = expect_segment_stream(&mut mock, Some(segment_response(2, size, 99)));
 
-        let transport = transport(mock, SESSION, &[]);
+        let mut transport = transport(mock, SESSION, &[]);
+        transport.segment_size_bytes = data.len() as u64;
         let payload = SegmentPayload::new(Payload::from(data.clone()));
         let got = transport.write_segment(2, payload).await?;
         assert_eq!(got.size_bytes, size);
@@ -913,6 +932,53 @@ mod tests {
         let got = transport.write_segment(1, payload).await?;
         assert_eq!(got.size_bytes, 8);
         assert_eq!(completed(&transport), BTreeMap::from([(1, 8)]));
+        Ok(())
+    }
+
+    #[test_case(0, 5; "segment number zero")]
+    #[test_case(1, SEGMENT_SIZE as usize + 1; "payload larger than the segment size")]
+    #[tokio::test]
+    async fn write_segment_rejected_before_stream(segment_number: u32, size: usize) {
+        let mut mock = MockTestClient::new();
+        // The problem is detected before a request is sent.
+        mock.expect_bidi_write_segment().never();
+
+        let transport = transport(mock, SESSION, &[]);
+        let payload = SegmentPayload::new(Payload::from(Bytes::from(vec![0_u8; size])));
+        let err = transport
+            .write_segment(segment_number, payload)
+            .await
+            .unwrap_err();
+        assert!(err.is_binding(), "{err:?}");
+        assert!(completed(&transport).is_empty());
+    }
+
+    #[tokio::test]
+    async fn write_segment_oversized_while_streaming() -> anyhow::Result<()> {
+        let mut mock = MockTestClient::new();
+        let requests = expect_segment_stream(&mut mock, None);
+
+        // The size is unknown in advance. More than `WRITE_CHANNEL_CAPACITY`
+        // chunks fill the segment and the request channel, so the stream is
+        // open by the time the final chunk exceeds the segment size.
+        let chunk_size = 256;
+        let remainder = SEGMENT_SIZE as usize - chunk_size * WRITE_CHANNEL_CAPACITY;
+        let items = std::iter::repeat_n(
+            Ok(Bytes::from(vec![1_u8; chunk_size])),
+            WRITE_CHANNEL_CAPACITY,
+        )
+        .chain([
+            Ok(Bytes::from(vec![2_u8; remainder])),
+            Ok(Bytes::from_static(b"x")),
+        ]);
+        let payload = scripted_payload(items);
+        let transport = transport(mock, SESSION, &[]);
+        let err = transport.write_segment(1, payload).await.unwrap_err();
+        assert!(err.is_binding(), "{err:?}");
+        assert!(completed(&transport).is_empty());
+        let requests = requests.await?;
+        assert!(!requests.is_empty());
+        assert!(requests.iter().all(|r| !r.finish_write), "{requests:?}");
         Ok(())
     }
 
