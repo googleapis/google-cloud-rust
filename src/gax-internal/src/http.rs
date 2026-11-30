@@ -251,20 +251,19 @@ impl ReqwestClient {
         if !parsed.username().is_empty() || parsed.password().is_some() {
             return Err(ValidateUrlError(ValidateUrlErrorKind::UserinfoNotAllowed));
         }
-        let Some(host) = parsed.host_str() else {
-            return Err(ValidateUrlError(ValidateUrlErrorKind::MissingHost));
-        };
         if parsed.origin() == self.url.origin() {
             return Ok(parsed);
         }
         if self.url.scheme() == "https"
             && parsed.scheme() == "https"
             && parsed.port_or_known_default() == Some(443)
-            && crate::host::is_service_host_in_universe(
-                host,
-                default_endpoint,
-                &self.universe_domain,
-            )
+            && parsed.host_str().is_some_and(|host| {
+                crate::host::is_service_host_in_universe(
+                    host,
+                    default_endpoint,
+                    &self.universe_domain,
+                )
+            })
         {
             return Ok(parsed);
         }
@@ -661,8 +660,6 @@ enum ValidateUrlErrorKind {
     UnsupportedScheme(String),
     #[error("URL must not contain userinfo")]
     UserinfoNotAllowed,
-    #[error("URL is missing a host")]
-    MissingHost,
     #[error("URL origin `{target}` does not match configured endpoint `{configured}`")]
     UnexpectedOrigin { target: String, configured: String },
 }

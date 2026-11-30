@@ -55,33 +55,25 @@ pub(crate) fn is_service_host_in_universe(
     default_endpoint: &str,
     universe_domain: &str,
 ) -> bool {
-    if universe_domain.is_empty() {
-        return false;
-    }
-    let Ok(default_origin) = Uri::from_str(default_endpoint) else {
-        return false;
-    };
-    let Some(default_host) = default_origin
-        .authority()
-        .map(|a| a.host().to_ascii_lowercase())
-    else {
+    let default_host = Uri::from_str(default_endpoint)
+        .ok()
+        .and_then(|u| u.authority().map(|a| a.host().to_ascii_lowercase()));
+    let Some(service) = default_host.as_deref().and_then(|h| {
+        h.strip_suffix(DEFAULT_UNIVERSE_DOMAIN)
+            .and_then(|s| s.strip_suffix('.'))
+            .filter(|s| !s.is_empty() && !s.contains('.'))
+    }) else {
         return false;
     };
-    let Some(service) = default_host
-        .strip_suffix(DEFAULT_UNIVERSE_DOMAIN)
-        .and_then(|s| s.strip_suffix('.'))
-    else {
-        return false;
-    };
-    if service.is_empty() || service.contains('.') {
-        return false;
-    }
 
     let host = host.to_ascii_lowercase();
     let universe_domain = universe_domain.to_ascii_lowercase();
-    let Some(prefix) = host
-        .strip_suffix(&universe_domain)
-        .and_then(|s| s.strip_suffix('.'))
+    let Some(prefix) = (!universe_domain.is_empty())
+        .then(|| {
+            host.strip_suffix(&universe_domain)
+                .and_then(|s| s.strip_suffix('.'))
+        })
+        .flatten()
     else {
         return false;
     };
@@ -417,6 +409,10 @@ mod tests {
     #[test_case("us-central1--storage.googleapis.com", "https://storage.googleapis.com", "googleapis.com", false; "trailing hyphen location rejected")]
     #[test_case("storage.", "https://storage.googleapis.com", "", false; "empty universe domain rejected")]
     #[test_case("localhost", "http://localhost:8080", "googleapis.com", false; "non-googleapis default endpoint rejected")]
+    #[test_case("storage.googleapis.com", "not a uri", "googleapis.com", false; "unparseable default endpoint rejected")]
+    #[test_case("storage.googleapis.com", "/relative/path", "googleapis.com", false; "default endpoint without authority rejected")]
+    #[test_case("storage.googleapis.com", "https://.googleapis.com", "googleapis.com", false; "empty service in default endpoint rejected")]
+    #[test_case("a.b.googleapis.com", "https://a.b.googleapis.com", "googleapis.com", false; "multi-label service in default endpoint rejected")]
     fn service_host_in_universe(
         host: &str,
         default_endpoint: &str,

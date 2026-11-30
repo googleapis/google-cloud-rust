@@ -470,6 +470,18 @@ async fn test_client_for_universe(
     "https://storage.us-central1.rep.my-universe.com/upload/storage/v1/b/bucket/o?upload_id=123";
     "regional custom universe"
 )]
+#[test_case(
+    Some("my-universe.com"),
+    Some("https://private.my-universe.com"),
+    "https://storage.us-central1.rep.my-universe.com/upload/storage/v1/b/bucket/o?upload_id=123";
+    "VPC-SC custom universe to regional host"
+)]
+#[test_case(
+    Some("my-universe.com"),
+    Some("https://private.my-universe.com"),
+    "https://us-central1-storage.my-universe.com/upload/storage/v1/b/bucket/o?upload_id=123";
+    "VPC-SC custom universe to locational host"
+)]
 async fn handle_start_resumable_upload_response_allows_valid_location(
     universe_domain: Option<&str>,
     endpoint: Option<&str>,
@@ -527,6 +539,36 @@ async fn handle_start_resumable_upload_response_allows_valid_location(
     None,
     "https://user:pass@storage.googleapis.com/upload/storage/v1/b/bucket/o?upload_id=session-123";
     "userinfo in Location"
+)]
+#[test_case(
+    None,
+    None,
+    "/upload/storage/v1/b/bucket/o?upload_id=session-123";
+    "relative URL"
+)]
+#[test_case(
+    None,
+    None,
+    "ftp://storage.googleapis.com/upload/storage/v1/b/bucket/o?upload_id=session-123";
+    "non-http scheme"
+)]
+#[test_case(
+    None,
+    None,
+    "https://a.b.storage.googleapis.com/upload/storage/v1/b/bucket/o?upload_id=session-123";
+    "extra subdomain"
+)]
+#[test_case(
+    None,
+    None,
+    "https://storage..rep.googleapis.com/upload/storage/v1/b/bucket/o?upload_id=session-123";
+    "malformed regional host"
+)]
+#[test_case(
+    None,
+    None,
+    "https://-storage.googleapis.com/upload/storage/v1/b/bucket/o?upload_id=session-123";
+    "malformed locational host"
 )]
 async fn handle_start_resumable_upload_response_rejects_invalid_location(
     universe_domain: Option<&str>,
