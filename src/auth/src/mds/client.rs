@@ -343,15 +343,37 @@ impl UniverseDomainRequest {
         let request = self.client.get(path);
         let error_message = "failed to fetch universe domain";
 
-        let response = self.client.send(request, error_message).await?;
+        let response = match self.client.send(request, error_message).await {
+            Ok(response) => response,
+            Err(e) if is_not_found(&e) => {
+                return Ok(crate::constants::DEFAULT_UNIVERSE_DOMAIN.to_string());
+            }
+            Err(e) => return Err(e),
+        };
 
         let universe_domain = response
             .text()
             .await
             .map_err(|e| CredentialsError::from_source(!e.is_decode(), e))?;
 
-        Ok(universe_domain.trim().to_string())
+        let universe_domain = universe_domain.trim();
+        if universe_domain.is_empty() {
+            return Err(CredentialsError::from_msg(
+                false,
+                "failed to fetch universe domain: metadata server returned empty response",
+            ));
+        }
+
+        Ok(universe_domain.to_string())
     }
+}
+
+fn is_not_found(err: &CredentialsError) -> bool {
+    use std::error::Error as _;
+    err.source()
+        .and_then(|s| s.downcast_ref::<GaxError>())
+        .and_then(|e| e.http_status_code())
+        == Some(reqwest::StatusCode::NOT_FOUND.as_u16())
 }
 
 #[cfg(test)]
@@ -538,7 +560,7 @@ mod tests {
 
     #[tokio::test]
     #[parallel]
-    async fn test_universe_domain_failure() {
+    async fn test_universe_domain_not_found() -> TestResult {
         let server = Server::run();
         let client = Client::new(Some(format!("http://{}", server.addr())));
 
@@ -550,8 +572,43 @@ mod tests {
             .respond_with(status_code(404).body("Not Found")),
         );
 
-        let err = client.universe_domain().send().await.unwrap_err();
-        assert!(err.to_string().contains("failed to fetch universe domain"));
+        let domain = client.universe_domain().send().await?;
+        assert_eq!(domain, crate::constants::DEFAULT_UNIVERSE_DOMAIN);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn test_universe_domain_failure() {
+        for (status, body, expected_transient) in [
+            (500, "Internal Server Error", true),
+            (403, "Forbidden", false),
+            (200, "", false),
+            (200, "   \n\t  ", false),
+        ] {
+            let server = Server::run();
+            let client = Client::new(Some(format!("http://{}", server.addr())));
+
+            server.expect(
+                Expectation::matching(all_of![
+                    request::method("GET"),
+                    request::path(MDS_UNIVERSE_DOMAIN_URI),
+                ])
+                .respond_with(status_code(status).body(body)),
+            );
+
+            let err = client.universe_domain().send().await.unwrap_err();
+            assert!(
+                err.to_string().contains("failed to fetch universe domain"),
+                "status={status}, body={body:?}: {err:?}"
+            );
+            assert_eq!(
+                err.is_transient(),
+                expected_transient,
+                "status={status}, body={body:?}: {err:?}"
+            );
+        }
     }
 
     #[test]
