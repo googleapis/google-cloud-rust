@@ -47,6 +47,65 @@ pub(crate) fn origin(
     origin_and_header(endpoint, default_endpoint, universe_domain).map(|(origin, _)| origin)
 }
 
+/// Returns true if `host` is a valid global, regional, or locational host for
+/// the service identified by `default_endpoint` within `universe_domain`.
+#[cfg(any(test, feature = "_internal-http-client"))]
+pub(crate) fn is_service_host_in_universe(
+    host: &str,
+    default_endpoint: &str,
+    universe_domain: &str,
+) -> bool {
+    if universe_domain.is_empty() {
+        return false;
+    }
+    let Ok(default_origin) = Uri::from_str(default_endpoint) else {
+        return false;
+    };
+    let Some(default_host) = default_origin
+        .authority()
+        .map(|a| a.host().to_ascii_lowercase())
+    else {
+        return false;
+    };
+    let default_suffix = format!(".{DEFAULT_UNIVERSE_DOMAIN}");
+    let Some(service) = default_host.strip_suffix(&default_suffix) else {
+        return false;
+    };
+    if service.is_empty() || service.contains('.') {
+        return false;
+    }
+
+    let universe_suffix = format!(".{}", universe_domain.to_ascii_lowercase());
+    let host = host.to_ascii_lowercase();
+    let Some(prefix) = host.strip_suffix(&universe_suffix) else {
+        return false;
+    };
+
+    let parts: Vec<&str> = prefix.split('.').collect();
+    match parts.as_slice() {
+        // Global endpoint: `{service}.{universe_domain}`
+        [s] if *s == service => true,
+        // Regional endpoint: `{service}.{region}.rep.{universe_domain}`
+        [s, region, "rep"] if *s == service && is_valid_dns_label(region) => true,
+        // Locational endpoint: `{region}-{service}.{universe_domain}`
+        [location] => location
+            .strip_suffix(service)
+            .and_then(|s| s.strip_suffix('-'))
+            .is_some_and(is_valid_dns_label),
+        _ => false,
+    }
+}
+
+#[cfg(any(test, feature = "_internal-http-client"))]
+fn is_valid_dns_label(label: &str) -> bool {
+    !label.is_empty()
+        && !label.starts_with('-')
+        && !label.ends_with('-')
+        && label
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
 fn origin_and_header(
     endpoint: Option<&str>,
     default_endpoint: &str,
@@ -332,5 +391,31 @@ mod tests {
         assert!(got.is_io(), "{got:?}");
         let source = got.source();
         assert!(source.is_some(), "{got:?}");
+    }
+
+    #[test_case("storage.googleapis.com", "https://storage.googleapis.com", "googleapis.com", true; "global GDU")]
+    #[test_case("STORAGE.MY-UNIVERSE.COM", "https://storage.googleapis.com", "My-Universe.COM", true; "case insensitive custom universe")]
+    #[test_case("storage.us-central1.rep.my-universe.com", "https://storage.googleapis.com", "my-universe.com", true; "regional custom universe")]
+    #[test_case("us-central1-storage.my-universe.com", "https://storage.googleapis.com", "my-universe.com", true; "locational custom universe")]
+    #[test_case("storage.googleapis.com", "https://storage.googleapis.com", "my-universe.com", false; "cross-universe GDU rejected")]
+    #[test_case("other.googleapis.com", "https://storage.googleapis.com", "googleapis.com", false; "other service rejected")]
+    #[test_case("storage.googleapis.com.", "https://storage.googleapis.com", "googleapis.com", false; "trailing dot rejected")]
+    #[test_case("storage..rep.googleapis.com", "https://storage.googleapis.com", "googleapis.com", false; "empty region rejected")]
+    #[test_case("storage.-us.rep.googleapis.com", "https://storage.googleapis.com", "googleapis.com", false; "leading hyphen region rejected")]
+    #[test_case("-storage.googleapis.com", "https://storage.googleapis.com", "googleapis.com", false; "empty location rejected")]
+    #[test_case("us-central1--storage.googleapis.com", "https://storage.googleapis.com", "googleapis.com", false; "trailing hyphen location rejected")]
+    #[test_case("storage.", "https://storage.googleapis.com", "", false; "empty universe domain rejected")]
+    #[test_case("localhost", "http://localhost:8080", "googleapis.com", false; "non-googleapis default endpoint rejected")]
+    fn service_host_in_universe(
+        host: &str,
+        default_endpoint: &str,
+        universe_domain: &str,
+        want: bool,
+    ) {
+        assert_eq!(
+            is_service_host_in_universe(host, default_endpoint, universe_domain),
+            want,
+            "host={host}, default_endpoint={default_endpoint}, universe_domain={universe_domain}"
+        );
     }
 }

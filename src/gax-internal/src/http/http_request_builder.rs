@@ -199,6 +199,290 @@ mod tests {
     }
 
     #[tokio::test]
+    #[test_case(
+        None,
+        None,
+        "https://storage.googleapis.com/upload/storage/v1/b/bucket/o?upload_id=abc";
+        "same origin default GDU"
+    )]
+    #[test_case(
+        None,
+        None,
+        "HTTPS://STORAGE.GOOGLEAPIS.COM:443/upload/storage/v1/b/bucket/o?upload_id=abc";
+        "same origin uppercase with explicit 443"
+    )]
+    #[test_case(
+        Some("my-universe.com"),
+        None,
+        "https://storage.my-universe.com/upload/storage/v1/b/bucket/o?upload_id=abc";
+        "same origin custom universe"
+    )]
+    #[test_case(
+        None,
+        Some("https://private.googleapis.com"),
+        "https://private.googleapis.com/upload/storage/v1/b/bucket/o?upload_id=abc";
+        "same origin VPC-SC GDU"
+    )]
+    #[test_case(
+        None,
+        Some("https://private.googleapis.com"),
+        "https://storage.googleapis.com/upload/storage/v1/b/bucket/o?upload_id=abc";
+        "VPC-SC GDU to service host in active universe"
+    )]
+    #[test_case(
+        Some("my-universe.com"),
+        Some("https://private.my-universe.com"),
+        "https://storage.my-universe.com/upload/storage/v1/b/bucket/o?upload_id=abc";
+        "VPC-SC custom universe to service host in active universe"
+    )]
+    #[test_case(
+        Some("my-universe.com"),
+        Some("https://restricted.my-universe.com"),
+        "https://storage.my-universe.com/upload/storage/v1/b/bucket/o?upload_id=abc";
+        "restricted VPC-SC custom universe to service host"
+    )]
+    #[test_case(
+        Some("my-universe.com"),
+        Some("https://storage-myep.p.my-universe.com"),
+        "https://storage.my-universe.com/upload/storage/v1/b/bucket/o?upload_id=abc";
+        "PSC custom universe to service host"
+    )]
+    #[test_case(
+        Some("my-universe.com"),
+        Some("https://storage.us-central1.rep.my-universe.com"),
+        "https://storage.us-central1.rep.my-universe.com/upload/storage/v1/b/bucket/o";
+        "same origin regional custom universe"
+    )]
+    #[test_case(
+        Some("my-universe.com"),
+        Some("https://private.my-universe.com"),
+        "https://storage.us-central1.rep.my-universe.com/upload/storage/v1/b/bucket/o";
+        "VPC-SC to regional host in active universe"
+    )]
+    #[test_case(
+        Some("my-universe.com"),
+        Some("https://private.my-universe.com"),
+        "https://us-central1-storage.my-universe.com/upload/storage/v1/b/bucket/o";
+        "VPC-SC to locational host in active universe"
+    )]
+    #[test_case(
+        None,
+        Some("https://custom.proxy.example.com:8443"),
+        "https://custom.proxy.example.com:8443/upload/session/1";
+        "same origin custom https proxy with port"
+    )]
+    #[test_case(
+        None,
+        Some("http://127.0.0.1:8080"),
+        "http://127.0.0.1:8080/upload/session/1";
+        "same origin localhost emulator"
+    )]
+    #[test_case(
+        None,
+        Some("http://[::1]:8080"),
+        "http://[::1]:8080/upload/session/1";
+        "same origin ipv6 emulator"
+    )]
+    #[serial_test::serial]
+    async fn http_builder_with_url_allows_valid_urls(
+        universe_domain: Option<&str>,
+        endpoint: Option<&str>,
+        url: &str,
+    ) -> anyhow::Result<()> {
+        let _env = scoped_env::ScopedEnv::remove("GOOGLE_CLOUD_UNIVERSE_DOMAIN");
+        let client = test_client_with_universe(universe_domain, endpoint).await?;
+        let request = client
+            .http_builder_with_url(Method::PUT, url, "https://storage.googleapis.com")?
+            .build_for_tests()
+            .await?;
+        let expected = crate::http::reqwest::Url::parse(url)?;
+        assert_eq!(request.url().as_str(), expected.as_str());
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[test_case(
+        None,
+        None,
+        "http://storage.googleapis.com/upload?upload_id=session-123";
+        "http scheme on default universe"
+    )]
+    #[test_case(
+        Some("my-universe.com"),
+        None,
+        "http://storage.my-universe.com/upload?upload_id=session-123";
+        "http scheme on custom universe"
+    )]
+    #[test_case(
+        Some("my-universe.com"),
+        None,
+        "https://storage.googleapis.com/upload?upload_id=session-123";
+        "different universe from custom universe to GDU"
+    )]
+    #[test_case(
+        Some("my-universe.com"),
+        Some("https://private.my-universe.com"),
+        "https://storage.googleapis.com/upload?upload_id=session-123";
+        "different universe from VPC-SC custom universe to GDU"
+    )]
+    #[test_case(
+        None,
+        None,
+        "https://storage.other-universe.com/upload?upload_id=session-123";
+        "different universe from GDU to custom universe"
+    )]
+    #[test_case(
+        None,
+        None,
+        "https://other.example.com/upload?upload_id=session-123";
+        "different host"
+    )]
+    #[test_case(
+        None,
+        None,
+        "https://storage.googleapis.com.example.com/upload?upload_id=session-123";
+        "extra domain suffix"
+    )]
+    #[test_case(
+        None,
+        None,
+        "https://storage.notgoogleapis.com/upload?upload_id=session-123";
+        "missing dot boundary in universe domain"
+    )]
+    #[test_case(
+        None,
+        None,
+        "https://storage.googleapis.com./upload?upload_id=session-123";
+        "trailing dot host"
+    )]
+    #[test_case(
+        None,
+        None,
+        "https://other.googleapis.com/upload?upload_id=session-123";
+        "different service in same universe"
+    )]
+    #[test_case(
+        None,
+        None,
+        "https://storage..rep.googleapis.com/upload?upload_id=session-123";
+        "malformed regional host with empty region"
+    )]
+    #[test_case(
+        None,
+        None,
+        "https://-storage.googleapis.com/upload?upload_id=session-123";
+        "malformed locational host with empty location"
+    )]
+    #[test_case(
+        None,
+        None,
+        "https://storage.googleapis.com:8443/upload?upload_id=session-123";
+        "non-default port on service host"
+    )]
+    #[test_case(
+        None,
+        None,
+        "https://user:pass@storage.googleapis.com/upload?upload_id=session-123";
+        "userinfo in service host URL"
+    )]
+    #[test_case(
+        None,
+        None,
+        "https://storage.googleapis.com@other.example.com/upload?upload_id=session-123";
+        "userinfo before different host"
+    )]
+    #[test_case(
+        None,
+        None,
+        "ftp://storage.googleapis.com/upload?upload_id=session-123";
+        "non-http scheme"
+    )]
+    #[test_case(
+        None,
+        None,
+        "/upload/storage/v1/b/bucket/o?upload_id=session-123";
+        "relative URL"
+    )]
+    #[test_case(
+        None,
+        Some("http://127.0.0.1:8080"),
+        "http://127.0.0.1:9090/upload?upload_id=session-123";
+        "different port on local http endpoint"
+    )]
+    #[test_case(
+        None,
+        Some("http://127.0.0.1:8080"),
+        "https://storage.googleapis.com/upload?upload_id=session-123";
+        "https service host when configured endpoint is http"
+    )]
+    #[test_case(
+        None,
+        Some("http://127.0.0.1:8080"),
+        "http://192.0.2.1/upload?upload_id=session-123";
+        "different host on local http endpoint"
+    )]
+    #[serial_test::serial]
+    async fn http_builder_with_url_rejects_invalid_urls(
+        universe_domain: Option<&str>,
+        endpoint: Option<&str>,
+        url: &str,
+    ) -> anyhow::Result<()> {
+        let _env = scoped_env::ScopedEnv::remove("GOOGLE_CLOUD_UNIVERSE_DOMAIN");
+        let client = test_client_with_universe(universe_domain, endpoint).await?;
+        let err = client
+            .http_builder_with_url(Method::PUT, url, "https://storage.googleapis.com")
+            .expect_err("invalid URL should be rejected");
+        assert!(err.is_binding(), "{err:?}");
+        assert!(
+            !err.to_string().contains("session-123"),
+            "error should omit query parameters: {err}"
+        );
+        assert!(
+            !err.to_string().contains("user:pass"),
+            "error should omit userinfo: {err}"
+        );
+        Ok(())
+    }
+
+    async fn test_client_with_universe(
+        universe_domain: Option<&str>,
+        endpoint: Option<&str>,
+    ) -> anyhow::Result<ReqwestClient> {
+        use google_cloud_auth::credentials::{
+            CacheableResource, Credentials, CredentialsProvider, EntityTag,
+        };
+        use google_cloud_auth::errors::CredentialsError;
+
+        #[derive(Debug)]
+        struct FixedUniverseCredentials(Option<String>);
+
+        impl CredentialsProvider for FixedUniverseCredentials {
+            async fn headers(
+                &self,
+                _extensions: http::Extensions,
+            ) -> std::result::Result<CacheableResource<http::HeaderMap>, CredentialsError>
+            {
+                Ok(CacheableResource::New {
+                    data: http::HeaderMap::new(),
+                    entity_tag: EntityTag::default(),
+                })
+            }
+
+            async fn universe_domain(&self) -> Option<String> {
+                self.0.clone()
+            }
+        }
+
+        let mut config = ClientConfig::default();
+        config.universe_domain = universe_domain.map(str::to_string);
+        config.endpoint = endpoint.map(str::to_string);
+        config.cred = Some(Credentials::from(FixedUniverseCredentials(
+            universe_domain.map(str::to_string),
+        )));
+        Ok(ReqwestClient::new(config, "https://storage.googleapis.com").await?)
+    }
+
+    #[tokio::test]
     async fn query() -> anyhow::Result<()> {
         let client = ReqwestClient::new(test_config(), "http://example.com").await?;
         let request = client
