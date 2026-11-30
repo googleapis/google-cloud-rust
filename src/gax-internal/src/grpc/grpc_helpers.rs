@@ -298,11 +298,15 @@ mod tests {
     use crate::headers::X_GOOG_API_KEY;
     use google_cloud_auth::credentials::{CacheableResource, CredentialsProvider, EntityTag};
     use google_cloud_auth::errors::CredentialsError;
+    use google_cloud_gax::backoff_policy::BackoffPolicy;
     use google_cloud_gax::error::rpc::{Code, Status};
     use google_cloud_gax::retry_policy::{Aip194Strict, RetryPolicyExt as _};
+    use google_cloud_gax::retry_state::RetryState;
     use google_cloud_gax::retry_throttler::CircuitBreaker;
     use http::{Extensions, header::HeaderName, header::HeaderValue};
     use pretty_assertions::assert_eq;
+    use std::sync::Arc;
+    use test_case::test_case;
 
     type AuthResult<T> = std::result::Result<T, CredentialsError>;
     type TestResult = anyhow::Result<()>;
@@ -821,10 +825,15 @@ mod tests {
         assert_eq!(counts, [0, 1, 2]);
     }
 
-    #[tokio::test]
-    async fn run_retry_loop_does_not_retry_non_idempotent() {
+    #[test_case(None)]
+    #[test_case(Some(false))]
+    #[tokio::test(start_paused = true)]
+    async fn run_retry_loop_does_not_retry_non_idempotent(idempotent: Option<bool>) {
         // Arrange
-        let options = RequestOptions::default();
+        let mut options = RequestOptions::default();
+        if let Some(idempotent) = idempotent {
+            options.set_idempotency(idempotent);
+        }
 
         // Act
         let counts = prior_attempt_counts(options).await;
@@ -835,10 +844,6 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn run_retry_loop_passes_options_and_remaining_time() -> TestResult {
-        use google_cloud_gax::backoff_policy::BackoffPolicy;
-        use google_cloud_gax::retry_state::RetryState;
-        use std::sync::Arc;
-
         #[derive(Debug)]
         struct FixedBackoff(Duration);
 
