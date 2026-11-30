@@ -82,9 +82,7 @@ impl SingleStreamReader {
 
 impl RecordBatchSource for SingleStreamReader {
     async fn next_record_batch(&mut self) -> Result<Option<RecordBatch>, RowError> {
-        while let Some(response) = self.stream.next().await {
-            let response = response?;
-
+        while let Some(response) = self.stream.next().await.transpose()? {
             if !self.schema_loaded
                 && let Some(ReadRowsResponseSchema::ArrowSchema(arrow_schema)) = response.schema
                 && !arrow_schema.serialized_schema.is_empty()
