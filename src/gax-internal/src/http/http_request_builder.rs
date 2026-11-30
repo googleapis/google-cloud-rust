@@ -198,7 +198,6 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test]
     #[test_case(
         None,
         None,
@@ -284,6 +283,7 @@ mod tests {
         "same origin ipv6 emulator"
     )]
     #[serial_test::serial]
+    #[tokio::test]
     async fn http_builder_with_url_allows_valid_urls(
         universe_domain: Option<&str>,
         endpoint: Option<&str>,
@@ -300,7 +300,6 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test]
     #[test_case(
         None,
         None,
@@ -422,6 +421,7 @@ mod tests {
         "different host on local http endpoint"
     )]
     #[serial_test::serial]
+    #[tokio::test]
     async fn http_builder_with_url_rejects_invalid_urls(
         universe_domain: Option<&str>,
         endpoint: Option<&str>,

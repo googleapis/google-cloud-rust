@@ -55,14 +55,17 @@ pub(crate) fn is_service_host_in_universe(
     default_endpoint: &str,
     universe_domain: &str,
 ) -> bool {
-    let Some(service) = Uri::from_str(default_endpoint)
-        .ok()
-        .and_then(|u| u.authority().and_then(|a| service_from_host(a.host())))
+    let Ok(default_origin) = Uri::from_str(default_endpoint) else {
+        return false;
+    };
+    let Some(service) = default_origin
+        .authority()
+        .and_then(|a| service_from_host(a.host()))
     else {
         return false;
     };
     matches!(
-        parse_host_in_universe(host, &service, universe_domain),
+        parse_host_in_universe(host, service, universe_domain),
         Some(UniverseHost::Global | UniverseHost::Regional | UniverseHost::Locational)
     )
 }
@@ -79,12 +82,19 @@ enum UniverseHost {
     Other,
 }
 
-fn service_from_host(host: &str) -> Option<String> {
-    let host = host.to_ascii_lowercase();
-    host.strip_suffix(DEFAULT_UNIVERSE_DOMAIN)
+fn strip_ascii_suffix<'a>(value: &'a str, suffix: &str) -> Option<&'a str> {
+    if suffix.is_empty() {
+        return None;
+    }
+    let split = value.len().checked_sub(suffix.len())?;
+    let (prefix, tail) = value.split_at_checked(split)?;
+    tail.eq_ignore_ascii_case(suffix).then_some(prefix)
+}
+
+fn service_from_host(host: &str) -> Option<&str> {
+    strip_ascii_suffix(host, DEFAULT_UNIVERSE_DOMAIN)
         .and_then(|s| s.strip_suffix('.'))
         .filter(|s| !s.is_empty() && !s.contains('.'))
-        .map(str::to_string)
 }
 
 fn parse_host_in_universe(
@@ -92,31 +102,25 @@ fn parse_host_in_universe(
     service: &str,
     universe_domain: &str,
 ) -> Option<UniverseHost> {
-    if universe_domain.is_empty() {
-        return None;
-    }
-    let host = host.to_ascii_lowercase();
-    let universe_domain = universe_domain.to_ascii_lowercase();
-    let prefix = host
-        .strip_suffix(&universe_domain)
-        .and_then(|s| s.strip_suffix('.'))?;
+    let prefix = strip_ascii_suffix(host, universe_domain).and_then(|s| s.strip_suffix('.'))?;
 
     // Accept any valid DNS label for `{region}` because the universe domain
     // owner controls those subdomains.
     let mut parts = prefix.split('.');
     let kind = match (parts.next(), parts.next(), parts.next(), parts.next()) {
         // Global endpoint: `{service}.{universe_domain}`
-        (Some(s), None, None, None) if s == service => UniverseHost::Global,
+        (Some(s), None, None, None) if s.eq_ignore_ascii_case(service) => UniverseHost::Global,
         // Regional endpoint: `{service}.{region}.rep.{universe_domain}`
-        (Some(s), Some(region), Some("rep"), None)
-            if s == service && is_valid_dns_label(region) =>
+        (Some(s), Some(region), Some(rep), None)
+            if s.eq_ignore_ascii_case(service)
+                && rep.eq_ignore_ascii_case("rep")
+                && is_valid_dns_label(region) =>
         {
             UniverseHost::Regional
         }
         // Locational endpoint: `{region}-{service}.{universe_domain}`
         (Some(location), None, None, None)
-            if location
-                .strip_suffix(service)
+            if strip_ascii_suffix(location, service)
                 .and_then(|s| s.strip_suffix('-'))
                 .is_some_and(is_valid_dns_label) =>
         {
@@ -157,7 +161,7 @@ fn origin_and_header(
 
     let Some(endpoint) = endpoint else {
         // No endpoint provided, use the default service host.
-        return service_at_universe(scheme, &service, universe_domain);
+        return service_at_universe(scheme, service, universe_domain);
     };
     let custom_origin = Uri::from_str(endpoint).map_err(HostError::Uri)?;
     let custom_host = custom_origin
@@ -167,10 +171,10 @@ fn origin_and_header(
         .to_string();
 
     let (kind, universe_domain) =
-        if let Some(kind) = parse_host_in_universe(&custom_host, &service, universe_domain) {
+        if let Some(kind) = parse_host_in_universe(&custom_host, service, universe_domain) {
             (kind, universe_domain)
         } else if let Some(kind) =
-            parse_host_in_universe(&custom_host, &service, DEFAULT_UNIVERSE_DOMAIN)
+            parse_host_in_universe(&custom_host, service, DEFAULT_UNIVERSE_DOMAIN)
         {
             (kind, DEFAULT_UNIVERSE_DOMAIN)
         } else {
@@ -181,7 +185,7 @@ fn origin_and_header(
         UniverseHost::Regional | UniverseHost::Locational => Ok((custom_origin, custom_host)),
         // Global endpoints and VPC-SC/PSC fall back to `{service}.{universe_domain}`.
         UniverseHost::Global | UniverseHost::Other => {
-            service_at_universe(scheme, &service, universe_domain)
+            service_at_universe(scheme, service, universe_domain)
         }
     }
 }

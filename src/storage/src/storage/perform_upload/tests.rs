@@ -435,7 +435,6 @@ async fn test_client_for_universe(
     test_inner_client(builder).await
 }
 
-#[tokio::test]
 #[test_case(
     None,
     None,
@@ -485,6 +484,7 @@ async fn test_client_for_universe(
     "VPC-SC custom universe to locational host"
 )]
 #[serial_test::serial]
+#[tokio::test]
 async fn handle_start_resumable_upload_response_allows_valid_location(
     universe_domain: Option<&str>,
     endpoint: Option<&str>,
@@ -501,7 +501,6 @@ async fn handle_start_resumable_upload_response_allows_valid_location(
     Ok(())
 }
 
-#[tokio::test]
 #[test_case(
     Some("my-universe.com"),
     None,
@@ -575,6 +574,7 @@ async fn handle_start_resumable_upload_response_allows_valid_location(
     "malformed locational host"
 )]
 #[serial_test::serial]
+#[tokio::test]
 async fn handle_start_resumable_upload_response_rejects_invalid_location(
     universe_domain: Option<&str>,
     endpoint: Option<&str>,
