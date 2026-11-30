@@ -31,6 +31,7 @@ use google_cloud_gax::retry_policy::RetryPolicyExt;
 use http_body_util::BodyExt;
 use httptest::{Expectation, Server, matchers::*, responders::*};
 use serde_json::{Value, json};
+use test_case::test_case;
 
 type Result = anyhow::Result<()>;
 
@@ -346,16 +347,62 @@ async fn upload_object_error_credentials() -> Result {
     Ok(())
 }
 
+#[test_case("malformed"; "missing prefix")]
+#[test_case("projects/_/buckets/"; "empty bucket ID")]
+#[test_case("projects/_/buckets/."; "dot segment")]
+#[test_case("projects/_/buckets/.."; "dot-dot segment")]
+#[test_case("projects/_/buckets/a/b"; "slash in bucket ID")]
+#[test_case("projects/_/buckets/../other-bucket"; "dot-dot prefix with slash")]
+#[test_case("projects/_/buckets/a/"; "trailing slash")]
 #[tokio::test]
-async fn upload_object_bad_bucket() -> Result {
+async fn upload_object_bad_bucket(bucket: &str) -> Result {
     let inner = test_inner_client(test_builder()).await;
     let options = inner.options.clone();
     let stub = crate::storage::transport::Storage::new_test(inner.clone());
-    let builder = WriteObject::new(stub, "malformed", "object", "hello", options);
-    let _ = perform_upload(inner, builder)
+    let builder = WriteObject::new(stub, bucket, "object", "hello", options);
+    let err = perform_upload(inner, builder)
         .single_shot_builder(SizeHint::new())
         .await
         .expect_err("malformed bucket string should error");
+    assert!(err.is_binding(), "bucket={bucket}, err={err:?}");
+    Ok(())
+}
+
+#[test_case("my-bucket", "my-bucket")]
+#[test_case("my.bucket_1~a", "my.bucket_1~a")]
+#[test_case("a..b", "a..b")]
+#[test_case("a\\..\\b", "a%5C..%5Cb")]
+#[test_case("a?b=c#d", "a%3Fb%3Dc%23d")]
+#[test_case("%2e%2e", "%252e%252e")]
+#[test_case("a%2Fb", "a%252Fb")]
+#[test_case("bucket name", "bucket%20name")]
+#[test_case("test-\u{e9}", "test-%C3%A9")]
+#[tokio::test]
+async fn upload_object_percent_encoding_bucket_name(bucket_id: &str, want: &str) -> Result {
+    let inner = test_inner_client(test_builder()).await;
+    let options = inner.options.clone();
+    let stub = crate::storage::transport::Storage::new_test(inner.clone());
+    let builder = WriteObject::new(
+        stub,
+        format!("projects/_/buckets/{bucket_id}"),
+        "object",
+        "hello",
+        options,
+    );
+    let request = perform_upload(inner, builder)
+        .single_shot_builder(SizeHint::new())
+        .await?
+        .build_for_tests()
+        .await?;
+    assert_eq!(
+        request.url().path(),
+        format!("/upload/storage/v1/b/{want}/o")
+    );
+    assert_eq!(
+        request.url().query(),
+        Some("uploadType=multipart&name=object")
+    );
+    assert_eq!(request.url().fragment(), None);
     Ok(())
 }
 
