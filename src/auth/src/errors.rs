@@ -126,14 +126,11 @@ pub(crate) fn is_gax_error_retryable(err: &GaxError) -> bool {
 }
 
 fn is_retryable(err: &reqwest::Error) -> bool {
-    if err.is_connect() {
-        // Connection errors are transient more often than not. A bad
-        // configuration can point to a non-existing service, and that will
-        // never recover. However: (1) we expect this to be rare, and (2) this
-        // is what limiting retry policies and backoff policies handle.
-        return true;
-    }
-    if err.is_request() {
+    if err.is_connect() || err.is_request() || err.is_timeout() {
+        // Connection, request, and timeout errors are transient more often than
+        // not. A bad configuration can point to a non-existing service, and
+        // that will never recover. However: (1) we expect this to be rare, and
+        // (2) this is what limiting retry policies and backoff policies handle.
         return true;
     }
     err.status().is_some_and(is_retryable_code)

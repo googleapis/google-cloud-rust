@@ -15,14 +15,16 @@
 //! Implements parallel upload sessions over gRPC.
 
 use super::segment_payload::SegmentPayload;
-use super::{Client, GrpcClient};
+use super::{Client, GrpcClient, TonicStreaming};
 use crate::google::storage::v2;
 use crate::model::Object;
 use crate::model_ext::{AbortSessionResponse, CreateObjectWriteSessionRequest, Segment};
 use crate::request_options::RequestOptions;
 use crate::storage::info::X_GOOG_API_CLIENT_HEADER;
+use crate::streaming_source::StreamingSource;
 use crate::stub::ParallelUploadSession;
 use crate::{Error, Result};
+use gaxi::grpc::from_status::to_gax_error;
 use gaxi::grpc::tonic::{Extensions, GrpcMethod};
 use gaxi::path_parameter::PathMismatchBuilder;
 use gaxi::prost::FromProto;
@@ -31,6 +33,25 @@ use google_cloud_gax::error::binding::BindingError;
 use http::uri::PathAndQuery;
 use std::collections::BTreeMap;
 use std::sync::Mutex;
+use tokio::sync::mpsc::{self, Receiver, Sender};
+
+/// Maximum payload size per `BidiWriteSegmentRequest` message (2 MiB).
+const MAX_WRITE_CHUNK_SIZE: usize = 2 * 1024 * 1024;
+/// Bounded request queue depth per segment stream.
+///
+/// Keeps the producer up to two chunks ahead of the transport while capping
+/// queued payload memory to `WRITE_CHANNEL_CAPACITY * MAX_WRITE_CHUNK_SIZE`
+/// (4 MiB) per active segment stream.
+const WRITE_CHANNEL_CAPACITY: usize = 2;
+
+/// The result of sending the requests for one segment.
+enum SendOutcome {
+    /// All the requests were sent. Holds the number of bytes sent.
+    Sent(u64),
+    /// The stream closed before all the requests were sent. This is not an
+    /// error on its own, so that an error in the response takes precedence.
+    StreamClosed,
+}
 
 /// Implements [crate::stub::ParallelUploadSession] using gRPC.
 ///
@@ -111,6 +132,150 @@ where
         }
         i32::try_from(segments.len()).map_err(Error::binding)
     }
+
+    /// Makes a single attempt to write a segment.
+    async fn write_segment_once(
+        &self,
+        segment_number: u32,
+        segment_payload: &mut SegmentPayload,
+    ) -> Result<Segment> {
+        let hint = segment_payload.size_hint().await?;
+        if hint.lower() > self.segment_size_bytes {
+            return Err(self.oversized_segment_error(segment_number));
+        }
+
+        let (tx, rx) = mpsc::channel(WRITE_CHANNEL_CAPACITY);
+        // Send the requests while waiting for the response. The response may
+        // not arrive until the service receives `finish_write`.
+        let (outcome, segment) = tokio::try_join!(
+            self.send_segment_requests(segment_number, segment_payload, tx),
+            self.recv_segment_response(rx),
+        )?;
+        let SendOutcome::Sent(bytes_written) = outcome else {
+            return Err(Error::io(
+                "segment write stream closed before finish_write was sent",
+            ));
+        };
+        let acknowledged = u64::try_from(segment.size_bytes).map_err(Error::deser)?;
+        if acknowledged != bytes_written {
+            // Treat a size mismatch as an I/O error so retries can re-upload the segment.
+            return Err(Error::io(format!(
+                "segment {segment_number} size mismatch: sent {bytes_written} bytes, server acknowledged {acknowledged} bytes"
+            )));
+        }
+
+        // Allow overwriting an existing entry for re-uploads and hedged attempts.
+        self.completed_segments
+            .lock()
+            .expect("never poisoned")
+            .insert(segment_number, bytes_written);
+        Ok(Segment::from(segment))
+    }
+
+    async fn send_segment_requests(
+        &self,
+        segment_number: u32,
+        segment_payload: &mut SegmentPayload,
+        tx: Sender<v2::BidiWriteSegmentRequest>,
+    ) -> Result<SendOutcome> {
+        let mut bytes_written: u64 = 0;
+        let mut is_first = true;
+
+        while let Some(chunk) = segment_payload.next().await {
+            let mut chunk = chunk?;
+            while !chunk.is_empty() {
+                let split_at = chunk.len().min(MAX_WRITE_CHUNK_SIZE);
+                let piece = chunk.split_to(split_at);
+                let piece_len = piece.len() as u64;
+                if piece_len > self.segment_size_bytes - bytes_written {
+                    return Err(self.oversized_segment_error(segment_number));
+                }
+
+                let request = self.build_segment_request(
+                    segment_number,
+                    &mut is_first,
+                    bytes_written,
+                    Some(v2::ChecksummedData {
+                        content: piece,
+                        // TODO: compute per-chunk CRC32C.
+                        crc32c: None,
+                    }),
+                    false,
+                )?;
+                if tx.send(request).await.is_err() {
+                    return Ok(SendOutcome::StreamClosed);
+                }
+                bytes_written += piece_len;
+            }
+        }
+
+        let final_request =
+            self.build_segment_request(segment_number, &mut is_first, bytes_written, None, true)?;
+        if tx.send(final_request).await.is_err() {
+            return Ok(SendOutcome::StreamClosed);
+        }
+        Ok(SendOutcome::Sent(bytes_written))
+    }
+
+    async fn recv_segment_response(
+        &self,
+        rx: Receiver<v2::BidiWriteSegmentRequest>,
+    ) -> Result<v2::Segment> {
+        let response = self
+            .client
+            .bidi_write_segment(
+                method("BidiWriteSegment"),
+                PathAndQuery::from_static("/google.storage.v2.Storage/BidiWriteSegment"),
+                rx,
+                self.options.gax(),
+                &X_GOOG_API_CLIENT_HEADER,
+                &self.request_params,
+            )
+            .await?
+            .map_err(to_gax_error)?;
+        let mut stream = response.into_inner();
+        let Some(message) = stream.next_message().await.map_err(to_gax_error)? else {
+            return Err(Error::io("segment write stream closed without a response"));
+        };
+        // Drain the stream to consume trailing gRPC status and avoid RST_STREAM.
+        while stream.next_message().await.map_err(to_gax_error)?.is_some() {}
+        message
+            .segment
+            .ok_or_else(|| Error::deser("segment write response missing segment metadata"))
+    }
+
+    fn build_segment_request(
+        &self,
+        segment_number: u32,
+        is_first: &mut bool,
+        bytes_written: u64,
+        checksummed_data: Option<v2::ChecksummedData>,
+        finish_write: bool,
+    ) -> Result<v2::BidiWriteSegmentRequest> {
+        let write_offset = i64::try_from(bytes_written).map_err(Error::binding)?;
+        let (name, common_object_request_params) = if std::mem::take(is_first) {
+            (
+                format!("{}/segments/{segment_number}", self.session_name),
+                self.params.clone(),
+            )
+        } else {
+            (String::new(), None)
+        };
+        Ok(v2::BidiWriteSegmentRequest {
+            name,
+            write_offset,
+            checksummed_data,
+            finish_write,
+            common_object_request_params,
+        })
+    }
+
+    fn oversized_segment_error(&self, segment_number: u32) -> Error {
+        Error::binding(format!(
+            "segment {segment_number} exceeds the session segment size of {} bytes",
+            self.segment_size_bytes
+        ))
+    }
 }
 
 impl<T> ParallelUploadSession for ParallelUploadSessionTransport<T>
@@ -127,10 +292,15 @@ where
 
     async fn write_segment(
         &self,
-        _segment_number: u32,
-        _segment_payload: SegmentPayload,
+        segment_number: u32,
+        mut segment_payload: SegmentPayload,
     ) -> Result<Segment> {
-        unimplemented!("writing segments is not implemented yet")
+        if segment_number == 0 {
+            return Err(Error::binding("segment_number must be at least 1"));
+        }
+        // TODO: add per-segment retries, redirects, and hedging in follow-ups.
+        self.write_segment_once(segment_number, &mut segment_payload)
+            .await
     }
 
     async fn finalize(&self) -> Result<Object> {
@@ -248,15 +418,21 @@ fn session_request_params(name: &str) -> Result<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::mocks::{MockTestClient, SharedMockClient};
-    use super::super::tests::{permanent_error, test_options};
+    use super::super::mocks::{MockStream, MockTestClient, SharedMockClient};
+    use super::super::tests::{permanent_error, test_options, transient_status};
     use super::*;
     use crate::model::CommonObjectRequestParams;
-    use gaxi::grpc::tonic::Response as TonicResponse;
+    use crate::streaming_source::{Payload, Seek};
+    use bytes::Bytes;
+    use gaxi::grpc::tonic::{Response as TonicResponse, Status as TonicStatus};
     use google_cloud_gax::error::binding::{PathMismatch, SubstitutionFail, SubstitutionMismatch};
+    use google_cloud_gax::error::rpc::Code;
     use static_assertions::assert_impl_all;
+    use std::collections::VecDeque;
     use std::error::Error as _;
+    use std::io::{Error as IoError, ErrorKind};
     use test_case::test_case;
+    use tokio::sync::oneshot;
 
     const BUCKET: &str = "projects/_/buckets/test-bucket";
     const OBJECT: &str = "test-object";
@@ -274,6 +450,14 @@ mod tests {
             name: SESSION.to_string(),
             segment_size_bytes,
             ..v2::ObjectWriteSession::default()
+        }
+    }
+
+    fn proto_params() -> v2::CommonObjectRequestParams {
+        v2::CommonObjectRequestParams {
+            encryption_algorithm: "AES256".to_string(),
+            encryption_key_bytes: Bytes::from_static(b"test-only-key"),
+            ..v2::CommonObjectRequestParams::default()
         }
     }
 
@@ -299,6 +483,109 @@ mod tests {
             params: None,
             completed_segments: Mutex::new(segments.iter().copied().collect()),
         }
+    }
+
+    fn segment_response(
+        segment_number: u32,
+        size_bytes: i64,
+        crc32c: u32,
+    ) -> v2::BidiWriteSegmentResponse {
+        v2::BidiWriteSegmentResponse {
+            segment: Some(v2::Segment {
+                name: format!("{SESSION}/segments/{segment_number}"),
+                size_bytes,
+                segment_crc32c: crc32c,
+            }),
+        }
+    }
+
+    fn completed(
+        transport: &ParallelUploadSessionTransport<SharedMockClient>,
+    ) -> BTreeMap<u32, u64> {
+        transport
+            .completed_segments
+            .lock()
+            .expect("never poisoned")
+            .clone()
+    }
+
+    /// Simulates the service side of a segment stream.
+    ///
+    /// Replies with `response`, if any, once it receives `finish_write`. Sends
+    /// the requests it received to `captured` once the client closes the stream.
+    fn collect_and_respond(
+        mut rx: Receiver<v2::BidiWriteSegmentRequest>,
+        response: Option<v2::BidiWriteSegmentResponse>,
+        captured: oneshot::Sender<Vec<v2::BidiWriteSegmentRequest>>,
+    ) -> TonicResponse<MockStream> {
+        let (resp_tx, resp_rx) = mpsc::channel(1);
+        tokio::spawn(async move {
+            let mut requests = Vec::new();
+            while let Some(request) = rx.recv().await {
+                let finished = request.finish_write;
+                requests.push(request);
+                if finished {
+                    break;
+                }
+            }
+            if let Some(response) = response {
+                let _ = resp_tx.send(Ok(response)).await;
+            }
+            while let Some(request) = rx.recv().await {
+                requests.push(request);
+            }
+            let _ = captured.send(requests);
+        });
+        TonicResponse::new(resp_rx)
+    }
+
+    /// Expects one segment stream served by `collect_and_respond` and returns
+    /// the receiver for the requests.
+    fn expect_segment_stream(
+        mock: &mut MockTestClient,
+        response: Option<v2::BidiWriteSegmentResponse>,
+    ) -> oneshot::Receiver<Vec<v2::BidiWriteSegmentRequest>> {
+        let (captured_tx, captured_rx) = oneshot::channel();
+        mock.expect_bidi_write_segment()
+            .times(1)
+            .return_once(move |_, _, rx, _, _, _| {
+                Ok(Ok(collect_and_respond(rx, response, captured_tx)))
+            });
+        captured_rx
+    }
+
+    /// Returns a payload with more chunks than the request channel can hold, so
+    /// the sender is still running when the stream fails.
+    fn many_chunks() -> SegmentPayload {
+        let chunks = vec![Bytes::from_static(b"x"); WRITE_CHANNEL_CAPACITY + 3];
+        SegmentPayload::new(Payload::from(chunks))
+    }
+
+    type ScriptedItem = std::result::Result<Bytes, ErrorKind>;
+
+    /// A source of unknown size that yields scripted chunks and errors.
+    #[derive(Clone)]
+    struct ScriptedSource(VecDeque<ScriptedItem>);
+
+    impl StreamingSource for ScriptedSource {
+        type Error = IoError;
+
+        async fn next(&mut self) -> Option<std::io::Result<Bytes>> {
+            self.0.pop_front().map(|item| item.map_err(IoError::from))
+        }
+    }
+
+    impl Seek for ScriptedSource {
+        type Error = IoError;
+
+        async fn seek(&mut self, _offset: u64) -> std::io::Result<()> {
+            Err(ErrorKind::Unsupported.into())
+        }
+    }
+
+    fn scripted_payload(items: impl IntoIterator<Item = ScriptedItem>) -> SegmentPayload {
+        let source = ScriptedSource(items.into_iter().collect());
+        SegmentPayload::new(Payload::from_stream(source))
     }
 
     #[track_caller]
@@ -345,6 +632,8 @@ mod tests {
         need_send(&create);
 
         let transport = transport(MockTestClient::new(), SESSION, &[]);
+        let write = transport.write_segment(1, SegmentPayload::new(Payload::from("hello")));
+        need_send(&write);
         let finalize = transport.finalize();
         need_send(&finalize);
         let abort = transport.abort();
@@ -358,11 +647,7 @@ mod tests {
         assert!(without_params.contains("params: None"), "{without_params}");
         assert!(!without_params.contains("[censored]"), "{without_params}");
 
-        t.params = Some(v2::CommonObjectRequestParams {
-            encryption_algorithm: "AES256".to_string(),
-            encryption_key_bytes: bytes::Bytes::from_static(b"test-only-key"),
-            ..v2::CommonObjectRequestParams::default()
-        });
+        t.params = Some(proto_params());
         let with_params = format!("{t:?}");
         assert!(with_params.contains("[censored]"), "{with_params}");
         assert!(!with_params.contains("test-only-key"), "{with_params}");
@@ -483,6 +768,362 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn write_segment_success() -> anyhow::Result<()> {
+        let params = proto_params();
+        let (captured_tx, captured_rx) = oneshot::channel();
+
+        let mut mock = MockTestClient::new();
+        mock.expect_bidi_write_segment().times(1).return_once(
+            move |extensions, path, rx, options, header, routing| {
+                assert_method(&extensions, &path, "BidiWriteSegment");
+                assert_eq!(header, X_GOOG_API_CLIENT_HEADER.as_str());
+                assert_eq!(routing, ROUTING);
+                assert_eq!(options.user_agent().as_deref(), Some("test-agent"));
+                let response = segment_response(1, 11, 42);
+                Ok(Ok(collect_and_respond(rx, Some(response), captured_tx)))
+            },
+        );
+
+        let mut transport = transport(mock, SESSION, &[]);
+        transport.params = Some(params.clone());
+        transport.options.with_user_agent("test-agent");
+
+        // The empty chunk is skipped.
+        let payload = SegmentPayload::new(Payload::from(vec![
+            Bytes::from_static(b"hello"),
+            Bytes::new(),
+            Bytes::from_static(b" world"),
+        ]));
+        let got = transport.write_segment(1, payload).await?;
+        let want = Segment::new()
+            .set_name(format!("{SESSION}/segments/1"))
+            .set_size_bytes(11)
+            .set_segment_crc32c(42);
+        assert_eq!(got, want);
+        assert_eq!(completed(&transport), BTreeMap::from([(1, 11)]));
+
+        // Only the first request includes the name and the parameters.
+        let want = vec![
+            v2::BidiWriteSegmentRequest {
+                name: format!("{SESSION}/segments/1"),
+                checksummed_data: Some(v2::ChecksummedData {
+                    content: Bytes::from_static(b"hello"),
+                    crc32c: None,
+                }),
+                common_object_request_params: Some(params),
+                ..v2::BidiWriteSegmentRequest::default()
+            },
+            v2::BidiWriteSegmentRequest {
+                write_offset: 5,
+                checksummed_data: Some(v2::ChecksummedData {
+                    content: Bytes::from_static(b" world"),
+                    crc32c: None,
+                }),
+                ..v2::BidiWriteSegmentRequest::default()
+            },
+            v2::BidiWriteSegmentRequest {
+                write_offset: 11,
+                finish_write: true,
+                ..v2::BidiWriteSegmentRequest::default()
+            },
+        ];
+        assert_eq!(captured_rx.await?, want);
+        Ok(())
+    }
+
+    #[test_case(&[MAX_WRITE_CHUNK_SIZE]; "exact max chunk boundary")]
+    #[test_case(&[MAX_WRITE_CHUNK_SIZE, MAX_WRITE_CHUNK_SIZE, 5]; "multiple chunks with remainder")]
+    #[tokio::test]
+    async fn write_segment_splits_large_chunks(expected_lens: &[usize]) -> anyhow::Result<()> {
+        let total_len: usize = expected_lens.iter().sum();
+        let data = (0..total_len).map(|i| (i % 251) as u8).collect::<Bytes>();
+        let size = data.len() as i64;
+
+        let mut mock = MockTestClient::new();
+        let requests = expect_segment_stream(&mut mock, Some(segment_response(2, size, 99)));
+
+        let mut transport = transport(mock, SESSION, &[]);
+        transport.segment_size_bytes = data.len() as u64;
+        let payload = SegmentPayload::new(Payload::from(data.clone()));
+        let got = transport.write_segment(2, payload).await?;
+        assert_eq!(got.size_bytes, size);
+
+        let requests = requests.await?;
+        let got = requests
+            .iter()
+            .map(|r| {
+                let len = r.checksummed_data.as_ref().map(|d| d.content.len());
+                (r.write_offset, len, r.finish_write)
+            })
+            .collect::<Vec<_>>();
+        let mut offset = 0_i64;
+        let mut want = Vec::with_capacity(expected_lens.len() + 1);
+        for &len in expected_lens {
+            want.push((offset, Some(len), false));
+            offset += len as i64;
+        }
+        want.push((size, None, true));
+        assert_eq!(got, want);
+        let sent = requests
+            .into_iter()
+            .filter_map(|r| r.checksummed_data)
+            .flat_map(|d| d.content)
+            .collect::<Bytes>();
+        assert!(sent == data, "the chunks must add up to the payload");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn write_segment_empty_payload() -> anyhow::Result<()> {
+        let params = proto_params();
+        let mut mock = MockTestClient::new();
+        let requests = expect_segment_stream(&mut mock, Some(segment_response(1, 0, 0)));
+
+        let mut transport = transport(mock, SESSION, &[]);
+        transport.params = Some(params.clone());
+        let payload = SegmentPayload::new(Payload::from(Bytes::new()));
+        let got = transport.write_segment(1, payload).await?;
+        assert_eq!(got.size_bytes, 0);
+        assert_eq!(completed(&transport), BTreeMap::from([(1, 0)]));
+
+        // A single request has the name, the parameters, and `finish_write`.
+        let want = v2::BidiWriteSegmentRequest {
+            name: format!("{SESSION}/segments/1"),
+            finish_write: true,
+            common_object_request_params: Some(params),
+            ..v2::BidiWriteSegmentRequest::default()
+        };
+        assert_eq!(requests.await?, vec![want]);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn write_segment_overwrites_existing_entry() -> anyhow::Result<()> {
+        let mut mock = MockTestClient::new();
+        let _requests = expect_segment_stream(&mut mock, Some(segment_response(1, 8, 20)));
+
+        let transport = transport(mock, SESSION, &[(1, 5)]);
+        let payload = SegmentPayload::new(Payload::from("override"));
+        let got = transport.write_segment(1, payload).await?;
+        assert_eq!(got.size_bytes, 8);
+        assert_eq!(completed(&transport), BTreeMap::from([(1, 8)]));
+        Ok(())
+    }
+
+    #[test_case(0, 5; "segment number zero")]
+    #[test_case(1, SEGMENT_SIZE as usize + 1; "payload larger than the segment size")]
+    #[tokio::test]
+    async fn write_segment_rejected_before_stream(segment_number: u32, size: usize) {
+        let mut mock = MockTestClient::new();
+        // The problem is detected before a request is sent.
+        mock.expect_bidi_write_segment().never();
+
+        let transport = transport(mock, SESSION, &[]);
+        let payload = SegmentPayload::new(Payload::from(Bytes::from(vec![0_u8; size])));
+        let err = transport
+            .write_segment(segment_number, payload)
+            .await
+            .unwrap_err();
+        assert!(err.is_binding(), "{err:?}");
+        assert!(completed(&transport).is_empty());
+    }
+
+    #[tokio::test]
+    async fn write_segment_oversized_while_streaming() -> anyhow::Result<()> {
+        let mut mock = MockTestClient::new();
+        let requests = expect_segment_stream(&mut mock, None);
+
+        // The size is unknown in advance. More than `WRITE_CHANNEL_CAPACITY`
+        // chunks fill the segment and the request channel, so the stream is
+        // open by the time the final chunk exceeds the segment size.
+        let chunk_size = 256;
+        let remainder = SEGMENT_SIZE as usize - chunk_size * WRITE_CHANNEL_CAPACITY;
+        let items = std::iter::repeat_n(
+            Ok(Bytes::from(vec![1_u8; chunk_size])),
+            WRITE_CHANNEL_CAPACITY,
+        )
+        .chain([
+            Ok(Bytes::from(vec![2_u8; remainder])),
+            Ok(Bytes::from_static(b"x")),
+        ]);
+        let payload = scripted_payload(items);
+        let transport = transport(mock, SESSION, &[]);
+        let err = transport.write_segment(1, payload).await.unwrap_err();
+        assert!(err.is_binding(), "{err:?}");
+        assert!(completed(&transport).is_empty());
+        let requests = requests.await?;
+        assert!(!requests.is_empty());
+        assert!(requests.iter().all(|r| !r.finish_write), "{requests:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn write_segment_source_read_error() -> anyhow::Result<()> {
+        let mut mock = MockTestClient::new();
+        let requests = expect_segment_stream(&mut mock, None);
+
+        // More than `WRITE_CHANNEL_CAPACITY` chunks precede the error, so the
+        // stream is open by the time the source fails.
+        let items =
+            std::iter::repeat_n(Ok(Bytes::from_static(b"chunk")), WRITE_CHANNEL_CAPACITY + 1)
+                .chain([Err(ErrorKind::BrokenPipe)]);
+        let payload = scripted_payload(items);
+        let transport = transport(mock, SESSION, &[]);
+        let err = transport.write_segment(1, payload).await.unwrap_err();
+        assert!(err.is_serialization(), "{err:?}");
+        assert_eq!(
+            err.source()
+                .and_then(|e| e.downcast_ref::<IoError>())
+                .map(IoError::kind),
+            Some(ErrorKind::BrokenPipe),
+            "{err:?}"
+        );
+        assert!(completed(&transport).is_empty());
+        let requests = requests.await?;
+        assert!(!requests.is_empty());
+        assert!(requests.iter().all(|r| !r.finish_write), "{requests:?}");
+        Ok(())
+    }
+
+    #[test_case(true; "client error")]
+    #[test_case(false; "initial grpc status")]
+    #[tokio::test]
+    async fn write_segment_open_error(client_error: bool) {
+        let mut mock = MockTestClient::new();
+        mock.expect_bidi_write_segment()
+            .times(1)
+            .return_once(move |_, _, _, _, _, _| {
+                if client_error {
+                    Err(permanent_error())
+                } else {
+                    Ok(Err(TonicStatus::permission_denied("uh-oh")))
+                }
+            });
+
+        let transport = transport(mock, SESSION, &[]);
+        let err = transport.write_segment(1, many_chunks()).await.unwrap_err();
+        assert_eq!(
+            err.status().map(|s| s.code),
+            Some(Code::PermissionDenied),
+            "{err:?}"
+        );
+        assert!(completed(&transport).is_empty());
+    }
+
+    #[test_case(false; "immediate status")]
+    #[test_case(true; "status after sender sees closed stream")]
+    #[tokio::test]
+    async fn write_segment_mid_stream_server_error(yield_first: bool) {
+        let mut mock = MockTestClient::new();
+        mock.expect_bidi_write_segment()
+            .times(1)
+            .return_once(move |_, _, mut rx, _, _, _| {
+                let (resp_tx, resp_rx) = mpsc::channel(1);
+                tokio::spawn(async move {
+                    let _ = rx.recv().await;
+                    drop(rx);
+                    if yield_first {
+                        // Let the sender find the closed stream before the reply.
+                        tokio::task::yield_now().await;
+                    }
+                    let _ = resp_tx.send(Err(transient_status())).await;
+                });
+                Ok(Ok(TonicResponse::new(resp_rx)))
+            });
+
+        let transport = transport(mock, SESSION, &[]);
+        let err = transport.write_segment(1, many_chunks()).await.unwrap_err();
+        assert_eq!(
+            err.status().map(|s| s.code),
+            Some(Code::Unavailable),
+            "{err:?}"
+        );
+        assert!(completed(&transport).is_empty());
+    }
+
+    #[test_case(WRITE_CHANNEL_CAPACITY + 1; "during data chunks")]
+    #[test_case(WRITE_CHANNEL_CAPACITY; "before finish_write")]
+    #[tokio::test]
+    async fn write_segment_premature_response(chunk_count: usize) {
+        let mut mock = MockTestClient::new();
+        // The service closes the request stream and acknowledges the buffered
+        // bytes without waiting for `finish_write`.
+        let size = WRITE_CHANNEL_CAPACITY as i64;
+        mock.expect_bidi_write_segment()
+            .times(1)
+            .return_once(move |_, _, rx, _, _, _| {
+                drop(rx);
+                let (resp_tx, resp_rx) = mpsc::channel(1);
+                resp_tx
+                    .try_send(Ok(segment_response(1, size, 0)))
+                    .expect("channel has capacity");
+                Ok(Ok(TonicResponse::new(resp_rx)))
+            });
+
+        let transport = transport(mock, SESSION, &[]);
+        let chunks = vec![Bytes::from_static(b"x"); chunk_count];
+        let payload = SegmentPayload::new(Payload::from(chunks));
+        let err = transport.write_segment(1, payload).await.unwrap_err();
+        assert!(err.is_io(), "{err:?}");
+        assert!(err.to_string().contains("before finish_write"), "{err:?}");
+        assert!(completed(&transport).is_empty());
+    }
+
+    #[tokio::test]
+    async fn write_segment_trailing_error() {
+        let mut mock = MockTestClient::new();
+        mock.expect_bidi_write_segment()
+            .times(1)
+            .return_once(|_, _, mut rx, _, _, _| {
+                let (resp_tx, resp_rx) = mpsc::channel(2);
+                tokio::spawn(async move {
+                    while let Some(request) = rx.recv().await {
+                        if request.finish_write {
+                            break;
+                        }
+                    }
+                    let _ = resp_tx.send(Ok(segment_response(1, 5, 42))).await;
+                    let _ = resp_tx.send(Err(transient_status())).await;
+                });
+                Ok(Ok(TonicResponse::new(resp_rx)))
+            });
+
+        let transport = transport(mock, SESSION, &[]);
+        let payload = SegmentPayload::new(Payload::from("hello"));
+        let err = transport.write_segment(1, payload).await.unwrap_err();
+        assert_eq!(
+            err.status().map(|s| s.code),
+            Some(Code::Unavailable),
+            "{err:?}"
+        );
+        assert!(completed(&transport).is_empty());
+    }
+
+    #[test_case(None, true; "stream closed without response")]
+    #[test_case(Some(v2::BidiWriteSegmentResponse::default()), false; "missing segment metadata")]
+    #[test_case(Some(segment_response(1, 4, 0)), true; "short ack")]
+    #[test_case(Some(segment_response(1, 6, 0)), true; "long ack")]
+    #[test_case(Some(segment_response(1, -1, 0)), false; "negative ack")]
+    #[tokio::test]
+    async fn write_segment_invalid_response(
+        response: Option<v2::BidiWriteSegmentResponse>,
+        expect_io: bool,
+    ) {
+        let mut mock = MockTestClient::new();
+        let _requests = expect_segment_stream(&mut mock, response);
+
+        let transport = transport(mock, SESSION, &[]);
+        let payload = SegmentPayload::new(Payload::from("hello"));
+        let err = transport.write_segment(1, payload).await.unwrap_err();
+        if expect_io {
+            assert!(err.is_io(), "{err:?}");
+        } else {
+            assert!(err.is_deserialization(), "{err:?}");
+        }
+        assert!(completed(&transport).is_empty());
+    }
+
+    #[tokio::test]
     async fn finalize_success() -> anyhow::Result<()> {
         let mut mock = MockTestClient::new();
         mock.expect_finalize_object_write_session()
@@ -570,11 +1211,7 @@ mod tests {
 
     #[tokio::test]
     async fn finalize_sends_params_from_create() -> anyhow::Result<()> {
-        let want = v2::CommonObjectRequestParams {
-            encryption_algorithm: "AES256".to_string(),
-            encryption_key_bytes: bytes::Bytes::from_static(b"test-only-key"),
-            ..v2::CommonObjectRequestParams::default()
-        };
+        let want = proto_params();
 
         let mut mock = MockTestClient::new();
         mock.expect_create_object_write_session()
@@ -596,7 +1233,7 @@ mod tests {
         let request = create_request().set_params(
             CommonObjectRequestParams::new()
                 .set_encryption_algorithm("AES256")
-                .set_encryption_key_bytes(bytes::Bytes::from_static(b"test-only-key")),
+                .set_encryption_key_bytes(Bytes::from_static(b"test-only-key")),
         );
         let transport = create(mock, request).await?;
 

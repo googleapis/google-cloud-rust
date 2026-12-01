@@ -544,15 +544,7 @@ impl Reader {
 
     async fn http_request_builder(&self) -> Result<HttpRequestBuilder> {
         // Collect the required bucket and object parameters.
-        let bucket = &self.request.bucket;
-        let bucket_id = bucket
-            .as_str()
-            .strip_prefix("projects/_/buckets/")
-            .ok_or_else(|| {
-                Error::binding(format!(
-                    "malformed bucket name, it must start with `projects/_/buckets/`: {bucket}"
-                ))
-            })?;
+        let bucket_id = encoded_bucket_id(&self.request.bucket)?;
         let object = &self.request.object;
 
         // Build the request.
@@ -1348,14 +1340,18 @@ mod tests {
         Ok(())
     }
 
+    #[test_case("malformed"; "missing prefix")]
+    #[test_case("projects/_/buckets/.."; "dot-dot segment")]
+    #[test_case("projects/_/buckets/a/b"; "slash in bucket ID")]
     #[tokio::test]
-    async fn read_object_bad_bucket() -> Result {
+    async fn read_object_bad_bucket(bucket: &str) -> Result {
         let inner = test_inner_client(test_builder()).await;
         let stub = crate::storage::transport::Storage::new_test(inner.clone());
-        let builder = ReadObject::new(stub, "malformed", "object", inner.options.clone());
-        let _ = http_request_builder(inner, builder)
+        let builder = ReadObject::new(stub, bucket, "object", inner.options.clone());
+        let err = http_request_builder(inner, builder)
             .await
             .expect_err("malformed bucket string should error");
+        assert!(err.is_binding(), "bucket={bucket}, err={err:?}");
         Ok(())
     }
 
@@ -1617,6 +1613,38 @@ mod tests {
             request.url().path(),
             format!("/storage/v1/b/bucket/o/{want}")
         );
+        Ok(())
+    }
+
+    #[test_case("my-bucket", "my-bucket")]
+    #[test_case("my.bucket_1~a", "my.bucket_1~a")]
+    #[test_case("a..b", "a..b")]
+    #[test_case("a\\..\\b", "a%5C..%5Cb")]
+    #[test_case("a?b=c#d", "a%3Fb%3Dc%23d")]
+    #[test_case("%2e%2e", "%252e%252e")]
+    #[test_case("a%2Fb", "a%252Fb")]
+    #[test_case("bucket name", "bucket%20name")]
+    #[test_case("test-\u{e9}", "test-%C3%A9")]
+    #[tokio::test]
+    async fn test_percent_encoding_bucket_name(bucket_id: &str, want: &str) -> Result {
+        let inner = test_inner_client(test_builder()).await;
+        let stub = crate::storage::transport::Storage::new_test(inner.clone());
+        let builder = ReadObject::new(
+            stub,
+            format!("projects/_/buckets/{bucket_id}"),
+            "object",
+            inner.options.clone(),
+        );
+        let request = http_request_builder(inner, builder)
+            .await?
+            .build_for_tests()
+            .await?;
+        assert_eq!(
+            request.url().path(),
+            format!("/storage/v1/b/{want}/o/object")
+        );
+        assert_eq!(request.url().query(), Some("alt=media"));
+        assert_eq!(request.url().fragment(), None);
         Ok(())
     }
 
