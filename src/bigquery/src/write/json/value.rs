@@ -18,6 +18,7 @@ use super::Column;
 use crate::model::table_field_schema::Type;
 use prost_reflect::Value;
 use serde::de::{self, DeserializeSeed, Deserializer, MapAccess, SeqAccess, Visitor};
+use serde_json::value::RawValue;
 use std::fmt;
 
 fn parse_f64(s: &str) -> Option<f64> {
@@ -33,9 +34,8 @@ fn parse_f64(s: &str) -> Option<f64> {
 /// Encodes a single JSON value for a [`Column`] into a [`prost_reflect::Value`],
 /// returning `Ok(None)` when the JSON token is `null`.
 ///
-/// Every `serde_json` token callback is overridden so type mismatches report
-/// only the field name and expected BigQuery type, never quoting input values
-/// via `serde`'s default visitor errors.
+/// Type mismatches report only the field name and expected BigQuery type, never
+/// quoting input values via `serde`'s default errors.
 #[derive(Debug)]
 pub(super) struct ValueEncoder<'a>(pub(super) &'a Column);
 
@@ -55,6 +55,32 @@ impl ValueEncoder<'_> {
             self.expected_type()
         )))
     }
+
+    // Reads the raw JSON token so numbers keep their exact text.
+    fn encode_string<'de, D: Deserializer<'de>>(
+        self,
+        deserializer: D,
+    ) -> Result<Option<Value>, D::Error> {
+        let raw: &'de RawValue = serde::Deserialize::deserialize(deserializer)?;
+        let raw = raw.get();
+        if raw == "null" {
+            return Ok(None);
+        }
+        if raw.starts_with('"') {
+            let s: String = serde_json::from_str(raw).map_err(|_| {
+                de::Error::custom(format!(
+                    "invalid string escape for field '{}'",
+                    self.0.proto.name()
+                ))
+            })?;
+            return Ok(Some(Value::String(s)));
+        }
+        if raw.starts_with(['[', '{']) {
+            return self.invalid_value();
+        }
+        // Remaining valid JSON tokens are booleans and numbers.
+        Ok(Some(Value::String(raw.to_owned())))
+    }
 }
 
 impl<'de> DeserializeSeed<'de> for ValueEncoder<'_> {
@@ -62,6 +88,7 @@ impl<'de> DeserializeSeed<'de> for ValueEncoder<'_> {
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
         match self.0.r#type {
+            Type::String => self.encode_string(deserializer),
             Type::Bool
             | Type::Int64
             | Type::Double
@@ -337,6 +364,58 @@ mod tests {
             "{json}: {msg}"
         );
         assert!(!msg.contains("secret_pii"), "{msg}");
+        Ok(())
+    }
+
+    #[test_case(r#""hello""#, Some("hello"))]
+    #[test_case(r#""""#, Some(""))]
+    #[test_case(r#""a\u002db""#, Some("a-b"))]
+    #[test_case("true", Some("true"))]
+    #[test_case("18446744073709551616", Some("18446744073709551616"))]
+    #[test_case("-1.50", Some("-1.50"))]
+    #[test_case("1e309", Some("1e309"))]
+    #[test_case("null", None)]
+    fn string_values(json: &str, want: Option<&str>) -> anyhow::Result<()> {
+        let map = column_map("s", Type::String)?;
+        let col = map.get("s").context("column present")?;
+        assert_eq!(
+            encode(col, json)?,
+            want.map(|s| Value::String(s.to_owned()))
+        );
+        Ok(())
+    }
+
+    #[test_case(r#"["secret_pii"]"#)]
+    #[test_case(r#"{"k": "secret_pii"}"#)]
+    fn string_rejects_invalid_values(json: &str) -> anyhow::Result<()> {
+        let map = column_map("s", Type::String)?;
+        let col = map.get("s").context("column present")?;
+        let err = encode(col, json).expect_err(json);
+        assert!(err.is_data(), "{json}: {err}");
+        assert_eq!(
+            err.to_string(),
+            "invalid value for field 's': expected STRING",
+            "{json}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn string_rejects_lone_surrogate() -> anyhow::Result<()> {
+        let map = column_map("s", Type::String)?;
+        let col = map.get("s").context("column present")?;
+        let err = encode(col, r#""secret_pii\uD800""#).expect_err("lone surrogate should fail");
+        assert!(err.is_data(), "{err}");
+        assert_eq!(err.to_string(), "invalid string escape for field 's'");
+        Ok(())
+    }
+
+    #[test]
+    fn string_rejects_malformed_json() -> anyhow::Result<()> {
+        let map = column_map("s", Type::String)?;
+        let col = map.get("s").context("column present")?;
+        let err = encode(col, "[1,").expect_err("malformed JSON should fail");
+        assert!(!err.is_data(), "{err}");
         Ok(())
     }
 
