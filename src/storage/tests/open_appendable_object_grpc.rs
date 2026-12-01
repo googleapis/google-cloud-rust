@@ -658,14 +658,84 @@ mod conformance {
         Ok(())
     }
 
+    /// Keeps the Tokio run queue non-empty while `start_paused = true` tests perform
+    /// real loopback TCP/gRPC I/O, preventing Tokio from auto-advancing virtual time
+    /// while packets are in flight, and allowing virtual time to advance only during
+    /// explicit [`PausedSleeper::sleep`] calls.
+    struct PausedTimeGuard {
+        active_sleeps: tokio::sync::watch::Sender<usize>,
+        driver: tokio::task::JoinHandle<()>,
+    }
+
+    impl PausedTimeGuard {
+        fn start() -> Self {
+            let (active_sleeps, mut rx) = tokio::sync::watch::channel(0usize);
+            let driver = tokio::spawn(async move {
+                loop {
+                    if *rx.borrow_and_update() == 0 {
+                        tokio::task::yield_now().await;
+                    } else if rx.changed().await.is_err() {
+                        break;
+                    }
+                }
+            });
+            Self {
+                active_sleeps,
+                driver,
+            }
+        }
+
+        fn sleeper(&self) -> PausedSleeper {
+            PausedSleeper(self.active_sleeps.clone())
+        }
+    }
+
+    impl Drop for PausedTimeGuard {
+        fn drop(&mut self) {
+            self.driver.abort();
+        }
+    }
+
+    #[derive(Clone)]
+    struct PausedSleeper(tokio::sync::watch::Sender<usize>);
+
+    impl PausedSleeper {
+        async fn sleep(&self, duration: Duration) {
+            struct ActiveSleepGuard(tokio::sync::watch::Sender<usize>);
+            impl Drop for ActiveSleepGuard {
+                fn drop(&mut self) {
+                    self.0.send_modify(|n| *n -= 1);
+                }
+            }
+            self.0.send_modify(|n| *n += 1);
+            let _guard = ActiveSleepGuard(self.0.clone());
+            tokio::time::sleep(duration).await;
+        }
+    }
+
+    #[derive(Debug)]
+    struct ZeroBackoff;
+
+    impl google_cloud_gax::backoff_policy::BackoffPolicy for ZeroBackoff {
+        fn on_failure(&self, _state: &google_cloud_gax::retry_state::RetryState) -> Duration {
+            Duration::ZERO
+        }
+    }
+
     /// Verifies that receiving an acknowledgement that advances `persisted_size` resets
     /// the client's retry budget timer, preventing long processing delays or server pauses
     /// from prematurely exhausting the retry budget on subsequent errors.
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn stream_reset_after_pause_resets_retry_budget() -> anyhow::Result<()> {
+        const RETRY_BUDGET: Duration = Duration::from_secs(10);
+        const SERVER_PAUSE: Duration = Duration::from_secs(15);
+
         // =========================================================================
         // Arrange: Mock Server Logic
         // =========================================================================
+        let paused_time = PausedTimeGuard::start();
+        let sleeper = paused_time.sleeper();
+
         let mut mock = MockStorage::new();
         let mut seq = mockall::Sequence::new();
 
@@ -673,7 +743,7 @@ mod conformance {
         // - Client opens object with "ABC" (ACK 3).
         // - Client appends "DEF" and calls flush().
         // - Server fails with Unavailable before acknowledging "DEF".
-        //   -> Starts the client's retry budget timer (200ms time limit) at T = 0ms.
+        //   -> Starts the client's retry budget timer (10s time limit) at T = 0s.
         mock.expect_bidi_write_object()
             .once()
             .in_sequence(&mut seq)
@@ -706,14 +776,14 @@ mod conformance {
         // Stream 2:
         // - Client reconnects; handshake reports persisted_size = 3 (no progress yet; retry timer running).
         // - Client replays "DEF" + flush.
-        // - Server pauses for 300ms (exceeding the 200ms retry budget!).
+        // - Server pauses for 15s of virtual time (exceeding the 10s retry budget!).
         // - Server then sends ACK for "DEF" (persisted_size = 6).
         //   -> Crucial test point: Advancing persisted_size RESETS the client's retry timer!
         // - Server immediately fails with Unavailable when receiving "GHI".
         mock.expect_bidi_write_object()
             .once()
             .in_sequence(&mut seq)
-            .returning(|request| {
+            .return_once(move |request| {
                 let (_, _, mut requests) = request.into_parts();
                 let (tx, rx) = tokio::sync::mpsc::channel(4);
 
@@ -731,16 +801,16 @@ mod conformance {
                     expect_append(&recv_request(&mut requests).await, 3, b"DEF");
                     expect_flush(&recv_request(&mut requests).await, 6);
 
-                    // Pause for 300ms (1.5x the 200ms retry time limit) before acknowledging "DEF"
-                    tokio::time::sleep(Duration::from_millis(300)).await;
+                    // Pause for 15s (1.5x the 10s retry time limit) before acknowledging "DEF"
+                    sleeper.sleep(SERVER_PAUSE).await;
                     tx.send(Ok(persisted_size_response(6, b"handle-pause", None)))
                         .await
-                        .expect("acknowledge DEF after 300ms pause");
+                        .expect("acknowledge DEF after 15s pause");
 
                     // Receive "GHI" + flush, then fail with Unavailable
                     expect_append(&recv_request(&mut requests).await, 6, b"GHI");
                     expect_flush(&recv_request(&mut requests).await, 9);
-                    tx.send(Err(TonicStatus::unavailable("error after 300ms pause")))
+                    tx.send(Err(TonicStatus::unavailable("error after 15s pause")))
                         .await
                         .expect("send unavailable after pause");
                 });
@@ -749,7 +819,7 @@ mod conformance {
             });
 
         // Stream 3:
-        // - Reconnect succeeds because the 6-byte ACK in Stream 2 reset the retry timer, giving a fresh 200ms!
+        // - Reconnect succeeds because the 6-byte ACK in Stream 2 reset the retry timer, giving a fresh 10s!
         // - Client replays "GHI" (ACK 9).
         // - Client appends "J" and finalizes (ACK 10).
         mock.expect_bidi_write_object()
@@ -798,16 +868,13 @@ mod conformance {
         // =========================================================================
         // Act: Client Actions
         // =========================================================================
-        let backoff = ExponentialBackoffBuilder::new()
-            .with_initial_delay(Duration::from_millis(10))
-            .with_maximum_delay(Duration::from_millis(20))
-            .build()?;
+        let start = tokio::time::Instant::now();
 
-        // Configure strict 200ms retry budget
+        // Configure strict 10s retry budget
         let mut writer = client
             .open_appendable_object(BUCKET_NAME, OBJECT_NAME)
-            .with_retry_policy(AlwaysRetry.with_time_limit(Duration::from_millis(200)))
-            .with_backoff_policy(backoff)
+            .with_retry_policy(AlwaysRetry.with_time_limit(RETRY_BUDGET))
+            .with_backoff_policy(ZeroBackoff)
             .send_and_append("ABC")
             .await?;
 
@@ -827,11 +894,14 @@ mod conformance {
         // =========================================================================
         // Assert: Assertions
         // =========================================================================
-        // 1. Both flushes succeeded with correct persisted offsets despite errors & pauses
+        // 1. Virtual time advanced by the server pause (exceeding the retry budget)
+        assert_eq!(start.elapsed(), SERVER_PAUSE);
+
+        // 2. Both flushes succeeded with correct persisted offsets despite errors & pauses
         assert_eq!(flushed_def, 6);
         assert_eq!(flushed_ghi, 9);
 
-        // 2. Finalized object reflects complete 10-byte payload
+        // 3. Finalized object reflects complete 10-byte payload
         assert_eq!(object.size, 10);
 
         Ok(())
