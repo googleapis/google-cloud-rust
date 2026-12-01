@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use super::from_status::to_gax_error;
 use super::transport_policies::TransportPolicies;
 use crate::headers::{
     X_GOOG_API_CLIENT, X_GOOG_REQUEST_PARAMS, X_GOOG_USER_PROJECT, sanitize_custom_headers,
@@ -169,6 +170,72 @@ fn make_headers_with(
     Ok(headers)
 }
 
+/// Builds the headers for a streaming RPC.
+///
+/// Adds authentication headers to the [`make_headers`] result and lets
+/// `intercept` modify them. The current trace context is injected last, so
+/// it wins over any trace headers that `intercept` sets.
+pub(crate) async fn streaming_headers(
+    extensions: &crate::options::Extensions,
+    credentials: &Credentials,
+    api_client_header: &'static str,
+    request_params: &str,
+    options: &RequestOptions,
+    intercept: impl FnOnce(&mut HeaderMap),
+) -> Result<HeaderMap> {
+    let headers = make_headers(extensions, api_client_header, request_params, options)?;
+    finish_streaming_headers(headers, credentials, intercept).await
+}
+
+/// Builds the headers for a `grpc-rust` streaming RPC.
+///
+/// Formats any [`XGoogApiClient`] extension as `grpc/<version>-grpc-rust`.
+///
+/// [`XGoogApiClient`]: crate::api_header::XGoogApiClient
+#[cfg(google_cloud_unstable_grpc_rust)]
+pub(crate) async fn streaming_grpc_rust_headers(
+    extensions: &crate::options::Extensions,
+    credentials: &Credentials,
+    api_client_header: &'static str,
+    request_params: &str,
+    options: &RequestOptions,
+) -> Result<HeaderMap> {
+    let headers = make_grpc_rust_headers(extensions, api_client_header, request_params, options)?;
+    finish_streaming_headers(headers, credentials, |_| {}).await
+}
+
+async fn finish_streaming_headers(
+    headers: HeaderMap,
+    credentials: &Credentials,
+    intercept: impl FnOnce(&mut HeaderMap),
+) -> Result<HeaderMap> {
+    let mut headers = add_auth_headers(headers, credentials).await?;
+    intercept(&mut headers);
+    crate::observability::propagation::inject_context(&tracing::Span::current(), &mut headers);
+    Ok(headers)
+}
+
+/// Tells the current [`RequestRecorder`], if any, that a gRPC request starts.
+///
+/// [`RequestRecorder`]: crate::observability::RequestRecorder
+pub(crate) fn record_grpc_request(path: &http::uri::PathAndQuery) {
+    if let Some(recorder) = crate::observability::RequestRecorder::current() {
+        recorder.on_grpc_request(path);
+    }
+}
+
+/// Tells the current [`RequestRecorder`], if any, how a gRPC request ended.
+///
+/// [`RequestRecorder`]: crate::observability::RequestRecorder
+pub(crate) fn record_grpc_result<T>(result: &std::result::Result<T, tonic::Status>) {
+    if let Some(recorder) = crate::observability::RequestRecorder::current() {
+        match result {
+            Ok(_) => recorder.on_grpc_response(),
+            Err(status) => recorder.on_grpc_error(&to_gax_error(status.clone())),
+        }
+    }
+}
+
 /// Creates an OpenTelemetry tracing span for a unary gRPC request attempt.
 ///
 /// If `attrs` is `Some`, returns an info-level span named `grpc.request`;
@@ -303,8 +370,13 @@ mod tests {
     use google_cloud_gax::retry_policy::{Aip194Strict, RetryPolicyExt as _};
     use google_cloud_gax::retry_state::RetryState;
     use google_cloud_gax::retry_throttler::CircuitBreaker;
+    use google_cloud_test_utils::test_layer::{AttributeValue, TestLayer};
     use http::{Extensions, header::HeaderName, header::HeaderValue};
+    use opentelemetry::trace::{
+        FutureExt as _, SpanContext, SpanId, TraceContextExt as _, TraceFlags, TraceId, TraceState,
+    };
     use pretty_assertions::assert_eq;
+    use std::collections::HashMap;
     use std::sync::Arc;
     use test_case::test_case;
 
@@ -724,8 +796,239 @@ mod tests {
         Ok(())
     }
 
-    use google_cloud_test_utils::test_layer::{AttributeValue, TestLayer};
-    use std::collections::HashMap;
+    fn mock_auth_credentials(token: &'static str) -> Credentials {
+        let mut provider = MockCredentials::new();
+        provider.expect_headers().times(1).return_once(move |_| {
+            Ok(CacheableResource::New {
+                entity_tag: EntityTag::default(),
+                data: HeaderMap::from_iter([(
+                    http::header::AUTHORIZATION,
+                    HeaderValue::from_static(token),
+                )]),
+            })
+        });
+        Credentials::from(provider)
+    }
+
+    fn test_trace_context() -> anyhow::Result<(opentelemetry::Context, &'static str)> {
+        let span_context = SpanContext::new(
+            TraceId::from_hex("00000000000000000000000000000001")?,
+            SpanId::from_hex("0000000000000002")?,
+            TraceFlags::SAMPLED,
+            true,
+            TraceState::default(),
+        );
+        // Use an OpenTelemetry context without a tracing span so
+        // `inject_context` falls back to `Context::current()`.
+        let context = opentelemetry::Context::new().with_remote_span_context(span_context);
+        let traceparent = "00-00000000000000000000000000000001-0000000000000002-01";
+        Ok((context, traceparent))
+    }
+
+    fn header_str(headers: &HeaderMap, name: impl http::header::AsHeaderName) -> Option<&str> {
+        headers.get(name).and_then(|v| v.to_str().ok())
+    }
+
+    #[tokio::test]
+    async fn streaming_headers_injects_trace_context_after_intercept() -> TestResult {
+        // Arrange
+        const AUTH_TOKEN: &str = "bearer test-token";
+        const GLOBAL_HEADER_NAME: &str = "x-global-header";
+        const GLOBAL_HEADER_VAL: &str = "global-val";
+        const USER_AGENT: &str = "custom-user-agent/1.0";
+        const QUOTA_PROJECT: &str = "custom-quota-project";
+        const REQUEST_PARAMS: &str = "resource=projects%2Ftest";
+
+        let (context, traceparent) = test_trace_context()?;
+        let credentials = mock_auth_credentials(AUTH_TOKEN);
+        let mut extensions = crate::options::Extensions::new();
+        extensions.insert(HeaderMap::from_iter([(
+            HeaderName::from_static(GLOBAL_HEADER_NAME),
+            HeaderValue::from_static(GLOBAL_HEADER_VAL),
+        )]));
+        let mut options = RequestOptions::default();
+        options.set_user_agent(USER_AGENT);
+        options.set_quota_project(QUOTA_PROJECT);
+        let mut auth_seen_by_intercept = None;
+        let mut global_seen_by_intercept = None;
+
+        // Act
+        let headers = streaming_headers(
+            &extensions,
+            &credentials,
+            API_CLIENT_HEADER,
+            REQUEST_PARAMS,
+            &options,
+            |headers| {
+                auth_seen_by_intercept =
+                    header_str(headers, http::header::AUTHORIZATION).map(str::to_owned);
+                global_seen_by_intercept =
+                    header_str(headers, GLOBAL_HEADER_NAME).map(str::to_owned);
+                headers.insert("traceparent", HeaderValue::from_static("intercepted"));
+                headers.insert("x-intercepted", HeaderValue::from_static("true"));
+            },
+        )
+        .with_context(context)
+        .await?;
+
+        // Assert
+        assert_eq!(auth_seen_by_intercept.as_deref(), Some(AUTH_TOKEN));
+        assert_eq!(global_seen_by_intercept.as_deref(), Some(GLOBAL_HEADER_VAL));
+        assert_eq!(header_str(&headers, "traceparent"), Some(traceparent));
+        assert_eq!(header_str(&headers, "x-intercepted"), Some("true"));
+        assert_eq!(
+            header_str(&headers, GLOBAL_HEADER_NAME),
+            Some(GLOBAL_HEADER_VAL)
+        );
+        assert_eq!(
+            header_str(&headers, http::header::AUTHORIZATION),
+            Some(AUTH_TOKEN)
+        );
+        assert_eq!(
+            header_str(&headers, http::header::USER_AGENT),
+            Some(USER_AGENT)
+        );
+        assert_eq!(
+            header_str(&headers, X_GOOG_USER_PROJECT),
+            Some(QUOTA_PROJECT)
+        );
+        assert_eq!(
+            header_str(&headers, X_GOOG_REQUEST_PARAMS),
+            Some(REQUEST_PARAMS)
+        );
+        assert_eq!(
+            header_str(&headers, X_GOOG_API_CLIENT),
+            Some(API_CLIENT_HEADER)
+        );
+        Ok(())
+    }
+
+    #[cfg(google_cloud_unstable_grpc_rust)]
+    #[tokio::test]
+    async fn streaming_grpc_rust_headers_sets_auth_options_and_trace_context() -> TestResult {
+        // Arrange
+        const AUTH_TOKEN: &str = "bearer grpc-rust-token";
+        const GLOBAL_HEADER_NAME: &str = "x-global-header";
+        const GLOBAL_HEADER_VAL: &str = "global-val";
+        const USER_AGENT: &str = "grpc-rust-user-agent/1.0";
+        const QUOTA_PROJECT: &str = "grpc-rust-quota-project";
+        const REQUEST_PARAMS: &str = "resource=projects%2Ftest";
+
+        let (context, traceparent) = test_trace_context()?;
+        let credentials = mock_auth_credentials(AUTH_TOKEN);
+        let mut extensions = crate::options::Extensions::new();
+        extensions.insert(HeaderMap::from_iter([(
+            HeaderName::from_static(GLOBAL_HEADER_NAME),
+            HeaderValue::from_static(GLOBAL_HEADER_VAL),
+        )]));
+        let mut options = RequestOptions::default();
+        options.set_user_agent(USER_AGENT);
+        options.set_quota_project(QUOTA_PROJECT);
+
+        // Act
+        let headers = streaming_grpc_rust_headers(
+            &extensions,
+            &credentials,
+            API_CLIENT_HEADER,
+            REQUEST_PARAMS,
+            &options,
+        )
+        .with_context(context)
+        .await?;
+
+        // Assert
+        assert_eq!(header_str(&headers, "traceparent"), Some(traceparent));
+        assert_eq!(
+            header_str(&headers, GLOBAL_HEADER_NAME),
+            Some(GLOBAL_HEADER_VAL)
+        );
+        assert_eq!(
+            header_str(&headers, http::header::AUTHORIZATION),
+            Some(AUTH_TOKEN)
+        );
+        assert_eq!(
+            header_str(&headers, http::header::USER_AGENT),
+            Some(USER_AGENT)
+        );
+        assert_eq!(
+            header_str(&headers, X_GOOG_USER_PROJECT),
+            Some(QUOTA_PROJECT)
+        );
+        assert_eq!(
+            header_str(&headers, X_GOOG_REQUEST_PARAMS),
+            Some(REQUEST_PARAMS)
+        );
+        assert_eq!(
+            header_str(&headers, X_GOOG_API_CLIENT),
+            Some(API_CLIENT_HEADER)
+        );
+        Ok(())
+    }
+
+    fn test_recorder() -> crate::observability::RequestRecorder {
+        const INFO: crate::options::InstrumentationClientInfo =
+            crate::options::InstrumentationClientInfo {
+                service_name: "test-service",
+                client_version: "1.2.3",
+                client_artifact: "test-artifact",
+                default_host: "test-service.googleapis.com",
+            };
+        crate::observability::RequestRecorder::new(INFO)
+    }
+
+    #[test]
+    fn record_grpc_helpers_outside_scope_are_noops() {
+        // Arrange
+        let path = http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Chat");
+        assert!(crate::observability::RequestRecorder::current().is_none());
+
+        // Act & Assert
+        record_grpc_request(&path);
+        record_grpc_result::<()>(&Ok(()));
+        record_grpc_result::<()>(&Err(tonic::Status::unavailable("no recorder")));
+    }
+
+    #[tokio::test]
+    async fn record_grpc_request_and_result_update_recorder() -> TestResult {
+        // Arrange
+        const PATH: &str = "/google.test.v1.EchoService/Chat";
+        let path = http::uri::PathAndQuery::from_static(PATH);
+        let recorder = test_recorder();
+
+        // Act & Assert
+        recorder
+            .clone()
+            .scope(async {
+                let before = recorder.client_snapshot();
+                assert_eq!(before.rpc_system(), None);
+                assert_eq!(before.sanitized_url(), None);
+                assert_eq!(before.http_resend_count(), None);
+
+                record_grpc_request(&path);
+                let after_request = recorder.client_snapshot();
+                assert_eq!(after_request.rpc_system(), Some("grpc"));
+                assert_eq!(after_request.sanitized_url(), Some(PATH));
+                assert_eq!(after_request.http_method(), Some("POST"));
+                assert_eq!(after_request.http_resend_count(), None);
+
+                // `http_resend_count` stays `None` until the second completed attempt.
+                record_grpc_result::<()>(&Err(tonic::Status::unavailable("try again")));
+                assert_eq!(recorder.client_snapshot().http_resend_count(), None);
+
+                record_grpc_result::<()>(&Ok(()));
+                assert_eq!(recorder.client_snapshot().http_resend_count(), Some(1));
+
+                record_grpc_result::<()>(&Err(tonic::Status::internal("boom")));
+                assert_eq!(recorder.client_snapshot().http_resend_count(), Some(2));
+
+                record_grpc_result::<()>(&Ok(()));
+                assert_eq!(recorder.client_snapshot().http_resend_count(), Some(3));
+
+                Ok(())
+            })
+            .await?;
+        Ok(())
+    }
 
     #[test]
     fn test_unary_make_request_span_none_attrs() {

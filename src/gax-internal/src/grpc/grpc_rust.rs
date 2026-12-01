@@ -16,7 +16,6 @@ use super::from_status::to_gax_error;
 use super::grpc_helpers;
 use super::transport_policies::TransportPolicies;
 use crate::grpc::tonic::{Extensions, Response as TonicResponse, Result as TonicResult};
-use crate::observability::RequestRecorder;
 use crate::options::{ClientConfig, InstrumentationClientInfo};
 use crate::universe_domain::DEFAULT_UNIVERSE_DOMAIN;
 use google_cloud_auth::credentials::Credentials;
@@ -83,7 +82,6 @@ impl GrpcRustClient {
         Self::build(config, default_endpoint, Some(instrumentation)).await
     }
 
-    // TODO(#5991): See if more parts can be refactored with `grpc.rs` Client.
     pub async fn execute<Request, Response>(
         &self,
         extensions: Extensions,
@@ -179,9 +177,7 @@ impl GrpcRustClient {
 
         let invoker = &self.inner.invoker;
 
-        if let Some(recorder) = crate::observability::RequestRecorder::current() {
-            recorder.on_grpc_request(&path);
-        }
+        grpc_helpers::record_grpc_request(&path);
 
         let pending = async move {
             // NOTE(#5991): This is needed because currently grpc-rust ignores the `CallOptions` deadline.
@@ -252,30 +248,23 @@ impl GrpcRustClient {
         Response: prost::Message + Default + Send + 'static,
     {
         Self::note_ignored_extensions(&extensions);
-        let headers = grpc_helpers::make_grpc_rust_headers(
+        let headers = grpc_helpers::streaming_grpc_rust_headers(
             &self.inner.extensions,
+            &self.inner.credentials,
             api_client_header,
             request_params,
             &options,
-        )?;
-        let mut headers = grpc_helpers::add_auth_headers(headers, &self.inner.credentials).await?;
-        crate::observability::propagation::inject_context(&tracing::Span::current(), &mut headers);
+        )
+        .await?;
         let metadata = from_header_map(headers)?;
         let request_headers = RequestHeaders::new()
             .with_method_name(path.as_str())
             .with_metadata(metadata);
 
-        Self::record_grpc_request(&path);
-        match bidi::invoke_bidi(&self.inner.invoker, request_headers, request).await {
-            Ok(response) => {
-                Self::record_grpc_response();
-                Ok(Ok(response))
-            }
-            Err(status) => {
-                Self::record_grpc_error(&status);
-                Ok(Err(status))
-            }
-        }
+        grpc_helpers::record_grpc_request(&path);
+        let result = bidi::invoke_bidi(&self.inner.invoker, request_headers, request).await;
+        grpc_helpers::record_grpc_result(&result);
+        Ok(result)
     }
 
     pub fn get_polling_error_policy(
@@ -365,24 +354,6 @@ impl GrpcRustClient {
             ));
         }
         Ok(())
-    }
-
-    fn record_grpc_request(path: &http::uri::PathAndQuery) {
-        if let Some(recorder) = RequestRecorder::current() {
-            recorder.on_grpc_request(path);
-        }
-    }
-
-    fn record_grpc_response() {
-        if let Some(recorder) = RequestRecorder::current() {
-            recorder.on_grpc_response();
-        }
-    }
-
-    fn record_grpc_error(status: &tonic::Status) {
-        if let Some(recorder) = RequestRecorder::current() {
-            recorder.on_grpc_error(&super::from_status::to_gax_error(status.clone()));
-        }
     }
 
     fn note_ignored_extensions(extensions: &Extensions) {
