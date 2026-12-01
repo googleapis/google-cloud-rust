@@ -93,7 +93,7 @@ impl<S> PerformUpload<S> {
         let response = builder
             .send(options, AttemptInfo::new(attempt_count))
             .await?;
-        self::handle_start_resumable_upload_response(response).await
+        self::handle_start_resumable_upload_response(&self.inner.client, response).await
     }
 
     async fn start_resumable_upload_request(&self) -> Result<HttpRequestBuilder> {
@@ -181,7 +181,10 @@ impl<S> PerformUpload<S> {
     }
 }
 
-async fn handle_start_resumable_upload_response(response: Response) -> Result<String> {
+async fn handle_start_resumable_upload_response(
+    client: &gaxi::http::ReqwestClient,
+    response: Response,
+) -> Result<String> {
     if !response.status().is_success() {
         return gaxi::http::to_http_error(response).await;
     }
@@ -189,7 +192,11 @@ async fn handle_start_resumable_upload_response(response: Response) -> Result<St
         .headers()
         .get("Location")
         .ok_or_else(|| Error::deser("missing Location header in start resumable upload"))?;
-    location.to_str().map_err(Error::deser).map(str::to_string)
+    let location = location.to_str().map_err(Error::deser)?;
+    let validated = client
+        .validate_url(location, crate::storage::DEFAULT_HOST)
+        .map_err(Error::deser)?;
+    Ok(validated.into())
 }
 
 async fn query_resumable_upload_handle_response(
