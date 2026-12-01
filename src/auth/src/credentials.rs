@@ -187,6 +187,7 @@ impl Credentials {
     /// within a custom Cloud universe and needs to direct authentication and service
     /// requests to a different base endpoint.
     #[deprecated(
+        since = "1.20.0",
         note = "use `try_universe_domain` instead; `universe_domain` hides errors as `None`."
     )]
     pub async fn universe_domain(&self) -> Option<String> {
@@ -375,6 +376,7 @@ pub trait CredentialsProvider: std::fmt::Debug {
 
     /// Retrieves the universe domain associated with the credentials, if any.
     #[deprecated(
+        since = "1.20.0",
         note = "implement and use `try_universe_domain` instead; `universe_domain` hides errors as `None`."
     )]
     fn universe_domain(&self) -> impl Future<Output = Option<String>> + Send {

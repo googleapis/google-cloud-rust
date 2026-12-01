@@ -475,7 +475,7 @@ libraries:
     version: 1.8.0
     copyright_year: "2026"
   - name: google-cloud-auth
-    version: 1.19.0
+    version: 1.20.0
     copyright_year: "2025"
     output: src/auth
   - name: google-cloud-backupdr-v1
