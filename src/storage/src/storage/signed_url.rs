@@ -144,31 +144,16 @@ enum SigningScope {
 }
 
 impl SigningScope {
-    fn check_bucket_name(&self) -> Result<(), SigningError> {
-        let bucket = match self {
+    fn raw_bucket(&self) -> &str {
+        match self {
             SigningScope::Bucket(bucket) => bucket,
             SigningScope::Object(bucket, _) => bucket,
-        };
-
-        bucket.strip_prefix("projects/_/buckets/").ok_or_else(|| {
-            SigningError::invalid_parameter(
-                "bucket",
-                format!(
-                    "malformed bucket name, it must start with `projects/_/buckets/`: {bucket}"
-                ),
-            )
-        })?;
-
-        Ok(())
+        }
     }
 
-    fn bucket_name(&self) -> String {
-        let bucket = match self {
-            SigningScope::Bucket(bucket) => bucket,
-            SigningScope::Object(bucket, _) => bucket,
-        };
-
-        bucket.trim_start_matches("projects/_/buckets/").to_string()
+    fn bucket_name(&self) -> &str {
+        let bucket = self.raw_bucket();
+        bucket.strip_prefix(BUCKET_NAME_PREFIX).unwrap_or(bucket)
     }
 
     fn bucket_host(&self, host: &str, url_style: UrlStyle) -> String {
@@ -216,6 +201,31 @@ impl SigningScope {
         let uri = self.canonical_uri(url_style);
         format!("{bucket_endpoint}{uri}")
     }
+}
+
+pub(crate) const BUCKET_NAME_PREFIX: &str = "projects/_/buckets/";
+
+/// Validates that `bucket` has the `projects/_/buckets/{bucket_id}` format
+/// with a valid non-empty bucket ID.
+pub(crate) fn validate_bucket_name(bucket: &str) -> Result<(), SigningError> {
+    let bucket_name = bucket.strip_prefix(BUCKET_NAME_PREFIX).ok_or_else(|| {
+        SigningError::invalid_parameter(
+            "bucket",
+            format!("malformed bucket name, it must start with `{BUCKET_NAME_PREFIX}`: {bucket}"),
+        )
+    })?;
+    if bucket_name.is_empty()
+        || matches!(bucket_name, "." | "..")
+        || !bucket_name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+    {
+        return Err(SigningError::invalid_parameter(
+            "bucket",
+            format!("malformed bucket name: {bucket}"),
+        ));
+    }
+    Ok(())
 }
 
 // Used to check conformance test expectations.
@@ -514,7 +524,7 @@ impl SignedUrlBuilder {
         signer: &Signer,
     ) -> std::result::Result<SigningComponents, SigningError> {
         // Validate the bucket name.
-        self.scope.check_bucket_name()?;
+        validate_bucket_name(self.scope.raw_bucket())?;
 
         let now = self.timestamp;
         let request_timestamp = now.strftime("%Y%m%dT%H%M%SZ").to_string();
@@ -740,23 +750,54 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_signed_url_error_bucket() -> TestResult {
-        let mut mock = MockSigner::new();
-        mock.expect_client_email()
-            .return_once(|| Ok("test@example.com".to_string()));
-        mock.expect_sign()
-            .return_once(|_content| Ok(bytes::Bytes::from("test-signature")));
+    async fn test_signed_url_error_bucket() {
+        let signer = Signer::from(MockSigner::new());
+        for bucket in ["invalid-bucket-name", "projects/_/buckets/"] {
+            let err = SignedUrlBuilder::for_bucket(bucket)
+                .sign_with(&signer)
+                .await
+                .expect_err("malformed bucket name should error");
+            assert!(err.is_invalid_parameter(), "bucket={bucket}, err={err:?}");
+            assert!(
+                err.to_string().contains("malformed bucket name"),
+                "bucket={bucket}, err={err:?}"
+            );
 
-        let signer = Signer::from(mock);
-        let err = SignedUrlBuilder::for_object("invalid-bucket-name", "o")
-            .sign_with(&signer)
-            .await
-            .unwrap_err();
+            let err = SignedUrlBuilder::for_object(bucket, "o")
+                .sign_with(&signer)
+                .await
+                .expect_err("malformed bucket name should error");
+            assert!(err.is_invalid_parameter(), "bucket={bucket}, err={err:?}");
+            assert!(
+                err.to_string().contains("malformed bucket name"),
+                "bucket={bucket}, err={err:?}"
+            );
+        }
+    }
 
-        assert!(err.is_invalid_parameter());
-        assert!(err.to_string().contains("malformed bucket name"));
+    #[test_case::test_case("projects/_/buckets/my-bucket" ; "standard bucket id")]
+    #[test_case::test_case("projects/_/buckets/my.bucket_1" ; "dotted and underscored bucket id")]
+    #[test_case::test_case("projects/_/buckets/a..b" ; "bucket id containing consecutive dots")]
+    fn validate_bucket_name_accepts_valid_bucket_id(bucket: &str) {
+        validate_bucket_name(bucket).expect("valid bucket name should pass validation");
+    }
 
-        Ok(())
+    #[test_case::test_case("invalid-bucket-name" ; "missing prefix")]
+    #[test_case::test_case("projects/_/buckets/" ; "empty bucket id")]
+    #[test_case::test_case("projects/_/buckets/." ; "single dot bucket id")]
+    #[test_case::test_case("projects/_/buckets/.." ; "double dot bucket id")]
+    #[test_case::test_case("projects/_/buckets/my-bucket/extra" ; "bucket id with slash")]
+    #[test_case::test_case("projects/_/buckets/my-bucket\\extra" ; "bucket id with backslash")]
+    #[test_case::test_case("projects/_/buckets/my-bucket?k=v" ; "bucket id with query delimiter")]
+    #[test_case::test_case("projects/_/buckets/my-bucket#frag" ; "bucket id with fragment delimiter")]
+    #[test_case::test_case("projects/_/buckets/%2e%2e" ; "bucket id with percent encoding")]
+    fn validate_bucket_name_rejects_malformed_bucket_id(bucket: &str) {
+        let err = validate_bucket_name(bucket).expect_err("malformed bucket name should error");
+        assert!(err.is_invalid_parameter(), "bucket={bucket}, err={err:?}");
+        assert!(
+            err.to_string().contains("malformed bucket name"),
+            "bucket={bucket}, err={err:?}"
+        );
     }
 
     #[tokio::test]

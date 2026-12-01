@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use crate::storage::signed_url::{BUCKET_NAME_PREFIX, validate_bucket_name};
 use crate::{error::SigningError, signed_url::UrlStyle};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
@@ -274,23 +275,8 @@ impl PostPolicyV4Builder {
 
     fn bucket_name(&self) -> &str {
         self.bucket
-            .strip_prefix("projects/_/buckets/")
+            .strip_prefix(BUCKET_NAME_PREFIX)
             .unwrap_or(&self.bucket)
-    }
-
-    fn check_bucket_name(&self) -> Result<(), SigningError> {
-        self.bucket
-            .strip_prefix("projects/_/buckets/")
-            .ok_or_else(|| {
-                SigningError::invalid_parameter(
-                    "bucket",
-                    format!(
-                        "malformed bucket name, it must start with `projects/_/buckets/`: {}",
-                        self.bucket
-                    ),
-                )
-            })?;
-        Ok(())
     }
 
     fn resolve_endpoint(&self) -> String {
@@ -356,7 +342,7 @@ impl PostPolicyV4Builder {
     /// }
     /// ```
     pub async fn sign_with(mut self, signer: &Signer) -> Result<PostPolicyV4Result, SigningError> {
-        self.check_bucket_name()?;
+        validate_bucket_name(&self.bucket)?;
 
         if self.expiration > Duration::from_secs(604800) {
             return Err(SigningError::invalid_parameter(
@@ -738,9 +724,18 @@ mod tests {
             .build_signer()
             .expect("failed to build signer");
 
-        // Test malformed bucket name prefix validation
-        let bad_bucket_builder = PostPolicyV4Builder::for_object("bucket", "object");
-        assert!(bad_bucket_builder.sign_with(&signer).await.is_err());
+        // Test malformed bucket name validation
+        for bucket in ["bucket", "projects/_/buckets/"] {
+            let err = PostPolicyV4Builder::for_object(bucket, "object")
+                .sign_with(&signer)
+                .await
+                .expect_err("malformed bucket name should error");
+            assert!(err.is_invalid_parameter(), "bucket={bucket}, err={err:?}");
+            assert!(
+                err.to_string().contains("malformed bucket name"),
+                "bucket={bucket}, err={err:?}"
+            );
+        }
 
         // Test SigningError::invalid_parameter of expiration (> 7 days)
         let bad_expiration_builder =
