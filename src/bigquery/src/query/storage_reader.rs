@@ -1037,49 +1037,18 @@ mod tests {
         Ok(())
     }
 
-    #[test_case::test_case("open_rpc"; "read_rows open rpc error")]
-    #[test_case::test_case("stream_rpc"; "mid-stream rpc error")]
-    #[test_case::test_case("decode"; "invalid arrow batch decoding error")]
     #[tokio::test]
-    async fn test_multi_stream_reader_propagates_errors_and_completes(kind: &str) -> TestResult {
+    async fn test_multi_stream_reader_propagates_open_rpc_error() -> TestResult {
         let (schema_bytes, _) = encode_int64_schema_and_batch(vec![])?;
-        let kind_for_mock = kind.to_string();
 
         let mut mock_read = MockRead::new();
-        mock_read
-            .expect_read_rows()
-            .times(1)
-            .returning(move |_, _| {
-                let denied = || {
-                    GaxError::service(
-                        Status::default()
-                            .set_code(Code::PermissionDenied)
-                            .set_message("stream failed"),
-                    )
-                };
-                match kind_for_mock.as_str() {
-                    "open_rpc" => Err(denied()),
-                    "stream_rpc" => {
-                        let (tx, rx) = mpsc::channel(1);
-                        tx.try_send(Err(denied())).expect("channel has capacity");
-                        Ok(ResponseStream::from(rx))
-                    }
-                    _ => {
-                        let (tx, rx) = mpsc::channel(1);
-                        tx.try_send(Ok(ReadRowsResponse::default().set_rows(
-                            Rows::ArrowRecordBatch(Box::new(
-                                ArrowRecordBatch::default().set_serialized_record_batch(
-                                    bytes::Bytes::from_static(
-                                        b"\xff\xff\xff\xff\x08\x00\x00\x00invalid_batch",
-                                    ),
-                                ),
-                            )),
-                        )))
-                        .expect("channel has capacity");
-                        Ok(ResponseStream::from(rx))
-                    }
-                }
-            });
+        mock_read.expect_read_rows().times(1).returning(|_, _| {
+            Err(GaxError::service(
+                Status::default()
+                    .set_code(Code::PermissionDenied)
+                    .set_message("stream failed"),
+            ))
+        });
 
         let read_client = Arc::new(crate::client::Read::from_stub(mock_read));
         let session = ReadSessionInfo {
@@ -1091,19 +1060,76 @@ mod tests {
         let err = reader
             .next_record_batch()
             .await
-            .expect_err("should surface stream error");
-        match kind {
-            "open_rpc" | "stream_rpc" => {
-                assert!(matches!(err, RowError::Rpc { .. }), "{err:?}");
-                assert!(err.to_string().contains("stream failed"));
-            }
-            "decode" => {
-                assert!(matches!(err, RowError::InvalidRowFormat(_)), "{err:?}");
-            }
-            other => panic!("unexpected test kind: {other}"),
-        }
+            .expect_err("should surface open RPC error");
+        assert!(matches!(err, RowError::Rpc { .. }), "{err:?}");
+        assert!(err.to_string().contains("stream failed"));
+        assert!(reader.next_record_batch().await?.is_none());
+        Ok(())
+    }
 
-        // Subsequent calls must return Ok(None).
+    #[tokio::test]
+    async fn test_multi_stream_reader_propagates_stream_rpc_error() -> TestResult {
+        let (schema_bytes, _) = encode_int64_schema_and_batch(vec![])?;
+
+        let mut mock_read = MockRead::new();
+        mock_read.expect_read_rows().times(1).returning(|_, _| {
+            let (tx, rx) = mpsc::channel(1);
+            tx.try_send(Err(GaxError::service(
+                Status::default()
+                    .set_code(Code::PermissionDenied)
+                    .set_message("stream failed"),
+            )))
+            .expect("channel has capacity");
+            Ok(ResponseStream::from(rx))
+        });
+
+        let read_client = Arc::new(crate::client::Read::from_stub(mock_read));
+        let session = ReadSessionInfo {
+            streams: vec!["sessions/s1/streams/0".to_string()],
+            arrow_schema: Some(schema_bytes),
+        };
+        let mut reader = MultiStreamReader::open(read_client, session, RequestOptions::default());
+
+        let err = reader
+            .next_record_batch()
+            .await
+            .expect_err("should surface mid-stream RPC error");
+        assert!(matches!(err, RowError::Rpc { .. }), "{err:?}");
+        assert!(err.to_string().contains("stream failed"));
+        assert!(reader.next_record_batch().await?.is_none());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_multi_stream_reader_propagates_decode_error() -> TestResult {
+        let (schema_bytes, _) = encode_int64_schema_and_batch(vec![])?;
+
+        let mut mock_read = MockRead::new();
+        mock_read.expect_read_rows().times(1).returning(|_, _| {
+            let (tx, rx) = mpsc::channel(1);
+            tx.try_send(Ok(ReadRowsResponse::default().set_rows(
+                Rows::ArrowRecordBatch(Box::new(
+                    ArrowRecordBatch::default().set_serialized_record_batch(
+                        bytes::Bytes::from_static(b"\xff\xff\xff\xff\x08\x00\x00\x00invalid_batch"),
+                    ),
+                )),
+            )))
+            .expect("channel has capacity");
+            Ok(ResponseStream::from(rx))
+        });
+
+        let read_client = Arc::new(crate::client::Read::from_stub(mock_read));
+        let session = ReadSessionInfo {
+            streams: vec!["sessions/s1/streams/0".to_string()],
+            arrow_schema: Some(schema_bytes),
+        };
+        let mut reader = MultiStreamReader::open(read_client, session, RequestOptions::default());
+
+        let err = reader
+            .next_record_batch()
+            .await
+            .expect_err("should surface decode error");
+        assert!(matches!(err, RowError::InvalidRowFormat(_)), "{err:?}");
         assert!(reader.next_record_batch().await?.is_none());
         Ok(())
     }
