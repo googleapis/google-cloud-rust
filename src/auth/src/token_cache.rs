@@ -22,7 +22,7 @@ use std::sync::{Arc, OnceLock};
 use tokio::sync::watch;
 use tokio::time::{Duration, Instant, sleep};
 
-type TokenChannel = Option<Result<(Token, EntityTag)>>;
+type TokenState = Option<Result<(Token, EntityTag)>>;
 
 // Different MDS(Metadata Service) backends have different policies to
 // determine when to refresh a token. Most MDS' refresh token 5 mins before
@@ -41,15 +41,22 @@ impl Drop for AbortOnDrop {
 }
 
 #[derive(Debug)]
-struct RunningRefresh {
-    rx_token: watch::Receiver<TokenChannel>,
+struct RefreshHandle {
+    rx_token: watch::Receiver<TokenState>,
     _abort_guard: AbortOnDrop,
 }
 
-#[derive(Debug)]
 struct TokenCacheInner {
     token_provider: Arc<dyn TokenProvider>,
-    running: OnceLock<RunningRefresh>,
+    refresh_task: OnceLock<RefreshHandle>,
+}
+
+impl std::fmt::Debug for TokenCacheInner {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TokenCacheInner")
+            .field("refresh_task", &self.refresh_task)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -65,20 +72,20 @@ impl TokenCache {
         Self {
             inner: Arc::new(TokenCacheInner {
                 token_provider: Arc::new(inner),
-                running: OnceLock::new(),
+                refresh_task: OnceLock::new(),
             }),
         }
     }
 
-    fn receiver(&self) -> watch::Receiver<TokenChannel> {
+    fn receiver(&self) -> watch::Receiver<TokenState> {
         self.inner
-            .running
+            .refresh_task
             .get_or_init(|| {
-                let (tx_token, rx_token) = watch::channel::<TokenChannel>(None);
+                let (tx_token, rx_token) = watch::channel::<TokenState>(None);
                 let handle =
                     tokio::spawn(refresh_task(self.inner.token_provider.clone(), tx_token))
                         .abort_handle();
-                RunningRefresh {
+                RefreshHandle {
                     rx_token,
                     _abort_guard: AbortOnDrop(handle),
                 }
@@ -125,7 +132,7 @@ impl CachedTokenProvider for TokenCache {
 }
 
 async fn wait_for_next_token(
-    mut rx_token: watch::Receiver<Option<Result<(Token, EntityTag)>>>,
+    mut rx_token: watch::Receiver<TokenState>,
 ) -> Result<(Token, EntityTag)> {
     rx_token.changed().await.unwrap();
     let token_result = rx_token.borrow().clone();
@@ -133,9 +140,7 @@ async fn wait_for_next_token(
     token_result.expect("There should always be a token or error in the channel after changed()")
 }
 
-fn current_expiration(
-    tx_token: &watch::Sender<Option<Result<(Token, EntityTag)>>>,
-) -> Option<Instant> {
+fn current_expiration(tx_token: &watch::Sender<TokenState>) -> Option<Instant> {
     tx_token
         .borrow()
         .as_ref()
@@ -143,7 +148,7 @@ fn current_expiration(
         .and_then(|(token, _)| token.expires_at)
 }
 
-async fn refresh_task<T>(token_provider: Arc<T>, tx_token: watch::Sender<TokenChannel>)
+async fn refresh_task<T>(token_provider: Arc<T>, tx_token: watch::Sender<TokenState>)
 where
     T: TokenProvider + ?Sized + Send + Sync + 'static,
 {
@@ -971,7 +976,7 @@ mod tests {
         let debug_output = format!("{cache:?}");
 
         assert!(debug_output.contains("TokenCache"), "{debug_output}");
-        assert!(debug_output.contains("running"), "{debug_output}");
+        assert!(debug_output.contains("refresh_task"), "{debug_output}");
 
         let _ = cache.token(Extensions::new()).await?;
         let debug_output = format!("{cache:?}");
@@ -1067,6 +1072,31 @@ mod tests {
         assert!(
             weak_sentinel.upgrade().is_none(),
             "provider should be dropped when the last unused TokenCache clone is dropped"
+        );
+    }
+
+    #[test]
+    fn debug_omits_token_provider() {
+        #[derive(Debug)]
+        struct SecretTokenProvider {
+            #[allow(dead_code)]
+            client_secret: &'static str,
+        }
+
+        #[async_trait::async_trait]
+        impl TokenProvider for SecretTokenProvider {
+            async fn token(&self) -> Result<Token> {
+                unreachable!("token() should not be called")
+            }
+        }
+
+        let cache = TokenCache::new(SecretTokenProvider {
+            client_secret: "super-secret-value",
+        });
+        let debug_output = format!("{cache:?}");
+        assert!(
+            !debug_output.contains("super-secret-value"),
+            "Debug output must not leak TokenProvider fields: {debug_output}"
         );
     }
 }
