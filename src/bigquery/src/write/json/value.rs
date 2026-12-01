@@ -401,10 +401,10 @@ mod tests {
     }
 
     #[test]
-    fn string_rejects_lone_surrogate() -> anyhow::Result<()> {
+    fn string_rejects_invalid_unicode_escape() -> anyhow::Result<()> {
         let map = column_map("s", Type::String)?;
         let col = map.get("s").context("column present")?;
-        let err = encode(col, r#""secret_pii\uD800""#).expect_err("lone surrogate should fail");
+        let err = encode(col, r#""secret_pii\uD800""#).expect_err("invalid escape should fail");
         assert!(err.is_data(), "{err}");
         assert_eq!(err.to_string(), "invalid string escape for field 's'");
         Ok(())
