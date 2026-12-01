@@ -20,6 +20,16 @@ use prost_reflect::Value;
 use serde::de::{self, DeserializeSeed, Deserializer, MapAccess, SeqAccess, Visitor};
 use std::fmt;
 
+fn parse_f64(s: &str) -> Option<f64> {
+    let f = s.parse::<f64>().ok()?;
+    // Reject decimal strings that overflow `f64` (such as `"1e309"`), while
+    // allowing `[+-]?(inf|infinity|nan)` spellings.
+    if f.is_infinite() && s.bytes().any(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    Some(f)
+}
+
 /// Encodes a single JSON value for a [`Column`] into a [`prost_reflect::Value`],
 /// returning `Ok(None)` when the JSON token is `null`.
 ///
@@ -30,11 +40,19 @@ use std::fmt;
 pub(super) struct ValueEncoder<'a>(pub(super) &'a Column);
 
 impl ValueEncoder<'_> {
+    fn expected_type(&self) -> &str {
+        match self.0.r#type {
+            // The Storage Write proto enum calls SQL `FLOAT64` `DOUBLE`.
+            Type::Double => "FLOAT64",
+            _ => self.0.r#type.name().unwrap_or("UNKNOWN"),
+        }
+    }
+
     fn invalid_value<E: de::Error>(self) -> Result<Option<Value>, E> {
         Err(de::Error::custom(format!(
             "invalid value for field '{}': expected {}",
             self.0.proto.name(),
-            self.0.r#type
+            self.expected_type()
         )))
     }
 }
@@ -45,6 +63,8 @@ impl<'de> DeserializeSeed<'de> for ValueEncoder<'_> {
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
         match self.0.r#type {
             Type::Bool
+            | Type::Int64
+            | Type::Double
             | Type::Date
             | Type::Datetime
             | Type::Time
@@ -63,7 +83,7 @@ impl<'de> Visitor<'de> for ValueEncoder<'_> {
     type Value = Option<Value>;
 
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "a {} value or null", self.0.r#type)
+        write!(f, "a {} value or null", self.expected_type())
     }
 
     fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
@@ -81,6 +101,14 @@ impl<'de> Visitor<'de> for ValueEncoder<'_> {
         match self.0.r#type {
             Type::Bool if v.eq_ignore_ascii_case("true") => Ok(Some(Value::Bool(true))),
             Type::Bool if v.eq_ignore_ascii_case("false") => Ok(Some(Value::Bool(false))),
+            Type::Int64 => match v.parse::<i64>() {
+                Ok(n) => Ok(Some(Value::I64(n))),
+                Err(_) => self.invalid_value(),
+            },
+            Type::Double => match parse_f64(v) {
+                Some(f) => Ok(Some(Value::F64(f))),
+                None => self.invalid_value(),
+            },
             Type::Date | Type::Datetime | Type::Time | Type::Geography | Type::Interval => {
                 Ok(Some(Value::String(v.to_owned())))
             }
@@ -88,16 +116,30 @@ impl<'de> Visitor<'de> for ValueEncoder<'_> {
         }
     }
 
-    fn visit_i64<E: de::Error>(self, _: i64) -> Result<Self::Value, E> {
-        self.invalid_value()
+    fn visit_i64<E: de::Error>(self, v: i64) -> Result<Self::Value, E> {
+        match self.0.r#type {
+            Type::Int64 => Ok(Some(Value::I64(v))),
+            Type::Double => Ok(Some(Value::F64(v as f64))),
+            _ => self.invalid_value(),
+        }
     }
 
-    fn visit_u64<E: de::Error>(self, _: u64) -> Result<Self::Value, E> {
-        self.invalid_value()
+    fn visit_u64<E: de::Error>(self, v: u64) -> Result<Self::Value, E> {
+        match self.0.r#type {
+            Type::Int64 => match i64::try_from(v) {
+                Ok(n) => Ok(Some(Value::I64(n))),
+                Err(_) => self.invalid_value(),
+            },
+            Type::Double => Ok(Some(Value::F64(v as f64))),
+            _ => self.invalid_value(),
+        }
     }
 
-    fn visit_f64<E: de::Error>(self, _: f64) -> Result<Self::Value, E> {
-        self.invalid_value()
+    fn visit_f64<E: de::Error>(self, v: f64) -> Result<Self::Value, E> {
+        match self.0.r#type {
+            Type::Double if v.is_finite() => Ok(Some(Value::F64(v))),
+            _ => self.invalid_value(),
+        }
     }
 
     // Drain nested tokens first so broken JSON inside `[...]` or `{...}` still
@@ -193,14 +235,108 @@ mod tests {
 
     #[test]
     fn unsupported_type() -> anyhow::Result<()> {
-        let map = column_map("id", Type::Int64)?;
-        let col = map.get("id").context("column present")?;
+        let map = column_map("ts", Type::Timestamp)?;
+        let col = map.get("ts").context("column present")?;
         let err = encode(col, "42").expect_err("unsupported type should fail");
         assert!(
             err.to_string()
-                .starts_with("unsupported type 'INT64' for field 'id'"),
+                .starts_with("unsupported type 'TIMESTAMP' for field 'ts'"),
             "{err}"
         );
+        Ok(())
+    }
+
+    #[test_case("0", Some(0))]
+    #[test_case("9223372036854775807", Some(i64::MAX))]
+    #[test_case("-9223372036854775808", Some(i64::MIN))]
+    #[test_case(r#""42""#, Some(42))]
+    #[test_case(r#""\u00342""#, Some(42))]
+    #[test_case(r#""9223372036854775807""#, Some(i64::MAX))]
+    #[test_case(r#""-9223372036854775808""#, Some(i64::MIN))]
+    #[test_case("null", None)]
+    fn int64_values(json: &str, want: Option<i64>) -> anyhow::Result<()> {
+        let map = column_map("n", Type::Int64)?;
+        let col = map.get("n").context("column present")?;
+        assert_eq!(encode(col, json)?, want.map(Value::I64));
+        Ok(())
+    }
+
+    #[test_case("9223372036854775808")]
+    #[test_case("-9223372036854775809")]
+    #[test_case("1.0")]
+    #[test_case("1e3")]
+    #[test_case("true")]
+    #[test_case(r#""""#)]
+    #[test_case(r#"" 42 ""#)]
+    #[test_case(r#""9223372036854775808""#)]
+    #[test_case(r#""-9223372036854775809""#)]
+    #[test_case(r#""1e3""#)]
+    #[test_case(r#""secret_pii""#)]
+    #[test_case(r#"["secret_pii"]"#)]
+    #[test_case(r#"{"k": "secret_pii"}"#)]
+    fn int64_rejects_invalid_values(json: &str) -> anyhow::Result<()> {
+        let map = column_map("n", Type::Int64)?;
+        let col = map.get("n").context("column present")?;
+        let err = encode(col, json).expect_err(json);
+        assert!(err.is_data(), "{json}: {err}");
+        let msg = err.to_string();
+        assert!(
+            msg.starts_with("invalid value for field 'n': expected INT64 at line 1 column "),
+            "{json}: {msg}"
+        );
+        assert!(!msg.contains("secret_pii"), "{msg}");
+        Ok(())
+    }
+
+    #[test_case("0", Some(0.0))]
+    #[test_case("-1", Some(-1.0))]
+    #[test_case("-0.0", Some(-0.0))]
+    #[test_case("12.5", Some(12.5))]
+    #[test_case(r#""1.5""#, Some(1.5))]
+    #[test_case(r#""Infinity""#, Some(f64::INFINITY))]
+    #[test_case(r#""-inf""#, Some(f64::NEG_INFINITY))]
+    #[test_case("null", None)]
+    fn float64_values(json: &str, want: Option<f64>) -> anyhow::Result<()> {
+        let map = column_map("x", Type::Double)?;
+        let col = map.get("x").context("column present")?;
+        let got = match encode(col, json)? {
+            Some(Value::F64(v)) => Some(v.to_bits()),
+            None => None,
+            other => anyhow::bail!("unexpected value: {other:?}"),
+        };
+        assert_eq!(got, want.map(f64::to_bits), "{json}");
+        Ok(())
+    }
+
+    #[test_case(r#""NaN""#)]
+    #[test_case(r#""-nan""#)]
+    fn float64_nan_values(json: &str) -> anyhow::Result<()> {
+        let map = column_map("x", Type::Double)?;
+        let col = map.get("x").context("column present")?;
+        let Some(Value::F64(v)) = encode(col, json)? else {
+            anyhow::bail!("expected F64 for {json}");
+        };
+        assert!(v.is_nan(), "{json}: {v}");
+        Ok(())
+    }
+
+    #[test_case("true")]
+    #[test_case(r#""1e309""#)]
+    #[test_case(r#""-1e309""#)]
+    #[test_case(r#""secret_pii""#)]
+    #[test_case(r#"["secret_pii"]"#)]
+    #[test_case(r#"{"k": "secret_pii"}"#)]
+    fn float64_rejects_invalid_values(json: &str) -> anyhow::Result<()> {
+        let map = column_map("x", Type::Double)?;
+        let col = map.get("x").context("column present")?;
+        let err = encode(col, json).expect_err(json);
+        assert!(err.is_data(), "{json}: {err}");
+        let msg = err.to_string();
+        assert!(
+            msg.starts_with("invalid value for field 'x': expected FLOAT64 at line 1 column "),
+            "{json}: {msg}"
+        );
+        assert!(!msg.contains("secret_pii"), "{msg}");
         Ok(())
     }
 

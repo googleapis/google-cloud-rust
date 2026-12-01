@@ -319,7 +319,9 @@ async fn open_appendable_object(
     let mut attempts = 0;
     loop {
         attempts += 1;
-        let mut builder = client.open_appendable_object(bucket_name, object_name);
+        let mut builder = client
+            .open_appendable_object(bucket_name, object_name)
+            .set_if_generation_match(0);
         if matches!(bucket_type, BucketType::RegionalRapid) {
             builder = builder.set_storage_class("RAPID");
         }
