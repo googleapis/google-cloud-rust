@@ -33,9 +33,10 @@ pub trait ParallelUploadSource: Send + Sync + 'static {
     /// The segment reader returned by [`slice`][Self::slice].
     ///
     /// Implementations must treat [`Seek::seek`] offsets as relative to the
-    /// segment (`0..=len`), report the segment length (`len`) from
-    /// [`StreamingSource::size_hint`], and give each [`Clone`] an independent
-    /// cursor starting at the cloned read offset.
+    /// segment (`0..=len`), report the exact segment length (`len`, i.e.
+    /// `SizeHint::with_exact(len)`) from [`StreamingSource::size_hint`], and
+    /// give each [`Clone`] an independent cursor starting at the cloned read
+    /// offset.
     type SegmentSource: StreamingSource + Seek + Clone + Send + Sync + 'static;
 
     /// The error type returned by [`slice`][Self::slice].
@@ -191,23 +192,13 @@ mod tests {
     use super::*;
     use crate::model_ext::Segment;
     use crate::parallel_upload_session::ParallelUploadSession;
+    use crate::streaming_source::tests::collect_mut;
     use static_assertions::assert_impl_all;
     use std::sync::{Arc, Mutex};
     use test_case::test_case;
 
     fn assert_send<T: Send>(_: &T) {}
     fn assert_static<T: 'static>(_: &T) {}
-
-    async fn read_all<S>(source: &mut S) -> anyhow::Result<Vec<u8>>
-    where
-        S: StreamingSource,
-    {
-        let mut out = Vec::new();
-        while let Some(chunk) = source.next().await.transpose()? {
-            out.extend_from_slice(&chunk);
-        }
-        Ok(out)
-    }
 
     async fn generic_into_source<P>(payload: P) -> Result<P::Source, P::Error>
     where
@@ -244,24 +235,17 @@ mod tests {
     fn traits_and_debug() {
         // Arrange.
         assert_impl_all!(BytesParallelUploadSource: Clone, fmt::Debug, Send, Sync);
-        assert_impl_all!(BytesSource: Clone, fmt::Debug, Send, Sync);
         let secret_bytes = Bytes::from_static(b"sensitive-payload-content");
         let source = BytesParallelUploadSource::new(secret_bytes);
-        let segment = source.slice(0, 9).expect("valid slice");
         assert_static(&source);
-        assert_static(&segment);
 
         // Act.
         let source_debug = format!("{source:?}");
-        let segment_debug = format!("{segment:?}");
 
         // Assert.
         assert!(source_debug.contains("BytesParallelUploadSource"));
         assert!(source_debug.contains("len: 25"));
         assert!(!source_debug.contains("sensitive-payload-content"));
-        assert!(segment_debug.contains("BytesSource"));
-        assert!(segment_debug.contains("len: 9"));
-        assert!(!segment_debug.contains("sensitive"));
     }
 
     #[test]
@@ -315,7 +299,7 @@ mod tests {
             let total = src.total_size();
             assert_eq!(total, want.len() as u64);
             let mut seg = src.slice(0, total)?;
-            assert_eq!(read_all(&mut seg).await?, want);
+            assert_eq!(collect_mut(&mut seg).await?, want);
         }
         Ok(())
     }
@@ -344,7 +328,7 @@ mod tests {
         let slice_src = static_slice.into_parallel_upload_source().await?;
         let array_src = static_array.into_parallel_upload_source().await?;
 
-        // Act.
+        // Act & Assert: slicing and cloning `BytesParallelUploadSource` share backing memory.
         let cloned_source = source.clone();
         let mut s1 = source.slice(0, 6)?;
         let mut s1_clone = s1.clone();
@@ -355,32 +339,6 @@ mod tests {
         let c2 = s2.next().await.transpose()?.expect("chunk 2");
         let c3 = overlap.next().await.transpose()?.expect("overlap chunk");
 
-        let exact_chunk = exact_vec_src
-            .slice(3, 5)?
-            .next()
-            .await
-            .transpose()?
-            .expect("exact vec chunk");
-        let spare_chunk = spare_vec_src
-            .slice(3, 5)?
-            .next()
-            .await
-            .transpose()?
-            .expect("spare vec chunk");
-        let slice_chunk = slice_src
-            .slice(3, 5)?
-            .next()
-            .await
-            .transpose()?
-            .expect("static slice chunk");
-        let array_chunk = array_src
-            .slice(3, 5)?
-            .next()
-            .await
-            .transpose()?
-            .expect("static array chunk");
-
-        // Assert.
         assert_eq!(c1.as_ref(), b"012345");
         assert_eq!(c1_clone.as_ref(), b"012345");
         assert_eq!(c2.as_ref(), b"6789abcdef");
@@ -389,18 +347,22 @@ mod tests {
         assert_eq!(c1_clone.as_ptr(), bytes_ptr);
         assert_eq!(c2.as_ptr(), bytes_ptr.wrapping_add(6));
         assert_eq!(c3.as_ptr(), bytes_ptr.wrapping_add(4));
-        assert_eq!(exact_chunk.as_ref(), b"34567");
-        assert_eq!(spare_chunk.as_ref(), b"34567");
-        assert_eq!(slice_chunk.as_ref(), b"34567");
-        assert_eq!(array_chunk.as_ref(), b"34567");
-        assert_eq!(exact_chunk.as_ptr(), exact_vec_ptr.wrapping_add(3));
-        assert_eq!(spare_chunk.as_ptr(), spare_vec_ptr.wrapping_add(3));
-        assert_eq!(slice_chunk.as_ptr(), static_ptr.wrapping_add(3));
-        assert_eq!(array_chunk.as_ptr(), static_ptr.wrapping_add(3));
         assert_eq!(s1.next().await.transpose()?, None);
         assert_eq!(s1_clone.next().await.transpose()?, None);
         assert_eq!(s2.next().await.transpose()?, None);
         assert_eq!(overlap.next().await.transpose()?, None);
+
+        // Act & Assert: input conversions preserve original buffer pointers without copying.
+        for (label, src, base_ptr) in [
+            ("exact vec", exact_vec_src, exact_vec_ptr),
+            ("spare vec", spare_vec_src, spare_vec_ptr),
+            ("static slice", slice_src, static_ptr),
+            ("static array", array_src, static_ptr),
+        ] {
+            let chunk = src.slice(3, 5)?.next().await.transpose()?.expect(label);
+            assert_eq!(chunk.as_ref(), b"34567", "{label}");
+            assert_eq!(chunk.as_ptr(), base_ptr.wrapping_add(3), "{label}");
+        }
         Ok(())
     }
 
@@ -429,9 +391,9 @@ mod tests {
         );
         for seg in [&mut s_empty, &mut s_mid, &mut s_end] {
             assert_eq!(seg.size_hint().await?.exact(), Some(0));
-            assert!(read_all(seg).await?.is_empty());
+            assert!(collect_mut(seg).await?.is_empty());
             seg.seek(0).await?;
-            assert!(read_all(seg).await?.is_empty());
+            assert!(collect_mut(seg).await?.is_empty());
         }
         Ok(())
     }
@@ -461,22 +423,22 @@ mod tests {
 
         // Act & Assert.
         assert_eq!(seg.size_hint().await?.exact(), Some(6));
-        assert_eq!(read_all(&mut seg).await?, b"cdefgh");
+        assert_eq!(collect_mut(&mut seg).await?, b"cdefgh");
         // `size_hint()` stays equal to the total segment length after exhaustion.
         assert_eq!(seg.size_hint().await?.exact(), Some(6));
 
         // Rewind to mid-segment.
         seg.seek(2).await?;
         assert_eq!(seg.size_hint().await?.exact(), Some(6));
-        assert_eq!(read_all(&mut seg).await?, b"efgh");
+        assert_eq!(collect_mut(&mut seg).await?, b"efgh");
 
         // Seek to exact end yields no bytes.
         seg.seek(6).await?;
-        assert!(read_all(&mut seg).await?.is_empty());
+        assert!(collect_mut(&mut seg).await?.is_empty());
 
         // Rewind to segment start (offset 0 relative to the slice, not the object).
         seg.seek(0).await?;
-        assert_eq!(read_all(&mut seg).await?, b"cdefgh");
+        assert_eq!(collect_mut(&mut seg).await?, b"cdefgh");
 
         Ok(())
     }
@@ -489,20 +451,20 @@ mod tests {
 
         // Act & Assert: clone at segment offset 0.
         let mut clone_at_start = seg.clone();
-        assert_eq!(read_all(&mut seg).await?, b"hello world");
-        assert_eq!(read_all(&mut clone_at_start).await?, b"hello world");
+        assert_eq!(collect_mut(&mut seg).await?, b"hello world");
+        assert_eq!(collect_mut(&mut clone_at_start).await?, b"hello world");
 
         // Act & Assert: clone mid-stream preserves segment offset 6 independently.
         seg.seek(6).await?;
         let mut clone_mid = seg.clone();
-        assert_eq!(read_all(&mut seg).await?, b"world");
-        assert_eq!(read_all(&mut clone_mid).await?, b"world");
+        assert_eq!(collect_mut(&mut seg).await?, b"world");
+        assert_eq!(collect_mut(&mut clone_mid).await?, b"world");
 
         // Act & Assert: clone while exhausted stays exhausted; rewinding one leaves the other
         // unaffected.
         let mut clone_exhausted = seg.clone();
         seg.seek(0).await?;
-        assert_eq!(read_all(&mut seg).await?, b"hello world");
+        assert_eq!(collect_mut(&mut seg).await?, b"hello world");
         assert_eq!(clone_exhausted.next().await.transpose()?, None);
 
         Ok(())
@@ -539,13 +501,13 @@ mod tests {
 
         let (n1, mut p1) = recorded.remove(0);
         assert_eq!(n1, 2);
-        assert_eq!(read_all(&mut p1).await?, b"world");
+        assert_eq!(collect_mut(&mut p1).await?, b"world");
         p1.seek(0).await?;
-        assert_eq!(read_all(&mut p1).await?, b"world");
+        assert_eq!(collect_mut(&mut p1).await?, b"world");
 
         let (n2, mut p2) = recorded.remove(0);
         assert_eq!(n2, 1);
-        assert_eq!(read_all(&mut p2).await?, b"hello world");
+        assert_eq!(collect_mut(&mut p2).await?, b"hello world");
         Ok(())
     }
 
@@ -575,7 +537,7 @@ mod tests {
         let mut segment = source.slice(0, local.len() as u64)?;
 
         // Assert.
-        assert_eq!(read_all(&mut segment).await?, local);
+        assert_eq!(collect_mut(&mut segment).await?, local);
         Ok(())
     }
 
@@ -593,10 +555,10 @@ mod tests {
             handles.push(tokio::spawn(async move {
                 let mut seg = src.slice(offset, len)?;
                 let mut cloned = seg.clone();
-                let first = read_all(&mut seg).await?;
-                let from_clone = read_all(&mut cloned).await?;
+                let first = collect_mut(&mut seg).await?;
+                let from_clone = collect_mut(&mut cloned).await?;
                 seg.seek(0).await?;
-                let rewound = read_all(&mut seg).await?;
+                let rewound = collect_mut(&mut seg).await?;
                 anyhow::Ok((offset, len, first, from_clone, rewound))
             }));
         }

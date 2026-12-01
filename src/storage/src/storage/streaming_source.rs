@@ -406,7 +406,7 @@ pub(crate) mod tests {
     }
 
     /// A helper function to simplify the tests.
-    async fn collect_mut<S>(source: &mut S) -> anyhow::Result<Vec<u8>>
+    pub(crate) async fn collect_mut<S>(source: &mut S) -> anyhow::Result<Vec<u8>>
     where
         S: StreamingSource,
     {

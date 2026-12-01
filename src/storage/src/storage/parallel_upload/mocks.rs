@@ -17,7 +17,6 @@ use crate::google::storage::v2::{
     AbortObjectWriteSessionRequest, BidiWriteSegmentRequest, BidiWriteSegmentResponse,
     CreateObjectWriteSessionRequest, FinalizeObjectWriteSessionRequest, Object, ObjectWriteSession,
 };
-use crate::model::Object as PublicObject;
 use crate::model_ext::{AbortSessionResponse, Segment};
 use crate::parallel_upload_session::SegmentPayload;
 use gaxi::grpc::tonic::{Extensions, Response as TonicResponse, Result as TonicResult};
@@ -179,7 +178,7 @@ mock! {
             segment_number: u32,
             segment_payload: SegmentPayload,
         ) -> crate::Result<Segment>;
-        async fn finalize(&self) -> crate::Result<PublicObject>;
+        async fn finalize(&self) -> crate::Result<crate::model::Object>;
         async fn abort(&self) -> crate::Result<AbortSessionResponse>;
     }
 }
