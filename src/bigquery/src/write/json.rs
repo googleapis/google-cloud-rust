@@ -16,9 +16,11 @@
 //!
 //! [`BatchEncoder`][batch::BatchEncoder] encodes a batch of rows,
 //! [`RowEncoder`][row::RowEncoder] decodes one JSON object using [`ColumnMap`],
+//! [`RepeatedEncoder`][repeated::RepeatedEncoder] decodes `REPEATED` arrays,
 //! and [`ValueEncoder`][value::ValueEncoder] converts individual column values.
 
 mod batch;
+mod repeated;
 mod row;
 mod value;
 
@@ -34,6 +36,18 @@ use std::fmt;
 struct Column {
     proto: FieldDescriptor,
     r#type: Type,
+}
+
+impl Column {
+    /// Returns the BigQuery SQL name of this column's type for error messages
+    /// (the element type inside `ARRAY<...>` for `REPEATED` columns).
+    fn sql_type_name(&self) -> &str {
+        match self.r#type {
+            // The Storage Write proto enum calls SQL `FLOAT64` `DOUBLE`.
+            Type::Double => "FLOAT64",
+            _ => self.r#type.name().unwrap_or("UNKNOWN"),
+        }
+    }
 }
 
 /// Case-insensitive lookup map from JSON object keys to BigQuery columns.
