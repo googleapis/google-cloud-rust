@@ -127,6 +127,7 @@ pub struct Builder {
     scopes: Option<Vec<String>>,
     quota_project_id: Option<String>,
     token_uri: Option<String>,
+    universe_domain: Option<String>,
     retry_builder: RetryTokenProviderBuilder,
 }
 
@@ -143,6 +144,7 @@ impl Builder {
             scopes: None,
             quota_project_id: None,
             token_uri: None,
+            universe_domain: None,
             retry_builder: RetryTokenProviderBuilder::default(),
         }
     }
@@ -165,8 +167,8 @@ impl Builder {
         self
     }
 
-    // Only to satisfy ADC credential builder.
-    pub(crate) fn with_universe_domain<S: Into<String>>(self, _universe_domain: S) -> Self {
+    pub(crate) fn with_universe_domain<S: Into<String>>(mut self, universe_domain: S) -> Self {
+        self.universe_domain = Some(universe_domain.into());
         self
     }
 
@@ -367,12 +369,11 @@ impl Builder {
         let authorized_user = serde_json::from_value::<AuthorizedUser>(self.authorized_user)
             .map_err(BuilderError::parsing)?;
 
-        let universe_domain = authorized_user.universe_domain.as_deref();
-        if !crate::universe_domain::is_default_universe_domain(universe_domain) {
-            return Err(BuilderError::not_supported(
-                "User Account Credentials are not supported in universes other than googleapis.com",
-            ));
-        }
+        let universe_domain = self
+            .universe_domain
+            .as_deref()
+            .or(authorized_user.universe_domain.as_deref());
+        validate_universe_domain(universe_domain)?;
 
         let endpoint = self
             .token_uri
@@ -432,18 +433,19 @@ impl UserTokenProvider {
     pub(crate) fn new_id_token_provider(
         authorized_user: AuthorizedUser,
         token_uri: Option<String>,
-    ) -> UserTokenProvider {
+    ) -> BuildResult<UserTokenProvider> {
+        validate_universe_domain(authorized_user.universe_domain.as_deref())?;
         let endpoint = token_uri
             .or(authorized_user.token_uri)
             .unwrap_or(OAUTH2_TOKEN_SERVER_URL.to_string());
-        UserTokenProvider {
+        Ok(UserTokenProvider {
             client_id: authorized_user.client_id,
             client_secret: authorized_user.client_secret,
             refresh_token: authorized_user.refresh_token,
             endpoint,
             source: UserTokenSource::IdToken,
             scopes: None,
-        }
+        })
     }
 }
 
@@ -552,6 +554,15 @@ pub(crate) struct AuthorizedUser {
     quota_project_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     universe_domain: Option<String>,
+}
+
+fn validate_universe_domain(universe_domain: Option<&str>) -> BuildResult<()> {
+    if !crate::universe_domain::is_default_universe_domain(universe_domain) {
+        return Err(BuilderError::not_supported(
+            "User Account Credentials are not supported in universes other than googleapis.com",
+        ));
+    }
+    Ok(())
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
@@ -807,6 +818,50 @@ mod tests {
 
         let err = Builder::new(json).build().unwrap_err();
         assert!(err.is_not_supported(), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn builder_rejects_non_default_universe_override() {
+        let json = serde_json::json!({
+            "client_id": "test-client-id",
+            "client_secret": "test-client-secret",
+            "refresh_token": "test-refresh-token",
+            "type": "authorized_user",
+        });
+
+        let err = Builder::new(json)
+            .with_universe_domain("non-default-universe.com")
+            .build()
+            .unwrap_err();
+        assert!(err.is_not_supported(), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn builder_allows_default_universe_override() {
+        let json = serde_json::json!({
+            "client_id": "test-client-id",
+            "client_secret": "test-client-secret",
+            "refresh_token": "test-refresh-token",
+            "type": "authorized_user",
+        });
+
+        let creds = Builder::new(json)
+            .with_universe_domain(DEFAULT_UNIVERSE_DOMAIN)
+            .build();
+        assert!(creds.is_ok(), "{creds:?}");
+
+        let json_with_custom_universe = serde_json::json!({
+            "client_id": "test-client-id",
+            "client_secret": "test-client-secret",
+            "refresh_token": "test-refresh-token",
+            "type": "authorized_user",
+            "universe_domain": "non-default-universe.com",
+        });
+
+        let creds = Builder::new(json_with_custom_universe)
+            .with_universe_domain(DEFAULT_UNIVERSE_DOMAIN)
+            .build();
+        assert!(creds.is_ok(), "{creds:?}");
     }
 
     #[tokio::test]

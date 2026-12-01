@@ -1485,6 +1485,27 @@ pub(crate) mod tests {
 
     #[tokio::test]
     #[serial_test::serial]
+    async fn adc_authorized_user_rejects_non_default_universe_override() {
+        let contents = serde_json::json!({
+            "client_id": "test-client-id",
+            "client_secret": "test-client-secret",
+            "refresh_token": "test-refresh-token",
+            "type": "authorized_user",
+        });
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let path = file.into_temp_path();
+        std::fs::write(&path, contents.to_string()).expect("Unable to write to temporary file.");
+        let _e = ScopedEnv::set("GOOGLE_APPLICATION_CREDENTIALS", path.to_str().unwrap());
+
+        let err = Builder::default()
+            .with_universe_domain("my-custom-universe.com")
+            .build()
+            .unwrap_err();
+        assert!(err.is_not_supported(), "{err:?}");
+    }
+
+    #[tokio::test]
+    #[serial_test::serial]
     async fn create_external_account_authorized_user_credentials() -> TestResult {
         use httptest::{Expectation, Server, matchers::request, responders::json_encoded};
 
