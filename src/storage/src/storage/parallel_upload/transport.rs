@@ -424,9 +424,7 @@ mod tests {
     use crate::model::CommonObjectRequestParams;
     use crate::streaming_source::{Payload, Seek};
     use bytes::Bytes;
-    use gaxi::grpc::tonic::{
-        Response as TonicResponse, Result as TonicResult, Status as TonicStatus,
-    };
+    use gaxi::grpc::tonic::{Response as TonicResponse, Status as TonicStatus};
     use google_cloud_gax::error::binding::{PathMismatch, SubstitutionFail, SubstitutionMismatch};
     use google_cloud_gax::error::rpc::Code;
     use static_assertions::assert_impl_all;
@@ -554,30 +552,6 @@ mod tests {
                 Ok(Ok(collect_and_respond(rx, response, captured_tx)))
             });
         captured_rx
-    }
-
-    /// Expects one segment stream where the service stops reading after the
-    /// first request and then replies with `reply`.
-    fn expect_early_reply(
-        mock: &mut MockTestClient,
-        reply: TonicResult<v2::BidiWriteSegmentResponse>,
-        yield_first: bool,
-    ) {
-        mock.expect_bidi_write_segment()
-            .times(1)
-            .return_once(move |_, _, mut rx, _, _, _| {
-                let (resp_tx, resp_rx) = mpsc::channel(1);
-                tokio::spawn(async move {
-                    let _ = rx.recv().await;
-                    drop(rx);
-                    if yield_first {
-                        // Let the sender find the closed stream before the reply.
-                        tokio::task::yield_now().await;
-                    }
-                    let _ = resp_tx.send(reply).await;
-                });
-                Ok(Ok(TonicResponse::new(resp_rx)))
-            });
     }
 
     /// Returns a payload with more chunks than the request channel can hold, so
@@ -1041,7 +1015,21 @@ mod tests {
     #[tokio::test]
     async fn write_segment_mid_stream_server_error(yield_first: bool) {
         let mut mock = MockTestClient::new();
-        expect_early_reply(&mut mock, Err(transient_status()), yield_first);
+        mock.expect_bidi_write_segment()
+            .times(1)
+            .return_once(move |_, _, mut rx, _, _, _| {
+                let (resp_tx, resp_rx) = mpsc::channel(1);
+                tokio::spawn(async move {
+                    let _ = rx.recv().await;
+                    drop(rx);
+                    if yield_first {
+                        // Let the sender find the closed stream before the reply.
+                        tokio::task::yield_now().await;
+                    }
+                    let _ = resp_tx.send(Err(transient_status())).await;
+                });
+                Ok(Ok(TonicResponse::new(resp_rx)))
+            });
 
         let transport = transport(mock, SESSION, &[]);
         let err = transport.write_segment(1, many_chunks()).await.unwrap_err();
@@ -1053,16 +1041,31 @@ mod tests {
         assert!(completed(&transport).is_empty());
     }
 
+    #[test_case(WRITE_CHANNEL_CAPACITY + 1; "during data chunks")]
+    #[test_case(WRITE_CHANNEL_CAPACITY; "before finish_write")]
     #[tokio::test]
-    async fn write_segment_premature_response() {
+    async fn write_segment_premature_response(chunk_count: usize) {
         let mut mock = MockTestClient::new();
-        // The service acknowledges the segment without waiting for `finish_write`.
-        let size = WRITE_CHANNEL_CAPACITY as i64 + 3;
-        expect_early_reply(&mut mock, Ok(segment_response(1, size, 0)), false);
+        // The service closes the request stream and acknowledges the buffered
+        // bytes without waiting for `finish_write`.
+        let size = WRITE_CHANNEL_CAPACITY as i64;
+        mock.expect_bidi_write_segment()
+            .times(1)
+            .return_once(move |_, _, rx, _, _, _| {
+                drop(rx);
+                let (resp_tx, resp_rx) = mpsc::channel(1);
+                resp_tx
+                    .try_send(Ok(segment_response(1, size, 0)))
+                    .expect("channel has capacity");
+                Ok(Ok(TonicResponse::new(resp_rx)))
+            });
 
         let transport = transport(mock, SESSION, &[]);
-        let err = transport.write_segment(1, many_chunks()).await.unwrap_err();
+        let chunks = vec![Bytes::from_static(b"x"); chunk_count];
+        let payload = SegmentPayload::new(Payload::from(chunks));
+        let err = transport.write_segment(1, payload).await.unwrap_err();
         assert!(err.is_io(), "{err:?}");
+        assert!(err.to_string().contains("before finish_write"), "{err:?}");
         assert!(completed(&transport).is_empty());
     }
 
