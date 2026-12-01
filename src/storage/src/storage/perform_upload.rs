@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::client::{StorageInner, apply_customer_supplied_encryption_headers};
+use super::client::{StorageInner, apply_customer_supplied_encryption_headers, encoded_bucket_id};
 use crate::model::Object;
 use crate::retry_policy::ContinueOn308;
 use crate::storage::checksum::details::ChecksummedSource;
@@ -97,12 +97,7 @@ impl<S> PerformUpload<S> {
     }
 
     async fn start_resumable_upload_request(&self) -> Result<HttpRequestBuilder> {
-        let bucket = &self.resource().bucket;
-        let bucket_id = bucket.strip_prefix("projects/_/buckets/").ok_or_else(|| {
-            Error::binding(format!(
-                "malformed bucket name, it must start with `projects/_/buckets/`: {bucket}"
-            ))
-        })?;
+        let bucket_id = encoded_bucket_id(&self.resource().bucket)?;
         let object = &self.resource().name;
         let builder = self
             .inner

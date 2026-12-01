@@ -128,16 +128,53 @@ async fn start_resumable_upload_headers() -> Result {
     Ok(())
 }
 
+#[test_case("malformed"; "missing prefix")]
+#[test_case("projects/_/buckets/.."; "dot-dot segment")]
 #[tokio::test]
-async fn start_resumable_upload_bad_bucket() -> Result {
+async fn start_resumable_upload_bad_bucket(bucket: &str) -> Result {
     let inner = test_inner_client(test_builder()).await;
     let options = inner.options.clone();
     let stub = crate::storage::transport::Storage::new_test(inner.clone());
-    let builder = WriteObject::new(stub, "malformed", "object", "hello", options);
-    let _ = perform_upload(inner, builder)
+    let builder = WriteObject::new(stub, bucket, "object", "hello", options);
+    let err = perform_upload(inner, builder)
         .start_resumable_upload_request()
         .await
         .expect_err("malformed bucket string should error");
+    assert!(err.is_binding(), "bucket={bucket}, err={err:?}");
+    Ok(())
+}
+
+#[test_case("a\\..\\b", "a%5C..%5Cb")]
+#[test_case("a?b=c#d", "a%3Fb%3Dc%23d")]
+#[tokio::test]
+async fn start_resumable_upload_percent_encoding_bucket_name(
+    bucket_id: &str,
+    want: &str,
+) -> Result {
+    let inner = test_inner_client(test_builder()).await;
+    let options = inner.options.clone();
+    let stub = crate::storage::transport::Storage::new_test(inner.clone());
+    let builder = WriteObject::new(
+        stub,
+        format!("projects/_/buckets/{bucket_id}"),
+        "object",
+        "hello",
+        options,
+    );
+    let request = perform_upload(inner, builder)
+        .start_resumable_upload_request()
+        .await?
+        .build_for_tests()
+        .await?;
+    assert_eq!(
+        request.url().path(),
+        format!("/upload/storage/v1/b/{want}/o")
+    );
+    assert_eq!(
+        request.url().query(),
+        Some("uploadType=resumable&name=object")
+    );
+    assert_eq!(request.url().fragment(), None);
     Ok(())
 }
 
