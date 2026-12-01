@@ -206,7 +206,13 @@ impl SigningScope {
 pub(crate) const BUCKET_NAME_PREFIX: &str = "projects/_/buckets/";
 
 /// Validates that `bucket` has the `projects/_/buckets/{bucket_id}` format
-/// with a valid non-empty bucket ID.
+/// with a bucket ID matching GCS bucket naming character and boundary rules.
+///
+/// The bucket ID must start and end with an ASCII lowercase letter or digit,
+/// contain only ASCII lowercase letters, digits, `-`, `_`, or `.`, and not
+/// contain `..`. This is a subset of service-side bucket naming rules (omitting
+/// length, IP-address, and prefix checks) used for URL path and host
+/// construction.
 pub(crate) fn validate_bucket_name(bucket: &str) -> Result<(), SigningError> {
     let bucket_name = bucket.strip_prefix(BUCKET_NAME_PREFIX).ok_or_else(|| {
         SigningError::invalid_parameter(
@@ -214,15 +220,19 @@ pub(crate) fn validate_bucket_name(bucket: &str) -> Result<(), SigningError> {
             format!("malformed bucket name, it must start with `{BUCKET_NAME_PREFIX}`: {bucket}"),
         )
     })?;
-    if bucket_name.is_empty()
-        || matches!(bucket_name, "." | "..")
-        || !bucket_name
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
-    {
+    let is_lower_or_digit = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit();
+    let bytes = bucket_name.as_bytes();
+    let valid_edges = bytes.first().copied().is_some_and(is_lower_or_digit)
+        && bytes.last().copied().is_some_and(is_lower_or_digit);
+    let valid_chars = bytes
+        .iter()
+        .all(|&b| is_lower_or_digit(b) || matches!(b, b'-' | b'_' | b'.'));
+    if !valid_edges || !valid_chars || bucket_name.contains("..") {
         return Err(SigningError::invalid_parameter(
             "bucket",
-            format!("malformed bucket name: {bucket}"),
+            format!(
+                "malformed bucket name, bucket ID must start and end with an ASCII lowercase letter or digit, contain only ASCII lowercase letters, digits, `-`, `_`, or `.`, and not contain `..`: {bucket}"
+            ),
         ));
     }
     Ok(())
@@ -777,7 +787,7 @@ mod tests {
 
     #[test_case::test_case("projects/_/buckets/my-bucket" ; "standard bucket id")]
     #[test_case::test_case("projects/_/buckets/my.bucket_1" ; "dotted and underscored bucket id")]
-    #[test_case::test_case("projects/_/buckets/a..b" ; "bucket id containing consecutive dots")]
+    #[test_case::test_case("projects/_/buckets/1bucket" ; "leading digit bucket id")]
     fn validate_bucket_name_accepts_valid_bucket_id(bucket: &str) {
         validate_bucket_name(bucket).expect("valid bucket name should pass validation");
     }
@@ -786,6 +796,15 @@ mod tests {
     #[test_case::test_case("projects/_/buckets/" ; "empty bucket id")]
     #[test_case::test_case("projects/_/buckets/." ; "single dot bucket id")]
     #[test_case::test_case("projects/_/buckets/.." ; "double dot bucket id")]
+    #[test_case::test_case("projects/_/buckets/a..b" ; "bucket id with consecutive dots")]
+    #[test_case::test_case("projects/_/buckets/-my-bucket" ; "bucket id with leading hyphen")]
+    #[test_case::test_case("projects/_/buckets/my-bucket-" ; "bucket id with trailing hyphen")]
+    #[test_case::test_case("projects/_/buckets/.my-bucket" ; "bucket id with leading dot")]
+    #[test_case::test_case("projects/_/buckets/my-bucket." ; "bucket id with trailing dot")]
+    #[test_case::test_case("projects/_/buckets/_my-bucket" ; "bucket id with leading underscore")]
+    #[test_case::test_case("projects/_/buckets/my-bucket_" ; "bucket id with trailing underscore")]
+    #[test_case::test_case("projects/_/buckets/My-Bucket" ; "bucket id with leading uppercase letter")]
+    #[test_case::test_case("projects/_/buckets/my-Bucket" ; "bucket id with interior uppercase letter")]
     #[test_case::test_case("projects/_/buckets/my-bucket/extra" ; "bucket id with slash")]
     #[test_case::test_case("projects/_/buckets/my-bucket\\extra" ; "bucket id with backslash")]
     #[test_case::test_case("projects/_/buckets/my-bucket?k=v" ; "bucket id with query delimiter")]
