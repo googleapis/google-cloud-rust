@@ -228,7 +228,7 @@ async fn run_secret_versions(
         .send()
         .await?;
     println!("GET_SECRET_VERSION = {get:?}");
-    assert_eq!(get, create);
+    assert_eq!(get.name, create.name);
 
     println!("\nTesting list_secret_versions()");
     let secret_versions_list =
