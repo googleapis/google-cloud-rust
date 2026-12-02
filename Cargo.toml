@@ -100,6 +100,7 @@ members = [
   "src/generated/apps/script/drive",
   "src/generated/apps/script/gmail",
   "src/generated/apps/script/gtype",
+  "src/generated/apps/script/meet",
   "src/generated/apps/script/sheets",
   "src/generated/apps/script/slides",
   "src/generated/backstory",
@@ -570,6 +571,7 @@ google-cloud-apps-script-type-calendar          = { default-features = false, ve
 google-cloud-apps-script-type-docs              = { default-features = false, version = "1.8.0", path = "src/generated/apps/script/docs" }
 google-cloud-apps-script-type-drive             = { default-features = false, version = "1.8.0", path = "src/generated/apps/script/drive" }
 google-cloud-apps-script-type-gmail             = { default-features = false, version = "1.8.0", path = "src/generated/apps/script/gmail" }
+google-cloud-apps-script-type-meet              = { default-features = false, version = "1.0.0", path = "src/generated/apps/script/meet" }
 google-cloud-apps-script-type-sheets            = { default-features = false, version = "1.8.0", path = "src/generated/apps/script/sheets" }
 google-cloud-apps-script-type-slides            = { default-features = false, version = "1.8.0", path = "src/generated/apps/script/slides" }
 google-cloud-common                             = { default-features = false, version = "1.7.0", path = "src/generated/cloud/common" }
