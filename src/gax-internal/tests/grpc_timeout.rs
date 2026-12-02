@@ -146,6 +146,48 @@ mod tests {
         Ok(())
     }
 
+    #[tokio::test]
+    async fn keep_alive_detects_a_silent_connection() -> anyhow::Result<()> {
+        use grpc_server::start_echo_server;
+        use tokio::net::{TcpListener, TcpStream};
+
+        let (endpoint, _server) = start_echo_server().await?;
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let client = builder(format!("http://{}", listener.local_addr()?))
+            .with_credentials(test_credentials())
+            .with_extension(grpc::ChannelOptions {
+                keep_alive_interval: Some(Duration::from_millis(100)),
+                keep_alive_timeout: Some(Duration::from_millis(300)),
+                ..Default::default()
+            })
+            .build()
+            .await?;
+
+        let warm = tokio::spawn(send_request(
+            client.clone(),
+            RequestOptions::default(),
+            "warm",
+            Some(Duration::from_secs(1)),
+        ));
+        let (mut downstream, _) = listener.accept().await?;
+        let mut upstream = TcpStream::connect(endpoint.strip_prefix("http://").unwrap()).await?;
+        tokio::select! {
+            response = warm => assert_eq!(response??.message, "warm"),
+            result = tokio::io::copy_bidirectional(&mut downstream, &mut upstream) =>
+                anyhow::bail!("relay closed during warmup: {result:?}"),
+        }
+
+        // Both TCP sockets remain open, but the relay stops forwarding HTTP/2 frames.
+        let mut options = RequestOptions::default();
+        options.set_retry_policy(google_cloud_gax::retry_policy::NeverRetry);
+        let request = send_request(client, options, "lost", None);
+        let err = tokio::time::timeout(Duration::from_secs(10), request)
+            .await?
+            .unwrap_err();
+        assert!(err.is_transport(), "{err:?}");
+        Ok(())
+    }
+
     async fn test_client(endpoint: String) -> ClientBuilderResult<grpc::Client> {
         builder(endpoint)
             .with_credentials(test_credentials())
