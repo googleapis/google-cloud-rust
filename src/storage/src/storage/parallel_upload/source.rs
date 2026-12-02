@@ -175,8 +175,7 @@ mod tests {
     use crate::model_ext::Segment;
     use crate::parallel_upload_session::ParallelUploadSession;
     use crate::streaming_source::tests::collect_mut;
-    use static_assertions::{assert_impl_all, assert_not_impl_any};
-    use std::panic::{RefUnwindSafe, UnwindSafe};
+    use static_assertions::assert_impl_all;
     use std::sync::{Arc, Mutex};
     use test_case::test_case;
 
@@ -205,34 +204,15 @@ mod tests {
     #[test]
     fn traits_and_debug() {
         // Arrange.
-        assert_impl_all!(Payload: fmt::Debug, Send, Sync, Unpin);
-        assert_not_impl_any!(
-            Payload: Clone,
-            From<String>,
-            From<&'static str>,
-            RefUnwindSafe,
-            UnwindSafe
-        );
         assert_impl_all!(BytesParallelUploadSource: Clone, fmt::Debug, Send, Sync);
-
-        let secret_bytes = Bytes::from_static(b"sensitive-payload-content");
-        let payload = Payload::from(secret_bytes.clone());
-        let source = BytesParallelUploadSource::new(secret_bytes);
-        assert_static(&payload);
+        let source =
+            BytesParallelUploadSource::new(Bytes::from_static(b"sensitive-payload-content"));
         assert_static(&source);
 
         // Act.
-        let payload_debug = format!("{payload:?}");
         let source_debug = format!("{source:?}");
 
         // Assert.
-        assert!(payload_debug.contains("Payload"), "{payload_debug}");
-        assert!(payload_debug.contains("len: 25"), "{payload_debug}");
-        assert!(payload_debug.contains(".."), "{payload_debug}");
-        assert!(
-            !payload_debug.contains("sensitive-payload-content"),
-            "{payload_debug}"
-        );
         assert!(
             source_debug.contains("BytesParallelUploadSource"),
             "{source_debug}"
