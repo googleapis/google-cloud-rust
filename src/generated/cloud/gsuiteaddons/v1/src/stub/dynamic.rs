@@ -70,6 +70,18 @@ pub trait GSuiteAddOns: std::fmt::Debug + Send + Sync {
         req: crate::model::GetInstallStatusRequest,
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<crate::model::InstallStatus>>;
+
+    async fn get_chat_app_config(
+        &self,
+        req: crate::model::GetChatAppConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ChatAppConfig>>;
+
+    async fn update_chat_app_config(
+        &self,
+        req: crate::model::UpdateChatAppConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ChatAppConfig>>;
 }
 
 /// All implementations of [super::GSuiteAddOns] also implement [GSuiteAddOns].
@@ -154,5 +166,23 @@ impl<T: super::GSuiteAddOns> GSuiteAddOns for T {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<crate::model::InstallStatus>> {
         T::get_install_status(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn get_chat_app_config(
+        &self,
+        req: crate::model::GetChatAppConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ChatAppConfig>> {
+        T::get_chat_app_config(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn update_chat_app_config(
+        &self,
+        req: crate::model::UpdateChatAppConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ChatAppConfig>> {
+        T::update_chat_app_config(self, req, options).await
     }
 }

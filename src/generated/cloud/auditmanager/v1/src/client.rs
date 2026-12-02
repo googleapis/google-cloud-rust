@@ -130,7 +130,8 @@ impl AuditManager {
             .map(super::tracing::AuditManager::new)
     }
 
-    /// Creates a new audit schedule in a given project and location.
+    /// Creates a new audit schedule in a given location for an organization,
+    /// folder, or project.
     ///
     /// # Example
     /// ```
@@ -200,7 +201,8 @@ impl AuditManager {
         super::builder::audit_manager::GetAuditSchedule::new(self.inner.clone())
     }
 
-    /// Lists audit schedules in a given project and location.
+    /// Lists audit schedules in a given location for an organization, folder, or
+    /// project.
     ///
     /// # Example
     /// ```

@@ -848,6 +848,39 @@ impl Dataform {
         super::builder::dataform::CreateWorkspace::new(self.inner.clone())
     }
 
+    /// Creates a new Workspace in a given Repository asynchronously.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataform_v1::client::Dataform;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_dataform_v1::Result;
+    /// async fn sample(
+    ///    client: &Dataform
+    /// ) -> Result<()> {
+    ///     let response = client.create_workspace_long_running()
+    ///         /* set fields */
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn create_workspace_long_running(
+        &self,
+    ) -> super::builder::dataform::CreateWorkspaceLongRunning {
+        super::builder::dataform::CreateWorkspaceLongRunning::new(self.inner.clone())
+    }
+
     /// Deletes a single Workspace.
     ///
     /// # Example

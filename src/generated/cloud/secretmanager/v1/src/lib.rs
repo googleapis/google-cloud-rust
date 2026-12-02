@@ -27,6 +27,7 @@
 //!
 //! # Available Clients
 //!
+//! * [SecretOperationsService](client/struct.SecretOperationsService.html)
 //! * [SecretManagerService](client/struct.SecretManagerService.html)
 //!
 //! # Features

@@ -227,6 +227,12 @@ pub trait ChatService: std::fmt::Debug + Send + Sync {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<crate::model::SpaceReadState>>;
 
+    async fn update_thread_read_state(
+        &self,
+        req: crate::model::UpdateThreadReadStateRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ThreadReadState>>;
+
     async fn get_thread_read_state(
         &self,
         req: crate::model::GetThreadReadStateRequest,
@@ -652,6 +658,15 @@ impl<T: super::ChatService> ChatService for T {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<crate::model::SpaceReadState>> {
         T::update_space_read_state(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn update_thread_read_state(
+        &self,
+        req: crate::model::UpdateThreadReadStateRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ThreadReadState>> {
+        T::update_thread_read_state(self, req, options).await
     }
 
     /// Forwards the call to the implementation provided by `T`.

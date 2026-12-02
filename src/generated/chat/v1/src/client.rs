@@ -1695,6 +1695,41 @@ impl ChatService {
         super::builder::chat_service::UpdateSpaceReadState::new(self.inner.clone())
     }
 
+    /// Updates a user's read state within a thread, used to identify read and
+    /// unread messages. For an example, see [Update a user's thread read
+    /// state](https://developers.google.com/workspace/chat/update-thread-read-state).
+    ///
+    /// Requires [user
+    /// authentication](https://developers.google.com/workspace/chat/authenticate-authorize-chat-user)
+    /// with the [authorization
+    /// scope](https://developers.google.com/workspace/chat/authenticate-authorize#chat-api-scopes):
+    ///
+    /// - `<https://www.googleapis.com/auth/chat.users.readstate>`
+    ///
+    /// # Example
+    /// ```
+    /// # use google_chat_v1::client::ChatService;
+    /// # extern crate wkt as google_cloud_wkt;
+    /// use google_cloud_wkt::FieldMask;
+    /// use google_chat_v1::model::ThreadReadState;
+    /// use google_chat_v1::Result;
+    /// async fn sample(
+    ///    client: &ChatService, user_id: &str, space_id: &str, thread_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.update_thread_read_state()
+    ///         .set_thread_read_state(
+    ///             ThreadReadState::new().set_name(format!("users/{user_id}/spaces/{space_id}/threads/{thread_id}/threadReadState"))/* set fields */
+    ///         )
+    ///         .set_update_mask(FieldMask::default().set_paths(["updated.field.path1", "updated.field.path2"]))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn update_thread_read_state(&self) -> super::builder::chat_service::UpdateThreadReadState {
+        super::builder::chat_service::UpdateThreadReadState::new(self.inner.clone())
+    }
+
     /// Returns details about a user's read state within a thread, used to identify
     /// read and unread messages. For an example, see [Get details about a user's
     /// thread read

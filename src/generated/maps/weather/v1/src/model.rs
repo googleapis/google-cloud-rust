@@ -22,6 +22,7 @@
 extern crate async_trait;
 extern crate bytes;
 extern crate gaxi;
+extern crate google_cloud_api;
 extern crate google_cloud_gax;
 extern crate google_cloud_type;
 extern crate serde;
@@ -90,7 +91,6 @@ impl wkt::message::Message for AirPressure {
 }
 
 /// Represents the events related to the sun (e.g. sunrise, sunset).
-/// (-- Next available tag: 3 --)
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct SunEvents {
@@ -189,15 +189,10 @@ impl wkt::message::Message for SunEvents {
 }
 
 /// Represents the events related to the moon (e.g. moonrise, moonset).
-/// (-- Next available tag: 6 --)
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct MoonEvents {
-    /// The moon phase (a.k.a. lunar phase).
-    /// (-- aip.dev/not-precedent: Field type changed to nested enum per atomic
-    /// transition strategy. Wire-compatible; external consumers
-    /// rely exclusively on HTTP REST/JSON where enum strings remain identical.
-    /// --)
+    /// Optional. The moon phase (a.k.a. lunar phase).
     pub moon_phase: crate::model::moon_events::Phase,
 
     /// The time when the upper limb of the moon appears above the horizon
@@ -492,9 +487,14 @@ pub mod moon_events {
 pub struct ForecastDay {
     /// The UTC time interval when this forecasted day is starts (inclusive) and
     /// ends (exclusive).
-    /// Note: a day starts at 7am and ends at 7am next day, local time.
-    /// For example: If the local time zone is UTC-7, then the interval will start
+    ///
+    /// A day starts at 7am and ends at 7am next day, local time.
+    /// For example, if the local time zone is UTC-7, then the interval will start
     /// at the time `14:00:00.000Z` and end at the same hour the next day.
+    ///
+    /// **Note:** For locations in Japan and South Korea, `interval` spans the full
+    /// 24-hour day from 12am (midnight) to 12am next day, local time, matching
+    /// `full_day_forecast.interval`.
     pub interval: std::option::Option<google_cloud_type::model::Interval>,
 
     /// The local date in the time zone of the location (civil time) which this
@@ -504,10 +504,16 @@ pub struct ForecastDay {
 
     /// The forecasted weather conditions for the daytime part of the day (7am to
     /// 7pm local time).
+    ///
+    /// **Note:** This field is omitted for locations in Japan and South Korea. Use
+    /// `full_day_forecast` instead.
     pub daytime_forecast: std::option::Option<crate::model::ForecastDayPart>,
 
     /// The forecasted weather conditions for the nighttime part of the day (7pm to
     /// 7am next day, local time).
+    ///
+    /// **Note:** This field is omitted for locations in Japan and South Korea. Use
+    /// `full_day_forecast` instead.
     pub nighttime_forecast: std::option::Option<crate::model::ForecastDayPart>,
 
     /// The maximum (high) temperature throughout the day.
@@ -517,9 +523,15 @@ pub struct ForecastDay {
     pub min_temperature: std::option::Option<crate::model::Temperature>,
 
     /// The maximum (high) feels-like temperature throughout the day.
+    ///
+    /// **Note:** This field returns an empty object for locations in Japan and
+    /// South Korea.
     pub feels_like_max_temperature: std::option::Option<crate::model::Temperature>,
 
     /// The minimum (low) feels-like temperature throughout the day.
+    ///
+    /// **Note:** This field returns an empty object for locations in Japan and
+    /// South Korea.
     pub feels_like_min_temperature: std::option::Option<crate::model::Temperature>,
 
     /// The events related to the sun (e.g. sunrise, sunset).
@@ -529,10 +541,16 @@ pub struct ForecastDay {
     pub moon_events: std::option::Option<crate::model::MoonEvents>,
 
     /// The maximum heat index temperature throughout the day.
+    ///
+    /// **Note:** This field returns an empty object for locations in Japan and
+    /// South Korea.
     pub max_heat_index: std::option::Option<crate::model::Temperature>,
 
-    /// The forecasted weather conditions for the full 24-hour day.
-    /// Supports Japan and South Korea.
+    /// Output only. The forecasted weather conditions for the full 24-hour day
+    /// (12am to 12am next day, local time).
+    ///
+    /// **Note:** This field is only populated for locations in Japan and South
+    /// Korea.
     pub full_day_forecast: std::option::Option<crate::model::ForecastDayPart>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -953,11 +971,17 @@ impl wkt::message::Message for ForecastDay {
 pub struct ForecastDayPart {
     /// The UTC date and time when this part of the day starts (inclusive) and ends
     /// (exclusive).
-    /// Note: a part of a day starts at 7am and ends at 7pm the same day, local
-    /// time. For example: If the local time zone is UTC-7, then the daytime
-    /// interval will start at the time `14:00:00.000Z` and end at `02:00:00.000Z`
-    /// the next day and the nighttime interval will start at `02:00:00.000Z` the
-    /// next day and end at `14:00:00.000Z` that same day.
+    ///
+    /// A daytime part starts at 7am and ends at 7pm the same day, local time, and
+    /// a nighttime part starts at 7pm and ends at 7am the next day, local time.
+    /// For example: If the local time zone is UTC-7, then the daytime interval
+    /// will start at the time `14:00:00.000Z` and end at `02:00:00.000Z` the next
+    /// day and the nighttime interval will start at `02:00:00.000Z` the next day
+    /// and end at `14:00:00.000Z` that same day.
+    ///
+    /// **Note:** When returned within `full_day_forecast` (for locations in Japan
+    /// and South Korea), `interval` starts at 12am (midnight) and ends at 12am the
+    /// next day, local time.
     pub interval: std::option::Option<google_cloud_type::model::Interval>,
 
     /// The forecasted weather condition.
@@ -973,12 +997,18 @@ pub struct ForecastDayPart {
     pub precipitation: std::option::Option<crate::model::Precipitation>,
 
     /// The average thunderstorm probability.
+    ///
+    /// **Note:** This field is omitted from the response for locations in Japan
+    /// and South Korea.
     pub thunderstorm_probability: std::option::Option<i32>,
 
     /// The average wind direction and maximum speed and gust.
     pub wind: std::option::Option<crate::model::Wind>,
 
     /// Average cloud cover percent.
+    ///
+    /// **Note:** This field is omitted from the response for locations in Japan
+    /// and South Korea.
     pub cloud_cover: std::option::Option<i32>,
 
     /// The accumulated amount of ice for the part of the day.
@@ -1330,6 +1360,9 @@ pub struct ForecastHour {
     pub heat_index: std::option::Option<crate::model::Temperature>,
 
     /// The forecasted wind chill, air temperature exposed on the skin.
+    ///
+    /// **Note:** This field returns an empty object for locations in Japan and
+    /// South Korea.
     pub wind_chill: std::option::Option<crate::model::Temperature>,
 
     /// The forecasted wet bulb temperature, lowest temperature achievable by
@@ -1347,6 +1380,9 @@ pub struct ForecastHour {
     pub precipitation: std::option::Option<crate::model::Precipitation>,
 
     /// The forecasted thunderstorm probability (values from 0 to 100).
+    ///
+    /// **Note:** This field is omitted from the response for locations in Japan
+    /// and South Korea.
     pub thunderstorm_probability: std::option::Option<i32>,
 
     /// The forecasted air pressure conditions.
@@ -1356,10 +1392,16 @@ pub struct ForecastHour {
     pub wind: std::option::Option<crate::model::Wind>,
 
     /// The forecasted visibility.
+    ///
+    /// **Note:** This field returns an empty object for locations in Japan and
+    /// South Korea.
     pub visibility: std::option::Option<crate::model::Visibility>,
 
     /// The forecasted percentage of the sky covered by clouds (values from 0 to
     /// 100).
+    ///
+    /// **Note:** This field is omitted from the response for locations in Japan
+    /// and South Korea.
     pub cloud_cover: std::option::Option<i32>,
 
     /// The forecasted ice thickness.
@@ -2344,7 +2386,6 @@ pub mod precipitation_segment {
     }
 
     /// Precipitation intensity of the segment.
-    /// (-- Next available tag: 8 --)
     ///
     /// # Working with unknown values
     ///
@@ -2510,654 +2551,6 @@ pub mod precipitation_segment {
             deserializer.deserialize_any(wkt::internal::EnumVisitor::<PrecipitationIntensity>::new(
                 ".google.maps.weather.v1.PrecipitationSegment.PrecipitationIntensity",
             ))
-        }
-    }
-}
-
-/// Contains high resolution forecast data for precipitation events.
-#[derive(Clone, Default, PartialEq)]
-#[non_exhaustive]
-pub struct PrecipitationEvent {
-    /// The localized title for the nowcast prediction event.
-    pub title: std::string::String,
-
-    /// The localized subtitle for the nowcast prediction event.
-    pub subtitle: std::string::String,
-
-    /// The timeframe relevant to the event and the textual representations (title
-    /// and sub title).
-    pub time_frame: std::option::Option<google_cloud_type::model::Interval>,
-
-    /// The precipitation intervals in minutes resolution.
-    pub intervals: std::vec::Vec<crate::model::PrecipitationsInterval>,
-
-    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
-}
-
-impl PrecipitationEvent {
-    /// Creates a new default instance.
-    pub fn new() -> Self {
-        std::default::Default::default()
-    }
-
-    /// Sets the value of [title][crate::model::PrecipitationEvent::title].
-    ///
-    /// # Example
-    /// ```ignore,no_run
-    /// # use google_maps_weather_v1::model::PrecipitationEvent;
-    /// let x = PrecipitationEvent::new().set_title("example");
-    /// ```
-    pub fn set_title<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
-        self.title = v.into();
-        self
-    }
-
-    /// Sets the value of [subtitle][crate::model::PrecipitationEvent::subtitle].
-    ///
-    /// # Example
-    /// ```ignore,no_run
-    /// # use google_maps_weather_v1::model::PrecipitationEvent;
-    /// let x = PrecipitationEvent::new().set_subtitle("example");
-    /// ```
-    pub fn set_subtitle<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
-        self.subtitle = v.into();
-        self
-    }
-
-    /// Sets the value of [time_frame][crate::model::PrecipitationEvent::time_frame].
-    ///
-    /// # Example
-    /// ```ignore,no_run
-    /// # use google_maps_weather_v1::model::PrecipitationEvent;
-    /// use google_cloud_type::model::Interval;
-    /// let x = PrecipitationEvent::new().set_time_frame(Interval::default()/* use setters */);
-    /// ```
-    pub fn set_time_frame<T>(mut self, v: T) -> Self
-    where
-        T: std::convert::Into<google_cloud_type::model::Interval>,
-    {
-        self.time_frame = std::option::Option::Some(v.into());
-        self
-    }
-
-    /// Sets or clears the value of [time_frame][crate::model::PrecipitationEvent::time_frame].
-    ///
-    /// # Example
-    /// ```ignore,no_run
-    /// # use google_maps_weather_v1::model::PrecipitationEvent;
-    /// use google_cloud_type::model::Interval;
-    /// let x = PrecipitationEvent::new().set_or_clear_time_frame(Some(Interval::default()/* use setters */));
-    /// let x = PrecipitationEvent::new().set_or_clear_time_frame(None::<Interval>);
-    /// ```
-    pub fn set_or_clear_time_frame<T>(mut self, v: std::option::Option<T>) -> Self
-    where
-        T: std::convert::Into<google_cloud_type::model::Interval>,
-    {
-        self.time_frame = v.map(|x| x.into());
-        self
-    }
-
-    /// Sets the value of [intervals][crate::model::PrecipitationEvent::intervals].
-    ///
-    /// # Example
-    /// ```ignore,no_run
-    /// # use google_maps_weather_v1::model::PrecipitationEvent;
-    /// use google_maps_weather_v1::model::PrecipitationsInterval;
-    /// let x = PrecipitationEvent::new()
-    ///     .set_intervals([
-    ///         PrecipitationsInterval::default()/* use setters */,
-    ///         PrecipitationsInterval::default()/* use (different) setters */,
-    ///     ]);
-    /// ```
-    pub fn set_intervals<T, V>(mut self, v: T) -> Self
-    where
-        T: std::iter::IntoIterator<Item = V>,
-        V: std::convert::Into<crate::model::PrecipitationsInterval>,
-    {
-        use std::iter::Iterator;
-        self.intervals = v.into_iter().map(|i| i.into()).collect();
-        self
-    }
-}
-
-impl wkt::message::Message for PrecipitationEvent {
-    fn typename() -> &'static str {
-        "type.googleapis.com/google.maps.weather.v1.PrecipitationEvent"
-    }
-}
-
-/// Represents a single interval of high resolution Precipitations forecast data.
-#[derive(Clone, Default, PartialEq)]
-#[non_exhaustive]
-pub struct PrecipitationsInterval {
-    /// The timeframe of the precipitation interval.
-    pub time_frame: std::option::Option<google_cloud_type::model::Interval>,
-
-    /// The type of precipitation associated with the precipitation event.
-    pub r#type: crate::model::precipitations_interval::PrecipitationIntervalType,
-
-    /// The chance of `precipitation_type` for the interval.
-    ///
-    /// Values are in percentages ranging from 0 to 100.
-    pub probability: i32,
-
-    /// Quantitative precipitation forecast for the precipitation interval.
-    ///
-    /// Values are in either inches or millimeters.
-    pub qpf: std::option::Option<crate::model::QuantitativePrecipitationForecast>,
-
-    /// Snow quantitative precipitation forecast for the precipitation interval.
-    ///
-    /// Values are in either inches or millimeters.
-    pub snow_qpf: std::option::Option<crate::model::QuantitativePrecipitationForecast>,
-
-    /// Precipitation intensity of the interval.
-    pub intensity: crate::model::precipitations_interval::IntervalPrecipitationIntensity,
-
-    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
-}
-
-impl PrecipitationsInterval {
-    /// Creates a new default instance.
-    pub fn new() -> Self {
-        std::default::Default::default()
-    }
-
-    /// Sets the value of [time_frame][crate::model::PrecipitationsInterval::time_frame].
-    ///
-    /// # Example
-    /// ```ignore,no_run
-    /// # use google_maps_weather_v1::model::PrecipitationsInterval;
-    /// use google_cloud_type::model::Interval;
-    /// let x = PrecipitationsInterval::new().set_time_frame(Interval::default()/* use setters */);
-    /// ```
-    pub fn set_time_frame<T>(mut self, v: T) -> Self
-    where
-        T: std::convert::Into<google_cloud_type::model::Interval>,
-    {
-        self.time_frame = std::option::Option::Some(v.into());
-        self
-    }
-
-    /// Sets or clears the value of [time_frame][crate::model::PrecipitationsInterval::time_frame].
-    ///
-    /// # Example
-    /// ```ignore,no_run
-    /// # use google_maps_weather_v1::model::PrecipitationsInterval;
-    /// use google_cloud_type::model::Interval;
-    /// let x = PrecipitationsInterval::new().set_or_clear_time_frame(Some(Interval::default()/* use setters */));
-    /// let x = PrecipitationsInterval::new().set_or_clear_time_frame(None::<Interval>);
-    /// ```
-    pub fn set_or_clear_time_frame<T>(mut self, v: std::option::Option<T>) -> Self
-    where
-        T: std::convert::Into<google_cloud_type::model::Interval>,
-    {
-        self.time_frame = v.map(|x| x.into());
-        self
-    }
-
-    /// Sets the value of [r#type][crate::model::PrecipitationsInterval::type].
-    ///
-    /// # Example
-    /// ```ignore,no_run
-    /// # use google_maps_weather_v1::model::PrecipitationsInterval;
-    /// use google_maps_weather_v1::model::precipitations_interval::PrecipitationIntervalType;
-    /// let x0 = PrecipitationsInterval::new().set_type(PrecipitationIntervalType::NoPrecipitation);
-    /// let x1 = PrecipitationsInterval::new().set_type(PrecipitationIntervalType::Snow);
-    /// let x2 = PrecipitationsInterval::new().set_type(PrecipitationIntervalType::Rain);
-    /// ```
-    pub fn set_type<
-        T: std::convert::Into<crate::model::precipitations_interval::PrecipitationIntervalType>,
-    >(
-        mut self,
-        v: T,
-    ) -> Self {
-        self.r#type = v.into();
-        self
-    }
-
-    /// Sets the value of [probability][crate::model::PrecipitationsInterval::probability].
-    ///
-    /// # Example
-    /// ```ignore,no_run
-    /// # use google_maps_weather_v1::model::PrecipitationsInterval;
-    /// let x = PrecipitationsInterval::new().set_probability(42);
-    /// ```
-    pub fn set_probability<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
-        self.probability = v.into();
-        self
-    }
-
-    /// Sets the value of [qpf][crate::model::PrecipitationsInterval::qpf].
-    ///
-    /// # Example
-    /// ```ignore,no_run
-    /// # use google_maps_weather_v1::model::PrecipitationsInterval;
-    /// use google_maps_weather_v1::model::QuantitativePrecipitationForecast;
-    /// let x = PrecipitationsInterval::new().set_qpf(QuantitativePrecipitationForecast::default()/* use setters */);
-    /// ```
-    pub fn set_qpf<T>(mut self, v: T) -> Self
-    where
-        T: std::convert::Into<crate::model::QuantitativePrecipitationForecast>,
-    {
-        self.qpf = std::option::Option::Some(v.into());
-        self
-    }
-
-    /// Sets or clears the value of [qpf][crate::model::PrecipitationsInterval::qpf].
-    ///
-    /// # Example
-    /// ```ignore,no_run
-    /// # use google_maps_weather_v1::model::PrecipitationsInterval;
-    /// use google_maps_weather_v1::model::QuantitativePrecipitationForecast;
-    /// let x = PrecipitationsInterval::new().set_or_clear_qpf(Some(QuantitativePrecipitationForecast::default()/* use setters */));
-    /// let x = PrecipitationsInterval::new().set_or_clear_qpf(None::<QuantitativePrecipitationForecast>);
-    /// ```
-    pub fn set_or_clear_qpf<T>(mut self, v: std::option::Option<T>) -> Self
-    where
-        T: std::convert::Into<crate::model::QuantitativePrecipitationForecast>,
-    {
-        self.qpf = v.map(|x| x.into());
-        self
-    }
-
-    /// Sets the value of [snow_qpf][crate::model::PrecipitationsInterval::snow_qpf].
-    ///
-    /// # Example
-    /// ```ignore,no_run
-    /// # use google_maps_weather_v1::model::PrecipitationsInterval;
-    /// use google_maps_weather_v1::model::QuantitativePrecipitationForecast;
-    /// let x = PrecipitationsInterval::new().set_snow_qpf(QuantitativePrecipitationForecast::default()/* use setters */);
-    /// ```
-    pub fn set_snow_qpf<T>(mut self, v: T) -> Self
-    where
-        T: std::convert::Into<crate::model::QuantitativePrecipitationForecast>,
-    {
-        self.snow_qpf = std::option::Option::Some(v.into());
-        self
-    }
-
-    /// Sets or clears the value of [snow_qpf][crate::model::PrecipitationsInterval::snow_qpf].
-    ///
-    /// # Example
-    /// ```ignore,no_run
-    /// # use google_maps_weather_v1::model::PrecipitationsInterval;
-    /// use google_maps_weather_v1::model::QuantitativePrecipitationForecast;
-    /// let x = PrecipitationsInterval::new().set_or_clear_snow_qpf(Some(QuantitativePrecipitationForecast::default()/* use setters */));
-    /// let x = PrecipitationsInterval::new().set_or_clear_snow_qpf(None::<QuantitativePrecipitationForecast>);
-    /// ```
-    pub fn set_or_clear_snow_qpf<T>(mut self, v: std::option::Option<T>) -> Self
-    where
-        T: std::convert::Into<crate::model::QuantitativePrecipitationForecast>,
-    {
-        self.snow_qpf = v.map(|x| x.into());
-        self
-    }
-
-    /// Sets the value of [intensity][crate::model::PrecipitationsInterval::intensity].
-    ///
-    /// # Example
-    /// ```ignore,no_run
-    /// # use google_maps_weather_v1::model::PrecipitationsInterval;
-    /// use google_maps_weather_v1::model::precipitations_interval::IntervalPrecipitationIntensity;
-    /// let x0 = PrecipitationsInterval::new().set_intensity(IntervalPrecipitationIntensity::NoIntensity);
-    /// let x1 = PrecipitationsInterval::new().set_intensity(IntervalPrecipitationIntensity::Light);
-    /// let x2 = PrecipitationsInterval::new().set_intensity(IntervalPrecipitationIntensity::Moderate);
-    /// ```
-    pub fn set_intensity<
-        T: std::convert::Into<crate::model::precipitations_interval::IntervalPrecipitationIntensity>,
-    >(
-        mut self,
-        v: T,
-    ) -> Self {
-        self.intensity = v.into();
-        self
-    }
-}
-
-impl wkt::message::Message for PrecipitationsInterval {
-    fn typename() -> &'static str {
-        "type.googleapis.com/google.maps.weather.v1.PrecipitationsInterval"
-    }
-}
-
-/// Defines additional types related to [PrecipitationsInterval].
-pub mod precipitations_interval {
-    #[allow(unused_imports)]
-    use super::*;
-
-    /// The type of precipitation associated with the precipitation event.
-    ///
-    /// # Working with unknown values
-    ///
-    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
-    /// additional enum variants at any time. Adding new variants is not considered
-    /// a breaking change. Applications should write their code in anticipation of:
-    ///
-    /// - New values appearing in future releases of the client library, **and**
-    /// - New values received dynamically, without application changes.
-    ///
-    /// Please consult the [Working with enums] section in the user guide for some
-    /// guidelines.
-    ///
-    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
-    #[derive(Clone, Debug, PartialEq)]
-    #[non_exhaustive]
-    pub enum PrecipitationIntervalType {
-        /// Unspecified precipitation interval type.
-        Unspecified,
-        /// No precipitation.
-        NoPrecipitation,
-        /// Snow precipitation.
-        Snow,
-        /// Rain precipitation.
-        Rain,
-        /// Light rain precipitation.
-        LightRain,
-        /// Heavy rain precipitation.
-        HeavyRain,
-        /// Both rain and snow precipitations.
-        RainAndSnow,
-        /// Sleet precipitation.
-        Sleet,
-        /// Freezing rain precipitation.
-        FreezingRain,
-        /// Hail precipitation.
-        Hail,
-        /// If set, the enum was initialized with an unknown value.
-        ///
-        /// Applications can examine the value using [PrecipitationIntervalType::value] or
-        /// [PrecipitationIntervalType::name].
-        UnknownValue(precipitation_interval_type::UnknownValue),
-    }
-
-    #[doc(hidden)]
-    pub mod precipitation_interval_type {
-        #[allow(unused_imports)]
-        use super::*;
-        #[derive(Clone, Debug, PartialEq)]
-        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
-    }
-
-    impl PrecipitationIntervalType {
-        /// Gets the enum value.
-        ///
-        /// Returns `None` if the enum contains an unknown value deserialized from
-        /// the string representation of enums.
-        pub fn value(&self) -> std::option::Option<i32> {
-            match self {
-                Self::Unspecified => std::option::Option::Some(0),
-                Self::NoPrecipitation => std::option::Option::Some(1),
-                Self::Snow => std::option::Option::Some(2),
-                Self::Rain => std::option::Option::Some(3),
-                Self::LightRain => std::option::Option::Some(4),
-                Self::HeavyRain => std::option::Option::Some(5),
-                Self::RainAndSnow => std::option::Option::Some(6),
-                Self::Sleet => std::option::Option::Some(7),
-                Self::FreezingRain => std::option::Option::Some(8),
-                Self::Hail => std::option::Option::Some(9),
-                Self::UnknownValue(u) => u.0.value(),
-            }
-        }
-
-        /// Gets the enum value as a string.
-        ///
-        /// Returns `None` if the enum contains an unknown value deserialized from
-        /// the integer representation of enums.
-        pub fn name(&self) -> std::option::Option<&str> {
-            match self {
-                Self::Unspecified => {
-                    std::option::Option::Some("PRECIPITATION_INTERVAL_TYPE_UNSPECIFIED")
-                }
-                Self::NoPrecipitation => std::option::Option::Some("NO_PRECIPITATION"),
-                Self::Snow => std::option::Option::Some("SNOW"),
-                Self::Rain => std::option::Option::Some("RAIN"),
-                Self::LightRain => std::option::Option::Some("LIGHT_RAIN"),
-                Self::HeavyRain => std::option::Option::Some("HEAVY_RAIN"),
-                Self::RainAndSnow => std::option::Option::Some("RAIN_AND_SNOW"),
-                Self::Sleet => std::option::Option::Some("SLEET"),
-                Self::FreezingRain => std::option::Option::Some("FREEZING_RAIN"),
-                Self::Hail => std::option::Option::Some("HAIL"),
-                Self::UnknownValue(u) => u.0.name(),
-            }
-        }
-    }
-
-    impl std::default::Default for PrecipitationIntervalType {
-        fn default() -> Self {
-            use std::convert::From;
-            Self::from(0)
-        }
-    }
-
-    impl std::fmt::Display for PrecipitationIntervalType {
-        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
-            wkt::internal::display_enum(f, self.name(), self.value())
-        }
-    }
-
-    impl std::convert::From<i32> for PrecipitationIntervalType {
-        fn from(value: i32) -> Self {
-            match value {
-                0 => Self::Unspecified,
-                1 => Self::NoPrecipitation,
-                2 => Self::Snow,
-                3 => Self::Rain,
-                4 => Self::LightRain,
-                5 => Self::HeavyRain,
-                6 => Self::RainAndSnow,
-                7 => Self::Sleet,
-                8 => Self::FreezingRain,
-                9 => Self::Hail,
-                _ => Self::UnknownValue(precipitation_interval_type::UnknownValue(
-                    wkt::internal::UnknownEnumValue::Integer(value),
-                )),
-            }
-        }
-    }
-
-    impl std::convert::From<&str> for PrecipitationIntervalType {
-        fn from(value: &str) -> Self {
-            use std::string::ToString;
-            match value {
-                "PRECIPITATION_INTERVAL_TYPE_UNSPECIFIED" => Self::Unspecified,
-                "NO_PRECIPITATION" => Self::NoPrecipitation,
-                "SNOW" => Self::Snow,
-                "RAIN" => Self::Rain,
-                "LIGHT_RAIN" => Self::LightRain,
-                "HEAVY_RAIN" => Self::HeavyRain,
-                "RAIN_AND_SNOW" => Self::RainAndSnow,
-                "SLEET" => Self::Sleet,
-                "FREEZING_RAIN" => Self::FreezingRain,
-                "HAIL" => Self::Hail,
-                _ => Self::UnknownValue(precipitation_interval_type::UnknownValue(
-                    wkt::internal::UnknownEnumValue::String(value.to_string()),
-                )),
-            }
-        }
-    }
-
-    impl serde::ser::Serialize for PrecipitationIntervalType {
-        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-        where
-            S: serde::Serializer,
-        {
-            match self {
-                Self::Unspecified => serializer.serialize_i32(0),
-                Self::NoPrecipitation => serializer.serialize_i32(1),
-                Self::Snow => serializer.serialize_i32(2),
-                Self::Rain => serializer.serialize_i32(3),
-                Self::LightRain => serializer.serialize_i32(4),
-                Self::HeavyRain => serializer.serialize_i32(5),
-                Self::RainAndSnow => serializer.serialize_i32(6),
-                Self::Sleet => serializer.serialize_i32(7),
-                Self::FreezingRain => serializer.serialize_i32(8),
-                Self::Hail => serializer.serialize_i32(9),
-                Self::UnknownValue(u) => u.0.serialize(serializer),
-            }
-        }
-    }
-
-    impl<'de> serde::de::Deserialize<'de> for PrecipitationIntervalType {
-        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-        where
-            D: serde::Deserializer<'de>,
-        {
-            deserializer.deserialize_any(
-                wkt::internal::EnumVisitor::<PrecipitationIntervalType>::new(
-                    ".google.maps.weather.v1.PrecipitationsInterval.PrecipitationIntervalType",
-                ),
-            )
-        }
-    }
-
-    /// Precipitation intensity of the interval.
-    ///
-    /// # Working with unknown values
-    ///
-    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
-    /// additional enum variants at any time. Adding new variants is not considered
-    /// a breaking change. Applications should write their code in anticipation of:
-    ///
-    /// - New values appearing in future releases of the client library, **and**
-    /// - New values received dynamically, without application changes.
-    ///
-    /// Please consult the [Working with enums] section in the user guide for some
-    /// guidelines.
-    ///
-    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
-    #[derive(Clone, Debug, PartialEq)]
-    #[non_exhaustive]
-    pub enum IntervalPrecipitationIntensity {
-        /// Unknown precipitation intensity.
-        Unspecified,
-        /// No precipitation.
-        NoIntensity,
-        /// Light precipitation.
-        Light,
-        /// Moderate precipitation.
-        Moderate,
-        /// Heavy precipitation.
-        Heavy,
-        /// If set, the enum was initialized with an unknown value.
-        ///
-        /// Applications can examine the value using [IntervalPrecipitationIntensity::value] or
-        /// [IntervalPrecipitationIntensity::name].
-        UnknownValue(interval_precipitation_intensity::UnknownValue),
-    }
-
-    #[doc(hidden)]
-    pub mod interval_precipitation_intensity {
-        #[allow(unused_imports)]
-        use super::*;
-        #[derive(Clone, Debug, PartialEq)]
-        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
-    }
-
-    impl IntervalPrecipitationIntensity {
-        /// Gets the enum value.
-        ///
-        /// Returns `None` if the enum contains an unknown value deserialized from
-        /// the string representation of enums.
-        pub fn value(&self) -> std::option::Option<i32> {
-            match self {
-                Self::Unspecified => std::option::Option::Some(0),
-                Self::NoIntensity => std::option::Option::Some(1),
-                Self::Light => std::option::Option::Some(2),
-                Self::Moderate => std::option::Option::Some(3),
-                Self::Heavy => std::option::Option::Some(4),
-                Self::UnknownValue(u) => u.0.value(),
-            }
-        }
-
-        /// Gets the enum value as a string.
-        ///
-        /// Returns `None` if the enum contains an unknown value deserialized from
-        /// the integer representation of enums.
-        pub fn name(&self) -> std::option::Option<&str> {
-            match self {
-                Self::Unspecified => {
-                    std::option::Option::Some("INTERVAL_PRECIPITATION_INTENSITY_UNSPECIFIED")
-                }
-                Self::NoIntensity => std::option::Option::Some("NO_INTENSITY"),
-                Self::Light => std::option::Option::Some("LIGHT"),
-                Self::Moderate => std::option::Option::Some("MODERATE"),
-                Self::Heavy => std::option::Option::Some("HEAVY"),
-                Self::UnknownValue(u) => u.0.name(),
-            }
-        }
-    }
-
-    impl std::default::Default for IntervalPrecipitationIntensity {
-        fn default() -> Self {
-            use std::convert::From;
-            Self::from(0)
-        }
-    }
-
-    impl std::fmt::Display for IntervalPrecipitationIntensity {
-        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
-            wkt::internal::display_enum(f, self.name(), self.value())
-        }
-    }
-
-    impl std::convert::From<i32> for IntervalPrecipitationIntensity {
-        fn from(value: i32) -> Self {
-            match value {
-                0 => Self::Unspecified,
-                1 => Self::NoIntensity,
-                2 => Self::Light,
-                3 => Self::Moderate,
-                4 => Self::Heavy,
-                _ => Self::UnknownValue(interval_precipitation_intensity::UnknownValue(
-                    wkt::internal::UnknownEnumValue::Integer(value),
-                )),
-            }
-        }
-    }
-
-    impl std::convert::From<&str> for IntervalPrecipitationIntensity {
-        fn from(value: &str) -> Self {
-            use std::string::ToString;
-            match value {
-                "INTERVAL_PRECIPITATION_INTENSITY_UNSPECIFIED" => Self::Unspecified,
-                "NO_INTENSITY" => Self::NoIntensity,
-                "LIGHT" => Self::Light,
-                "MODERATE" => Self::Moderate,
-                "HEAVY" => Self::Heavy,
-                _ => Self::UnknownValue(interval_precipitation_intensity::UnknownValue(
-                    wkt::internal::UnknownEnumValue::String(value.to_string()),
-                )),
-            }
-        }
-    }
-
-    impl serde::ser::Serialize for IntervalPrecipitationIntensity {
-        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-        where
-            S: serde::Serializer,
-        {
-            match self {
-                Self::Unspecified => serializer.serialize_i32(0),
-                Self::NoIntensity => serializer.serialize_i32(1),
-                Self::Light => serializer.serialize_i32(2),
-                Self::Moderate => serializer.serialize_i32(3),
-                Self::Heavy => serializer.serialize_i32(4),
-                Self::UnknownValue(u) => u.0.serialize(serializer),
-            }
-        }
-    }
-
-    impl<'de> serde::de::Deserialize<'de> for IntervalPrecipitationIntensity {
-        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-        where
-            D: serde::Deserializer<'de>,
-        {
-            deserializer.deserialize_any(
-                wkt::internal::EnumVisitor::<IntervalPrecipitationIntensity>::new(
-                    ".google.maps.weather.v1.PrecipitationsInterval.IntervalPrecipitationIntensity",
-                ),
-            )
         }
     }
 }
@@ -4084,22 +3477,21 @@ pub mod ice_thickness {
 }
 
 /// Represents a set of precipitation values at a given location.
-/// (-- Next available tag: 5 --)
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct Precipitation {
     /// The probability of precipitation (values from 0 to 100).
     pub probability: std::option::Option<crate::model::PrecipitationProbability>,
 
-    /// The amount of snow, measured as liquid water equivalent, that has
-    /// accumulated over a period of time.
-    /// Note: QPF is an abbreviation for Quantitative Precipitation Forecast
-    /// (please see the QuantitativePrecipitationForecast definition for more
-    /// details).
+    /// The amount of snow that is predicted to fall over a period of time,
+    /// assuming no melting or compaction.
+    /// Note: This is the actual snow amount, not its liquid water equivalent. QPF
+    /// is an abbreviation for Quantitative Precipitation Forecast (please see the
+    /// QuantitativePrecipitationForecast definition for more details).
     pub snow_qpf: std::option::Option<crate::model::QuantitativePrecipitationForecast>,
 
-    /// The amount of precipitation rain, measured as liquid water
-    /// equivalent, that has accumulated over a period of time. Note: QPF is an
+    /// The total liquid water equivalent of all precipitation (rain, snow, ice,
+    /// etc.) that is predicted to fall over a period of time. Note: QPF is an
     /// abbreviation for Quantitative Precipitation Forecast (please see the
     /// QuantitativePrecipitationForecast definition for more details).
     pub qpf: std::option::Option<crate::model::QuantitativePrecipitationForecast>,
@@ -4220,20 +3612,13 @@ impl wkt::message::Message for Precipitation {
 }
 
 /// Represents the probability of precipitation at a given location.
-/// (-- This is a generic (shared) definition because it might be used as a
-/// standalone field for other endpoints/new features in the future. --)
-/// (-- Next available tag: 3 --)
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct PrecipitationProbability {
     /// A percentage from 0 to 100 that indicates the chances of precipitation.
     pub percent: std::option::Option<i32>,
 
-    /// A code that indicates the type of precipitation.
-    /// (-- aip.dev/not-precedent: Field type changed to nested enum per atomic
-    /// transition strategy. Wire-compatible; external consumers
-    /// rely exclusively on HTTP REST/JSON where enum strings remain identical.
-    /// --)
+    /// Optional. A code that indicates the type of precipitation.
     pub r#type: crate::model::precipitation_probability::Type,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -4492,9 +3877,6 @@ pub mod precipitation_probability {
 /// specified time period over a specified area (reference:
 /// <https://en.wikipedia.org/wiki/Quantitative_precipitation_forecast>) -
 /// usually abbreviated QPF for short.
-/// (-- This is a generic (shared) definition because it is used also as a
-/// standalone field in the CurrentConditionsHistory message. --)
-/// (-- Next available tag: 3 --)
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct QuantitativePrecipitationForecast {
@@ -4579,10 +3961,6 @@ pub mod quantitative_precipitation_forecast {
 
     /// Represents the unit used to measure the amount of accumulated
     /// precipitation.
-    /// (-- These units are private to this definition to avoid conflicts with
-    /// similar length units used in other definitions (i.e.: QPF is measured in
-    /// millimeters while visibility is measured in kilometers). --)
-    /// (-- Next available tag: 4 --)
     ///
     /// # Working with unknown values
     ///
@@ -4716,17 +4094,10 @@ pub mod quantitative_precipitation_forecast {
 }
 
 /// Represents a link to a data source.
-/// (-- api-linter: core::0123::resource-annotation=disabled
-/// aip.dev/not-precedent: DataSource is not an AIP resource message;
-/// name represents the official publisher name. --)
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct DataSource {
-    /// The publisher of the alert.
-    /// (-- aip.dev/not-precedent: Field type changed to nested enum per atomic
-    /// transition strategy. Wire-compatible; external consumers
-    /// rely exclusively on HTTP REST/JSON where enum strings remain identical.
-    /// --)
+    /// Optional. The publisher of the alert.
     pub publisher: crate::model::data_source::Publisher,
 
     /// Official publisher name. Please note that while this field should be
@@ -5343,17 +4714,10 @@ pub struct PublicAlerts {
     /// The localized title for the alert.
     pub alert_title: std::option::Option<google_cloud_type::model::LocalizedText>,
 
-    /// The type of weather event.
-    /// (-- aip.dev/not-precedent: Field type changed to nested enum per atomic
-    /// transition strategy. Wire-compatible; external consumers
-    /// rely exclusively on HTTP REST/JSON where enum strings remain identical.
-    /// --)
+    /// Optional. The type of weather event.
     pub event_type: crate::model::public_alerts::EventType,
 
     /// The name of the area where the alert is issued.
-    /// (-- api-linter: core::0122::name-suffix=disabled
-    /// aip.dev/not-precedent: We need to use the _name suffix
-    /// to be consistent with the rest of the API. --)
     pub area_name: std::string::String,
 
     /// A GeoJSON representation of the areas where the alert is issued.
@@ -5393,25 +4757,13 @@ pub struct PublicAlerts {
     /// that it will be.
     pub description: std::option::Option<std::string::String>,
 
-    /// The severity level of the alert.
-    /// (-- aip.dev/not-precedent: Field type changed to nested enum per atomic
-    /// transition strategy. Wire-compatible; external consumers
-    /// rely exclusively on HTTP REST/JSON where enum strings remain identical.
-    /// --)
+    /// Optional. The severity level of the alert.
     pub severity: std::option::Option<crate::model::public_alerts::Severity>,
 
-    /// The certainty of the alert.
-    /// (-- aip.dev/not-precedent: Field type changed to nested enum per atomic
-    /// transition strategy. Wire-compatible; external consumers
-    /// rely exclusively on HTTP REST/JSON where enum strings remain identical.
-    /// --)
+    /// Optional. The certainty of the alert.
     pub certainty: std::option::Option<crate::model::public_alerts::Certainty>,
 
-    /// The urgency of the alert.
-    /// (-- aip.dev/not-precedent: Field type changed to nested enum per atomic
-    /// transition strategy. Wire-compatible; external consumers
-    /// rely exclusively on HTTP REST/JSON where enum strings remain identical.
-    /// --)
+    /// Optional. The urgency of the alert.
     pub urgency: std::option::Option<crate::model::public_alerts::Urgency>,
 
     /// Instructions recommended by the publisher. Please note that while this
@@ -6867,18 +6219,13 @@ pub mod public_alerts {
 }
 
 /// Represents a temperature value.
-/// (-- Next available tag: 3 --)
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct Temperature {
     /// The temperature value (in degrees) in the specified unit.
     pub degrees: std::option::Option<f32>,
 
-    /// The code for the unit used to measure the temperature value.
-    /// (-- aip.dev/not-precedent: Field type changed to nested enum per atomic
-    /// transition strategy. Wire-compatible; external consumers
-    /// rely exclusively on HTTP REST/JSON where enum strings remain identical.
-    /// --)
+    /// Optional. The code for the unit used to measure the temperature value.
     pub unit: crate::model::temperature::Unit,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -7310,6 +6657,9 @@ pub struct WeatherCondition {
     /// `https://maps.gstatic.com/weather/v1/dust.svg` or
     /// `https://maps.gstatic.com/weather/v1/dust_dark.svg`, where `icon_base_uri`
     /// is `https://maps.gstatic.com/weather/v1/dust`.
+    ///
+    /// **Note:** For weather condition types returned only in Japan and South
+    /// Korea, `icon_base_uri` returns the `not_available` icon URI.
     pub icon_base_uri: std::string::String,
 
     /// The textual description for this weather condition (localized).
@@ -7509,210 +6859,307 @@ pub mod weather_condition {
         ScatteredThunderstorms,
         /// Heavy thunderstorm.
         HeavyThunderstorm,
-        /// Clear after fog in the morning.
+        /// Clear after fog in the morning. This value is only returned for locations
+        /// in Japan and South Korea.
         ClearAfterFogInTheMorning,
-        /// Clear but later turning cloudy.
+        /// Clear but later turning cloudy. This value is only returned for locations
+        /// in Japan and South Korea.
         ClearButLaterTurningCloudy,
         /// Clear but later turning to rain and snow, with rain as the main
-        /// constituent.
+        /// constituent. This value is only returned for locations in Japan and South
+        /// Korea.
         ClearButLaterTurningToRainAndSnowMainConstituentRain,
         /// Clear but later turning to snow and rain, with snow as the main
-        /// constituent.
+        /// constituent. This value is only returned for locations in Japan and South
+        /// Korea.
         ClearButLaterTurningToSnowAndRainMainConstituentSnow,
-        /// Clear but thunderstorms later.
+        /// Clear but thunderstorms later. This value is only returned for locations
+        /// in Japan and South Korea.
         ClearButThunderstormsLater,
-        /// Clear in the morning but cloudy in the evening.
+        /// Clear in the morning but cloudy in the evening. This value is only
+        /// returned for locations in Japan and South Korea.
         ClearInTheMorningButCloudyInTheEvening,
-        /// Clear in the morning with brief rain in the evening.
+        /// Clear in the morning with brief rain in the evening. This value is only
+        /// returned for locations in Japan and South Korea.
         ClearInTheMorningWithBriefRainInTheEvening,
-        /// Clear morning with brief rain.
+        /// Clear morning with brief rain. This value is only returned for locations
+        /// in Japan and South Korea.
         ClearMorningWithBriefRain,
-        /// Clear with brief rain.
+        /// Clear with brief rain. This value is only returned for locations in Japan
+        /// and South Korea.
         ClearWithBriefRain,
-        /// Clear with brief rain and snow, with rain as the main constituent.
+        /// Clear with brief rain and snow, with rain as the main constituent. This
+        /// value is only returned for locations in Japan and South Korea.
         ClearWithBriefRainAndSnowRainAsMainConstituent,
-        /// Clear with brief rain later.
+        /// Clear with brief rain later. This value is only returned for locations in
+        /// Japan and South Korea.
         ClearWithBriefRainLater,
-        /// Clear with brief snow.
+        /// Clear with brief snow. This value is only returned for locations in Japan
+        /// and South Korea.
         ClearWithBriefSnow,
-        /// Clear with brief snow and rain, with snow as the main constituent.
+        /// Clear with brief snow and rain, with snow as the main constituent. This
+        /// value is only returned for locations in Japan and South Korea.
         ClearWithBriefSnowAndRainSnowAsMainConstituent,
-        /// Clear with brief snow later.
+        /// Clear with brief snow later. This value is only returned for locations in
+        /// Japan and South Korea.
         ClearWithBriefSnowLater,
-        /// Clear with periodic clouds later.
+        /// Clear with periodic clouds later. This field is only returned for
+        /// locations in Japan and South Korea.
         ClearWithPeriodicCloudsLater,
-        /// Clear with periodic rain.
+        /// Clear with periodic rain. This value is only returned for locations in
+        /// Japan and South Korea.
         ClearWithPeriodicRain,
-        /// Clear with periodic rain accompanied by thunder.
+        /// Clear with periodic rain accompanied by thunder. This value is only
+        /// returned for locations in Japan and South Korea.
         ClearWithPeriodicRainAccompaniedByThunder,
         /// Clear with periodic rain and snow, with rain as the main constituent.
+        /// This value is only returned for locations in Japan and South Korea.
         ClearWithPeriodicRainAndSnowRainAsMainConstituent,
-        /// Clear with periodic rain later.
+        /// Clear with periodic rain later. This value is only returned for locations
+        /// in Japan and South Korea.
         ClearWithPeriodicRainLater,
-        /// Clear with periodic snow.
+        /// Clear with periodic snow. This value is only returned for locations in
+        /// Japan and South Korea.
         ClearWithPeriodicSnow,
         /// Clear with periodic snow and rain, with snow as the main constituent.
+        /// This value is only returned for locations in Japan and South Korea.
         ClearWithPeriodicSnowAndRainSnowAsMainConstituent,
-        /// Clear with periodic snow later.
+        /// Clear with periodic snow later. This value is only returned for locations
+        /// in Japan and South Korea.
         ClearWithPeriodicSnowLater,
-        /// Clear with rain after midnight.
+        /// Clear with rain after midnight. This value is only returned for locations
+        /// in Japan and South Korea.
         ClearWithRainAfterMidnight,
-        /// Clear with rain in the night.
+        /// Clear with rain in the night. This value is only returned for locations
+        /// in Japan and South Korea.
         ClearWithRainInTheNight,
-        /// Clear with rain later.
+        /// Clear with rain later. This value is only returned for locations in Japan
+        /// and South Korea.
         ClearWithRainLater,
-        /// Clear with snow along the mountains.
+        /// Clear with snow along the mountains. This value is only returned for
+        /// locations in Japan and South Korea.
         ClearWithSnowAlongTheMountains,
-        /// Clear with snow later.
+        /// Clear with snow later. This value is only returned for locations in Japan
+        /// and South Korea.
         ClearWithSnowLater,
-        /// Clear with thunderstorms along the mountains.
+        /// Clear with thunderstorms along the mountains. This value is only returned
+        /// for locations in Japan and South Korea.
         ClearWithThunderstormsAlongTheMountains,
-        /// Clear with thunderstorms in the afternoon.
+        /// Clear with thunderstorms in the afternoon. This value is only returned
+        /// for locations in Japan and South Korea.
         ClearWithThunderstormsInTheAfternoon,
-        /// Cloudy but clear later.
+        /// Cloudy but clear later. This value is only returned for locations in
+        /// Japan and South Korea.
         CloudyButClearLater,
         /// Cloudy but later turning to rain and snow, with rain as the main
-        /// constituent.
+        /// constituent. This value is only returned for locations in Japan and South
+        /// Korea.
         CloudyButLaterTurningToRainAndSnowMainConstituentRain,
         /// Cloudy but later turning to snow and rain, with snow as the main
-        /// constituent.
+        /// constituent. This value is only returned for locations in Japan and South
+        /// Korea.
         CloudyButLaterTurningToSnowAndRainMainConstituentSnow,
-        /// Cloudy but periodically clear later.
+        /// Cloudy but periodically clear later. This value is only returned for
+        /// locations in Japan and South Korea.
         CloudyButPeriodicallyClearLater,
-        /// Cloudy but thunderstorms later.
+        /// Cloudy but thunderstorms later. This value is only returned for locations
+        /// in Japan and South Korea.
         CloudyButThunderstormsLater,
-        /// Cloudy morning with brief rain.
+        /// Cloudy morning with brief rain. This value is only returned for locations
+        /// in Japan and South Korea.
         CloudyMorningWithBriefRain,
-        /// Cloudy periodically clear.
+        /// Cloudy periodically clear. This value is only returned for locations in
+        /// Japan and South Korea.
         CloudyPeriodicallyClear,
-        /// Cloudy, with snow in the evening.
+        /// Cloudy, with snow in the evening. This value is only returned for
+        /// locations in Japan and South Korea.
         CloudySnowingInTheEvening,
-        /// Cloudy, with snow at night.
+        /// Cloudy, with snow at night. This value is only returned for locations in
+        /// Japan and South Korea.
         CloudySnowingInTheNight,
-        /// Cloudy with brief rain.
+        /// Cloudy with brief rain. This value is only returned for locations in
+        /// Japan and South Korea.
         CloudyWithBriefRain,
-        /// Cloudy with brief rain and snow, with rain as the main constituent.
+        /// Cloudy with brief rain and snow, with rain as the main constituent. This
+        /// value is only returned for locations in Japan and South Korea.
         CloudyWithBriefRainAndSnowRainAsMainConstituent,
-        /// Cloudy with brief rain later.
+        /// Cloudy with brief rain later. This value is only returned for locations
+        /// in Japan and South Korea.
         CloudyWithBriefRainLater,
-        /// Cloudy with brief snow.
+        /// Cloudy with brief snow. This value is only returned for locations in
+        /// Japan and South Korea.
         CloudyWithBriefSnow,
-        /// Cloudy with brief snow and rain, with snow as the main constituent.
+        /// Cloudy with brief snow and rain, with snow as the main constituent. This
+        /// value is only returned for locations in Japan and South Korea.
         CloudyWithBriefSnowAndRainSnowAsMainConstituent,
-        /// Cloudy with brief snow later.
+        /// Cloudy with brief snow later. This value is only returned for locations
+        /// in Japan and South Korea.
         CloudyWithBriefSnowLater,
-        /// Cloudy with brief thunderstorm.
+        /// Cloudy with brief thunderstorm. This value is only returned for locations
+        /// in Japan and South Korea.
         CloudyWithBriefThunderstorm,
-        /// Cloudy with fog on the ocean and at the seashore.
+        /// Cloudy with fog on the ocean and at the seashore. This value is only
+        /// returned for locations in Japan and South Korea.
         CloudyWithFogOnTheOceanAndAtTheSeashore,
-        /// Cloudy with periodic rain.
+        /// Cloudy with periodic rain. This value is only returned for locations in
+        /// Japan and South Korea.
         CloudyWithPeriodicRain,
-        /// Cloudy with periodic rain accompanied by thunder.
+        /// Cloudy with periodic rain accompanied by thunder. This value is only
+        /// returned for locations in Japan and South Korea.
         CloudyWithPeriodicRainAccompaniedByThunder,
         /// Cloudy with periodic rain and snow, with rain as the main
-        /// constituent.
+        /// constituent. This value is only returned for locations in Japan and South
+        /// Korea.
         CloudyWithPeriodicRainAndSnowRainAsMainConstituent,
-        /// Cloudy with periodic rain later.
+        /// Cloudy with periodic rain later. This value is only returned for
+        /// locations in Japan and South Korea.
         CloudyWithPeriodicRainLater,
-        /// Cloudy with periodic snow.
+        /// Cloudy with periodic snow. This value is only returned for locations in
+        /// Japan and South Korea.
         CloudyWithPeriodicSnow,
-        /// Cloudy with periodic snow accompanied by thunder.
+        /// Cloudy with periodic snow accompanied by thunder. This value is only
+        /// returned for locations in Japan and South Korea.
         CloudyWithPeriodicSnowAccompaniedByThunder,
         /// Cloudy with periodic snow and rain, with snow as the main
-        /// constituent.
+        /// constituent. This value is only returned for locations in Japan and South
+        /// Korea.
         CloudyWithPeriodicSnowAndRainSnowAsMainConstituent,
-        /// Cloudy with periodic snow later.
+        /// Cloudy with periodic snow later. This value is only returned for
+        /// locations in Japan and South Korea.
         CloudyWithPeriodicSnowLater,
-        /// Cloudy with rain after midnight.
+        /// Cloudy with rain after midnight. This value is only returned for
+        /// locations in Japan and South Korea.
         CloudyWithRainAfterMidnight,
-        /// Cloudy with rain from about noon.
+        /// Cloudy with rain from about noon. This value is only returned for
+        /// locations in Japan and South Korea.
         CloudyWithRainFromAboutNoon,
-        /// Cloudy with rain from evening.
+        /// Cloudy with rain from evening. This value is only returned for locations
+        /// in Japan and South Korea.
         CloudyWithRainFromEvening,
-        /// Cloudy with rain later.
+        /// Cloudy with rain later. This value is only returned for locations in
+        /// Japan and South Korea.
         CloudyWithRainLater,
-        /// Cloudy with snow from around noon.
+        /// Cloudy with snow from around noon. This value is only returned for
+        /// locations in Japan and South Korea.
         CloudyWithSnowFromAroundNoon,
-        /// Cloudy with snow later.
+        /// Cloudy with snow later. This value is only returned for locations in
+        /// Japan and South Korea.
         CloudyWithSnowLater,
-        /// Fog.
+        /// Fog. This value is only returned for locations in Japan and South Korea.
         Fog,
         /// Rain-snow mix, later becoming clear, with rain as the main
-        /// constituent.
+        /// constituent. This value is only returned for locations in Japan and South
+        /// Korea.
         RainsnowMixLaterBecomingClearRainAsMain,
-        /// Rain-snow mix, with rain as the main constituent.
+        /// Rain-snow mix, with rain as the main constituent. This value is only
+        /// returned for locations in Japan and South Korea.
         RainsnowMixRainAsMain,
-        /// Rainy but periodically clear.
+        /// Rainy but periodically clear. This value is only returned for locations
+        /// in Japan and South Korea.
         RainyButPeriodicallyClear,
-        /// Rain accompanied by lightning.
+        /// Rain accompanied by lightning. This value is only returned for locations
+        /// in Japan and South Korea.
         RainAccompaniedByLightning,
-        /// Rain accompanied by windstorm.
+        /// Rain accompanied by windstorm. This value is only returned for locations
+        /// in Japan and South Korea.
         RainAccompaniedByWindstorm,
-        /// Rain, clearing at night.
+        /// Rain, clearing at night. This value is only returned for locations in
+        /// Japan and South Korea.
         RainClearAtNight,
-        /// Rain, clearing from around evening.
+        /// Rain, clearing from around evening. This value is only returned for
+        /// locations in Japan and South Korea.
         RainClearFromAroundEvening,
-        /// Rain, clearing from around noon.
+        /// Rain, clearing from around noon. This value is only returned for
+        /// locations in Japan and South Korea.
         RainClearFromAroundNoon,
-        /// Rain, later becoming clear.
+        /// Rain, later becoming clear. This value is only returned for locations in
+        /// Japan and South Korea.
         RainLaterBecomingClear,
-        /// Rain, later becoming cloudy.
+        /// Rain, later becoming cloudy. This value is only returned for locations in
+        /// Japan and South Korea.
         RainLaterBecomingCloudy,
-        /// Rain, later becoming snow.
+        /// Rain, later becoming snow. This value is only returned for locations in
+        /// Japan and South Korea.
         RainLaterBecomingSnow,
-        /// Rain, later with periodic snow.
+        /// Rain, later with periodic snow. This value is only returned for locations
+        /// in Japan and South Korea.
         RainLaterWithPeriodicSnow,
-        /// Rain and snow at night.
+        /// Rain and snow at night. This value is only returned for locations in
+        /// Japan and South Korea.
         RainSnowAtNight,
-        /// Rain and snow in the evening.
+        /// Rain and snow in the evening. This value is only returned for locations
+        /// in Japan and South Korea.
         RainSnowInTheEvening,
-        /// Rain, temporarily becoming sleet.
+        /// Rain, temporarily becoming sleet. This value is only returned for
+        /// locations in Japan and South Korea.
         RainTemporarilyBecomingSleet,
-        /// Rain that periodically stops.
+        /// Rain that periodically stops. This value is only returned for locations
+        /// in Japan and South Korea.
         RainThatPeriodicallyStops,
-        /// Rain with brief snow.
+        /// Rain with brief snow. This value is only returned for locations in Japan
+        /// and South Korea.
         RainWithBriefSnow,
-        /// Rain with periodic snow.
+        /// Rain with periodic snow. This value is only returned for locations in
+        /// Japan and South Korea.
         RainWithPeriodicSnow,
         /// Snow-rain mix, later becoming clear, with snow as the main
-        /// constituent.
+        /// constituent. This value is only returned for locations in Japan and South
+        /// Korea.
         SnowrainMixLaterBecomingClearSnowAsMain,
         /// Snow-rain mix, later becoming cloudy, with snow as the main
-        /// constituent.
+        /// constituent. This value is only returned for locations in Japan and South
+        /// Korea.
         SnowrainMixLaterBecomingCloudySnowAsMain,
-        /// Snow-rain mix, with snow as the main constituent.
+        /// Snow-rain mix, with snow as the main constituent. This value is only
+        /// returned for locations in Japan and South Korea.
         SnowrainMixSnowAsMain,
-        /// Snow accompanied by lightning.
+        /// Snow accompanied by lightning. This value is only returned for locations
+        /// in Japan and South Korea.
         SnowAccompaniedByLightning,
-        /// Snow, becoming sleet.
+        /// Snow, becoming sleet. This value is only returned for locations in Japan
+        /// and South Korea.
         SnowBecomingSleet,
-        /// Snow, later clearing.
+        /// Snow, later clearing. This value is only returned for locations in Japan
+        /// and South Korea.
         SnowLaterClear,
-        /// Snow, later becoming cloudy.
+        /// Snow, later becoming cloudy. This value is only returned for locations in
+        /// Japan and South Korea.
         SnowLaterCloudy,
-        /// Snow, later becoming rain.
+        /// Snow, later becoming rain. This value is only returned for locations in
+        /// Japan and South Korea.
         SnowLaterRain,
-        /// Snow, periodically clearing.
+        /// Snow, periodically clearing. This value is only returned for locations in
+        /// Japan and South Korea.
         SnowPeriodicallyClear,
-        /// Snow that periodically stops.
+        /// Snow that periodically stops. This value is only returned for locations
+        /// in Japan and South Korea.
         SnowThatPeriodicallyStops,
-        /// Snow turning to rain around noon.
+        /// Snow turning to rain around noon. This value is only returned for
+        /// locations in Japan and South Korea.
         SnowTurningToRainAroundNoon,
-        /// Snow turning to rain in the evening.
+        /// Snow turning to rain in the evening. This value is only returned for
+        /// locations in Japan and South Korea.
         SnowTurningToRainInTheEvening,
-        /// Snow turning to rain at night.
+        /// Snow turning to rain at night. This value is only returned for locations
+        /// in Japan and South Korea.
         SnowTurningToRainInTheNight,
-        /// Snow with brief rain.
+        /// Snow with brief rain. This value is only returned for locations in Japan
+        /// and South Korea.
         SnowWithBriefRain,
-        /// Snow with brief sleet.
+        /// Snow with brief sleet. This value is only returned for locations in Japan
+        /// and South Korea.
         SnowWithBriefSleet,
-        /// Snow with periodic rain.
+        /// Snow with periodic rain. This value is only returned for locations in
+        /// Japan and South Korea.
         SnowWithPeriodicRain,
-        /// Very hot.
+        /// Very hot. This value is only returned for locations in Japan and South
+        /// Korea.
         VeryHot,
-        /// Sleet.
+        /// Sleet. This value is only returned for locations in Japan and South
+        /// Korea.
         Sleet,
-        /// Heavy rain to rainstorm.
+        /// Heavy rain to rainstorm. This value is only returned for locations in
+        /// Japan and South Korea.
         HeavyRainToRainstorm,
         /// If set, the enum was initialized with an unknown value.
         ///
@@ -8903,9 +8350,15 @@ pub struct LookupCurrentConditionsResponse {
     pub dew_point: std::option::Option<crate::model::Temperature>,
 
     /// The current heat index temperature.
+    ///
+    /// **Note:** For locations in Japan and South Korea, `heatIndex` is
+    /// returned for high temperatures and omitted otherwise.
     pub heat_index: std::option::Option<crate::model::Temperature>,
 
     /// The current wind chill, air temperature exposed on the skin.
+    ///
+    /// **Note:** For locations in Japan and South Korea, `windChill` is
+    /// returned for very low temperatures and omitted otherwise.
     pub wind_chill: std::option::Option<crate::model::Temperature>,
 
     /// The current percent of relative humidity (values from 0 to 100).
@@ -8919,6 +8372,9 @@ pub struct LookupCurrentConditionsResponse {
     pub precipitation: std::option::Option<crate::model::Precipitation>,
 
     /// The current thunderstorm probability (values from 0 to 100).
+    ///
+    /// **Note:** This field is omitted from the response for locations in Japan
+    /// and South Korea.
     pub thunderstorm_probability: std::option::Option<i32>,
 
     /// The current air pressure conditions.
@@ -8928,9 +8384,15 @@ pub struct LookupCurrentConditionsResponse {
     pub wind: std::option::Option<crate::model::Wind>,
 
     /// The current visibility.
+    ///
+    /// **Note:** This field returns an empty object for locations in Japan and
+    /// South Korea.
     pub visibility: std::option::Option<crate::model::Visibility>,
 
     /// The current percentage of the sky covered by clouds (values from 0 to 100).
+    ///
+    /// **Note:** This field is omitted from the response for locations in Japan
+    /// and South Korea.
     pub cloud_cover: std::option::Option<i32>,
 
     /// The changes in the current conditions over the last 24 hours.
@@ -9561,16 +9023,17 @@ pub mod lookup_current_conditions_response {
         /// The minimum (low) temperature in the past 24 hours.
         pub min_temperature: std::option::Option<crate::model::Temperature>,
 
-        /// The amount of snow, measured as liquid water equivalent,
-        /// that has accumulated over the last 24 hours.
-        /// Note: QPF is an abbreviation for Quantitative Precipitation Forecast
+        /// The amount of snow that is predicted to fall over a period of time,
+        /// assuming no melting or compaction.
+        /// Note: This is the actual snow amount, not its liquid water equivalent.
+        /// QPF is an abbreviation for Quantitative Precipitation Forecast
         /// (please see the QuantitativePrecipitationForecast definition for more
         /// details).
         pub snow_qpf: std::option::Option<crate::model::QuantitativePrecipitationForecast>,
 
-        /// The amount of rain, measured as liquid water equivalent, that has
-        /// accumulated over the last 24 hours. Note: QPF is an abbreviation for
-        /// Quantitative Precipitation Forecast (please see the
+        /// The total liquid water equivalent of all precipitation (rain, snow,
+        /// ice, etc.) that is predicted to fall over a period of time. Note: QPF is
+        /// an abbreviation for Quantitative Precipitation Forecast (please see the
         /// QuantitativePrecipitationForecast definition for more details).
         pub qpf: std::option::Option<crate::model::QuantitativePrecipitationForecast>,
 
@@ -9952,6 +9415,9 @@ pub struct LookupForecastHoursResponse {
     pub time_zone: std::option::Option<google_cloud_type::model::TimeZone>,
 
     /// The token to retrieve the next page.
+    ///
+    /// **Note:** For locations in Japan and South Korea, pagination terminates
+    /// after 72 hours of forecast data have been returned.
     pub next_page_token: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -10863,7 +10329,7 @@ impl google_cloud_gax::paginator::internal::PageableResponse for LookupPublicAle
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct LookupForecastMinutesRequest {
-    /// The location to get the minutely forecast for.
+    /// Required. The location to get the minutely forecast for.
     pub location: std::option::Option<google_cloud_type::model::LatLng>,
 
     /// Optional. The units system to use for the returned weather conditions. If
@@ -11114,20 +10580,24 @@ impl google_cloud_gax::paginator::internal::PageableResponse for LookupForecastM
     }
 }
 
-/// (-- Request for the LookupMapTile RPC. --)
+/// Request for the LookupMapTile RPC.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct LookupMapTileRequest {
-    /// The type of the weather map. Defines the weather event that the
+    /// Required. The type of the weather map. Defines the weather event that the
     /// map will graphically represent.
     ///
     /// Allowed values:
     ///
-    /// - US_PRECIPITATION_CURRENT - US precipitation current map.
-    /// - EU_PRECIPITATION_CURRENT - EU precipitation current map.
+    /// - `US_PRECIPITATION` - US precipitation map.
+    /// - `EU_PRECIPITATION` - EU precipitation map.
+    /// - `US_PRECIPITATION_CURRENT` - Deprecated: Use `US_PRECIPITATION`
+    ///   instead.
+    /// - `EU_PRECIPITATION_CURRENT` - Deprecated: Use `EU_PRECIPITATION`
+    ///   instead.
     pub map_type: crate::model::MapType,
 
-    /// The map's zoom level. Defines how large or small the contents
+    /// Required. The map's zoom level. Defines how large or small the contents
     /// of a map appear in a map view.
     ///
     /// Zoom level 0 is the entire world in a single tile.
@@ -11136,23 +10606,21 @@ pub struct LookupMapTileRequest {
     /// Zoom level 16 is the entire world in 65,536 tiles.
     ///
     /// Allowed values: 0-16
-    /// (-- api-linter: core::0203::required-and-optional=disabled
-    /// aip.dev/not-precedent: this field needs to keep presence. --)
     pub zoom: i32,
 
-    /// Defines the east-west point in the requested tile.
-    /// (-- api-linter: core::0203::required-and-optional=disabled
-    /// aip.dev/not-precedent: this field needs to keep presence. --)
+    /// Required. Defines the east-west point in the requested tile.
+    ///
+    /// Must be non-negative.
     pub x: i32,
 
-    /// Defines the north-south point in the requested tile.
-    /// (-- api-linter: core::0203::required-and-optional=disabled
-    /// aip.dev/not-precedent: this field needs to keep presence. --)
+    /// Required. Defines the north-south point in the requested tile.
+    ///
+    /// Must be non-negative.
     pub y: i32,
 
-    /// The UTC timestamp of the weather map tile to retrieve. If not provided,
-    /// defaults to the current time. Must be within the [now, now + 6h] forecast
-    /// window; values outside this range return `INVALID_ARGUMENT`.
+    /// Optional. The UTC timestamp of the weather map tile to retrieve. If not
+    /// provided, defaults to the current time. Must be within the [now, now + 6h]
+    /// forecast window; values outside this range return `INVALID_ARGUMENT`.
     pub forecast_time: std::option::Option<wkt::Timestamp>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -11170,8 +10638,8 @@ impl LookupMapTileRequest {
     /// ```ignore,no_run
     /// # use google_maps_weather_v1::model::LookupMapTileRequest;
     /// use google_maps_weather_v1::model::MapType;
-    /// let x0 = LookupMapTileRequest::new().set_map_type(MapType::UsPrecipitationCurrent);
-    /// let x1 = LookupMapTileRequest::new().set_map_type(MapType::EuPrecipitationCurrent);
+    /// let x0 = LookupMapTileRequest::new().set_map_type(MapType::UsPrecipitation);
+    /// let x1 = LookupMapTileRequest::new().set_map_type(MapType::EuPrecipitation);
     /// ```
     pub fn set_map_type<T: std::convert::Into<crate::model::MapType>>(mut self, v: T) -> Self {
         self.map_type = v.into();
@@ -11255,7 +10723,6 @@ impl wkt::message::Message for LookupMapTileRequest {
 }
 
 /// Represents a set of wind properties.
-/// (-- Next available tag: 4 --)
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct Wind {
@@ -11266,6 +10733,10 @@ pub struct Wind {
     pub speed: std::option::Option<crate::model::WindSpeed>,
 
     /// The wind gust (sudden increase in the wind speed).
+    ///
+    /// **Note:** Wind gust is not supported for locations in Japan and South Korea
+    /// across the `currentConditions`, `forecast.hours`, and `forecast.days`
+    /// endpoints. It is omitted from the `Wind` object.
     pub gust: std::option::Option<crate::model::WindSpeed>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -11384,21 +10855,14 @@ impl wkt::message::Message for Wind {
 }
 
 /// Represents the direction from which the wind originates.
-/// (-- This is a generic (shared) definition because it might be used as a
-/// standalone field for other endpoints/new features in the future. --)
-/// (-- Next available tag: 3 --)
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct WindDirection {
     /// The direction of the wind in degrees (values from 0 to 360).
     pub degrees: std::option::Option<i32>,
 
-    /// The code that represents the cardinal direction from which the wind is
-    /// blowing.
-    /// (-- aip.dev/not-precedent: Field type changed to nested enum per atomic
-    /// transition strategy. Wire-compatible; external consumers
-    /// rely exclusively on HTTP REST/JSON where enum strings remain identical.
-    /// --)
+    /// Optional. The code that represents the cardinal direction from which the
+    /// wind is blowing.
     pub cardinal: crate::model::wind_direction::Cardinal,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -11703,20 +11167,13 @@ pub mod wind_direction {
 }
 
 /// Represents the speed of the wind.
-/// (-- This is a generic (shared) definition because it might be used as a
-/// standalone field for other endpoints/new features in the future. --)
-/// (-- Next available tag: 3 --)
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct WindSpeed {
     /// The value of the wind speed.
     pub value: std::option::Option<f32>,
 
-    /// The code that represents the unit used to measure the wind speed.
-    /// (-- aip.dev/not-precedent: Field type changed to nested enum per atomic
-    /// transition strategy. Wire-compatible; external consumers
-    /// rely exclusively on HTTP REST/JSON where enum strings remain identical.
-    /// --)
+    /// Optional. The code that represents the unit used to measure the wind speed.
     pub unit: crate::model::wind_speed::Unit,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -11918,192 +11375,8 @@ pub mod wind_speed {
     }
 }
 
-/// Marks the moon phase (a.k.a. lunar phase).
-/// (-- This is a generic (shared) definition because it maybe used as a
-/// standalone field for other endpoints/new features in the future and it
-/// already contains all the possible moon phases. --)
-/// (-- Next available tag: 9 --)
-///
-/// # Working with unknown values
-///
-/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
-/// additional enum variants at any time. Adding new variants is not considered
-/// a breaking change. Applications should write their code in anticipation of:
-///
-/// - New values appearing in future releases of the client library, **and**
-/// - New values received dynamically, without application changes.
-///
-/// Please consult the [Working with enums] section in the user guide for some
-/// guidelines.
-///
-/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub enum MoonPhase {
-    /// Unspecified moon phase.
-    Unspecified,
-    /// The moon is not illuminated by the sun.
-    NewMoon,
-    /// The moon is lit by 0%-50% on its right side in the northern hemisphere 🌒
-    /// and on its left side in the southern hemisphere 🌘.
-    WaxingCrescent,
-    /// The moon is lit by 50.1% on its right side in the northern hemisphere 🌓
-    /// and on its left side in the southern hemisphere 🌗.
-    FirstQuarter,
-    /// The moon is lit by 50%-100% on its right side in the northern hemisphere 🌔
-    /// and on its left side in the southern hemisphere 🌖.
-    WaxingGibbous,
-    /// The moon is fully illuminated.
-    FullMoon,
-    /// The moon is lit by 50%-100% on its left side in the northern hemisphere 🌖
-    /// and on its right side in the southern hemisphere 🌔.
-    WaningGibbous,
-    /// The moon is lit by 50.1% on its left side in the northern hemisphere 🌗
-    /// and on its right side in the southern hemisphere 🌓.
-    LastQuarter,
-    /// The moon is lit by 0%-50% on its left side in the northern hemisphere 🌘
-    /// and on its right side in the southern hemisphere 🌒.
-    WaningCrescent,
-    /// If set, the enum was initialized with an unknown value.
-    ///
-    /// Applications can examine the value using [MoonPhase::value] or
-    /// [MoonPhase::name].
-    UnknownValue(moon_phase::UnknownValue),
-}
-
-#[doc(hidden)]
-pub mod moon_phase {
-    #[allow(unused_imports)]
-    use super::*;
-    #[derive(Clone, Debug, PartialEq)]
-    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
-}
-
-impl MoonPhase {
-    /// Gets the enum value.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the string representation of enums.
-    pub fn value(&self) -> std::option::Option<i32> {
-        match self {
-            Self::Unspecified => std::option::Option::Some(0),
-            Self::NewMoon => std::option::Option::Some(1),
-            Self::WaxingCrescent => std::option::Option::Some(2),
-            Self::FirstQuarter => std::option::Option::Some(3),
-            Self::WaxingGibbous => std::option::Option::Some(4),
-            Self::FullMoon => std::option::Option::Some(5),
-            Self::WaningGibbous => std::option::Option::Some(6),
-            Self::LastQuarter => std::option::Option::Some(7),
-            Self::WaningCrescent => std::option::Option::Some(8),
-            Self::UnknownValue(u) => u.0.value(),
-        }
-    }
-
-    /// Gets the enum value as a string.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the integer representation of enums.
-    pub fn name(&self) -> std::option::Option<&str> {
-        match self {
-            Self::Unspecified => std::option::Option::Some("MOON_PHASE_UNSPECIFIED"),
-            Self::NewMoon => std::option::Option::Some("NEW_MOON"),
-            Self::WaxingCrescent => std::option::Option::Some("WAXING_CRESCENT"),
-            Self::FirstQuarter => std::option::Option::Some("FIRST_QUARTER"),
-            Self::WaxingGibbous => std::option::Option::Some("WAXING_GIBBOUS"),
-            Self::FullMoon => std::option::Option::Some("FULL_MOON"),
-            Self::WaningGibbous => std::option::Option::Some("WANING_GIBBOUS"),
-            Self::LastQuarter => std::option::Option::Some("LAST_QUARTER"),
-            Self::WaningCrescent => std::option::Option::Some("WANING_CRESCENT"),
-            Self::UnknownValue(u) => u.0.name(),
-        }
-    }
-}
-
-impl std::default::Default for MoonPhase {
-    fn default() -> Self {
-        use std::convert::From;
-        Self::from(0)
-    }
-}
-
-impl std::fmt::Display for MoonPhase {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
-        wkt::internal::display_enum(f, self.name(), self.value())
-    }
-}
-
-impl std::convert::From<i32> for MoonPhase {
-    fn from(value: i32) -> Self {
-        match value {
-            0 => Self::Unspecified,
-            1 => Self::NewMoon,
-            2 => Self::WaxingCrescent,
-            3 => Self::FirstQuarter,
-            4 => Self::WaxingGibbous,
-            5 => Self::FullMoon,
-            6 => Self::WaningGibbous,
-            7 => Self::LastQuarter,
-            8 => Self::WaningCrescent,
-            _ => Self::UnknownValue(moon_phase::UnknownValue(
-                wkt::internal::UnknownEnumValue::Integer(value),
-            )),
-        }
-    }
-}
-
-impl std::convert::From<&str> for MoonPhase {
-    fn from(value: &str) -> Self {
-        use std::string::ToString;
-        match value {
-            "MOON_PHASE_UNSPECIFIED" => Self::Unspecified,
-            "NEW_MOON" => Self::NewMoon,
-            "WAXING_CRESCENT" => Self::WaxingCrescent,
-            "FIRST_QUARTER" => Self::FirstQuarter,
-            "WAXING_GIBBOUS" => Self::WaxingGibbous,
-            "FULL_MOON" => Self::FullMoon,
-            "WANING_GIBBOUS" => Self::WaningGibbous,
-            "LAST_QUARTER" => Self::LastQuarter,
-            "WANING_CRESCENT" => Self::WaningCrescent,
-            _ => Self::UnknownValue(moon_phase::UnknownValue(
-                wkt::internal::UnknownEnumValue::String(value.to_string()),
-            )),
-        }
-    }
-}
-
-impl serde::ser::Serialize for MoonPhase {
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        match self {
-            Self::Unspecified => serializer.serialize_i32(0),
-            Self::NewMoon => serializer.serialize_i32(1),
-            Self::WaxingCrescent => serializer.serialize_i32(2),
-            Self::FirstQuarter => serializer.serialize_i32(3),
-            Self::WaxingGibbous => serializer.serialize_i32(4),
-            Self::FullMoon => serializer.serialize_i32(5),
-            Self::WaningGibbous => serializer.serialize_i32(6),
-            Self::LastQuarter => serializer.serialize_i32(7),
-            Self::WaningCrescent => serializer.serialize_i32(8),
-            Self::UnknownValue(u) => u.0.serialize(serializer),
-        }
-    }
-}
-
-impl<'de> serde::de::Deserialize<'de> for MoonPhase {
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        deserializer.deserialize_any(wkt::internal::EnumVisitor::<MoonPhase>::new(
-            ".google.maps.weather.v1.MoonPhase",
-        ))
-    }
-}
-
 /// The type of the weather map. Defines the weather event that the
-/// map will graphically represent.
+/// map will graphically represent. Additional values may be added in the future.
 ///
 /// # Working with unknown values
 ///
@@ -12121,11 +11394,17 @@ impl<'de> serde::de::Deserialize<'de> for MoonPhase {
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum MapType {
-    /// The default value. The server ignores it if it is passed as a parameter.
+    /// The default value. Ignores the value if passed as a parameter.
     Unspecified,
-    /// US precipitation current map.
+    /// Represents a US precipitation map.
+    UsPrecipitation,
+    /// Represents an EU precipitation map.
+    EuPrecipitation,
+    /// Deprecated: Use `US_PRECIPITATION` instead.
+    #[deprecated]
     UsPrecipitationCurrent,
-    /// EU precipitation current map.
+    /// Deprecated: Use `EU_PRECIPITATION` instead.
+    #[deprecated]
     EuPrecipitationCurrent,
     /// If set, the enum was initialized with an unknown value.
     ///
@@ -12150,6 +11429,8 @@ impl MapType {
     pub fn value(&self) -> std::option::Option<i32> {
         match self {
             Self::Unspecified => std::option::Option::Some(0),
+            Self::UsPrecipitation => std::option::Option::Some(2),
+            Self::EuPrecipitation => std::option::Option::Some(3),
             Self::UsPrecipitationCurrent => std::option::Option::Some(2),
             Self::EuPrecipitationCurrent => std::option::Option::Some(3),
             Self::UnknownValue(u) => u.0.value(),
@@ -12163,6 +11444,8 @@ impl MapType {
     pub fn name(&self) -> std::option::Option<&str> {
         match self {
             Self::Unspecified => std::option::Option::Some("MAP_TYPE_UNSPECIFIED"),
+            Self::UsPrecipitation => std::option::Option::Some("US_PRECIPITATION"),
+            Self::EuPrecipitation => std::option::Option::Some("EU_PRECIPITATION"),
             Self::UsPrecipitationCurrent => std::option::Option::Some("US_PRECIPITATION_CURRENT"),
             Self::EuPrecipitationCurrent => std::option::Option::Some("EU_PRECIPITATION_CURRENT"),
             Self::UnknownValue(u) => u.0.name(),
@@ -12187,8 +11470,8 @@ impl std::convert::From<i32> for MapType {
     fn from(value: i32) -> Self {
         match value {
             0 => Self::Unspecified,
-            2 => Self::UsPrecipitationCurrent,
-            3 => Self::EuPrecipitationCurrent,
+            2 => Self::UsPrecipitation,
+            3 => Self::EuPrecipitation,
             _ => Self::UnknownValue(map_type::UnknownValue(
                 wkt::internal::UnknownEnumValue::Integer(value),
             )),
@@ -12201,6 +11484,8 @@ impl std::convert::From<&str> for MapType {
         use std::string::ToString;
         match value {
             "MAP_TYPE_UNSPECIFIED" => Self::Unspecified,
+            "US_PRECIPITATION" => Self::UsPrecipitation,
+            "EU_PRECIPITATION" => Self::EuPrecipitation,
             "US_PRECIPITATION_CURRENT" => Self::UsPrecipitationCurrent,
             "EU_PRECIPITATION_CURRENT" => Self::EuPrecipitationCurrent,
             _ => Self::UnknownValue(map_type::UnknownValue(
@@ -12217,6 +11502,8 @@ impl serde::ser::Serialize for MapType {
     {
         match self {
             Self::Unspecified => serializer.serialize_i32(0),
+            Self::UsPrecipitation => serializer.serialize_i32(2),
+            Self::EuPrecipitation => serializer.serialize_i32(3),
             Self::UsPrecipitationCurrent => serializer.serialize_i32(2),
             Self::EuPrecipitationCurrent => serializer.serialize_i32(3),
             Self::UnknownValue(u) => u.0.serialize(serializer),
@@ -12231,1814 +11518,6 @@ impl<'de> serde::de::Deserialize<'de> for MapType {
     {
         deserializer.deserialize_any(wkt::internal::EnumVisitor::<MapType>::new(
             ".google.maps.weather.v1.MapType",
-        ))
-    }
-}
-
-/// Represents the type of precipitation at a given location.
-/// (-- This is a generic (shared) definition because it might be used as a
-/// standalone field for other endpoints/new features in the future. --)
-/// (-- Next available tag: 10 --)
-///
-/// # Working with unknown values
-///
-/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
-/// additional enum variants at any time. Adding new variants is not considered
-/// a breaking change. Applications should write their code in anticipation of:
-///
-/// - New values appearing in future releases of the client library, **and**
-/// - New values received dynamically, without application changes.
-///
-/// Please consult the [Working with enums] section in the user guide for some
-/// guidelines.
-///
-/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub enum PrecipitationType {
-    /// Unspecified precipitation type.
-    Unspecified,
-    /// No precipitation.
-    None,
-    /// Snow precipitation.
-    Snow,
-    /// Rain precipitation.
-    Rain,
-    /// Light rain precipitation.
-    LightRain,
-    /// Heavy rain precipitation.
-    HeavyRain,
-    /// Both rain and snow precipitations.
-    RainAndSnow,
-    /// Sleet precipitation.
-    Sleet,
-    /// Freezing rain precipitation.
-    FreezingRain,
-    /// Hail precipitation.
-    Hail,
-    /// If set, the enum was initialized with an unknown value.
-    ///
-    /// Applications can examine the value using [PrecipitationType::value] or
-    /// [PrecipitationType::name].
-    UnknownValue(precipitation_type::UnknownValue),
-}
-
-#[doc(hidden)]
-pub mod precipitation_type {
-    #[allow(unused_imports)]
-    use super::*;
-    #[derive(Clone, Debug, PartialEq)]
-    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
-}
-
-impl PrecipitationType {
-    /// Gets the enum value.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the string representation of enums.
-    pub fn value(&self) -> std::option::Option<i32> {
-        match self {
-            Self::Unspecified => std::option::Option::Some(0),
-            Self::None => std::option::Option::Some(8),
-            Self::Snow => std::option::Option::Some(1),
-            Self::Rain => std::option::Option::Some(2),
-            Self::LightRain => std::option::Option::Some(3),
-            Self::HeavyRain => std::option::Option::Some(4),
-            Self::RainAndSnow => std::option::Option::Some(5),
-            Self::Sleet => std::option::Option::Some(6),
-            Self::FreezingRain => std::option::Option::Some(7),
-            Self::Hail => std::option::Option::Some(9),
-            Self::UnknownValue(u) => u.0.value(),
-        }
-    }
-
-    /// Gets the enum value as a string.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the integer representation of enums.
-    pub fn name(&self) -> std::option::Option<&str> {
-        match self {
-            Self::Unspecified => std::option::Option::Some("PRECIPITATION_TYPE_UNSPECIFIED"),
-            Self::None => std::option::Option::Some("NONE"),
-            Self::Snow => std::option::Option::Some("SNOW"),
-            Self::Rain => std::option::Option::Some("RAIN"),
-            Self::LightRain => std::option::Option::Some("LIGHT_RAIN"),
-            Self::HeavyRain => std::option::Option::Some("HEAVY_RAIN"),
-            Self::RainAndSnow => std::option::Option::Some("RAIN_AND_SNOW"),
-            Self::Sleet => std::option::Option::Some("SLEET"),
-            Self::FreezingRain => std::option::Option::Some("FREEZING_RAIN"),
-            Self::Hail => std::option::Option::Some("PRECIPITATION_TYPE_HAIL"),
-            Self::UnknownValue(u) => u.0.name(),
-        }
-    }
-}
-
-impl std::default::Default for PrecipitationType {
-    fn default() -> Self {
-        use std::convert::From;
-        Self::from(0)
-    }
-}
-
-impl std::fmt::Display for PrecipitationType {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
-        wkt::internal::display_enum(f, self.name(), self.value())
-    }
-}
-
-impl std::convert::From<i32> for PrecipitationType {
-    fn from(value: i32) -> Self {
-        match value {
-            0 => Self::Unspecified,
-            1 => Self::Snow,
-            2 => Self::Rain,
-            3 => Self::LightRain,
-            4 => Self::HeavyRain,
-            5 => Self::RainAndSnow,
-            6 => Self::Sleet,
-            7 => Self::FreezingRain,
-            8 => Self::None,
-            9 => Self::Hail,
-            _ => Self::UnknownValue(precipitation_type::UnknownValue(
-                wkt::internal::UnknownEnumValue::Integer(value),
-            )),
-        }
-    }
-}
-
-impl std::convert::From<&str> for PrecipitationType {
-    fn from(value: &str) -> Self {
-        use std::string::ToString;
-        match value {
-            "PRECIPITATION_TYPE_UNSPECIFIED" => Self::Unspecified,
-            "NONE" => Self::None,
-            "SNOW" => Self::Snow,
-            "RAIN" => Self::Rain,
-            "LIGHT_RAIN" => Self::LightRain,
-            "HEAVY_RAIN" => Self::HeavyRain,
-            "RAIN_AND_SNOW" => Self::RainAndSnow,
-            "SLEET" => Self::Sleet,
-            "FREEZING_RAIN" => Self::FreezingRain,
-            "PRECIPITATION_TYPE_HAIL" => Self::Hail,
-            _ => Self::UnknownValue(precipitation_type::UnknownValue(
-                wkt::internal::UnknownEnumValue::String(value.to_string()),
-            )),
-        }
-    }
-}
-
-impl serde::ser::Serialize for PrecipitationType {
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        match self {
-            Self::Unspecified => serializer.serialize_i32(0),
-            Self::None => serializer.serialize_i32(8),
-            Self::Snow => serializer.serialize_i32(1),
-            Self::Rain => serializer.serialize_i32(2),
-            Self::LightRain => serializer.serialize_i32(3),
-            Self::HeavyRain => serializer.serialize_i32(4),
-            Self::RainAndSnow => serializer.serialize_i32(5),
-            Self::Sleet => serializer.serialize_i32(6),
-            Self::FreezingRain => serializer.serialize_i32(7),
-            Self::Hail => serializer.serialize_i32(9),
-            Self::UnknownValue(u) => u.0.serialize(serializer),
-        }
-    }
-}
-
-impl<'de> serde::de::Deserialize<'de> for PrecipitationType {
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        deserializer.deserialize_any(wkt::internal::EnumVisitor::<PrecipitationType>::new(
-            ".google.maps.weather.v1.PrecipitationType",
-        ))
-    }
-}
-
-/// The type of the weather event.
-/// (-- Next available tag: 64 --)
-///
-/// # Working with unknown values
-///
-/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
-/// additional enum variants at any time. Adding new variants is not considered
-/// a breaking change. Applications should write their code in anticipation of:
-///
-/// - New values appearing in future releases of the client library, **and**
-/// - New values received dynamically, without application changes.
-///
-/// Please consult the [Working with enums] section in the user guide for some
-/// guidelines.
-///
-/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub enum WeatherEventType {
-    /// Unspecified weather event type.
-    Unspecified,
-    /// Acid rain event.
-    AcidRain,
-    /// Aftershock event.
-    Aftershock,
-    /// Avalanche event.
-    Avalanche,
-    /// Blizzard event.
-    Blizzard,
-    /// Blowing snow event.
-    BlowingSnow,
-    /// Bushfire event.
-    Bushfire,
-    /// Coastal flood event.
-    CoastalFlood,
-    /// Coastal hazard event.
-    CoastalHazard,
-    /// Cold event.
-    Cold,
-    /// Cyclone event.
-    Cyclone,
-    /// Drought event.
-    Drought,
-    /// Dust storm event.
-    DustStorm,
-    /// Earthquake event.
-    Earthquake,
-    /// Extra tropical cyclone event.
-    ExtratropicalCyclone,
-    /// Fire event.
-    Fire,
-    /// Fire weather event.
-    FireWeather,
-    /// Flash flood event.
-    FlashFlood,
-    /// Flood event.
-    Flood,
-    /// Fog event.
-    Fog,
-    /// Freezing event.
-    Freezing,
-    /// Freezing air temperature event.
-    FreezingAirTemperature,
-    /// Freezing drizzle event.
-    FreezingDrizzle,
-    /// Freezing rain event.
-    FreezingRainEvent,
-    /// Frost event.
-    Frost,
-    /// Gale event.
-    Gale,
-    /// Glaze event.
-    Glaze,
-    /// Hail event.
-    Hail,
-    /// Hazardous seas event.
-    HazardousSeas,
-    /// Heat event.
-    Heat,
-    /// Humidity event.
-    Humidity,
-    /// Hurricane event.
-    Hurricane,
-    /// Ice storm event.
-    IceStorm,
-    /// Industrial fire event.
-    IndustrialFire,
-    /// Lake effect snow event.
-    LakeEffectSnow,
-    /// Landslide event.
-    Landslide,
-    /// Monsoon event.
-    Monsoon,
-    /// Muddy flood event.
-    MuddyFlood,
-    /// Outflow event.
-    Outflow,
-    /// Radiation event.
-    Radiation,
-    /// Rain event.
-    RainEvent,
-    /// River flooding event.
-    RiverFlooding,
-    /// Severe thunderstorm warning event.
-    SevereThunderstormWarning,
-    /// Snowsquall event.
-    Snowsquall,
-    /// Snow event.
-    SnowEvent,
-    /// Storm event.
-    Storm,
-    /// Storm surge event.
-    StormSurge,
-    /// Thunder event.
-    Thunder,
-    /// Thunderstorm event.
-    Thunderstorm,
-    /// Tornado event.
-    Tornado,
-    /// Tornado warning event.
-    TornadoWarning,
-    /// Tropical cyclone event.
-    TropicalCyclone,
-    /// Tropical cyclone warnings and watches event.
-    TropicalCycloneWarningsAndWatches,
-    /// Tropical disturbance event.
-    TropicalDisturbance,
-    /// Tropical storm event.
-    TropicalStorm,
-    /// Tsunami event.
-    Tsunami,
-    /// Typhoon event.
-    Typhoon,
-    /// Volcanic ash event.
-    VolcanicAsh,
-    /// Volcanic eruption event.
-    VolcanicEruption,
-    /// Wildfire event.
-    Wildfire,
-    /// Wind event.
-    Wind,
-    /// Wind chill event.
-    WindChill,
-    /// Wind wave event.
-    WindWave,
-    /// Winter storm event.
-    WinterStorm,
-    /// If set, the enum was initialized with an unknown value.
-    ///
-    /// Applications can examine the value using [WeatherEventType::value] or
-    /// [WeatherEventType::name].
-    UnknownValue(weather_event_type::UnknownValue),
-}
-
-#[doc(hidden)]
-pub mod weather_event_type {
-    #[allow(unused_imports)]
-    use super::*;
-    #[derive(Clone, Debug, PartialEq)]
-    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
-}
-
-impl WeatherEventType {
-    /// Gets the enum value.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the string representation of enums.
-    pub fn value(&self) -> std::option::Option<i32> {
-        match self {
-            Self::Unspecified => std::option::Option::Some(0),
-            Self::AcidRain => std::option::Option::Some(1),
-            Self::Aftershock => std::option::Option::Some(2),
-            Self::Avalanche => std::option::Option::Some(3),
-            Self::Blizzard => std::option::Option::Some(4),
-            Self::BlowingSnow => std::option::Option::Some(5),
-            Self::Bushfire => std::option::Option::Some(6),
-            Self::CoastalFlood => std::option::Option::Some(7),
-            Self::CoastalHazard => std::option::Option::Some(8),
-            Self::Cold => std::option::Option::Some(9),
-            Self::Cyclone => std::option::Option::Some(10),
-            Self::Drought => std::option::Option::Some(11),
-            Self::DustStorm => std::option::Option::Some(12),
-            Self::Earthquake => std::option::Option::Some(13),
-            Self::ExtratropicalCyclone => std::option::Option::Some(14),
-            Self::Fire => std::option::Option::Some(15),
-            Self::FireWeather => std::option::Option::Some(16),
-            Self::FlashFlood => std::option::Option::Some(17),
-            Self::Flood => std::option::Option::Some(18),
-            Self::Fog => std::option::Option::Some(19),
-            Self::Freezing => std::option::Option::Some(20),
-            Self::FreezingAirTemperature => std::option::Option::Some(21),
-            Self::FreezingDrizzle => std::option::Option::Some(22),
-            Self::FreezingRainEvent => std::option::Option::Some(23),
-            Self::Frost => std::option::Option::Some(24),
-            Self::Gale => std::option::Option::Some(25),
-            Self::Glaze => std::option::Option::Some(26),
-            Self::Hail => std::option::Option::Some(27),
-            Self::HazardousSeas => std::option::Option::Some(28),
-            Self::Heat => std::option::Option::Some(29),
-            Self::Humidity => std::option::Option::Some(30),
-            Self::Hurricane => std::option::Option::Some(31),
-            Self::IceStorm => std::option::Option::Some(32),
-            Self::IndustrialFire => std::option::Option::Some(33),
-            Self::LakeEffectSnow => std::option::Option::Some(34),
-            Self::Landslide => std::option::Option::Some(35),
-            Self::Monsoon => std::option::Option::Some(36),
-            Self::MuddyFlood => std::option::Option::Some(37),
-            Self::Outflow => std::option::Option::Some(38),
-            Self::Radiation => std::option::Option::Some(39),
-            Self::RainEvent => std::option::Option::Some(40),
-            Self::RiverFlooding => std::option::Option::Some(41),
-            Self::SevereThunderstormWarning => std::option::Option::Some(42),
-            Self::Snowsquall => std::option::Option::Some(43),
-            Self::SnowEvent => std::option::Option::Some(44),
-            Self::Storm => std::option::Option::Some(45),
-            Self::StormSurge => std::option::Option::Some(46),
-            Self::Thunder => std::option::Option::Some(47),
-            Self::Thunderstorm => std::option::Option::Some(48),
-            Self::Tornado => std::option::Option::Some(49),
-            Self::TornadoWarning => std::option::Option::Some(50),
-            Self::TropicalCyclone => std::option::Option::Some(51),
-            Self::TropicalCycloneWarningsAndWatches => std::option::Option::Some(52),
-            Self::TropicalDisturbance => std::option::Option::Some(53),
-            Self::TropicalStorm => std::option::Option::Some(54),
-            Self::Tsunami => std::option::Option::Some(55),
-            Self::Typhoon => std::option::Option::Some(56),
-            Self::VolcanicAsh => std::option::Option::Some(57),
-            Self::VolcanicEruption => std::option::Option::Some(58),
-            Self::Wildfire => std::option::Option::Some(59),
-            Self::Wind => std::option::Option::Some(60),
-            Self::WindChill => std::option::Option::Some(61),
-            Self::WindWave => std::option::Option::Some(62),
-            Self::WinterStorm => std::option::Option::Some(63),
-            Self::UnknownValue(u) => u.0.value(),
-        }
-    }
-
-    /// Gets the enum value as a string.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the integer representation of enums.
-    pub fn name(&self) -> std::option::Option<&str> {
-        match self {
-            Self::Unspecified => std::option::Option::Some("WEATHER_EVENT_TYPE_UNSPECIFIED"),
-            Self::AcidRain => std::option::Option::Some("ACID_RAIN"),
-            Self::Aftershock => std::option::Option::Some("AFTERSHOCK"),
-            Self::Avalanche => std::option::Option::Some("AVALANCHE"),
-            Self::Blizzard => std::option::Option::Some("BLIZZARD"),
-            Self::BlowingSnow => std::option::Option::Some("BLOWING_SNOW"),
-            Self::Bushfire => std::option::Option::Some("BUSHFIRE"),
-            Self::CoastalFlood => std::option::Option::Some("COASTAL_FLOOD"),
-            Self::CoastalHazard => std::option::Option::Some("COASTAL_HAZARD"),
-            Self::Cold => std::option::Option::Some("COLD"),
-            Self::Cyclone => std::option::Option::Some("CYCLONE"),
-            Self::Drought => std::option::Option::Some("DROUGHT"),
-            Self::DustStorm => std::option::Option::Some("DUST_STORM"),
-            Self::Earthquake => std::option::Option::Some("EARTHQUAKE"),
-            Self::ExtratropicalCyclone => std::option::Option::Some("EXTRATROPICAL_CYCLONE"),
-            Self::Fire => std::option::Option::Some("FIRE"),
-            Self::FireWeather => std::option::Option::Some("FIRE_WEATHER"),
-            Self::FlashFlood => std::option::Option::Some("FLASH_FLOOD"),
-            Self::Flood => std::option::Option::Some("FLOOD"),
-            Self::Fog => std::option::Option::Some("FOG"),
-            Self::Freezing => std::option::Option::Some("FREEZING"),
-            Self::FreezingAirTemperature => std::option::Option::Some("FREEZING_AIR_TEMPERATURE"),
-            Self::FreezingDrizzle => std::option::Option::Some("FREEZING_DRIZZLE"),
-            Self::FreezingRainEvent => std::option::Option::Some("FREEZING_RAIN_EVENT"),
-            Self::Frost => std::option::Option::Some("FROST"),
-            Self::Gale => std::option::Option::Some("GALE"),
-            Self::Glaze => std::option::Option::Some("GLAZE"),
-            Self::Hail => std::option::Option::Some("HAIL"),
-            Self::HazardousSeas => std::option::Option::Some("HAZARDOUS_SEAS"),
-            Self::Heat => std::option::Option::Some("HEAT"),
-            Self::Humidity => std::option::Option::Some("HUMIDITY"),
-            Self::Hurricane => std::option::Option::Some("HURRICANE"),
-            Self::IceStorm => std::option::Option::Some("ICE_STORM"),
-            Self::IndustrialFire => std::option::Option::Some("INDUSTRIAL_FIRE"),
-            Self::LakeEffectSnow => std::option::Option::Some("LAKE_EFFECT_SNOW"),
-            Self::Landslide => std::option::Option::Some("LANDSLIDE"),
-            Self::Monsoon => std::option::Option::Some("MONSOON"),
-            Self::MuddyFlood => std::option::Option::Some("MUDDY_FLOOD"),
-            Self::Outflow => std::option::Option::Some("OUTFLOW"),
-            Self::Radiation => std::option::Option::Some("RADIATION"),
-            Self::RainEvent => std::option::Option::Some("RAIN_EVENT"),
-            Self::RiverFlooding => std::option::Option::Some("RIVER_FLOODING"),
-            Self::SevereThunderstormWarning => {
-                std::option::Option::Some("SEVERE_THUNDERSTORM_WARNING")
-            }
-            Self::Snowsquall => std::option::Option::Some("SNOWSQUALL"),
-            Self::SnowEvent => std::option::Option::Some("SNOW_EVENT"),
-            Self::Storm => std::option::Option::Some("STORM"),
-            Self::StormSurge => std::option::Option::Some("STORM_SURGE"),
-            Self::Thunder => std::option::Option::Some("THUNDER"),
-            Self::Thunderstorm => std::option::Option::Some("THUNDERSTORM"),
-            Self::Tornado => std::option::Option::Some("TORNADO"),
-            Self::TornadoWarning => std::option::Option::Some("TORNADO_WARNING"),
-            Self::TropicalCyclone => std::option::Option::Some("TROPICAL_CYCLONE"),
-            Self::TropicalCycloneWarningsAndWatches => {
-                std::option::Option::Some("TROPICAL_CYCLONE_WARNINGS_AND_WATCHES")
-            }
-            Self::TropicalDisturbance => std::option::Option::Some("TROPICAL_DISTURBANCE"),
-            Self::TropicalStorm => std::option::Option::Some("TROPICAL_STORM"),
-            Self::Tsunami => std::option::Option::Some("TSUNAMI"),
-            Self::Typhoon => std::option::Option::Some("TYPHOON"),
-            Self::VolcanicAsh => std::option::Option::Some("VOLCANIC_ASH"),
-            Self::VolcanicEruption => std::option::Option::Some("VOLCANIC_ERUPTION"),
-            Self::Wildfire => std::option::Option::Some("WILDFIRE"),
-            Self::Wind => std::option::Option::Some("WIND"),
-            Self::WindChill => std::option::Option::Some("WIND_CHILL"),
-            Self::WindWave => std::option::Option::Some("WIND_WAVE"),
-            Self::WinterStorm => std::option::Option::Some("WINTER_STORM"),
-            Self::UnknownValue(u) => u.0.name(),
-        }
-    }
-}
-
-impl std::default::Default for WeatherEventType {
-    fn default() -> Self {
-        use std::convert::From;
-        Self::from(0)
-    }
-}
-
-impl std::fmt::Display for WeatherEventType {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
-        wkt::internal::display_enum(f, self.name(), self.value())
-    }
-}
-
-impl std::convert::From<i32> for WeatherEventType {
-    fn from(value: i32) -> Self {
-        match value {
-            0 => Self::Unspecified,
-            1 => Self::AcidRain,
-            2 => Self::Aftershock,
-            3 => Self::Avalanche,
-            4 => Self::Blizzard,
-            5 => Self::BlowingSnow,
-            6 => Self::Bushfire,
-            7 => Self::CoastalFlood,
-            8 => Self::CoastalHazard,
-            9 => Self::Cold,
-            10 => Self::Cyclone,
-            11 => Self::Drought,
-            12 => Self::DustStorm,
-            13 => Self::Earthquake,
-            14 => Self::ExtratropicalCyclone,
-            15 => Self::Fire,
-            16 => Self::FireWeather,
-            17 => Self::FlashFlood,
-            18 => Self::Flood,
-            19 => Self::Fog,
-            20 => Self::Freezing,
-            21 => Self::FreezingAirTemperature,
-            22 => Self::FreezingDrizzle,
-            23 => Self::FreezingRainEvent,
-            24 => Self::Frost,
-            25 => Self::Gale,
-            26 => Self::Glaze,
-            27 => Self::Hail,
-            28 => Self::HazardousSeas,
-            29 => Self::Heat,
-            30 => Self::Humidity,
-            31 => Self::Hurricane,
-            32 => Self::IceStorm,
-            33 => Self::IndustrialFire,
-            34 => Self::LakeEffectSnow,
-            35 => Self::Landslide,
-            36 => Self::Monsoon,
-            37 => Self::MuddyFlood,
-            38 => Self::Outflow,
-            39 => Self::Radiation,
-            40 => Self::RainEvent,
-            41 => Self::RiverFlooding,
-            42 => Self::SevereThunderstormWarning,
-            43 => Self::Snowsquall,
-            44 => Self::SnowEvent,
-            45 => Self::Storm,
-            46 => Self::StormSurge,
-            47 => Self::Thunder,
-            48 => Self::Thunderstorm,
-            49 => Self::Tornado,
-            50 => Self::TornadoWarning,
-            51 => Self::TropicalCyclone,
-            52 => Self::TropicalCycloneWarningsAndWatches,
-            53 => Self::TropicalDisturbance,
-            54 => Self::TropicalStorm,
-            55 => Self::Tsunami,
-            56 => Self::Typhoon,
-            57 => Self::VolcanicAsh,
-            58 => Self::VolcanicEruption,
-            59 => Self::Wildfire,
-            60 => Self::Wind,
-            61 => Self::WindChill,
-            62 => Self::WindWave,
-            63 => Self::WinterStorm,
-            _ => Self::UnknownValue(weather_event_type::UnknownValue(
-                wkt::internal::UnknownEnumValue::Integer(value),
-            )),
-        }
-    }
-}
-
-impl std::convert::From<&str> for WeatherEventType {
-    fn from(value: &str) -> Self {
-        use std::string::ToString;
-        match value {
-            "WEATHER_EVENT_TYPE_UNSPECIFIED" => Self::Unspecified,
-            "ACID_RAIN" => Self::AcidRain,
-            "AFTERSHOCK" => Self::Aftershock,
-            "AVALANCHE" => Self::Avalanche,
-            "BLIZZARD" => Self::Blizzard,
-            "BLOWING_SNOW" => Self::BlowingSnow,
-            "BUSHFIRE" => Self::Bushfire,
-            "COASTAL_FLOOD" => Self::CoastalFlood,
-            "COASTAL_HAZARD" => Self::CoastalHazard,
-            "COLD" => Self::Cold,
-            "CYCLONE" => Self::Cyclone,
-            "DROUGHT" => Self::Drought,
-            "DUST_STORM" => Self::DustStorm,
-            "EARTHQUAKE" => Self::Earthquake,
-            "EXTRATROPICAL_CYCLONE" => Self::ExtratropicalCyclone,
-            "FIRE" => Self::Fire,
-            "FIRE_WEATHER" => Self::FireWeather,
-            "FLASH_FLOOD" => Self::FlashFlood,
-            "FLOOD" => Self::Flood,
-            "FOG" => Self::Fog,
-            "FREEZING" => Self::Freezing,
-            "FREEZING_AIR_TEMPERATURE" => Self::FreezingAirTemperature,
-            "FREEZING_DRIZZLE" => Self::FreezingDrizzle,
-            "FREEZING_RAIN_EVENT" => Self::FreezingRainEvent,
-            "FROST" => Self::Frost,
-            "GALE" => Self::Gale,
-            "GLAZE" => Self::Glaze,
-            "HAIL" => Self::Hail,
-            "HAZARDOUS_SEAS" => Self::HazardousSeas,
-            "HEAT" => Self::Heat,
-            "HUMIDITY" => Self::Humidity,
-            "HURRICANE" => Self::Hurricane,
-            "ICE_STORM" => Self::IceStorm,
-            "INDUSTRIAL_FIRE" => Self::IndustrialFire,
-            "LAKE_EFFECT_SNOW" => Self::LakeEffectSnow,
-            "LANDSLIDE" => Self::Landslide,
-            "MONSOON" => Self::Monsoon,
-            "MUDDY_FLOOD" => Self::MuddyFlood,
-            "OUTFLOW" => Self::Outflow,
-            "RADIATION" => Self::Radiation,
-            "RAIN_EVENT" => Self::RainEvent,
-            "RIVER_FLOODING" => Self::RiverFlooding,
-            "SEVERE_THUNDERSTORM_WARNING" => Self::SevereThunderstormWarning,
-            "SNOWSQUALL" => Self::Snowsquall,
-            "SNOW_EVENT" => Self::SnowEvent,
-            "STORM" => Self::Storm,
-            "STORM_SURGE" => Self::StormSurge,
-            "THUNDER" => Self::Thunder,
-            "THUNDERSTORM" => Self::Thunderstorm,
-            "TORNADO" => Self::Tornado,
-            "TORNADO_WARNING" => Self::TornadoWarning,
-            "TROPICAL_CYCLONE" => Self::TropicalCyclone,
-            "TROPICAL_CYCLONE_WARNINGS_AND_WATCHES" => Self::TropicalCycloneWarningsAndWatches,
-            "TROPICAL_DISTURBANCE" => Self::TropicalDisturbance,
-            "TROPICAL_STORM" => Self::TropicalStorm,
-            "TSUNAMI" => Self::Tsunami,
-            "TYPHOON" => Self::Typhoon,
-            "VOLCANIC_ASH" => Self::VolcanicAsh,
-            "VOLCANIC_ERUPTION" => Self::VolcanicEruption,
-            "WILDFIRE" => Self::Wildfire,
-            "WIND" => Self::Wind,
-            "WIND_CHILL" => Self::WindChill,
-            "WIND_WAVE" => Self::WindWave,
-            "WINTER_STORM" => Self::WinterStorm,
-            _ => Self::UnknownValue(weather_event_type::UnknownValue(
-                wkt::internal::UnknownEnumValue::String(value.to_string()),
-            )),
-        }
-    }
-}
-
-impl serde::ser::Serialize for WeatherEventType {
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        match self {
-            Self::Unspecified => serializer.serialize_i32(0),
-            Self::AcidRain => serializer.serialize_i32(1),
-            Self::Aftershock => serializer.serialize_i32(2),
-            Self::Avalanche => serializer.serialize_i32(3),
-            Self::Blizzard => serializer.serialize_i32(4),
-            Self::BlowingSnow => serializer.serialize_i32(5),
-            Self::Bushfire => serializer.serialize_i32(6),
-            Self::CoastalFlood => serializer.serialize_i32(7),
-            Self::CoastalHazard => serializer.serialize_i32(8),
-            Self::Cold => serializer.serialize_i32(9),
-            Self::Cyclone => serializer.serialize_i32(10),
-            Self::Drought => serializer.serialize_i32(11),
-            Self::DustStorm => serializer.serialize_i32(12),
-            Self::Earthquake => serializer.serialize_i32(13),
-            Self::ExtratropicalCyclone => serializer.serialize_i32(14),
-            Self::Fire => serializer.serialize_i32(15),
-            Self::FireWeather => serializer.serialize_i32(16),
-            Self::FlashFlood => serializer.serialize_i32(17),
-            Self::Flood => serializer.serialize_i32(18),
-            Self::Fog => serializer.serialize_i32(19),
-            Self::Freezing => serializer.serialize_i32(20),
-            Self::FreezingAirTemperature => serializer.serialize_i32(21),
-            Self::FreezingDrizzle => serializer.serialize_i32(22),
-            Self::FreezingRainEvent => serializer.serialize_i32(23),
-            Self::Frost => serializer.serialize_i32(24),
-            Self::Gale => serializer.serialize_i32(25),
-            Self::Glaze => serializer.serialize_i32(26),
-            Self::Hail => serializer.serialize_i32(27),
-            Self::HazardousSeas => serializer.serialize_i32(28),
-            Self::Heat => serializer.serialize_i32(29),
-            Self::Humidity => serializer.serialize_i32(30),
-            Self::Hurricane => serializer.serialize_i32(31),
-            Self::IceStorm => serializer.serialize_i32(32),
-            Self::IndustrialFire => serializer.serialize_i32(33),
-            Self::LakeEffectSnow => serializer.serialize_i32(34),
-            Self::Landslide => serializer.serialize_i32(35),
-            Self::Monsoon => serializer.serialize_i32(36),
-            Self::MuddyFlood => serializer.serialize_i32(37),
-            Self::Outflow => serializer.serialize_i32(38),
-            Self::Radiation => serializer.serialize_i32(39),
-            Self::RainEvent => serializer.serialize_i32(40),
-            Self::RiverFlooding => serializer.serialize_i32(41),
-            Self::SevereThunderstormWarning => serializer.serialize_i32(42),
-            Self::Snowsquall => serializer.serialize_i32(43),
-            Self::SnowEvent => serializer.serialize_i32(44),
-            Self::Storm => serializer.serialize_i32(45),
-            Self::StormSurge => serializer.serialize_i32(46),
-            Self::Thunder => serializer.serialize_i32(47),
-            Self::Thunderstorm => serializer.serialize_i32(48),
-            Self::Tornado => serializer.serialize_i32(49),
-            Self::TornadoWarning => serializer.serialize_i32(50),
-            Self::TropicalCyclone => serializer.serialize_i32(51),
-            Self::TropicalCycloneWarningsAndWatches => serializer.serialize_i32(52),
-            Self::TropicalDisturbance => serializer.serialize_i32(53),
-            Self::TropicalStorm => serializer.serialize_i32(54),
-            Self::Tsunami => serializer.serialize_i32(55),
-            Self::Typhoon => serializer.serialize_i32(56),
-            Self::VolcanicAsh => serializer.serialize_i32(57),
-            Self::VolcanicEruption => serializer.serialize_i32(58),
-            Self::Wildfire => serializer.serialize_i32(59),
-            Self::Wind => serializer.serialize_i32(60),
-            Self::WindChill => serializer.serialize_i32(61),
-            Self::WindWave => serializer.serialize_i32(62),
-            Self::WinterStorm => serializer.serialize_i32(63),
-            Self::UnknownValue(u) => u.0.serialize(serializer),
-        }
-    }
-}
-
-impl<'de> serde::de::Deserialize<'de> for WeatherEventType {
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        deserializer.deserialize_any(wkt::internal::EnumVisitor::<WeatherEventType>::new(
-            ".google.maps.weather.v1.WeatherEventType",
-        ))
-    }
-}
-
-/// The publisher of the alert.
-/// (-- Next available tag: 52 --)
-///
-/// # Working with unknown values
-///
-/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
-/// additional enum variants at any time. Adding new variants is not considered
-/// a breaking change. Applications should write their code in anticipation of:
-///
-/// - New values appearing in future releases of the client library, **and**
-/// - New values received dynamically, without application changes.
-///
-/// Please consult the [Working with enums] section in the user guide for some
-/// guidelines.
-///
-/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub enum Publisher {
-    /// Publisher unspecified.
-    Unspecified,
-    /// Australia
-    /// Australian Capital Territory
-    AustraliaActEsa,
-    /// New South Wales
-    AustraliaNswRfs,
-    /// Queensland
-    AustraliaQldQfes,
-    /// South Australia
-    AustraliaSaCfs,
-    /// Meteoalarm / EUMETNET
-    /// Austria
-    MeteoAlarmAt,
-    /// Bosnia
-    MeteoAlarmBs,
-    /// Brazil
-    /// Disaster Agency in Brazil
-    BrazilCenad,
-    /// Meteorological Agency in Brazil
-    BrazilInmet,
-    /// Meteoalarm / EUMETNET
-    /// Bulgaria
-    MeteoAlarmBg,
-    /// Croatia
-    MeteoAlarmCr,
-    /// Cyprus
-    MeteoAlarmCy,
-    /// Czechia
-    MeteoAlarmCs,
-    /// Denmark
-    MeteoAlarmDk,
-    /// Ecuador
-    EcInamhi,
-    /// Meteoalarm / EUMETNET
-    /// Finland
-    MeteoAlarmFi,
-    /// France
-    MeteoAlarmFr,
-    /// Germany
-    DeDwd,
-    /// Meteoalarm / EUMETNET
-    /// Great Britain
-    MeteoAlarmGb,
-    /// Greece
-    MeteoAlarmGr,
-    /// Hungary
-    MeteoAlarmHu,
-    /// Iceland
-    MeteoAlarmIs,
-    /// Ireland
-    MeteoAlarmIe,
-    /// Italy
-    MeteoAlarmIt,
-    /// Jamaica
-    JmJms,
-    /// Japan
-    Jma,
-    /// Meteoalarm / EUMETNET
-    /// Netherlands
-    MeteoAlarmNl,
-    /// Latvia
-    MeteoAlarmLv,
-    /// Lithuania
-    MeteoAlarmLt,
-    /// Luxembourg
-    MeteoAlarmLu,
-    /// Mexico
-    /// Mexico CIRES
-    MexicoCires,
-    /// New Zealand
-    /// New Zealand GeoNet
-    NzGeonet,
-    /// MetService
-    NzNms,
-    /// Meteoalarm / EUMETNET
-    /// North Macedonia
-    MeteoAlarmMk,
-    /// Norway
-    MeteoAlarmNo,
-    /// Philippines
-    PhilippinesPagasa,
-    /// Meteoalarm / EUMETNET
-    /// Poland
-    MeteoAlarmPl,
-    /// Portugal
-    MeteoAlarmPt,
-    /// Romania
-    MeteoAlarmRo,
-    /// Serbia
-    MeteoAlarmRs,
-    /// Singapore
-    SgMss,
-    /// Meteoalarm / EUMETNET
-    /// Slovakia
-    MeteoAlarmSk,
-    /// Slovenia
-    MeteoAlarmSi,
-    /// Solomon Islands
-    SbMet,
-    /// Meteoalarm / EUMETNET
-    /// Spain
-    MeteoAlarmEs,
-    /// Sweden
-    MeteoAlarmSe,
-    /// Switzerland
-    MeteoAlarmCh,
-    /// Taiwan
-    TaiwanNcdr,
-    /// United States
-    /// NOAA
-    Noaa,
-    /// National Tsunami Warning Center
-    Wcatwc,
-    /// If set, the enum was initialized with an unknown value.
-    ///
-    /// Applications can examine the value using [Publisher::value] or
-    /// [Publisher::name].
-    UnknownValue(publisher::UnknownValue),
-}
-
-#[doc(hidden)]
-pub mod publisher {
-    #[allow(unused_imports)]
-    use super::*;
-    #[derive(Clone, Debug, PartialEq)]
-    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
-}
-
-impl Publisher {
-    /// Gets the enum value.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the string representation of enums.
-    pub fn value(&self) -> std::option::Option<i32> {
-        match self {
-            Self::Unspecified => std::option::Option::Some(0),
-            Self::AustraliaActEsa => std::option::Option::Some(1),
-            Self::AustraliaNswRfs => std::option::Option::Some(2),
-            Self::AustraliaQldQfes => std::option::Option::Some(3),
-            Self::AustraliaSaCfs => std::option::Option::Some(4),
-            Self::MeteoAlarmAt => std::option::Option::Some(5),
-            Self::MeteoAlarmBs => std::option::Option::Some(6),
-            Self::BrazilCenad => std::option::Option::Some(7),
-            Self::BrazilInmet => std::option::Option::Some(8),
-            Self::MeteoAlarmBg => std::option::Option::Some(10),
-            Self::MeteoAlarmCr => std::option::Option::Some(11),
-            Self::MeteoAlarmCy => std::option::Option::Some(12),
-            Self::MeteoAlarmCs => std::option::Option::Some(13),
-            Self::MeteoAlarmDk => std::option::Option::Some(14),
-            Self::EcInamhi => std::option::Option::Some(15),
-            Self::MeteoAlarmFi => std::option::Option::Some(16),
-            Self::MeteoAlarmFr => std::option::Option::Some(17),
-            Self::DeDwd => std::option::Option::Some(18),
-            Self::MeteoAlarmGb => std::option::Option::Some(19),
-            Self::MeteoAlarmGr => std::option::Option::Some(20),
-            Self::MeteoAlarmHu => std::option::Option::Some(21),
-            Self::MeteoAlarmIs => std::option::Option::Some(22),
-            Self::MeteoAlarmIe => std::option::Option::Some(23),
-            Self::MeteoAlarmIt => std::option::Option::Some(24),
-            Self::JmJms => std::option::Option::Some(25),
-            Self::Jma => std::option::Option::Some(26),
-            Self::MeteoAlarmNl => std::option::Option::Some(27),
-            Self::MeteoAlarmLv => std::option::Option::Some(28),
-            Self::MeteoAlarmLt => std::option::Option::Some(29),
-            Self::MeteoAlarmLu => std::option::Option::Some(30),
-            Self::MexicoCires => std::option::Option::Some(31),
-            Self::NzGeonet => std::option::Option::Some(32),
-            Self::NzNms => std::option::Option::Some(33),
-            Self::MeteoAlarmMk => std::option::Option::Some(34),
-            Self::MeteoAlarmNo => std::option::Option::Some(35),
-            Self::PhilippinesPagasa => std::option::Option::Some(36),
-            Self::MeteoAlarmPl => std::option::Option::Some(37),
-            Self::MeteoAlarmPt => std::option::Option::Some(38),
-            Self::MeteoAlarmRo => std::option::Option::Some(39),
-            Self::MeteoAlarmRs => std::option::Option::Some(40),
-            Self::SgMss => std::option::Option::Some(41),
-            Self::MeteoAlarmSk => std::option::Option::Some(42),
-            Self::MeteoAlarmSi => std::option::Option::Some(43),
-            Self::SbMet => std::option::Option::Some(44),
-            Self::MeteoAlarmEs => std::option::Option::Some(45),
-            Self::MeteoAlarmSe => std::option::Option::Some(46),
-            Self::MeteoAlarmCh => std::option::Option::Some(47),
-            Self::TaiwanNcdr => std::option::Option::Some(48),
-            Self::Noaa => std::option::Option::Some(49),
-            Self::Wcatwc => std::option::Option::Some(50),
-            Self::UnknownValue(u) => u.0.value(),
-        }
-    }
-
-    /// Gets the enum value as a string.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the integer representation of enums.
-    pub fn name(&self) -> std::option::Option<&str> {
-        match self {
-            Self::Unspecified => std::option::Option::Some("PUBLISHER_UNSPECIFIED"),
-            Self::AustraliaActEsa => std::option::Option::Some("AUSTRALIA_ACT_ESA"),
-            Self::AustraliaNswRfs => std::option::Option::Some("AUSTRALIA_NSW_RFS"),
-            Self::AustraliaQldQfes => std::option::Option::Some("AUSTRALIA_QLD_QFES"),
-            Self::AustraliaSaCfs => std::option::Option::Some("AUSTRALIA_SA_CFS"),
-            Self::MeteoAlarmAt => std::option::Option::Some("METEO_ALARM_AT"),
-            Self::MeteoAlarmBs => std::option::Option::Some("METEO_ALARM_BS"),
-            Self::BrazilCenad => std::option::Option::Some("BRAZIL_CENAD"),
-            Self::BrazilInmet => std::option::Option::Some("BRAZIL_INMET"),
-            Self::MeteoAlarmBg => std::option::Option::Some("METEO_ALARM_BG"),
-            Self::MeteoAlarmCr => std::option::Option::Some("METEO_ALARM_CR"),
-            Self::MeteoAlarmCy => std::option::Option::Some("METEO_ALARM_CY"),
-            Self::MeteoAlarmCs => std::option::Option::Some("METEO_ALARM_CS"),
-            Self::MeteoAlarmDk => std::option::Option::Some("METEO_ALARM_DK"),
-            Self::EcInamhi => std::option::Option::Some("EC_INAMHI"),
-            Self::MeteoAlarmFi => std::option::Option::Some("METEO_ALARM_FI"),
-            Self::MeteoAlarmFr => std::option::Option::Some("METEO_ALARM_FR"),
-            Self::DeDwd => std::option::Option::Some("DE_DWD"),
-            Self::MeteoAlarmGb => std::option::Option::Some("METEO_ALARM_GB"),
-            Self::MeteoAlarmGr => std::option::Option::Some("METEO_ALARM_GR"),
-            Self::MeteoAlarmHu => std::option::Option::Some("METEO_ALARM_HU"),
-            Self::MeteoAlarmIs => std::option::Option::Some("METEO_ALARM_IS"),
-            Self::MeteoAlarmIe => std::option::Option::Some("METEO_ALARM_IE"),
-            Self::MeteoAlarmIt => std::option::Option::Some("METEO_ALARM_IT"),
-            Self::JmJms => std::option::Option::Some("JM_JMS"),
-            Self::Jma => std::option::Option::Some("JMA"),
-            Self::MeteoAlarmNl => std::option::Option::Some("METEO_ALARM_NL"),
-            Self::MeteoAlarmLv => std::option::Option::Some("METEO_ALARM_LV"),
-            Self::MeteoAlarmLt => std::option::Option::Some("METEO_ALARM_LT"),
-            Self::MeteoAlarmLu => std::option::Option::Some("METEO_ALARM_LU"),
-            Self::MexicoCires => std::option::Option::Some("MEXICO_CIRES"),
-            Self::NzGeonet => std::option::Option::Some("NZ_GEONET"),
-            Self::NzNms => std::option::Option::Some("NZ_NMS"),
-            Self::MeteoAlarmMk => std::option::Option::Some("METEO_ALARM_MK"),
-            Self::MeteoAlarmNo => std::option::Option::Some("METEO_ALARM_NO"),
-            Self::PhilippinesPagasa => std::option::Option::Some("PHILIPPINES_PAGASA"),
-            Self::MeteoAlarmPl => std::option::Option::Some("METEO_ALARM_PL"),
-            Self::MeteoAlarmPt => std::option::Option::Some("METEO_ALARM_PT"),
-            Self::MeteoAlarmRo => std::option::Option::Some("METEO_ALARM_RO"),
-            Self::MeteoAlarmRs => std::option::Option::Some("METEO_ALARM_RS"),
-            Self::SgMss => std::option::Option::Some("SG_MSS"),
-            Self::MeteoAlarmSk => std::option::Option::Some("METEO_ALARM_SK"),
-            Self::MeteoAlarmSi => std::option::Option::Some("METEO_ALARM_SI"),
-            Self::SbMet => std::option::Option::Some("SB_MET"),
-            Self::MeteoAlarmEs => std::option::Option::Some("METEO_ALARM_ES"),
-            Self::MeteoAlarmSe => std::option::Option::Some("METEO_ALARM_SE"),
-            Self::MeteoAlarmCh => std::option::Option::Some("METEO_ALARM_CH"),
-            Self::TaiwanNcdr => std::option::Option::Some("TAIWAN_NCDR"),
-            Self::Noaa => std::option::Option::Some("NOAA"),
-            Self::Wcatwc => std::option::Option::Some("WCATWC"),
-            Self::UnknownValue(u) => u.0.name(),
-        }
-    }
-}
-
-impl std::default::Default for Publisher {
-    fn default() -> Self {
-        use std::convert::From;
-        Self::from(0)
-    }
-}
-
-impl std::fmt::Display for Publisher {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
-        wkt::internal::display_enum(f, self.name(), self.value())
-    }
-}
-
-impl std::convert::From<i32> for Publisher {
-    fn from(value: i32) -> Self {
-        match value {
-            0 => Self::Unspecified,
-            1 => Self::AustraliaActEsa,
-            2 => Self::AustraliaNswRfs,
-            3 => Self::AustraliaQldQfes,
-            4 => Self::AustraliaSaCfs,
-            5 => Self::MeteoAlarmAt,
-            6 => Self::MeteoAlarmBs,
-            7 => Self::BrazilCenad,
-            8 => Self::BrazilInmet,
-            10 => Self::MeteoAlarmBg,
-            11 => Self::MeteoAlarmCr,
-            12 => Self::MeteoAlarmCy,
-            13 => Self::MeteoAlarmCs,
-            14 => Self::MeteoAlarmDk,
-            15 => Self::EcInamhi,
-            16 => Self::MeteoAlarmFi,
-            17 => Self::MeteoAlarmFr,
-            18 => Self::DeDwd,
-            19 => Self::MeteoAlarmGb,
-            20 => Self::MeteoAlarmGr,
-            21 => Self::MeteoAlarmHu,
-            22 => Self::MeteoAlarmIs,
-            23 => Self::MeteoAlarmIe,
-            24 => Self::MeteoAlarmIt,
-            25 => Self::JmJms,
-            26 => Self::Jma,
-            27 => Self::MeteoAlarmNl,
-            28 => Self::MeteoAlarmLv,
-            29 => Self::MeteoAlarmLt,
-            30 => Self::MeteoAlarmLu,
-            31 => Self::MexicoCires,
-            32 => Self::NzGeonet,
-            33 => Self::NzNms,
-            34 => Self::MeteoAlarmMk,
-            35 => Self::MeteoAlarmNo,
-            36 => Self::PhilippinesPagasa,
-            37 => Self::MeteoAlarmPl,
-            38 => Self::MeteoAlarmPt,
-            39 => Self::MeteoAlarmRo,
-            40 => Self::MeteoAlarmRs,
-            41 => Self::SgMss,
-            42 => Self::MeteoAlarmSk,
-            43 => Self::MeteoAlarmSi,
-            44 => Self::SbMet,
-            45 => Self::MeteoAlarmEs,
-            46 => Self::MeteoAlarmSe,
-            47 => Self::MeteoAlarmCh,
-            48 => Self::TaiwanNcdr,
-            49 => Self::Noaa,
-            50 => Self::Wcatwc,
-            _ => Self::UnknownValue(publisher::UnknownValue(
-                wkt::internal::UnknownEnumValue::Integer(value),
-            )),
-        }
-    }
-}
-
-impl std::convert::From<&str> for Publisher {
-    fn from(value: &str) -> Self {
-        use std::string::ToString;
-        match value {
-            "PUBLISHER_UNSPECIFIED" => Self::Unspecified,
-            "AUSTRALIA_ACT_ESA" => Self::AustraliaActEsa,
-            "AUSTRALIA_NSW_RFS" => Self::AustraliaNswRfs,
-            "AUSTRALIA_QLD_QFES" => Self::AustraliaQldQfes,
-            "AUSTRALIA_SA_CFS" => Self::AustraliaSaCfs,
-            "METEO_ALARM_AT" => Self::MeteoAlarmAt,
-            "METEO_ALARM_BS" => Self::MeteoAlarmBs,
-            "BRAZIL_CENAD" => Self::BrazilCenad,
-            "BRAZIL_INMET" => Self::BrazilInmet,
-            "METEO_ALARM_BG" => Self::MeteoAlarmBg,
-            "METEO_ALARM_CR" => Self::MeteoAlarmCr,
-            "METEO_ALARM_CY" => Self::MeteoAlarmCy,
-            "METEO_ALARM_CS" => Self::MeteoAlarmCs,
-            "METEO_ALARM_DK" => Self::MeteoAlarmDk,
-            "EC_INAMHI" => Self::EcInamhi,
-            "METEO_ALARM_FI" => Self::MeteoAlarmFi,
-            "METEO_ALARM_FR" => Self::MeteoAlarmFr,
-            "DE_DWD" => Self::DeDwd,
-            "METEO_ALARM_GB" => Self::MeteoAlarmGb,
-            "METEO_ALARM_GR" => Self::MeteoAlarmGr,
-            "METEO_ALARM_HU" => Self::MeteoAlarmHu,
-            "METEO_ALARM_IS" => Self::MeteoAlarmIs,
-            "METEO_ALARM_IE" => Self::MeteoAlarmIe,
-            "METEO_ALARM_IT" => Self::MeteoAlarmIt,
-            "JM_JMS" => Self::JmJms,
-            "JMA" => Self::Jma,
-            "METEO_ALARM_NL" => Self::MeteoAlarmNl,
-            "METEO_ALARM_LV" => Self::MeteoAlarmLv,
-            "METEO_ALARM_LT" => Self::MeteoAlarmLt,
-            "METEO_ALARM_LU" => Self::MeteoAlarmLu,
-            "MEXICO_CIRES" => Self::MexicoCires,
-            "NZ_GEONET" => Self::NzGeonet,
-            "NZ_NMS" => Self::NzNms,
-            "METEO_ALARM_MK" => Self::MeteoAlarmMk,
-            "METEO_ALARM_NO" => Self::MeteoAlarmNo,
-            "PHILIPPINES_PAGASA" => Self::PhilippinesPagasa,
-            "METEO_ALARM_PL" => Self::MeteoAlarmPl,
-            "METEO_ALARM_PT" => Self::MeteoAlarmPt,
-            "METEO_ALARM_RO" => Self::MeteoAlarmRo,
-            "METEO_ALARM_RS" => Self::MeteoAlarmRs,
-            "SG_MSS" => Self::SgMss,
-            "METEO_ALARM_SK" => Self::MeteoAlarmSk,
-            "METEO_ALARM_SI" => Self::MeteoAlarmSi,
-            "SB_MET" => Self::SbMet,
-            "METEO_ALARM_ES" => Self::MeteoAlarmEs,
-            "METEO_ALARM_SE" => Self::MeteoAlarmSe,
-            "METEO_ALARM_CH" => Self::MeteoAlarmCh,
-            "TAIWAN_NCDR" => Self::TaiwanNcdr,
-            "NOAA" => Self::Noaa,
-            "WCATWC" => Self::Wcatwc,
-            _ => Self::UnknownValue(publisher::UnknownValue(
-                wkt::internal::UnknownEnumValue::String(value.to_string()),
-            )),
-        }
-    }
-}
-
-impl serde::ser::Serialize for Publisher {
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        match self {
-            Self::Unspecified => serializer.serialize_i32(0),
-            Self::AustraliaActEsa => serializer.serialize_i32(1),
-            Self::AustraliaNswRfs => serializer.serialize_i32(2),
-            Self::AustraliaQldQfes => serializer.serialize_i32(3),
-            Self::AustraliaSaCfs => serializer.serialize_i32(4),
-            Self::MeteoAlarmAt => serializer.serialize_i32(5),
-            Self::MeteoAlarmBs => serializer.serialize_i32(6),
-            Self::BrazilCenad => serializer.serialize_i32(7),
-            Self::BrazilInmet => serializer.serialize_i32(8),
-            Self::MeteoAlarmBg => serializer.serialize_i32(10),
-            Self::MeteoAlarmCr => serializer.serialize_i32(11),
-            Self::MeteoAlarmCy => serializer.serialize_i32(12),
-            Self::MeteoAlarmCs => serializer.serialize_i32(13),
-            Self::MeteoAlarmDk => serializer.serialize_i32(14),
-            Self::EcInamhi => serializer.serialize_i32(15),
-            Self::MeteoAlarmFi => serializer.serialize_i32(16),
-            Self::MeteoAlarmFr => serializer.serialize_i32(17),
-            Self::DeDwd => serializer.serialize_i32(18),
-            Self::MeteoAlarmGb => serializer.serialize_i32(19),
-            Self::MeteoAlarmGr => serializer.serialize_i32(20),
-            Self::MeteoAlarmHu => serializer.serialize_i32(21),
-            Self::MeteoAlarmIs => serializer.serialize_i32(22),
-            Self::MeteoAlarmIe => serializer.serialize_i32(23),
-            Self::MeteoAlarmIt => serializer.serialize_i32(24),
-            Self::JmJms => serializer.serialize_i32(25),
-            Self::Jma => serializer.serialize_i32(26),
-            Self::MeteoAlarmNl => serializer.serialize_i32(27),
-            Self::MeteoAlarmLv => serializer.serialize_i32(28),
-            Self::MeteoAlarmLt => serializer.serialize_i32(29),
-            Self::MeteoAlarmLu => serializer.serialize_i32(30),
-            Self::MexicoCires => serializer.serialize_i32(31),
-            Self::NzGeonet => serializer.serialize_i32(32),
-            Self::NzNms => serializer.serialize_i32(33),
-            Self::MeteoAlarmMk => serializer.serialize_i32(34),
-            Self::MeteoAlarmNo => serializer.serialize_i32(35),
-            Self::PhilippinesPagasa => serializer.serialize_i32(36),
-            Self::MeteoAlarmPl => serializer.serialize_i32(37),
-            Self::MeteoAlarmPt => serializer.serialize_i32(38),
-            Self::MeteoAlarmRo => serializer.serialize_i32(39),
-            Self::MeteoAlarmRs => serializer.serialize_i32(40),
-            Self::SgMss => serializer.serialize_i32(41),
-            Self::MeteoAlarmSk => serializer.serialize_i32(42),
-            Self::MeteoAlarmSi => serializer.serialize_i32(43),
-            Self::SbMet => serializer.serialize_i32(44),
-            Self::MeteoAlarmEs => serializer.serialize_i32(45),
-            Self::MeteoAlarmSe => serializer.serialize_i32(46),
-            Self::MeteoAlarmCh => serializer.serialize_i32(47),
-            Self::TaiwanNcdr => serializer.serialize_i32(48),
-            Self::Noaa => serializer.serialize_i32(49),
-            Self::Wcatwc => serializer.serialize_i32(50),
-            Self::UnknownValue(u) => u.0.serialize(serializer),
-        }
-    }
-}
-
-impl<'de> serde::de::Deserialize<'de> for Publisher {
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        deserializer.deserialize_any(wkt::internal::EnumVisitor::<Publisher>::new(
-            ".google.maps.weather.v1.Publisher",
-        ))
-    }
-}
-
-/// The code denoting the urgency of the subject event of the alert message.
-/// (-- Next available tag: 5 --)
-///
-/// # Working with unknown values
-///
-/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
-/// additional enum variants at any time. Adding new variants is not considered
-/// a breaking change. Applications should write their code in anticipation of:
-///
-/// - New values appearing in future releases of the client library, **and**
-/// - New values received dynamically, without application changes.
-///
-/// Please consult the [Working with enums] section in the user guide for some
-/// guidelines.
-///
-/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub enum Urgency {
-    /// Urgency not known.
-    Unknown,
-    /// Responsive action SHOULD be taken immediately.
-    Immediate,
-    /// Responsive action SHOULD be taken soon (within next hour).
-    Expected,
-    /// Responsive action SHOULD be taken in the near future.
-    Future,
-    /// Responsive action is no longer required.
-    Past,
-    /// If set, the enum was initialized with an unknown value.
-    ///
-    /// Applications can examine the value using [Urgency::value] or
-    /// [Urgency::name].
-    UnknownValue(urgency::UnknownValue),
-}
-
-#[doc(hidden)]
-pub mod urgency {
-    #[allow(unused_imports)]
-    use super::*;
-    #[derive(Clone, Debug, PartialEq)]
-    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
-}
-
-impl Urgency {
-    /// Gets the enum value.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the string representation of enums.
-    pub fn value(&self) -> std::option::Option<i32> {
-        match self {
-            Self::Unknown => std::option::Option::Some(0),
-            Self::Immediate => std::option::Option::Some(1),
-            Self::Expected => std::option::Option::Some(2),
-            Self::Future => std::option::Option::Some(3),
-            Self::Past => std::option::Option::Some(4),
-            Self::UnknownValue(u) => u.0.value(),
-        }
-    }
-
-    /// Gets the enum value as a string.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the integer representation of enums.
-    pub fn name(&self) -> std::option::Option<&str> {
-        match self {
-            Self::Unknown => std::option::Option::Some("URGENCY_UNKNOWN"),
-            Self::Immediate => std::option::Option::Some("IMMEDIATE"),
-            Self::Expected => std::option::Option::Some("EXPECTED"),
-            Self::Future => std::option::Option::Some("FUTURE"),
-            Self::Past => std::option::Option::Some("PAST"),
-            Self::UnknownValue(u) => u.0.name(),
-        }
-    }
-}
-
-impl std::default::Default for Urgency {
-    fn default() -> Self {
-        use std::convert::From;
-        Self::from(0)
-    }
-}
-
-impl std::fmt::Display for Urgency {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
-        wkt::internal::display_enum(f, self.name(), self.value())
-    }
-}
-
-impl std::convert::From<i32> for Urgency {
-    fn from(value: i32) -> Self {
-        match value {
-            0 => Self::Unknown,
-            1 => Self::Immediate,
-            2 => Self::Expected,
-            3 => Self::Future,
-            4 => Self::Past,
-            _ => Self::UnknownValue(urgency::UnknownValue(
-                wkt::internal::UnknownEnumValue::Integer(value),
-            )),
-        }
-    }
-}
-
-impl std::convert::From<&str> for Urgency {
-    fn from(value: &str) -> Self {
-        use std::string::ToString;
-        match value {
-            "URGENCY_UNKNOWN" => Self::Unknown,
-            "IMMEDIATE" => Self::Immediate,
-            "EXPECTED" => Self::Expected,
-            "FUTURE" => Self::Future,
-            "PAST" => Self::Past,
-            _ => Self::UnknownValue(urgency::UnknownValue(
-                wkt::internal::UnknownEnumValue::String(value.to_string()),
-            )),
-        }
-    }
-}
-
-impl serde::ser::Serialize for Urgency {
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        match self {
-            Self::Unknown => serializer.serialize_i32(0),
-            Self::Immediate => serializer.serialize_i32(1),
-            Self::Expected => serializer.serialize_i32(2),
-            Self::Future => serializer.serialize_i32(3),
-            Self::Past => serializer.serialize_i32(4),
-            Self::UnknownValue(u) => u.0.serialize(serializer),
-        }
-    }
-}
-
-impl<'de> serde::de::Deserialize<'de> for Urgency {
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        deserializer.deserialize_any(wkt::internal::EnumVisitor::<Urgency>::new(
-            ".google.maps.weather.v1.Urgency",
-        ))
-    }
-}
-
-/// The code denoting the severity of the subject event of the alert message.
-/// (-- Next available tag: 5 --)
-///
-/// # Working with unknown values
-///
-/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
-/// additional enum variants at any time. Adding new variants is not considered
-/// a breaking change. Applications should write their code in anticipation of:
-///
-/// - New values appearing in future releases of the client library, **and**
-/// - New values received dynamically, without application changes.
-///
-/// Please consult the [Working with enums] section in the user guide for some
-/// guidelines.
-///
-/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub enum Severity {
-    /// Severity not known.
-    Unknown,
-    /// Extraordinary threat to life or property.
-    Extreme,
-    /// Significant threat to life or property.
-    Severe,
-    /// Possible threat to life or property.
-    Moderate,
-    /// Minor threat to life or property.
-    Minor,
-    /// If set, the enum was initialized with an unknown value.
-    ///
-    /// Applications can examine the value using [Severity::value] or
-    /// [Severity::name].
-    UnknownValue(severity::UnknownValue),
-}
-
-#[doc(hidden)]
-pub mod severity {
-    #[allow(unused_imports)]
-    use super::*;
-    #[derive(Clone, Debug, PartialEq)]
-    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
-}
-
-impl Severity {
-    /// Gets the enum value.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the string representation of enums.
-    pub fn value(&self) -> std::option::Option<i32> {
-        match self {
-            Self::Unknown => std::option::Option::Some(0),
-            Self::Extreme => std::option::Option::Some(1),
-            Self::Severe => std::option::Option::Some(2),
-            Self::Moderate => std::option::Option::Some(3),
-            Self::Minor => std::option::Option::Some(4),
-            Self::UnknownValue(u) => u.0.value(),
-        }
-    }
-
-    /// Gets the enum value as a string.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the integer representation of enums.
-    pub fn name(&self) -> std::option::Option<&str> {
-        match self {
-            Self::Unknown => std::option::Option::Some("SEVERITY_UNKNOWN"),
-            Self::Extreme => std::option::Option::Some("EXTREME"),
-            Self::Severe => std::option::Option::Some("SEVERE"),
-            Self::Moderate => std::option::Option::Some("MODERATE"),
-            Self::Minor => std::option::Option::Some("MINOR"),
-            Self::UnknownValue(u) => u.0.name(),
-        }
-    }
-}
-
-impl std::default::Default for Severity {
-    fn default() -> Self {
-        use std::convert::From;
-        Self::from(0)
-    }
-}
-
-impl std::fmt::Display for Severity {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
-        wkt::internal::display_enum(f, self.name(), self.value())
-    }
-}
-
-impl std::convert::From<i32> for Severity {
-    fn from(value: i32) -> Self {
-        match value {
-            0 => Self::Unknown,
-            1 => Self::Extreme,
-            2 => Self::Severe,
-            3 => Self::Moderate,
-            4 => Self::Minor,
-            _ => Self::UnknownValue(severity::UnknownValue(
-                wkt::internal::UnknownEnumValue::Integer(value),
-            )),
-        }
-    }
-}
-
-impl std::convert::From<&str> for Severity {
-    fn from(value: &str) -> Self {
-        use std::string::ToString;
-        match value {
-            "SEVERITY_UNKNOWN" => Self::Unknown,
-            "EXTREME" => Self::Extreme,
-            "SEVERE" => Self::Severe,
-            "MODERATE" => Self::Moderate,
-            "MINOR" => Self::Minor,
-            _ => Self::UnknownValue(severity::UnknownValue(
-                wkt::internal::UnknownEnumValue::String(value.to_string()),
-            )),
-        }
-    }
-}
-
-impl serde::ser::Serialize for Severity {
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        match self {
-            Self::Unknown => serializer.serialize_i32(0),
-            Self::Extreme => serializer.serialize_i32(1),
-            Self::Severe => serializer.serialize_i32(2),
-            Self::Moderate => serializer.serialize_i32(3),
-            Self::Minor => serializer.serialize_i32(4),
-            Self::UnknownValue(u) => u.0.serialize(serializer),
-        }
-    }
-}
-
-impl<'de> serde::de::Deserialize<'de> for Severity {
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        deserializer.deserialize_any(wkt::internal::EnumVisitor::<Severity>::new(
-            ".google.maps.weather.v1.Severity",
-        ))
-    }
-}
-
-/// The code denoting the certainty of the subject event of the alert message.
-/// (-- Next available tag: 6 --)
-///
-/// # Working with unknown values
-///
-/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
-/// additional enum variants at any time. Adding new variants is not considered
-/// a breaking change. Applications should write their code in anticipation of:
-///
-/// - New values appearing in future releases of the client library, **and**
-/// - New values received dynamically, without application changes.
-///
-/// Please consult the [Working with enums] section in the user guide for some
-/// guidelines.
-///
-/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub enum Certainty {
-    /// Certainty not known.
-    Unknown,
-    /// Determined to have occurred or to be ongoing.
-    Observed,
-    /// Very likely.
-    VeryLikely,
-    /// Likely (p > ~50%).
-    Likely,
-    /// Possible but not likely (p <= ~50%).
-    Possible,
-    /// Unlikely (p ~ 0%).
-    Unlikely,
-    /// If set, the enum was initialized with an unknown value.
-    ///
-    /// Applications can examine the value using [Certainty::value] or
-    /// [Certainty::name].
-    UnknownValue(certainty::UnknownValue),
-}
-
-#[doc(hidden)]
-pub mod certainty {
-    #[allow(unused_imports)]
-    use super::*;
-    #[derive(Clone, Debug, PartialEq)]
-    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
-}
-
-impl Certainty {
-    /// Gets the enum value.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the string representation of enums.
-    pub fn value(&self) -> std::option::Option<i32> {
-        match self {
-            Self::Unknown => std::option::Option::Some(0),
-            Self::Observed => std::option::Option::Some(1),
-            Self::VeryLikely => std::option::Option::Some(2),
-            Self::Likely => std::option::Option::Some(3),
-            Self::Possible => std::option::Option::Some(4),
-            Self::Unlikely => std::option::Option::Some(5),
-            Self::UnknownValue(u) => u.0.value(),
-        }
-    }
-
-    /// Gets the enum value as a string.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the integer representation of enums.
-    pub fn name(&self) -> std::option::Option<&str> {
-        match self {
-            Self::Unknown => std::option::Option::Some("CERTAINTY_UNKNOWN"),
-            Self::Observed => std::option::Option::Some("OBSERVED"),
-            Self::VeryLikely => std::option::Option::Some("VERY_LIKELY"),
-            Self::Likely => std::option::Option::Some("LIKELY"),
-            Self::Possible => std::option::Option::Some("POSSIBLE"),
-            Self::Unlikely => std::option::Option::Some("UNLIKELY"),
-            Self::UnknownValue(u) => u.0.name(),
-        }
-    }
-}
-
-impl std::default::Default for Certainty {
-    fn default() -> Self {
-        use std::convert::From;
-        Self::from(0)
-    }
-}
-
-impl std::fmt::Display for Certainty {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
-        wkt::internal::display_enum(f, self.name(), self.value())
-    }
-}
-
-impl std::convert::From<i32> for Certainty {
-    fn from(value: i32) -> Self {
-        match value {
-            0 => Self::Unknown,
-            1 => Self::Observed,
-            2 => Self::VeryLikely,
-            3 => Self::Likely,
-            4 => Self::Possible,
-            5 => Self::Unlikely,
-            _ => Self::UnknownValue(certainty::UnknownValue(
-                wkt::internal::UnknownEnumValue::Integer(value),
-            )),
-        }
-    }
-}
-
-impl std::convert::From<&str> for Certainty {
-    fn from(value: &str) -> Self {
-        use std::string::ToString;
-        match value {
-            "CERTAINTY_UNKNOWN" => Self::Unknown,
-            "OBSERVED" => Self::Observed,
-            "VERY_LIKELY" => Self::VeryLikely,
-            "LIKELY" => Self::Likely,
-            "POSSIBLE" => Self::Possible,
-            "UNLIKELY" => Self::Unlikely,
-            _ => Self::UnknownValue(certainty::UnknownValue(
-                wkt::internal::UnknownEnumValue::String(value.to_string()),
-            )),
-        }
-    }
-}
-
-impl serde::ser::Serialize for Certainty {
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        match self {
-            Self::Unknown => serializer.serialize_i32(0),
-            Self::Observed => serializer.serialize_i32(1),
-            Self::VeryLikely => serializer.serialize_i32(2),
-            Self::Likely => serializer.serialize_i32(3),
-            Self::Possible => serializer.serialize_i32(4),
-            Self::Unlikely => serializer.serialize_i32(5),
-            Self::UnknownValue(u) => u.0.serialize(serializer),
-        }
-    }
-}
-
-impl<'de> serde::de::Deserialize<'de> for Certainty {
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        deserializer.deserialize_any(wkt::internal::EnumVisitor::<Certainty>::new(
-            ".google.maps.weather.v1.Certainty",
-        ))
-    }
-}
-
-/// Represents a unit used to measure temperatures.
-/// (-- This is a generic (shared) definition because it maybe used as a
-/// standalone field for other endpoints/new features in the future and it
-/// already contains all the possible temperature units. --)
-/// (-- Next available tag: 3 --)
-///
-/// # Working with unknown values
-///
-/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
-/// additional enum variants at any time. Adding new variants is not considered
-/// a breaking change. Applications should write their code in anticipation of:
-///
-/// - New values appearing in future releases of the client library, **and**
-/// - New values received dynamically, without application changes.
-///
-/// Please consult the [Working with enums] section in the user guide for some
-/// guidelines.
-///
-/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub enum TemperatureUnit {
-    /// The temperature unit is unspecified.
-    Unspecified,
-    /// The temperature is measured in Celsius.
-    Celsius,
-    /// The temperature is measured in Fahrenheit.
-    Fahrenheit,
-    /// If set, the enum was initialized with an unknown value.
-    ///
-    /// Applications can examine the value using [TemperatureUnit::value] or
-    /// [TemperatureUnit::name].
-    UnknownValue(temperature_unit::UnknownValue),
-}
-
-#[doc(hidden)]
-pub mod temperature_unit {
-    #[allow(unused_imports)]
-    use super::*;
-    #[derive(Clone, Debug, PartialEq)]
-    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
-}
-
-impl TemperatureUnit {
-    /// Gets the enum value.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the string representation of enums.
-    pub fn value(&self) -> std::option::Option<i32> {
-        match self {
-            Self::Unspecified => std::option::Option::Some(0),
-            Self::Celsius => std::option::Option::Some(1),
-            Self::Fahrenheit => std::option::Option::Some(2),
-            Self::UnknownValue(u) => u.0.value(),
-        }
-    }
-
-    /// Gets the enum value as a string.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the integer representation of enums.
-    pub fn name(&self) -> std::option::Option<&str> {
-        match self {
-            Self::Unspecified => std::option::Option::Some("TEMPERATURE_UNIT_UNSPECIFIED"),
-            Self::Celsius => std::option::Option::Some("CELSIUS"),
-            Self::Fahrenheit => std::option::Option::Some("FAHRENHEIT"),
-            Self::UnknownValue(u) => u.0.name(),
-        }
-    }
-}
-
-impl std::default::Default for TemperatureUnit {
-    fn default() -> Self {
-        use std::convert::From;
-        Self::from(0)
-    }
-}
-
-impl std::fmt::Display for TemperatureUnit {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
-        wkt::internal::display_enum(f, self.name(), self.value())
-    }
-}
-
-impl std::convert::From<i32> for TemperatureUnit {
-    fn from(value: i32) -> Self {
-        match value {
-            0 => Self::Unspecified,
-            1 => Self::Celsius,
-            2 => Self::Fahrenheit,
-            _ => Self::UnknownValue(temperature_unit::UnknownValue(
-                wkt::internal::UnknownEnumValue::Integer(value),
-            )),
-        }
-    }
-}
-
-impl std::convert::From<&str> for TemperatureUnit {
-    fn from(value: &str) -> Self {
-        use std::string::ToString;
-        match value {
-            "TEMPERATURE_UNIT_UNSPECIFIED" => Self::Unspecified,
-            "CELSIUS" => Self::Celsius,
-            "FAHRENHEIT" => Self::Fahrenheit,
-            _ => Self::UnknownValue(temperature_unit::UnknownValue(
-                wkt::internal::UnknownEnumValue::String(value.to_string()),
-            )),
-        }
-    }
-}
-
-impl serde::ser::Serialize for TemperatureUnit {
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        match self {
-            Self::Unspecified => serializer.serialize_i32(0),
-            Self::Celsius => serializer.serialize_i32(1),
-            Self::Fahrenheit => serializer.serialize_i32(2),
-            Self::UnknownValue(u) => u.0.serialize(serializer),
-        }
-    }
-}
-
-impl<'de> serde::de::Deserialize<'de> for TemperatureUnit {
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        deserializer.deserialize_any(wkt::internal::EnumVisitor::<TemperatureUnit>::new(
-            ".google.maps.weather.v1.TemperatureUnit",
         ))
     }
 }
@@ -14171,376 +11650,6 @@ impl<'de> serde::de::Deserialize<'de> for UnitsSystem {
     {
         deserializer.deserialize_any(wkt::internal::EnumVisitor::<UnitsSystem>::new(
             ".google.maps.weather.v1.UnitsSystem",
-        ))
-    }
-}
-
-/// Represents a cardinal direction (including ordinal directions).
-/// (-- This is a generic (shared) definition because it maybe used as a
-/// standalone field for other endpoints/new features in the future and it
-/// already contains all the possible cardinal directions. --)
-/// (-- Next available tag: 17 --)
-///
-/// # Working with unknown values
-///
-/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
-/// additional enum variants at any time. Adding new variants is not considered
-/// a breaking change. Applications should write their code in anticipation of:
-///
-/// - New values appearing in future releases of the client library, **and**
-/// - New values received dynamically, without application changes.
-///
-/// Please consult the [Working with enums] section in the user guide for some
-/// guidelines.
-///
-/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub enum CardinalDirection {
-    /// The cardinal direction is unspecified.
-    Unspecified,
-    /// The north cardinal direction.
-    North,
-    /// The north-northeast secondary intercardinal direction.
-    NorthNortheast,
-    /// The northeast intercardinal direction.
-    Northeast,
-    /// The east-northeast secondary intercardinal direction.
-    EastNortheast,
-    /// The east cardinal direction.
-    East,
-    /// The east-southeast secondary intercardinal direction.
-    EastSoutheast,
-    /// The southeast intercardinal direction.
-    Southeast,
-    /// The south-southeast secondary intercardinal direction.
-    SouthSoutheast,
-    /// The south cardinal direction.
-    South,
-    /// The south-southwest secondary intercardinal direction.
-    SouthSouthwest,
-    /// The southwest intercardinal direction.
-    Southwest,
-    /// The west-southwest secondary intercardinal direction.
-    WestSouthwest,
-    /// The west cardinal direction.
-    West,
-    /// The west-northwest secondary intercardinal direction.
-    WestNorthwest,
-    /// The northwest intercardinal direction.
-    Northwest,
-    /// The north-northwest secondary intercardinal direction.
-    NorthNorthwest,
-    /// If set, the enum was initialized with an unknown value.
-    ///
-    /// Applications can examine the value using [CardinalDirection::value] or
-    /// [CardinalDirection::name].
-    UnknownValue(cardinal_direction::UnknownValue),
-}
-
-#[doc(hidden)]
-pub mod cardinal_direction {
-    #[allow(unused_imports)]
-    use super::*;
-    #[derive(Clone, Debug, PartialEq)]
-    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
-}
-
-impl CardinalDirection {
-    /// Gets the enum value.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the string representation of enums.
-    pub fn value(&self) -> std::option::Option<i32> {
-        match self {
-            Self::Unspecified => std::option::Option::Some(0),
-            Self::North => std::option::Option::Some(1),
-            Self::NorthNortheast => std::option::Option::Some(2),
-            Self::Northeast => std::option::Option::Some(3),
-            Self::EastNortheast => std::option::Option::Some(4),
-            Self::East => std::option::Option::Some(5),
-            Self::EastSoutheast => std::option::Option::Some(6),
-            Self::Southeast => std::option::Option::Some(7),
-            Self::SouthSoutheast => std::option::Option::Some(8),
-            Self::South => std::option::Option::Some(9),
-            Self::SouthSouthwest => std::option::Option::Some(10),
-            Self::Southwest => std::option::Option::Some(11),
-            Self::WestSouthwest => std::option::Option::Some(12),
-            Self::West => std::option::Option::Some(13),
-            Self::WestNorthwest => std::option::Option::Some(14),
-            Self::Northwest => std::option::Option::Some(15),
-            Self::NorthNorthwest => std::option::Option::Some(16),
-            Self::UnknownValue(u) => u.0.value(),
-        }
-    }
-
-    /// Gets the enum value as a string.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the integer representation of enums.
-    pub fn name(&self) -> std::option::Option<&str> {
-        match self {
-            Self::Unspecified => std::option::Option::Some("CARDINAL_DIRECTION_UNSPECIFIED"),
-            Self::North => std::option::Option::Some("NORTH"),
-            Self::NorthNortheast => std::option::Option::Some("NORTH_NORTHEAST"),
-            Self::Northeast => std::option::Option::Some("NORTHEAST"),
-            Self::EastNortheast => std::option::Option::Some("EAST_NORTHEAST"),
-            Self::East => std::option::Option::Some("EAST"),
-            Self::EastSoutheast => std::option::Option::Some("EAST_SOUTHEAST"),
-            Self::Southeast => std::option::Option::Some("SOUTHEAST"),
-            Self::SouthSoutheast => std::option::Option::Some("SOUTH_SOUTHEAST"),
-            Self::South => std::option::Option::Some("SOUTH"),
-            Self::SouthSouthwest => std::option::Option::Some("SOUTH_SOUTHWEST"),
-            Self::Southwest => std::option::Option::Some("SOUTHWEST"),
-            Self::WestSouthwest => std::option::Option::Some("WEST_SOUTHWEST"),
-            Self::West => std::option::Option::Some("WEST"),
-            Self::WestNorthwest => std::option::Option::Some("WEST_NORTHWEST"),
-            Self::Northwest => std::option::Option::Some("NORTHWEST"),
-            Self::NorthNorthwest => std::option::Option::Some("NORTH_NORTHWEST"),
-            Self::UnknownValue(u) => u.0.name(),
-        }
-    }
-}
-
-impl std::default::Default for CardinalDirection {
-    fn default() -> Self {
-        use std::convert::From;
-        Self::from(0)
-    }
-}
-
-impl std::fmt::Display for CardinalDirection {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
-        wkt::internal::display_enum(f, self.name(), self.value())
-    }
-}
-
-impl std::convert::From<i32> for CardinalDirection {
-    fn from(value: i32) -> Self {
-        match value {
-            0 => Self::Unspecified,
-            1 => Self::North,
-            2 => Self::NorthNortheast,
-            3 => Self::Northeast,
-            4 => Self::EastNortheast,
-            5 => Self::East,
-            6 => Self::EastSoutheast,
-            7 => Self::Southeast,
-            8 => Self::SouthSoutheast,
-            9 => Self::South,
-            10 => Self::SouthSouthwest,
-            11 => Self::Southwest,
-            12 => Self::WestSouthwest,
-            13 => Self::West,
-            14 => Self::WestNorthwest,
-            15 => Self::Northwest,
-            16 => Self::NorthNorthwest,
-            _ => Self::UnknownValue(cardinal_direction::UnknownValue(
-                wkt::internal::UnknownEnumValue::Integer(value),
-            )),
-        }
-    }
-}
-
-impl std::convert::From<&str> for CardinalDirection {
-    fn from(value: &str) -> Self {
-        use std::string::ToString;
-        match value {
-            "CARDINAL_DIRECTION_UNSPECIFIED" => Self::Unspecified,
-            "NORTH" => Self::North,
-            "NORTH_NORTHEAST" => Self::NorthNortheast,
-            "NORTHEAST" => Self::Northeast,
-            "EAST_NORTHEAST" => Self::EastNortheast,
-            "EAST" => Self::East,
-            "EAST_SOUTHEAST" => Self::EastSoutheast,
-            "SOUTHEAST" => Self::Southeast,
-            "SOUTH_SOUTHEAST" => Self::SouthSoutheast,
-            "SOUTH" => Self::South,
-            "SOUTH_SOUTHWEST" => Self::SouthSouthwest,
-            "SOUTHWEST" => Self::Southwest,
-            "WEST_SOUTHWEST" => Self::WestSouthwest,
-            "WEST" => Self::West,
-            "WEST_NORTHWEST" => Self::WestNorthwest,
-            "NORTHWEST" => Self::Northwest,
-            "NORTH_NORTHWEST" => Self::NorthNorthwest,
-            _ => Self::UnknownValue(cardinal_direction::UnknownValue(
-                wkt::internal::UnknownEnumValue::String(value.to_string()),
-            )),
-        }
-    }
-}
-
-impl serde::ser::Serialize for CardinalDirection {
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        match self {
-            Self::Unspecified => serializer.serialize_i32(0),
-            Self::North => serializer.serialize_i32(1),
-            Self::NorthNortheast => serializer.serialize_i32(2),
-            Self::Northeast => serializer.serialize_i32(3),
-            Self::EastNortheast => serializer.serialize_i32(4),
-            Self::East => serializer.serialize_i32(5),
-            Self::EastSoutheast => serializer.serialize_i32(6),
-            Self::Southeast => serializer.serialize_i32(7),
-            Self::SouthSoutheast => serializer.serialize_i32(8),
-            Self::South => serializer.serialize_i32(9),
-            Self::SouthSouthwest => serializer.serialize_i32(10),
-            Self::Southwest => serializer.serialize_i32(11),
-            Self::WestSouthwest => serializer.serialize_i32(12),
-            Self::West => serializer.serialize_i32(13),
-            Self::WestNorthwest => serializer.serialize_i32(14),
-            Self::Northwest => serializer.serialize_i32(15),
-            Self::NorthNorthwest => serializer.serialize_i32(16),
-            Self::UnknownValue(u) => u.0.serialize(serializer),
-        }
-    }
-}
-
-impl<'de> serde::de::Deserialize<'de> for CardinalDirection {
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        deserializer.deserialize_any(wkt::internal::EnumVisitor::<CardinalDirection>::new(
-            ".google.maps.weather.v1.CardinalDirection",
-        ))
-    }
-}
-
-/// Represents the unit used to measure speed.
-/// (-- This is a generic (shared) definition because it maybe used as a
-/// standalone field for other endpoints/new features in the future and it
-/// already contains all the possible speed units. --)
-/// (-- Next available tag: 3 --)
-///
-/// # Working with unknown values
-///
-/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
-/// additional enum variants at any time. Adding new variants is not considered
-/// a breaking change. Applications should write their code in anticipation of:
-///
-/// - New values appearing in future releases of the client library, **and**
-/// - New values received dynamically, without application changes.
-///
-/// Please consult the [Working with enums] section in the user guide for some
-/// guidelines.
-///
-/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub enum SpeedUnit {
-    /// The speed unit is unspecified.
-    Unspecified,
-    /// The speed is measured in kilometers per hour.
-    KilometersPerHour,
-    /// The speed is measured in miles per hour.
-    MilesPerHour,
-    /// If set, the enum was initialized with an unknown value.
-    ///
-    /// Applications can examine the value using [SpeedUnit::value] or
-    /// [SpeedUnit::name].
-    UnknownValue(speed_unit::UnknownValue),
-}
-
-#[doc(hidden)]
-pub mod speed_unit {
-    #[allow(unused_imports)]
-    use super::*;
-    #[derive(Clone, Debug, PartialEq)]
-    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
-}
-
-impl SpeedUnit {
-    /// Gets the enum value.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the string representation of enums.
-    pub fn value(&self) -> std::option::Option<i32> {
-        match self {
-            Self::Unspecified => std::option::Option::Some(0),
-            Self::KilometersPerHour => std::option::Option::Some(1),
-            Self::MilesPerHour => std::option::Option::Some(2),
-            Self::UnknownValue(u) => u.0.value(),
-        }
-    }
-
-    /// Gets the enum value as a string.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the integer representation of enums.
-    pub fn name(&self) -> std::option::Option<&str> {
-        match self {
-            Self::Unspecified => std::option::Option::Some("SPEED_UNIT_UNSPECIFIED"),
-            Self::KilometersPerHour => std::option::Option::Some("KILOMETERS_PER_HOUR"),
-            Self::MilesPerHour => std::option::Option::Some("MILES_PER_HOUR"),
-            Self::UnknownValue(u) => u.0.name(),
-        }
-    }
-}
-
-impl std::default::Default for SpeedUnit {
-    fn default() -> Self {
-        use std::convert::From;
-        Self::from(0)
-    }
-}
-
-impl std::fmt::Display for SpeedUnit {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
-        wkt::internal::display_enum(f, self.name(), self.value())
-    }
-}
-
-impl std::convert::From<i32> for SpeedUnit {
-    fn from(value: i32) -> Self {
-        match value {
-            0 => Self::Unspecified,
-            1 => Self::KilometersPerHour,
-            2 => Self::MilesPerHour,
-            _ => Self::UnknownValue(speed_unit::UnknownValue(
-                wkt::internal::UnknownEnumValue::Integer(value),
-            )),
-        }
-    }
-}
-
-impl std::convert::From<&str> for SpeedUnit {
-    fn from(value: &str) -> Self {
-        use std::string::ToString;
-        match value {
-            "SPEED_UNIT_UNSPECIFIED" => Self::Unspecified,
-            "KILOMETERS_PER_HOUR" => Self::KilometersPerHour,
-            "MILES_PER_HOUR" => Self::MilesPerHour,
-            _ => Self::UnknownValue(speed_unit::UnknownValue(
-                wkt::internal::UnknownEnumValue::String(value.to_string()),
-            )),
-        }
-    }
-}
-
-impl serde::ser::Serialize for SpeedUnit {
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        match self {
-            Self::Unspecified => serializer.serialize_i32(0),
-            Self::KilometersPerHour => serializer.serialize_i32(1),
-            Self::MilesPerHour => serializer.serialize_i32(2),
-            Self::UnknownValue(u) => u.0.serialize(serializer),
-        }
-    }
-}
-
-impl<'de> serde::de::Deserialize<'de> for SpeedUnit {
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        deserializer.deserialize_any(wkt::internal::EnumVisitor::<SpeedUnit>::new(
-            ".google.maps.weather.v1.SpeedUnit",
         ))
     }
 }

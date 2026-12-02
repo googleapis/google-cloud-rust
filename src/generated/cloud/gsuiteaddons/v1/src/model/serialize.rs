@@ -390,3 +390,406 @@ impl serde::ser::Serialize for super::AddOns {
         state.end()
     }
 }
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::GetChatAppConfigRequest {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.name.is_empty() {
+            state.serialize_entry("name", &self.name)?;
+        }
+        if !wkt::internal::is_default(&self.view) {
+            state.serialize_entry("view", &self.view)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::UpdateChatAppConfigRequest {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if self.chat_app_config.is_some() {
+            state.serialize_entry("chatAppConfig", &self.chat_app_config)?;
+        }
+        if self.update_mask.is_some() {
+            state.serialize_entry("updateMask", &self.update_mask)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::ChatAppConfig {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.name.is_empty() {
+            state.serialize_entry("name", &self.name)?;
+        }
+        if !self.display_name.is_empty() {
+            state.serialize_entry("displayName", &self.display_name)?;
+        }
+        if self.avatar_uri.is_some() {
+            state.serialize_entry("avatarUri", &self.avatar_uri)?;
+        }
+        if !self.description.is_empty() {
+            state.serialize_entry("description", &self.description)?;
+        }
+        if self.state.is_some() {
+            state.serialize_entry("state", &self.state)?;
+        }
+        if self.interactive_feature_config.is_some() {
+            state.serialize_entry("interactiveFeatureConfig", &self.interactive_feature_config)?;
+        }
+        if self.error_logging_enabled.is_some() {
+            state.serialize_entry("errorLoggingEnabled", &self.error_logging_enabled)?;
+        }
+        if self.markup_syntax.is_some() {
+            state.serialize_entry("markupSyntax", &self.markup_syntax)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::InteractiveFeatureConfig {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if self.supports_multiuser_spaces.is_some() {
+            state.serialize_entry("supportsMultiuserSpaces", &self.supports_multiuser_spaces)?;
+        }
+        if self.connection_config.is_some() {
+            state.serialize_entry("connectionConfig", &self.connection_config)?;
+        }
+        if !self.app_commands.is_empty() {
+            state.serialize_entry("appCommands", &self.app_commands)?;
+        }
+        if !self.url_patterns.is_empty() {
+            state.serialize_entry("urlPatterns", &self.url_patterns)?;
+        }
+        if !self.allowlisted_testing_principals.is_empty() {
+            state.serialize_entry(
+                "allowlistedTestingPrincipals",
+                &self.allowlisted_testing_principals,
+            )?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::ConnectionConfig {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if let Some(value) = self.http_endpoint_config() {
+            state.serialize_entry("httpEndpointConfig", value)?;
+        }
+        if let Some(value) = self.apps_script_endpoint_config() {
+            state.serialize_entry("appsScriptEndpointConfig", value)?;
+        }
+        if let Some(value) = self.cloud_pub_sub_endpoint_config() {
+            state.serialize_entry("cloudPubSubEndpointConfig", value)?;
+        }
+        if let Some(value) = self.dialogflow_endpoint_config() {
+            state.serialize_entry("dialogflowEndpointConfig", value)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::HttpEndpointConfig {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if let Some(value) = self.common_url() {
+            state.serialize_entry("commonUrl", value)?;
+        }
+        if let Some(value) = self.per_event_endpoint_config() {
+            state.serialize_entry("perEventEndpointConfig", value)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::HttpPerEventEndpointConfig {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.app_command_endpoint.is_empty() {
+            state.serialize_entry("appCommandEndpoint", &self.app_command_endpoint)?;
+        }
+        if !self.added_to_space_endpoint.is_empty() {
+            state.serialize_entry("addedToSpaceEndpoint", &self.added_to_space_endpoint)?;
+        }
+        if !self.message_endpoint.is_empty() {
+            state.serialize_entry("messageEndpoint", &self.message_endpoint)?;
+        }
+        if !self.removed_from_space_endpoint.is_empty() {
+            state.serialize_entry(
+                "removedFromSpaceEndpoint",
+                &self.removed_from_space_endpoint,
+            )?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::AppsScriptEndpointConfig {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.deployment_id.is_empty() {
+            state.serialize_entry("deploymentId", &self.deployment_id)?;
+        }
+        if self.per_event_endpoint_config.is_some() {
+            state.serialize_entry("perEventEndpointConfig", &self.per_event_endpoint_config)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::AppsScriptPerEventEndpointConfig {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if self.app_command_endpoint.is_some() {
+            state.serialize_entry("appCommandEndpoint", &self.app_command_endpoint)?;
+        }
+        if self.added_to_space_endpoint.is_some() {
+            state.serialize_entry("addedToSpaceEndpoint", &self.added_to_space_endpoint)?;
+        }
+        if self.message_endpoint.is_some() {
+            state.serialize_entry("messageEndpoint", &self.message_endpoint)?;
+        }
+        if self.removed_from_space_endpoint.is_some() {
+            state.serialize_entry(
+                "removedFromSpaceEndpoint",
+                &self.removed_from_space_endpoint,
+            )?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::CloudPubSubEndpointConfig {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.topic.is_empty() {
+            state.serialize_entry("topic", &self.topic)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::DialogflowEndpointConfig {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !wkt::internal::is_default(&self.dialogflow_edition) {
+            state.serialize_entry("dialogflowEdition", &self.dialogflow_edition)?;
+        }
+        if self.agent.is_some() {
+            state.serialize_entry("agent", &self.agent)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::AppCommand {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !wkt::internal::is_default(&self.command_type) {
+            state.serialize_entry("commandType", &self.command_type)?;
+        }
+        if !wkt::internal::is_default(&self.command_id) {
+            struct __With<'a>(&'a i32);
+            impl<'a> serde::ser::Serialize for __With<'a> {
+                fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+                where
+                    S: serde::ser::Serializer,
+                {
+                    serde_with::As::<wkt::internal::I32>::serialize(self.0, serializer)
+                }
+            }
+            state.serialize_entry("commandId", &__With(&self.command_id))?;
+        }
+        if !self.command.is_empty() {
+            state.serialize_entry("command", &self.command)?;
+        }
+        if !self.display_name.is_empty() {
+            state.serialize_entry("displayName", &self.display_name)?;
+        }
+        if !self.description.is_empty() {
+            state.serialize_entry("description", &self.description)?;
+        }
+        if !wkt::internal::is_default(&self.dialog_enabled) {
+            state.serialize_entry("dialogEnabled", &self.dialog_enabled)?;
+        }
+        if !self.loading_notification_message.is_empty() {
+            state.serialize_entry(
+                "loadingNotificationMessage",
+                &self.loading_notification_message,
+            )?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::UrlPattern {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.host_pattern.is_empty() {
+            state.serialize_entry("hostPattern", &self.host_pattern)?;
+        }
+        if !self.path_prefix.is_empty() {
+            state.serialize_entry("pathPrefix", &self.path_prefix)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}

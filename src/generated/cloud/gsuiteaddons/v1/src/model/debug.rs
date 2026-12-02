@@ -189,3 +189,189 @@ impl std::fmt::Debug for super::AddOns {
         debug_struct.finish()
     }
 }
+
+impl std::fmt::Debug for super::GetChatAppConfigRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("GetChatAppConfigRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("view", &self.view);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::UpdateChatAppConfigRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("UpdateChatAppConfigRequest");
+        debug_struct.field("chat_app_config", &self.chat_app_config);
+        debug_struct.field("update_mask", &self.update_mask);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ChatAppConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ChatAppConfig");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("display_name", &self.display_name);
+        debug_struct.field("avatar_uri", &self.avatar_uri);
+        debug_struct.field("description", &self.description);
+        debug_struct.field("state", &self.state);
+        debug_struct.field(
+            "interactive_feature_config",
+            &self.interactive_feature_config,
+        );
+        debug_struct.field("error_logging_enabled", &self.error_logging_enabled);
+        debug_struct.field("markup_syntax", &self.markup_syntax);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::InteractiveFeatureConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("InteractiveFeatureConfig");
+        debug_struct.field("supports_multiuser_spaces", &self.supports_multiuser_spaces);
+        debug_struct.field("connection_config", &self.connection_config);
+        debug_struct.field("app_commands", &self.app_commands);
+        debug_struct.field("url_patterns", &self.url_patterns);
+        debug_struct.field(
+            "allowlisted_testing_principals",
+            &self.allowlisted_testing_principals,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ConnectionConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ConnectionConfig");
+        debug_struct.field("config", &self.config);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::HttpEndpointConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("HttpEndpointConfig");
+        debug_struct.field("config", &self.config);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::HttpPerEventEndpointConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("HttpPerEventEndpointConfig");
+        debug_struct.field("app_command_endpoint", &self.app_command_endpoint);
+        debug_struct.field("added_to_space_endpoint", &self.added_to_space_endpoint);
+        debug_struct.field("message_endpoint", &self.message_endpoint);
+        debug_struct.field(
+            "removed_from_space_endpoint",
+            &self.removed_from_space_endpoint,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AppsScriptEndpointConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AppsScriptEndpointConfig");
+        debug_struct.field("deployment_id", &self.deployment_id);
+        debug_struct.field("per_event_endpoint_config", &self.per_event_endpoint_config);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AppsScriptPerEventEndpointConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AppsScriptPerEventEndpointConfig");
+        debug_struct.field("app_command_endpoint", &self.app_command_endpoint);
+        debug_struct.field("added_to_space_endpoint", &self.added_to_space_endpoint);
+        debug_struct.field("message_endpoint", &self.message_endpoint);
+        debug_struct.field(
+            "removed_from_space_endpoint",
+            &self.removed_from_space_endpoint,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::CloudPubSubEndpointConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("CloudPubSubEndpointConfig");
+        debug_struct.field("topic", &self.topic);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::DialogflowEndpointConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("DialogflowEndpointConfig");
+        debug_struct.field("dialogflow_edition", &self.dialogflow_edition);
+        debug_struct.field("agent", &self.agent);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AppCommand {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AppCommand");
+        debug_struct.field("command_type", &self.command_type);
+        debug_struct.field("command_id", &self.command_id);
+        debug_struct.field("command", &self.command);
+        debug_struct.field("display_name", &self.display_name);
+        debug_struct.field("description", &self.description);
+        debug_struct.field("dialog_enabled", &self.dialog_enabled);
+        debug_struct.field(
+            "loading_notification_message",
+            &self.loading_notification_message,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::UrlPattern {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("UrlPattern");
+        debug_struct.field("host_pattern", &self.host_pattern);
+        debug_struct.field("path_prefix", &self.path_prefix);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
