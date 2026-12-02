@@ -432,6 +432,17 @@ libraries:
         - name: google-cloud-apps-script-type
           package: google-cloud-apps-script-type
           source: google.apps.script.type
+  - name: google-cloud-apps-script-type-meet
+    version: 1.0.0
+    apis:
+      - path: google/apps/script/type/meet
+    copyright_year: "2026"
+    output: src/generated/apps/script/meet
+    rust:
+      package_dependencies:
+        - name: google-cloud-apps-script-type
+          package: google-cloud-apps-script-type
+          source: google.apps.script.type
   - name: google-cloud-apps-script-type-sheets
     version: 1.8.0
     apis:
@@ -1113,6 +1124,9 @@ libraries:
         - name: google-cloud-apps-script-type-gmail
           package: google-cloud-apps-script-type-gmail
           source: google.apps.script.type.gmail
+        - name: google-cloud-apps-script-type-meet
+          package: google-cloud-apps-script-type-meet
+          source: google.apps.script.type.meet
         - name: google-cloud-apps-script-type-sheets
           package: google-cloud-apps-script-type-sheets
           source: google.apps.script.type.sheets
