@@ -385,9 +385,12 @@ pub(crate) mod dynamic {
         async fn headers(&self, extensions: Extensions) -> Result<CacheableResource<HeaderMap>>;
 
         /// Retrieves the universe domain associated with the credentials, if any.
-        async fn universe_domain(&self) -> Option<String> {
-            Some("googleapis.com".to_string())
-        }
+        ///
+        /// Implementations must provide this method explicitly (no default) so
+        /// credential types that support custom universe domains resolve and
+        /// return their configured universe domain rather than falling back to
+        /// `googleapis.com`.
+        async fn universe_domain(&self) -> Option<String>;
     }
 
     /// The public CredentialsProvider implements the dyn-compatible CredentialsProvider.
