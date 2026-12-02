@@ -93,6 +93,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[allow(deprecated)]
     async fn universe_domain() {
         let creds = Builder::new().build();
         assert_eq!(

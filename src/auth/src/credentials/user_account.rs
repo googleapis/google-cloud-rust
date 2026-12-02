@@ -1196,7 +1196,7 @@ mod tests {
 
         let cred = Builder::new(json).build()?;
         assert_eq!(
-            cred.universe_domain().await.as_deref(),
+            cred.try_universe_domain().await?.as_deref(),
             Some(DEFAULT_UNIVERSE_DOMAIN)
         );
 

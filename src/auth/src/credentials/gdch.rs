@@ -780,6 +780,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[allow(deprecated)]
     async fn universe_domain() -> TestResult {
         let creds = Builder::new("test-audience", get_mock_key_json()).build()?;
         assert_eq!(

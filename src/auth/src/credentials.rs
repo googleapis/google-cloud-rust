@@ -186,8 +186,31 @@ impl Credentials {
     /// `googleapis.com`. You should only override this if your application is operating
     /// within a custom Cloud universe and needs to direct authentication and service
     /// requests to a different base endpoint.
+    #[deprecated(
+        since = "1.20.0",
+        note = "use `try_universe_domain` instead; `universe_domain` hides errors as `None`."
+    )]
     pub async fn universe_domain(&self) -> Option<String> {
         self.inner.universe_domain().await
+    }
+
+    /// Retrieves the universe domain associated with the credentials,
+    /// returning an error if it cannot be determined.
+    ///
+    /// A "universe" is an isolated Google Cloud environment, such as the public
+    /// cloud or a sovereign/air-gapped deployment. The universe domain is used to
+    /// construct base URLs for API endpoints within that environment.
+    ///
+    /// Returns:
+    /// * `Ok(Some(domain))` when the credentials are associated with a specific
+    ///   universe domain (for example, `"googleapis.com"` for the default Google
+    ///   Cloud universe, or a custom universe domain).
+    /// * `Ok(None)` when the credentials are not associated with any universe
+    ///   domain (for example, anonymous credentials).
+    /// * `Err(...)` if the universe domain could not be retrieved (for example,
+    ///   if the metadata server is unreachable or returns an unexpected response).
+    pub async fn try_universe_domain(&self) -> Result<Option<String>> {
+        self.inner.try_universe_domain().await
     }
 }
 
@@ -238,6 +261,10 @@ impl CredentialsProvider for AccessTokenCredentials {
 
     async fn universe_domain(&self) -> Option<String> {
         self.inner.universe_domain().await
+    }
+
+    async fn try_universe_domain(&self) -> Result<Option<String>> {
+        self.inner.try_universe_domain().await
     }
 }
 
@@ -351,7 +378,40 @@ pub trait CredentialsProvider: std::fmt::Debug {
     ) -> impl Future<Output = Result<CacheableResource<HeaderMap>>> + Send;
 
     /// Retrieves the universe domain associated with the credentials, if any.
-    fn universe_domain(&self) -> impl Future<Output = Option<String>> + Send;
+    #[deprecated(
+        since = "1.20.0",
+        note = "implement and use `try_universe_domain` instead; `universe_domain` hides errors as `None`."
+    )]
+    fn universe_domain(&self) -> impl Future<Output = Option<String>> + Send {
+        async { None }
+    }
+
+    /// Retrieves the universe domain associated with the credentials,
+    /// returning an error if it cannot be determined.
+    ///
+    /// Returns:
+    /// * `Ok(Some(domain))` when the credentials are associated with a specific
+    ///   universe domain (for example, `"googleapis.com"` or a custom universe
+    ///   domain).
+    /// * `Ok(None)` when the credentials are not associated with any universe
+    ///   domain (for example, anonymous credentials).
+    /// * `Err(...)` if the universe domain could not be retrieved.
+    ///
+    /// The default implementation returns `Ok(Some("googleapis.com"))`.
+    fn try_universe_domain(&self) -> impl Future<Output = Result<Option<String>>> + Send
+    where
+        Self: Sync,
+    {
+        async {
+            // Delegate to the deprecated `universe_domain()` method and map `None` to
+            // `"googleapis.com"` for backwards compatibility with existing implementations.
+            #[allow(deprecated)]
+            let ud = self.universe_domain().await;
+            Ok(Some(ud.unwrap_or_else(|| {
+                crate::constants::DEFAULT_UNIVERSE_DOMAIN.to_string()
+            })))
+        }
+    }
 }
 
 pub(crate) mod dynamic {
@@ -391,6 +451,22 @@ pub(crate) mod dynamic {
         /// return their configured universe domain rather than falling back to
         /// `googleapis.com`.
         async fn universe_domain(&self) -> Option<String>;
+
+        /// Retrieves the universe domain associated with the credentials,
+        /// returning an error if it cannot be determined.
+        ///
+        /// Returns `Ok(Some(domain))` when the credentials are associated with
+        /// a specific universe domain, `Ok(None)` when they are not tied to any
+        /// universe domain (for example, anonymous credentials), or `Err(...)`
+        /// if the lookup fails.
+        // TODO(#7553): Remove `universe_domain` from `dynamic::CredentialsProvider`
+        // and remove this default implementation so all internal providers implement
+        // `try_universe_domain` explicitly.
+        async fn try_universe_domain(&self) -> Result<Option<String>> {
+            Ok(Some(self.universe_domain().await.unwrap_or_else(|| {
+                crate::constants::DEFAULT_UNIVERSE_DOMAIN.to_string()
+            })))
+        }
     }
 
     /// The public CredentialsProvider implements the dyn-compatible CredentialsProvider.
@@ -403,7 +479,11 @@ pub(crate) mod dynamic {
             T::headers(self, extensions).await
         }
         async fn universe_domain(&self) -> Option<String> {
+            #[allow(deprecated)]
             T::universe_domain(self).await
+        }
+        async fn try_universe_domain(&self) -> Result<Option<String>> {
+            T::try_universe_domain(self).await
         }
     }
 
@@ -1418,6 +1498,7 @@ pub(crate) mod tests {
     #[test_case(true; "retryable")]
     #[test_case(false; "non-retryable")]
     #[tokio::test]
+    #[allow(deprecated)]
     async fn error_credentials(retryable: bool) {
         let credentials = super::testing::error_credentials(retryable);
         assert!(
@@ -1471,6 +1552,7 @@ pub(crate) mod tests {
 
     #[tokio::test]
     #[serial_test::serial]
+    #[allow(deprecated)]
     async fn create_access_token_credentials_with_universe_domain_from_builder() {
         let _e1 = ScopedEnv::remove("GOOGLE_APPLICATION_CREDENTIALS");
         let _e2 = ScopedEnv::remove("HOME"); // For posix
@@ -1612,5 +1694,34 @@ pub(crate) mod tests {
         let got = format!("{access_token:?}");
         assert!(!got.contains("token-test-only"), "{got}");
         assert!(got.contains("token: \"[censored]\""), "{got}");
+    }
+
+    #[tokio::test]
+    async fn credentials_provider_try_universe_domain_only() -> TestResult {
+        #[derive(Debug)]
+        struct TryOnlyProvider;
+
+        impl CredentialsProvider for TryOnlyProvider {
+            async fn headers(
+                &self,
+                _extensions: Extensions,
+            ) -> Result<CacheableResource<HeaderMap>> {
+                unreachable!()
+            }
+
+            async fn try_universe_domain(&self) -> Result<Option<String>> {
+                Ok(Some("custom-universe.com".to_string()))
+            }
+        }
+
+        let creds = Credentials::from(TryOnlyProvider);
+        assert_eq!(
+            creds.try_universe_domain().await?.as_deref(),
+            Some("custom-universe.com")
+        );
+        #[allow(deprecated)]
+        let legacy = creds.universe_domain().await;
+        assert_eq!(legacy, None);
+        Ok(())
     }
 }

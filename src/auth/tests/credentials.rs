@@ -439,7 +439,9 @@ mod tests {
                 unreachable!("Expecting a header to be present");
             }
         };
-        assert_eq!(creds.universe_domain().await, None);
+        #[allow(deprecated)]
+        let ud = creds.universe_domain().await;
+        assert_eq!(ud, None);
 
         Ok(())
     }
@@ -463,6 +465,7 @@ mod tests {
 
     #[tokio::test]
     #[parallel]
+    #[allow(deprecated)]
     async fn mocking_with_custom_header() -> Result<()> {
         let mut mock = MockCredentials::new();
         let headers = HeaderMap::from_iter([(
@@ -490,6 +493,7 @@ mod tests {
 
     #[tokio::test]
     #[parallel]
+    #[allow(deprecated)]
     async fn mocking_with_custom_universe_domain() -> Result<()> {
         let mut mock = MockCredentials::new();
 

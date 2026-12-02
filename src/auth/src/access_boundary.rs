@@ -380,6 +380,10 @@ where
     async fn universe_domain(&self) -> Option<String> {
         self.credentials.universe_domain().await
     }
+
+    async fn try_universe_domain(&self) -> Result<Option<String>> {
+        self.credentials.try_universe_domain().await
+    }
 }
 
 impl<T> AccessTokenCredentialsProvider for CredentialsWithAccessBoundary<T>

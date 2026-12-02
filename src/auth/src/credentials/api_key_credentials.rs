@@ -204,6 +204,7 @@ mod tests {
         Ok(())
     }
 
+    #[allow(deprecated)]
     #[tokio::test]
     #[parallel]
     async fn universe_domain() {
