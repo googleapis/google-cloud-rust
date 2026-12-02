@@ -38,7 +38,10 @@ pub use reopen_appendable_object_request::ReopenAppendableObjectRequest;
 mod parallel_upload;
 #[cfg(google_cloud_unstable_storage_parallel_upload)]
 #[cfg_attr(docsrs, doc(cfg(google_cloud_unstable_storage_parallel_upload)))]
-pub use parallel_upload::{AbortSessionResponse, CreateObjectWriteSessionRequest, Segment};
+pub use parallel_upload::{
+    AbortSessionRequest, AbortSessionResponse, CreateObjectWriteSessionRequest,
+    FinalizeSessionRequest, Segment, WriteSegmentRequest,
+};
 
 /// ObjectHighlights contains select metadata from a [crate::model::Object].
 #[derive(Clone, Debug, Default, PartialEq)]
