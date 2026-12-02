@@ -447,9 +447,12 @@ pub(crate) mod dynamic {
         async fn headers(&self, extensions: Extensions) -> Result<CacheableResource<HeaderMap>>;
 
         /// Retrieves the universe domain associated with the credentials, if any.
-        async fn universe_domain(&self) -> Option<String> {
-            Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN.to_string())
-        }
+        ///
+        /// Implementations must provide this method explicitly (no default) so
+        /// credential types that support custom universe domains resolve and
+        /// return their configured universe domain rather than falling back to
+        /// `googleapis.com`.
+        async fn universe_domain(&self) -> Option<String>;
 
         /// Retrieves the universe domain associated with the credentials,
         /// returning an error if it cannot be determined.
@@ -1557,6 +1560,27 @@ pub(crate) mod tests {
 
         let universe_domain = creds.universe_domain().await;
         assert_eq!(universe_domain, Some("my-custom-universe.com".to_string()));
+    }
+
+    #[tokio::test]
+    #[serial_test::serial]
+    async fn adc_authorized_user_rejects_non_default_universe_override() {
+        let contents = serde_json::json!({
+            "client_id": "test-client-id",
+            "client_secret": "test-client-secret",
+            "refresh_token": "test-refresh-token",
+            "type": "authorized_user",
+        });
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let path = file.into_temp_path();
+        std::fs::write(&path, contents.to_string()).expect("Unable to write to temporary file.");
+        let _e = ScopedEnv::set("GOOGLE_APPLICATION_CREDENTIALS", path.to_str().unwrap());
+
+        let err = Builder::default()
+            .with_universe_domain("my-custom-universe.com")
+            .build()
+            .unwrap_err();
+        assert!(err.is_not_supported(), "{err:?}");
     }
 
     #[tokio::test]
