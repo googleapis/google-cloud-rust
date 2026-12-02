@@ -77,6 +77,17 @@ impl Builder {
         SharedRetryThrottler,
         Arc<dyn RetryPolicy>,
     ) {
+        self.resolve_with_default_retry_policy(AlwaysRetry.with_attempt_limit(1).into())
+    }
+
+    pub(crate) fn resolve_with_default_retry_policy(
+        self,
+        default_retry_policy: RetryPolicyArg,
+    ) -> (
+        Arc<dyn BackoffPolicy>,
+        SharedRetryThrottler,
+        Arc<dyn RetryPolicy>,
+    ) {
         let backoff_policy: Arc<dyn BackoffPolicy> = match self.backoff_policy {
             Some(p) => p.into(),
             None => Arc::new(ExponentialBackoff::default()),
@@ -86,10 +97,7 @@ impl Builder {
             None => Arc::new(Mutex::new(AdaptiveThrottler::default())),
         };
 
-        let retry_policy = self
-            .retry_policy
-            .unwrap_or_else(|| AlwaysRetry.with_attempt_limit(1).into())
-            .into();
+        let retry_policy = self.retry_policy.unwrap_or(default_retry_policy).into();
 
         (backoff_policy, retry_throttler, retry_policy)
     }
