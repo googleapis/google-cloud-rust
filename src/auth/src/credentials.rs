@@ -456,6 +456,14 @@ pub(crate) mod dynamic {
 
         /// Retrieves the universe domain associated with the credentials,
         /// returning an error if it cannot be determined.
+        ///
+        /// Returns `Ok(Some(domain))` when the credentials are associated with
+        /// a specific universe domain, `Ok(None)` when they are not tied to any
+        /// universe domain (for example, anonymous credentials), or `Err(...)`
+        /// if the lookup fails.
+        // TODO(#7553): Remove `universe_domain` from `dynamic::CredentialsProvider`
+        // and remove this default implementation so all internal providers implement
+        // `try_universe_domain` explicitly.
         async fn try_universe_domain(&self) -> Result<Option<String>> {
             Ok(Some(self.universe_domain().await.unwrap_or_else(|| {
                 crate::constants::DEFAULT_UNIVERSE_DOMAIN.to_string()
