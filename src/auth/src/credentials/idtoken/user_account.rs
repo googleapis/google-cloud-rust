@@ -238,10 +238,7 @@ impl Builder {
         let authorized_user =
             serde_json::from_value::<AuthorizedUser>(self.authorized_user.clone())
                 .map_err(BuilderError::parsing)?;
-        Ok(UserTokenProvider::new_id_token_provider(
-            authorized_user,
-            self.token_uri.clone(),
-        ))
+        UserTokenProvider::new_id_token_provider(authorized_user, self.token_uri.clone())
     }
 
     /// Returns an [`IDTokenCredentials`] instance with the configured
@@ -370,6 +367,34 @@ mod tests {
                 .contains("can obtain an id token only when authenticated through gcloud")
         );
         Ok(())
+    }
+
+    #[tokio::test]
+    async fn builder_rejects_non_default_universe() {
+        let authorized_user = serde_json::json!({
+            "client_id": "test-client-id",
+            "client_secret": "test-client-secret",
+            "refresh_token": "test-refresh-token",
+            "type": "authorized_user",
+            "universe_domain": "non-default-universe.com",
+        });
+
+        let err = Builder::new(authorized_user).build().unwrap_err();
+        assert!(err.is_not_supported(), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn builder_allows_default_universe() {
+        let authorized_user = serde_json::json!({
+            "client_id": "test-client-id",
+            "client_secret": "test-client-secret",
+            "refresh_token": "test-refresh-token",
+            "type": "authorized_user",
+            "universe_domain": "googleapis.com",
+        });
+
+        let creds = Builder::new(authorized_user).build();
+        assert!(creds.is_ok(), "{creds:?}");
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

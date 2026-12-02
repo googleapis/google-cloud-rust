@@ -144,54 +144,33 @@ enum SigningScope {
 }
 
 impl SigningScope {
-    fn check_bucket_name(&self) -> Result<(), SigningError> {
-        let bucket = match self {
+    fn raw_bucket(&self) -> &str {
+        match self {
             SigningScope::Bucket(bucket) => bucket,
             SigningScope::Object(bucket, _) => bucket,
-        };
-
-        bucket.strip_prefix("projects/_/buckets/").ok_or_else(|| {
-            SigningError::invalid_parameter(
-                "bucket",
-                format!(
-                    "malformed bucket name, it must start with `projects/_/buckets/`: {bucket}"
-                ),
-            )
-        })?;
-
-        Ok(())
-    }
-
-    fn bucket_name(&self) -> String {
-        let bucket = match self {
-            SigningScope::Bucket(bucket) => bucket,
-            SigningScope::Object(bucket, _) => bucket,
-        };
-
-        bucket.trim_start_matches("projects/_/buckets/").to_string()
-    }
-
-    fn bucket_host(&self, host: &str, url_style: UrlStyle) -> String {
-        match url_style {
-            UrlStyle::PathStyle => host.to_string(),
-            UrlStyle::BucketBoundHostname => host.to_string(),
-            UrlStyle::VirtualHostedStyle => format!("{}.{host}", self.bucket_name()),
         }
     }
 
-    fn bucket_endpoint(&self, scheme: &str, host: &str, url_style: UrlStyle) -> String {
-        let bucket_host = self.bucket_host(host, url_style);
+    fn bucket_host(bucket_id: &str, host: &str, url_style: UrlStyle) -> String {
+        match url_style {
+            UrlStyle::PathStyle => host.to_string(),
+            UrlStyle::BucketBoundHostname => host.to_string(),
+            UrlStyle::VirtualHostedStyle => format!("{bucket_id}.{host}"),
+        }
+    }
+
+    fn bucket_endpoint(bucket_id: &str, scheme: &str, host: &str, url_style: UrlStyle) -> String {
+        let bucket_host = Self::bucket_host(bucket_id, host, url_style);
         format!("{scheme}://{bucket_host}")
     }
 
-    fn canonical_uri(&self, url_style: UrlStyle) -> String {
-        let bucket_name = self.bucket_name();
+    fn canonical_uri(&self, bucket_id: &str, url_style: UrlStyle) -> String {
         match self {
             SigningScope::Object(_, object) => {
                 let encoded_object = utf8_percent_encode(object, &PATH_ENCODE_SET);
                 match url_style {
                     UrlStyle::PathStyle => {
-                        format!("/{bucket_name}/{encoded_object}")
+                        format!("/{bucket_id}/{encoded_object}")
                     }
                     UrlStyle::BucketBoundHostname => {
                         format!("/{encoded_object}")
@@ -203,7 +182,7 @@ impl SigningScope {
             }
             SigningScope::Bucket(_) => match url_style {
                 UrlStyle::PathStyle => {
-                    format!("/{bucket_name}")
+                    format!("/{bucket_id}")
                 }
                 UrlStyle::BucketBoundHostname => "".to_string(),
                 UrlStyle::VirtualHostedStyle => "".to_string(),
@@ -211,11 +190,91 @@ impl SigningScope {
         }
     }
 
-    fn canonical_url(&self, scheme: &str, host: &str, url_style: UrlStyle) -> String {
-        let bucket_endpoint = self.bucket_endpoint(scheme, host, url_style);
-        let uri = self.canonical_uri(url_style);
+    fn canonical_url(
+        &self,
+        bucket_id: &str,
+        scheme: &str,
+        host: &str,
+        url_style: UrlStyle,
+    ) -> String {
+        let bucket_endpoint = Self::bucket_endpoint(bucket_id, scheme, host, url_style);
+        let uri = self.canonical_uri(bucket_id, url_style);
         format!("{bucket_endpoint}{uri}")
     }
+}
+
+/// Expected prefix for bucket resource names (`projects/_/buckets/{bucket_id}`).
+const BUCKET_NAME_PREFIX: &str = "projects/_/buckets/";
+
+/// Validates that `bucket` has the `projects/_/buckets/{bucket_id}` format
+/// with a URL-safe bucket ID and returns the stripped `bucket_id`.
+///
+/// This validates URL safety (non-empty, not `.` or `..`, and only ASCII
+/// alphanumeric, `-`, `_`, or `.` bytes), leaving service-side
+/// [GCS bucket naming] rules—such as length limits, IP-address restrictions,
+/// and `goog`/`google` prefix restrictions—to the service.
+///
+/// For [`UrlStyle::VirtualHostedStyle`], the bucket ID must also be ASCII
+/// lowercase and must not contain `..` or leading/trailing `.` so the
+/// `{bucket_id}.{host}` DNS label remains well-formed and canonical.
+///
+/// [GCS bucket naming]: https://cloud.google.com/storage/docs/buckets#naming
+pub(crate) fn validate_bucket_name(
+    bucket: &str,
+    url_style: UrlStyle,
+) -> Result<&str, SigningError> {
+    let bucket_id = bucket.strip_prefix(BUCKET_NAME_PREFIX).ok_or_else(|| {
+        SigningError::invalid_parameter(
+            "bucket",
+            format!("malformed bucket name, it must start with `{BUCKET_NAME_PREFIX}`: {bucket}"),
+        )
+    })?;
+    // Reject empty IDs and bare `.` or `..` to prevent empty or dot-segment URL paths.
+    if bucket_id.is_empty() || matches!(bucket_id, "." | "..") {
+        return Err(SigningError::invalid_parameter(
+            "bucket",
+            format!(
+                "malformed bucket name, bucket ID must be non-empty and must not be `.` or `..`: \
+                 {bucket}"
+            ),
+        ));
+    }
+    if !bucket_id
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+    {
+        return Err(SigningError::invalid_parameter(
+            "bucket",
+            format!(
+                "malformed bucket name, bucket ID may only contain ASCII alphanumeric \
+                 characters, `-`, `_`, or `.`: {bucket}"
+            ),
+        ));
+    }
+    // In virtual-hosted URLs the bucket ID becomes a DNS label (`{bucket_id}.{host}`):
+    // require ASCII lowercase so URL host lowercasing matches the signed canonical host,
+    // and reject leading/trailing `.` or `..` to prevent empty DNS labels.
+    if matches!(url_style, UrlStyle::VirtualHostedStyle) {
+        if bucket_id.bytes().any(|b| b.is_ascii_uppercase()) {
+            return Err(SigningError::invalid_parameter(
+                "bucket",
+                format!(
+                    "malformed bucket name, bucket ID must be lowercase for virtual-hosted \
+                     style URLs: {bucket}"
+                ),
+            ));
+        }
+        if bucket_id.starts_with('.') || bucket_id.ends_with('.') || bucket_id.contains("..") {
+            return Err(SigningError::invalid_parameter(
+                "bucket",
+                format!(
+                    "malformed bucket name, bucket ID must not start or end with `.` or \
+                     contain `..` for virtual-hosted style URLs: {bucket}"
+                ),
+            ));
+        }
+    }
+    Ok(bucket_id)
 }
 
 // Used to check conformance test expectations.
@@ -245,6 +304,11 @@ impl SignedUrlBuilder {
 
     /// Creates a new `SignedUrlBuilder` for a specific object.
     ///
+    /// # Parameters
+    /// * `bucket` - the bucket name containing the object. In
+    ///   `projects/_/buckets/{bucket_id}` format.
+    /// * `object` - the object name.
+    ///
     /// # Example
     ///
     /// ```
@@ -266,6 +330,9 @@ impl SignedUrlBuilder {
     }
 
     /// Creates a new `SignedUrlBuilder` for a specific bucket.
+    ///
+    /// # Parameters
+    /// * `bucket` - the bucket name. In `projects/_/buckets/{bucket_id}` format.
     ///
     /// # Example
     ///
@@ -514,7 +581,7 @@ impl SignedUrlBuilder {
         signer: &Signer,
     ) -> std::result::Result<SigningComponents, SigningError> {
         // Validate the bucket name.
-        self.scope.check_bucket_name()?;
+        let bucket_id = validate_bucket_name(self.scope.raw_bucket(), self.url_style)?;
 
         let now = self.timestamp;
         let request_timestamp = now.strftime("%Y%m%dT%H%M%SZ").to_string();
@@ -528,8 +595,8 @@ impl SignedUrlBuilder {
         let credential = format!("{client_email}/{credential_scope}");
 
         let endpoint = self.resolve_endpoint_url()?;
-        let canonical_url = endpoint.canonical_url(&self.scope, self.url_style);
-        let canonical_host = endpoint.canonical_host(&self.scope, self.url_style);
+        let canonical_url = endpoint.canonical_url(bucket_id, &self.scope, self.url_style);
+        let canonical_host = endpoint.canonical_host(bucket_id, self.url_style);
 
         let mut headers = self.headers;
         headers.insert("host".to_string(), canonical_host);
@@ -574,7 +641,7 @@ impl SignedUrlBuilder {
             .cloned()
             .unwrap_or_else(|| "UNSIGNED-PAYLOAD".to_string());
 
-        let canonical_uri = self.scope.canonical_uri(self.url_style);
+        let canonical_uri = self.scope.canonical_uri(bucket_id, self.url_style);
         let canonical_request = [
             self.method.to_string(),
             canonical_uri.clone(),
@@ -622,6 +689,16 @@ impl SignedUrlBuilder {
     /// # Returns
     ///
     /// A `Result` containing the signed URL as a `String` or a `SigningError`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SigningError`] if:
+    /// * `bucket` does not follow the `projects/_/buckets/{bucket_id}` format or
+    ///   contains a `bucket_id` incompatible with the configured [`UrlStyle`]
+    ///   (for example, empty, `.` / `..`, unsupported characters, or uppercase /
+    ///   empty DNS labels with [`UrlStyle::VirtualHostedStyle`]).
+    /// * The configured endpoint is not a valid URL or is missing a host.
+    /// * The `signer` fails to retrieve the client email or sign the URL.
     pub async fn sign_with(self, signer: &Signer) -> std::result::Result<String, SigningError> {
         let components = self.sign_internal(signer).await?;
         Ok(components.signed_url)
@@ -636,12 +713,12 @@ struct SignedUrlEndpoint {
 }
 
 impl SignedUrlEndpoint {
-    fn canonical_url(&self, scope: &SigningScope, url_style: UrlStyle) -> String {
-        scope.canonical_url(&self.scheme, &self.host_with_port, url_style)
+    fn canonical_url(&self, bucket_id: &str, scope: &SigningScope, url_style: UrlStyle) -> String {
+        scope.canonical_url(bucket_id, &self.scheme, &self.host_with_port, url_style)
     }
 
-    fn canonical_host(&self, scope: &SigningScope, url_style: UrlStyle) -> String {
-        scope.bucket_host(&self.host, url_style)
+    fn canonical_host(&self, bucket_id: &str, url_style: UrlStyle) -> String {
+        SigningScope::bucket_host(bucket_id, &self.host, url_style)
     }
 }
 
@@ -740,23 +817,139 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_signed_url_error_bucket() -> TestResult {
-        let mut mock = MockSigner::new();
-        mock.expect_client_email()
-            .return_once(|| Ok("test@example.com".to_string()));
-        mock.expect_sign()
-            .return_once(|_content| Ok(bytes::Bytes::from("test-signature")));
+    async fn test_signed_url_error_bucket() {
+        // `MockSigner::new()` has no expectations, so any call into the signer fails the test.
+        let signer = Signer::from(MockSigner::new());
+        for (bucket, style, want_err) in [
+            ("invalid-bucket-name", UrlStyle::PathStyle, ERR_PREFIX),
+            ("projects/_/buckets/", UrlStyle::PathStyle, ERR_EMPTY_OR_DOT),
+            (
+                "projects/_/buckets/my-bucket/extra",
+                UrlStyle::PathStyle,
+                ERR_CHARS,
+            ),
+            (
+                "projects/_/buckets/My-Bucket",
+                UrlStyle::VirtualHostedStyle,
+                ERR_VH_LOWER,
+            ),
+        ] {
+            for builder in [
+                SignedUrlBuilder::for_bucket(bucket),
+                SignedUrlBuilder::for_object(bucket, "o"),
+            ] {
+                let err = builder
+                    .with_url_style(style)
+                    .sign_with(&signer)
+                    .await
+                    .expect_err("malformed bucket name should error");
+                assert!(
+                    err.is_invalid_parameter(),
+                    "bucket={bucket}, style={style:?}, err={err:?}"
+                );
+                assert!(
+                    err.to_string().contains(want_err),
+                    "bucket={bucket}, style={style:?}, want_err={want_err}, err={err:?}"
+                );
+            }
+        }
+    }
 
-        let signer = Signer::from(mock);
-        let err = SignedUrlBuilder::for_object("invalid-bucket-name", "o")
-            .sign_with(&signer)
-            .await
-            .unwrap_err();
-
-        assert!(err.is_invalid_parameter());
-        assert!(err.to_string().contains("malformed bucket name"));
-
+    #[test_case::test_case("projects/_/buckets/a", "a" ; "single char bucket id")]
+    #[test_case::test_case("projects/_/buckets/my-bucket", "my-bucket" ; "standard bucket id")]
+    #[test_case::test_case("projects/_/buckets/my.bucket_1", "my.bucket_1" ; "dotted and underscored bucket id")]
+    #[test_case::test_case("projects/_/buckets/1bucket", "1bucket" ; "leading digit bucket id")]
+    #[test_case::test_case("projects/_/buckets/-my-bucket", "-my-bucket" ; "bucket id with leading hyphen")]
+    #[test_case::test_case("projects/_/buckets/my-bucket-", "my-bucket-" ; "bucket id with trailing hyphen")]
+    #[test_case::test_case("projects/_/buckets/_my-bucket", "_my-bucket" ; "bucket id with leading underscore")]
+    #[test_case::test_case("projects/_/buckets/my-bucket_", "my-bucket_" ; "bucket id with trailing underscore")]
+    fn validate_bucket_name_accepts_valid_bucket_id(bucket: &str, want_id: &str) -> TestResult {
+        for style in [
+            UrlStyle::PathStyle,
+            UrlStyle::BucketBoundHostname,
+            UrlStyle::VirtualHostedStyle,
+        ] {
+            let got = validate_bucket_name(bucket, style)?;
+            assert_eq!(got, want_id, "bucket={bucket}, style={style:?}");
+        }
         Ok(())
+    }
+
+    #[test_case::test_case("projects/_/buckets/a..b", "a..b" ; "bucket id with consecutive dots")]
+    #[test_case::test_case("projects/_/buckets/.my-bucket", ".my-bucket" ; "bucket id with leading dot")]
+    #[test_case::test_case("projects/_/buckets/my-bucket.", "my-bucket." ; "bucket id with trailing dot")]
+    #[test_case::test_case("projects/_/buckets/My-Bucket", "My-Bucket" ; "bucket id with uppercase")]
+    fn validate_bucket_name_accepts_path_and_bucket_bound_styles(
+        bucket: &str,
+        want_id: &str,
+    ) -> TestResult {
+        for style in [UrlStyle::PathStyle, UrlStyle::BucketBoundHostname] {
+            let got = validate_bucket_name(bucket, style)?;
+            assert_eq!(got, want_id, "bucket={bucket}, style={style:?}");
+        }
+        Ok(())
+    }
+
+    const ERR_PREFIX: &str = "it must start with `projects/_/buckets/`";
+    const ERR_EMPTY_OR_DOT: &str = "bucket ID must be non-empty and must not be `.` or `..`";
+    const ERR_CHARS: &str =
+        "bucket ID may only contain ASCII alphanumeric characters, `-`, `_`, or `.`";
+
+    #[test_case::test_case("invalid-bucket-name", ERR_PREFIX ; "missing prefix")]
+    #[test_case::test_case("projects/_/buckets/", ERR_EMPTY_OR_DOT ; "empty bucket id")]
+    #[test_case::test_case("projects/_/buckets/.", ERR_EMPTY_OR_DOT ; "single dot bucket id")]
+    #[test_case::test_case("projects/_/buckets/..", ERR_EMPTY_OR_DOT ; "double dot bucket id")]
+    #[test_case::test_case("projects/_/buckets/my-bucket/extra", ERR_CHARS ; "bucket id with slash")]
+    #[test_case::test_case("projects/_/buckets/my-bucket\\extra", ERR_CHARS ; "bucket id with backslash")]
+    #[test_case::test_case("projects/_/buckets/my-bucket?k=v", ERR_CHARS ; "bucket id with query delimiter")]
+    #[test_case::test_case("projects/_/buckets/my-bucket#frag", ERR_CHARS ; "bucket id with fragment delimiter")]
+    #[test_case::test_case("projects/_/buckets/%2e%2e", ERR_CHARS ; "bucket id with percent encoding")]
+    #[test_case::test_case("projects/_/buckets/a%20b", ERR_CHARS ; "bucket id with interior percent")]
+    #[test_case::test_case("projects/_/buckets/my@bucket", ERR_CHARS ; "bucket id with at sign")]
+    #[test_case::test_case("projects/_/buckets/my:bucket", ERR_CHARS ; "bucket id with colon")]
+    #[test_case::test_case("projects/_/buckets/my bucket", ERR_CHARS ; "bucket id with space")]
+    #[test_case::test_case("projects/_/buckets/my\nbucket", ERR_CHARS ; "bucket id with newline")]
+    #[test_case::test_case("projects/_/buckets/test-\u{e9}", ERR_CHARS ; "bucket id with non-ascii")]
+    #[test_case::test_case("projects/_/buckets/projects/_/buckets/b", ERR_CHARS ; "doubled prefix")]
+    fn validate_bucket_name_rejects_malformed_bucket_id(bucket: &str, want_err: &str) {
+        for style in [
+            UrlStyle::PathStyle,
+            UrlStyle::BucketBoundHostname,
+            UrlStyle::VirtualHostedStyle,
+        ] {
+            let err = validate_bucket_name(bucket, style)
+                .expect_err("malformed bucket name should error");
+            assert!(
+                err.is_invalid_parameter(),
+                "bucket={bucket}, style={style:?}, err={err:?}"
+            );
+            assert!(
+                err.to_string().contains(want_err),
+                "bucket={bucket}, style={style:?}, want_err={want_err}, err={err:?}"
+            );
+        }
+    }
+
+    const ERR_VH_LOWER: &str = "bucket ID must be lowercase for virtual-hosted style URLs";
+    const ERR_VH_DOTS: &str =
+        "bucket ID must not start or end with `.` or contain `..` for virtual-hosted style URLs";
+
+    #[test_case::test_case("projects/_/buckets/My-Bucket", ERR_VH_LOWER ; "leading uppercase")]
+    #[test_case::test_case("projects/_/buckets/my-Bucket", ERR_VH_LOWER ; "interior uppercase")]
+    #[test_case::test_case("projects/_/buckets/a..b", ERR_VH_DOTS ; "consecutive dots")]
+    #[test_case::test_case("projects/_/buckets/.my-bucket", ERR_VH_DOTS ; "leading dot")]
+    #[test_case::test_case("projects/_/buckets/my-bucket.", ERR_VH_DOTS ; "trailing dot")]
+    fn validate_bucket_name_rejects_virtual_hosted_incompatible_bucket_id(
+        bucket: &str,
+        want_err: &str,
+    ) {
+        let err = validate_bucket_name(bucket, UrlStyle::VirtualHostedStyle)
+            .expect_err("virtual-hosted style should reject incompatible bucket ID");
+        assert!(err.is_invalid_parameter(), "bucket={bucket}, err={err:?}");
+        assert!(
+            err.to_string().contains(want_err),
+            "bucket={bucket}, want_err={want_err}, err={err:?}"
+        );
     }
 
     #[tokio::test]
@@ -850,7 +1043,8 @@ mod tests {
 
         let endpoint = builder.resolve_endpoint_url()?;
         // Act
-        let url = endpoint.canonical_url(&builder.scope, builder.url_style);
+        let bucket_id = validate_bucket_name(builder.scope.raw_bucket(), builder.url_style)?;
+        let url = endpoint.canonical_url(bucket_id, &builder.scope, builder.url_style);
         // Assert
         assert_eq!(url, expected_url);
 
@@ -866,10 +1060,11 @@ mod tests {
     fn signed_url_path_survives_url_parsing(object: &str) -> TestResult {
         // Arrange
         let builder = SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", object);
+        let bucket_id = validate_bucket_name(builder.scope.raw_bucket(), builder.url_style)?;
         let endpoint = builder.resolve_endpoint_url()?;
         // Act
-        let canonical_url = endpoint.canonical_url(&builder.scope, builder.url_style);
-        let canonical_uri = builder.scope.canonical_uri(builder.url_style);
+        let canonical_url = endpoint.canonical_url(bucket_id, &builder.scope, builder.url_style);
+        let canonical_uri = builder.scope.canonical_uri(bucket_id, builder.url_style);
         // Assert
         let parsed = url::Url::parse(&canonical_url)?;
         assert_eq!(parsed.path(), canonical_uri);

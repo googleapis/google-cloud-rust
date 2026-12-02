@@ -227,6 +227,52 @@ impl ReqwestClient {
         url
     }
 
+    /// Validates that `url` is an allowed target for this client.
+    ///
+    /// A URL is allowed when it uses `http` or `https`, contains no userinfo,
+    /// and either:
+    /// - has the same origin (scheme, host, and port) as the configured
+    ///   endpoint, or
+    /// - uses `https` on port 443 to a valid service host in the active
+    ///   universe domain (only when the configured endpoint itself uses
+    ///   `https`).
+    pub fn validate_url(
+        &self,
+        url: &str,
+        default_endpoint: &str,
+    ) -> std::result::Result<Url, ValidateUrlError> {
+        let parsed = Url::parse(url)
+            .map_err(|e| ValidateUrlError(ValidateUrlErrorKind::Parse(Box::new(e))))?;
+        if !matches!(parsed.scheme(), "http" | "https") {
+            return Err(ValidateUrlError(ValidateUrlErrorKind::UnsupportedScheme(
+                parsed.scheme().to_string(),
+            )));
+        }
+        if !parsed.username().is_empty() || parsed.password().is_some() {
+            return Err(ValidateUrlError(ValidateUrlErrorKind::UserinfoNotAllowed));
+        }
+        if parsed.origin() == self.url.origin() {
+            return Ok(parsed);
+        }
+        if self.url.scheme() == "https"
+            && parsed.scheme() == "https"
+            && parsed.port_or_known_default() == Some(443)
+            && parsed.host_str().is_some_and(|host| {
+                crate::host::is_service_host_in_universe(
+                    host,
+                    default_endpoint,
+                    &self.universe_domain,
+                )
+            })
+        {
+            return Ok(parsed);
+        }
+        Err(ValidateUrlError(ValidateUrlErrorKind::UnexpectedOrigin {
+            target: parsed.origin().ascii_serialization(),
+            configured: self.url.origin().ascii_serialization(),
+        }))
+    }
+
     /// Creates a builder for a plain HTTP request.
     ///
     /// Most crates in google-cloud-rust use this struct to make RPCs over HTTP,
@@ -237,6 +283,10 @@ impl ReqwestClient {
     /// This function is used to make such requests. It returns a builder that
     /// is more constrained than a `reqwest::RequestBuilder`, but also harder to
     /// use incorrectly.
+    ///
+    /// `url` is validated with [`Self::validate_url()`] before creating the
+    /// request builder. Callers that want an earlier or domain-specific error
+    /// may also call [`Self::validate_url()`] directly.
     ///
     /// # Example
     /// ```
@@ -263,9 +313,15 @@ impl ReqwestClient {
         url: &str,
         default_endpoint: &str,
     ) -> Result<HttpRequestBuilder> {
-        let parsed_url = Url::parse(url).map_err(Error::binding)?;
-        let host = crate::host::header(Some(url), default_endpoint, &self.universe_domain)
-            .map_err(|e| e.gax())?;
+        let parsed_url = self
+            .validate_url(url, default_endpoint)
+            .map_err(Error::binding)?;
+        let host = crate::host::header(
+            Some(parsed_url.as_str()),
+            default_endpoint,
+            &self.universe_domain,
+        )
+        .map_err(|e| e.gax())?;
         let builder = self
             .inner
             .request(method, parsed_url)
@@ -589,6 +645,23 @@ pub fn map_send_error(err: ::reqwest::Error) -> Error {
         e if e.is_timeout() => Error::timeout(e),
         e => Error::io(e),
     }
+}
+
+/// Error returned when an explicit URL fails validation in [`ReqwestClient::validate_url`].
+#[derive(Debug, thiserror::Error)]
+#[error(transparent)]
+pub struct ValidateUrlError(ValidateUrlErrorKind);
+
+#[derive(Debug, thiserror::Error)]
+enum ValidateUrlErrorKind {
+    #[error("invalid URL: {0}")]
+    Parse(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("unsupported URL scheme `{0}`")]
+    UnsupportedScheme(String),
+    #[error("URL must not contain userinfo")]
+    UserinfoNotAllowed,
+    #[error("URL origin `{target}` does not match configured endpoint `{configured}`")]
+    UnexpectedOrigin { target: String, configured: String },
 }
 
 #[derive(Default)]

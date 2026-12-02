@@ -106,7 +106,7 @@ where
 {
     quota_project_id: Option<String>,
     universe_domain_override: Option<String>,
-    universe_domain: OnceLock<Option<String>>,
+    universe_domain: OnceLock<String>,
     token_provider: T,
     mds_client: MDSClient,
     retry_policy: Arc<dyn RetryPolicy>,
@@ -405,7 +405,7 @@ where
             return Some(ud.clone());
         }
         if let Some(ud) = self.universe_domain.get() {
-            return ud.clone();
+            return Some(ud.clone());
         }
 
         // No overrides and no cache. Try to fetch from MDS.
@@ -419,18 +419,10 @@ where
             .await;
         match response {
             Ok(universe_domain) => {
-                let _ = self.universe_domain.set(Some(universe_domain.clone()));
+                let _ = self.universe_domain.set(universe_domain.clone());
                 Some(universe_domain)
             }
-            Err(e) => {
-                if !e.is_transient() {
-                    // Only cache None if the error is permanent (e.g., 404 on GDU)
-                    let _ = self.universe_domain.set(None);
-                }
-                // Return None but do not cache it if it's transient,
-                // allowing subsequent calls to retry or try again.
-                None
-            }
+            Err(_) => None,
         }
     }
 }
@@ -1181,7 +1173,10 @@ mod tests {
         };
 
         let universe_domain = creds.universe_domain().await;
-        assert!(universe_domain.is_none());
+        assert_eq!(
+            universe_domain.as_deref(),
+            Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN)
+        );
         Ok(())
     }
 
@@ -1326,10 +1321,16 @@ mod tests {
         };
 
         let universe_domain = creds.universe_domain().await;
-        assert_eq!(universe_domain, None);
+        assert_eq!(
+            universe_domain.as_deref(),
+            Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN)
+        );
 
         let universe_domain = creds.universe_domain().await;
-        assert_eq!(universe_domain, None);
+        assert_eq!(
+            universe_domain.as_deref(),
+            Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN)
+        );
 
         Ok(())
     }

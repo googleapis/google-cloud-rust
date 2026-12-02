@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::client::{StorageInner, apply_customer_supplied_encryption_headers};
+use super::client::{StorageInner, apply_customer_supplied_encryption_headers, encoded_bucket_id};
 use crate::model::Object;
 use crate::retry_policy::ContinueOn308;
 use crate::storage::checksum::details::ChecksummedSource;
@@ -92,18 +92,12 @@ impl<S> PerformUpload<S> {
             )));
         let response = builder
             .send(options, AttemptInfo::new(attempt_count))
-            .await
-            .map_err(Error::io)?;
-        self::handle_start_resumable_upload_response(response).await
+            .await?;
+        self::handle_start_resumable_upload_response(&self.inner.client, response).await
     }
 
     async fn start_resumable_upload_request(&self) -> Result<HttpRequestBuilder> {
-        let bucket = &self.resource().bucket;
-        let bucket_id = bucket.strip_prefix("projects/_/buckets/").ok_or_else(|| {
-            Error::binding(format!(
-                "malformed bucket name, it must start with `projects/_/buckets/`: {bucket}"
-            ))
-        })?;
+        let bucket_id = encoded_bucket_id(&self.resource().bucket)?;
         let object = &self.resource().name;
         let builder = self
             .inner
@@ -149,8 +143,7 @@ impl<S> PerformUpload<S> {
             );
         let response = builder
             .send(options, AttemptInfo::new(attempt_count))
-            .await
-            .map_err(Error::io)?;
+            .await?;
         self::query_resumable_upload_handle_response(response).await
     }
 
@@ -188,7 +181,10 @@ impl<S> PerformUpload<S> {
     }
 }
 
-async fn handle_start_resumable_upload_response(response: Response) -> Result<String> {
+async fn handle_start_resumable_upload_response(
+    client: &gaxi::http::ReqwestClient,
+    response: Response,
+) -> Result<String> {
     if !response.status().is_success() {
         return gaxi::http::to_http_error(response).await;
     }
@@ -196,7 +192,11 @@ async fn handle_start_resumable_upload_response(response: Response) -> Result<St
         .headers()
         .get("Location")
         .ok_or_else(|| Error::deser("missing Location header in start resumable upload"))?;
-    location.to_str().map_err(Error::deser).map(str::to_string)
+    let location = location.to_str().map_err(Error::deser)?;
+    let validated = client
+        .validate_url(location, crate::storage::DEFAULT_HOST)
+        .map_err(Error::deser)?;
+    Ok(validated.into())
 }
 
 async fn query_resumable_upload_handle_response(

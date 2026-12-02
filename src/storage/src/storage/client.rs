@@ -288,12 +288,21 @@ where
     ///
     /// This method allows you to incrementally append data to a single object.
     ///
+    /// Opening a new appendable object without a
+    /// [`set_if_generation_match`][OpenAppendableObject::set_if_generation_match]
+    /// precondition is treated as non-idempotent, so transient errors during the
+    /// initial open handshake are not retried. Set `set_if_generation_match(0)`
+    /// when creating a brand-new object so the client can safely retry opening
+    /// the stream. Once opened, mid-stream reconnections target the created
+    /// object's generation and write handle and are retried automatically.
+    ///
     /// # Example
     /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
     /// let mut writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
+    ///     .set_if_generation_match(0)
     ///     .send()
     ///     .await?;
     ///
@@ -388,7 +397,6 @@ impl Storage {
 }
 
 impl StorageInner {
-    /// Builds a client assuming `config.cred` and `config.endpoint` are initialized, panics otherwise.
     pub(self) fn new(
         client: gaxi::http::ReqwestClient,
         options: RequestOptions,
@@ -950,20 +958,11 @@ impl ClientBuilder {
         Ok(())
     }
 
-    pub(crate) fn apply_default_endpoint(&mut self) -> BuilderResult<()> {
-        let _ = self
-            .config
-            .endpoint
-            .get_or_insert_with(|| super::DEFAULT_HOST.to_string());
-        Ok(())
-    }
-
-    // Breaks the builder into its parts, with defaults applied.
+    // Breaks the builder into its parts, with default credentials applied.
     pub(crate) fn into_parts(
         mut self,
     ) -> google_cloud_gax::client_builder::Result<(ClientConfig, RequestOptions)> {
         self.apply_default_credentials()?;
-        self.apply_default_endpoint()?;
         let request_options =
             RequestOptions::new_with_client_config(&self.config, self.common_options);
         Ok((self.config, request_options))
@@ -991,6 +990,28 @@ pub(crate) fn enc(value: &str) -> String {
     percent_encoding::utf8_percent_encode(value, &ENCODED_CHARS).to_string()
 }
 
+/// Extracts and percent-encodes the bucket ID from a `projects/_/buckets/{bucket}` resource name.
+///
+/// Returns a binding error if the name lacks the `projects/_/buckets/` prefix, or
+/// if the bucket ID is empty, `.`, `..`, or contains `/`. This is a path-building
+/// check rather than service-side bucket validation: URL parsers resolve `.` and
+/// `..` (including percent-encoded forms) as dot segments, and a bucket ID segment
+/// in `projects/_/buckets/{bucket}` cannot be empty or contain `/`. Remaining
+/// special characters are percent-encoded via [`enc`].
+pub(crate) fn encoded_bucket_id(bucket: &str) -> crate::Result<String> {
+    let bucket_id = bucket.strip_prefix("projects/_/buckets/").ok_or_else(|| {
+        crate::Error::binding(format!(
+            "malformed bucket name, it must start with `projects/_/buckets/`: {bucket}"
+        ))
+    })?;
+    if bucket_id.is_empty() || matches!(bucket_id, "." | "..") || bucket_id.contains('/') {
+        return Err(crate::Error::binding(format!(
+            "malformed bucket name, bucket ID must be non-empty, must not be `.` or `..`, and must not contain `/`: {bucket}"
+        )));
+    }
+    Ok(enc(bucket_id))
+}
+
 pub(crate) fn apply_customer_supplied_encryption_headers(
     builder: HttpRequestBuilder,
     common_object_request_params: &Option<crate::model::CommonObjectRequestParams>,
@@ -1015,10 +1036,14 @@ pub(crate) fn apply_customer_supplied_encryption_headers(
 pub(crate) mod tests {
     use super::*;
     use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
+    use google_cloud_auth::credentials::{CacheableResource, EntityTag};
+    use google_cloud_auth::errors::CredentialsError;
     use google_cloud_gax::retry_result::RetryResult;
     use google_cloud_gax::retry_state::RetryState;
+    use google_cloud_test_utils::test_layer::TestLayer;
     use pretty_assertions::assert_eq;
     use std::{sync::Arc, time::Duration};
+    use test_case::test_case;
 
     #[test]
     fn default_settings() {
@@ -1057,6 +1082,191 @@ pub(crate) mod tests {
             Some("my-universe.com"),
             "{config:?}"
         );
+    }
+
+    fn mock_credentials(universe_domain: Option<&str>, fail_headers: bool) -> Credentials {
+        let mut mock = MockCredentials::new();
+        let ud = universe_domain.map(str::to_string);
+        mock.expect_universe_domain().returning(move || ud.clone());
+        mock.expect_headers().returning(move |_| {
+            if fail_headers {
+                Err(CredentialsError::from_msg(false, "stop before network"))
+            } else {
+                Ok(CacheableResource::New {
+                    data: http::HeaderMap::new(),
+                    entity_tag: EntityTag::default(),
+                })
+            }
+        });
+        Credentials::from(mock)
+    }
+
+    #[test]
+    fn into_parts_preserves_unset_endpoint() -> anyhow::Result<()> {
+        let builder = Storage::builder().with_credentials(Anonymous::new().build());
+        let (config, _options) = builder.into_parts()?;
+        assert_eq!(config.endpoint, None, "{config:?}");
+
+        let builder = Storage::builder()
+            .with_credentials(Anonymous::new().build())
+            .with_endpoint("https://custom.example.com");
+        let (config, _options) = builder.into_parts()?;
+        assert_eq!(
+            config.endpoint.as_deref(),
+            Some("https://custom.example.com"),
+            "{config:?}"
+        );
+        Ok(())
+    }
+
+    #[test_case(
+        None,
+        None,
+        "https://storage.googleapis.com/storage/v1/b/bucket/o/object",
+        "storage.googleapis.com";
+        "default universe domain"
+    )]
+    #[test_case(
+        Some("my-universe.com"),
+        None,
+        "https://storage.my-universe.com/storage/v1/b/bucket/o/object",
+        "storage.my-universe.com";
+        "custom universe domain via builder"
+    )]
+    #[test_case(
+        None,
+        Some("https://private.googleapis.com"),
+        "https://private.googleapis.com/storage/v1/b/bucket/o/object",
+        "storage.googleapis.com";
+        "explicit VPC-SC endpoint with default universe domain"
+    )]
+    #[test_case(
+        Some("my-universe.com"),
+        Some("https://private.my-universe.com"),
+        "https://private.my-universe.com/storage/v1/b/bucket/o/object",
+        "storage.my-universe.com";
+        "explicit VPC-SC endpoint with custom universe domain"
+    )]
+    #[test_case(
+        Some("my-universe.com"),
+        Some("https://storage.us-central1.rep.my-universe.com"),
+        "https://storage.us-central1.rep.my-universe.com/storage/v1/b/bucket/o/object",
+        "storage.us-central1.rep.my-universe.com";
+        "explicit regional endpoint with custom universe domain"
+    )]
+    #[test_case(
+        Some("my-universe.com"),
+        Some("https://custom.example.com"),
+        "https://custom.example.com/storage/v1/b/bucket/o/object",
+        "custom.example.com";
+        "explicit custom endpoint with custom universe domain"
+    )]
+    #[tokio::test]
+    async fn http_endpoint(
+        universe_domain: Option<&str>,
+        endpoint_override: Option<&str>,
+        want_url: &str,
+        want_host: &str,
+    ) -> anyhow::Result<()> {
+        let mut builder =
+            Storage::builder().with_credentials(mock_credentials(universe_domain, false));
+        if let Some(ud) = universe_domain {
+            builder = builder.with_universe_domain(ud);
+        }
+        if let Some(ep) = endpoint_override {
+            builder = builder.with_endpoint(ep);
+        }
+        let inner = StorageInner::from_parts(builder).await?;
+        let request = inner
+            .client
+            .http_builder(
+                gaxi::http::reqwest::Method::GET,
+                "/storage/v1/b/bucket/o/object",
+            )
+            .build_for_tests()
+            .await?;
+
+        assert_eq!(request.url().as_str(), want_url, "{request:?}");
+        assert_eq!(
+            request
+                .headers()
+                .get(http::header::HOST)
+                .and_then(|v| v.to_str().ok()),
+            Some(want_host),
+            "{request:?}"
+        );
+        Ok(())
+    }
+
+    #[test_case(None, None, "storage.googleapis.com"; "default universe domain")]
+    #[test_case(Some("my-universe.com"), None, "storage.my-universe.com"; "custom universe domain via builder")]
+    #[test_case(
+        None,
+        Some("https://private.googleapis.com"),
+        "private.googleapis.com";
+        "explicit VPC-SC endpoint with default universe domain"
+    )]
+    #[test_case(
+        Some("my-universe.com"),
+        Some("https://private.my-universe.com"),
+        "private.my-universe.com";
+        "explicit VPC-SC endpoint with custom universe domain"
+    )]
+    #[test_case(
+        Some("my-universe.com"),
+        Some("https://custom.example.com"),
+        "custom.example.com";
+        "explicit custom endpoint with custom universe domain"
+    )]
+    #[tokio::test]
+    async fn grpc_endpoint(
+        universe_domain: Option<&str>,
+        endpoint_override: Option<&str>,
+        want_server_address: &str,
+    ) -> anyhow::Result<()> {
+        let guard = TestLayer::initialize();
+
+        let mut builder = Storage::builder()
+            .with_credentials(mock_credentials(universe_domain, true))
+            .with_tracing();
+        if let Some(ud) = universe_domain {
+            builder = builder.with_universe_domain(ud);
+        }
+        if let Some(ep) = endpoint_override {
+            builder = builder.with_endpoint(ep);
+        }
+        let inner = StorageInner::from_parts(builder).await?;
+
+        let result = inner
+            .grpc
+            .execute::<
+                crate::google::storage::v2::BidiReadObjectRequest,
+                crate::google::storage::v2::BidiReadObjectResponse,
+            >(
+                gaxi::grpc::tonic::Extensions::new(),
+                http::uri::PathAndQuery::from_static("/google.storage.v2.Storage/BidiReadObject"),
+                crate::google::storage::v2::BidiReadObjectRequest::default(),
+                google_cloud_gax::options::RequestOptions::default(),
+                "test-client",
+                "",
+            )
+            .await;
+        assert!(
+            matches!(result, Err(ref e) if e.is_authentication()),
+            "{result:?}"
+        );
+
+        let captured = TestLayer::capture(&guard);
+        let span = captured
+            .iter()
+            .find(|s| s.name == "grpc.request")
+            .unwrap_or_else(|| panic!("missing `grpc.request` span in capture: {captured:#?}"));
+        assert_eq!(
+            span.attributes.get("server.address"),
+            Some(&want_server_address.to_string().into()),
+            "{span:?}"
+        );
+        Ok(())
     }
 
     #[test]
@@ -1164,6 +1374,22 @@ pub(crate) mod tests {
         }
     }
 
+    mockall::mock! {
+        #[derive(Debug)]
+        pub Credentials {}
+
+        impl google_cloud_auth::credentials::CredentialsProvider for Credentials {
+            async fn headers(
+                &self,
+                extensions: http::Extensions,
+            ) -> std::result::Result<
+                google_cloud_auth::credentials::CacheableResource<http::HeaderMap>,
+                google_cloud_gax::error::CredentialsError,
+            >;
+            async fn universe_domain(&self) -> Option<String>;
+        }
+    }
+
     #[test]
     fn enc_only_keeps_unreserved_ascii() {
         // Arrange
@@ -1191,5 +1417,89 @@ pub(crate) mod tests {
         let got = enc(input);
         // Assert
         assert_eq!(got, "test-%C3%A9%20%F0%9F%98%80");
+    }
+
+    #[test_case("projects/_/buckets/my-bucket", "my-bucket")]
+    #[test_case("projects/_/buckets/my.bucket_1~a", "my.bucket_1~a")]
+    #[test_case("projects/_/buckets/a..b", "a..b")]
+    #[test_case("projects/_/buckets/...", "...")]
+    #[test_case("projects/_/buckets/a\\..\\b", "a%5C..%5Cb")]
+    #[test_case("projects/_/buckets/a?b=c#d", "a%3Fb%3Dc%23d")]
+    #[test_case("projects/_/buckets/%2e%2e", "%252e%252e")]
+    #[test_case("projects/_/buckets/a%2Fb", "a%252Fb")]
+    #[test_case("projects/_/buckets/bucket name", "bucket%20name")]
+    #[test_case("projects/_/buckets/test-\u{e9}", "test-%C3%A9")]
+    fn encoded_bucket_id_valid(bucket: &str, want: &str) -> anyhow::Result<()> {
+        let got = encoded_bucket_id(bucket)?;
+        assert_eq!(got, want);
+        Ok(())
+    }
+
+    #[test_case("malformed"; "missing prefix")]
+    #[test_case("projects/_/buckets/"; "empty bucket ID")]
+    #[test_case("projects/_/buckets/."; "dot segment")]
+    #[test_case("projects/_/buckets/.."; "dot-dot segment")]
+    #[test_case("projects/_/buckets/a/b"; "slash in bucket ID")]
+    #[test_case("projects/_/buckets/../other-bucket"; "dot-dot prefix with slash")]
+    #[test_case("projects/_/buckets/a/"; "trailing slash")]
+    fn encoded_bucket_id_invalid(bucket: &str) {
+        let err = encoded_bucket_id(bucket).expect_err("malformed bucket name should error");
+        assert!(err.is_binding(), "bucket={bucket}, err={err:?}");
+    }
+
+    #[tokio::test]
+    async fn malformed_bucket_sends_no_http_requests() -> anyhow::Result<()> {
+        let server = httptest::Server::run();
+        server.expect(
+            httptest::Expectation::matching(httptest::matchers::any())
+                .times(0)
+                .respond_with(httptest::responders::status_code(200)),
+        );
+        let client = Storage::builder()
+            .with_endpoint(format!("http://{}", server.addr()))
+            .with_credentials(Anonymous::new().build())
+            .build()
+            .await?;
+
+        let bucket = "projects/_/buckets/../other-bucket";
+
+        let err = client
+            .read_object(bucket, "object")
+            .send()
+            .await
+            .expect_err("read_object with malformed bucket should fail locally");
+        assert!(err.is_binding(), "{err:?}");
+
+        let err = client
+            .write_object(bucket, "object", "hello")
+            .send_unbuffered()
+            .await
+            .expect_err("single-shot unbuffered upload with malformed bucket should fail locally");
+        assert!(err.is_binding(), "{err:?}");
+
+        let err = client
+            .write_object(bucket, "object", "hello")
+            .send_buffered()
+            .await
+            .expect_err("single-shot buffered upload with malformed bucket should fail locally");
+        assert!(err.is_binding(), "{err:?}");
+
+        let err = client
+            .write_object(bucket, "object", "hello")
+            .with_resumable_upload_threshold(0_usize)
+            .send_unbuffered()
+            .await
+            .expect_err("resumable unbuffered upload with malformed bucket should fail locally");
+        assert!(err.is_binding(), "{err:?}");
+
+        let err = client
+            .write_object(bucket, "object", "hello")
+            .with_resumable_upload_threshold(0_usize)
+            .send_buffered()
+            .await
+            .expect_err("resumable buffered upload with malformed bucket should fail locally");
+        assert!(err.is_binding(), "{err:?}");
+
+        Ok(())
     }
 }
