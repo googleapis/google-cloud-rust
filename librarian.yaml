@@ -1808,6 +1808,9 @@ libraries:
     copyright_year: "2024"
     rust:
       package_name_override: google-cloud-type
+  - name: google-cloud-universalledger-v1
+    version: 1.0.0
+    copyright_year: "2026"
   - name: google-cloud-vectorsearch-v1
     version: 1.7.0
     copyright_year: "2026"
