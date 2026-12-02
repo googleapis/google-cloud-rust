@@ -201,11 +201,14 @@ impl Credentials {
     /// cloud or a sovereign/air-gapped deployment. The universe domain is used to
     /// construct base URLs for API endpoints within that environment.
     ///
-    /// Returns `Ok(Some(domain))` when the credentials specify a universe domain,
-    /// `Ok(None)` when none is configured (callers should default to
-    /// `"googleapis.com"`), or `Err` if the universe domain could not be retrieved
-    /// (for example, if the metadata server is unreachable or returns an unexpected
-    /// response).
+    /// Returns:
+    /// * `Ok(Some(domain))` when the credentials are associated with a specific
+    ///   universe domain (for example, `"googleapis.com"` for the default Google
+    ///   Cloud universe, or a custom universe domain).
+    /// * `Ok(None)` when the credentials are not associated with any universe
+    ///   domain (for example, anonymous credentials).
+    /// * `Err(...)` if the universe domain could not be retrieved (for example,
+    ///   if the metadata server is unreachable or returns an unexpected response).
     pub async fn try_universe_domain(&self) -> Result<Option<String>> {
         self.inner.try_universe_domain().await
     }
@@ -386,16 +389,29 @@ pub trait CredentialsProvider: std::fmt::Debug {
     /// Retrieves the universe domain associated with the credentials,
     /// returning an error if it cannot be determined.
     ///
+    /// Returns:
+    /// * `Ok(Some(domain))` when the credentials are associated with a specific
+    ///   universe domain (for example, `"googleapis.com"` or a custom universe
+    ///   domain).
+    /// * `Ok(None)` when the credentials are not associated with any universe
+    ///   domain (for example, anonymous credentials).
+    /// * `Err(...)` if the universe domain could not be retrieved.
+    ///
     /// The default implementation delegates to the deprecated
-    /// [`universe_domain`](Self::universe_domain) method. New implementations
-    /// should override this method directly instead of `universe_domain`.
+    /// [`universe_domain`](Self::universe_domain) method and maps `None` to
+    /// `Ok(Some("googleapis.com"))` for backwards compatibility. New
+    /// implementations should override this method directly instead of
+    /// `universe_domain`.
     fn try_universe_domain(&self) -> impl Future<Output = Result<Option<String>>> + Send
     where
         Self: Sync,
     {
         async {
             #[allow(deprecated)]
-            Ok(self.universe_domain().await)
+            let ud = self.universe_domain().await;
+            Ok(Some(ud.unwrap_or_else(|| {
+                crate::constants::DEFAULT_UNIVERSE_DOMAIN.to_string()
+            })))
         }
     }
 }
@@ -438,7 +454,9 @@ pub(crate) mod dynamic {
         /// Retrieves the universe domain associated with the credentials,
         /// returning an error if it cannot be determined.
         async fn try_universe_domain(&self) -> Result<Option<String>> {
-            Ok(self.universe_domain().await)
+            Ok(Some(self.universe_domain().await.unwrap_or_else(|| {
+                crate::constants::DEFAULT_UNIVERSE_DOMAIN.to_string()
+            })))
         }
     }
 
