@@ -47,7 +47,9 @@
 //! [Google Distributed Cloud]: https://docs.cloud.google.com/distributed-cloud/docs
 
 use super::internal::sts_exchange::{ExchangeTokenRequest, STSHandler};
-use crate::constants::{GDCH_SERVICEACCOUNT_TOKEN_TYPE, TOKEN_EXCHANGE_TOKEN_TYPE};
+use crate::constants::{
+    DEFAULT_UNIVERSE_DOMAIN, GDCH_SERVICEACCOUNT_TOKEN_TYPE, TOKEN_EXCHANGE_TOKEN_TYPE,
+};
 use crate::credentials::dynamic::{AccessTokenCredentialsProvider, CredentialsProvider};
 use crate::credentials::errors::CredentialsError;
 use crate::credentials::service_account::jws::{JwsClaims, JwsHeader};
@@ -425,6 +427,11 @@ impl CredentialsProvider for GdchServiceAccountCredentials {
             .maybe_quota_project_id(self.quota_project_id.as_deref())
             .build()
     }
+
+    async fn universe_domain(&self) -> Option<String> {
+        // GDCH keys have no universe field; return the default universe domain (`googleapis.com`).
+        Some(DEFAULT_UNIVERSE_DOMAIN.to_string())
+    }
 }
 
 #[async_trait]
@@ -769,6 +776,16 @@ mod tests {
         let err = creds.access_token().await.unwrap_err();
         assert!(!err.is_transient(), "{err:?}");
 
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn universe_domain() -> TestResult {
+        let creds = Builder::new("test-audience", get_mock_key_json()).build()?;
+        assert_eq!(
+            creds.universe_domain().await.as_deref(),
+            Some(DEFAULT_UNIVERSE_DOMAIN)
+        );
         Ok(())
     }
 }
