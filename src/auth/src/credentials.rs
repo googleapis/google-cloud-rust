@@ -970,6 +970,7 @@ pub mod testing {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::constants::TRUST_BOUNDARY_HEADER;
     use crate::errors::is_gax_error_retryable;
     use base64::Engine;
     use google_cloud_gax::backoff_policy::BackoffPolicy;
@@ -1115,7 +1116,7 @@ pub(crate) mod tests {
     ) -> Option<String> {
         match headers {
             CacheableResource::New { data, .. } => data
-                .get("x-allowed-locations")
+                .get(TRUST_BOUNDARY_HEADER)
                 .and_then(|token_value| token_value.to_str().ok())
                 .map(|s| s.to_string()),
             CacheableResource::NotModified => None,
