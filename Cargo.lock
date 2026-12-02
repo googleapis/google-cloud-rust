@@ -453,7 +453,7 @@ dependencies = [
  "google-cloud-auth",
  "google-cloud-bigquery",
  "integration-tests-o11y",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "opentelemetry",
  "opentelemetry_sdk",
  "serde",
@@ -511,7 +511,7 @@ dependencies = [
  "clap",
  "google-cloud-bigquery",
  "google-cloud-bigquery-v2",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "rand 0.10.4",
  "tokio",
 ]
@@ -2179,7 +2179,7 @@ dependencies = [
  "http",
  "httptest",
  "hyper",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "jsonwebtoken",
  "mockall",
  "mutants",
@@ -5524,7 +5524,7 @@ dependencies = [
  "http-body",
  "http-body-util",
  "httptest",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "md5",
  "mockall",
  "multer",
@@ -7338,7 +7338,7 @@ dependencies = [
  "google-cloud-gax",
  "google-cloud-lro",
  "google-cloud-test-utils",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -7419,7 +7419,7 @@ dependencies = [
  "google-cloud-wkt",
  "http",
  "httptest",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "opentelemetry",
  "opentelemetry-appender-tracing",
  "opentelemetry-otlp",
@@ -7633,12 +7633,12 @@ dependencies = [
 
 [[package]]
 name = "jiff"
-version = "1.0.2"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c5e77cbfb9fff4798e283c2d69dff39fc2c45e7da017e5ce95b654e46ea41236"
+checksum = "379ed44bd4e16d3926160e2b3a78b79ca0952ef5c037f124f554842ba272ef92"
 dependencies = [
- "jiff-core 1.0.1",
- "jiff-static 1.0.2",
+ "jiff-core 1.1.0",
+ "jiff-static 1.1.0",
  "jiff-tzdb-platform 1.0.0",
  "log",
  "portable-atomic",
@@ -7658,9 +7658,9 @@ dependencies = [
 
 [[package]]
 name = "jiff-core"
-version = "1.0.1"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b6b46a105a9874634dd96231021526bf24ca04955a5998c59a9c7666e634b7b8"
+checksum = "0df46fc314b4f458aee614afcd8676ed6cb3637413aa359d47d2646cbc038b79"
 dependencies = [
  "log",
 ]
@@ -7679,11 +7679,11 @@ dependencies = [
 
 [[package]]
 name = "jiff-static"
-version = "1.0.2"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e9067a0b23e5be3147d56b2dcf652b18e6b1364caca93fb157653b6fbcab23a9"
+checksum = "27b729c549d3efb5855b3c80b0ee8ee1850d56330a127382fe2760965741c1f3"
 dependencies = [
- "jiff-core 1.0.1",
+ "jiff-core 1.1.0",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
@@ -8675,7 +8675,7 @@ dependencies = [
  "clap",
  "google-cloud-auth",
  "google-cloud-pubsub",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "prost",
  "pubsub-grpc-mock",
  "rand 0.10.4",
@@ -8695,7 +8695,7 @@ dependencies = [
  "google-cloud-pubsub",
  "google-cloud-test-utils",
  "google-cloud-wkt",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "rand 0.10.4",
  "tokio",
  "tracing",
@@ -8709,7 +8709,7 @@ dependencies = [
  "bytes",
  "clap",
  "google-cloud-pubsub",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "tokio",
 ]
 
@@ -9435,7 +9435,7 @@ dependencies = [
  "indexmap 1.9.3",
  "indexmap 2.14.2",
  "jiff 0.2.46",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "schemars 0.9.0",
  "schemars 1.2.3",
  "serde_core",
@@ -9718,7 +9718,7 @@ dependencies = [
  "google-cloud-auth",
  "google-cloud-gax",
  "google-cloud-storage",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "parse-size",
  "rand 0.10.4",
  "test-case",
@@ -9766,7 +9766,7 @@ dependencies = [
  "google-cloud-gax",
  "google-cloud-storage",
  "http",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "rand 0.10.4",
  "test-case",
  "tokio",
@@ -9786,7 +9786,7 @@ dependencies = [
  "google-cloud-gax",
  "google-cloud-storage",
  "integration-tests-o11y",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "opentelemetry_sdk",
  "parse-size",
  "pin-project",
