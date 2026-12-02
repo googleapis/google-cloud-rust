@@ -75,6 +75,7 @@ pub struct Spanner {
     channel_pool: ChannelPool,
     pub(crate) config: ClientConfig,
     pub(crate) is_emulator: bool,
+    pub(crate) is_stub: bool,
     pub(crate) instance_type: InstanceType,
     pub(crate) request_id_creator: Arc<RequestIdCreator>,
     #[cfg(feature = "builtin-metrics")]
@@ -138,6 +139,7 @@ impl google_cloud_gax::client_builder::internal::ClientFactory for Factory {
             channel_pool,
             config,
             is_emulator,
+            is_stub: false,
             instance_type,
             request_id_creator: Arc::new(RequestIdCreator::new()),
             #[cfg(feature = "builtin-metrics")]
@@ -331,10 +333,17 @@ pub trait SpannerBuilderExt: sealed::SpannerBuilderExt {
     ///
     /// - **Cloud Spanner**: Defaults to `true`. Export to Google Cloud Monitoring can also
     ///   be disabled by setting the environment variable `SPANNER_DISABLE_BUILTIN_METRICS=true`.
-    ///   When explicitly configured via this method, the programmatic setting takes precedence.
+    ///   When explicitly configured via this method, the programmatic setting overrides
+    ///   `SPANNER_DISABLE_BUILTIN_METRICS`, except where Cloud Monitoring export is
+    ///   automatically disabled below.
     ///
-    /// - **Spanner Omni & Emulator**: Defaults to `false`. Cloud Monitoring export is never
-    ///   enabled for Spanner Omni instances or when connecting to the Spanner emulator.
+    /// - **Automatic Disabling**: Cloud Monitoring export is never enabled for Spanner Omni
+    ///   instances, when connecting to the Spanner emulator, for clients created via
+    ///   [`Spanner::from_stub`](crate::client::Spanner::from_stub), for plaintext (`http://`)
+    ///   endpoints, or for non-standard HTTPS endpoints (such as custom/TPC endpoints without a
+    ///   matching universe domain, VPC-SC, Private Service Connect, or regional endpoints).
+    ///   When a non-standard HTTPS endpoint is configured without disabling Cloud Monitoring
+    ///   export, a warning is logged and export is disabled.
     ///
     /// # Independence from Custom Provider Export
     ///
@@ -807,6 +816,7 @@ impl Spanner {
             channel_pool,
             config: ClientConfig::default(),
             is_emulator: false,
+            is_stub: true,
             instance_type: InstanceType::Cloud,
             request_id_creator: Arc::new(RequestIdCreator::new()),
             #[cfg(feature = "builtin-metrics")]
@@ -840,6 +850,10 @@ impl Spanner {
 
     pub(crate) fn is_emulator(&self) -> bool {
         self.is_emulator
+    }
+
+    pub(crate) fn is_stub(&self) -> bool {
+        self.is_stub
     }
 
     pub(crate) fn instance_type(&self) -> InstanceType {
@@ -3784,6 +3798,7 @@ mod tests {
 
         let client = Spanner::from_stub(DummyStub);
 
+        assert!(client.is_stub(), "Client from stub should mark is_stub");
         assert_eq!(
             client.active_channel_count(),
             1,
@@ -3914,6 +3929,12 @@ mod tests {
             .database_client("projects/p/instances/i/databases/d")
             .build()
             .await?;
+
+        #[cfg(feature = "_internal-metrics")]
+        assert!(
+            !database_client.o11y.is_enabled(),
+            "Stub client must disable built-in Cloud Monitoring metrics"
+        );
 
         // 1. Query execution via single_use()
         let single_use_transaction = database_client.single_use().build();
@@ -4495,6 +4516,108 @@ mod tests {
             spanner.channel_pool.active_channel_count(),
             3,
             "Channel pool must have 3 channels from Arc<ChannelPoolConfig> extension"
+        );
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[tokio_test_no_panics]
+    async fn builder_endpoint_trimming_and_cloud_monitoring_eligibility() -> anyhow::Result<()> {
+        use crate::observability::metrics::{CloudMonitoringDecision, Observability};
+
+        let standard_client = Spanner::builder()
+            .with_endpoint("https://spanner.googleapis.com///")
+            .with_credentials(Anonymous::new().build())
+            .build()
+            .await?;
+        assert_eq!(
+            standard_client.config.endpoint.as_deref(),
+            Some("https://spanner.googleapis.com")
+        );
+        let decision = Observability::should_enable_cloud_monitoring_decision(
+            &standard_client.config,
+            standard_client.instance_type(),
+            standard_client.is_emulator(),
+            standard_client.is_stub(),
+            standard_client.export_builtin_metrics_to_cloud_monitoring(),
+            None,
+            None,
+        );
+        assert_eq!(
+            decision,
+            CloudMonitoringDecision::Enabled,
+            "trimmed standard endpoint should remain eligible for Cloud Monitoring"
+        );
+
+        let tpc_client = Spanner::builder()
+            .with_endpoint("https://spanner.tpc.example///")
+            .with_credentials(Anonymous::new().build())
+            .with_export_builtin_metrics_to_cloud_monitoring(true)
+            .build()
+            .await?;
+        assert_eq!(
+            tpc_client.config.endpoint.as_deref(),
+            Some("https://spanner.tpc.example")
+        );
+        let observability = Observability::init(
+            &tpc_client.config,
+            tpc_client.instance_type(),
+            "projects/p/instances/i/databases/d",
+            tpc_client.is_emulator(),
+            tpc_client.is_stub(),
+            tpc_client.export_builtin_metrics_to_cloud_monitoring(),
+            tpc_client.export_builtin_metrics_to_custom_provider(),
+            tpc_client.meter_provider(),
+        )
+        .await;
+        assert!(
+            !observability.is_enabled(),
+            "endpoint-only TPC client must disable Cloud Monitoring even when opted in"
+        );
+
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn builder_custom_universe_with_mismatched_credentials_fails_closed() {
+        use google_cloud_auth::credentials::{
+            CacheableResource, Credentials, CredentialsProvider, EntityTag,
+        };
+        use google_cloud_auth::errors::CredentialsError;
+        use http::{Extensions as HttpExtensions, HeaderMap};
+        use std::result::Result as StdResult;
+
+        #[derive(Debug)]
+        struct StaticUniverseCredentials(&'static str);
+
+        impl CredentialsProvider for StaticUniverseCredentials {
+            async fn headers(
+                &self,
+                _extensions: HttpExtensions,
+            ) -> StdResult<CacheableResource<HeaderMap>, CredentialsError> {
+                Ok(CacheableResource::New {
+                    entity_tag: EntityTag::new(),
+                    data: HeaderMap::new(),
+                })
+            }
+
+            async fn universe_domain(&self) -> Option<String> {
+                Some(self.0.to_string())
+            }
+        }
+
+        let credentials = Credentials::from(StaticUniverseCredentials("googleapis.com"));
+
+        let error = Spanner::builder()
+            .with_endpoint("https://spanner.tpc.example")
+            .with_universe_domain("tpc.example")
+            .with_credentials(credentials)
+            .build()
+            .await
+            .expect_err("mismatched universe credentials must fail in Spanner::builder()");
+
+        assert!(
+            error.is_universe_domain_mismatch(),
+            "expected universe domain mismatch error, got {error:?}"
         );
     }
 }

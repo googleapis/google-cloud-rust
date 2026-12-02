@@ -89,6 +89,14 @@ const GCE_METADATA_HOST_ENV_VAR: &str = "GCE_METADATA_HOST";
 const DEFAULT_METADATA_ROOT: &str = "http://metadata.google.internal";
 #[cfg(feature = "builtin-metrics")]
 const INSTANCE_ZONE_METADATA_PATH: &str = "/computeMetadata/v1/instance/zone";
+#[cfg(feature = "builtin-metrics")]
+const DEFAULT_UNIVERSE_DOMAIN: &str = "googleapis.com";
+#[cfg(feature = "builtin-metrics")]
+const UNIVERSE_DOMAIN_ENV_VAR: &str = "GOOGLE_CLOUD_UNIVERSE_DOMAIN";
+#[cfg(feature = "builtin-metrics")]
+const SPANNER_SERVICE_NAME: &str = "spanner";
+#[cfg(feature = "builtin-metrics")]
+const HTTPS_DEFAULT_PORT: u16 = 443;
 
 #[cfg(feature = "_internal-metrics")]
 #[derive(Clone, Debug)]
@@ -393,28 +401,23 @@ impl Observability {
         config: &ClientConfig,
         instance_type: InstanceType,
         is_emulator: bool,
+        is_stub: bool,
         export_builtin_metrics_to_cloud_monitoring: Option<bool>,
         export_builtin_metrics_to_custom_provider: Option<bool>,
         has_custom_meter_provider: bool,
     ) -> (bool, bool) {
         #[cfg(feature = "builtin-metrics")]
-        let enable_cloud_monitoring = {
-            let is_plaintext = config
-                .endpoint
-                .as_deref()
-                .is_some_and(is_plaintext_endpoint);
-            let disable_builtin_metrics = env::var("SPANNER_DISABLE_BUILTIN_METRICS")
-                .map(|s| s.eq_ignore_ascii_case("true") || s == "1")
-                .unwrap_or(false);
-            let allowed =
-                export_builtin_metrics_to_cloud_monitoring.unwrap_or(!disable_builtin_metrics);
-
-            allowed && instance_type != InstanceType::Omni && !is_emulator && !is_plaintext
-        };
+        let enable_cloud_monitoring = Self::should_enable_cloud_monitoring(
+            config,
+            instance_type,
+            is_emulator,
+            is_stub,
+            export_builtin_metrics_to_cloud_monitoring,
+        );
 
         #[cfg(not(feature = "builtin-metrics"))]
         let enable_cloud_monitoring = {
-            let _ = (config, export_builtin_metrics_to_cloud_monitoring);
+            let _ = (config, is_stub, export_builtin_metrics_to_cloud_monitoring);
             false
         };
 
@@ -443,6 +446,70 @@ impl Observability {
 
         let enable_builtin_to_custom = export_builtin_to_custom && has_custom_meter_provider;
         (enable_cloud_monitoring, enable_builtin_to_custom)
+    }
+
+    /// Returns whether built-in metrics should be exported to Google Cloud Monitoring.
+    ///
+    /// Returns `true` only when [`Self::should_enable_cloud_monitoring_decision`] returns
+    /// [`CloudMonitoringDecision::Enabled`]. When it returns
+    /// [`CloudMonitoringDecision::DisabledWithWarning`], logs a warning explaining how to
+    /// configure a matching universe domain or silence the warning before returning `false`.
+    #[cfg(feature = "builtin-metrics")]
+    fn should_enable_cloud_monitoring(
+        config: &ClientConfig,
+        instance_type: InstanceType,
+        is_emulator: bool,
+        is_stub: bool,
+        export_builtin_metrics_to_cloud_monitoring: Option<bool>,
+    ) -> bool {
+        let disable_builtin_metrics_env = env::var("SPANNER_DISABLE_BUILTIN_METRICS").ok();
+        let universe_domain_env = env::var(UNIVERSE_DOMAIN_ENV_VAR).ok();
+        match Self::should_enable_cloud_monitoring_decision(
+            config,
+            instance_type,
+            is_emulator,
+            is_stub,
+            export_builtin_metrics_to_cloud_monitoring,
+            disable_builtin_metrics_env.as_deref(),
+            universe_domain_env.as_deref(),
+        ) {
+            CloudMonitoringDecision::Enabled => true,
+            CloudMonitoringDecision::Disabled => false,
+            CloudMonitoringDecision::DisabledWithWarning => {
+                tracing::warn!(
+                    "Disabling built-in Cloud Monitoring metrics because a non-standard Spanner endpoint or universe domain is configured. Set `with_universe_domain` or `GOOGLE_CLOUD_UNIVERSE_DOMAIN` when targeting a custom universe's standard endpoint, or disable Cloud Monitoring export explicitly to silence this warning."
+                );
+                false
+            }
+        }
+    }
+
+    /// Evaluates whether Cloud Monitoring export is enabled, silently disabled, or disabled with
+    /// a warning for a non-standard HTTPS endpoint or invalid universe domain.
+    #[cfg(feature = "builtin-metrics")]
+    pub(crate) fn should_enable_cloud_monitoring_decision(
+        config: &ClientConfig,
+        instance_type: InstanceType,
+        is_emulator: bool,
+        is_stub: bool,
+        export_builtin_metrics_to_cloud_monitoring: Option<bool>,
+        disable_builtin_metrics_env: Option<&str>,
+        universe_domain_env: Option<&str>,
+    ) -> CloudMonitoringDecision {
+        let disable_builtin_metrics = disable_builtin_metrics_env
+            .is_some_and(|value| value.eq_ignore_ascii_case("true") || value == "1");
+        let allowed =
+            export_builtin_metrics_to_cloud_monitoring.unwrap_or(!disable_builtin_metrics);
+
+        if !allowed || instance_type == InstanceType::Omni || is_emulator || is_stub {
+            return CloudMonitoringDecision::Disabled;
+        }
+
+        match classify_spanner_endpoint(config, universe_domain_env) {
+            EndpointKind::StandardHttps => CloudMonitoringDecision::Enabled,
+            EndpointKind::Plaintext => CloudMonitoringDecision::Disabled,
+            EndpointKind::NonStandardHttps => CloudMonitoringDecision::DisabledWithWarning,
+        }
     }
 
     /// Initializes Google Cloud Monitoring export for Spanner built-in metrics.
@@ -524,11 +591,13 @@ impl Observability {
         Some((meter_provider, gcm_metrics))
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) async fn init(
         config: &ClientConfig,
         instance_type: InstanceType,
         database_name: &str,
         is_emulator: bool,
+        is_stub: bool,
         export_builtin_metrics_to_cloud_monitoring: Option<bool>,
         export_builtin_metrics_to_custom_provider: Option<bool>,
         custom_meter_provider: Option<SharedMeterProvider>,
@@ -537,6 +606,7 @@ impl Observability {
             config,
             instance_type,
             is_emulator,
+            is_stub,
             export_builtin_metrics_to_cloud_monitoring,
             export_builtin_metrics_to_custom_provider,
             custom_meter_provider.is_some(),
@@ -904,6 +974,119 @@ fn parse_duration_param(param: &str) -> Option<f64> {
         .filter(|duration| *duration >= 0.0 && duration.is_finite())
 }
 
+#[cfg(feature = "builtin-metrics")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CloudMonitoringDecision {
+    Enabled,
+    Disabled,
+    DisabledWithWarning,
+}
+
+#[cfg(feature = "builtin-metrics")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EndpointKind {
+    StandardHttps,
+    Plaintext,
+    NonStandardHttps,
+}
+
+/// Returns `true` if `label` is a valid DNS hostname label: non-empty ASCII letters, digits, or
+/// hyphens, without a leading or trailing hyphen.
+#[cfg(feature = "builtin-metrics")]
+fn is_valid_dns_label(label: &str) -> bool {
+    if label.is_empty() || label.starts_with('-') || label.ends_with('-') {
+        return false;
+    }
+    label
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+}
+
+/// Returns `true` if `domain` is a non-empty, dot-separated DNS hostname made up of valid ASCII
+/// DNS labels (for example `"googleapis.com"`).
+///
+/// Rejects empty strings, whitespace, trailing dots, invalid hyphens, and URI delimiters such as
+/// `@`, `/`, `?`, `#`, and `:`.
+#[cfg(feature = "builtin-metrics")]
+fn is_valid_universe_domain(domain: &str) -> bool {
+    if domain.is_empty() {
+        return false;
+    }
+    domain.split('.').all(is_valid_dns_label)
+}
+
+#[cfg(feature = "builtin-metrics")]
+fn resolve_universe_domain<'a>(
+    config: &'a ClientConfig,
+    env_universe_domain: Option<&'a str>,
+) -> Option<&'a str> {
+    let universe_domain = env_universe_domain
+        .or(config.universe_domain.as_deref())
+        .unwrap_or(DEFAULT_UNIVERSE_DOMAIN);
+    if !is_valid_universe_domain(universe_domain) {
+        return None;
+    }
+    Some(universe_domain)
+}
+
+/// Classifies `config.endpoint` and the active universe domain to determine whether Cloud
+/// Monitoring export is eligible.
+///
+/// - If `config.endpoint` is `None`, returns `EndpointKind::StandardHttps` when the active
+///   universe domain is valid, or `EndpointKind::NonStandardHttps` otherwise.
+/// - If `config.endpoint` is `Some(...)` and is plaintext (`is_plaintext_endpoint` or a non-`https`
+///   URL scheme), returns `EndpointKind::Plaintext`.
+/// - Otherwise, validates the active universe domain and checks that the parsed HTTPS URL matches
+///   `https://spanner.<universe_domain>` (optional port `443`, optional `/` path, and no userinfo,
+///   query string, or fragment), returning `EndpointKind::StandardHttps` if it matches or
+///   `EndpointKind::NonStandardHttps` otherwise.
+#[cfg(feature = "builtin-metrics")]
+fn classify_spanner_endpoint(
+    config: &ClientConfig,
+    env_universe_domain: Option<&str>,
+) -> EndpointKind {
+    let Some(endpoint) = config.endpoint.as_deref() else {
+        if resolve_universe_domain(config, env_universe_domain).is_none() {
+            return EndpointKind::NonStandardHttps;
+        }
+        return EndpointKind::StandardHttps;
+    };
+
+    let trimmed = endpoint.trim();
+    let Ok(url) = Url::parse(trimmed) else {
+        if is_plaintext_endpoint(trimmed) {
+            return EndpointKind::Plaintext;
+        }
+        return EndpointKind::NonStandardHttps;
+    };
+    if url.scheme() != "https" {
+        return EndpointKind::Plaintext;
+    }
+
+    let Some(universe_domain) = resolve_universe_domain(config, env_universe_domain) else {
+        return EndpointKind::NonStandardHttps;
+    };
+    if !url.username().is_empty() || url.password().is_some() {
+        return EndpointKind::NonStandardHttps;
+    }
+    if url.port_or_known_default() != Some(HTTPS_DEFAULT_PORT) {
+        return EndpointKind::NonStandardHttps;
+    }
+    if !matches!(url.path(), "" | "/") || url.query().is_some() || url.fragment().is_some() {
+        return EndpointKind::NonStandardHttps;
+    }
+
+    let expected_host = format!("{SPANNER_SERVICE_NAME}.{universe_domain}");
+    if !url
+        .host_str()
+        .is_some_and(|host| host.eq_ignore_ascii_case(&expected_host))
+    {
+        return EndpointKind::NonStandardHttps;
+    }
+
+    EndpointKind::StandardHttps
+}
+
 #[cfg(not(feature = "_internal-metrics"))]
 #[derive(Debug, Default)]
 pub(crate) struct Observability;
@@ -924,6 +1107,7 @@ impl Observability {
         _instance_type: InstanceType,
         _database_name: &str,
         _is_emulator: bool,
+        _is_stub: bool,
     ) -> Self {
         Self
     }
@@ -992,6 +1176,7 @@ mod disabled_tests {
             &ClientConfig::default(),
             InstanceType::Cloud,
             "projects/p/instances/i/databases/d",
+            false,
             false,
         )
         .await;
@@ -1760,6 +1945,7 @@ mod tests {
             InstanceType::Cloud,
             "projects/p/instances/i/databases/d",
             false,
+            false,
             None,
             None,
             None,
@@ -1778,6 +1964,7 @@ mod tests {
             InstanceType::Cloud,
             "projects/p/instances/i/databases/d",
             false,
+            false,
             None,
             None,
             None,
@@ -1794,6 +1981,7 @@ mod tests {
             InstanceType::Cloud,
             "projects/p/instances/i/databases/d",
             true,
+            false,
             None,
             None,
             None,
@@ -1815,6 +2003,7 @@ mod tests {
             InstanceType::Cloud,
             "projects/p/instances/i/databases/d",
             true,
+            false,
             None,
             Some(true),
             Some(SharedMeterProvider::from(provider)),
@@ -1833,6 +2022,7 @@ mod tests {
             &ClientConfig::default(),
             InstanceType::Omni,
             "projects/p/instances/i/databases/d",
+            false,
             false,
             None,
             None,
@@ -1858,6 +2048,7 @@ mod tests {
             &ClientConfig::default(),
             InstanceType::Cloud,
             "projects/p/instances/i/databases/d",
+            false,
             false,
             None,
             None,
@@ -1888,6 +2079,7 @@ mod tests {
             &ClientConfig::default(),
             InstanceType::Cloud,
             "projects/p/instances/i/databases/d",
+            false,
             false,
             None,
             Some(true),
@@ -1923,6 +2115,7 @@ mod tests {
             InstanceType::Omni,
             "projects/p/instances/i/databases/d",
             false,
+            false,
             None,
             None,
             Some(SharedMeterProvider::from(provider)),
@@ -1947,6 +2140,7 @@ mod tests {
             &ClientConfig::default(),
             InstanceType::Omni,
             "projects/p/instances/i/databases/d",
+            false,
             false,
             None,
             Some(false),
@@ -1974,6 +2168,7 @@ mod tests {
             &ClientConfig::default(),
             InstanceType::Cloud,
             "projects/p/instances/i/databases/d",
+            false,
             false,
             None,
             Some(true),
@@ -2013,6 +2208,7 @@ mod tests {
             &ClientConfig::default(),
             InstanceType::Cloud,
             "projects/p/instances/i/databases/d",
+            false,
             false,
             Some(false),
             Some(true),
@@ -2354,6 +2550,7 @@ mod tests {
             InstanceType::Cloud,
             "invalid-database-name",
             false,
+            false,
             None,
             None,
             None,
@@ -2361,6 +2558,711 @@ mod tests {
         .await;
         assert!(!o11y.is_enabled());
         assert!(o11y.metrics.is_empty());
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[test]
+    fn should_enable_cloud_monitoring_endpoint_cases() {
+        struct Case {
+            name: &'static str,
+            endpoint: Option<&'static str>,
+            config_universe_domain: Option<&'static str>,
+            env_universe_domain: Option<&'static str>,
+            disable_builtin_metrics_env: Option<&'static str>,
+            instance_type: InstanceType,
+            is_emulator: bool,
+            is_stub: bool,
+            explicit_cloud_monitoring: Option<bool>,
+            expected: CloudMonitoringDecision,
+        }
+
+        let cases = [
+            Case {
+                name: "default endpoint and default universe",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Enabled,
+            },
+            Case {
+                name: "standard GDU endpoint",
+                endpoint: Some("https://spanner.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Enabled,
+            },
+            Case {
+                name: "standard GDU endpoint with port 443 and trailing slash",
+                endpoint: Some("https://SPANNER.GOOGLEAPIS.COM:443/"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Enabled,
+            },
+            Case {
+                name: "endpoint-only TPC endpoint disables cloud monitoring",
+                endpoint: Some("https://spanner.s3nsapis.fr"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "endpoint-only TPC endpoint overrides explicit cloud monitoring opt-in",
+                endpoint: Some("https://spanner.s3nsapis.fr"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(true),
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "matching custom universe from builder enables cloud monitoring",
+                endpoint: Some("https://spanner.tpc.example"),
+                config_universe_domain: Some("tpc.example"),
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Enabled,
+            },
+            Case {
+                name: "matching custom universe from env enables cloud monitoring",
+                endpoint: Some("https://spanner.tpc.example:443"),
+                config_universe_domain: None,
+                env_universe_domain: Some("tpc.example"),
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Enabled,
+            },
+            Case {
+                name: "env universe domain overrides builder universe domain",
+                endpoint: Some("https://spanner.builder.example"),
+                config_universe_domain: Some("builder.example"),
+                env_universe_domain: Some("env.example"),
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "empty env universe domain fails closed",
+                endpoint: Some("https://spanner.googleapis.com"),
+                config_universe_domain: Some("googleapis.com"),
+                env_universe_domain: Some(""),
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "whitespace universe domain fails closed",
+                endpoint: None,
+                config_universe_domain: Some("invalid universe"),
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "VPC-SC private endpoint disables cloud monitoring",
+                endpoint: Some("https://private.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "VPC-SC restricted endpoint disables cloud monitoring",
+                endpoint: Some("https://restricted.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "PSC endpoint disables cloud monitoring",
+                endpoint: Some("https://spanner-psc.p.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "regional endpoint disables cloud monitoring",
+                endpoint: Some("https://spanner.us-central1.rep.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "custom port disables cloud monitoring",
+                endpoint: Some("https://spanner.googleapis.com:8443"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "userinfo smuggled endpoint disables cloud monitoring",
+                endpoint: Some("https://spanner.googleapis.com@evil.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "trailing dot host disables cloud monitoring",
+                endpoint: Some("https://spanner.googleapis.com."),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "non-root path disables cloud monitoring",
+                endpoint: Some("https://spanner.googleapis.com/custom"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "query string disables cloud monitoring",
+                endpoint: Some("https://spanner.googleapis.com?foo=bar"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "fragment disables cloud monitoring",
+                endpoint: Some("https://spanner.googleapis.com#frag"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "password-only userinfo disables cloud monitoring",
+                endpoint: Some("https://:pass@spanner.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "malformed https URL disables cloud monitoring",
+                endpoint: Some("https://not a valid url"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "unparseable scheme-less endpoint disables cloud monitoring",
+                endpoint: Some("localhost:9010"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "unparseable http endpoint disables cloud monitoring",
+                endpoint: Some("http://not a valid url"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "plaintext endpoint disables cloud monitoring",
+                endpoint: Some("http://localhost:9010"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "plaintext endpoint on port 443 disables cloud monitoring",
+                endpoint: Some("http://spanner.googleapis.com:443"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "suffix spoofed host disables cloud monitoring",
+                endpoint: Some("https://spanner.googleapis.com.evil.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "bare universe domain disables cloud monitoring",
+                endpoint: Some("https://googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "empty subdomain disables cloud monitoring",
+                endpoint: Some("https://.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "locational endpoint disables cloud monitoring",
+                endpoint: Some("https://us-central1-spanner.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "whitespace env universe domain fails closed",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: Some("   "),
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "empty config universe domain fails closed",
+                endpoint: None,
+                config_universe_domain: Some(""),
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "universe domain with userinfo delimiter fails closed",
+                endpoint: None,
+                config_universe_domain: Some("tpc.example@evil.com"),
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "universe domain with path delimiter fails closed",
+                endpoint: None,
+                config_universe_domain: Some("tpc.example/path"),
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "universe domain with trailing dot fails closed",
+                endpoint: None,
+                config_universe_domain: Some("googleapis.com."),
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "universe domain with invalid label hyphen fails closed",
+                endpoint: None,
+                config_universe_domain: Some("-bad.example"),
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "stub client disables cloud monitoring",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: true,
+                explicit_cloud_monitoring: Some(true),
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "emulator disables cloud monitoring",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: true,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(true),
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "omni disables cloud monitoring",
+                endpoint: Some("https://spanner.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Omni,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(true),
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "explicit opt-out silences non-standard endpoint warning",
+                endpoint: Some("https://spanner.tpc.example"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(false),
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=true silences non-standard endpoint warning",
+                endpoint: Some("https://spanner.tpc.example"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("true"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=1 disables GDU cloud monitoring",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("1"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "explicit opt-in overrides SPANNER_DISABLE_BUILTIN_METRICS on standard endpoint",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("true"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(true),
+                expected: CloudMonitoringDecision::Enabled,
+            },
+        ];
+
+        for case in cases {
+            let mut config = ClientConfig::default();
+            config.endpoint = case.endpoint.map(str::to_string);
+            config.universe_domain = case.config_universe_domain.map(str::to_string);
+
+            let decision = Observability::should_enable_cloud_monitoring_decision(
+                &config,
+                case.instance_type,
+                case.is_emulator,
+                case.is_stub,
+                case.explicit_cloud_monitoring,
+                case.disable_builtin_metrics_env,
+                case.env_universe_domain,
+            );
+            assert_eq!(
+                decision, case.expected,
+                "case '{}' mismatch: config={config:?}",
+                case.name
+            );
+        }
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[tokio::test]
+    async fn observability_init_custom_universe_forwards_universe_domain_to_monitoring_client() {
+        use google_cloud_auth::credentials::{
+            CacheableResource, Credentials, CredentialsProvider, EntityTag,
+        };
+        use google_cloud_auth::errors::CredentialsError;
+        use http::{Extensions as HttpExtensions, HeaderMap};
+        use std::result::Result as StdResult;
+
+        #[derive(Debug)]
+        struct StaticUniverseCredentials(&'static str);
+
+        impl CredentialsProvider for StaticUniverseCredentials {
+            async fn headers(
+                &self,
+                _extensions: HttpExtensions,
+            ) -> StdResult<CacheableResource<HeaderMap>, CredentialsError> {
+                Ok(CacheableResource::New {
+                    entity_tag: EntityTag::new(),
+                    data: HeaderMap::new(),
+                })
+            }
+
+            async fn universe_domain(&self) -> Option<String> {
+                Some(self.0.to_string())
+            }
+        }
+
+        let mut config = ClientConfig::default();
+        config.endpoint = Some("https://spanner.tpc.example".to_string());
+        config.universe_domain = Some("tpc.example".to_string());
+        config.cred = Some(Credentials::from(StaticUniverseCredentials(
+            "googleapis.com",
+        )));
+
+        // Because the endpoint and universe_domain match, Observability::init proceeds into
+        // init_cloud_monitoring and forwards `universe_domain` + `cred` to MetricService::builder(),
+        // which rejects the mismatched credential universe before reaching MDS or network calls.
+        let observability = Observability::init(
+            &config,
+            InstanceType::Cloud,
+            "projects/p/instances/i/databases/d",
+            false,
+            false,
+            Some(true),
+            None,
+            None,
+        )
+        .await;
+        assert!(!observability.is_enabled());
+        assert!(observability.meter_provider.is_none());
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[tokio::test]
+    async fn observability_init_custom_endpoint_disables_cloud_monitoring() {
+        let mut config = ClientConfig::default();
+        config.endpoint = Some("https://spanner.tpc.example".to_string());
+
+        let observability = Observability::init(
+            &config,
+            InstanceType::Cloud,
+            "projects/p/instances/i/databases/d",
+            false,
+            false,
+            Some(true),
+            None,
+            None,
+        )
+        .await;
+        assert!(
+            !observability.is_enabled(),
+            "Cloud Monitoring must be disabled for endpoint-only custom endpoint"
+        );
+        assert!(observability.meter_provider.is_none());
+        assert!(observability.metrics.is_empty());
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[tokio::test]
+    async fn observability_init_custom_endpoint_preserves_custom_provider() {
+        let exporter = InMemoryMetricExporter::default();
+        let reader = PeriodicReader::builder(exporter.clone()).build();
+        let sdk_provider = SdkMeterProvider::builder().with_reader(reader).build();
+        let provider: Arc<dyn MeterProvider + Send + Sync> = Arc::new(sdk_provider.clone());
+
+        let mut config = ClientConfig::default();
+        config.endpoint = Some("https://spanner.tpc.example".to_string());
+
+        let observability = Observability::init(
+            &config,
+            InstanceType::Cloud,
+            "projects/p/instances/i/databases/d",
+            false,
+            false,
+            Some(true),
+            Some(true),
+            Some(SharedMeterProvider::from(provider)),
+        )
+        .await;
+        assert!(
+            observability.is_enabled(),
+            "custom MeterProvider must remain enabled even when Cloud Monitoring is auto-disabled"
+        );
+        assert!(
+            observability.meter_provider.is_none(),
+            "built-in Cloud Monitoring MeterProvider must not be initialized"
+        );
+        assert_eq!(
+            observability.metrics.len(),
+            1,
+            "only custom provider sink should be active"
+        );
+
+        observability.record_operation("ExecuteSql", Duration::from_millis(50), None);
+        sdk_provider.force_flush().expect("force_flush failed");
+        let finished = exporter
+            .get_finished_metrics()
+            .expect("get_finished_metrics failed");
+        assert!(
+            !finished.is_empty(),
+            "custom provider must still receive built-in metrics"
+        );
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[tokio::test]
+    async fn observability_init_stub_disables_cloud_monitoring() {
+        let observability = Observability::init(
+            &ClientConfig::default(),
+            InstanceType::Cloud,
+            "projects/p/instances/i/databases/d",
+            false,
+            true,
+            Some(true),
+            None,
+            None,
+        )
+        .await;
+        assert!(
+            !observability.is_enabled(),
+            "Cloud Monitoring must be disabled for stub clients"
+        );
+        assert!(observability.meter_provider.is_none());
+        assert!(observability.metrics.is_empty());
     }
 
     #[cfg(feature = "builtin-metrics")]
