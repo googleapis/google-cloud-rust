@@ -148,6 +148,7 @@ mod tests {
 
     #[tokio::test]
     async fn keep_alive_detects_a_silent_connection() -> anyhow::Result<()> {
+        use anyhow::Context;
         use grpc_server::start_echo_server;
         use tokio::net::{TcpListener, TcpStream};
 
@@ -170,7 +171,10 @@ mod tests {
             Some(Duration::from_secs(1)),
         ));
         let (mut downstream, _) = listener.accept().await?;
-        let mut upstream = TcpStream::connect(endpoint.strip_prefix("http://").unwrap()).await?;
+        let address = endpoint
+            .strip_prefix("http://")
+            .context("expected an HTTP endpoint from the echo server")?;
+        let mut upstream = TcpStream::connect(address).await?;
         tokio::select! {
             response = warm => assert_eq!(response??.message, "warm"),
             result = tokio::io::copy_bidirectional(&mut downstream, &mut upstream) =>
