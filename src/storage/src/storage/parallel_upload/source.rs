@@ -183,16 +183,6 @@ mod tests {
     fn assert_send<T: Send>(_: &T) {}
     fn assert_static<T: 'static>(_: &T) {}
 
-    fn eager_resolve<P>(
-        payload: P,
-    ) -> impl Future<Output = Result<BytesParallelUploadSource, IoError>> + Send + 'static
-    where
-        P: Into<Payload>,
-    {
-        let payload = payload.into();
-        async move { payload.resolve().await }
-    }
-
     async fn generic_write_first_segment<S>(
         session: &ParallelUploadSession,
         source: &S,
@@ -205,11 +195,24 @@ mod tests {
         Ok(session.write_segment(1, segment).send().await?)
     }
 
+    fn assert_generic_write_is_send<S>(session: &ParallelUploadSession, source: &S)
+    where
+        S: ParallelUploadSource,
+    {
+        assert_send(&generic_write_first_segment(session, source));
+    }
+
     #[test]
     fn traits_and_debug() {
         // Arrange.
         assert_impl_all!(Payload: fmt::Debug, Send, Sync, Unpin);
-        assert_not_impl_any!(Payload: Clone, RefUnwindSafe, UnwindSafe);
+        assert_not_impl_any!(
+            Payload: Clone,
+            From<String>,
+            From<&'static str>,
+            RefUnwindSafe,
+            UnwindSafe
+        );
         assert_impl_all!(BytesParallelUploadSource: Clone, fmt::Debug, Send, Sync);
 
         let secret_bytes = Bytes::from_static(b"sensitive-payload-content");
@@ -249,11 +252,9 @@ mod tests {
         let session = ParallelUploadSession::new(MockSession::new());
 
         // Act & Assert.
-        let write_fut = generic_write_first_segment(&session, &source);
-        assert_send(&write_fut);
-        drop(write_fut);
+        assert_generic_write_is_send(&session, &source);
 
-        let resolve_fut = eager_resolve(Bytes::from_static(b"hello"));
+        let resolve_fut = Payload::from(Bytes::from_static(b"hello")).resolve();
         assert_send(&resolve_fut);
         assert_static(&resolve_fut);
         drop(resolve_fut);
@@ -528,10 +529,11 @@ mod tests {
 
         let want = b"borrowed local payload".to_vec();
 
-        // Act: drop `local` before spawning the returned future.
+        // Act: convert eagerly and drop `local` before spawning the returned future.
         let fut = {
             let local = want.clone();
-            eager_resolve(Borrowed(&local))
+            let payload = Payload::from(Borrowed(&local));
+            async move { payload.resolve().await }
         };
         assert_send(&fut);
         assert_static(&fut);
