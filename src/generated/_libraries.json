@@ -80,6 +80,15 @@
       "Product": "Agent Registry API"
     }
   ],
+  "google-cloud-agentregistryendpoint-v1": [
+    {
+      "PkgName": "google-cloud-agentregistryendpoint-v1",
+      "Language": "Rust",
+      "DocsURL": "https://docs.rs/google-cloud-agentregistryendpoint-v1/latest",
+      "APIShortname": "agentregistryendpoint",
+      "Product": "Agent Registry Endpoint API"
+    }
+  ],
   "google-cloud-aiplatform-v1": [
     {
       "PkgName": "google-cloud-aiplatform-v1",

@@ -109,6 +109,7 @@ members = [
   "src/generated/cloud/advisorynotifications/v1",
   "src/generated/cloud/agentidentity/v1",
   "src/generated/cloud/agentregistry/v1",
+  "src/generated/cloud/agentregistryendpoint/v1",
   "src/generated/cloud/aiplatform/schema/predict/instance",
   "src/generated/cloud/aiplatform/schema/predict/params",
   "src/generated/cloud/aiplatform/schema/predict/prediction",
@@ -559,6 +560,7 @@ google-cloud-lro         = { default-features = false, version = "1.12.0", path 
 google-cloud-rpc         = { default-features = false, version = "1.6.0", path = "src/generated/rpc/types", package = "google-cloud-rpc" }
 google-cloud-type        = { default-features = false, version = "1.6.0", path = "src/generated/type" }
 # These are used by specific generated libraries.
+google-cloud-agentregistry-v1                   = { default-features = false, version = "1.2.0", path = "src/generated/cloud/agentregistry/v1" }
 google-cloud-apphub-v1                          = { default-features = false, version = "1.16.0", path = "src/generated/cloud/apphub/v1" }
 google-cloud-config-v1                          = { default-features = false, version = "1.15.0", path = "src/generated/cloud/config/v1" }
 google-apps-card-v1                             = { default-features = false, version = "1.0.0", path = "src/generated/apps/card/v1" }

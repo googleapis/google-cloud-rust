@@ -222,6 +222,14 @@ libraries:
         - name: google-cloud-apphub-v1
           package: google-cloud-apphub-v1
           source: google.cloud.apphub.v1
+  - name: google-cloud-agentregistryendpoint-v1
+    version: 1.0.0
+    copyright_year: "2026"
+    rust:
+      package_dependencies:
+        - name: google-cloud-agentregistry-v1
+          package: google-cloud-agentregistry-v1
+          source: google.cloud.agentregistry.v1
   - name: google-cloud-aiplatform-v1
     version: 1.19.0
     copyright_year: "2025"
