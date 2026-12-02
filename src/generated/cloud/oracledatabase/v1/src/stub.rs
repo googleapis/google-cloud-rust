@@ -615,6 +615,17 @@ pub trait OracleDatabase: std::fmt::Debug + Send + Sync {
         gaxi::unimplemented::unimplemented_stub()
     }
 
+    /// Implements [super::client::OracleDatabase::update_odb_dns_zone].
+    fn update_odb_dns_zone(
+        &self,
+        _req: crate::model::UpdateOdbDnsZoneRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
     /// Implements [super::client::OracleDatabase::delete_odb_dns_zone].
     fn delete_odb_dns_zone(
         &self,

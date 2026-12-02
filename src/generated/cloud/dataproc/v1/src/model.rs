@@ -3634,6 +3634,9 @@ pub struct ClusterConfig {
     pub secondary_worker_flexible_config:
         std::option::Option<crate::model::FlexibleInstanceGroupConfig>,
 
+    /// Config for provisioning the Compute Engine resources.
+    pub provisioning_config: std::option::Option<crate::model::cluster_config::ProvisioningConfig>,
+
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
@@ -4260,6 +4263,68 @@ impl ClusterConfig {
         self.secondary_worker_flexible_config = v.map(|x| x.into());
         self
     }
+
+    /// Sets the value of [provisioning_config][crate::model::ClusterConfig::provisioning_config].
+    ///
+    /// Note that all the setters affecting `provisioning_config` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ClusterConfig;
+    /// use google_cloud_dataproc_v1::model::SchedulingConfig;
+    /// let x = ClusterConfig::new().set_provisioning_config(Some(
+    ///     google_cloud_dataproc_v1::model::cluster_config::ProvisioningConfig::SchedulingConfig(SchedulingConfig::default().into())));
+    /// ```
+    pub fn set_provisioning_config<
+        T: std::convert::Into<std::option::Option<crate::model::cluster_config::ProvisioningConfig>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.provisioning_config = v.into();
+        self
+    }
+
+    /// The value of [provisioning_config][crate::model::ClusterConfig::provisioning_config]
+    /// if it holds a `SchedulingConfig`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn scheduling_config(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::SchedulingConfig>> {
+        #[allow(unreachable_patterns)]
+        self.provisioning_config.as_ref().and_then(|v| match v {
+            crate::model::cluster_config::ProvisioningConfig::SchedulingConfig(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [provisioning_config][crate::model::ClusterConfig::provisioning_config]
+    /// to hold a `SchedulingConfig`.
+    ///
+    /// Note that all the setters affecting `provisioning_config` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ClusterConfig;
+    /// use google_cloud_dataproc_v1::model::SchedulingConfig;
+    /// let x = ClusterConfig::new().set_scheduling_config(SchedulingConfig::default()/* use setters */);
+    /// assert!(x.scheduling_config().is_some());
+    /// ```
+    pub fn set_scheduling_config<
+        T: std::convert::Into<std::boxed::Box<crate::model::SchedulingConfig>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.provisioning_config = std::option::Option::Some(
+            crate::model::cluster_config::ProvisioningConfig::SchedulingConfig(v.into()),
+        );
+        self
+    }
 }
 
 impl wkt::message::Message for ClusterConfig {
@@ -4675,6 +4740,15 @@ pub mod cluster_config {
                 ".google.cloud.dataproc.v1.ClusterConfig.Engine",
             ))
         }
+    }
+
+    /// Config for provisioning the Compute Engine resources.
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum ProvisioningConfig {
+        /// Optional. Config for scheduling the resources to be allocated when
+        /// available.
+        SchedulingConfig(std::boxed::Box<crate::model::SchedulingConfig>),
     }
 }
 
@@ -10565,6 +10639,104 @@ pub mod dataproc_metric_config {
                 ".google.cloud.dataproc.v1.DataprocMetricConfig.MetricSource",
             ))
         }
+    }
+}
+
+/// Config for scheduling the request to create Compute Engine resources for the
+/// cluster, when available.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SchedulingConfig {
+    /// Optional. How long to wait for worker resources to be allocated before
+    /// failing the cluster creation request. Max/Default value: 13 days.
+    pub scheduling_timeout: std::option::Option<wkt::Duration>,
+
+    /// Optional. Required lifetime of the resources, once provisioned.
+    /// Min 10 mins, Max/Default 7 days.
+    /// Note that the cluster can still be deleted before reaching this time.
+    /// This time is a maximum amount of time before the cluster is forcibly
+    /// deleted. Lower times are more likely to start running sooner.
+    pub requested_run_duration: std::option::Option<wkt::Duration>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SchedulingConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [scheduling_timeout][crate::model::SchedulingConfig::scheduling_timeout].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SchedulingConfig;
+    /// use wkt::Duration;
+    /// let x = SchedulingConfig::new().set_scheduling_timeout(Duration::default()/* use setters */);
+    /// ```
+    pub fn set_scheduling_timeout<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Duration>,
+    {
+        self.scheduling_timeout = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [scheduling_timeout][crate::model::SchedulingConfig::scheduling_timeout].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SchedulingConfig;
+    /// use wkt::Duration;
+    /// let x = SchedulingConfig::new().set_or_clear_scheduling_timeout(Some(Duration::default()/* use setters */));
+    /// let x = SchedulingConfig::new().set_or_clear_scheduling_timeout(None::<Duration>);
+    /// ```
+    pub fn set_or_clear_scheduling_timeout<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Duration>,
+    {
+        self.scheduling_timeout = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [requested_run_duration][crate::model::SchedulingConfig::requested_run_duration].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SchedulingConfig;
+    /// use wkt::Duration;
+    /// let x = SchedulingConfig::new().set_requested_run_duration(Duration::default()/* use setters */);
+    /// ```
+    pub fn set_requested_run_duration<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Duration>,
+    {
+        self.requested_run_duration = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [requested_run_duration][crate::model::SchedulingConfig::requested_run_duration].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SchedulingConfig;
+    /// use wkt::Duration;
+    /// let x = SchedulingConfig::new().set_or_clear_requested_run_duration(Some(Duration::default()/* use setters */));
+    /// let x = SchedulingConfig::new().set_or_clear_requested_run_duration(None::<Duration>);
+    /// ```
+    pub fn set_or_clear_requested_run_duration<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Duration>,
+    {
+        self.requested_run_duration = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for SchedulingConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SchedulingConfig"
     }
 }
 

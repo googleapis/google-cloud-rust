@@ -13154,7 +13154,7 @@ impl wkt::message::Message for DoubleList {
 }
 
 /// Identity Provider Config.
-#[cfg(feature = "acl-config-service")]
+#[cfg(any(feature = "acl-config-service", feature = "project-service",))]
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct IdpConfig {
@@ -13167,7 +13167,7 @@ pub struct IdpConfig {
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
-#[cfg(feature = "acl-config-service")]
+#[cfg(any(feature = "acl-config-service", feature = "project-service",))]
 impl IdpConfig {
     /// Creates a new default instance.
     pub fn new() -> Self {
@@ -13225,7 +13225,7 @@ impl IdpConfig {
     }
 }
 
-#[cfg(feature = "acl-config-service")]
+#[cfg(any(feature = "acl-config-service", feature = "project-service",))]
 impl wkt::message::Message for IdpConfig {
     fn typename() -> &'static str {
         "type.googleapis.com/google.cloud.discoveryengine.v1.IdpConfig"
@@ -13233,13 +13233,13 @@ impl wkt::message::Message for IdpConfig {
 }
 
 /// Defines additional types related to [IdpConfig].
-#[cfg(feature = "acl-config-service")]
+#[cfg(any(feature = "acl-config-service", feature = "project-service",))]
 pub mod idp_config {
     #[allow(unused_imports)]
     use super::*;
 
     /// Third party IDP Config.
-    #[cfg(feature = "acl-config-service")]
+    #[cfg(any(feature = "acl-config-service", feature = "project-service",))]
     #[derive(Clone, Default, PartialEq)]
     #[non_exhaustive]
     pub struct ExternalIdpConfig {
@@ -13250,7 +13250,7 @@ pub mod idp_config {
         pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
     }
 
-    #[cfg(feature = "acl-config-service")]
+    #[cfg(any(feature = "acl-config-service", feature = "project-service",))]
     impl ExternalIdpConfig {
         /// Creates a new default instance.
         pub fn new() -> Self {
@@ -13273,7 +13273,7 @@ pub mod idp_config {
         }
     }
 
-    #[cfg(feature = "acl-config-service")]
+    #[cfg(any(feature = "acl-config-service", feature = "project-service",))]
     impl wkt::message::Message for ExternalIdpConfig {
         fn typename() -> &'static str {
             "type.googleapis.com/google.cloud.discoveryengine.v1.IdpConfig.ExternalIdpConfig"
@@ -13295,7 +13295,7 @@ pub mod idp_config {
     /// guidelines.
     ///
     /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
-    #[cfg(feature = "acl-config-service")]
+    #[cfg(any(feature = "acl-config-service", feature = "project-service",))]
     #[derive(Clone, Debug, PartialEq)]
     #[non_exhaustive]
     pub enum IdpType {
@@ -13313,7 +13313,7 @@ pub mod idp_config {
     }
 
     #[doc(hidden)]
-    #[cfg(feature = "acl-config-service")]
+    #[cfg(any(feature = "acl-config-service", feature = "project-service",))]
     pub mod idp_type {
         #[allow(unused_imports)]
         use super::*;
@@ -13321,7 +13321,7 @@ pub mod idp_config {
         pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
     }
 
-    #[cfg(feature = "acl-config-service")]
+    #[cfg(any(feature = "acl-config-service", feature = "project-service",))]
     impl IdpType {
         /// Gets the enum value.
         ///
@@ -13350,7 +13350,7 @@ pub mod idp_config {
         }
     }
 
-    #[cfg(feature = "acl-config-service")]
+    #[cfg(any(feature = "acl-config-service", feature = "project-service",))]
     impl std::default::Default for IdpType {
         fn default() -> Self {
             use std::convert::From;
@@ -13358,14 +13358,14 @@ pub mod idp_config {
         }
     }
 
-    #[cfg(feature = "acl-config-service")]
+    #[cfg(any(feature = "acl-config-service", feature = "project-service",))]
     impl std::fmt::Display for IdpType {
         fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
             wkt::internal::display_enum(f, self.name(), self.value())
         }
     }
 
-    #[cfg(feature = "acl-config-service")]
+    #[cfg(any(feature = "acl-config-service", feature = "project-service",))]
     impl std::convert::From<i32> for IdpType {
         fn from(value: i32) -> Self {
             match value {
@@ -13379,7 +13379,7 @@ pub mod idp_config {
         }
     }
 
-    #[cfg(feature = "acl-config-service")]
+    #[cfg(any(feature = "acl-config-service", feature = "project-service",))]
     impl std::convert::From<&str> for IdpType {
         fn from(value: &str) -> Self {
             use std::string::ToString;
@@ -13394,7 +13394,7 @@ pub mod idp_config {
         }
     }
 
-    #[cfg(feature = "acl-config-service")]
+    #[cfg(any(feature = "acl-config-service", feature = "project-service",))]
     impl serde::ser::Serialize for IdpType {
         fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
         where
@@ -13409,7 +13409,7 @@ pub mod idp_config {
         }
     }
 
-    #[cfg(feature = "acl-config-service")]
+    #[cfg(any(feature = "acl-config-service", feature = "project-service",))]
     impl<'de> serde::de::Deserialize<'de> for IdpType {
         fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
         where
@@ -55205,6 +55205,31 @@ pub struct ProvisionProjectRequest {
     /// Optional. Parameters for Agentspace.
     pub saas_params: std::option::Option<crate::model::provision_project_request::SaasParams>,
 
+    /// Optional. The caller states whether the provisioning is for the new or the
+    /// classic Gemini Enterprise experience.
+    pub provision_intent: crate::model::provision_project_request::ProvisionIntent,
+
+    /// Optional. The identity provider for this location. When provided, the
+    /// location's [AclConfig][google.cloud.discoveryengine.v1.AclConfig] is
+    /// set from it as part of provisioning.
+    ///
+    /// [google.cloud.discoveryengine.v1.AclConfig]: crate::model::AclConfig
+    pub idp_config: std::option::Option<crate::model::IdpConfig>,
+
+    /// Optional. Runs only the common project-level pre-provisioning steps
+    /// (service agents, agent identity pools, project-scoped extension bindings,
+    /// App Hub registry, Sobi agent default identity, and Sobi default Model Armor
+    /// template) without reading or writing the Customer, Collection, or UserStore
+    /// tables, CapabilityConfig, tenant project, default engine, or trial licenses
+    /// when `true`.
+    ///
+    /// Assumes no customer exists yet. Customer-level or non-SOBI fields
+    /// (`accept_data_use_terms`, `data_use_terms_version`, `saas_params`,
+    /// `idp_config`, and `PROVISION_INTENT_LEGACY`) are rejected with
+    /// `INVALID_ARGUMENT`, and the returned completed `Operation` has an empty
+    /// response.
+    pub pre_provision_mode: bool,
+
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
@@ -55287,6 +55312,70 @@ impl ProvisionProjectRequest {
         self.saas_params = v.map(|x| x.into());
         self
     }
+
+    /// Sets the value of [provision_intent][crate::model::ProvisionProjectRequest::provision_intent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_discoveryengine_v1::model::ProvisionProjectRequest;
+    /// use google_cloud_discoveryengine_v1::model::provision_project_request::ProvisionIntent;
+    /// let x0 = ProvisionProjectRequest::new().set_provision_intent(ProvisionIntent::Sobi);
+    /// let x1 = ProvisionProjectRequest::new().set_provision_intent(ProvisionIntent::Legacy);
+    /// ```
+    pub fn set_provision_intent<
+        T: std::convert::Into<crate::model::provision_project_request::ProvisionIntent>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.provision_intent = v.into();
+        self
+    }
+
+    /// Sets the value of [idp_config][crate::model::ProvisionProjectRequest::idp_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_discoveryengine_v1::model::ProvisionProjectRequest;
+    /// use google_cloud_discoveryengine_v1::model::IdpConfig;
+    /// let x = ProvisionProjectRequest::new().set_idp_config(IdpConfig::default()/* use setters */);
+    /// ```
+    pub fn set_idp_config<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::IdpConfig>,
+    {
+        self.idp_config = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [idp_config][crate::model::ProvisionProjectRequest::idp_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_discoveryengine_v1::model::ProvisionProjectRequest;
+    /// use google_cloud_discoveryengine_v1::model::IdpConfig;
+    /// let x = ProvisionProjectRequest::new().set_or_clear_idp_config(Some(IdpConfig::default()/* use setters */));
+    /// let x = ProvisionProjectRequest::new().set_or_clear_idp_config(None::<IdpConfig>);
+    /// ```
+    pub fn set_or_clear_idp_config<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::IdpConfig>,
+    {
+        self.idp_config = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [pre_provision_mode][crate::model::ProvisionProjectRequest::pre_provision_mode].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_discoveryengine_v1::model::ProvisionProjectRequest;
+    /// let x = ProvisionProjectRequest::new().set_pre_provision_mode(true);
+    /// ```
+    pub fn set_pre_provision_mode<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.pre_provision_mode = v.into();
+        self
+    }
 }
 
 #[cfg(feature = "project-service")]
@@ -55355,6 +55444,148 @@ pub mod provision_project_request {
     impl wkt::message::Message for SaasParams {
         fn typename() -> &'static str {
             "type.googleapis.com/google.cloud.discoveryengine.v1.ProvisionProjectRequest.SaasParams"
+        }
+    }
+
+    /// Which experience the caller is provisioning.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[cfg(feature = "project-service")]
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum ProvisionIntent {
+        /// Unspecified.
+        Unspecified,
+        /// The caller is provisioning for the new Gemini Enterprise experience.
+        Sobi,
+        /// The caller is provisioning for the classic Gemini Enterprise
+        /// experience.
+        Legacy,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [ProvisionIntent::value] or
+        /// [ProvisionIntent::name].
+        UnknownValue(provision_intent::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    #[cfg(feature = "project-service")]
+    pub mod provision_intent {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    #[cfg(feature = "project-service")]
+    impl ProvisionIntent {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Sobi => std::option::Option::Some(1),
+                Self::Legacy => std::option::Option::Some(2),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("PROVISION_INTENT_UNSPECIFIED"),
+                Self::Sobi => std::option::Option::Some("PROVISION_INTENT_SOBI"),
+                Self::Legacy => std::option::Option::Some("PROVISION_INTENT_LEGACY"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    #[cfg(feature = "project-service")]
+    impl std::default::Default for ProvisionIntent {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    #[cfg(feature = "project-service")]
+    impl std::fmt::Display for ProvisionIntent {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    #[cfg(feature = "project-service")]
+    impl std::convert::From<i32> for ProvisionIntent {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Sobi,
+                2 => Self::Legacy,
+                _ => Self::UnknownValue(provision_intent::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    #[cfg(feature = "project-service")]
+    impl std::convert::From<&str> for ProvisionIntent {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "PROVISION_INTENT_UNSPECIFIED" => Self::Unspecified,
+                "PROVISION_INTENT_SOBI" => Self::Sobi,
+                "PROVISION_INTENT_LEGACY" => Self::Legacy,
+                _ => Self::UnknownValue(provision_intent::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    #[cfg(feature = "project-service")]
+    impl serde::ser::Serialize for ProvisionIntent {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Sobi => serializer.serialize_i32(1),
+                Self::Legacy => serializer.serialize_i32(2),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    #[cfg(feature = "project-service")]
+    impl<'de> serde::de::Deserialize<'de> for ProvisionIntent {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<ProvisionIntent>::new(
+                ".google.cloud.discoveryengine.v1.ProvisionProjectRequest.ProvisionIntent",
+            ))
         }
     }
 }

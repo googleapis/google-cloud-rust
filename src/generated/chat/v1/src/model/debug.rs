@@ -2029,6 +2029,18 @@ impl std::fmt::Debug for super::GetThreadReadStateRequest {
     }
 }
 
+impl std::fmt::Debug for super::UpdateThreadReadStateRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("UpdateThreadReadStateRequest");
+        debug_struct.field("thread_read_state", &self.thread_read_state);
+        debug_struct.field("update_mask", &self.update_mask);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
 impl std::fmt::Debug for super::User {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("User");

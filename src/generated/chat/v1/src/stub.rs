@@ -396,6 +396,17 @@ pub trait ChatService: std::fmt::Debug + Send + Sync {
         gaxi::unimplemented::unimplemented_stub()
     }
 
+    /// Implements [super::client::ChatService::update_thread_read_state].
+    fn update_thread_read_state(
+        &self,
+        _req: crate::model::UpdateThreadReadStateRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::ThreadReadState>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
     /// Implements [super::client::ChatService::get_thread_read_state].
     fn get_thread_read_state(
         &self,

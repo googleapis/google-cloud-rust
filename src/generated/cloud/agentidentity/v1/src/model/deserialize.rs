@@ -39,6 +39,7 @@ impl<'de> serde::de::Deserialize<'de> for super::AuthProvider {
             __expire_time,
             __state,
             __workload_ids,
+            __policy_member,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -80,6 +81,8 @@ impl<'de> serde::de::Deserialize<'de> for super::AuthProvider {
                             "state" => Ok(__FieldTag::__state),
                             "workloadIds" => Ok(__FieldTag::__workload_ids),
                             "workload_ids" => Ok(__FieldTag::__workload_ids),
+                            "policyMember" => Ok(__FieldTag::__policy_member),
+                            "policy_member" => Ok(__FieldTag::__policy_member),
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -219,6 +222,16 @@ impl<'de> serde::de::Deserialize<'de> for super::AuthProvider {
                                 ));
                             }
                             result.workload_ids = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__policy_member => {
+                            if !fields.insert(__FieldTag::__policy_member) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for policy_member",
+                                ));
+                            }
+                            result.policy_member = map.next_value::<std::option::Option<
+                                google_cloud_iam_v1::model::ResourcePolicyMember,
+                            >>()?;
                         }
                         __FieldTag::Unknown(key) => {
                             let value = map.next_value::<serde_json::Value>()?;
@@ -398,6 +411,7 @@ impl<'de> serde::de::Deserialize<'de> for super::ThreeLeggedOAuth {
             __token_url,
             __enable_pkce,
             __default_continue_uri,
+            __client_secret_secret_version,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -432,6 +446,12 @@ impl<'de> serde::de::Deserialize<'de> for super::ThreeLeggedOAuth {
                             "enable_pkce" => Ok(__FieldTag::__enable_pkce),
                             "defaultContinueUri" => Ok(__FieldTag::__default_continue_uri),
                             "default_continue_uri" => Ok(__FieldTag::__default_continue_uri),
+                            "clientSecretSecretVersion" => {
+                                Ok(__FieldTag::__client_secret_secret_version)
+                            }
+                            "client_secret_secret_version" => {
+                                Ok(__FieldTag::__client_secret_secret_version)
+                            }
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -527,6 +547,16 @@ impl<'de> serde::de::Deserialize<'de> for super::ThreeLeggedOAuth {
                                 .next_value::<std::option::Option<std::string::String>>()?
                                 .unwrap_or_default();
                         }
+                        __FieldTag::__client_secret_secret_version => {
+                            if !fields.insert(__FieldTag::__client_secret_secret_version) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for client_secret_secret_version",
+                                ));
+                            }
+                            result.client_secret_secret_version = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
                         __FieldTag::Unknown(key) => {
                             let value = map.next_value::<serde_json::Value>()?;
                             result._unknown_fields.insert(key, value);
@@ -553,6 +583,7 @@ impl<'de> serde::de::Deserialize<'de> for super::TwoLeggedOAuth {
             __client_secret,
             __client_id,
             __token_url,
+            __client_secret_secret_version,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -579,6 +610,12 @@ impl<'de> serde::de::Deserialize<'de> for super::TwoLeggedOAuth {
                             "client_id" => Ok(__FieldTag::__client_id),
                             "tokenUrl" => Ok(__FieldTag::__token_url),
                             "token_url" => Ok(__FieldTag::__token_url),
+                            "clientSecretSecretVersion" => {
+                                Ok(__FieldTag::__client_secret_secret_version)
+                            }
+                            "client_secret_secret_version" => {
+                                Ok(__FieldTag::__client_secret_secret_version)
+                            }
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -634,6 +671,16 @@ impl<'de> serde::de::Deserialize<'de> for super::TwoLeggedOAuth {
                                 .next_value::<std::option::Option<std::string::String>>()?
                                 .unwrap_or_default();
                         }
+                        __FieldTag::__client_secret_secret_version => {
+                            if !fields.insert(__FieldTag::__client_secret_secret_version) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for client_secret_secret_version",
+                                ));
+                            }
+                            result.client_secret_secret_version = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
                         __FieldTag::Unknown(key) => {
                             let value = map.next_value::<serde_json::Value>()?;
                             result._unknown_fields.insert(key, value);
@@ -658,6 +705,7 @@ impl<'de> serde::de::Deserialize<'de> for super::ApiKeyParams {
         #[derive(PartialEq, Eq, Hash)]
         enum __FieldTag {
             __api_key,
+            __api_key_secret_version,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -680,6 +728,8 @@ impl<'de> serde::de::Deserialize<'de> for super::ApiKeyParams {
                         match value {
                             "apiKey" => Ok(__FieldTag::__api_key),
                             "api_key" => Ok(__FieldTag::__api_key),
+                            "apiKeySecretVersion" => Ok(__FieldTag::__api_key_secret_version),
+                            "api_key_secret_version" => Ok(__FieldTag::__api_key_secret_version),
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -712,6 +762,16 @@ impl<'de> serde::de::Deserialize<'de> for super::ApiKeyParams {
                                 ));
                             }
                             result.api_key = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__api_key_secret_version => {
+                            if !fields.insert(__FieldTag::__api_key_secret_version) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for api_key_secret_version",
+                                ));
+                            }
+                            result.api_key_secret_version = map
                                 .next_value::<std::option::Option<std::string::String>>()?
                                 .unwrap_or_default();
                         }

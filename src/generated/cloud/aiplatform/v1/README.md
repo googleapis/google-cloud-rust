@@ -15,6 +15,7 @@ should not introduce breaking changes to the client libraries.
 
 The main types to work with this crate are the clients:
 
+- [AgentAnomalyDetectionService]: enabled by the `agent-anomaly-detection-service` feature.
 - [DataFoundryService]: enabled by the `data-foundry-service` feature.
 - [DatasetService]: enabled by the `dataset-service` feature.
 - [DeploymentResourcePoolService]: enabled by the `deployment-resource-pool-service` feature.
@@ -66,6 +67,7 @@ The main types to work with this crate are the clients:
 
 [aws-lc-rs]: https://crates.io/crates/aws-lc-rs
 [ring]: https://crates.io/crates/ring
+[AgentAnomalyDetectionService]: https://docs.rs/google-cloud-aiplatform-v1/1.19.0/google_cloud_aiplatform_v1/client/struct.AgentAnomalyDetectionService.html
 [DataFoundryService]: https://docs.rs/google-cloud-aiplatform-v1/1.19.0/google_cloud_aiplatform_v1/client/struct.DataFoundryService.html
 [DatasetService]: https://docs.rs/google-cloud-aiplatform-v1/1.19.0/google_cloud_aiplatform_v1/client/struct.DatasetService.html
 [DeploymentResourcePoolService]: https://docs.rs/google-cloud-aiplatform-v1/1.19.0/google_cloud_aiplatform_v1/client/struct.DeploymentResourcePoolService.html

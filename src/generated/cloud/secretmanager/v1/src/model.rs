@@ -25,6 +25,8 @@ extern crate gaxi;
 extern crate google_cloud_gax;
 extern crate google_cloud_iam_v1;
 extern crate google_cloud_location;
+extern crate google_cloud_longrunning;
+extern crate google_cloud_lro;
 extern crate google_cloud_rpc;
 extern crate serde;
 extern crate serde_json;
@@ -36,6 +38,1338 @@ extern crate wkt;
 mod debug;
 mod deserialize;
 mod serialize;
+
+/// Request message for
+/// [SecretOperationsService.ListBackups][google.cloud.secretmanager.v1.SecretOperationsService.ListBackups].
+///
+/// [google.cloud.secretmanager.v1.SecretOperationsService.ListBackups]: crate::client::SecretOperationsService::list_backups
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListBackupsRequest {
+    /// Required. The resource name of the location associated with the
+    /// [Backups][google.cloud.secretmanager.v1.Backup], in the format
+    /// `projects/{project}/locations/{location}`.
+    ///
+    /// [google.cloud.secretmanager.v1.Backup]: crate::model::Backup
+    pub parent: std::string::String,
+
+    /// Optional. Maximum number of backups to return. The service may return fewer
+    /// than this value. If unspecified, at most 50 backups will be returned. The
+    /// maximum value is 1000; values above 1000 will be coerced to 1000.
+    pub page_size: i32,
+
+    /// Optional. A token identifying a page of results the server should return.
+    pub page_token: std::string::String,
+
+    /// Optional. Filter expression to restrict the returned
+    /// [Backups][google.cloud.secretmanager.v1.Backup].
+    ///
+    /// [google.cloud.secretmanager.v1.Backup]: crate::model::Backup
+    pub filter: std::string::String,
+
+    /// Optional. Field specification for sorting the results in the response.
+    pub order_by: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListBackupsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListBackupsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::ListBackupsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// let x = ListBackupsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListBackupsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::ListBackupsRequest;
+    /// let x = ListBackupsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListBackupsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::ListBackupsRequest;
+    /// let x = ListBackupsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [filter][crate::model::ListBackupsRequest::filter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::ListBackupsRequest;
+    /// let x = ListBackupsRequest::new().set_filter("example");
+    /// ```
+    pub fn set_filter<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.filter = v.into();
+        self
+    }
+
+    /// Sets the value of [order_by][crate::model::ListBackupsRequest::order_by].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::ListBackupsRequest;
+    /// let x = ListBackupsRequest::new().set_order_by("example");
+    /// ```
+    pub fn set_order_by<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.order_by = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListBackupsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.secretmanager.v1.ListBackupsRequest"
+    }
+}
+
+/// Response message for
+/// [SecretOperationsService.ListBackups][google.cloud.secretmanager.v1.SecretOperationsService.ListBackups].
+///
+/// [google.cloud.secretmanager.v1.SecretOperationsService.ListBackups]: crate::client::SecretOperationsService::list_backups
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListBackupsResponse {
+    /// The list of [Backups][google.cloud.secretmanager.v1.Backup] in the
+    /// location.
+    ///
+    /// [google.cloud.secretmanager.v1.Backup]: crate::model::Backup
+    pub backups: std::vec::Vec<crate::model::Backup>,
+
+    /// A token identifying a page of results the server should return.
+    pub next_page_token: std::string::String,
+
+    /// Unordered list. Resource names of the unreachable locations.
+    /// Format: `projects/{project}/locations/{location}`
+    pub unreachable: std::vec::Vec<std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListBackupsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [backups][crate::model::ListBackupsResponse::backups].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::ListBackupsResponse;
+    /// use google_cloud_secretmanager_v1::model::Backup;
+    /// let x = ListBackupsResponse::new()
+    ///     .set_backups([
+    ///         Backup::default()/* use setters */,
+    ///         Backup::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_backups<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::Backup>,
+    {
+        use std::iter::Iterator;
+        self.backups = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListBackupsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::ListBackupsResponse;
+    /// let x = ListBackupsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [unreachable][crate::model::ListBackupsResponse::unreachable].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::ListBackupsResponse;
+    /// let x = ListBackupsResponse::new().set_unreachable(["a", "b", "c"]);
+    /// ```
+    pub fn set_unreachable<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.unreachable = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for ListBackupsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.secretmanager.v1.ListBackupsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse for ListBackupsResponse {
+    type PageItem = crate::model::Backup;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.backups
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Request message for
+/// [SecretOperationsService.GetBackup][google.cloud.secretmanager.v1.SecretOperationsService.GetBackup].
+///
+/// [google.cloud.secretmanager.v1.SecretOperationsService.GetBackup]: crate::client::SecretOperationsService::get_backup
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetBackupRequest {
+    /// Required. The resource name of the
+    /// [Backup][google.cloud.secretmanager.v1.Backup], in the format
+    /// `projects/{project}/locations/{location}/backups/{backup}`.
+    ///
+    /// [google.cloud.secretmanager.v1.Backup]: crate::model::Backup
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GetBackupRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetBackupRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::GetBackupRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let backup_id = "backup_id";
+    /// let x = GetBackupRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/backups/{backup_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for GetBackupRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.secretmanager.v1.GetBackupRequest"
+    }
+}
+
+/// Request message for
+/// [SecretOperationsService.CreateBackup][google.cloud.secretmanager.v1.SecretOperationsService.CreateBackup].
+///
+/// [google.cloud.secretmanager.v1.SecretOperationsService.CreateBackup]: crate::client::SecretOperationsService::create_backup
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct CreateBackupRequest {
+    /// Required. The resource name of the location where the
+    /// [Backup][google.cloud.secretmanager.v1.Backup] will be created, in the
+    /// format `projects/{project}/locations/{location}`.
+    ///
+    /// [google.cloud.secretmanager.v1.Backup]: crate::model::Backup
+    pub parent: std::string::String,
+
+    /// Required. The ID to use for the backup, which will become the final
+    /// component of the backup's resource name.
+    pub backup_id: std::string::String,
+
+    /// Required. The [Backup][google.cloud.secretmanager.v1.Backup] resource to
+    /// create.
+    ///
+    /// [google.cloud.secretmanager.v1.Backup]: crate::model::Backup
+    pub backup: std::option::Option<crate::model::Backup>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl CreateBackupRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::CreateBackupRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::CreateBackupRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// let x = CreateBackupRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [backup_id][crate::model::CreateBackupRequest::backup_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::CreateBackupRequest;
+    /// let x = CreateBackupRequest::new().set_backup_id("example");
+    /// ```
+    pub fn set_backup_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.backup_id = v.into();
+        self
+    }
+
+    /// Sets the value of [backup][crate::model::CreateBackupRequest::backup].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::CreateBackupRequest;
+    /// use google_cloud_secretmanager_v1::model::Backup;
+    /// let x = CreateBackupRequest::new().set_backup(Backup::default()/* use setters */);
+    /// ```
+    pub fn set_backup<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Backup>,
+    {
+        self.backup = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [backup][crate::model::CreateBackupRequest::backup].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::CreateBackupRequest;
+    /// use google_cloud_secretmanager_v1::model::Backup;
+    /// let x = CreateBackupRequest::new().set_or_clear_backup(Some(Backup::default()/* use setters */));
+    /// let x = CreateBackupRequest::new().set_or_clear_backup(None::<Backup>);
+    /// ```
+    pub fn set_or_clear_backup<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Backup>,
+    {
+        self.backup = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for CreateBackupRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.secretmanager.v1.CreateBackupRequest"
+    }
+}
+
+/// Request message for
+/// [SecretOperationsService.UpdateBackup][google.cloud.secretmanager.v1.SecretOperationsService.UpdateBackup].
+///
+/// [google.cloud.secretmanager.v1.SecretOperationsService.UpdateBackup]: crate::client::SecretOperationsService::update_backup
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct UpdateBackupRequest {
+    /// Optional. Field mask is used to specify the fields to be overwritten in the
+    /// [Backup][google.cloud.secretmanager.v1.Backup] resource by the update.
+    /// The fields specified in the `update_mask` are relative to the resource, not
+    /// the full request. A field will be overwritten if it is in the mask. If the
+    /// user does not provide a mask then all fields present in the request will be
+    /// overwritten.
+    ///
+    /// [google.cloud.secretmanager.v1.Backup]: crate::model::Backup
+    pub update_mask: std::option::Option<wkt::FieldMask>,
+
+    /// Required. The [Backup][google.cloud.secretmanager.v1.Backup] resource with
+    /// updated fields.
+    ///
+    /// [google.cloud.secretmanager.v1.Backup]: crate::model::Backup
+    pub backup: std::option::Option<crate::model::Backup>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl UpdateBackupRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [update_mask][crate::model::UpdateBackupRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::UpdateBackupRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateBackupRequest::new().set_update_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_update_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_mask][crate::model::UpdateBackupRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::UpdateBackupRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateBackupRequest::new().set_or_clear_update_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = UpdateBackupRequest::new().set_or_clear_update_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [backup][crate::model::UpdateBackupRequest::backup].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::UpdateBackupRequest;
+    /// use google_cloud_secretmanager_v1::model::Backup;
+    /// let x = UpdateBackupRequest::new().set_backup(Backup::default()/* use setters */);
+    /// ```
+    pub fn set_backup<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Backup>,
+    {
+        self.backup = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [backup][crate::model::UpdateBackupRequest::backup].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::UpdateBackupRequest;
+    /// use google_cloud_secretmanager_v1::model::Backup;
+    /// let x = UpdateBackupRequest::new().set_or_clear_backup(Some(Backup::default()/* use setters */));
+    /// let x = UpdateBackupRequest::new().set_or_clear_backup(None::<Backup>);
+    /// ```
+    pub fn set_or_clear_backup<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Backup>,
+    {
+        self.backup = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for UpdateBackupRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.secretmanager.v1.UpdateBackupRequest"
+    }
+}
+
+/// Request message for
+/// [SecretOperationsService.DeleteBackup][google.cloud.secretmanager.v1.SecretOperationsService.DeleteBackup].
+///
+/// [google.cloud.secretmanager.v1.SecretOperationsService.DeleteBackup]: crate::client::SecretOperationsService::delete_backup
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DeleteBackupRequest {
+    /// Required. The resource name of the
+    /// [Backup][google.cloud.secretmanager.v1.Backup] to delete, in the format
+    /// `projects/{project}/locations/{location}/backups/{backup}`.
+    ///
+    /// [google.cloud.secretmanager.v1.Backup]: crate::model::Backup
+    pub name: std::string::String,
+
+    /// Optional. If set, the request will only succeed if it matches the etag of
+    /// the currently stored [Backup][google.cloud.secretmanager.v1.Backup].
+    ///
+    /// [google.cloud.secretmanager.v1.Backup]: crate::model::Backup
+    pub etag: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl DeleteBackupRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::DeleteBackupRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::DeleteBackupRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let backup_id = "backup_id";
+    /// let x = DeleteBackupRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/backups/{backup_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [etag][crate::model::DeleteBackupRequest::etag].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::DeleteBackupRequest;
+    /// let x = DeleteBackupRequest::new().set_etag("example");
+    /// ```
+    pub fn set_etag<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.etag = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for DeleteBackupRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.secretmanager.v1.DeleteBackupRequest"
+    }
+}
+
+/// Request message for
+/// [SecretOperationsService.RestoreBackup][google.cloud.secretmanager.v1.SecretOperationsService.RestoreBackup].
+///
+/// [google.cloud.secretmanager.v1.SecretOperationsService.RestoreBackup]: crate::client::SecretOperationsService::restore_backup
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct RestoreBackupRequest {
+    /// Required. The resource name of the
+    /// [Backup][google.cloud.secretmanager.v1.Backup] to restore from. Format:
+    /// `projects/{project}/locations/{location}/backups/{backup}`
+    ///
+    /// [google.cloud.secretmanager.v1.Backup]: crate::model::Backup
+    pub name: std::string::String,
+
+    /// Required. Parent of the new [Secret][google.cloud.secretmanager.v1.Secret]
+    /// to be created from this backup. Formats:
+    ///
+    /// - `projects/{project}/locations/{location}` (for regional secrets)
+    /// - `projects/{project}` (for global secrets)
+    ///
+    /// [google.cloud.secretmanager.v1.Secret]: crate::model::Secret
+    pub destination_secret_parent: std::string::String,
+
+    /// Required. ID of the new [Secret][google.cloud.secretmanager.v1.Secret] to
+    /// be created from this backup. This must be unique within the project.
+    ///
+    /// A secret ID is a string with a maximum length of 255 characters and can
+    /// contain uppercase and lowercase letters, numerals, and the hyphen (`-`)
+    /// and underscore (`_`) characters.
+    ///
+    /// [google.cloud.secretmanager.v1.Secret]: crate::model::Secret
+    pub destination_secret_id: std::string::String,
+
+    /// Optional. The resource name of the Cloud KMS CryptoKey to be used to
+    /// encrypt the [Secret][google.cloud.secretmanager.v1.Secret].
+    /// Format:
+    /// `projects/{project}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}`
+    ///
+    /// [google.cloud.secretmanager.v1.Secret]: crate::model::Secret
+    pub kms_key_name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl RestoreBackupRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::RestoreBackupRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::RestoreBackupRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let backup_id = "backup_id";
+    /// let x = RestoreBackupRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/backups/{backup_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [destination_secret_parent][crate::model::RestoreBackupRequest::destination_secret_parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::RestoreBackupRequest;
+    /// # let project_id = "project_id";
+    /// let x = RestoreBackupRequest::new().set_destination_secret_parent(format!("projects/{project_id}"));
+    /// ```
+    pub fn set_destination_secret_parent<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.destination_secret_parent = v.into();
+        self
+    }
+
+    /// Sets the value of [destination_secret_id][crate::model::RestoreBackupRequest::destination_secret_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::RestoreBackupRequest;
+    /// let x = RestoreBackupRequest::new().set_destination_secret_id("example");
+    /// ```
+    pub fn set_destination_secret_id<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.destination_secret_id = v.into();
+        self
+    }
+
+    /// Sets the value of [kms_key_name][crate::model::RestoreBackupRequest::kms_key_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::RestoreBackupRequest;
+    /// let x = RestoreBackupRequest::new().set_kms_key_name("example");
+    /// ```
+    pub fn set_kms_key_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.kms_key_name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for RestoreBackupRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.secretmanager.v1.RestoreBackupRequest"
+    }
+}
+
+/// Represents the metadata of the long-running operation.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct OperationMetadata {
+    /// Output only. Time the operation was created.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. Time the operation finished running.
+    pub end_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. Server-defined resource path for the target of the operation.
+    pub target: std::string::String,
+
+    /// Output only. Name of the verb executed by the operation.
+    pub verb: std::string::String,
+
+    /// Output only. Human-readable status of the operation, if any.
+    pub status_message: std::string::String,
+
+    /// Output only. Identifies whether the user has requested cancellation
+    /// of the operation. Operations that have been cancelled successfully
+    /// have
+    /// [google.longrunning.Operation.error][google.longrunning.Operation.error]
+    /// value with a [google.rpc.Status.code][google.rpc.Status.code] of `1`,
+    /// corresponding to `Code.CANCELLED`.
+    ///
+    /// [google.longrunning.Operation.error]: google_cloud_longrunning::model::Operation::result
+    /// [google.rpc.Status.code]: google_cloud_rpc::model::Status::code
+    pub requested_cancellation: bool,
+
+    /// Output only. API version used to start the operation.
+    pub api_version: std::string::String,
+
+    /// Output only. Represents the progress of the operation. This field is
+    /// populated for operations that involve processing multiple secret versions.
+    pub progress: std::option::Option<crate::model::operation_metadata::Progress>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl OperationMetadata {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [create_time][crate::model::OperationMetadata::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::OperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = OperationMetadata::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::OperationMetadata::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::OperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = OperationMetadata::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = OperationMetadata::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [end_time][crate::model::OperationMetadata::end_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::OperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = OperationMetadata::new().set_end_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_end_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.end_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [end_time][crate::model::OperationMetadata::end_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::OperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = OperationMetadata::new().set_or_clear_end_time(Some(Timestamp::default()/* use setters */));
+    /// let x = OperationMetadata::new().set_or_clear_end_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_end_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.end_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [target][crate::model::OperationMetadata::target].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::OperationMetadata;
+    /// let x = OperationMetadata::new().set_target("example");
+    /// ```
+    pub fn set_target<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.target = v.into();
+        self
+    }
+
+    /// Sets the value of [verb][crate::model::OperationMetadata::verb].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::OperationMetadata;
+    /// let x = OperationMetadata::new().set_verb("example");
+    /// ```
+    pub fn set_verb<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.verb = v.into();
+        self
+    }
+
+    /// Sets the value of [status_message][crate::model::OperationMetadata::status_message].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::OperationMetadata;
+    /// let x = OperationMetadata::new().set_status_message("example");
+    /// ```
+    pub fn set_status_message<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.status_message = v.into();
+        self
+    }
+
+    /// Sets the value of [requested_cancellation][crate::model::OperationMetadata::requested_cancellation].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::OperationMetadata;
+    /// let x = OperationMetadata::new().set_requested_cancellation(true);
+    /// ```
+    pub fn set_requested_cancellation<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.requested_cancellation = v.into();
+        self
+    }
+
+    /// Sets the value of [api_version][crate::model::OperationMetadata::api_version].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::OperationMetadata;
+    /// let x = OperationMetadata::new().set_api_version("example");
+    /// ```
+    pub fn set_api_version<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.api_version = v.into();
+        self
+    }
+
+    /// Sets the value of [progress][crate::model::OperationMetadata::progress].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::OperationMetadata;
+    /// use google_cloud_secretmanager_v1::model::operation_metadata::Progress;
+    /// let x = OperationMetadata::new().set_progress(Progress::default()/* use setters */);
+    /// ```
+    pub fn set_progress<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::operation_metadata::Progress>,
+    {
+        self.progress = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [progress][crate::model::OperationMetadata::progress].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::OperationMetadata;
+    /// use google_cloud_secretmanager_v1::model::operation_metadata::Progress;
+    /// let x = OperationMetadata::new().set_or_clear_progress(Some(Progress::default()/* use setters */));
+    /// let x = OperationMetadata::new().set_or_clear_progress(None::<Progress>);
+    /// ```
+    pub fn set_or_clear_progress<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::operation_metadata::Progress>,
+    {
+        self.progress = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for OperationMetadata {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.secretmanager.v1.OperationMetadata"
+    }
+}
+
+/// Defines additional types related to [OperationMetadata].
+pub mod operation_metadata {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Represents progress information for operations involving multiple secret
+    /// versions.
+    #[derive(Clone, Default, PartialEq)]
+    #[non_exhaustive]
+    pub struct Progress {
+        /// Output only. Provides the total number of secret versions to be processed
+        /// by the operation.
+        pub total_version_count: i32,
+
+        /// Output only. Number of secret versions that have been successfully
+        /// processed so far.
+        pub completed_version_count: i32,
+
+        /// Output only. Number of secret versions that failed to process.
+        pub failed_version_count: i32,
+
+        pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+    }
+
+    impl Progress {
+        /// Creates a new default instance.
+        pub fn new() -> Self {
+            std::default::Default::default()
+        }
+
+        /// Sets the value of [total_version_count][crate::model::operation_metadata::Progress::total_version_count].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_secretmanager_v1::model::operation_metadata::Progress;
+        /// let x = Progress::new().set_total_version_count(42);
+        /// ```
+        pub fn set_total_version_count<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+            self.total_version_count = v.into();
+            self
+        }
+
+        /// Sets the value of [completed_version_count][crate::model::operation_metadata::Progress::completed_version_count].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_secretmanager_v1::model::operation_metadata::Progress;
+        /// let x = Progress::new().set_completed_version_count(42);
+        /// ```
+        pub fn set_completed_version_count<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+            self.completed_version_count = v.into();
+            self
+        }
+
+        /// Sets the value of [failed_version_count][crate::model::operation_metadata::Progress::failed_version_count].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_secretmanager_v1::model::operation_metadata::Progress;
+        /// let x = Progress::new().set_failed_version_count(42);
+        /// ```
+        pub fn set_failed_version_count<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+            self.failed_version_count = v.into();
+            self
+        }
+    }
+
+    impl wkt::message::Message for Progress {
+        fn typename() -> &'static str {
+            "type.googleapis.com/google.cloud.secretmanager.v1.OperationMetadata.Progress"
+        }
+    }
+}
+
+/// A Backup of a Secret.
+/// Backups are regional resources.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct Backup {
+    /// Identifier. Resource name of the backup.
+    /// Format: `projects/{project}/locations/{location}/backups/{backup}`
+    pub name: std::string::String,
+
+    /// Required. Immutable. Resource name of the
+    /// [Secret][google.cloud.secretmanager.v1.Secret] that this backup is for. The
+    /// source [Secret][google.cloud.secretmanager.v1.Secret] can be in a different
+    /// region than the [Backup][google.cloud.secretmanager.v1.Backup]. This field
+    /// is immutable after creation. Formats:
+    ///
+    /// - `projects/{project}/locations/{location}/secrets/{secret}` (for regional
+    ///   secrets)
+    /// - `projects/{project}/secrets/{secret}` (for global secrets)
+    ///
+    /// [google.cloud.secretmanager.v1.Backup]: crate::model::Backup
+    /// [google.cloud.secretmanager.v1.Secret]: crate::model::Secret
+    pub source_secret: std::string::String,
+
+    /// Output only. Time at which the backup resource was created.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. Time at which the backup resource was last updated.
+    pub update_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. Creation time of the source
+    /// [Secret][google.cloud.secretmanager.v1.Secret] at the moment the backup was
+    /// initiated.
+    ///
+    /// [google.cloud.secretmanager.v1.Secret]: crate::model::Secret
+    pub source_secret_create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. Number of non-destroyed secret versions contained in this
+    /// backup.
+    pub version_count: i32,
+
+    /// Optional. Labels with user-defined metadata.
+    pub labels: std::collections::HashMap<std::string::String, std::string::String>,
+
+    /// Output only. Current state of the Backup.
+    pub state: crate::model::backup::State,
+
+    /// Optional. Used for optimistic concurrency control as a way to help prevent
+    /// simultaneous updates of a backup from overwriting each other.
+    pub etag: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl Backup {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::Backup::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::Backup;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let backup_id = "backup_id";
+    /// let x = Backup::new().set_name(format!("projects/{project_id}/locations/{location_id}/backups/{backup_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [source_secret][crate::model::Backup::source_secret].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::Backup;
+    /// # let project_id = "project_id";
+    /// # let secret_id = "secret_id";
+    /// let x = Backup::new().set_source_secret(format!("projects/{project_id}/secrets/{secret_id}"));
+    /// ```
+    pub fn set_source_secret<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.source_secret = v.into();
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::Backup::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::Backup;
+    /// use wkt::Timestamp;
+    /// let x = Backup::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::Backup::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::Backup;
+    /// use wkt::Timestamp;
+    /// let x = Backup::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = Backup::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_time][crate::model::Backup::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::Backup;
+    /// use wkt::Timestamp;
+    /// let x = Backup::new().set_update_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_update_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_time][crate::model::Backup::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::Backup;
+    /// use wkt::Timestamp;
+    /// let x = Backup::new().set_or_clear_update_time(Some(Timestamp::default()/* use setters */));
+    /// let x = Backup::new().set_or_clear_update_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_update_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [source_secret_create_time][crate::model::Backup::source_secret_create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::Backup;
+    /// use wkt::Timestamp;
+    /// let x = Backup::new().set_source_secret_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_source_secret_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.source_secret_create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [source_secret_create_time][crate::model::Backup::source_secret_create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::Backup;
+    /// use wkt::Timestamp;
+    /// let x = Backup::new().set_or_clear_source_secret_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = Backup::new().set_or_clear_source_secret_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_source_secret_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.source_secret_create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [version_count][crate::model::Backup::version_count].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::Backup;
+    /// let x = Backup::new().set_version_count(42);
+    /// ```
+    pub fn set_version_count<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.version_count = v.into();
+        self
+    }
+
+    /// Sets the value of [labels][crate::model::Backup::labels].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::Backup;
+    /// let x = Backup::new().set_labels([
+    ///     ("key0", "abc"),
+    ///     ("key1", "xyz"),
+    /// ]);
+    /// ```
+    pub fn set_labels<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.labels = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [state][crate::model::Backup::state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::Backup;
+    /// use google_cloud_secretmanager_v1::model::backup::State;
+    /// let x0 = Backup::new().set_state(State::Creating);
+    /// let x1 = Backup::new().set_state(State::Active);
+    /// let x2 = Backup::new().set_state(State::Updating);
+    /// ```
+    pub fn set_state<T: std::convert::Into<crate::model::backup::State>>(mut self, v: T) -> Self {
+        self.state = v.into();
+        self
+    }
+
+    /// Sets the value of [etag][crate::model::Backup::etag].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::Backup;
+    /// let x = Backup::new().set_etag("example");
+    /// ```
+    pub fn set_etag<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.etag = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for Backup {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.secretmanager.v1.Backup"
+    }
+}
+
+/// Defines additional types related to [Backup].
+pub mod backup {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Enum representing the state of the
+    /// [Backup][google.cloud.secretmanager.v1.Backup].
+    ///
+    /// [google.cloud.secretmanager.v1.Backup]: crate::model::Backup
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum State {
+        /// Backup state is unspecified.
+        Unspecified,
+        /// The backup is being created.
+        Creating,
+        /// The backup is active and can be used.
+        Active,
+        /// The backup is being updated.
+        Updating,
+        /// The backup creation or update failed.
+        Failed,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [State::value] or
+        /// [State::name].
+        UnknownValue(state::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod state {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl State {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Creating => std::option::Option::Some(1),
+                Self::Active => std::option::Option::Some(2),
+                Self::Updating => std::option::Option::Some(3),
+                Self::Failed => std::option::Option::Some(4),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("STATE_UNSPECIFIED"),
+                Self::Creating => std::option::Option::Some("CREATING"),
+                Self::Active => std::option::Option::Some("ACTIVE"),
+                Self::Updating => std::option::Option::Some("UPDATING"),
+                Self::Failed => std::option::Option::Some("FAILED"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for State {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for State {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for State {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Creating,
+                2 => Self::Active,
+                3 => Self::Updating,
+                4 => Self::Failed,
+                _ => Self::UnknownValue(state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for State {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "STATE_UNSPECIFIED" => Self::Unspecified,
+                "CREATING" => Self::Creating,
+                "ACTIVE" => Self::Active,
+                "UPDATING" => Self::Updating,
+                "FAILED" => Self::Failed,
+                _ => Self::UnknownValue(state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for State {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Creating => serializer.serialize_i32(1),
+                Self::Active => serializer.serialize_i32(2),
+                Self::Updating => serializer.serialize_i32(3),
+                Self::Failed => serializer.serialize_i32(4),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for State {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<State>::new(
+                ".google.cloud.secretmanager.v1.Backup.State",
+            ))
+        }
+    }
+}
 
 /// A [Secret][google.cloud.secretmanager.v1.Secret] is a logical secret whose
 /// value and versions can be accessed.
@@ -171,6 +1505,9 @@ pub struct Secret {
     /// This will be used to check if the caller has the permission to perform
     /// certain operations on the typed secret.
     pub policy_member: std::option::Option<google_cloud_iam_v1::model::ResourcePolicyMember>,
+
+    /// Output only. The current state of the Secret.
+    pub state: crate::model::secret::State,
 
     /// Expiration policy attached to the
     /// [Secret][google.cloud.secretmanager.v1.Secret]. If specified the
@@ -545,6 +1882,20 @@ impl Secret {
         self
     }
 
+    /// Sets the value of [state][crate::model::Secret::state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_secretmanager_v1::model::Secret;
+    /// use google_cloud_secretmanager_v1::model::secret::State;
+    /// let x0 = Secret::new().set_state(State::Active);
+    /// let x1 = Secret::new().set_state(State::Restoring);
+    /// ```
+    pub fn set_state<T: std::convert::Into<crate::model::secret::State>>(mut self, v: T) -> Self {
+        self.state = v.into();
+        self
+    }
+
     /// Sets the value of [expiration][crate::model::Secret::expiration].
     ///
     /// Note that all the setters affecting `expiration` are mutually
@@ -643,6 +1994,139 @@ impl wkt::message::Message for Secret {
 pub mod secret {
     #[allow(unused_imports)]
     use super::*;
+
+    /// Represents the current state of the Secret.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum State {
+        /// Not specified.
+        Unspecified,
+        /// Secret is in active state, usage is allowed.
+        Active,
+        /// Secret is being restored from a backup. Operations on the secret and its
+        /// versions are restricted.
+        Restoring,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [State::value] or
+        /// [State::name].
+        UnknownValue(state::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod state {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl State {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Active => std::option::Option::Some(1),
+                Self::Restoring => std::option::Option::Some(2),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("STATE_UNSPECIFIED"),
+                Self::Active => std::option::Option::Some("STATE_ACTIVE"),
+                Self::Restoring => std::option::Option::Some("STATE_RESTORING"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for State {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for State {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for State {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Active,
+                2 => Self::Restoring,
+                _ => Self::UnknownValue(state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for State {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "STATE_UNSPECIFIED" => Self::Unspecified,
+                "STATE_ACTIVE" => Self::Active,
+                "STATE_RESTORING" => Self::Restoring,
+                _ => Self::UnknownValue(state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for State {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Active => serializer.serialize_i32(1),
+                Self::Restoring => serializer.serialize_i32(2),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for State {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<State>::new(
+                ".google.cloud.secretmanager.v1.Secret.State",
+            ))
+        }
+    }
 
     /// This defines the various values of the type of secret can be.
     ///

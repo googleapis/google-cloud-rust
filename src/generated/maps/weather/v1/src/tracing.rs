@@ -124,6 +124,20 @@ where
             self.inner.lookup_forecast_minutes(req, options));
         pending.await
     }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn lookup_map_tile(
+        &self,
+        req: crate::model::LookupMapTileRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_api::model::HttpBody>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::Weather::lookup_map_tile",
+            self.inner.lookup_map_tile(req, options));
+        pending.await
+    }
 }
 
 pub(crate) mod info {

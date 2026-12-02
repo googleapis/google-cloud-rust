@@ -103,4 +103,15 @@ pub trait Weather: std::fmt::Debug + Send + Sync {
     > + Send {
         gaxi::unimplemented::unimplemented_stub()
     }
+
+    /// Implements [super::client::Weather::lookup_map_tile].
+    fn lookup_map_tile(
+        &self,
+        _req: crate::model::LookupMapTileRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<google_cloud_api::model::HttpBody>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
 }

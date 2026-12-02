@@ -13423,6 +13423,41 @@ pub mod project_service {
             self.0.request.saas_params = v.map(|x| x.into());
             self
         }
+
+        /// Sets the value of [provision_intent][crate::model::ProvisionProjectRequest::provision_intent].
+        pub fn set_provision_intent<
+            T: Into<crate::model::provision_project_request::ProvisionIntent>,
+        >(
+            mut self,
+            v: T,
+        ) -> Self {
+            self.0.request.provision_intent = v.into();
+            self
+        }
+
+        /// Sets the value of [idp_config][crate::model::ProvisionProjectRequest::idp_config].
+        pub fn set_idp_config<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<crate::model::IdpConfig>,
+        {
+            self.0.request.idp_config = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [idp_config][crate::model::ProvisionProjectRequest::idp_config].
+        pub fn set_or_clear_idp_config<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<crate::model::IdpConfig>,
+        {
+            self.0.request.idp_config = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [pre_provision_mode][crate::model::ProvisionProjectRequest::pre_provision_mode].
+        pub fn set_pre_provision_mode<T: Into<bool>>(mut self, v: T) -> Self {
+            self.0.request.pre_provision_mode = v.into();
+            self
+        }
     }
 
     #[doc(hidden)]

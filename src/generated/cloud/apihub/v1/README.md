@@ -12,6 +12,7 @@ should not introduce breaking changes to the client libraries.
 
 The main types to work with this crate are the clients:
 
+- [ApiHubAddon]
 - [ApiHub]
 - [ApiHubDependencies]
 - [ApiHubCollect]
@@ -37,6 +38,7 @@ The main types to work with this crate are the clients:
 
 [aws-lc-rs]: https://crates.io/crates/aws-lc-rs
 [ring]: https://crates.io/crates/ring
+[ApiHubAddon]: https://docs.rs/google-cloud-apihub-v1/1.15.0/google_cloud_apihub_v1/client/struct.ApiHubAddon.html
 [ApiHub]: https://docs.rs/google-cloud-apihub-v1/1.15.0/google_cloud_apihub_v1/client/struct.ApiHub.html
 [ApiHubDependencies]: https://docs.rs/google-cloud-apihub-v1/1.15.0/google_cloud_apihub_v1/client/struct.ApiHubDependencies.html
 [ApiHubCollect]: https://docs.rs/google-cloud-apihub-v1/1.15.0/google_cloud_apihub_v1/client/struct.ApiHubCollect.html
