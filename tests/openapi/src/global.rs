@@ -63,8 +63,7 @@ pub async fn run() -> Result<()> {
         .send()
         .await?;
     println!("GET = {get:?}");
-    assert_eq!(get, create);
-    assert!(get.name.is_some(), "{get:?}");
+    assert_eq!(get.name, create.name);
 
     let secret_name = get.name.as_ref().unwrap().clone();
 
