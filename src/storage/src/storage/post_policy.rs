@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::storage::signed_url::{BUCKET_NAME_PREFIX, validate_bucket_name};
+use crate::storage::signed_url::validate_bucket_name;
 use crate::{error::SigningError, signed_url::UrlStyle};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
@@ -115,6 +115,11 @@ struct PostPolicyV4Document {
 
 impl PostPolicyV4Builder {
     /// Creates a new builder for the specified bucket and object.
+    ///
+    /// # Parameters
+    /// * `bucket` - the bucket name containing the object. In
+    ///   `projects/_/buckets/{bucket_id}` format.
+    /// * `object` - the object name.
     ///
     /// # Example
     ///
@@ -273,12 +278,6 @@ impl PostPolicyV4Builder {
         self
     }
 
-    fn bucket_name(&self) -> &str {
-        self.bucket
-            .strip_prefix(BUCKET_NAME_PREFIX)
-            .unwrap_or(&self.bucket)
-    }
-
     fn resolve_endpoint(&self) -> String {
         match self.endpoint.as_ref() {
             Some(e) if e.starts_with("http://") => e.clone(),
@@ -291,9 +290,7 @@ impl PostPolicyV4Builder {
         }
     }
 
-    fn resolve_url(&self) -> Result<String, SigningError> {
-        let bucket_name = self.bucket_name();
-
+    fn resolve_url(&self, bucket_id: &str) -> Result<String, SigningError> {
         let endpoint_url = self.resolve_endpoint();
         let url = url::Url::parse(&endpoint_url)
             .map_err(|err| SigningError::invalid_parameter("endpoint", err))?;
@@ -314,10 +311,10 @@ impl PostPolicyV4Builder {
 
         let url = match self.url_style {
             UrlStyle::PathStyle => {
-                format!("{}://{}/{}/", scheme, host_with_port, bucket_name)
+                format!("{}://{}/{}/", scheme, host_with_port, bucket_id)
             }
             UrlStyle::VirtualHostedStyle => {
-                format!("{}://{}.{}/", scheme, bucket_name, host_with_port)
+                format!("{}://{}.{}/", scheme, bucket_id, host_with_port)
             }
             UrlStyle::BucketBoundHostname => {
                 format!("{}://{}/", scheme, host_with_port)
@@ -328,6 +325,20 @@ impl PostPolicyV4Builder {
     }
 
     /// Sign the policy document.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SigningError`] if:
+    /// * `bucket` does not follow the `projects/_/buckets/{bucket_id}` format or
+    ///   contains a `bucket_id` incompatible with the configured [`UrlStyle`]
+    ///   (for example, empty, `.` / `..`, unsupported characters, or uppercase /
+    ///   empty DNS labels with [`UrlStyle::VirtualHostedStyle`]).
+    /// * `expiration` exceeds 7 days (604,800 seconds) or overflows the
+    ///   signing timestamp.
+    /// * `content_length_range` has `min > max`.
+    /// * The configured endpoint is not a valid URL or is missing a host.
+    /// * Policy serialization fails, or the `signer` fails to retrieve the
+    ///   client email or sign the policy.
     ///
     /// # Example
     ///
@@ -342,7 +353,7 @@ impl PostPolicyV4Builder {
     /// }
     /// ```
     pub async fn sign_with(mut self, signer: &Signer) -> Result<PostPolicyV4Result, SigningError> {
-        validate_bucket_name(&self.bucket)?;
+        let bucket_id = validate_bucket_name(&self.bucket, self.url_style)?;
 
         if self.expiration > Duration::from_secs(604800) {
             return Err(SigningError::invalid_parameter(
@@ -402,7 +413,7 @@ impl PostPolicyV4Builder {
         }
 
         // 4. Add required conditions
-        conditions.push(serde_json::json!({ "bucket": self.bucket_name() }));
+        conditions.push(serde_json::json!({ "bucket": bucket_id }));
         conditions.push(serde_json::json!({ "key": self.object }));
         conditions.push(serde_json::json!({ "x-goog-date": request_timestamp }));
         conditions.push(serde_json::json!({ "x-goog-credential": credential }));
@@ -437,7 +448,7 @@ impl PostPolicyV4Builder {
         let signature_hex = hex::encode(signature_bytes);
 
         // Build target URL
-        let url = self.resolve_url()?;
+        let url = self.resolve_url(bucket_id)?;
 
         // Build output form fields
         let mut fields = BTreeMap::new();
@@ -714,7 +725,7 @@ mod tests {
         let bad_endpoint_builder =
             PostPolicyV4Builder::for_object("projects/_/buckets/bucket", "object")
                 .with_endpoint("");
-        assert!(bad_endpoint_builder.resolve_url().is_err());
+        assert!(bad_endpoint_builder.resolve_url("bucket").is_err());
 
         let service_account_key = serde_json::from_slice(include_bytes!(
             "conformance/test_service_account.not-a-test.json",
@@ -725,7 +736,11 @@ mod tests {
             .expect("failed to build signer");
 
         // Test malformed bucket name validation
-        for bucket in ["bucket", "projects/_/buckets/"] {
+        for bucket in [
+            "bucket",
+            "projects/_/buckets/",
+            "projects/_/buckets/my-bucket/extra",
+        ] {
             let err = PostPolicyV4Builder::for_object(bucket, "object")
                 .sign_with(&signer)
                 .await
@@ -736,6 +751,18 @@ mod tests {
                 "bucket={bucket}, err={err:?}"
             );
         }
+
+        let err = PostPolicyV4Builder::for_object("projects/_/buckets/My-Bucket", "object")
+            .with_url_style(UrlStyle::VirtualHostedStyle)
+            .sign_with(&signer)
+            .await
+            .expect_err("virtual-hosted style rejects uppercase bucket ID");
+        assert!(err.is_invalid_parameter(), "err={err:?}");
+        assert!(
+            err.to_string()
+                .contains("must be lowercase for virtual-hosted style URLs"),
+            "err={err:?}"
+        );
 
         // Test SigningError::invalid_parameter of expiration (> 7 days)
         let bad_expiration_builder =
