@@ -2989,6 +2989,7 @@ impl<'de> serde::de::Deserialize<'de> for super::ClusterConfig {
             __metastore_config,
             __dataproc_metric_config,
             __auxiliary_node_groups,
+            __scheduling_config,
             __master_flexible_config,
             __worker_flexible_config,
             __secondary_worker_flexible_config,
@@ -3049,6 +3050,8 @@ impl<'de> serde::de::Deserialize<'de> for super::ClusterConfig {
                             "dataproc_metric_config" => Ok(__FieldTag::__dataproc_metric_config),
                             "auxiliaryNodeGroups" => Ok(__FieldTag::__auxiliary_node_groups),
                             "auxiliary_node_groups" => Ok(__FieldTag::__auxiliary_node_groups),
+                            "schedulingConfig" => Ok(__FieldTag::__scheduling_config),
+                            "scheduling_config" => Ok(__FieldTag::__scheduling_config),
                             "masterFlexibleConfig" => Ok(__FieldTag::__master_flexible_config),
                             "master_flexible_config" => Ok(__FieldTag::__master_flexible_config),
                             "workerFlexibleConfig" => Ok(__FieldTag::__worker_flexible_config),
@@ -3267,6 +3270,26 @@ impl<'de> serde::de::Deserialize<'de> for super::ClusterConfig {
                                     std::vec::Vec<crate::model::AuxiliaryNodeGroup>,
                                 >>()?
                                 .unwrap_or_default();
+                        }
+                        __FieldTag::__scheduling_config => {
+                            if !fields.insert(__FieldTag::__scheduling_config) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for scheduling_config",
+                                ));
+                            }
+                            if result.provisioning_config.is_some() {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for `provisioning_config`, a oneof with full ID .google.cloud.dataproc.v1.ClusterConfig.scheduling_config, latest field was schedulingConfig",
+                                ));
+                            }
+                            result.provisioning_config = std::option::Option::Some(
+                                crate::model::cluster_config::ProvisioningConfig::SchedulingConfig(
+                                    map.next_value::<std::option::Option<
+                                        std::boxed::Box<crate::model::SchedulingConfig>,
+                                    >>()?
+                                    .unwrap_or_default(),
+                                ),
+                            );
                         }
                         __FieldTag::__master_flexible_config => {
                             if !fields.insert(__FieldTag::__master_flexible_config) {
@@ -7663,6 +7686,98 @@ impl<'de> serde::de::Deserialize<'de> for super::dataproc_metric_config::Metric 
                                 ));
                             }
                             result.metric_overrides = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::SchedulingConfig {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __scheduling_timeout,
+            __requested_run_duration,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for SchedulingConfig")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "schedulingTimeout" => Ok(__FieldTag::__scheduling_timeout),
+                            "scheduling_timeout" => Ok(__FieldTag::__scheduling_timeout),
+                            "requestedRunDuration" => Ok(__FieldTag::__requested_run_duration),
+                            "requested_run_duration" => Ok(__FieldTag::__requested_run_duration),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::SchedulingConfig;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct SchedulingConfig")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__scheduling_timeout => {
+                            if !fields.insert(__FieldTag::__scheduling_timeout) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for scheduling_timeout",
+                                ));
+                            }
+                            result.scheduling_timeout =
+                                map.next_value::<std::option::Option<wkt::Duration>>()?;
+                        }
+                        __FieldTag::__requested_run_duration => {
+                            if !fields.insert(__FieldTag::__requested_run_duration) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for requested_run_duration",
+                                ));
+                            }
+                            result.requested_run_duration =
+                                map.next_value::<std::option::Option<wkt::Duration>>()?;
                         }
                         __FieldTag::Unknown(key) => {
                             let value = map.next_value::<serde_json::Value>()?;

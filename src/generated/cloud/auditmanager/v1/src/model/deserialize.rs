@@ -379,6 +379,7 @@ impl<'de> serde::de::Deserialize<'de> for super::GenerateAuditReportRequest {
             __compliance_framework,
             __parameter_overrides,
             __validate_only,
+            __report_export_formats,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -412,6 +413,8 @@ impl<'de> serde::de::Deserialize<'de> for super::GenerateAuditReportRequest {
                             "parameter_overrides" => Ok(__FieldTag::__parameter_overrides),
                             "validateOnly" => Ok(__FieldTag::__validate_only),
                             "validate_only" => Ok(__FieldTag::__validate_only),
+                            "reportExportFormats" => Ok(__FieldTag::__report_export_formats),
+                            "report_export_formats" => Ok(__FieldTag::__report_export_formats),
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -520,6 +523,18 @@ impl<'de> serde::de::Deserialize<'de> for super::GenerateAuditReportRequest {
                             }
                             result.validate_only = map
                                 .next_value::<std::option::Option<bool>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__report_export_formats => {
+                            if !fields.insert(__FieldTag::__report_export_formats) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for report_export_formats",
+                                ));
+                            }
+                            result.report_export_formats = map
+                                .next_value::<std::option::Option<
+                                    std::vec::Vec<crate::model::ReportExportFormat>,
+                                >>()?
                                 .unwrap_or_default();
                         }
                         __FieldTag::Unknown(key) => {
@@ -2035,6 +2050,7 @@ impl<'de> serde::de::Deserialize<'de> for super::AuditReport {
             __compliance_framework,
             __scope_id,
             __cloud_control_parameter_states,
+            __report_export_formats,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -2081,6 +2097,8 @@ impl<'de> serde::de::Deserialize<'de> for super::AuditReport {
                             "cloud_control_parameter_states" => {
                                 Ok(__FieldTag::__cloud_control_parameter_states)
                             }
+                            "reportExportFormats" => Ok(__FieldTag::__report_export_formats),
+                            "report_export_formats" => Ok(__FieldTag::__report_export_formats),
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -2229,6 +2247,18 @@ impl<'de> serde::de::Deserialize<'de> for super::AuditReport {
                                         std::string::String,
                                         crate::model::CloudControlParameterStates,
                                     >,
+                                >>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__report_export_formats => {
+                            if !fields.insert(__FieldTag::__report_export_formats) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for report_export_formats",
+                                ));
+                            }
+                            result.report_export_formats = map
+                                .next_value::<std::option::Option<
+                                    std::vec::Vec<crate::model::ReportExportFormat>,
                                 >>()?
                                 .unwrap_or_default();
                         }
@@ -3471,6 +3501,7 @@ impl<'de> serde::de::Deserialize<'de> for super::AuditSchedule {
             __last_trigger_time,
             __error_message,
             __parameter_overrides,
+            __report_export_formats,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -3515,6 +3546,8 @@ impl<'de> serde::de::Deserialize<'de> for super::AuditSchedule {
                             "error_message" => Ok(__FieldTag::__error_message),
                             "parameterOverrides" => Ok(__FieldTag::__parameter_overrides),
                             "parameter_overrides" => Ok(__FieldTag::__parameter_overrides),
+                            "reportExportFormats" => Ok(__FieldTag::__report_export_formats),
+                            "report_export_formats" => Ok(__FieldTag::__report_export_formats),
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -3670,6 +3703,18 @@ impl<'de> serde::de::Deserialize<'de> for super::AuditSchedule {
                                         std::string::String,
                                         crate::model::ParameterOverrides,
                                     >,
+                                >>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__report_export_formats => {
+                            if !fields.insert(__FieldTag::__report_export_formats) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for report_export_formats",
+                                ));
+                            }
+                            result.report_export_formats = map
+                                .next_value::<std::option::Option<
+                                    std::vec::Vec<crate::model::ReportExportFormat>,
                                 >>()?
                                 .unwrap_or_default();
                         }

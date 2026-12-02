@@ -44,6 +44,4566 @@ mod debug;
 mod deserialize;
 mod serialize;
 
+/// Represents an Agent Anomaly Detection Scope.
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AgentAnomalyDetectionScope {
+    /// Identifier. The resource name of the AgentAnomalyDetectionScope.
+    /// Format:
+    /// `projects/{project}/locations/{location}/agentAnomalyDetectionScopes/{agent_anomaly_detection_scope}`
+    pub name: std::string::String,
+
+    /// Optional. User-provided display name of the AgentAnomalyDetectionScope.
+    pub display_name: std::string::String,
+
+    /// Required. Customer-owned Cloud Logging bucket resource names attached to
+    /// this scope. Specify exactly one bucket, in the same project as this scope.
+    /// Format: `projects/{project}/locations/{location}/buckets/{bucket}`.
+    pub log_buckets: std::vec::Vec<std::string::String>,
+
+    /// Required. Customer-owned Cloud Observability datasets attached to this
+    /// scope. Each value is the resource name of a dataset in an Observability
+    /// bucket, such as the `Spans` dataset in the `_Trace` bucket. Specify
+    /// exactly one dataset, in the same project as this scope.
+    /// Format:
+    /// `projects/{project}/locations/{location}/buckets/{bucket}/datasets/{dataset}`.
+    pub observability_buckets: std::vec::Vec<std::string::String>,
+
+    /// Optional. When `true`, newly discovered agents that share log and
+    /// observability buckets with this scope are automatically enrolled as
+    /// `ACTIVE` MonitoredAgents, up to the project's monitored agent quota. When
+    /// `false`, newly discovered agents are added as `DISABLED` MonitoredAgents,
+    /// and you must enable them explicitly through MonitoredAgent operations.
+    pub auto_enroll: bool,
+
+    /// Output only. The lifecycle state of the scope.
+    pub state: crate::model::agent_anomaly_detection_scope::State,
+
+    /// Optional. Immutable. Specifies the customer-managed encryption key spec for
+    /// a Scope. If set, this Scope and all sub-resources will be secured by this
+    /// key.
+    ///
+    /// The key is immutable after the Scope is created and must be a multi-region
+    /// (`us` or `eu`) key in the same region as the Scope.
+    pub encryption_spec: std::option::Option<crate::model::EncryptionSpec>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl AgentAnomalyDetectionScope {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AgentAnomalyDetectionScope::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AgentAnomalyDetectionScope;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let agent_anomaly_detection_scope_id = "agent_anomaly_detection_scope_id";
+    /// let x = AgentAnomalyDetectionScope::new().set_name(format!("projects/{project_id}/locations/{location_id}/agentAnomalyDetectionScopes/{agent_anomaly_detection_scope_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [display_name][crate::model::AgentAnomalyDetectionScope::display_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AgentAnomalyDetectionScope;
+    /// let x = AgentAnomalyDetectionScope::new().set_display_name("example");
+    /// ```
+    pub fn set_display_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.display_name = v.into();
+        self
+    }
+
+    /// Sets the value of [log_buckets][crate::model::AgentAnomalyDetectionScope::log_buckets].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AgentAnomalyDetectionScope;
+    /// let x = AgentAnomalyDetectionScope::new().set_log_buckets(["a", "b", "c"]);
+    /// ```
+    pub fn set_log_buckets<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.log_buckets = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [observability_buckets][crate::model::AgentAnomalyDetectionScope::observability_buckets].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AgentAnomalyDetectionScope;
+    /// let x = AgentAnomalyDetectionScope::new().set_observability_buckets(["a", "b", "c"]);
+    /// ```
+    pub fn set_observability_buckets<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.observability_buckets = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [auto_enroll][crate::model::AgentAnomalyDetectionScope::auto_enroll].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AgentAnomalyDetectionScope;
+    /// let x = AgentAnomalyDetectionScope::new().set_auto_enroll(true);
+    /// ```
+    pub fn set_auto_enroll<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.auto_enroll = v.into();
+        self
+    }
+
+    /// Sets the value of [state][crate::model::AgentAnomalyDetectionScope::state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AgentAnomalyDetectionScope;
+    /// use google_cloud_aiplatform_v1::model::agent_anomaly_detection_scope::State;
+    /// let x0 = AgentAnomalyDetectionScope::new().set_state(State::Creating);
+    /// let x1 = AgentAnomalyDetectionScope::new().set_state(State::Active);
+    /// let x2 = AgentAnomalyDetectionScope::new().set_state(State::Deleting);
+    /// ```
+    pub fn set_state<T: std::convert::Into<crate::model::agent_anomaly_detection_scope::State>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.state = v.into();
+        self
+    }
+
+    /// Sets the value of [encryption_spec][crate::model::AgentAnomalyDetectionScope::encryption_spec].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AgentAnomalyDetectionScope;
+    /// use google_cloud_aiplatform_v1::model::EncryptionSpec;
+    /// let x = AgentAnomalyDetectionScope::new().set_encryption_spec(EncryptionSpec::default()/* use setters */);
+    /// ```
+    pub fn set_encryption_spec<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::EncryptionSpec>,
+    {
+        self.encryption_spec = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [encryption_spec][crate::model::AgentAnomalyDetectionScope::encryption_spec].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AgentAnomalyDetectionScope;
+    /// use google_cloud_aiplatform_v1::model::EncryptionSpec;
+    /// let x = AgentAnomalyDetectionScope::new().set_or_clear_encryption_spec(Some(EncryptionSpec::default()/* use setters */));
+    /// let x = AgentAnomalyDetectionScope::new().set_or_clear_encryption_spec(None::<EncryptionSpec>);
+    /// ```
+    pub fn set_or_clear_encryption_spec<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::EncryptionSpec>,
+    {
+        self.encryption_spec = v.map(|x| x.into());
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for AgentAnomalyDetectionScope {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.AgentAnomalyDetectionScope"
+    }
+}
+
+/// Defines additional types related to [AgentAnomalyDetectionScope].
+#[cfg(feature = "agent-anomaly-detection-service")]
+pub mod agent_anomaly_detection_scope {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// The lifecycle state of an AgentAnomalyDetectionScope.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum State {
+        /// The default value. This value is unused.
+        Unspecified,
+        /// The scope is being created and is not yet usable.
+        Creating,
+        /// The scope is active and usable.
+        Active,
+        /// The scope is being deleted.
+        Deleting,
+        /// Creation or deletion failed. The scope is not usable and must be deleted
+        /// before a new scope can be created in the same region.
+        Failed,
+        /// The scope is being updated.
+        Updating,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [State::value] or
+        /// [State::name].
+        UnknownValue(state::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    pub mod state {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl State {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Creating => std::option::Option::Some(1),
+                Self::Active => std::option::Option::Some(2),
+                Self::Deleting => std::option::Option::Some(3),
+                Self::Failed => std::option::Option::Some(4),
+                Self::Updating => std::option::Option::Some(5),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("STATE_UNSPECIFIED"),
+                Self::Creating => std::option::Option::Some("CREATING"),
+                Self::Active => std::option::Option::Some("ACTIVE"),
+                Self::Deleting => std::option::Option::Some("DELETING"),
+                Self::Failed => std::option::Option::Some("FAILED"),
+                Self::Updating => std::option::Option::Some("UPDATING"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::default::Default for State {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::fmt::Display for State {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::convert::From<i32> for State {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Creating,
+                2 => Self::Active,
+                3 => Self::Deleting,
+                4 => Self::Failed,
+                5 => Self::Updating,
+                _ => Self::UnknownValue(state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::convert::From<&str> for State {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "STATE_UNSPECIFIED" => Self::Unspecified,
+                "CREATING" => Self::Creating,
+                "ACTIVE" => Self::Active,
+                "DELETING" => Self::Deleting,
+                "FAILED" => Self::Failed,
+                "UPDATING" => Self::Updating,
+                _ => Self::UnknownValue(state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl serde::ser::Serialize for State {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Creating => serializer.serialize_i32(1),
+                Self::Active => serializer.serialize_i32(2),
+                Self::Deleting => serializer.serialize_i32(3),
+                Self::Failed => serializer.serialize_i32(4),
+                Self::Updating => serializer.serialize_i32(5),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl<'de> serde::de::Deserialize<'de> for State {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<State>::new(
+                ".google.cloud.aiplatform.v1.AgentAnomalyDetectionScope.State",
+            ))
+        }
+    }
+}
+
+/// Represents a monitored agent in a specific Location.
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct MonitoredAgent {
+    /// Identifier. The resource name of the MonitoredAgent.
+    pub name: std::string::String,
+
+    /// Optional. The display name of the MonitoredAgent.
+    pub display_name: std::string::String,
+
+    /// Required. The configuration for the agent being monitored.
+    pub agent_resource: std::option::Option<crate::model::AgentResource>,
+
+    /// Output only. The current state of the agent's enablement.
+    pub state: crate::model::monitored_agent::EnablementState,
+
+    /// Output only. A brief message explaining the current state.
+    pub status_message: std::string::String,
+
+    /// Output only. The time the MonitoredAgent was created.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. The time the MonitoredAgent was last updated.
+    pub update_time: std::option::Option<wkt::Timestamp>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl MonitoredAgent {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::MonitoredAgent::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::MonitoredAgent;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let monitored_agent_id = "monitored_agent_id";
+    /// let x = MonitoredAgent::new().set_name(format!("projects/{project_id}/locations/{location_id}/monitoredAgents/{monitored_agent_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [display_name][crate::model::MonitoredAgent::display_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::MonitoredAgent;
+    /// let x = MonitoredAgent::new().set_display_name("example");
+    /// ```
+    pub fn set_display_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.display_name = v.into();
+        self
+    }
+
+    /// Sets the value of [agent_resource][crate::model::MonitoredAgent::agent_resource].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::MonitoredAgent;
+    /// use google_cloud_aiplatform_v1::model::AgentResource;
+    /// let x = MonitoredAgent::new().set_agent_resource(AgentResource::default()/* use setters */);
+    /// ```
+    pub fn set_agent_resource<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::AgentResource>,
+    {
+        self.agent_resource = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [agent_resource][crate::model::MonitoredAgent::agent_resource].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::MonitoredAgent;
+    /// use google_cloud_aiplatform_v1::model::AgentResource;
+    /// let x = MonitoredAgent::new().set_or_clear_agent_resource(Some(AgentResource::default()/* use setters */));
+    /// let x = MonitoredAgent::new().set_or_clear_agent_resource(None::<AgentResource>);
+    /// ```
+    pub fn set_or_clear_agent_resource<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::AgentResource>,
+    {
+        self.agent_resource = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [state][crate::model::MonitoredAgent::state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::MonitoredAgent;
+    /// use google_cloud_aiplatform_v1::model::monitored_agent::EnablementState;
+    /// let x0 = MonitoredAgent::new().set_state(EnablementState::Active);
+    /// let x1 = MonitoredAgent::new().set_state(EnablementState::Enabling);
+    /// let x2 = MonitoredAgent::new().set_state(EnablementState::Disabled);
+    /// ```
+    pub fn set_state<T: std::convert::Into<crate::model::monitored_agent::EnablementState>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.state = v.into();
+        self
+    }
+
+    /// Sets the value of [status_message][crate::model::MonitoredAgent::status_message].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::MonitoredAgent;
+    /// let x = MonitoredAgent::new().set_status_message("example");
+    /// ```
+    pub fn set_status_message<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.status_message = v.into();
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::MonitoredAgent::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::MonitoredAgent;
+    /// use wkt::Timestamp;
+    /// let x = MonitoredAgent::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::MonitoredAgent::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::MonitoredAgent;
+    /// use wkt::Timestamp;
+    /// let x = MonitoredAgent::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = MonitoredAgent::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_time][crate::model::MonitoredAgent::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::MonitoredAgent;
+    /// use wkt::Timestamp;
+    /// let x = MonitoredAgent::new().set_update_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_update_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_time][crate::model::MonitoredAgent::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::MonitoredAgent;
+    /// use wkt::Timestamp;
+    /// let x = MonitoredAgent::new().set_or_clear_update_time(Some(Timestamp::default()/* use setters */));
+    /// let x = MonitoredAgent::new().set_or_clear_update_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_update_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = v.map(|x| x.into());
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for MonitoredAgent {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.MonitoredAgent"
+    }
+}
+
+/// Defines additional types related to [MonitoredAgent].
+#[cfg(feature = "agent-anomaly-detection-service")]
+pub mod monitored_agent {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Represents the detailed status of the MonitoredAgent.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum EnablementState {
+        /// The default value. This value is used if the state is omitted.
+        Unspecified,
+        /// The agent is successfully enabled and active.
+        Active,
+        /// The agent is in the process of being enabled.
+        Enabling,
+        /// The agent is disabled.
+        Disabled,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [EnablementState::value] or
+        /// [EnablementState::name].
+        UnknownValue(enablement_state::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    pub mod enablement_state {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl EnablementState {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Active => std::option::Option::Some(1),
+                Self::Enabling => std::option::Option::Some(3),
+                Self::Disabled => std::option::Option::Some(6),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("ENABLEMENT_STATE_UNSPECIFIED"),
+                Self::Active => std::option::Option::Some("ACTIVE"),
+                Self::Enabling => std::option::Option::Some("ENABLING"),
+                Self::Disabled => std::option::Option::Some("DISABLED"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::default::Default for EnablementState {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::fmt::Display for EnablementState {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::convert::From<i32> for EnablementState {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Active,
+                3 => Self::Enabling,
+                6 => Self::Disabled,
+                _ => Self::UnknownValue(enablement_state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::convert::From<&str> for EnablementState {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "ENABLEMENT_STATE_UNSPECIFIED" => Self::Unspecified,
+                "ACTIVE" => Self::Active,
+                "ENABLING" => Self::Enabling,
+                "DISABLED" => Self::Disabled,
+                _ => Self::UnknownValue(enablement_state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl serde::ser::Serialize for EnablementState {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Active => serializer.serialize_i32(1),
+                Self::Enabling => serializer.serialize_i32(3),
+                Self::Disabled => serializer.serialize_i32(6),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl<'de> serde::de::Deserialize<'de> for EnablementState {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<EnablementState>::new(
+                ".google.cloud.aiplatform.v1.MonitoredAgent.EnablementState",
+            ))
+        }
+    }
+}
+
+/// Defines the identity of an agent being monitored.
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AgentResource {
+    /// Required. The runtime type of the agent.
+    pub agent_type: crate::model::agent_resource::AgentType,
+
+    /// Required. The resource name or identifier of the agent to monitor. The
+    /// format depends on `agent_type`:
+    ///
+    /// * `REASONING_ENGINE`:
+    ///   `//aiplatform.googleapis.com/projects/{project}/locations/{location}/reasoningEngines/{reasoning_engine}`
+    /// * `CLOUD_RUN_SERVICE`: the full resource name of the Cloud Run service,
+    ///   `//run.googleapis.com/projects/{project}/locations/{location}/services/{service}`
+    /// * `GKE_WORKLOAD`: the full resource name of the Google Kubernetes Engine
+    ///   cluster followed by the agent's OpenTelemetry `service.name`,
+    ///   `//container.googleapis.com/projects/{project}/locations/{location}/clusters/{cluster}/{service}`.
+    ///   For a zonal cluster, `zones/{zone}` replaces `locations/{location}`.
+    ///   Some names end in
+    ///   `k8s/namespaces/{namespace}/apps/deployments/{deployment}` instead of
+    ///   `{service}`.
+    /// * `GCE_INSTANCE`: the full resource name of the Compute Engine instance
+    ///   followed by the agent's OpenTelemetry `service.name`,
+    ///   `//compute.googleapis.com/projects/{project}/zones/{zone}/instances/{instance}/{service}`,
+    ///   where `{instance}` is the numeric instance ID.
+    /// * `AWS` and `AZURE`: an identifier built from the agent's OpenTelemetry
+    ///   resource attributes, usually `{platform}:{account}:{region}:{name}`.
+    ///   `{platform}` is the `cloud.platform` value. `{account}` is
+    ///   `cloud.account.id`, or the ID of the Google Cloud project that receives
+    ///   the telemetry if `cloud.account.id` isn't set. `{region}` is
+    ///   `cloud.region`. `{name}` is `faas.name`, or the Kubernetes cluster name
+    ///   followed by `/k8s/namespaces/{namespace}/apps/deployments/{deployment}`
+    ///   or `/{service}`. For example,
+    ///   `aws_lambda:123456789012:us-east-2:inventory-agent`.
+    /// * `AGENT_TYPE_OTHER`: a stable identifier for the agent, such as the full
+    ///   resource name of its runtime or its OpenTelemetry `service.name`.
+    pub agent: std::string::String,
+
+    /// Output only. The region of the agent resource: a Google Cloud location
+    /// (for example, `us-central1`), or for an `AWS` or `AZURE` agent, the region
+    /// in that cloud (for example, `us-east-2`).
+    pub location: std::string::String,
+
+    /// Optional. The framework used to build the agent, orthogonal to the runtime
+    /// `agent_type`.
+    pub agent_framework: crate::model::agent_resource::AgentFramework,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl AgentResource {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [agent_type][crate::model::AgentResource::agent_type].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AgentResource;
+    /// use google_cloud_aiplatform_v1::model::agent_resource::AgentType;
+    /// let x0 = AgentResource::new().set_agent_type(AgentType::ReasoningEngine);
+    /// let x1 = AgentResource::new().set_agent_type(AgentType::CloudRunService);
+    /// let x2 = AgentResource::new().set_agent_type(AgentType::GkeWorkload);
+    /// ```
+    pub fn set_agent_type<T: std::convert::Into<crate::model::agent_resource::AgentType>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.agent_type = v.into();
+        self
+    }
+
+    /// Sets the value of [agent][crate::model::AgentResource::agent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AgentResource;
+    /// let x = AgentResource::new().set_agent("example");
+    /// ```
+    pub fn set_agent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.agent = v.into();
+        self
+    }
+
+    /// Sets the value of [location][crate::model::AgentResource::location].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AgentResource;
+    /// let x = AgentResource::new().set_location("example");
+    /// ```
+    pub fn set_location<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.location = v.into();
+        self
+    }
+
+    /// Sets the value of [agent_framework][crate::model::AgentResource::agent_framework].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AgentResource;
+    /// use google_cloud_aiplatform_v1::model::agent_resource::AgentFramework;
+    /// let x0 = AgentResource::new().set_agent_framework(AgentFramework::Adk);
+    /// ```
+    pub fn set_agent_framework<
+        T: std::convert::Into<crate::model::agent_resource::AgentFramework>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.agent_framework = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for AgentResource {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.AgentResource"
+    }
+}
+
+/// Defines additional types related to [AgentResource].
+#[cfg(feature = "agent-anomaly-detection-service")]
+pub mod agent_resource {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// The runtime type of an agent, describing where the agent is hosted. This is
+    /// orthogonal to the framework the agent is built with; see `AgentFramework`.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum AgentType {
+        /// The default value, used when the runtime type is unspecified.
+        Unspecified,
+        /// The agent runs on the Gemini Enterprise Agent Platform Agent Runtime
+        /// (Reasoning Engine).
+        ReasoningEngine,
+        /// The agent runs as a Google Cloud Run service.
+        CloudRunService,
+        /// The agent runs as a workload on Google Kubernetes Engine.
+        GkeWorkload,
+        /// The agent runs on a Compute Engine instance.
+        GceInstance,
+        /// The agent runs on a runtime that no other value represents, such as a
+        /// self-hosted or on-premises environment.
+        Other,
+        /// The agent runs on Amazon Web Services (AWS), such as on AWS Lambda.
+        Aws,
+        /// The agent runs on Microsoft Azure, such as on Azure Kubernetes Service
+        /// (AKS) or as a Microsoft Foundry hosted agent.
+        Azure,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [AgentType::value] or
+        /// [AgentType::name].
+        UnknownValue(agent_type::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    pub mod agent_type {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl AgentType {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::ReasoningEngine => std::option::Option::Some(1),
+                Self::CloudRunService => std::option::Option::Some(2),
+                Self::GkeWorkload => std::option::Option::Some(3),
+                Self::GceInstance => std::option::Option::Some(4),
+                Self::Other => std::option::Option::Some(5),
+                Self::Aws => std::option::Option::Some(8),
+                Self::Azure => std::option::Option::Some(9),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("AGENT_TYPE_UNSPECIFIED"),
+                Self::ReasoningEngine => std::option::Option::Some("REASONING_ENGINE"),
+                Self::CloudRunService => std::option::Option::Some("CLOUD_RUN_SERVICE"),
+                Self::GkeWorkload => std::option::Option::Some("GKE_WORKLOAD"),
+                Self::GceInstance => std::option::Option::Some("GCE_INSTANCE"),
+                Self::Other => std::option::Option::Some("AGENT_TYPE_OTHER"),
+                Self::Aws => std::option::Option::Some("AWS"),
+                Self::Azure => std::option::Option::Some("AZURE"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::default::Default for AgentType {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::fmt::Display for AgentType {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::convert::From<i32> for AgentType {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::ReasoningEngine,
+                2 => Self::CloudRunService,
+                3 => Self::GkeWorkload,
+                4 => Self::GceInstance,
+                5 => Self::Other,
+                8 => Self::Aws,
+                9 => Self::Azure,
+                _ => Self::UnknownValue(agent_type::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::convert::From<&str> for AgentType {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "AGENT_TYPE_UNSPECIFIED" => Self::Unspecified,
+                "REASONING_ENGINE" => Self::ReasoningEngine,
+                "CLOUD_RUN_SERVICE" => Self::CloudRunService,
+                "GKE_WORKLOAD" => Self::GkeWorkload,
+                "GCE_INSTANCE" => Self::GceInstance,
+                "AGENT_TYPE_OTHER" => Self::Other,
+                "AWS" => Self::Aws,
+                "AZURE" => Self::Azure,
+                _ => Self::UnknownValue(agent_type::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl serde::ser::Serialize for AgentType {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::ReasoningEngine => serializer.serialize_i32(1),
+                Self::CloudRunService => serializer.serialize_i32(2),
+                Self::GkeWorkload => serializer.serialize_i32(3),
+                Self::GceInstance => serializer.serialize_i32(4),
+                Self::Other => serializer.serialize_i32(5),
+                Self::Aws => serializer.serialize_i32(8),
+                Self::Azure => serializer.serialize_i32(9),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl<'de> serde::de::Deserialize<'de> for AgentType {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<AgentType>::new(
+                ".google.cloud.aiplatform.v1.AgentResource.AgentType",
+            ))
+        }
+    }
+
+    /// The framework used to build an agent, such as the Agent Development Kit
+    /// (ADK). This is orthogonal to the runtime the agent is hosted on; see
+    /// `AgentType`.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum AgentFramework {
+        /// The default value, used when the framework is unspecified.
+        Unspecified,
+        /// The agent is built with the Agent Development Kit (ADK).
+        Adk,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [AgentFramework::value] or
+        /// [AgentFramework::name].
+        UnknownValue(agent_framework::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    pub mod agent_framework {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl AgentFramework {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Adk => std::option::Option::Some(1),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("AGENT_FRAMEWORK_UNSPECIFIED"),
+                Self::Adk => std::option::Option::Some("ADK"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::default::Default for AgentFramework {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::fmt::Display for AgentFramework {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::convert::From<i32> for AgentFramework {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Adk,
+                _ => Self::UnknownValue(agent_framework::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::convert::From<&str> for AgentFramework {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "AGENT_FRAMEWORK_UNSPECIFIED" => Self::Unspecified,
+                "ADK" => Self::Adk,
+                _ => Self::UnknownValue(agent_framework::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl serde::ser::Serialize for AgentFramework {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Adk => serializer.serialize_i32(1),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl<'de> serde::de::Deserialize<'de> for AgentFramework {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<AgentFramework>::new(
+                ".google.cloud.aiplatform.v1.AgentResource.AgentFramework",
+            ))
+        }
+    }
+}
+
+/// Request message for
+/// [AgentAnomalyDetectionService.CreateAgentAnomalyDetectionScope][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.CreateAgentAnomalyDetectionScope].
+///
+/// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.CreateAgentAnomalyDetectionScope]: crate::client::AgentAnomalyDetectionService::create_agent_anomaly_detection_scope
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct CreateAgentAnomalyDetectionScopeRequest {
+    /// Required. The resource name of the Location to create the
+    /// AgentAnomalyDetectionScope in. Format:
+    /// `projects/{project}/locations/{location}`
+    pub parent: std::string::String,
+
+    /// Required. The AgentAnomalyDetectionScope to create.
+    pub agent_anomaly_detection_scope:
+        std::option::Option<crate::model::AgentAnomalyDetectionScope>,
+
+    /// Required. The ID to use for the AgentAnomalyDetectionScope, which will
+    /// become the final component of the AgentAnomalyDetectionScope's resource
+    /// name.
+    ///
+    /// This value should be 1-63 characters, and valid characters
+    /// are /[a-z]([a-z0-9-]{0,61}[a-z0-9])?/.
+    pub agent_anomaly_detection_scope_id: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl CreateAgentAnomalyDetectionScopeRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::CreateAgentAnomalyDetectionScopeRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::CreateAgentAnomalyDetectionScopeRequest;
+    /// let x = CreateAgentAnomalyDetectionScopeRequest::new().set_parent("example");
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [agent_anomaly_detection_scope][crate::model::CreateAgentAnomalyDetectionScopeRequest::agent_anomaly_detection_scope].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::CreateAgentAnomalyDetectionScopeRequest;
+    /// use google_cloud_aiplatform_v1::model::AgentAnomalyDetectionScope;
+    /// let x = CreateAgentAnomalyDetectionScopeRequest::new().set_agent_anomaly_detection_scope(AgentAnomalyDetectionScope::default()/* use setters */);
+    /// ```
+    pub fn set_agent_anomaly_detection_scope<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::AgentAnomalyDetectionScope>,
+    {
+        self.agent_anomaly_detection_scope = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [agent_anomaly_detection_scope][crate::model::CreateAgentAnomalyDetectionScopeRequest::agent_anomaly_detection_scope].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::CreateAgentAnomalyDetectionScopeRequest;
+    /// use google_cloud_aiplatform_v1::model::AgentAnomalyDetectionScope;
+    /// let x = CreateAgentAnomalyDetectionScopeRequest::new().set_or_clear_agent_anomaly_detection_scope(Some(AgentAnomalyDetectionScope::default()/* use setters */));
+    /// let x = CreateAgentAnomalyDetectionScopeRequest::new().set_or_clear_agent_anomaly_detection_scope(None::<AgentAnomalyDetectionScope>);
+    /// ```
+    pub fn set_or_clear_agent_anomaly_detection_scope<T>(
+        mut self,
+        v: std::option::Option<T>,
+    ) -> Self
+    where
+        T: std::convert::Into<crate::model::AgentAnomalyDetectionScope>,
+    {
+        self.agent_anomaly_detection_scope = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [agent_anomaly_detection_scope_id][crate::model::CreateAgentAnomalyDetectionScopeRequest::agent_anomaly_detection_scope_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::CreateAgentAnomalyDetectionScopeRequest;
+    /// let x = CreateAgentAnomalyDetectionScopeRequest::new().set_agent_anomaly_detection_scope_id("example");
+    /// ```
+    pub fn set_agent_anomaly_detection_scope_id<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.agent_anomaly_detection_scope_id = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for CreateAgentAnomalyDetectionScopeRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.CreateAgentAnomalyDetectionScopeRequest"
+    }
+}
+
+/// Metadata information for
+/// [AgentAnomalyDetectionService.CreateAgentAnomalyDetectionScope][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.CreateAgentAnomalyDetectionScope].
+///
+/// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.CreateAgentAnomalyDetectionScope]: crate::client::AgentAnomalyDetectionService::create_agent_anomaly_detection_scope
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct CreateAgentAnomalyDetectionScopeOperationMetadata {
+    /// The operation generic information.
+    pub generic_metadata: std::option::Option<crate::model::GenericOperationMetadata>,
+
+    /// The time the operation was completed.
+    pub done_time: std::option::Option<wkt::Timestamp>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl CreateAgentAnomalyDetectionScopeOperationMetadata {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [generic_metadata][crate::model::CreateAgentAnomalyDetectionScopeOperationMetadata::generic_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::CreateAgentAnomalyDetectionScopeOperationMetadata;
+    /// use google_cloud_aiplatform_v1::model::GenericOperationMetadata;
+    /// let x = CreateAgentAnomalyDetectionScopeOperationMetadata::new().set_generic_metadata(GenericOperationMetadata::default()/* use setters */);
+    /// ```
+    pub fn set_generic_metadata<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::GenericOperationMetadata>,
+    {
+        self.generic_metadata = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [generic_metadata][crate::model::CreateAgentAnomalyDetectionScopeOperationMetadata::generic_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::CreateAgentAnomalyDetectionScopeOperationMetadata;
+    /// use google_cloud_aiplatform_v1::model::GenericOperationMetadata;
+    /// let x = CreateAgentAnomalyDetectionScopeOperationMetadata::new().set_or_clear_generic_metadata(Some(GenericOperationMetadata::default()/* use setters */));
+    /// let x = CreateAgentAnomalyDetectionScopeOperationMetadata::new().set_or_clear_generic_metadata(None::<GenericOperationMetadata>);
+    /// ```
+    pub fn set_or_clear_generic_metadata<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::GenericOperationMetadata>,
+    {
+        self.generic_metadata = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [done_time][crate::model::CreateAgentAnomalyDetectionScopeOperationMetadata::done_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::CreateAgentAnomalyDetectionScopeOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = CreateAgentAnomalyDetectionScopeOperationMetadata::new().set_done_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_done_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.done_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [done_time][crate::model::CreateAgentAnomalyDetectionScopeOperationMetadata::done_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::CreateAgentAnomalyDetectionScopeOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = CreateAgentAnomalyDetectionScopeOperationMetadata::new().set_or_clear_done_time(Some(Timestamp::default()/* use setters */));
+    /// let x = CreateAgentAnomalyDetectionScopeOperationMetadata::new().set_or_clear_done_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_done_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.done_time = v.map(|x| x.into());
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for CreateAgentAnomalyDetectionScopeOperationMetadata {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.CreateAgentAnomalyDetectionScopeOperationMetadata"
+    }
+}
+
+/// Request message for
+/// [AgentAnomalyDetectionService.GetAgentAnomalyDetectionScope][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.GetAgentAnomalyDetectionScope].
+///
+/// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.GetAgentAnomalyDetectionScope]: crate::client::AgentAnomalyDetectionService::get_agent_anomaly_detection_scope
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetAgentAnomalyDetectionScopeRequest {
+    /// Required. The name of the AgentAnomalyDetectionScope resource.
+    /// Format:
+    /// `projects/{project}/locations/{location}/agentAnomalyDetectionScopes/{agent_anomaly_detection_scope}`
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl GetAgentAnomalyDetectionScopeRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetAgentAnomalyDetectionScopeRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::GetAgentAnomalyDetectionScopeRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let agent_anomaly_detection_scope_id = "agent_anomaly_detection_scope_id";
+    /// let x = GetAgentAnomalyDetectionScopeRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/agentAnomalyDetectionScopes/{agent_anomaly_detection_scope_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for GetAgentAnomalyDetectionScopeRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.GetAgentAnomalyDetectionScopeRequest"
+    }
+}
+
+/// Request message for
+/// [AgentAnomalyDetectionService.DeleteAgentAnomalyDetectionScope][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.DeleteAgentAnomalyDetectionScope].
+///
+/// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.DeleteAgentAnomalyDetectionScope]: crate::client::AgentAnomalyDetectionService::delete_agent_anomaly_detection_scope
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DeleteAgentAnomalyDetectionScopeRequest {
+    /// Required. The name of the AgentAnomalyDetectionScope resource to be
+    /// deleted. Format:
+    /// `projects/{project}/locations/{location}/agentAnomalyDetectionScopes/{agent_anomaly_detection_scope}`
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl DeleteAgentAnomalyDetectionScopeRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::DeleteAgentAnomalyDetectionScopeRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::DeleteAgentAnomalyDetectionScopeRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let agent_anomaly_detection_scope_id = "agent_anomaly_detection_scope_id";
+    /// let x = DeleteAgentAnomalyDetectionScopeRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/agentAnomalyDetectionScopes/{agent_anomaly_detection_scope_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for DeleteAgentAnomalyDetectionScopeRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.DeleteAgentAnomalyDetectionScopeRequest"
+    }
+}
+
+/// Metadata information for
+/// [AgentAnomalyDetectionService.DeleteAgentAnomalyDetectionScope][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.DeleteAgentAnomalyDetectionScope].
+///
+/// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.DeleteAgentAnomalyDetectionScope]: crate::client::AgentAnomalyDetectionService::delete_agent_anomaly_detection_scope
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DeleteAgentAnomalyDetectionScopeOperationMetadata {
+    /// The operation generic information.
+    pub generic_metadata: std::option::Option<crate::model::GenericOperationMetadata>,
+
+    /// The time the operation was completed.
+    pub done_time: std::option::Option<wkt::Timestamp>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl DeleteAgentAnomalyDetectionScopeOperationMetadata {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [generic_metadata][crate::model::DeleteAgentAnomalyDetectionScopeOperationMetadata::generic_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::DeleteAgentAnomalyDetectionScopeOperationMetadata;
+    /// use google_cloud_aiplatform_v1::model::GenericOperationMetadata;
+    /// let x = DeleteAgentAnomalyDetectionScopeOperationMetadata::new().set_generic_metadata(GenericOperationMetadata::default()/* use setters */);
+    /// ```
+    pub fn set_generic_metadata<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::GenericOperationMetadata>,
+    {
+        self.generic_metadata = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [generic_metadata][crate::model::DeleteAgentAnomalyDetectionScopeOperationMetadata::generic_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::DeleteAgentAnomalyDetectionScopeOperationMetadata;
+    /// use google_cloud_aiplatform_v1::model::GenericOperationMetadata;
+    /// let x = DeleteAgentAnomalyDetectionScopeOperationMetadata::new().set_or_clear_generic_metadata(Some(GenericOperationMetadata::default()/* use setters */));
+    /// let x = DeleteAgentAnomalyDetectionScopeOperationMetadata::new().set_or_clear_generic_metadata(None::<GenericOperationMetadata>);
+    /// ```
+    pub fn set_or_clear_generic_metadata<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::GenericOperationMetadata>,
+    {
+        self.generic_metadata = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [done_time][crate::model::DeleteAgentAnomalyDetectionScopeOperationMetadata::done_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::DeleteAgentAnomalyDetectionScopeOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = DeleteAgentAnomalyDetectionScopeOperationMetadata::new().set_done_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_done_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.done_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [done_time][crate::model::DeleteAgentAnomalyDetectionScopeOperationMetadata::done_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::DeleteAgentAnomalyDetectionScopeOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = DeleteAgentAnomalyDetectionScopeOperationMetadata::new().set_or_clear_done_time(Some(Timestamp::default()/* use setters */));
+    /// let x = DeleteAgentAnomalyDetectionScopeOperationMetadata::new().set_or_clear_done_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_done_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.done_time = v.map(|x| x.into());
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for DeleteAgentAnomalyDetectionScopeOperationMetadata {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.DeleteAgentAnomalyDetectionScopeOperationMetadata"
+    }
+}
+
+/// Request message for
+/// [AgentAnomalyDetectionService.ListAgentAnomalyDetectionScopes][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.ListAgentAnomalyDetectionScopes].
+///
+/// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.ListAgentAnomalyDetectionScopes]: crate::client::AgentAnomalyDetectionService::list_agent_anomaly_detection_scopes
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListAgentAnomalyDetectionScopesRequest {
+    /// Required. The resource name of the Location to list the
+    /// AgentAnomalyDetectionScopes from. Format:
+    /// `projects/{project}/locations/{location}`
+    pub parent: std::string::String,
+
+    /// Optional. The standard list page size. The maximum value is 100; values
+    /// above 100 will be coerced to 100. If unspecified, at most 10
+    /// AgentAnomalyDetectionScopes will be returned.
+    pub page_size: i32,
+
+    /// Optional. The standard list page token.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl ListAgentAnomalyDetectionScopesRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListAgentAnomalyDetectionScopesRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAgentAnomalyDetectionScopesRequest;
+    /// let x = ListAgentAnomalyDetectionScopesRequest::new().set_parent("example");
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListAgentAnomalyDetectionScopesRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAgentAnomalyDetectionScopesRequest;
+    /// let x = ListAgentAnomalyDetectionScopesRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListAgentAnomalyDetectionScopesRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAgentAnomalyDetectionScopesRequest;
+    /// let x = ListAgentAnomalyDetectionScopesRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for ListAgentAnomalyDetectionScopesRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.ListAgentAnomalyDetectionScopesRequest"
+    }
+}
+
+/// Response message for
+/// [AgentAnomalyDetectionService.ListAgentAnomalyDetectionScopes][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.ListAgentAnomalyDetectionScopes].
+///
+/// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.ListAgentAnomalyDetectionScopes]: crate::client::AgentAnomalyDetectionService::list_agent_anomaly_detection_scopes
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListAgentAnomalyDetectionScopesResponse {
+    /// A list of AgentAnomalyDetectionScopes that matches the specified filter in
+    /// the request.
+    pub agent_anomaly_detection_scopes: std::vec::Vec<crate::model::AgentAnomalyDetectionScope>,
+
+    /// A token, which can be sent as `page_token` to retrieve the next page.
+    /// If this field is omitted, there are no subsequent pages.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl ListAgentAnomalyDetectionScopesResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [agent_anomaly_detection_scopes][crate::model::ListAgentAnomalyDetectionScopesResponse::agent_anomaly_detection_scopes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAgentAnomalyDetectionScopesResponse;
+    /// use google_cloud_aiplatform_v1::model::AgentAnomalyDetectionScope;
+    /// let x = ListAgentAnomalyDetectionScopesResponse::new()
+    ///     .set_agent_anomaly_detection_scopes([
+    ///         AgentAnomalyDetectionScope::default()/* use setters */,
+    ///         AgentAnomalyDetectionScope::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_agent_anomaly_detection_scopes<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::AgentAnomalyDetectionScope>,
+    {
+        use std::iter::Iterator;
+        self.agent_anomaly_detection_scopes = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListAgentAnomalyDetectionScopesResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAgentAnomalyDetectionScopesResponse;
+    /// let x = ListAgentAnomalyDetectionScopesResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for ListAgentAnomalyDetectionScopesResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.ListAgentAnomalyDetectionScopesResponse"
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for ListAgentAnomalyDetectionScopesResponse
+{
+    type PageItem = crate::model::AgentAnomalyDetectionScope;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.agent_anomaly_detection_scopes
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Request message for
+/// [AgentAnomalyDetectionService.GetMonitoredAgent][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.GetMonitoredAgent].
+///
+/// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.GetMonitoredAgent]: crate::client::AgentAnomalyDetectionService::get_monitored_agent
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetMonitoredAgentRequest {
+    /// Required. The name of the MonitoredAgent resource.
+    /// Format:
+    /// `projects/{project}/locations/{location}/monitoredAgents/{monitored_agent}`
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl GetMonitoredAgentRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetMonitoredAgentRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::GetMonitoredAgentRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let monitored_agent_id = "monitored_agent_id";
+    /// let x = GetMonitoredAgentRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/monitoredAgents/{monitored_agent_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for GetMonitoredAgentRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.GetMonitoredAgentRequest"
+    }
+}
+
+/// Request message for
+/// [AgentAnomalyDetectionService.ListMonitoredAgents][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.ListMonitoredAgents].
+///
+/// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.ListMonitoredAgents]: crate::client::AgentAnomalyDetectionService::list_monitored_agents
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListMonitoredAgentsRequest {
+    /// Required. The resource name of the Location to list the
+    /// MonitoredAgents from. Format:
+    /// `projects/{project}/locations/{location}`
+    pub parent: std::string::String,
+
+    /// Optional. The standard list page size. The maximum value is 100; values
+    /// above 100 will be coerced to 100. If unspecified, at most 10
+    /// MonitoredAgents will be returned.
+    pub page_size: i32,
+
+    /// Optional. The standard list page token.
+    pub page_token: std::string::String,
+
+    /// Optional. An AIP-160 filter, currently restricted to a single equality
+    /// predicate on `state`. The value must be the exact, case-sensitive name of a
+    /// `MonitoredAgent.EnablementState` value: `ACTIVE`, `DISABLED`, `ENABLING`,
+    /// or `ENABLEMENT_STATE_UNSPECIFIED`. A blank or absent filter returns every
+    /// MonitoredAgent in the parent regardless of state; any other value returns
+    /// `INVALID_ARGUMENT`.
+    ///
+    /// Example:
+    ///
+    /// ```norust
+    /// state = ACTIVE
+    /// ```
+    pub filter: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl ListMonitoredAgentsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListMonitoredAgentsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListMonitoredAgentsRequest;
+    /// let x = ListMonitoredAgentsRequest::new().set_parent("example");
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListMonitoredAgentsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListMonitoredAgentsRequest;
+    /// let x = ListMonitoredAgentsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListMonitoredAgentsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListMonitoredAgentsRequest;
+    /// let x = ListMonitoredAgentsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [filter][crate::model::ListMonitoredAgentsRequest::filter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListMonitoredAgentsRequest;
+    /// let x = ListMonitoredAgentsRequest::new().set_filter("example");
+    /// ```
+    pub fn set_filter<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.filter = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for ListMonitoredAgentsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.ListMonitoredAgentsRequest"
+    }
+}
+
+/// Response message for
+/// [AgentAnomalyDetectionService.ListMonitoredAgents][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.ListMonitoredAgents].
+///
+/// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.ListMonitoredAgents]: crate::client::AgentAnomalyDetectionService::list_monitored_agents
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListMonitoredAgentsResponse {
+    /// A list of MonitoredAgents that matches the specified filter in
+    /// the request.
+    pub monitored_agents: std::vec::Vec<crate::model::MonitoredAgent>,
+
+    /// A token, which can be sent as `page_token` to retrieve the next page.
+    /// If this field is omitted, there are no subsequent pages.
+    pub next_page_token: std::string::String,
+
+    /// The total number of MonitoredAgents matching the request, after any
+    /// `filter` is applied.
+    pub total_size: i32,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl ListMonitoredAgentsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [monitored_agents][crate::model::ListMonitoredAgentsResponse::monitored_agents].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListMonitoredAgentsResponse;
+    /// use google_cloud_aiplatform_v1::model::MonitoredAgent;
+    /// let x = ListMonitoredAgentsResponse::new()
+    ///     .set_monitored_agents([
+    ///         MonitoredAgent::default()/* use setters */,
+    ///         MonitoredAgent::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_monitored_agents<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::MonitoredAgent>,
+    {
+        use std::iter::Iterator;
+        self.monitored_agents = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListMonitoredAgentsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListMonitoredAgentsResponse;
+    /// let x = ListMonitoredAgentsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [total_size][crate::model::ListMonitoredAgentsResponse::total_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListMonitoredAgentsResponse;
+    /// let x = ListMonitoredAgentsResponse::new().set_total_size(42);
+    /// ```
+    pub fn set_total_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.total_size = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for ListMonitoredAgentsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.ListMonitoredAgentsResponse"
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse for ListMonitoredAgentsResponse {
+    type PageItem = crate::model::MonitoredAgent;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.monitored_agents
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Request message for
+/// [AgentAnomalyDetectionService.EnableMonitoredAgent][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.EnableMonitoredAgent].
+///
+/// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.EnableMonitoredAgent]: crate::client::AgentAnomalyDetectionService::enable_monitored_agent
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct EnableMonitoredAgentRequest {
+    /// Required. The name of the MonitoredAgent resource to be enabled.
+    /// Format:
+    /// `projects/{project}/locations/{location}/monitoredAgents/{monitored_agent}`
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl EnableMonitoredAgentRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::EnableMonitoredAgentRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::EnableMonitoredAgentRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let monitored_agent_id = "monitored_agent_id";
+    /// let x = EnableMonitoredAgentRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/monitoredAgents/{monitored_agent_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for EnableMonitoredAgentRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.EnableMonitoredAgentRequest"
+    }
+}
+
+/// Metadata information for
+/// [AgentAnomalyDetectionService.EnableMonitoredAgent][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.EnableMonitoredAgent].
+///
+/// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.EnableMonitoredAgent]: crate::client::AgentAnomalyDetectionService::enable_monitored_agent
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct EnableMonitoredAgentOperationMetadata {
+    /// The operation generic information.
+    pub generic_metadata: std::option::Option<crate::model::GenericOperationMetadata>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl EnableMonitoredAgentOperationMetadata {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [generic_metadata][crate::model::EnableMonitoredAgentOperationMetadata::generic_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::EnableMonitoredAgentOperationMetadata;
+    /// use google_cloud_aiplatform_v1::model::GenericOperationMetadata;
+    /// let x = EnableMonitoredAgentOperationMetadata::new().set_generic_metadata(GenericOperationMetadata::default()/* use setters */);
+    /// ```
+    pub fn set_generic_metadata<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::GenericOperationMetadata>,
+    {
+        self.generic_metadata = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [generic_metadata][crate::model::EnableMonitoredAgentOperationMetadata::generic_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::EnableMonitoredAgentOperationMetadata;
+    /// use google_cloud_aiplatform_v1::model::GenericOperationMetadata;
+    /// let x = EnableMonitoredAgentOperationMetadata::new().set_or_clear_generic_metadata(Some(GenericOperationMetadata::default()/* use setters */));
+    /// let x = EnableMonitoredAgentOperationMetadata::new().set_or_clear_generic_metadata(None::<GenericOperationMetadata>);
+    /// ```
+    pub fn set_or_clear_generic_metadata<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::GenericOperationMetadata>,
+    {
+        self.generic_metadata = v.map(|x| x.into());
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for EnableMonitoredAgentOperationMetadata {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.EnableMonitoredAgentOperationMetadata"
+    }
+}
+
+/// Request message for
+/// [AgentAnomalyDetectionService.DisableMonitoredAgent][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.DisableMonitoredAgent].
+///
+/// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.DisableMonitoredAgent]: crate::client::AgentAnomalyDetectionService::disable_monitored_agent
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DisableMonitoredAgentRequest {
+    /// Required. The name of the MonitoredAgent resource to be disabled.
+    /// Format:
+    /// `projects/{project}/locations/{location}/monitoredAgents/{monitored_agent}`
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl DisableMonitoredAgentRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::DisableMonitoredAgentRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::DisableMonitoredAgentRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let monitored_agent_id = "monitored_agent_id";
+    /// let x = DisableMonitoredAgentRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/monitoredAgents/{monitored_agent_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for DisableMonitoredAgentRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.DisableMonitoredAgentRequest"
+    }
+}
+
+/// Metadata information for
+/// [AgentAnomalyDetectionService.DisableMonitoredAgent][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.DisableMonitoredAgent].
+///
+/// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.DisableMonitoredAgent]: crate::client::AgentAnomalyDetectionService::disable_monitored_agent
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DisableMonitoredAgentOperationMetadata {
+    /// The operation generic information.
+    pub generic_metadata: std::option::Option<crate::model::GenericOperationMetadata>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl DisableMonitoredAgentOperationMetadata {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [generic_metadata][crate::model::DisableMonitoredAgentOperationMetadata::generic_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::DisableMonitoredAgentOperationMetadata;
+    /// use google_cloud_aiplatform_v1::model::GenericOperationMetadata;
+    /// let x = DisableMonitoredAgentOperationMetadata::new().set_generic_metadata(GenericOperationMetadata::default()/* use setters */);
+    /// ```
+    pub fn set_generic_metadata<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::GenericOperationMetadata>,
+    {
+        self.generic_metadata = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [generic_metadata][crate::model::DisableMonitoredAgentOperationMetadata::generic_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::DisableMonitoredAgentOperationMetadata;
+    /// use google_cloud_aiplatform_v1::model::GenericOperationMetadata;
+    /// let x = DisableMonitoredAgentOperationMetadata::new().set_or_clear_generic_metadata(Some(GenericOperationMetadata::default()/* use setters */));
+    /// let x = DisableMonitoredAgentOperationMetadata::new().set_or_clear_generic_metadata(None::<GenericOperationMetadata>);
+    /// ```
+    pub fn set_or_clear_generic_metadata<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::GenericOperationMetadata>,
+    {
+        self.generic_metadata = v.map(|x| x.into());
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for DisableMonitoredAgentOperationMetadata {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.DisableMonitoredAgentOperationMetadata"
+    }
+}
+
+/// Request message for
+/// [AgentAnomalyDetectionService.ClearTrainingData][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.ClearTrainingData].
+///
+/// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.ClearTrainingData]: crate::client::AgentAnomalyDetectionService::clear_training_data
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ClearTrainingDataRequest {
+    /// Required. The MonitoredAgent whose trained model artifacts to purge. Use
+    /// the
+    /// `-` wildcard agent segment to purge every MonitoredAgent in the scope.
+    /// Format:
+    /// `projects/{project}/locations/{location}/monitoredAgents/{monitored_agent}`
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl ClearTrainingDataRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::ClearTrainingDataRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ClearTrainingDataRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let monitored_agent_id = "monitored_agent_id";
+    /// let x = ClearTrainingDataRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/monitoredAgents/{monitored_agent_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for ClearTrainingDataRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.ClearTrainingDataRequest"
+    }
+}
+
+/// Response message for
+/// [AgentAnomalyDetectionService.ClearTrainingData][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.ClearTrainingData].
+/// Intentionally empty; the purge either succeeds or the operation carries an
+/// error.
+///
+/// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.ClearTrainingData]: crate::client::AgentAnomalyDetectionService::clear_training_data
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ClearTrainingDataResponse {
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl ClearTrainingDataResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for ClearTrainingDataResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.ClearTrainingDataResponse"
+    }
+}
+
+/// Metadata information for
+/// [AgentAnomalyDetectionService.ClearTrainingData][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.ClearTrainingData].
+///
+/// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.ClearTrainingData]: crate::client::AgentAnomalyDetectionService::clear_training_data
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ClearTrainingDataOperationMetadata {
+    /// The operation generic information.
+    pub generic_metadata: std::option::Option<crate::model::GenericOperationMetadata>,
+
+    /// The time the operation was completed.
+    pub done_time: std::option::Option<wkt::Timestamp>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl ClearTrainingDataOperationMetadata {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [generic_metadata][crate::model::ClearTrainingDataOperationMetadata::generic_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ClearTrainingDataOperationMetadata;
+    /// use google_cloud_aiplatform_v1::model::GenericOperationMetadata;
+    /// let x = ClearTrainingDataOperationMetadata::new().set_generic_metadata(GenericOperationMetadata::default()/* use setters */);
+    /// ```
+    pub fn set_generic_metadata<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::GenericOperationMetadata>,
+    {
+        self.generic_metadata = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [generic_metadata][crate::model::ClearTrainingDataOperationMetadata::generic_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ClearTrainingDataOperationMetadata;
+    /// use google_cloud_aiplatform_v1::model::GenericOperationMetadata;
+    /// let x = ClearTrainingDataOperationMetadata::new().set_or_clear_generic_metadata(Some(GenericOperationMetadata::default()/* use setters */));
+    /// let x = ClearTrainingDataOperationMetadata::new().set_or_clear_generic_metadata(None::<GenericOperationMetadata>);
+    /// ```
+    pub fn set_or_clear_generic_metadata<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::GenericOperationMetadata>,
+    {
+        self.generic_metadata = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [done_time][crate::model::ClearTrainingDataOperationMetadata::done_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ClearTrainingDataOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = ClearTrainingDataOperationMetadata::new().set_done_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_done_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.done_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [done_time][crate::model::ClearTrainingDataOperationMetadata::done_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ClearTrainingDataOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = ClearTrainingDataOperationMetadata::new().set_or_clear_done_time(Some(Timestamp::default()/* use setters */));
+    /// let x = ClearTrainingDataOperationMetadata::new().set_or_clear_done_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_done_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.done_time = v.map(|x| x.into());
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for ClearTrainingDataOperationMetadata {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.ClearTrainingDataOperationMetadata"
+    }
+}
+
+/// Contains the detailed assessment for an analyzed session.
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct Assessment {
+    /// The list of detector findings.
+    pub detector_findings: std::vec::Vec<crate::model::assessment::DetectorFinding>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl Assessment {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [detector_findings][crate::model::Assessment::detector_findings].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::Assessment;
+    /// use google_cloud_aiplatform_v1::model::assessment::DetectorFinding;
+    /// let x = Assessment::new()
+    ///     .set_detector_findings([
+    ///         DetectorFinding::default()/* use setters */,
+    ///         DetectorFinding::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_detector_findings<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::assessment::DetectorFinding>,
+    {
+        use std::iter::Iterator;
+        self.detector_findings = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for Assessment {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.Assessment"
+    }
+}
+
+/// Defines additional types related to [Assessment].
+#[cfg(feature = "agent-anomaly-detection-service")]
+pub mod assessment {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// The details of a detector's assessment within an analyzed session.
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    #[derive(Clone, Default, PartialEq)]
+    #[non_exhaustive]
+    pub struct DetectorFinding {
+        /// The detector ID.
+        pub detector_id: std::string::String,
+
+        /// The detector display name.
+        pub display_name: std::string::String,
+
+        /// The severity of the finding.
+        pub severity: crate::model::Severity,
+
+        /// The explanation of the finding.
+        pub explanation: std::string::String,
+
+        /// The probability that this finding is an anomaly, in the range [0.0, 1.0].
+        pub probability: f64,
+
+        /// The list of recommendations for this detector finding.
+        pub recommendations: std::vec::Vec<std::string::String>,
+
+        pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl DetectorFinding {
+        /// Creates a new default instance.
+        pub fn new() -> Self {
+            std::default::Default::default()
+        }
+
+        /// Sets the value of [detector_id][crate::model::assessment::DetectorFinding::detector_id].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::assessment::DetectorFinding;
+        /// let x = DetectorFinding::new().set_detector_id("example");
+        /// ```
+        pub fn set_detector_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+            self.detector_id = v.into();
+            self
+        }
+
+        /// Sets the value of [display_name][crate::model::assessment::DetectorFinding::display_name].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::assessment::DetectorFinding;
+        /// let x = DetectorFinding::new().set_display_name("example");
+        /// ```
+        pub fn set_display_name<T: std::convert::Into<std::string::String>>(
+            mut self,
+            v: T,
+        ) -> Self {
+            self.display_name = v.into();
+            self
+        }
+
+        /// Sets the value of [severity][crate::model::assessment::DetectorFinding::severity].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::assessment::DetectorFinding;
+        /// use google_cloud_aiplatform_v1::model::Severity;
+        /// let x0 = DetectorFinding::new().set_severity(Severity::Low);
+        /// let x1 = DetectorFinding::new().set_severity(Severity::Medium);
+        /// let x2 = DetectorFinding::new().set_severity(Severity::High);
+        /// ```
+        pub fn set_severity<T: std::convert::Into<crate::model::Severity>>(mut self, v: T) -> Self {
+            self.severity = v.into();
+            self
+        }
+
+        /// Sets the value of [explanation][crate::model::assessment::DetectorFinding::explanation].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::assessment::DetectorFinding;
+        /// let x = DetectorFinding::new().set_explanation("example");
+        /// ```
+        pub fn set_explanation<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+            self.explanation = v.into();
+            self
+        }
+
+        /// Sets the value of [probability][crate::model::assessment::DetectorFinding::probability].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::assessment::DetectorFinding;
+        /// let x = DetectorFinding::new().set_probability(42.0);
+        /// ```
+        pub fn set_probability<T: std::convert::Into<f64>>(mut self, v: T) -> Self {
+            self.probability = v.into();
+            self
+        }
+
+        /// Sets the value of [recommendations][crate::model::assessment::DetectorFinding::recommendations].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::assessment::DetectorFinding;
+        /// let x = DetectorFinding::new().set_recommendations(["a", "b", "c"]);
+        /// ```
+        pub fn set_recommendations<T, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = V>,
+            V: std::convert::Into<std::string::String>,
+        {
+            use std::iter::Iterator;
+            self.recommendations = v.into_iter().map(|i| i.into()).collect();
+            self
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl wkt::message::Message for DetectorFinding {
+        fn typename() -> &'static str {
+            "type.googleapis.com/google.cloud.aiplatform.v1.Assessment.DetectorFinding"
+        }
+    }
+}
+
+/// Represents an analyzed session for a monitored agent.
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AnalyzedSession {
+    /// Identifier. The resource name of the AnalyzedSession.
+    pub name: std::string::String,
+
+    /// Output only. The session ID.
+    pub session_id: std::string::String,
+
+    /// Output only. The user ID.
+    pub user_id: std::string::String,
+
+    /// Output only. The resource name or identifier of the agent that ran this
+    /// session. Matches `AgentResource.agent` on the corresponding
+    /// `MonitoredAgent`, so the format depends on that agent's
+    /// `AgentResource.agent_type`. For the format of each agent type, see
+    /// [AgentResource.agent][google.cloud.aiplatform.v1.AgentResource.agent].
+    ///
+    /// [google.cloud.aiplatform.v1.AgentResource.agent]: crate::model::AgentResource::agent
+    pub agent_resource_name: std::string::String,
+
+    /// Output only. The creation time of the session.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. The latest analyzed time of the session.
+    pub latest_analyzed_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. Overall security assessment. Populated only in FULL view.
+    pub assessment: std::option::Option<crate::model::Assessment>,
+
+    /// Output only. Map of the detectors that flagged this session, grouped by
+    /// severity. The key is the string representation of `Severity`. Populated
+    /// only for flagged sessions, in both views. In
+    /// [AgentAnomalyDetectionService.ListAnalyzedSessions][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.ListAnalyzedSessions]
+    /// responses, the map holds only the session's highest severity.
+    ///
+    /// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.ListAnalyzedSessions]: crate::client::AgentAnomalyDetectionService::list_analyzed_sessions
+    pub severities: std::collections::HashMap<
+        std::string::String,
+        crate::model::analyzed_session::SeveritySummary,
+    >,
+
+    /// Output only. The state of the session.
+    pub session_state: crate::model::analyzed_session::SessionState,
+
+    /// Output only. The human-readable display name of the MonitoredAgent that
+    /// owns this session. May be empty when the session's agent is not enrolled
+    /// as a MonitoredAgent; the `agent_resource_name` is always present and can
+    /// be used as a fallback identifier.
+    pub agent_display_name: std::string::String,
+
+    /// Output only. The current enablement state of the MonitoredAgent that owns
+    /// this session (for example, ACTIVE, DISABLED, or ENABLING). Defaults to
+    /// ENABLEMENT_STATE_UNSPECIFIED when the agent is not enrolled or its state
+    /// is unknown.
+    pub agent_state: crate::model::monitored_agent::EnablementState,
+
+    /// Output only. The region of the agent that ran this session, in the same
+    /// form as `AgentResource.location` (for example, `us-central1`). Empty when
+    /// the agent is not enrolled or its location is unknown.
+    pub location: std::string::String,
+
+    /// Output only. The runtime that the agent which ran this session is hosted
+    /// on (for example, `CLOUD_RUN_SERVICE`).
+    ///
+    /// `AGENT_TYPE_UNSPECIFIED` means the runtime is unknown to this service --
+    /// the agent is not enrolled as a `MonitoredAgent`, or was enrolled before its
+    /// runtime was recorded. That is distinct from `AGENT_TYPE_OTHER`, which means
+    /// the runtime is known and is not one of the other enumerated runtimes.
+    pub agent_type: crate::model::agent_resource::AgentType,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl AnalyzedSession {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AnalyzedSession::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedSession;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let monitored_agent_id = "monitored_agent_id";
+    /// # let analyzed_session_id = "analyzed_session_id";
+    /// let x = AnalyzedSession::new().set_name(format!("projects/{project_id}/locations/{location_id}/monitoredAgents/{monitored_agent_id}/analyzedSessions/{analyzed_session_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [session_id][crate::model::AnalyzedSession::session_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedSession;
+    /// let x = AnalyzedSession::new().set_session_id("example");
+    /// ```
+    pub fn set_session_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.session_id = v.into();
+        self
+    }
+
+    /// Sets the value of [user_id][crate::model::AnalyzedSession::user_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedSession;
+    /// let x = AnalyzedSession::new().set_user_id("example");
+    /// ```
+    pub fn set_user_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.user_id = v.into();
+        self
+    }
+
+    /// Sets the value of [agent_resource_name][crate::model::AnalyzedSession::agent_resource_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedSession;
+    /// let x = AnalyzedSession::new().set_agent_resource_name("example");
+    /// ```
+    pub fn set_agent_resource_name<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.agent_resource_name = v.into();
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::AnalyzedSession::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedSession;
+    /// use wkt::Timestamp;
+    /// let x = AnalyzedSession::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::AnalyzedSession::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedSession;
+    /// use wkt::Timestamp;
+    /// let x = AnalyzedSession::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = AnalyzedSession::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [latest_analyzed_time][crate::model::AnalyzedSession::latest_analyzed_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedSession;
+    /// use wkt::Timestamp;
+    /// let x = AnalyzedSession::new().set_latest_analyzed_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_latest_analyzed_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.latest_analyzed_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [latest_analyzed_time][crate::model::AnalyzedSession::latest_analyzed_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedSession;
+    /// use wkt::Timestamp;
+    /// let x = AnalyzedSession::new().set_or_clear_latest_analyzed_time(Some(Timestamp::default()/* use setters */));
+    /// let x = AnalyzedSession::new().set_or_clear_latest_analyzed_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_latest_analyzed_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.latest_analyzed_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [assessment][crate::model::AnalyzedSession::assessment].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedSession;
+    /// use google_cloud_aiplatform_v1::model::Assessment;
+    /// let x = AnalyzedSession::new().set_assessment(Assessment::default()/* use setters */);
+    /// ```
+    pub fn set_assessment<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Assessment>,
+    {
+        self.assessment = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [assessment][crate::model::AnalyzedSession::assessment].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedSession;
+    /// use google_cloud_aiplatform_v1::model::Assessment;
+    /// let x = AnalyzedSession::new().set_or_clear_assessment(Some(Assessment::default()/* use setters */));
+    /// let x = AnalyzedSession::new().set_or_clear_assessment(None::<Assessment>);
+    /// ```
+    pub fn set_or_clear_assessment<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Assessment>,
+    {
+        self.assessment = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [severities][crate::model::AnalyzedSession::severities].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedSession;
+    /// use google_cloud_aiplatform_v1::model::analyzed_session::SeveritySummary;
+    /// let x = AnalyzedSession::new().set_severities([
+    ///     ("key0", SeveritySummary::default()/* use setters */),
+    ///     ("key1", SeveritySummary::default()/* use (different) setters */),
+    /// ]);
+    /// ```
+    pub fn set_severities<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<crate::model::analyzed_session::SeveritySummary>,
+    {
+        use std::iter::Iterator;
+        self.severities = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [session_state][crate::model::AnalyzedSession::session_state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedSession;
+    /// use google_cloud_aiplatform_v1::model::analyzed_session::SessionState;
+    /// let x0 = AnalyzedSession::new().set_session_state(SessionState::Unanalyzed);
+    /// let x1 = AnalyzedSession::new().set_session_state(SessionState::NotFlagged);
+    /// let x2 = AnalyzedSession::new().set_session_state(SessionState::Flagged);
+    /// ```
+    pub fn set_session_state<
+        T: std::convert::Into<crate::model::analyzed_session::SessionState>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.session_state = v.into();
+        self
+    }
+
+    /// Sets the value of [agent_display_name][crate::model::AnalyzedSession::agent_display_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedSession;
+    /// let x = AnalyzedSession::new().set_agent_display_name("example");
+    /// ```
+    pub fn set_agent_display_name<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.agent_display_name = v.into();
+        self
+    }
+
+    /// Sets the value of [agent_state][crate::model::AnalyzedSession::agent_state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedSession;
+    /// use google_cloud_aiplatform_v1::model::monitored_agent::EnablementState;
+    /// let x0 = AnalyzedSession::new().set_agent_state(EnablementState::Active);
+    /// let x1 = AnalyzedSession::new().set_agent_state(EnablementState::Enabling);
+    /// let x2 = AnalyzedSession::new().set_agent_state(EnablementState::Disabled);
+    /// ```
+    pub fn set_agent_state<
+        T: std::convert::Into<crate::model::monitored_agent::EnablementState>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.agent_state = v.into();
+        self
+    }
+
+    /// Sets the value of [location][crate::model::AnalyzedSession::location].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedSession;
+    /// let x = AnalyzedSession::new().set_location("example");
+    /// ```
+    pub fn set_location<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.location = v.into();
+        self
+    }
+
+    /// Sets the value of [agent_type][crate::model::AnalyzedSession::agent_type].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedSession;
+    /// use google_cloud_aiplatform_v1::model::agent_resource::AgentType;
+    /// let x0 = AnalyzedSession::new().set_agent_type(AgentType::ReasoningEngine);
+    /// let x1 = AnalyzedSession::new().set_agent_type(AgentType::CloudRunService);
+    /// let x2 = AnalyzedSession::new().set_agent_type(AgentType::GkeWorkload);
+    /// ```
+    pub fn set_agent_type<T: std::convert::Into<crate::model::agent_resource::AgentType>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.agent_type = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for AnalyzedSession {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.AnalyzedSession"
+    }
+}
+
+/// Defines additional types related to [AnalyzedSession].
+#[cfg(feature = "agent-anomaly-detection-service")]
+pub mod analyzed_session {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Breaks down anomalies by severity.
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    #[derive(Clone, Default, PartialEq)]
+    #[non_exhaustive]
+    pub struct SeveritySummary {
+        /// The list of detectors summaries for this severity level.
+        pub detector_ids: std::vec::Vec<std::string::String>,
+
+        /// The severity level of the detector.
+        pub severity_level: crate::model::Severity,
+
+        /// Output only. The number of distinct sessions whose maximum severity
+        /// equals `severity_level`. Each session is counted in exactly one bucket
+        /// (its highest severity).
+        ///
+        /// Scope depends on where this appears: a global count on
+        /// `AggregateAnalyzedSessionsResponse.summary`, per-agent on
+        /// `agent_aggregates` entries, and page-scoped on
+        /// `ListAnalyzedSessionsResponse`.
+        pub sessions_count: i32,
+
+        pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl SeveritySummary {
+        /// Creates a new default instance.
+        pub fn new() -> Self {
+            std::default::Default::default()
+        }
+
+        /// Sets the value of [detector_ids][crate::model::analyzed_session::SeveritySummary::detector_ids].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::analyzed_session::SeveritySummary;
+        /// let x = SeveritySummary::new().set_detector_ids(["a", "b", "c"]);
+        /// ```
+        pub fn set_detector_ids<T, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = V>,
+            V: std::convert::Into<std::string::String>,
+        {
+            use std::iter::Iterator;
+            self.detector_ids = v.into_iter().map(|i| i.into()).collect();
+            self
+        }
+
+        /// Sets the value of [severity_level][crate::model::analyzed_session::SeveritySummary::severity_level].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::analyzed_session::SeveritySummary;
+        /// use google_cloud_aiplatform_v1::model::Severity;
+        /// let x0 = SeveritySummary::new().set_severity_level(Severity::Low);
+        /// let x1 = SeveritySummary::new().set_severity_level(Severity::Medium);
+        /// let x2 = SeveritySummary::new().set_severity_level(Severity::High);
+        /// ```
+        pub fn set_severity_level<T: std::convert::Into<crate::model::Severity>>(
+            mut self,
+            v: T,
+        ) -> Self {
+            self.severity_level = v.into();
+            self
+        }
+
+        /// Sets the value of [sessions_count][crate::model::analyzed_session::SeveritySummary::sessions_count].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::analyzed_session::SeveritySummary;
+        /// let x = SeveritySummary::new().set_sessions_count(42);
+        /// ```
+        pub fn set_sessions_count<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+            self.sessions_count = v.into();
+            self
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl wkt::message::Message for SeveritySummary {
+        fn typename() -> &'static str {
+            "type.googleapis.com/google.cloud.aiplatform.v1.AnalyzedSession.SeveritySummary"
+        }
+    }
+
+    /// The analysis state of a session.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum SessionState {
+        /// The session state is unspecified.
+        Unspecified,
+        /// The session has not yet been analyzed.
+        Unanalyzed,
+        /// The session has been analyzed and no anomalies were flagged.
+        NotFlagged,
+        /// The session has been analyzed and at least one anomaly was flagged.
+        Flagged,
+        /// The session was analyzed by the LLM judge, which did not flag any
+        /// anomalies.
+        LlmUnflagged,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [SessionState::value] or
+        /// [SessionState::name].
+        UnknownValue(session_state::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    pub mod session_state {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl SessionState {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Unanalyzed => std::option::Option::Some(1),
+                Self::NotFlagged => std::option::Option::Some(2),
+                Self::Flagged => std::option::Option::Some(3),
+                Self::LlmUnflagged => std::option::Option::Some(4),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("SESSION_STATE_UNSPECIFIED"),
+                Self::Unanalyzed => std::option::Option::Some("SESSION_STATE_UNANALYZED"),
+                Self::NotFlagged => std::option::Option::Some("SESSION_STATE_NOT_FLAGGED"),
+                Self::Flagged => std::option::Option::Some("SESSION_STATE_FLAGGED"),
+                Self::LlmUnflagged => std::option::Option::Some("SESSION_STATE_LLM_UNFLAGGED"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::default::Default for SessionState {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::fmt::Display for SessionState {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::convert::From<i32> for SessionState {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Unanalyzed,
+                2 => Self::NotFlagged,
+                3 => Self::Flagged,
+                4 => Self::LlmUnflagged,
+                _ => Self::UnknownValue(session_state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::convert::From<&str> for SessionState {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "SESSION_STATE_UNSPECIFIED" => Self::Unspecified,
+                "SESSION_STATE_UNANALYZED" => Self::Unanalyzed,
+                "SESSION_STATE_NOT_FLAGGED" => Self::NotFlagged,
+                "SESSION_STATE_FLAGGED" => Self::Flagged,
+                "SESSION_STATE_LLM_UNFLAGGED" => Self::LlmUnflagged,
+                _ => Self::UnknownValue(session_state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl serde::ser::Serialize for SessionState {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Unanalyzed => serializer.serialize_i32(1),
+                Self::NotFlagged => serializer.serialize_i32(2),
+                Self::Flagged => serializer.serialize_i32(3),
+                Self::LlmUnflagged => serializer.serialize_i32(4),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl<'de> serde::de::Deserialize<'de> for SessionState {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<SessionState>::new(
+                ".google.cloud.aiplatform.v1.AnalyzedSession.SessionState",
+            ))
+        }
+    }
+}
+
+/// Request to list analyzed sessions.
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListAnalyzedSessionsRequest {
+    /// Required. The parent MonitoredAgent resource.
+    /// Format:
+    /// `projects/{project}/locations/{location}/monitoredAgents/{monitored_agent}`
+    pub parent: std::string::String,
+
+    /// Optional. The maximum number of analyzed sessions to return.
+    pub page_size: i32,
+
+    /// Optional. A page token, received from a previous `ListAnalyzedSessions`
+    /// call.
+    pub page_token: std::string::String,
+
+    /// Optional. Filter expression restricting which AnalyzedSessions are
+    /// returned. Supports a subset of AIP-160: a closed `detection_time` window
+    /// (both bounds required), an equality on `severity`, an equality on
+    /// `agent_type`, and an equality on `session_id`, joined by `AND`. Each
+    /// clause is optional, may appear at most once, and may appear in any order.
+    ///
+    /// The `severity` value is the **canonical** `Severity` enum name --
+    /// `SEVERITY_CRITICAL`, `SEVERITY_HIGH`, `SEVERITY_MEDIUM` or `SEVERITY_LOW`.
+    /// Short forms such as `"CRITICAL"` are rejected, as is
+    /// `SEVERITY_UNSPECIFIED`. It matches sessions whose *maximum* severity equals
+    /// that bucket: a session that fires at both LOW and CRITICAL matches
+    /// `severity = "SEVERITY_CRITICAL"`, not `severity = "SEVERITY_LOW"`.
+    ///
+    /// The `agent_type` value is the canonical `AgentResource.AgentType` enum name
+    /// -- `REASONING_ENGINE`, `CLOUD_RUN_SERVICE`, `GKE_WORKLOAD`, `GCE_INSTANCE`,
+    /// `AWS`, `AZURE`, `AGENT_TYPE_OTHER` or `AGENT_TYPE_UNSPECIFIED` -- and
+    /// matches sessions run by an agent on that runtime.
+    ///
+    /// Unlike `severity`, `agent_type` accepts its `UNSPECIFIED` value. The two
+    /// are not analogous: a session always has a computed severity bucket, so
+    /// `SEVERITY_UNSPECIFIED` is never returned and filtering on it could only
+    /// match nothing. `AGENT_TYPE_UNSPECIFIED` *is* returned -- it is what
+    /// `AnalyzedSession.agent_type` reports for an agent whose runtime was never
+    /// recorded -- so it must remain filterable.
+    ///
+    /// The `session_id` value is a case-sensitive exact match (no substring or
+    /// prefix matching) on `AnalyzedSession.session_id`. Unlike `severity` and
+    /// `agent_type` it is not a closed enum, so any non-empty value is accepted;
+    /// an empty value (`session_id = ""`) is rejected rather than treated as "no
+    /// filter".
+    ///
+    /// Example (time window, severity and runtime):
+    ///
+    /// ```norust
+    /// detection_time >= "2024-01-01T00:00:00Z" AND detection_time <=
+    /// "2024-01-08T00:00:00Z" AND severity = "SEVERITY_CRITICAL" AND agent_type =
+    /// "CLOUD_RUN_SERVICE"
+    /// ```
+    ///
+    /// If empty, results are restricted to the last 7 days with no severity,
+    /// runtime, or session restriction. Other fields, additional operators, set
+    /// membership (`IN`), and boolean combinations (`OR`, `NOT`, parentheses) are
+    /// not yet supported.
+    pub filter: std::string::String,
+
+    /// Optional. Resource view to control which fields are returned.
+    pub view: crate::model::AnalyzedSessionView,
+
+    /// Optional. Comma-separated list of fields to sort by, following AIP-132
+    /// syntax. The default sort direction is ascending; append " desc" to a
+    /// field to sort descending.
+    ///
+    /// Supported fields (any other field yields INVALID_ARGUMENT):
+    ///
+    /// * `latest_detection_time` - the session's most-recent flagged detection
+    ///   time. `latest_detection_time desc` puts the newest sessions first.
+    /// * `max_severity_rank` - the session's bucketed maximum severity, ranked
+    ///   LOW=1 < MEDIUM=2 < HIGH=3 < CRITICAL=4. `max_severity_rank desc` puts
+    ///   the most-severe sessions first.
+    /// * `agent_display_name` - the MonitoredAgent's display name. Sorted as a
+    ///   STRING (case-sensitive, code-point order).
+    ///
+    /// If empty, defaults to `latest_detection_time desc`. Multi-field sort
+    /// (for example, `max_severity_rank desc, latest_detection_time desc`) is
+    /// supported.
+    ///
+    /// The `order_by` value MUST match the value used on the call that minted any
+    /// supplied `page_token` (AIP-158). Mismatches yield INVALID_ARGUMENT.
+    pub order_by: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl ListAnalyzedSessionsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListAnalyzedSessionsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAnalyzedSessionsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let monitored_agent_id = "monitored_agent_id";
+    /// let x = ListAnalyzedSessionsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/monitoredAgents/{monitored_agent_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListAnalyzedSessionsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAnalyzedSessionsRequest;
+    /// let x = ListAnalyzedSessionsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListAnalyzedSessionsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAnalyzedSessionsRequest;
+    /// let x = ListAnalyzedSessionsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [filter][crate::model::ListAnalyzedSessionsRequest::filter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAnalyzedSessionsRequest;
+    /// let x = ListAnalyzedSessionsRequest::new().set_filter("example");
+    /// ```
+    pub fn set_filter<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.filter = v.into();
+        self
+    }
+
+    /// Sets the value of [view][crate::model::ListAnalyzedSessionsRequest::view].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAnalyzedSessionsRequest;
+    /// use google_cloud_aiplatform_v1::model::AnalyzedSessionView;
+    /// let x0 = ListAnalyzedSessionsRequest::new().set_view(AnalyzedSessionView::Basic);
+    /// let x1 = ListAnalyzedSessionsRequest::new().set_view(AnalyzedSessionView::Full);
+    /// ```
+    pub fn set_view<T: std::convert::Into<crate::model::AnalyzedSessionView>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.view = v.into();
+        self
+    }
+
+    /// Sets the value of [order_by][crate::model::ListAnalyzedSessionsRequest::order_by].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAnalyzedSessionsRequest;
+    /// let x = ListAnalyzedSessionsRequest::new().set_order_by("example");
+    /// ```
+    pub fn set_order_by<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.order_by = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for ListAnalyzedSessionsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.ListAnalyzedSessionsRequest"
+    }
+}
+
+/// Response to list analyzed sessions.
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListAnalyzedSessionsResponse {
+    /// The list of analyzed sessions.
+    pub analyzed_sessions: std::vec::Vec<crate::model::AnalyzedSession>,
+
+    /// A token to retrieve the next page of results.
+    pub next_page_token: std::string::String,
+
+    /// Summary statistics computed across the sessions on the current page only.
+    /// For statistics across the entire result set, use AggregateAnalyzedSessions.
+    pub summary: std::option::Option<crate::model::list_analyzed_sessions_response::ViewSummary>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl ListAnalyzedSessionsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [analyzed_sessions][crate::model::ListAnalyzedSessionsResponse::analyzed_sessions].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAnalyzedSessionsResponse;
+    /// use google_cloud_aiplatform_v1::model::AnalyzedSession;
+    /// let x = ListAnalyzedSessionsResponse::new()
+    ///     .set_analyzed_sessions([
+    ///         AnalyzedSession::default()/* use setters */,
+    ///         AnalyzedSession::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_analyzed_sessions<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::AnalyzedSession>,
+    {
+        use std::iter::Iterator;
+        self.analyzed_sessions = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListAnalyzedSessionsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAnalyzedSessionsResponse;
+    /// let x = ListAnalyzedSessionsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [summary][crate::model::ListAnalyzedSessionsResponse::summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAnalyzedSessionsResponse;
+    /// use google_cloud_aiplatform_v1::model::list_analyzed_sessions_response::ViewSummary;
+    /// let x = ListAnalyzedSessionsResponse::new().set_summary(ViewSummary::default()/* use setters */);
+    /// ```
+    pub fn set_summary<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::list_analyzed_sessions_response::ViewSummary>,
+    {
+        self.summary = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [summary][crate::model::ListAnalyzedSessionsResponse::summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAnalyzedSessionsResponse;
+    /// use google_cloud_aiplatform_v1::model::list_analyzed_sessions_response::ViewSummary;
+    /// let x = ListAnalyzedSessionsResponse::new().set_or_clear_summary(Some(ViewSummary::default()/* use setters */));
+    /// let x = ListAnalyzedSessionsResponse::new().set_or_clear_summary(None::<ViewSummary>);
+    /// ```
+    pub fn set_or_clear_summary<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::list_analyzed_sessions_response::ViewSummary>,
+    {
+        self.summary = v.map(|x| x.into());
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for ListAnalyzedSessionsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.ListAnalyzedSessionsResponse"
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse for ListAnalyzedSessionsResponse {
+    type PageItem = crate::model::AnalyzedSession;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.analyzed_sessions
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Defines additional types related to [ListAnalyzedSessionsResponse].
+#[cfg(feature = "agent-anomaly-detection-service")]
+pub mod list_analyzed_sessions_response {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// The view summary.
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    #[derive(Clone, Default, PartialEq)]
+    #[non_exhaustive]
+    pub struct ViewSummary {
+        /// The list of severity summaries for the analyzed sessions.
+        /// The key is the string representation of Severity enum:
+        /// "SEVERITY_UNSPECIFIED", "SEVERITY_CRITICAL", "SEVERITY_HIGH",
+        /// "SEVERITY_MEDIUM", "SEVERITY_LOW".
+        pub severities: std::collections::HashMap<
+            std::string::String,
+            crate::model::analyzed_session::SeveritySummary,
+        >,
+
+        /// Number of anomalous sessions.
+        pub anomalous_sessions_count: i32,
+
+        /// Total number of sessions.
+        pub total_sessions_count: i32,
+
+        /// Output only. The number of distinct agents in the request scope with at
+        /// least one anomalous session in the time window. On
+        /// `AggregateAnalyzedSessionsResponse.summary` this is a global count; it
+        /// is not populated on `ListAnalyzedSessionsResponse.summary`.
+        pub anomalous_agents_count: i32,
+
+        /// Output only. The number of distinct sessions in the time window that were
+        /// scanned by the LLM judge.
+        pub llm_scanned_sessions_count: i32,
+
+        pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl ViewSummary {
+        /// Creates a new default instance.
+        pub fn new() -> Self {
+            std::default::Default::default()
+        }
+
+        /// Sets the value of [severities][crate::model::list_analyzed_sessions_response::ViewSummary::severities].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::list_analyzed_sessions_response::ViewSummary;
+        /// use google_cloud_aiplatform_v1::model::analyzed_session::SeveritySummary;
+        /// let x = ViewSummary::new().set_severities([
+        ///     ("key0", SeveritySummary::default()/* use setters */),
+        ///     ("key1", SeveritySummary::default()/* use (different) setters */),
+        /// ]);
+        /// ```
+        pub fn set_severities<T, K, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = (K, V)>,
+            K: std::convert::Into<std::string::String>,
+            V: std::convert::Into<crate::model::analyzed_session::SeveritySummary>,
+        {
+            use std::iter::Iterator;
+            self.severities = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+            self
+        }
+
+        /// Sets the value of [anomalous_sessions_count][crate::model::list_analyzed_sessions_response::ViewSummary::anomalous_sessions_count].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::list_analyzed_sessions_response::ViewSummary;
+        /// let x = ViewSummary::new().set_anomalous_sessions_count(42);
+        /// ```
+        pub fn set_anomalous_sessions_count<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+            self.anomalous_sessions_count = v.into();
+            self
+        }
+
+        /// Sets the value of [total_sessions_count][crate::model::list_analyzed_sessions_response::ViewSummary::total_sessions_count].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::list_analyzed_sessions_response::ViewSummary;
+        /// let x = ViewSummary::new().set_total_sessions_count(42);
+        /// ```
+        pub fn set_total_sessions_count<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+            self.total_sessions_count = v.into();
+            self
+        }
+
+        /// Sets the value of [anomalous_agents_count][crate::model::list_analyzed_sessions_response::ViewSummary::anomalous_agents_count].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::list_analyzed_sessions_response::ViewSummary;
+        /// let x = ViewSummary::new().set_anomalous_agents_count(42);
+        /// ```
+        pub fn set_anomalous_agents_count<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+            self.anomalous_agents_count = v.into();
+            self
+        }
+
+        /// Sets the value of [llm_scanned_sessions_count][crate::model::list_analyzed_sessions_response::ViewSummary::llm_scanned_sessions_count].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::list_analyzed_sessions_response::ViewSummary;
+        /// let x = ViewSummary::new().set_llm_scanned_sessions_count(42);
+        /// ```
+        pub fn set_llm_scanned_sessions_count<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+            self.llm_scanned_sessions_count = v.into();
+            self
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl wkt::message::Message for ViewSummary {
+        fn typename() -> &'static str {
+            "type.googleapis.com/google.cloud.aiplatform.v1.ListAnalyzedSessionsResponse.ViewSummary"
+        }
+    }
+}
+
+/// Request to get the details of a specific analyzed session.
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetAnalyzedSessionRequest {
+    /// Required. The name of the AnalyzedSession resource.
+    /// Format:
+    /// `projects/{project}/locations/{location}/monitoredAgents/{monitored_agent}/analyzedSessions/{analyzed_session}`
+    pub name: std::string::String,
+
+    /// Optional. Resource view to control which fields are returned.
+    pub view: crate::model::AnalyzedSessionView,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl GetAnalyzedSessionRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetAnalyzedSessionRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::GetAnalyzedSessionRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let monitored_agent_id = "monitored_agent_id";
+    /// # let analyzed_session_id = "analyzed_session_id";
+    /// let x = GetAnalyzedSessionRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/monitoredAgents/{monitored_agent_id}/analyzedSessions/{analyzed_session_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [view][crate::model::GetAnalyzedSessionRequest::view].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::GetAnalyzedSessionRequest;
+    /// use google_cloud_aiplatform_v1::model::AnalyzedSessionView;
+    /// let x0 = GetAnalyzedSessionRequest::new().set_view(AnalyzedSessionView::Basic);
+    /// let x1 = GetAnalyzedSessionRequest::new().set_view(AnalyzedSessionView::Full);
+    /// ```
+    pub fn set_view<T: std::convert::Into<crate::model::AnalyzedSessionView>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.view = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for GetAnalyzedSessionRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.GetAnalyzedSessionRequest"
+    }
+}
+
+/// Represents an analyzed invocation for a monitored agent's session.
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AnalyzedInvocation {
+    /// Identifier. The resource name of the AnalyzedInvocation.
+    pub name: std::string::String,
+
+    /// Output only. The invocation ID.
+    pub invocation_id: std::string::String,
+
+    /// Output only. The assessment of the invocation.
+    pub assessment: std::option::Option<crate::model::Assessment>,
+
+    /// Output only. The state of the invocation.
+    pub invocation_state: crate::model::analyzed_invocation::InvocationState,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl AnalyzedInvocation {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AnalyzedInvocation::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedInvocation;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let monitored_agent_id = "monitored_agent_id";
+    /// # let analyzed_session_id = "analyzed_session_id";
+    /// # let analyzed_invocation_id = "analyzed_invocation_id";
+    /// let x = AnalyzedInvocation::new().set_name(format!("projects/{project_id}/locations/{location_id}/monitoredAgents/{monitored_agent_id}/analyzedSessions/{analyzed_session_id}/analyzedInvocations/{analyzed_invocation_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [invocation_id][crate::model::AnalyzedInvocation::invocation_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedInvocation;
+    /// let x = AnalyzedInvocation::new().set_invocation_id("example");
+    /// ```
+    pub fn set_invocation_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.invocation_id = v.into();
+        self
+    }
+
+    /// Sets the value of [assessment][crate::model::AnalyzedInvocation::assessment].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedInvocation;
+    /// use google_cloud_aiplatform_v1::model::Assessment;
+    /// let x = AnalyzedInvocation::new().set_assessment(Assessment::default()/* use setters */);
+    /// ```
+    pub fn set_assessment<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Assessment>,
+    {
+        self.assessment = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [assessment][crate::model::AnalyzedInvocation::assessment].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedInvocation;
+    /// use google_cloud_aiplatform_v1::model::Assessment;
+    /// let x = AnalyzedInvocation::new().set_or_clear_assessment(Some(Assessment::default()/* use setters */));
+    /// let x = AnalyzedInvocation::new().set_or_clear_assessment(None::<Assessment>);
+    /// ```
+    pub fn set_or_clear_assessment<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Assessment>,
+    {
+        self.assessment = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [invocation_state][crate::model::AnalyzedInvocation::invocation_state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AnalyzedInvocation;
+    /// use google_cloud_aiplatform_v1::model::analyzed_invocation::InvocationState;
+    /// let x0 = AnalyzedInvocation::new().set_invocation_state(InvocationState::Anomalous);
+    /// let x1 = AnalyzedInvocation::new().set_invocation_state(InvocationState::NotAnomalous);
+    /// ```
+    pub fn set_invocation_state<
+        T: std::convert::Into<crate::model::analyzed_invocation::InvocationState>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.invocation_state = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for AnalyzedInvocation {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.AnalyzedInvocation"
+    }
+}
+
+/// Defines additional types related to [AnalyzedInvocation].
+#[cfg(feature = "agent-anomaly-detection-service")]
+pub mod analyzed_invocation {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// State of the invocation.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum InvocationState {
+        /// Unspecified state.
+        Unspecified,
+        /// The invocation is anomalous.
+        Anomalous,
+        /// The invocation is not anomalous.
+        NotAnomalous,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [InvocationState::value] or
+        /// [InvocationState::name].
+        UnknownValue(invocation_state::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    pub mod invocation_state {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl InvocationState {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Anomalous => std::option::Option::Some(1),
+                Self::NotAnomalous => std::option::Option::Some(2),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("INVOCATION_STATE_UNSPECIFIED"),
+                Self::Anomalous => std::option::Option::Some("INVOCATION_STATE_ANOMALOUS"),
+                Self::NotAnomalous => std::option::Option::Some("INVOCATION_STATE_NOT_ANOMALOUS"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::default::Default for InvocationState {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::fmt::Display for InvocationState {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::convert::From<i32> for InvocationState {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Anomalous,
+                2 => Self::NotAnomalous,
+                _ => Self::UnknownValue(invocation_state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl std::convert::From<&str> for InvocationState {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "INVOCATION_STATE_UNSPECIFIED" => Self::Unspecified,
+                "INVOCATION_STATE_ANOMALOUS" => Self::Anomalous,
+                "INVOCATION_STATE_NOT_ANOMALOUS" => Self::NotAnomalous,
+                _ => Self::UnknownValue(invocation_state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl serde::ser::Serialize for InvocationState {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Anomalous => serializer.serialize_i32(1),
+                Self::NotAnomalous => serializer.serialize_i32(2),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl<'de> serde::de::Deserialize<'de> for InvocationState {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<InvocationState>::new(
+                ".google.cloud.aiplatform.v1.AnalyzedInvocation.InvocationState",
+            ))
+        }
+    }
+}
+
+/// Request to get the details of a specific analyzed invocation.
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetAnalyzedInvocationRequest {
+    /// Required. The name of the AnalyzedInvocation resource.
+    /// Format:
+    /// `projects/{project}/locations/{location}/monitoredAgents/{monitored_agent}/analyzedSessions/{analyzed_session}/analyzedInvocations/{analyzed_invocation}`
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl GetAnalyzedInvocationRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetAnalyzedInvocationRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::GetAnalyzedInvocationRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let monitored_agent_id = "monitored_agent_id";
+    /// # let analyzed_session_id = "analyzed_session_id";
+    /// # let analyzed_invocation_id = "analyzed_invocation_id";
+    /// let x = GetAnalyzedInvocationRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/monitoredAgents/{monitored_agent_id}/analyzedSessions/{analyzed_session_id}/analyzedInvocations/{analyzed_invocation_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for GetAnalyzedInvocationRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.GetAnalyzedInvocationRequest"
+    }
+}
+
+/// Request to list analyzed invocations.
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListAnalyzedInvocationsRequest {
+    /// Required. The parent AnalyzedSession resource.
+    /// Format:
+    /// `projects/{project}/locations/{location}/monitoredAgents/{monitored_agent}/analyzedSessions/{analyzed_session}`
+    pub parent: std::string::String,
+
+    /// Optional. The maximum number of analyzed invocations to return.
+    pub page_size: i32,
+
+    /// Optional. A page token, received from a previous `ListAnalyzedInvocations`
+    /// call.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl ListAnalyzedInvocationsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListAnalyzedInvocationsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAnalyzedInvocationsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let monitored_agent_id = "monitored_agent_id";
+    /// # let analyzed_session_id = "analyzed_session_id";
+    /// let x = ListAnalyzedInvocationsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/monitoredAgents/{monitored_agent_id}/analyzedSessions/{analyzed_session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListAnalyzedInvocationsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAnalyzedInvocationsRequest;
+    /// let x = ListAnalyzedInvocationsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListAnalyzedInvocationsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAnalyzedInvocationsRequest;
+    /// let x = ListAnalyzedInvocationsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for ListAnalyzedInvocationsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.ListAnalyzedInvocationsRequest"
+    }
+}
+
+/// Response to list analyzed invocations.
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListAnalyzedInvocationsResponse {
+    /// The list of analyzed invocations.
+    pub analyzed_invocations: std::vec::Vec<crate::model::AnalyzedInvocation>,
+
+    /// A token to retrieve the next page of results.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl ListAnalyzedInvocationsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [analyzed_invocations][crate::model::ListAnalyzedInvocationsResponse::analyzed_invocations].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAnalyzedInvocationsResponse;
+    /// use google_cloud_aiplatform_v1::model::AnalyzedInvocation;
+    /// let x = ListAnalyzedInvocationsResponse::new()
+    ///     .set_analyzed_invocations([
+    ///         AnalyzedInvocation::default()/* use setters */,
+    ///         AnalyzedInvocation::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_analyzed_invocations<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::AnalyzedInvocation>,
+    {
+        use std::iter::Iterator;
+        self.analyzed_invocations = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListAnalyzedInvocationsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListAnalyzedInvocationsResponse;
+    /// let x = ListAnalyzedInvocationsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for ListAnalyzedInvocationsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.ListAnalyzedInvocationsResponse"
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse for ListAnalyzedInvocationsResponse {
+    type PageItem = crate::model::AnalyzedInvocation;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.analyzed_invocations
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Request to aggregate AnalyzedSessions across one or more MonitoredAgents.
+/// Use the `-` wildcard in the monitored_agent segment of the parent to
+/// aggregate across all MonitoredAgents in the location.
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AggregateAnalyzedSessionsRequest {
+    /// Required. The parent MonitoredAgent resource. Use the `-` wildcard
+    /// for the monitored_agent segment to aggregate across multiple agents in the
+    /// location.
+    /// Format:
+    /// `projects/{project}/locations/{location}/monitoredAgents/{monitored_agent}`
+    pub parent: std::string::String,
+
+    /// Optional. Filter expression restricting which AnalyzedSessions are included
+    /// in the aggregation. Supports a subset of the
+    /// `ListAnalyzedSessionsRequest.filter` grammar: a closed `detection_time`
+    /// window with both bounds required. The `severity` clause is not supported
+    /// here. If empty, the aggregation covers the last 3 days.
+    ///
+    /// Example:
+    ///
+    /// ```norust
+    /// detection_time >= "2024-01-01T00:00:00Z" AND detection_time <=
+    /// "2024-01-08T00:00:00Z"
+    /// ```
+    pub filter: std::string::String,
+
+    /// Optional. The standard list page size. The maximum value is 100; values
+    /// above 100 will be coerced to 100. If unspecified, at most 10
+    /// MonitoredAgents will be returned.
+    pub page_size: i32,
+
+    /// Optional. The standard list page token.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl AggregateAnalyzedSessionsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::AggregateAnalyzedSessionsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AggregateAnalyzedSessionsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let monitored_agent_id = "monitored_agent_id";
+    /// let x = AggregateAnalyzedSessionsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/monitoredAgents/{monitored_agent_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [filter][crate::model::AggregateAnalyzedSessionsRequest::filter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AggregateAnalyzedSessionsRequest;
+    /// let x = AggregateAnalyzedSessionsRequest::new().set_filter("example");
+    /// ```
+    pub fn set_filter<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.filter = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::AggregateAnalyzedSessionsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AggregateAnalyzedSessionsRequest;
+    /// let x = AggregateAnalyzedSessionsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::AggregateAnalyzedSessionsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AggregateAnalyzedSessionsRequest;
+    /// let x = AggregateAnalyzedSessionsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for AggregateAnalyzedSessionsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.AggregateAnalyzedSessionsRequest"
+    }
+}
+
+/// Contains aggregated AnalyzedSession statistics, grouped by MonitoredAgent.
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AggregateAnalyzedSessionsResponse {
+    /// Aggregated statistics — exactly one entry per unique MonitoredAgent
+    /// matched by the request.
+    pub agent_aggregates:
+        std::vec::Vec<crate::model::aggregate_analyzed_sessions_response::AgentAggregate>,
+
+    /// Overall summary across every MonitoredAgent included in the response.
+    pub summary: std::option::Option<crate::model::list_analyzed_sessions_response::ViewSummary>,
+
+    /// A token, which can be sent as `page_token` to retrieve the next page.
+    /// If this field is omitted, there are no subsequent pages.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl AggregateAnalyzedSessionsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [agent_aggregates][crate::model::AggregateAnalyzedSessionsResponse::agent_aggregates].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AggregateAnalyzedSessionsResponse;
+    /// use google_cloud_aiplatform_v1::model::aggregate_analyzed_sessions_response::AgentAggregate;
+    /// let x = AggregateAnalyzedSessionsResponse::new()
+    ///     .set_agent_aggregates([
+    ///         AgentAggregate::default()/* use setters */,
+    ///         AgentAggregate::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_agent_aggregates<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::aggregate_analyzed_sessions_response::AgentAggregate>,
+    {
+        use std::iter::Iterator;
+        self.agent_aggregates = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [summary][crate::model::AggregateAnalyzedSessionsResponse::summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AggregateAnalyzedSessionsResponse;
+    /// use google_cloud_aiplatform_v1::model::list_analyzed_sessions_response::ViewSummary;
+    /// let x = AggregateAnalyzedSessionsResponse::new().set_summary(ViewSummary::default()/* use setters */);
+    /// ```
+    pub fn set_summary<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::list_analyzed_sessions_response::ViewSummary>,
+    {
+        self.summary = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [summary][crate::model::AggregateAnalyzedSessionsResponse::summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AggregateAnalyzedSessionsResponse;
+    /// use google_cloud_aiplatform_v1::model::list_analyzed_sessions_response::ViewSummary;
+    /// let x = AggregateAnalyzedSessionsResponse::new().set_or_clear_summary(Some(ViewSummary::default()/* use setters */));
+    /// let x = AggregateAnalyzedSessionsResponse::new().set_or_clear_summary(None::<ViewSummary>);
+    /// ```
+    pub fn set_or_clear_summary<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::list_analyzed_sessions_response::ViewSummary>,
+    {
+        self.summary = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::AggregateAnalyzedSessionsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AggregateAnalyzedSessionsResponse;
+    /// let x = AggregateAnalyzedSessionsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl wkt::message::Message for AggregateAnalyzedSessionsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.AggregateAnalyzedSessionsResponse"
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse for AggregateAnalyzedSessionsResponse {
+    type PageItem = crate::model::aggregate_analyzed_sessions_response::AgentAggregate;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.agent_aggregates
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Defines additional types related to [AggregateAnalyzedSessionsResponse].
+#[cfg(feature = "agent-anomaly-detection-service")]
+pub mod aggregate_analyzed_sessions_response {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Contains aggregated statistics for one MonitoredAgent.
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    #[derive(Clone, Default, PartialEq)]
+    #[non_exhaustive]
+    pub struct AgentAggregate {
+        /// The MonitoredAgent resource name.
+        /// Format:
+        /// `projects/{project}/locations/{location}/monitoredAgents/{monitored_agent}`
+        pub monitored_agent: std::string::String,
+
+        /// The resource name or identifier of the agent. Matches
+        /// `AgentResource.agent` on the corresponding `MonitoredAgent`, so the
+        /// format depends on that agent's `AgentResource.agent_type`. For the
+        /// format of each agent type, see
+        /// [AgentResource.agent][google.cloud.aiplatform.v1.AgentResource.agent].
+        ///
+        /// [google.cloud.aiplatform.v1.AgentResource.agent]: crate::model::AgentResource::agent
+        pub agent_resource_name: std::string::String,
+
+        /// Output only. The human-readable display name of the MonitoredAgent.
+        pub agent_display_name: std::string::String,
+
+        /// Output only. The enablement state of the MonitoredAgent (for example,
+        /// ACTIVE, DISABLED, or ENABLING).
+        pub agent_status: crate::model::monitored_agent::EnablementState,
+
+        /// Output only. The region of the agent, in the same form as
+        /// `AgentResource.location` (for example, `us-central1`). Empty when the
+        /// agent is not enrolled or its location is unknown.
+        pub location: std::string::String,
+
+        /// Output only. The runtime the agent is hosted on (for example,
+        /// `CLOUD_RUN_SERVICE`).
+        ///
+        /// `AGENT_TYPE_UNSPECIFIED` means the runtime is unknown to this service,
+        /// which is distinct from `AGENT_TYPE_OTHER` (known, and not one of the
+        /// other enumerated runtimes).
+        pub agent_type: crate::model::agent_resource::AgentType,
+
+        /// The number of analyzed sessions for this agent matched by the request.
+        pub total_sessions_count: i32,
+
+        /// The number of anomalous (SESSION_STATE_FLAGGED) sessions for this agent.
+        pub anomalous_sessions_count: i32,
+
+        /// The latest session update_time observed for this agent.
+        pub latest_session_time: std::option::Option<wkt::Timestamp>,
+
+        /// Map of severity level (string representation of Severity) to detector
+        /// summaries aggregated across all sessions for this agent.
+        /// The key is the string representation of Severity enum:
+        /// "SEVERITY_UNSPECIFIED", "SEVERITY_CRITICAL", "SEVERITY_HIGH",
+        /// "SEVERITY_MEDIUM", "SEVERITY_LOW".
+        pub severities: std::collections::HashMap<
+            std::string::String,
+            crate::model::analyzed_session::SeveritySummary,
+        >,
+
+        pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl AgentAggregate {
+        /// Creates a new default instance.
+        pub fn new() -> Self {
+            std::default::Default::default()
+        }
+
+        /// Sets the value of [monitored_agent][crate::model::aggregate_analyzed_sessions_response::AgentAggregate::monitored_agent].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::aggregate_analyzed_sessions_response::AgentAggregate;
+        /// let x = AgentAggregate::new().set_monitored_agent("example");
+        /// ```
+        pub fn set_monitored_agent<T: std::convert::Into<std::string::String>>(
+            mut self,
+            v: T,
+        ) -> Self {
+            self.monitored_agent = v.into();
+            self
+        }
+
+        /// Sets the value of [agent_resource_name][crate::model::aggregate_analyzed_sessions_response::AgentAggregate::agent_resource_name].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::aggregate_analyzed_sessions_response::AgentAggregate;
+        /// let x = AgentAggregate::new().set_agent_resource_name("example");
+        /// ```
+        pub fn set_agent_resource_name<T: std::convert::Into<std::string::String>>(
+            mut self,
+            v: T,
+        ) -> Self {
+            self.agent_resource_name = v.into();
+            self
+        }
+
+        /// Sets the value of [agent_display_name][crate::model::aggregate_analyzed_sessions_response::AgentAggregate::agent_display_name].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::aggregate_analyzed_sessions_response::AgentAggregate;
+        /// let x = AgentAggregate::new().set_agent_display_name("example");
+        /// ```
+        pub fn set_agent_display_name<T: std::convert::Into<std::string::String>>(
+            mut self,
+            v: T,
+        ) -> Self {
+            self.agent_display_name = v.into();
+            self
+        }
+
+        /// Sets the value of [agent_status][crate::model::aggregate_analyzed_sessions_response::AgentAggregate::agent_status].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::aggregate_analyzed_sessions_response::AgentAggregate;
+        /// use google_cloud_aiplatform_v1::model::monitored_agent::EnablementState;
+        /// let x0 = AgentAggregate::new().set_agent_status(EnablementState::Active);
+        /// let x1 = AgentAggregate::new().set_agent_status(EnablementState::Enabling);
+        /// let x2 = AgentAggregate::new().set_agent_status(EnablementState::Disabled);
+        /// ```
+        pub fn set_agent_status<
+            T: std::convert::Into<crate::model::monitored_agent::EnablementState>,
+        >(
+            mut self,
+            v: T,
+        ) -> Self {
+            self.agent_status = v.into();
+            self
+        }
+
+        /// Sets the value of [location][crate::model::aggregate_analyzed_sessions_response::AgentAggregate::location].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::aggregate_analyzed_sessions_response::AgentAggregate;
+        /// let x = AgentAggregate::new().set_location("example");
+        /// ```
+        pub fn set_location<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+            self.location = v.into();
+            self
+        }
+
+        /// Sets the value of [agent_type][crate::model::aggregate_analyzed_sessions_response::AgentAggregate::agent_type].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::aggregate_analyzed_sessions_response::AgentAggregate;
+        /// use google_cloud_aiplatform_v1::model::agent_resource::AgentType;
+        /// let x0 = AgentAggregate::new().set_agent_type(AgentType::ReasoningEngine);
+        /// let x1 = AgentAggregate::new().set_agent_type(AgentType::CloudRunService);
+        /// let x2 = AgentAggregate::new().set_agent_type(AgentType::GkeWorkload);
+        /// ```
+        pub fn set_agent_type<T: std::convert::Into<crate::model::agent_resource::AgentType>>(
+            mut self,
+            v: T,
+        ) -> Self {
+            self.agent_type = v.into();
+            self
+        }
+
+        /// Sets the value of [total_sessions_count][crate::model::aggregate_analyzed_sessions_response::AgentAggregate::total_sessions_count].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::aggregate_analyzed_sessions_response::AgentAggregate;
+        /// let x = AgentAggregate::new().set_total_sessions_count(42);
+        /// ```
+        pub fn set_total_sessions_count<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+            self.total_sessions_count = v.into();
+            self
+        }
+
+        /// Sets the value of [anomalous_sessions_count][crate::model::aggregate_analyzed_sessions_response::AgentAggregate::anomalous_sessions_count].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::aggregate_analyzed_sessions_response::AgentAggregate;
+        /// let x = AgentAggregate::new().set_anomalous_sessions_count(42);
+        /// ```
+        pub fn set_anomalous_sessions_count<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+            self.anomalous_sessions_count = v.into();
+            self
+        }
+
+        /// Sets the value of [latest_session_time][crate::model::aggregate_analyzed_sessions_response::AgentAggregate::latest_session_time].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::aggregate_analyzed_sessions_response::AgentAggregate;
+        /// use wkt::Timestamp;
+        /// let x = AgentAggregate::new().set_latest_session_time(Timestamp::default()/* use setters */);
+        /// ```
+        pub fn set_latest_session_time<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<wkt::Timestamp>,
+        {
+            self.latest_session_time = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [latest_session_time][crate::model::aggregate_analyzed_sessions_response::AgentAggregate::latest_session_time].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::aggregate_analyzed_sessions_response::AgentAggregate;
+        /// use wkt::Timestamp;
+        /// let x = AgentAggregate::new().set_or_clear_latest_session_time(Some(Timestamp::default()/* use setters */));
+        /// let x = AgentAggregate::new().set_or_clear_latest_session_time(None::<Timestamp>);
+        /// ```
+        pub fn set_or_clear_latest_session_time<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<wkt::Timestamp>,
+        {
+            self.latest_session_time = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [severities][crate::model::aggregate_analyzed_sessions_response::AgentAggregate::severities].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::aggregate_analyzed_sessions_response::AgentAggregate;
+        /// use google_cloud_aiplatform_v1::model::analyzed_session::SeveritySummary;
+        /// let x = AgentAggregate::new().set_severities([
+        ///     ("key0", SeveritySummary::default()/* use setters */),
+        ///     ("key1", SeveritySummary::default()/* use (different) setters */),
+        /// ]);
+        /// ```
+        pub fn set_severities<T, K, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = (K, V)>,
+            K: std::convert::Into<std::string::String>,
+            V: std::convert::Into<crate::model::analyzed_session::SeveritySummary>,
+        {
+            use std::iter::Iterator;
+            self.severities = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+            self
+        }
+    }
+
+    #[cfg(feature = "agent-anomaly-detection-service")]
+    impl wkt::message::Message for AgentAggregate {
+        fn typename() -> &'static str {
+            "type.googleapis.com/google.cloud.aiplatform.v1.AggregateAnalyzedSessionsResponse.AgentAggregate"
+        }
+    }
+}
+
 /// Used to assign specific AnnotationSpec to a particular area of a DataItem or
 /// the whole part of the DataItem.
 #[cfg(feature = "dataset-service")]
@@ -21848,6 +26408,7 @@ impl google_cloud_gax::paginator::internal::PageableResponse for QueryDeployedMo
 /// Represents a customer-managed encryption key spec that can be applied to
 /// a top-level resource.
 #[cfg(any(
+    feature = "agent-anomaly-detection-service",
     feature = "dataset-service",
     feature = "deployment-resource-pool-service",
     feature = "endpoint-service",
@@ -21882,6 +26443,7 @@ pub struct EncryptionSpec {
 }
 
 #[cfg(any(
+    feature = "agent-anomaly-detection-service",
     feature = "dataset-service",
     feature = "deployment-resource-pool-service",
     feature = "endpoint-service",
@@ -21922,6 +26484,7 @@ impl EncryptionSpec {
 }
 
 #[cfg(any(
+    feature = "agent-anomaly-detection-service",
     feature = "dataset-service",
     feature = "deployment-resource-pool-service",
     feature = "endpoint-service",
@@ -56709,6 +61272,7 @@ impl wkt::message::Message for UpdateFeatureGroupOperationMetadata {
 
 /// Details of operations that perform create FeatureGroup.
 #[cfg(all(
+    feature = "agent-anomaly-detection-service",
     feature = "data-foundry-service",
     feature = "dataset-service",
     feature = "deployment-resource-pool-service",
@@ -56754,6 +61318,7 @@ pub struct CreateRegistryFeatureOperationMetadata {
 }
 
 #[cfg(all(
+    feature = "agent-anomaly-detection-service",
     feature = "data-foundry-service",
     feature = "dataset-service",
     feature = "deployment-resource-pool-service",
@@ -56830,6 +61395,7 @@ impl CreateRegistryFeatureOperationMetadata {
 }
 
 #[cfg(all(
+    feature = "agent-anomaly-detection-service",
     feature = "data-foundry-service",
     feature = "dataset-service",
     feature = "deployment-resource-pool-service",
@@ -109987,6 +114553,7 @@ impl wkt::message::Message for Schema {
 
 /// Generic Metadata shared by all operations.
 #[cfg(any(
+    feature = "agent-anomaly-detection-service",
     feature = "dataset-service",
     feature = "deployment-resource-pool-service",
     feature = "endpoint-service",
@@ -110035,6 +114602,7 @@ pub struct GenericOperationMetadata {
 }
 
 #[cfg(any(
+    feature = "agent-anomaly-detection-service",
     feature = "dataset-service",
     feature = "deployment-resource-pool-service",
     feature = "endpoint-service",
@@ -110158,6 +114726,7 @@ impl GenericOperationMetadata {
 }
 
 #[cfg(any(
+    feature = "agent-anomaly-detection-service",
     feature = "dataset-service",
     feature = "deployment-resource-pool-service",
     feature = "endpoint-service",
@@ -122620,8 +127189,19 @@ pub struct ReasoningEngineSpec {
     /// Optional. The service account that the Reasoning Engine artifact runs as.
     /// It should have "roles/storage.objectViewer" for reading the user project's
     /// Cloud Storage and "roles/aiplatform.user" for using Vertex extensions. If
-    /// not specified, the Vertex AI Reasoning Engine Service Agent in the project
-    /// will be used.
+    /// not specified and `identity_type` is not `AGENT_IDENTITY`, the default
+    /// Vertex AI Reasoning Engine Service Agent in the project will be used.
+    ///
+    /// WARNING: The default Vertex AI Reasoning Engine Service Agent
+    /// (`service-{project_number}@gcp-sa-aiplatform-re.iam.gserviceaccount.com`)
+    /// is shared across all Reasoning Engines in the project that do not specify
+    /// an isolated identity or custom service account. Any permissions or secrets
+    /// granted to it can be accessed by any principal permitted to deploy or
+    /// update agents in the project (even without using `secret_env`, by calling
+    /// APIs directly from agent code). For sensitive resources such as Secret
+    /// Manager secrets, use `identity_type = AGENT_IDENTITY` (restricting
+    /// `aiplatform.reasoningEngines.update` access to that engine) or a dedicated
+    /// custom `service_account`.
     pub service_account: std::option::Option<std::string::String>,
 
     /// Optional. User provided package spec of the ReasoningEngine.
@@ -122648,6 +127228,17 @@ pub struct ReasoningEngineSpec {
     /// specified, the `service_account` field will be used if set, otherwise the
     /// default Vertex AI Reasoning Engine Service Agent in the project will be
     /// used.
+    ///
+    /// WARNING: The default Vertex AI Reasoning Engine Service Agent
+    /// (`service-{project_number}@gcp-sa-aiplatform-re.iam.gserviceaccount.com`)
+    /// is shared across all Reasoning Engines in the project that do not specify
+    /// an isolated identity or custom service account. Any permissions or secrets
+    /// granted to it can be accessed by any principal permitted to deploy or
+    /// update agents in the project (even without using `secret_env`, by calling
+    /// APIs directly from agent code). Prefer `AGENT_IDENTITY` (and restrict
+    /// `aiplatform.reasoningEngines.update` permissions on the engine) or a
+    /// dedicated custom `service_account` when granting access to sensitive
+    /// resources such as Secret Manager secrets.
     pub identity_type: crate::model::reasoning_engine_spec::IdentityType,
 
     /// Optional. Configuration for building container image.
@@ -123082,11 +127673,33 @@ pub mod reasoning_engine_spec {
         /// UpdateReasoningEngine API.
         pub env: std::vec::Vec<crate::model::EnvVar>,
 
-        /// Optional. Environment variables where the value is a secret in Cloud
-        /// Secret Manager.
-        /// To use this feature, add 'Secret Manager Secret Accessor' role
-        /// (roles/secretmanager.secretAccessor) to AI Platform Reasoning Engine
-        /// Service Agent.
+        /// Optional. Environment variables where the value is a secret in Secret
+        /// Manager. Secrets must be global secrets in the same project as the
+        /// Reasoning Engine.
+        ///
+        /// At startup (and during deployment validation for service-account-based
+        /// deployments), the Reasoning Engine accesses the referenced secrets using
+        /// its configured runtime identity. Grant the Secret Manager Secret Accessor
+        /// role (`roles/secretmanager.secretAccessor`) on the specific secret to an
+        /// isolated per-agent identity (`identity_type = AGENT_IDENTITY`) or a
+        /// dedicated custom `service_account`. When using `AGENT_IDENTITY`, create
+        /// the Reasoning Engine first without `secret_env`, grant access to its
+        /// provisioned agent identity (prepend `principal://` to the
+        /// `effective_identity` value returned by the SDK/CLI, e.g.,
+        /// `principal://agents.global...`), and then update the Reasoning Engine to
+        /// add `secret_env`.
+        ///
+        /// WARNING: Avoid granting secret access to the default Vertex AI Reasoning
+        /// Engine Service Agent
+        /// (`service-{project_number}@gcp-sa-aiplatform-re.iam.gserviceaccount.com`).
+        /// That service agent is shared across all Reasoning Engines in the project
+        /// that do not specify an isolated identity or custom service account, so
+        /// any principal with permission to deploy or update agents in the project
+        /// can access secrets granted to it (including without `secret_env`, by
+        /// calling Secret Manager directly from agent code). Note also that any
+        /// principal with `aiplatform.reasoningEngines.update` permission on an
+        /// `AGENT_IDENTITY` engine can run code as that agent's identity; restrict
+        /// update permissions accordingly.
         pub secret_env: std::vec::Vec<crate::model::SecretEnvVar>,
 
         /// Optional. Configuration for PSC-I.
@@ -124228,13 +128841,24 @@ pub mod reasoning_engine_spec {
     pub enum IdentityType {
         /// Default value. Use a custom service account if the `service_account`
         /// field is set, otherwise use the default Vertex AI Reasoning Engine
-        /// Service Agent in the project. Same behavior as SERVICE_ACCOUNT.
+        /// Service Agent in the project. Same behavior as `SERVICE_ACCOUNT`.
+        ///
+        /// WARNING: The default service agent is shared across all Reasoning
+        /// Engines in the project that do not specify an isolated identity or
+        /// custom service account; see `identity_type` for security guidance.
         Unspecified,
         /// Use a custom service account if the `service_account` field is set,
         /// otherwise use the default Vertex AI Reasoning Engine Service Agent in the
         /// project.
+        ///
+        /// WARNING: The default service agent is shared across all Reasoning
+        /// Engines in the project that do not specify an isolated identity or
+        /// custom service account; see `identity_type` for security guidance.
         ServiceAccount,
         /// Use Agent Identity. The `service_account` field must not be set.
+        /// Restrict `aiplatform.reasoningEngines.update` permissions on the engine
+        /// because any principal permitted to update it can run code as its
+        /// identity.
         AgentIdentity,
         /// If set, the enum was initialized with an unknown value.
         ///
@@ -161685,6 +166309,312 @@ impl<'de> serde::de::Deserialize<'de> for AcceleratorType {
     {
         deserializer.deserialize_any(wkt::internal::EnumVisitor::<AcceleratorType>::new(
             ".google.cloud.aiplatform.v1.AcceleratorType",
+        ))
+    }
+}
+
+/// The view options for AnalyzedSession.
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum AnalyzedSessionView {
+    /// The default view: BASIC.
+    Unspecified,
+    /// Includes every `AnalyzedSession` field except `assessment`.
+    Basic,
+    /// Includes all fields, including the detailed `assessment`.
+    /// [AgentAnomalyDetectionService.ListAnalyzedSessions][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.ListAnalyzedSessions]
+    /// omits `assessment` in every view. To get it, call
+    /// [AgentAnomalyDetectionService.GetAnalyzedSession][google.cloud.aiplatform.v1.AgentAnomalyDetectionService.GetAnalyzedSession]
+    /// with this view.
+    ///
+    /// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.GetAnalyzedSession]: crate::client::AgentAnomalyDetectionService::get_analyzed_session
+    /// [google.cloud.aiplatform.v1.AgentAnomalyDetectionService.ListAnalyzedSessions]: crate::client::AgentAnomalyDetectionService::list_analyzed_sessions
+    Full,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [AnalyzedSessionView::value] or
+    /// [AnalyzedSessionView::name].
+    UnknownValue(analyzed_session_view::UnknownValue),
+}
+
+#[doc(hidden)]
+#[cfg(feature = "agent-anomaly-detection-service")]
+pub mod analyzed_session_view {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl AnalyzedSessionView {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::Basic => std::option::Option::Some(1),
+            Self::Full => std::option::Option::Some(2),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => std::option::Option::Some("ANALYZED_SESSION_VIEW_UNSPECIFIED"),
+            Self::Basic => std::option::Option::Some("ANALYZED_SESSION_VIEW_BASIC"),
+            Self::Full => std::option::Option::Some("ANALYZED_SESSION_VIEW_FULL"),
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::default::Default for AnalyzedSessionView {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Display for AnalyzedSessionView {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::convert::From<i32> for AnalyzedSessionView {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::Basic,
+            2 => Self::Full,
+            _ => Self::UnknownValue(analyzed_session_view::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::convert::From<&str> for AnalyzedSessionView {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "ANALYZED_SESSION_VIEW_UNSPECIFIED" => Self::Unspecified,
+            "ANALYZED_SESSION_VIEW_BASIC" => Self::Basic,
+            "ANALYZED_SESSION_VIEW_FULL" => Self::Full,
+            _ => Self::UnknownValue(analyzed_session_view::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl serde::ser::Serialize for AnalyzedSessionView {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::Basic => serializer.serialize_i32(1),
+            Self::Full => serializer.serialize_i32(2),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl<'de> serde::de::Deserialize<'de> for AnalyzedSessionView {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<AnalyzedSessionView>::new(
+            ".google.cloud.aiplatform.v1.AnalyzedSessionView",
+        ))
+    }
+}
+
+/// Severity levels available for Agent Anomaly Detection findings.
+/// Numeric values are ordered ascending by severity, so comparisons such as
+/// `severity >= SEVERITY_HIGH` behave as expected.
+/// Additional values may be added in the future.
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum Severity {
+    /// Unspecified severity.
+    Unspecified,
+    /// Low severity.
+    Low,
+    /// Medium severity.
+    Medium,
+    /// High severity.
+    High,
+    /// Critical severity.
+    Critical,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [Severity::value] or
+    /// [Severity::name].
+    UnknownValue(severity::UnknownValue),
+}
+
+#[doc(hidden)]
+#[cfg(feature = "agent-anomaly-detection-service")]
+pub mod severity {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl Severity {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::Low => std::option::Option::Some(1),
+            Self::Medium => std::option::Option::Some(2),
+            Self::High => std::option::Option::Some(3),
+            Self::Critical => std::option::Option::Some(4),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => std::option::Option::Some("SEVERITY_UNSPECIFIED"),
+            Self::Low => std::option::Option::Some("SEVERITY_LOW"),
+            Self::Medium => std::option::Option::Some("SEVERITY_MEDIUM"),
+            Self::High => std::option::Option::Some("SEVERITY_HIGH"),
+            Self::Critical => std::option::Option::Some("SEVERITY_CRITICAL"),
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::default::Default for Severity {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Display for Severity {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::convert::From<i32> for Severity {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::Low,
+            2 => Self::Medium,
+            3 => Self::High,
+            4 => Self::Critical,
+            _ => Self::UnknownValue(severity::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::convert::From<&str> for Severity {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "SEVERITY_UNSPECIFIED" => Self::Unspecified,
+            "SEVERITY_LOW" => Self::Low,
+            "SEVERITY_MEDIUM" => Self::Medium,
+            "SEVERITY_HIGH" => Self::High,
+            "SEVERITY_CRITICAL" => Self::Critical,
+            _ => Self::UnknownValue(severity::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl serde::ser::Serialize for Severity {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::Low => serializer.serialize_i32(1),
+            Self::Medium => serializer.serialize_i32(2),
+            Self::High => serializer.serialize_i32(3),
+            Self::Critical => serializer.serialize_i32(4),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl<'de> serde::de::Deserialize<'de> for Severity {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<Severity>::new(
+            ".google.cloud.aiplatform.v1.Severity",
         ))
     }
 }

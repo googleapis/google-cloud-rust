@@ -20,11 +20,11 @@ sources:
     commit: b407e8416e3893036aee5af9a12bd9b6a0e2b2e6
     sha256: 55912546338433f465a552e9ef09930c63b9eb697053937416890cff83a8622d
   discovery:
-    commit: 066be1f69428ada35e5c58dd37897671c34a4f1d
-    sha256: 53e6b0307a3648563a29c5ff466a63f780068ea5fb6118d227a9b1a37e3f0ace
+    commit: 38d6ca0ff16d7d1dae98438143a32cb63f8ed20b
+    sha256: c84eb673e6c69792f678daa53687457707fc4b3bc618c8495a65648e7aaba888
   googleapis:
-    commit: 547f8fdb4b91dbac70d540b3757520f0608ae356
-    sha256: 12d1719177ab859f0fa5ce28988814467928308affbaac2654e9a15d0c618c48
+    commit: ad02046fb8ecad59334ba319a12ea454e6907483
+    sha256: 8085c9c4a6f17000d349ca16a700d77673fa7bcf6a98a4d33a8f624db13e8359
   protobuf:
     commit: b407e8416e3893036aee5af9a12bd9b6a0e2b2e6
     sha256: 55912546338433f465a552e9ef09930c63b9eb697053937416890cff83a8622d
@@ -217,6 +217,11 @@ libraries:
   - name: google-cloud-agentregistry-v1
     version: 1.2.0
     copyright_year: "2026"
+    rust:
+      package_dependencies:
+        - name: google-cloud-apphub-v1
+          package: google-cloud-apphub-v1
+          source: google.cloud.apphub.v1
   - name: google-cloud-aiplatform-v1
     version: 1.19.0
     copyright_year: "2025"

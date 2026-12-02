@@ -2360,6 +2360,161 @@ impl HubService {
         super::builder::hub_service::UpdateGroup::new(self.inner.clone())
     }
 
+    /// Create a GatewayAdvertisedRoute
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_networkconnectivity_v1::client::HubService;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// use google_cloud_networkconnectivity_v1::Result;
+    /// async fn sample(
+    ///    client: &HubService, project_id: &str, location_id: &str, spoke_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.create_gateway_advertised_route()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}/spokes/{spoke_id}"))
+    ///         .set_gateway_advertised_route(
+    ///             GatewayAdvertisedRoute::new()/* set fields */
+    ///         )
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn create_gateway_advertised_route(
+        &self,
+    ) -> super::builder::hub_service::CreateGatewayAdvertisedRoute {
+        super::builder::hub_service::CreateGatewayAdvertisedRoute::new(self.inner.clone())
+    }
+
+    /// Get a GatewayAdvertisedRoute
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_networkconnectivity_v1::client::HubService;
+    /// use google_cloud_networkconnectivity_v1::Result;
+    /// async fn sample(
+    ///    client: &HubService, project_id: &str, location_id: &str, spoke_id: &str, gateway_advertised_route_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.get_gateway_advertised_route()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/spokes/{spoke_id}/gatewayAdvertisedRoutes/{gateway_advertised_route_id}"))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_gateway_advertised_route(
+        &self,
+    ) -> super::builder::hub_service::GetGatewayAdvertisedRoute {
+        super::builder::hub_service::GetGatewayAdvertisedRoute::new(self.inner.clone())
+    }
+
+    /// List GatewayAdvertisedRoutes
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_networkconnectivity_v1::client::HubService;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_networkconnectivity_v1::Result;
+    /// async fn sample(
+    ///    client: &HubService, project_id: &str, location_id: &str, spoke_id: &str
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_gateway_advertised_routes()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}/spokes/{spoke_id}"))
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_gateway_advertised_routes(
+        &self,
+    ) -> super::builder::hub_service::ListGatewayAdvertisedRoutes {
+        super::builder::hub_service::ListGatewayAdvertisedRoutes::new(self.inner.clone())
+    }
+
+    /// Update a GatewayAdvertisedRoute
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_networkconnectivity_v1::client::HubService;
+    /// use google_cloud_lro::Poller;
+    /// # extern crate wkt as google_cloud_wkt;
+    /// use google_cloud_wkt::FieldMask;
+    /// use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// use google_cloud_networkconnectivity_v1::Result;
+    /// async fn sample(
+    ///    client: &HubService, project_id: &str, location_id: &str, spoke_id: &str, gateway_advertised_route_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.update_gateway_advertised_route()
+    ///         .set_gateway_advertised_route(
+    ///             GatewayAdvertisedRoute::new().set_name(format!("projects/{project_id}/locations/{location_id}/spokes/{spoke_id}/gatewayAdvertisedRoutes/{gateway_advertised_route_id}"))/* set fields */
+    ///         )
+    ///         .set_update_mask(FieldMask::default().set_paths(["updated.field.path1", "updated.field.path2"]))
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn update_gateway_advertised_route(
+        &self,
+    ) -> super::builder::hub_service::UpdateGatewayAdvertisedRoute {
+        super::builder::hub_service::UpdateGatewayAdvertisedRoute::new(self.inner.clone())
+    }
+
+    /// Delete a GatewayAdvertisedRoute
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_networkconnectivity_v1::client::HubService;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_networkconnectivity_v1::Result;
+    /// async fn sample(
+    ///    client: &HubService, project_id: &str, location_id: &str, spoke_id: &str, gateway_advertised_route_id: &str
+    /// ) -> Result<()> {
+    ///     client.delete_gateway_advertised_route()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/spokes/{spoke_id}/gatewayAdvertisedRoutes/{gateway_advertised_route_id}"))
+    ///         .poller().until_done().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn delete_gateway_advertised_route(
+        &self,
+    ) -> super::builder::hub_service::DeleteGatewayAdvertisedRoute {
+        super::builder::hub_service::DeleteGatewayAdvertisedRoute::new(self.inner.clone())
+    }
+
     /// Lists information about the supported locations for this service.
     ///
     /// # Example

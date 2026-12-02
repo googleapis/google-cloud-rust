@@ -11503,7 +11503,6 @@ impl<'de> serde::de::Deserialize<'de> for super::memory_layer::MemoryConfig {
         #[doc(hidden)]
         #[derive(PartialEq, Eq, Hash)]
         enum __FieldTag {
-            __storage_size_gib,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -11523,11 +11522,7 @@ impl<'de> serde::de::Deserialize<'de> for super::memory_layer::MemoryConfig {
                     {
                         use std::result::Result::Ok;
                         use std::string::ToString;
-                        match value {
-                            "storageSizeGib" => Ok(__FieldTag::__storage_size_gib),
-                            "storage_size_gib" => Ok(__FieldTag::__storage_size_gib),
-                            _ => Ok(__FieldTag::Unknown(value.to_string())),
-                        }
+                        Ok(__FieldTag::Unknown(value.to_string()))
                     }
                 }
                 deserializer.deserialize_identifier(Visitor)
@@ -11546,31 +11541,10 @@ impl<'de> serde::de::Deserialize<'de> for super::memory_layer::MemoryConfig {
                 #[allow(unused_imports)]
                 use serde::de::Error;
                 use std::option::Option::Some;
-                let mut fields = std::collections::HashSet::new();
                 let mut result = Self::Value::new();
                 while let Some(tag) = map.next_key::<__FieldTag>()? {
                     #[allow(clippy::match_single_binding)]
                     match tag {
-                        __FieldTag::__storage_size_gib => {
-                            if !fields.insert(__FieldTag::__storage_size_gib) {
-                                return std::result::Result::Err(A::Error::duplicate_field(
-                                    "multiple values for storage_size_gib",
-                                ));
-                            }
-                            struct __With(std::option::Option<i32>);
-                            impl<'de> serde::de::Deserialize<'de> for __With {
-                                fn deserialize<D>(
-                                    deserializer: D,
-                                ) -> std::result::Result<Self, D::Error>
-                                where
-                                    D: serde::de::Deserializer<'de>,
-                                {
-                                    serde_with::As::< std::option::Option<wkt::internal::I32> >::deserialize(deserializer).map(__With)
-                                }
-                            }
-                            result.storage_size_gib =
-                                map.next_value::<__With>()?.0.unwrap_or_default();
-                        }
                         __FieldTag::Unknown(key) => {
                             let value = map.next_value::<serde_json::Value>()?;
                             result._unknown_fields.insert(key, value);

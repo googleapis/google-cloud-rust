@@ -148,6 +148,9 @@ impl Weather {
     /// Returns up to 240 hours of hourly forecasts at a given location, starting
     /// from the current hour.
     ///
+    /// **Note:** For locations in Japan and South Korea, the maximum available
+    /// hourly forecast horizon is 72 hours (3 days).
+    ///
     /// # Example
     /// ```
     /// # use google_maps_weather_v1::client::Weather;
@@ -261,5 +264,25 @@ impl Weather {
     /// ```
     pub fn lookup_forecast_minutes(&self) -> super::builder::weather::LookupForecastMinutes {
         super::builder::weather::LookupForecastMinutes::new(self.inner.clone())
+    }
+
+    /// Returns weather maps for a given location.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_maps_weather_v1::client::Weather;
+    /// use google_maps_weather_v1::Result;
+    /// async fn sample(
+    ///    client: &Weather
+    /// ) -> Result<()> {
+    ///     let response = client.lookup_map_tile()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn lookup_map_tile(&self) -> super::builder::weather::LookupMapTile {
+        super::builder::weather::LookupMapTile::new(self.inner.clone())
     }
 }

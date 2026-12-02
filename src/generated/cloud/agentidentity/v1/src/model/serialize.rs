@@ -63,6 +63,9 @@ impl serde::ser::Serialize for super::AuthProvider {
         if !self.workload_ids.is_empty() {
             state.serialize_entry("workloadIds", &self.workload_ids)?;
         }
+        if self.policy_member.is_some() {
+            state.serialize_entry("policyMember", &self.policy_member)?;
+        }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
                 state.serialize_entry(key, &value)?;
@@ -134,6 +137,12 @@ impl serde::ser::Serialize for super::ThreeLeggedOAuth {
         if !self.default_continue_uri.is_empty() {
             state.serialize_entry("defaultContinueUri", &self.default_continue_uri)?;
         }
+        if !self.client_secret_secret_version.is_empty() {
+            state.serialize_entry(
+                "clientSecretSecretVersion",
+                &self.client_secret_secret_version,
+            )?;
+        }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
                 state.serialize_entry(key, &value)?;
@@ -162,6 +171,12 @@ impl serde::ser::Serialize for super::TwoLeggedOAuth {
         if !self.token_url.is_empty() {
             state.serialize_entry("tokenUrl", &self.token_url)?;
         }
+        if !self.client_secret_secret_version.is_empty() {
+            state.serialize_entry(
+                "clientSecretSecretVersion",
+                &self.client_secret_secret_version,
+            )?;
+        }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
                 state.serialize_entry(key, &value)?;
@@ -183,6 +198,9 @@ impl serde::ser::Serialize for super::ApiKeyParams {
         let mut state = serializer.serialize_map(std::option::Option::None)?;
         if !self.api_key.is_empty() {
             state.serialize_entry("apiKey", &self.api_key)?;
+        }
+        if !self.api_key_secret_version.is_empty() {
+            state.serialize_entry("apiKeySecretVersion", &self.api_key_secret_version)?;
         }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {

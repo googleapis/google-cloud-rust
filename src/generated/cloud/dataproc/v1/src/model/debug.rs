@@ -375,6 +375,7 @@ impl std::fmt::Debug for super::ClusterConfig {
             "secondary_worker_flexible_config",
             &self.secondary_worker_flexible_config,
         );
+        debug_struct.field("provisioning_config", &self.provisioning_config);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -907,6 +908,18 @@ impl std::fmt::Debug for super::dataproc_metric_config::Metric {
         let mut debug_struct = f.debug_struct("Metric");
         debug_struct.field("metric_source", &self.metric_source);
         debug_struct.field("metric_overrides", &self.metric_overrides);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SchedulingConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SchedulingConfig");
+        debug_struct.field("scheduling_timeout", &self.scheduling_timeout);
+        debug_struct.field("requested_run_duration", &self.requested_run_duration);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }

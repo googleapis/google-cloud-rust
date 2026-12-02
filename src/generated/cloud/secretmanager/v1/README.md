@@ -15,6 +15,7 @@ should not introduce breaking changes to the client libraries.
 
 The main types to work with this crate are the clients:
 
+- [SecretOperationsService]
 - [SecretManagerService]
 
 ## Features
@@ -31,4 +32,5 @@ The main types to work with this crate are the clients:
 
 [aws-lc-rs]: https://crates.io/crates/aws-lc-rs
 [ring]: https://crates.io/crates/ring
+[SecretOperationsService]: https://docs.rs/google-cloud-secretmanager-v1/2.0.0/google_cloud_secretmanager_v1/client/struct.SecretOperationsService.html
 [SecretManagerService]: https://docs.rs/google-cloud-secretmanager-v1/2.0.0/google_cloud_secretmanager_v1/client/struct.SecretManagerService.html

@@ -34,6 +34,7 @@
 //! * [DataTableService](client/struct.DataTableService.html)
 //! * [EntityService](client/struct.EntityService.html)
 //! * [FeaturedContentNativeDashboardService](client/struct.FeaturedContentNativeDashboardService.html)
+//! * [FeaturedContentRuleService](client/struct.FeaturedContentRuleService.html)
 //! * [FeedsService](client/struct.FeedsService.html)
 //! * [FindingsRefinementService](client/struct.FindingsRefinementService.html)
 //! * [InstanceService](client/struct.InstanceService.html)
