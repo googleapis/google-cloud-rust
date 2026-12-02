@@ -397,16 +397,14 @@ pub trait CredentialsProvider: std::fmt::Debug {
     ///   domain (for example, anonymous credentials).
     /// * `Err(...)` if the universe domain could not be retrieved.
     ///
-    /// The default implementation delegates to the deprecated
-    /// [`universe_domain`](Self::universe_domain) method and maps `None` to
-    /// `Ok(Some("googleapis.com"))` for backwards compatibility. New
-    /// implementations should override this method directly instead of
-    /// `universe_domain`.
+    /// The default implementation returns `Ok(Some("googleapis.com"))`.
     fn try_universe_domain(&self) -> impl Future<Output = Result<Option<String>>> + Send
     where
         Self: Sync,
     {
         async {
+            // Delegate to the deprecated `universe_domain()` method and map `None` to
+            // `"googleapis.com"` for backwards compatibility with existing implementations.
             #[allow(deprecated)]
             let ud = self.universe_domain().await;
             Ok(Some(ud.unwrap_or_else(|| {
