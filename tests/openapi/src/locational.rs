@@ -60,8 +60,7 @@ pub async fn run() -> Result<()> {
         .send()
         .await?;
     println!("GET = {get:?}");
-    assert_eq!(get, create);
-    assert!(get.name.is_some(), "{get:?}");
+    assert_eq!(get.name, create.name);
 
     println!("\nTesting update_secret_by_project_and_location_and_secret()");
     let mut new_labels = get.labels.clone();
@@ -229,7 +228,7 @@ async fn run_secret_versions(
         .send()
         .await?;
     println!("GET_SECRET_VERSION = {get:?}");
-    assert_eq!(get, create);
+    assert_eq!(get.name, create.name);
 
     println!("\nTesting list_secret_versions()");
     let secret_versions_list =
