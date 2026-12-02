@@ -66,7 +66,15 @@ pub async fn run(builder: ClientBuilder) -> Result<()> {
         .send()
         .await?;
     println!("GET = {get:?}");
-    assert_eq!(get, create);
+    // Compare specific fields instead of the full `Secret` struct because
+    // `_unknown_fields` is included in `PartialEq` and the service can return
+    // new output-only fields (such as `state`) inconsistently across RPCs
+    // during rollouts.
+    assert_eq!(get.name, create.name);
+    assert_eq!(get.replication, create.replication);
+    assert_eq!(get.create_time, create.create_time);
+    assert_eq!(get.labels, create.labels);
+    assert_eq!(get.etag, create.etag);
 
     println!("\nTesting create_secret_version() for alias");
     let data = "The quick brown fox jumps over the lazy dog".as_bytes();

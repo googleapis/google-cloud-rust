@@ -60,7 +60,15 @@ pub async fn run() -> Result<()> {
         .send()
         .await?;
     println!("GET = {get:?}");
-    assert_eq!(get, create);
+    // Compare specific fields instead of the full `Secret` struct because
+    // `_unknown_fields` is included in `PartialEq` and the service can return
+    // new output-only fields (such as `state`) inconsistently across RPCs
+    // during rollouts.
+    assert_eq!(get.name, create.name);
+    assert_eq!(get.replication, create.replication);
+    assert_eq!(get.create_time, create.create_time);
+    assert_eq!(get.labels, create.labels);
+    assert_eq!(get.etag, create.etag);
     assert!(get.name.is_some(), "{get:?}");
 
     println!("\nTesting update_secret_by_project_and_location_and_secret()");
