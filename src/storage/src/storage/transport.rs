@@ -428,7 +428,7 @@ impl Storage {
         let transport =
             ParallelUploadSessionTransport::create(self.inner.grpc.clone(), request, &options)
                 .await?;
-        Ok(ParallelUploadSession::new(transport).with_options(options))
+        Ok(ParallelUploadSession::new(transport))
     }
 }
 
