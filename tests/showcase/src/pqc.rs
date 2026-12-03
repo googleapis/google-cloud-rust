@@ -437,9 +437,9 @@ async fn test_pqc_grpc(endpoint: &str, expected_group: &str) -> Result<()> {
     let grpc_client = gaxi::grpc::Client::new(config, endpoint).await?;
 
     const UNARY_TEXT: &str = "testing PQC transport compliance (gRPC unary)";
-    let response: tonic::Response<RawEchoMessage> = grpc_client
+    let response: gaxi::grpc::tonic::Response<RawEchoMessage> = grpc_client
         .execute(
-            tonic::Extensions::new(),
+            gaxi::grpc::tonic::Extensions::new(),
             http::uri::PathAndQuery::from_static("/google.showcase.v1beta1.Echo/Echo"),
             RawEchoMessage {
                 content: UNARY_TEXT.to_string(),

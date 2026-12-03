@@ -7567,7 +7567,6 @@ dependencies = [
  "scoped-env",
  "serial_test",
  "tokio",
- "tonic",
  "tracing",
  "uuid",
 ]
