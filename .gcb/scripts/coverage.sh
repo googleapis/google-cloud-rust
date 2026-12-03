@@ -22,7 +22,7 @@ rustup show active-toolchain -v
 source "$(dirname "$0")"/install-librarian.sh
 
 echo "==== Install cargo-llvm-cov ===="
-cargo install cargo-llvm-cov --version 0.8.5 --locked
+cargo install cargo-llvm-cov --version 0.9.2 --locked
 
 echo "==== Running cargo llvm-cov ===="
 cargo llvm-cov --lcov --output-path lcov.info </dev/null
