@@ -901,14 +901,6 @@ where
             .build()
     }
 
-    async fn universe_domain(&self) -> Option<String> {
-        if let Some(universe_domain) = &self.universe_domain_override {
-            return Some(universe_domain.clone());
-        }
-        #[allow(deprecated)]
-        self.source_credentials.universe_domain().await
-    }
-
     async fn try_universe_domain(&self) -> Result<Option<String>> {
         if let Some(universe_domain) = &self.universe_domain_override {
             return Ok(Some(universe_domain.clone()));
@@ -2232,7 +2224,7 @@ mod tests {
     }
 
     #[allow(deprecated)]
-    #[test_case(None, None, None, None; "omitted everywhere")]
+    #[test_case(None, None, None, Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN); "omitted everywhere")]
     #[test_case(Some("outer.com"), None, None, Some("outer.com"); "outer only")]
     #[test_case(Some("outer.com"), Some(None), None, Some("outer.com"); "outer with null source")]
     #[test_case(Some("same.com"), Some(Some("same.com")), None, Some("same.com"); "matching outer and source")]

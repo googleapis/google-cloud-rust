@@ -622,8 +622,10 @@ where
             .build()
     }
 
-    async fn universe_domain(&self) -> Option<String> {
-        self.universe_domain.clone()
+    async fn try_universe_domain(&self) -> Result<Option<String>> {
+        Ok(Some(self.universe_domain.clone().unwrap_or_else(|| {
+            crate::constants::DEFAULT_UNIVERSE_DOMAIN.to_string()
+        })))
     }
 }
 
@@ -909,7 +911,10 @@ mod tests {
         let credentials = Builder::new(json_value).build()?;
 
         let universe_domain = credentials.universe_domain().await;
-        assert_eq!(universe_domain, None);
+        assert_eq!(
+            universe_domain.as_deref(),
+            Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN)
+        );
 
         // SA key with universe_domain
         let json_value = json!({

@@ -1496,8 +1496,10 @@ where
             .build()
     }
 
-    async fn universe_domain(&self) -> Option<String> {
-        self.universe_domain.clone()
+    async fn try_universe_domain(&self) -> Result<Option<String>> {
+        Ok(Some(self.universe_domain.clone().unwrap_or_else(|| {
+            crate::constants::DEFAULT_UNIVERSE_DOMAIN.to_string()
+        })))
     }
 }
 

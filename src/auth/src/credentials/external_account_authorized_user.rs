@@ -474,8 +474,10 @@ where
             .build()
     }
 
-    async fn universe_domain(&self) -> Option<String> {
-        self.universe_domain.clone()
+    async fn try_universe_domain(&self) -> Result<Option<String>> {
+        Ok(Some(self.universe_domain.clone().unwrap_or_else(|| {
+            crate::constants::DEFAULT_UNIVERSE_DOMAIN.to_string()
+        })))
     }
 }
 
@@ -617,7 +619,10 @@ mod tests {
     async fn universe_domain() -> TestResult {
         let json = authorized_user_json("test-token-url".to_string());
         let creds = Builder::new(json.clone()).build()?;
-        assert_eq!(creds.universe_domain().await, None);
+        assert_eq!(
+            creds.universe_domain().await.as_deref(),
+            Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN)
+        );
 
         let mut json = json;
         json["universe_domain"] = "my-universe.com".into();
