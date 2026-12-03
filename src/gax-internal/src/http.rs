@@ -1030,6 +1030,60 @@ mod tests {
         Ok(())
     }
 
+    #[tokio::test]
+    async fn custom_host_header_does_not_override_computed_host() -> anyhow::Result<()> {
+        use google_cloud_gax::options::internal::RequestOptionsExt;
+
+        let mut global_headers = HeaderMap::new();
+        global_headers.insert(
+            http::header::HOST,
+            HeaderValue::from_static("global-override.example.com"),
+        );
+        global_headers.insert(
+            http::header::HeaderName::from_static("x-global-custom"),
+            HeaderValue::from_static("global-val"),
+        );
+
+        let mut config = ClientConfig::default();
+        config.endpoint = Some("https://private.googleapis.com".to_string());
+        config.cred = Some(Anonymous::new().build());
+        config.extensions.insert(global_headers);
+
+        let client = ReqwestClient::new(config, "https://test.googleapis.com").await?;
+
+        let mut request_headers = HeaderMap::new();
+        request_headers.insert(
+            http::header::HOST,
+            HeaderValue::from_static("request-override.example.com"),
+        );
+        request_headers.insert(
+            http::header::HeaderName::from_static("x-request-custom"),
+            HeaderValue::from_static("request-val"),
+        );
+        let options = RequestOptions::default().insert_extension(request_headers);
+
+        let builder = client.builder(Method::GET, "/v1/resource".to_string());
+        let request = client.request(builder, &options, None).await?;
+        assert_eq!(
+            request
+                .headers()
+                .get(http::header::HOST)
+                .and_then(|v| v.to_str().ok()),
+            Some("test.googleapis.com"),
+            "{request:?}"
+        );
+        assert_eq!(
+            request
+                .headers()
+                .get("x-request-custom")
+                .and_then(|v| v.to_str().ok()),
+            Some("request-val"),
+            "{request:?}"
+        );
+
+        Ok(())
+    }
+
     // Verify `builder()` appends the path to any path in the endpoint URL.
     //
     // This behavior is not documented, and it may change in the future. Nonethless, we want to

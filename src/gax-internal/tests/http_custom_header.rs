@@ -316,6 +316,106 @@ mod tests {
         Ok(())
     }
 
+    #[tokio::test]
+    async fn custom_host_header_is_stripped() -> anyhow::Result<()> {
+        use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
+        use google_cloud_gax_internal::attempt_info::AttemptInfo;
+
+        let (endpoint, _server) = echo_server::start().await?;
+        let expected_host = http::Uri::try_from(endpoint.as_str())?
+            .host()
+            .expect("endpoint has host")
+            .to_string();
+
+        // 1. Global custom Host header only (with a legitimate custom header).
+        let mut global_headers = HeaderMap::new();
+        global_headers.insert(
+            http::header::HOST,
+            HeaderValue::from_static("global-spoof.example.com"),
+        );
+        global_headers.insert(
+            HeaderName::from_static("x-global-ok"),
+            HeaderValue::from_static("global-ok"),
+        );
+        let client_with_global = echo_server::builder(endpoint.clone())
+            .with_credentials(Anonymous::new().build())
+            .with_extension(global_headers)
+            .build()
+            .await?;
+
+        let builder = client_with_global.builder(reqwest::Method::GET, "/echo".into());
+        let response: serde_json::Value = client_with_global
+            .execute(builder, Some(json!({})), RequestOptions::default())
+            .await?
+            .into_body();
+        assert_eq!(
+            get_header_value(&response, "host").as_deref(),
+            Some(expected_host.as_str()),
+            "global custom Host must be stripped: {response:?}"
+        );
+        assert_eq!(
+            get_header_value(&response, "x-global-ok").as_deref(),
+            Some("global-ok"),
+            "{response:?}"
+        );
+
+        // 2. Per-request custom Host header only (with a legitimate custom header).
+        let client = echo_server::builder(endpoint.clone())
+            .with_credentials(Anonymous::new().build())
+            .build()
+            .await?;
+        let mut options = RequestOptions::default();
+        options = with_custom_header(options, "host", "request-spoof.example.com");
+        options = with_custom_header(options, "x-request-ok", "request-ok");
+
+        let builder = client.builder(reqwest::Method::GET, "/echo".into());
+        let response: serde_json::Value = client
+            .execute(builder, Some(json!({})), options.clone())
+            .await?
+            .into_body();
+        assert_eq!(
+            get_header_value(&response, "host").as_deref(),
+            Some(expected_host.as_str()),
+            "per-request custom Host must be stripped on execute(): {response:?}"
+        );
+        assert_eq!(
+            get_header_value(&response, "x-request-ok").as_deref(),
+            Some("request-ok"),
+            "{response:?}"
+        );
+
+        // 3. Both global and per-request custom Host headers on http_builder() and http_builder_with_url().
+        let response = client_with_global
+            .http_builder(reqwest::Method::GET, "/echo")
+            .send(options.clone(), AttemptInfo::new(0))
+            .await?
+            .json::<serde_json::Value>()
+            .await?;
+        assert_eq!(
+            get_header_value(&response, "host").as_deref(),
+            Some(expected_host.as_str()),
+            "custom Host must be stripped on http_builder(): {response:?}"
+        );
+
+        let response = client_with_global
+            .http_builder_with_url(
+                reqwest::Method::GET,
+                &format!("{endpoint}/echo"),
+                "https://test.googleapis.com",
+            )?
+            .send(options, AttemptInfo::new(0))
+            .await?
+            .json::<serde_json::Value>()
+            .await?;
+        assert_eq!(
+            get_header_value(&response, "host").as_deref(),
+            Some(expected_host.as_str()),
+            "custom Host must be stripped on http_builder_with_url(): {response:?}"
+        );
+
+        Ok(())
+    }
+
     fn get_header_value(response: &serde_json::Value, name: &str) -> Option<String> {
         response
             .as_object()

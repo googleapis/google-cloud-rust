@@ -689,4 +689,112 @@ mod tests {
         assert_eq!(response.message.len(), large_msg.len());
         Ok(())
     }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn custom_host_header_is_stripped() -> anyhow::Result<()> {
+        use google_cloud_gax::options::internal::RequestOptionsExt;
+
+        let (endpoint, _server) = start_echo_server().await?;
+
+        let send_with_options = |client: grpc::Client, options: RequestOptions| async move {
+            let mut extensions = tonic::Extensions::new();
+            extensions.insert(tonic::GrpcMethod::new(
+                "google.test.v1.EchoServices",
+                "Echo",
+            ));
+            let request = google::test::v1::EchoRequest {
+                message: "test message".into(),
+                ..google::test::v1::EchoRequest::default()
+            };
+            client
+                .execute::<_, google::test::v1::EchoResponse>(
+                    extensions,
+                    http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
+                    request,
+                    options,
+                    "test-only-api-client/1.0",
+                    "",
+                )
+                .await
+                .map(tonic::Response::into_inner)
+        };
+
+        // 1. Global custom Host header only (with a legitimate custom header).
+        let mut global_headers = HeaderMap::new();
+        global_headers.insert(
+            http::header::HOST,
+            HeaderValue::from_static("global-spoof.example.com"),
+        );
+        global_headers.insert(
+            HeaderName::from_static("x-global-ok"),
+            HeaderValue::from_static("global-ok"),
+        );
+        let client_with_global = builder(endpoint.clone())
+            .with_credentials(test_credentials())
+            .with_extension(global_headers)
+            .build()
+            .await?;
+
+        let mut options = RequestOptions::default();
+        options.set_retry_policy(NeverRetry);
+        let response = send_with_options(client_with_global.clone(), options).await?;
+        assert_eq!(
+            response.metadata.get("host"),
+            None,
+            "global custom Host must be stripped: {:?}",
+            response.metadata
+        );
+        assert_eq!(
+            response.metadata.get("x-global-ok").map(String::as_str),
+            Some("global-ok")
+        );
+
+        // 2. Per-request custom Host header only (with a legitimate custom header).
+        let client = builder(endpoint)
+            .with_credentials(test_credentials())
+            .build()
+            .await?;
+        let mut request_headers = HeaderMap::new();
+        request_headers.insert(
+            http::header::HOST,
+            HeaderValue::from_static("request-spoof.example.com"),
+        );
+        request_headers.insert(
+            HeaderName::from_static("x-request-ok"),
+            HeaderValue::from_static("request-ok"),
+        );
+        let mut options = RequestOptions::default().insert_extension(request_headers);
+        options.set_retry_policy(NeverRetry);
+
+        let response = send_with_options(client, options.clone()).await?;
+        assert_eq!(
+            response.metadata.get("host"),
+            None,
+            "per-request custom Host must be stripped: {:?}",
+            response.metadata
+        );
+        assert_eq!(
+            response.metadata.get("x-request-ok").map(String::as_str),
+            Some("request-ok")
+        );
+
+        // 3. Both global and per-request custom Host headers together.
+        let response = send_with_options(client_with_global, options).await?;
+        assert_eq!(
+            response.metadata.get("host"),
+            None,
+            "combined global + per-request custom Host must be stripped: {:?}",
+            response.metadata
+        );
+        assert_eq!(
+            response.metadata.get("x-global-ok").map(String::as_str),
+            Some("global-ok")
+        );
+        assert_eq!(
+            response.metadata.get("x-request-ok").map(String::as_str),
+            Some("request-ok")
+        );
+
+        Ok(())
+    }
 }
