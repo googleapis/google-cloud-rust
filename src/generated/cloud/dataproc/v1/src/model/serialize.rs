@@ -899,6 +899,9 @@ impl serde::ser::Serialize for super::ClusterConfig {
         if !self.auxiliary_node_groups.is_empty() {
             state.serialize_entry("auxiliaryNodeGroups", &self.auxiliary_node_groups)?;
         }
+        if let Some(value) = self.scheduling_config() {
+            state.serialize_entry("schedulingConfig", value)?;
+        }
         if self.master_flexible_config.is_some() {
             state.serialize_entry("masterFlexibleConfig", &self.master_flexible_config)?;
         }
@@ -2209,6 +2212,31 @@ impl serde::ser::Serialize for super::dataproc_metric_config::Metric {
         }
         if !self.metric_overrides.is_empty() {
             state.serialize_entry("metricOverrides", &self.metric_overrides)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::SchedulingConfig {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if self.scheduling_timeout.is_some() {
+            state.serialize_entry("schedulingTimeout", &self.scheduling_timeout)?;
+        }
+        if self.requested_run_duration.is_some() {
+            state.serialize_entry("requestedRunDuration", &self.requested_run_duration)?;
         }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {

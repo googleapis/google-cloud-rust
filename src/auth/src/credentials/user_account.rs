@@ -93,7 +93,7 @@
 //! [Workforce Identity Federation]: https://cloud.google.com/iam/docs/workforce-identity-federation
 
 use crate::build_errors::Error as BuilderError;
-use crate::constants::OAUTH2_TOKEN_SERVER_URL;
+use crate::constants::{DEFAULT_UNIVERSE_DOMAIN, OAUTH2_TOKEN_SERVER_URL};
 use crate::credentials::dynamic::{AccessTokenCredentialsProvider, CredentialsProvider};
 use crate::credentials::{AccessToken, AccessTokenCredentials, CacheableResource, Credentials};
 use crate::errors::{self, CredentialsError};
@@ -528,6 +528,11 @@ where
             .maybe_quota_project_id(self.quota_project_id.as_deref())
             .build()
     }
+
+    async fn universe_domain(&self) -> Option<String> {
+        // User account credentials only support the default universe domain (`googleapis.com`).
+        Some(DEFAULT_UNIVERSE_DOMAIN.to_string())
+    }
 }
 
 #[async_trait::async_trait]
@@ -598,7 +603,6 @@ pub(crate) struct Oauth2RefreshResponse {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::constants::DEFAULT_UNIVERSE_DOMAIN;
     use crate::credentials::QUOTA_PROJECT_KEY;
     use crate::credentials::tests::{
         find_source_error, get_headers_from_cache, get_mock_auth_retry_policy,
@@ -1192,7 +1196,7 @@ mod tests {
 
         let cred = Builder::new(json).build()?;
         assert_eq!(
-            cred.universe_domain().await.as_deref(),
+            cred.try_universe_domain().await?.as_deref(),
             Some(DEFAULT_UNIVERSE_DOMAIN)
         );
 

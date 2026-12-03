@@ -27,6 +27,7 @@
 //!
 //! # Available Clients
 //!
+//! * [AgentAnomalyDetectionService](client/struct.AgentAnomalyDetectionService.html)
 //! * [DataFoundryService](client/struct.DataFoundryService.html)
 //! * [DatasetService](client/struct.DatasetService.html)
 //! * [DeploymentResourcePoolService](client/struct.DeploymentResourcePoolService.html)
@@ -147,6 +148,7 @@ pub(crate) mod convert;
 
 /// The default host used by the service.
 #[cfg(any(
+    feature = "agent-anomaly-detection-service",
     feature = "data-foundry-service",
     feature = "dataset-service",
     feature = "deployment-resource-pool-service",
@@ -185,6 +187,7 @@ pub(crate) mod convert;
 const DEFAULT_HOST: &str = "https://aiplatform.googleapis.com/";
 
 #[cfg(any(
+    feature = "agent-anomaly-detection-service",
     feature = "data-foundry-service",
     feature = "dataset-service",
     feature = "deployment-resource-pool-service",

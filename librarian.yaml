@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 language: rust
-version: v0.53.1-0.20261120161107-40c5096357bb
+version: v0.54.0
 repo: googleapis/google-cloud-rust
 sources:
   comment: sources.discovery is pinned to 066be1f6 because newer Compute discovery documents use API version 2026-11-01, which production does not accept yet. Bump sources.discovery after the GCE rollout that serves API version 2026-11-01 reaches production.
@@ -20,11 +20,11 @@ sources:
     commit: b407e8416e3893036aee5af9a12bd9b6a0e2b2e6
     sha256: 55912546338433f465a552e9ef09930c63b9eb697053937416890cff83a8622d
   discovery:
-    commit: 066be1f69428ada35e5c58dd37897671c34a4f1d
-    sha256: 53e6b0307a3648563a29c5ff466a63f780068ea5fb6118d227a9b1a37e3f0ace
+    commit: 38d6ca0ff16d7d1dae98438143a32cb63f8ed20b
+    sha256: c84eb673e6c69792f678daa53687457707fc4b3bc618c8495a65648e7aaba888
   googleapis:
-    commit: 547f8fdb4b91dbac70d540b3757520f0608ae356
-    sha256: 12d1719177ab859f0fa5ce28988814467928308affbaac2654e9a15d0c618c48
+    commit: ad02046fb8ecad59334ba319a12ea454e6907483
+    sha256: 8085c9c4a6f17000d349ca16a700d77673fa7bcf6a98a4d33a8f624db13e8359
   protobuf:
     commit: b407e8416e3893036aee5af9a12bd9b6a0e2b2e6
     sha256: 55912546338433f465a552e9ef09930c63b9eb697053937416890cff83a8622d
@@ -217,6 +217,19 @@ libraries:
   - name: google-cloud-agentregistry-v1
     version: 1.2.0
     copyright_year: "2026"
+    rust:
+      package_dependencies:
+        - name: google-cloud-apphub-v1
+          package: google-cloud-apphub-v1
+          source: google.cloud.apphub.v1
+  - name: google-cloud-agentregistryendpoint-v1
+    version: 1.0.0
+    copyright_year: "2026"
+    rust:
+      package_dependencies:
+        - name: google-cloud-agentregistry-v1
+          package: google-cloud-agentregistry-v1
+          source: google.cloud.agentregistry.v1
   - name: google-cloud-aiplatform-v1
     version: 1.19.0
     copyright_year: "2025"
@@ -419,6 +432,17 @@ libraries:
         - name: google-cloud-apps-script-type
           package: google-cloud-apps-script-type
           source: google.apps.script.type
+  - name: google-cloud-apps-script-type-meet
+    version: 1.0.0
+    apis:
+      - path: google/apps/script/type/meet
+    copyright_year: "2026"
+    output: src/generated/apps/script/meet
+    rust:
+      package_dependencies:
+        - name: google-cloud-apps-script-type
+          package: google-cloud-apps-script-type
+          source: google.apps.script.type
   - name: google-cloud-apps-script-type-sheets
     version: 1.8.0
     apis:
@@ -475,7 +499,7 @@ libraries:
     version: 1.8.0
     copyright_year: "2026"
   - name: google-cloud-auth
-    version: 1.19.0
+    version: 1.20.0
     copyright_year: "2025"
     output: src/auth
   - name: google-cloud-backupdr-v1
@@ -506,7 +530,7 @@ libraries:
     version: 2.4.0
     copyright_year: "2025"
   - name: google-cloud-bigquery
-    version: 0.20.0
+    version: 0.21.0
     copyright_year: "2026"
     output: src/bigquery
     rust:
@@ -567,7 +591,7 @@ libraries:
     version: 1.13.0
     copyright_year: "2025"
   - name: google-cloud-bigquery-derive
-    version: 0.3.0
+    version: 0.4.0
     copyright_year: "2026"
     output: src/bigquery-derive
   - name: google-cloud-bigquery-migration-v2
@@ -1100,6 +1124,9 @@ libraries:
         - name: google-cloud-apps-script-type-gmail
           package: google-cloud-apps-script-type-gmail
           source: google.apps.script.type.gmail
+        - name: google-cloud-apps-script-type-meet
+          package: google-cloud-apps-script-type-meet
+          source: google.apps.script.type.meet
         - name: google-cloud-apps-script-type-sheets
           package: google-cloud-apps-script-type-sheets
           source: google.apps.script.type.sheets
@@ -1803,6 +1830,9 @@ libraries:
     copyright_year: "2024"
     rust:
       package_name_override: google-cloud-type
+  - name: google-cloud-universalledger-v1
+    version: 1.0.0
+    copyright_year: "2026"
   - name: google-cloud-vectorsearch-v1
     version: 1.7.0
     copyright_year: "2026"

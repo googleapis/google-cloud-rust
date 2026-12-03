@@ -321,10 +321,9 @@ mod tests {
         let result = make_credentials(&config)?;
 
         // Assert
-        assert_eq!(
-            result.universe_domain().await.as_deref(),
-            Some(expected_domain)
-        );
+        #[allow(deprecated)]
+        let universe_domain = result.universe_domain().await;
+        assert_eq!(universe_domain.as_deref(), Some(expected_domain));
         Ok(())
     }
 

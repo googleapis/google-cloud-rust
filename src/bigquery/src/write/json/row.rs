@@ -14,13 +14,12 @@
 
 //! Encodes flat JSON row objects into [`prost_reflect::DynamicMessage`]s.
 
-use super::ColumnMap;
 use super::value::ValueEncoder;
+use super::{ColumnMap, JsonVisitor, deserialize_json};
 use prost_reflect::{DynamicMessage, MessageDescriptor};
-use serde::de::{self, DeserializeSeed, Deserializer, MapAccess, SeqAccess, Visitor};
+use serde::de::{self, DeserializeSeed, Deserializer, MapAccess};
 use std::borrow::Cow;
 use std::collections::HashSet;
-use std::fmt;
 
 /// Borrows unescaped JSON object keys from the input slice and allocates only
 /// when `serde_json` unescapes escape sequences.
@@ -28,34 +27,25 @@ use std::fmt;
 struct ObjectKey<'a>(#[serde(borrow)] Cow<'a, str>);
 
 /// Encodes a single JSON row object into a [`DynamicMessage`].
-///
-/// Every `serde_json` token callback is overridden so non-object inputs and
-/// field errors never quote customer values via `serde`'s default errors.
 #[derive(Debug)]
 pub(super) struct RowEncoder<'a> {
     pub(super) descriptor: &'a MessageDescriptor,
     pub(super) columns: &'a ColumnMap,
 }
 
-impl RowEncoder<'_> {
-    fn expected_object<E: de::Error>(self) -> Result<DynamicMessage, E> {
-        Err(de::Error::custom("expected a JSON object"))
-    }
-}
-
 impl<'de> DeserializeSeed<'de> for RowEncoder<'_> {
     type Value = DynamicMessage;
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
-        deserializer.deserialize_any(self)
+        deserialize_json(deserializer, self)
     }
 }
 
-impl<'de> Visitor<'de> for RowEncoder<'_> {
+impl<'de> JsonVisitor<'de> for RowEncoder<'_> {
     type Value = DynamicMessage;
 
-    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("a JSON object")
+    fn unexpected<E: de::Error>(self) -> E {
+        de::Error::custom("expected a JSON object")
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
@@ -89,35 +79,6 @@ impl<'de> Visitor<'de> for RowEncoder<'_> {
             }
         }
         Ok(message)
-    }
-
-    fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
-        self.expected_object()
-    }
-
-    fn visit_bool<E: de::Error>(self, _: bool) -> Result<Self::Value, E> {
-        self.expected_object()
-    }
-
-    fn visit_i64<E: de::Error>(self, _: i64) -> Result<Self::Value, E> {
-        self.expected_object()
-    }
-
-    fn visit_u64<E: de::Error>(self, _: u64) -> Result<Self::Value, E> {
-        self.expected_object()
-    }
-
-    fn visit_f64<E: de::Error>(self, _: f64) -> Result<Self::Value, E> {
-        self.expected_object()
-    }
-
-    fn visit_str<E: de::Error>(self, _: &str) -> Result<Self::Value, E> {
-        self.expected_object()
-    }
-
-    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
-        while seq.next_element::<de::IgnoredAny>()?.is_some() {}
-        self.expected_object()
     }
 }
 

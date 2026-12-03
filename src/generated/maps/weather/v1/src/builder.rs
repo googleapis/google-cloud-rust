@@ -926,4 +926,106 @@ pub mod weather {
             &mut self.0.options
         }
     }
+
+    /// The request builder for [Weather::lookup_map_tile][crate::client::Weather::lookup_map_tile] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_maps_weather_v1::builder::weather::LookupMapTile;
+    /// # async fn sample() -> google_maps_weather_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> LookupMapTile {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct LookupMapTile(RequestBuilder<crate::model::LookupMapTileRequest>);
+
+    impl LookupMapTile {
+        pub(crate) fn new(stub: std::sync::Arc<dyn super::super::stub::dynamic::Weather>) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::LookupMapTileRequest>>(mut self, v: V) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<google_cloud_api::model::HttpBody> {
+            (*self.0.stub)
+                .lookup_map_tile(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [map_type][crate::model::LookupMapTileRequest::map_type].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_map_type<T: Into<crate::model::MapType>>(mut self, v: T) -> Self {
+            self.0.request.map_type = v.into();
+            self
+        }
+
+        /// Sets the value of [zoom][crate::model::LookupMapTileRequest::zoom].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_zoom<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.zoom = v.into();
+            self
+        }
+
+        /// Sets the value of [x][crate::model::LookupMapTileRequest::x].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_x<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.x = v.into();
+            self
+        }
+
+        /// Sets the value of [y][crate::model::LookupMapTileRequest::y].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_y<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.y = v.into();
+            self
+        }
+
+        /// Sets the value of [forecast_time][crate::model::LookupMapTileRequest::forecast_time].
+        pub fn set_forecast_time<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<wkt::Timestamp>,
+        {
+            self.0.request.forecast_time = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [forecast_time][crate::model::LookupMapTileRequest::forecast_time].
+        pub fn set_or_clear_forecast_time<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<wkt::Timestamp>,
+        {
+            self.0.request.forecast_time = v.map(|x| x.into());
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for LookupMapTile {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
 }

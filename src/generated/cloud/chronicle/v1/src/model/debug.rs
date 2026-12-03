@@ -87,6 +87,51 @@ impl std::fmt::Debug for super::ProvisionBigQueryExportRequest {
     }
 }
 
+impl std::fmt::Debug for super::CuratedRule {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("CuratedRule");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("display_name", &self.display_name);
+        debug_struct.field("severity", &self.severity);
+        debug_struct.field("metadata", &self.metadata);
+        debug_struct.field("r#type", &self.r#type);
+        debug_struct.field("precision", &self.precision);
+        debug_struct.field("tactics", &self.tactics);
+        debug_struct.field("techniques", &self.techniques);
+        debug_struct.field("update_time", &self.update_time);
+        debug_struct.field("curated_rule_set", &self.curated_rule_set);
+        debug_struct.field("description", &self.description);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::MitreTactic {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("MitreTactic");
+        debug_struct.field("id", &self.id);
+        debug_struct.field("display_name", &self.display_name);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::MitreTechnique {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("MitreTechnique");
+        debug_struct.field("id", &self.id);
+        debug_struct.field("display_name", &self.display_name);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
 impl std::fmt::Debug for super::DashboardChart {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("DashboardChart");
@@ -1790,6 +1835,70 @@ impl std::fmt::Debug for super::InstallFeaturedContentNativeDashboardResponse {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("InstallFeaturedContentNativeDashboardResponse");
         debug_struct.field("native_dashboard", &self.native_dashboard);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::FeaturedContentRule {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("FeaturedContentRule");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("content_metadata", &self.content_metadata);
+        debug_struct.field("curated_rule_content", &self.curated_rule_content);
+        debug_struct.field("rule_text", &self.rule_text);
+        debug_struct.field("rule_text_hidden", &self.rule_text_hidden);
+        debug_struct.field("rule_assumption", &self.rule_assumption);
+        debug_struct.field("severity", &self.severity);
+        debug_struct.field("alerting_status_enabled", &self.alerting_status_enabled);
+        debug_struct.field("live_status_enabled", &self.live_status_enabled);
+        debug_struct.field("rule_entitlement", &self.rule_entitlement);
+        debug_struct.field("category_id", &self.category_id);
+        debug_struct.field("rule_set", &self.rule_set);
+        debug_struct.field("private_rule", &self.private_rule);
+        debug_struct.field("missing_entitlements", &self.missing_entitlements);
+        debug_struct.field("non_upgradable", &self.non_upgradable);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ListFeaturedContentRulesRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListFeaturedContentRulesRequest");
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        debug_struct.field("filter", &self.filter);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ListFeaturedContentRulesResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListFeaturedContentRulesResponse");
+        debug_struct.field("featured_content_rules", &self.featured_content_rules);
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::RuleSet {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("RuleSet");
+        debug_struct.field("curated_rule_set", &self.curated_rule_set);
+        debug_struct.field("id", &self.id);
+        debug_struct.field("display_name", &self.display_name);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }

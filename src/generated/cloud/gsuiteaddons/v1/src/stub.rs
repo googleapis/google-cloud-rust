@@ -127,4 +127,26 @@ pub trait GSuiteAddOns: std::fmt::Debug + Send + Sync {
     > + Send {
         gaxi::unimplemented::unimplemented_stub()
     }
+
+    /// Implements [super::client::GSuiteAddOns::get_chat_app_config].
+    fn get_chat_app_config(
+        &self,
+        _req: crate::model::GetChatAppConfigRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::ChatAppConfig>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::GSuiteAddOns::update_chat_app_config].
+    fn update_chat_app_config(
+        &self,
+        _req: crate::model::UpdateChatAppConfigRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::ChatAppConfig>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
 }

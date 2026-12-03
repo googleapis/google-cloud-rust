@@ -1049,15 +1049,13 @@ mod tests {
             "source_credentials": source_without_ud,
         });
         let token_provider = Builder::new("test-audience", valid_json).build_token_provider()?;
-        assert_eq!(
-            token_provider
-                .inner
-                .source_credentials
-                .universe_domain()
-                .await
-                .as_deref(),
-            Some("outer-universe.com")
-        );
+        #[allow(deprecated)]
+        let source_ud = token_provider
+            .inner
+            .source_credentials
+            .universe_domain()
+            .await;
+        assert_eq!(source_ud.as_deref(), Some("outer-universe.com"));
 
         let conflicting_json = json!({
             "type": "impersonated_service_account",
