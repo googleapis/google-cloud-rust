@@ -29,6 +29,7 @@ log-integration-tests = ["google-cloud-test-utils/log-integration-tests"]
 [dependencies]
 anyhow.workspace              = true
 bytes.workspace               = true
+gaxi                          = { workspace = true, features = ["_internal-grpc-client", "_default-rustls-provider"] }
 google-cloud-auth.workspace   = true
 google-cloud-gax.workspace    = true
 google-cloud-test-utils       = { workspace = true }
@@ -36,8 +37,11 @@ google-cloud-rpc.workspace    = true
 google-cloud-showcase-v1beta1 = { workspace = true, features = ["default"] }
 google-cloud-wkt.workspace    = true
 http.workspace                = true
+prost.workspace               = true
+rustls                        = { workspace = true, features = ["aws_lc_rs", "std"] }
 scoped-env.workspace          = true
 tokio.workspace               = true
+tonic.workspace               = true
 tracing.workspace             = true
 uuid                          = { workspace = true, features = ["v4"] }
 

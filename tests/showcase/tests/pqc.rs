@@ -23,4 +23,12 @@ mod pqc {
             .await
             .inspect_err(anydump)
     }
+
+    #[tokio::test]
+    #[serial_test::serial]
+    async fn default_client_rejects_mlkem1024() -> anyhow::Result<()> {
+        integration_tests_showcase::pqc::run_default_client_rejects_mlkem1024()
+            .await
+            .inspect_err(anydump)
+    }
 }
