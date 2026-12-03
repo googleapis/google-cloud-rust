@@ -14,6 +14,7 @@
 
 //! Encodes flat JSON row objects into [`prost_reflect::DynamicMessage`]s.
 
+use super::repeated::RepeatedEncoder;
 use super::value::ValueEncoder;
 use super::{ColumnMap, JsonVisitor, deserialize_json};
 use prost_reflect::{DynamicMessage, MessageDescriptor};
@@ -50,7 +51,7 @@ impl<'de> JsonVisitor<'de> for RowEncoder<'_> {
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
         let mut message = DynamicMessage::new(self.descriptor.clone());
-        // Track seen fields separately because `null` leaves fields unset on `message`.
+        // Track seen fields separately because `null` and `[]` leave fields unset on `message`.
         let mut seen_fields = HashSet::new();
         while let Some(ObjectKey(key)) = map.next_key()? {
             let Some(column) = self.columns.get(&key) else {
@@ -66,15 +67,12 @@ impl<'de> JsonVisitor<'de> for RowEncoder<'_> {
                     column.proto.name()
                 )));
             }
-            // Repeated columns require `Value::List` (handled in a follow-up PR).
-            if column.proto.is_list() {
-                map.next_value::<de::IgnoredAny>()?;
-                return Err(de::Error::custom(format!(
-                    "unsupported repeated field '{}'",
-                    column.proto.name()
-                )));
-            }
-            if let Some(value) = map.next_value_seed(ValueEncoder(column))? {
+            let value = if column.proto.is_list() {
+                map.next_value_seed(RepeatedEncoder::new(column))?
+            } else {
+                map.next_value_seed(ValueEncoder(column))?
+            };
+            if let Some(value) = value {
                 message.set_field(&column.proto, value);
             }
         }
@@ -88,7 +86,8 @@ mod tests {
     use crate::model::table_field_schema::{Mode, Type};
     use crate::model::{TableFieldSchema, TableSchema};
     use crate::write::schema::{build_message_descriptor, table_schema_to_descriptor};
-    use prost_reflect::Value;
+    use prost::Message;
+    use prost_reflect::{ReflectMessage, Value};
     use static_assertions::assert_impl_all;
     use test_case::test_case;
 
@@ -165,6 +164,35 @@ mod tests {
     }
 
     #[test]
+    fn encodes_repeated_columns() -> anyhow::Result<()> {
+        let fields = [
+            col("nums", Type::Int64).set_mode(Mode::Repeated),
+            col("Tags", Type::String).set_mode(Mode::Repeated),
+            col("empty", Type::Bool).set_mode(Mode::Repeated),
+        ];
+
+        let msg = encode(&fields, r#"{"nums": [0, "2"], "tags": ["", 3]}"#)??;
+        let roundtrip = DynamicMessage::decode(msg.descriptor(), msg.encode_to_vec().as_slice())?;
+        assert_eq!(
+            roundtrip.get_field_by_name("nums").as_deref(),
+            Some(&Value::List(vec![Value::I64(0), Value::I64(2)]))
+        );
+        assert_eq!(
+            roundtrip.get_field_by_name("Tags").as_deref(),
+            Some(&Value::List(vec![
+                Value::String(String::new()),
+                Value::String("3".into()),
+            ]))
+        );
+        assert!(!roundtrip.has_field_by_name("empty"));
+
+        for row in ["{}", r#"{"empty": []}"#, r#"{"nums": null}"#] {
+            assert!(encode(&fields, row)??.encode_to_vec().is_empty(), "{row}");
+        }
+        Ok(())
+    }
+
+    #[test]
     fn rejects_invalid_rows_and_fields_without_leaking_values() -> anyhow::Result<()> {
         let fields = [
             col("active", Type::Bool),
@@ -182,8 +210,8 @@ mod tests {
                 "invalid value for field 'active': expected BOOL",
             ),
             (
-                r#"{"tags": ["secret_pii"]}"#,
-                "unsupported repeated field 'tags'",
+                r#"{"tags": "secret_pii"}"#,
+                "invalid value for field 'tags': expected ARRAY<BOOL>",
             ),
             ("null", "expected a JSON object"),
             ("true", "expected a JSON object"),
@@ -211,7 +239,7 @@ mod tests {
             r#"{"active": t}"#,
             r#"{"unknown": ["secret_pii","#,
             r#"{"active": true, "ACTIVE": ["secret_pii","#,
-            r#"{"tags": ["secret_pii","#,
+            r#"{"tags": [true, ["secret_pii","#,
             r#"["secret_pii","#,
             r#"{} trailing"#,
         ] {
@@ -226,8 +254,13 @@ mod tests {
     #[test_case(r#"{"date": "2026-11-23", "DATE": "pii"}"#, "Date")]
     #[test_case(r#"{"flag": null, "FLAG": true}"#, "flag")]
     #[test_case(r#"{"flag": false, "Date": "", "FLAG": {"k": "pii"}}"#, "flag")]
+    #[test_case(r#"{"tags": [], "TAGS": ["pii"]}"#, "tags")]
     fn rejects_duplicate_fields(row: &str, want_field: &str) -> anyhow::Result<()> {
-        let fields = [col("flag", Type::Bool), col("Date", Type::Date)];
+        let fields = [
+            col("flag", Type::Bool),
+            col("Date", Type::Date),
+            col("tags", Type::Bool).set_mode(Mode::Repeated),
+        ];
         let err = encode(&fields, row)?.expect_err(row);
         assert!(err.is_data(), "{row}: {err}");
         let msg = err.to_string();
