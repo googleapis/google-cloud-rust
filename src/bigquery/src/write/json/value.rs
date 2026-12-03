@@ -39,19 +39,11 @@ fn parse_f64(s: &str) -> Option<f64> {
 pub(super) struct ValueEncoder<'a>(pub(super) &'a Column);
 
 impl ValueEncoder<'_> {
-    fn expected_type(&self) -> &str {
-        match self.0.r#type {
-            // The Storage Write proto enum calls SQL `FLOAT64` `DOUBLE`.
-            Type::Double => "FLOAT64",
-            _ => self.0.r#type.name().unwrap_or("UNKNOWN"),
-        }
-    }
-
     fn invalid_value<E: de::Error>(self) -> E {
         de::Error::custom(format!(
             "invalid value for field '{}': expected {}",
             self.0.proto.name(),
-            self.expected_type()
+            self.0.sql_type_name()
         ))
     }
 
