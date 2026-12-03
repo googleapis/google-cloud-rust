@@ -35,10 +35,10 @@ rustc_version.workspace = true
 
 [dependencies]
 async-trait.workspace = true
+base16ct.workspace    = true
 base64.workspace      = true
 bytes.workspace       = true
 jiff                  = { workspace = true, features = ["std"] }
-hex                   = { workspace = true, features = ["std"] }
 hmac.workspace        = true
 http.workspace        = true
 reqwest               = { workspace = true, features = ["form", "json", "query", "rustls-no-provider"] }

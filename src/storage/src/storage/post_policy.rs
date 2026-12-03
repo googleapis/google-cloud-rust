@@ -445,7 +445,7 @@ impl PostPolicyV4Builder {
             .await
             .map_err(SigningError::signing)?;
 
-        let signature_hex = hex::encode(signature_bytes);
+        let signature_hex = base16ct::lower::encode_string(&signature_bytes);
 
         // Build target URL
         let url = self.resolve_url(bucket_id)?;
