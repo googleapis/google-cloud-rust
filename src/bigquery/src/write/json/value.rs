@@ -16,6 +16,9 @@
 
 use super::{Column, JsonVisitor, deserialize_json};
 use crate::model::table_field_schema::Type;
+use base64::Engine;
+use base64::prelude::BASE64_STANDARD;
+use bytes::Bytes;
 use prost_reflect::Value;
 use serde::de::{self, DeserializeSeed, Deserializer};
 use serde_json::value::RawValue;
@@ -83,6 +86,7 @@ impl<'de> DeserializeSeed<'de> for ValueEncoder<'_> {
             Type::Bool
             | Type::Int64
             | Type::Double
+            | Type::Bytes
             | Type::Date
             | Type::Datetime
             | Type::Time
@@ -126,6 +130,10 @@ impl<'de> JsonVisitor<'de> for ValueEncoder<'_> {
             Type::Double => match parse_f64(v) {
                 Some(f) => Ok(Some(Value::F64(f))),
                 None => Err(self.invalid_value()),
+            },
+            Type::Bytes => match BASE64_STANDARD.decode(v) {
+                Ok(b) => Ok(Some(Value::Bytes(Bytes::from(b)))),
+                Err(_) => Err(self.invalid_value()),
             },
             Type::Date | Type::Datetime | Type::Time | Type::Geography | Type::Interval => {
                 Ok(Some(Value::String(v.to_owned())))
@@ -392,6 +400,46 @@ mod tests {
         let col = map.get("s").context("column present")?;
         let err = encode(col, "[1,").expect_err("malformed JSON should fail");
         assert!(!err.is_data(), "{err}");
+        Ok(())
+    }
+
+    #[test_case(r#""AQIDBA==""#, Some(b"\x01\x02\x03\x04".as_slice()))]
+    #[test_case(r#""+//+""#, Some(b"\xfb\xff\xfe".as_slice()))]
+    #[test_case(r#""\u0041QIDBA==""#, Some(b"\x01\x02\x03\x04".as_slice()))]
+    #[test_case(r#""""#, Some(b"".as_slice()))]
+    #[test_case("null", None)]
+    fn bytes_values(json: &str, want: Option<&[u8]>) -> anyhow::Result<()> {
+        let map = column_map("b", Type::Bytes)?;
+        let col = map.get("b").context("column present")?;
+        assert_eq!(
+            encode(col, json)?,
+            want.map(|b| Value::Bytes(Bytes::copy_from_slice(b))),
+            "{json}"
+        );
+        Ok(())
+    }
+
+    // Invalid base64 strings (characters, missing padding, URL-safe, trailing bits).
+    #[test_case(r#""not base64!""#)]
+    #[test_case(r#""AQIDBA""#)]
+    #[test_case(r#""-__-""#)]
+    #[test_case(r#""AB==""#)]
+    // Non-string JSON tokens.
+    #[test_case("true")]
+    #[test_case("12345")]
+    #[test_case("-12345")]
+    #[test_case("123.45")]
+    fn bytes_rejects_invalid_values(json: &str) -> anyhow::Result<()> {
+        let map = column_map("b", Type::Bytes)?;
+        let col = map.get("b").context("column present")?;
+        let err = encode(col, json).expect_err(json);
+        assert!(err.is_data(), "{json}: {err}");
+        let want = format!(
+            "invalid value for field 'b': expected BYTES at line {} column {}",
+            err.line(),
+            err.column()
+        );
+        assert_eq!(err.to_string(), want, "{json}");
         Ok(())
     }
 
