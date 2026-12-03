@@ -737,12 +737,12 @@ where
                 unreachable!("should always get new headers when Extensions is empty")
             }
         };
-        let locations = headers.get("x-goog-allowed-locations");
+        let locations = headers.get("x-allowed-locations");
         if locations.is_some() {
             return Ok(());
         }
         tokio::time::sleep(tokio::time::Duration::from_millis(200)).await;
     }
 
-    anyhow::bail!("x-goog-allowed-locations header was not injected into the headers")
+    anyhow::bail!("x-allowed-locations header was not injected into the headers")
 }
