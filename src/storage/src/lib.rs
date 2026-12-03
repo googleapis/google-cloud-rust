@@ -110,7 +110,10 @@ pub mod builder {
         pub use crate::storage::open_object::OpenObject;
         #[cfg(google_cloud_unstable_storage_parallel_upload)]
         #[cfg_attr(docsrs, doc(cfg(google_cloud_unstable_storage_parallel_upload)))]
-        pub use crate::storage::parallel_upload::builder::ParallelUpload;
+        pub use crate::storage::parallel_upload::{
+            builder::ParallelUpload,
+            session_builders::{AbortSession, FinalizeSession, WriteSegment},
+        };
         pub use crate::storage::post_policy::{PostPolicyV4Builder, PostPolicyV4Result};
         pub use crate::storage::read_object::ReadObject;
         #[cfg(google_cloud_unstable_storage_bidi)]

@@ -137,6 +137,51 @@ impl From<crate::google::storage::v2::Segment> for Segment {
     }
 }
 
+/// Represents the parameters of a request to write a parallel upload segment.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct WriteSegmentRequest {
+    /// The 1-based segment number to write (`segment_number >= 1`).
+    pub segment_number: u32,
+}
+
+impl WriteSegmentRequest {
+    /// Creates a new instance.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Sets the 1-based segment number to write.
+    pub fn set_segment_number(mut self, v: u32) -> Self {
+        self.segment_number = v;
+        self
+    }
+}
+
+/// Represents the parameters of a request to finalize a parallel upload session.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct FinalizeSessionRequest {}
+
+impl FinalizeSessionRequest {
+    /// Creates a new instance.
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+/// Represents the parameters of a request to abort a parallel upload session.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AbortSessionRequest {}
+
+impl AbortSessionRequest {
+    /// Creates a new instance.
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
 /// Response from aborting a parallel upload session.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
@@ -157,6 +202,7 @@ mod tests {
         CreateObjectWriteSessionRequest as ProtoCreateRequest, Object as ProtoObject,
         ObjectWriteSessionSpec as ProtoSpec, Segment as ProtoSegment,
     };
+    use static_assertions::assert_impl_all;
 
     #[test]
     fn test_create_object_write_session_request_try_from() -> anyhow::Result<()> {
@@ -202,8 +248,32 @@ mod tests {
     }
 
     #[test]
-    fn test_abort_session_response_traits() {
-        static_assertions::assert_impl_all!(
+    fn test_session_request_and_response_traits() {
+        assert_impl_all!(
+            WriteSegmentRequest: Clone,
+            std::fmt::Debug,
+            Default,
+            PartialEq,
+            Send,
+            Sync
+        );
+        assert_impl_all!(
+            FinalizeSessionRequest: Clone,
+            std::fmt::Debug,
+            Default,
+            PartialEq,
+            Send,
+            Sync
+        );
+        assert_impl_all!(
+            AbortSessionRequest: Clone,
+            std::fmt::Debug,
+            Default,
+            PartialEq,
+            Send,
+            Sync
+        );
+        assert_impl_all!(
             AbortSessionResponse: Clone,
             std::fmt::Debug,
             Default,
@@ -211,6 +281,22 @@ mod tests {
             Send,
             Sync
         );
+
+        let write_req = WriteSegmentRequest::new().set_segment_number(3);
+        assert_eq!(write_req.segment_number, 3);
+        assert_eq!(WriteSegmentRequest::default().segment_number, 0);
+        assert_eq!(write_req.clone(), write_req);
+        assert_ne!(write_req, WriteSegmentRequest::default());
+        assert!(format!("{write_req:?}").contains("WriteSegmentRequest"));
+
+        let finalize_req = FinalizeSessionRequest::new();
+        assert_eq!(finalize_req.clone(), FinalizeSessionRequest::default());
+        assert!(format!("{finalize_req:?}").contains("FinalizeSessionRequest"));
+
+        let abort_req = AbortSessionRequest::new();
+        assert_eq!(abort_req.clone(), AbortSessionRequest::default());
+        assert!(format!("{abort_req:?}").contains("AbortSessionRequest"));
+
         let resp = AbortSessionResponse::new();
         assert_eq!(resp.clone(), AbortSessionResponse::default());
         assert!(format!("{resp:?}").contains("AbortSessionResponse"));

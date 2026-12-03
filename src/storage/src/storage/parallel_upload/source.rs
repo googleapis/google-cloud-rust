@@ -216,7 +216,7 @@ mod tests {
     {
         let len = source.total_size();
         let segment = source.slice(0, len)?;
-        Ok(session.write_segment(1, segment).await?)
+        Ok(session.write_segment(1, segment).send().await?)
     }
 
     fn assert_generic_futures_are_send<P, S>(
@@ -478,19 +478,19 @@ mod tests {
         let mut mock = MockSession::new();
         mock.expect_write_segment()
             .times(2)
-            .returning(move |num, payload| {
+            .returning(move |payload, req, _| {
                 captured_clone
                     .lock()
                     .expect("never poisoned")
-                    .push((num, payload));
-                Ok(Segment::new().set_name(format!("seg-{num}")))
+                    .push((req.segment_number, payload));
+                Ok(Segment::new().set_name(format!("seg-{}", req.segment_number)))
             });
         let session = ParallelUploadSession::new(mock);
         let source = BytesParallelUploadSource::new(Bytes::from_static(b"hello world"));
 
         // Act: test both concrete `BytesSource` and generic `S: ParallelUploadSource`.
         let concrete_seg = source.slice(6, 5)?;
-        let r1 = session.write_segment(2, concrete_seg).await?;
+        let r1 = session.write_segment(2, concrete_seg).send().await?;
         let r2 = generic_write_first_segment(&session, &source).await?;
 
         // Assert.
