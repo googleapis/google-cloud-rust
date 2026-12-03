@@ -523,14 +523,6 @@ impl GenerateIdTokenClient {
 #[async_trait]
 impl TokenProvider for ImpersonatedTokenProvider {
     async fn token(&self) -> Result<Token> {
-        let source_headers = self.source_credentials.headers(Extensions::new()).await?;
-        let source_headers = match source_headers {
-            CacheableResource::New { data, .. } => data,
-            CacheableResource::NotModified => {
-                unreachable!("requested source credentials without a caching etag")
-            }
-        };
-
         // We resolve the URL on every token call because fetching the universe domain
         // is async and must be done here rather than in the builder.
         // Since `token()` takes `&self`, we cannot mutate `self` to cache the URL
@@ -539,7 +531,15 @@ impl TokenProvider for ImpersonatedTokenProvider {
         let url = self
             .service_account_impersonation_url
             .id_token_url(&self.source_credentials)
-            .await;
+            .await?;
+
+        let source_headers = self.source_credentials.headers(Extensions::new()).await?;
+        let source_headers = match source_headers {
+            CacheableResource::New { data, .. } => data,
+            CacheableResource::NotModified => {
+                unreachable!("requested source credentials without a caching etag")
+            }
+        };
 
         generate_id_token(
             source_headers,
@@ -1011,7 +1011,7 @@ mod tests {
             .as_ref()
             .expect("url should be set from the with_target_principal call")
             .id_token_url(&source_credentials)
-            .await;
+            .await?;
 
         assert_eq!(
             url,
