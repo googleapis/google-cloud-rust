@@ -1344,302 +1344,279 @@ mod tests {
     }
 
     #[cfg(google_cloud_unstable_storage_parallel_upload)]
-    #[tokio::test]
-    async fn create_object_write_session_not_found() -> anyhow::Result<()> {
-        use google_cloud_gax::error::rpc::Code;
-
-        let server = Server::run();
-        server.expect(
-            Expectation::matching(all_of![
-                request::method_path(
-                    "POST",
-                    "/google.storage.v2.Storage/CreateObjectWriteSession"
-                ),
-                request::headers(contains((
-                    "x-goog-request-params",
-                    "bucket=projects%2F_%2Fbuckets%2Ftest-bucket"
-                ))),
-            ])
-            .times(1)
-            .respond_with(
-                status_code(200)
-                    .append_header("content-type", "application/grpc")
-                    .append_header("grpc-status", "5")
-                    .append_header("grpc-message", "not here"),
-            ),
-        );
-
-        let client = crate::client::Storage::builder()
-            .with_endpoint(format!("http://{}", server.addr()))
-            .with_credentials(Anonymous::new().build())
-            .build()
-            .await?;
-        let response = client
-            .parallel_upload("projects/_/buckets/test-bucket", "test-object")
-            .create_session()
-            .await;
-        assert!(
-            matches!(response, Err(ref e) if e.status().is_some_and(|s| s.code == Code::NotFound)),
-            "{response:?}"
-        );
-
-        Ok(())
-    }
-
-    #[cfg(google_cloud_unstable_storage_parallel_upload)]
-    fn grpc_frame(message: &impl prost::Message) -> Vec<u8> {
-        let payload = message.encode_to_vec();
-        let mut body = Vec::with_capacity(5 + payload.len());
-        body.push(0);
-        body.extend_from_slice(&(payload.len() as u32).to_be_bytes());
-        body.extend_from_slice(&payload);
-        body
-    }
-
-    #[cfg(google_cloud_unstable_storage_parallel_upload)]
-    fn expect_create_object_write_session(server: &Server, session_name: &str) {
+    mod parallel_upload {
+        use super::*;
         use crate::google::storage::v2::{
-            CreateObjectWriteSessionRequest, Object, ObjectWriteSession, ObjectWriteSessionSpec,
+            AbortObjectWriteSessionRequest, BidiWriteSegmentRequest, BidiWriteSegmentResponse,
+            ChecksummedData, CreateObjectWriteSessionRequest, FinalizeObjectWriteSessionRequest,
+            Object, ObjectWriteSession, ObjectWriteSessionSpec, Segment,
         };
-
-        let want_create = CreateObjectWriteSessionRequest {
-            object_write_session_spec: Some(ObjectWriteSessionSpec {
-                resource: Some(Object {
-                    bucket: "projects/_/buckets/test-bucket".to_string(),
-                    name: "test-object".to_string(),
-                    ..Object::default()
-                }),
-                ..ObjectWriteSessionSpec::default()
-            }),
-            ..CreateObjectWriteSessionRequest::default()
-        };
-        let session_proto = ObjectWriteSession {
-            name: session_name.to_string(),
-            segment_size_bytes: 1024,
-            ..ObjectWriteSession::default()
-        };
-        server.expect(
-            Expectation::matching(all_of![
-                request::method_path(
-                    "POST",
-                    "/google.storage.v2.Storage/CreateObjectWriteSession"
-                ),
-                request::headers(contains((
-                    "x-goog-request-params",
-                    "bucket=projects%2F_%2Fbuckets%2Ftest-bucket"
-                ))),
-                request::body(grpc_frame(&want_create)),
-            ])
-            .times(1)
-            .respond_with(
-                status_code(200)
-                    .append_header("content-type", "application/grpc")
-                    .append_header("grpc-status", "0")
-                    .body(grpc_frame(&session_proto)),
-            ),
-        );
-    }
-
-    #[cfg(google_cloud_unstable_storage_parallel_upload)]
-    #[tokio::test]
-    async fn create_object_write_session_and_abort() -> anyhow::Result<()> {
-        use crate::google::storage::v2::AbortObjectWriteSessionRequest;
         use crate::model_ext::AbortSessionResponse;
-
-        const SESSION_NAME: &str =
-            "projects/123/buckets/test-bucket/objectWriteSessions/test-session";
-
-        let server = Server::run();
-        expect_create_object_write_session(&server, SESSION_NAME);
-        server.expect(
-            Expectation::matching(all_of![
-                request::method_path("POST", "/google.storage.v2.Storage/AbortObjectWriteSession"),
-                request::headers(contains((
-                    "x-goog-request-params",
-                    "bucket=projects%2F123%2Fbuckets%2Ftest-bucket"
-                ))),
-                request::body(grpc_frame(&AbortObjectWriteSessionRequest {
-                    name: SESSION_NAME.to_string(),
-                })),
-            ])
-            .times(1)
-            .respond_with(
-                status_code(200)
-                    .append_header("content-type", "application/grpc")
-                    .append_header("grpc-status", "0")
-                    .body(grpc_frame(&())),
-            ),
-        );
-
-        let client = crate::client::Storage::builder()
-            .with_endpoint(format!("http://{}", server.addr()))
-            .with_credentials(Anonymous::new().build())
-            .build()
-            .await?;
-        let session = client
-            .parallel_upload("projects/_/buckets/test-bucket", "test-object")
-            .create_session()
-            .await?;
-        assert_eq!(session.name(), SESSION_NAME);
-        assert_eq!(session.segment_size_bytes(), 1024);
-
-        let abort = session.abort().send().await?;
-        assert_eq!(abort, AbortSessionResponse::new());
-
-        Ok(())
-    }
-
-    #[cfg(google_cloud_unstable_storage_parallel_upload)]
-    #[tokio::test]
-    async fn write_segment_not_found() -> anyhow::Result<()> {
         use google_cloud_gax::error::rpc::Code;
+        use pretty_assertions::assert_eq;
 
         const SESSION_NAME: &str =
             "projects/123/buckets/test-bucket/objectWriteSessions/test-session";
+        const SESSION_BUCKET_PARAM: &str = "bucket=projects%2F123%2Fbuckets%2Ftest-bucket";
 
-        let server = Server::run();
-        expect_create_object_write_session(&server, SESSION_NAME);
-        server.expect(
-            Expectation::matching(all_of![
-                request::method_path("POST", "/google.storage.v2.Storage/BidiWriteSegment"),
-                request::headers(contains((
-                    "x-goog-request-params",
-                    "bucket=projects%2F123%2Fbuckets%2Ftest-bucket"
-                ))),
-            ])
-            .times(1)
-            .respond_with(
-                status_code(200)
-                    .append_header("content-type", "application/grpc")
-                    .append_header("grpc-status", "5")
-                    .append_header("grpc-message", "not here"),
-            ),
-        );
-
-        let client = crate::client::Storage::builder()
-            .with_endpoint(format!("http://{}", server.addr()))
-            .with_credentials(Anonymous::new().build())
-            .build()
-            .await?;
-        let session = client
-            .parallel_upload("projects/_/buckets/test-bucket", "test-object")
-            .create_session()
-            .await?;
-        let response = session.write_segment(1, "hello").send().await;
-        assert!(
-            matches!(response, Err(ref e) if e.status().is_some_and(|s| s.code == Code::NotFound)),
-            "{response:?}"
-        );
-
-        Ok(())
-    }
-
-    #[cfg(google_cloud_unstable_storage_parallel_upload)]
-    #[tokio::test]
-    async fn create_write_segment_and_finalize() -> anyhow::Result<()> {
-        use crate::google::storage::v2::{
-            BidiWriteSegmentRequest, BidiWriteSegmentResponse, ChecksummedData,
-            FinalizeObjectWriteSessionRequest, Object, Segment,
-        };
-
-        const SESSION_NAME: &str =
-            "projects/123/buckets/test-bucket/objectWriteSessions/test-session";
-
-        let mut want_write_body = grpc_frame(&BidiWriteSegmentRequest {
-            name: format!("{SESSION_NAME}/segments/1"),
-            write_offset: 0,
-            checksummed_data: Some(ChecksummedData {
-                content: bytes::Bytes::from_static(b"hello"),
-                crc32c: None,
-            }),
-            finish_write: false,
-            common_object_request_params: None,
-        });
-        want_write_body.extend_from_slice(&grpc_frame(&BidiWriteSegmentRequest {
-            name: String::new(),
-            write_offset: 5,
-            checksummed_data: None,
-            finish_write: true,
-            common_object_request_params: None,
-        }));
-        let write_response = BidiWriteSegmentResponse {
-            segment: Some(Segment {
-                name: format!("{SESSION_NAME}/segments/1"),
-                size_bytes: 5,
-                segment_crc32c: 42,
-            }),
-        };
-        let want_finalize = FinalizeObjectWriteSessionRequest {
-            name: SESSION_NAME.to_string(),
-            total_segment_count: 1,
-            ..FinalizeObjectWriteSessionRequest::default()
-        };
-        let finalized_object = Object {
-            bucket: "projects/_/buckets/test-bucket".to_string(),
-            name: "test-object".to_string(),
-            size: 5,
-            ..Object::default()
-        };
-
-        let server = Server::run();
-        expect_create_object_write_session(&server, SESSION_NAME);
-        server.expect(
-            Expectation::matching(all_of![
-                request::method_path("POST", "/google.storage.v2.Storage/BidiWriteSegment"),
-                request::headers(contains((
-                    "x-goog-request-params",
-                    "bucket=projects%2F123%2Fbuckets%2Ftest-bucket"
-                ))),
-                request::body(want_write_body),
-            ])
-            .times(1)
-            .respond_with(
-                status_code(200)
-                    .append_header("content-type", "application/grpc")
-                    .append_header("grpc-status", "0")
-                    .body(grpc_frame(&write_response)),
-            ),
-        );
-        server.expect(
-            Expectation::matching(all_of![
-                request::method_path(
-                    "POST",
-                    "/google.storage.v2.Storage/FinalizeObjectWriteSession"
+        #[tokio::test]
+        async fn create_object_write_session_not_found() -> anyhow::Result<()> {
+            let server = Server::run();
+            server.expect(
+                Expectation::matching(all_of![
+                    request::method_path(
+                        "POST",
+                        "/google.storage.v2.Storage/CreateObjectWriteSession"
+                    ),
+                    request::headers(contains((
+                        "x-goog-request-params",
+                        "bucket=projects%2F_%2Fbuckets%2Ftest-bucket"
+                    ))),
+                ])
+                .times(1)
+                .respond_with(
+                    status_code(200)
+                        .append_header("content-type", "application/grpc")
+                        .append_header("grpc-status", "5")
+                        .append_header("grpc-message", "not here"),
                 ),
-                request::headers(contains((
-                    "x-goog-request-params",
-                    "bucket=projects%2F123%2Fbuckets%2Ftest-bucket"
-                ))),
-                request::body(grpc_frame(&want_finalize)),
-            ])
-            .times(1)
-            .respond_with(
-                status_code(200)
-                    .append_header("content-type", "application/grpc")
-                    .append_header("grpc-status", "0")
-                    .body(grpc_frame(&finalized_object)),
-            ),
-        );
+            );
 
-        let client = crate::client::Storage::builder()
-            .with_endpoint(format!("http://{}", server.addr()))
-            .with_credentials(Anonymous::new().build())
-            .build()
-            .await?;
-        let session = client
-            .parallel_upload("projects/_/buckets/test-bucket", "test-object")
-            .create_session()
-            .await?;
-        let segment = session.write_segment(1, "hello").send().await?;
-        assert_eq!(segment.name, format!("{SESSION_NAME}/segments/1"));
-        assert_eq!(segment.size_bytes, 5);
-        assert_eq!(segment.segment_crc32c, 42);
+            let client = crate::client::Storage::builder()
+                .with_endpoint(format!("http://{}", server.addr()))
+                .with_credentials(Anonymous::new().build())
+                .build()
+                .await?;
+            let response = client
+                .parallel_upload("projects/_/buckets/test-bucket", "test-object")
+                .create_session()
+                .await;
+            assert!(
+                matches!(response, Err(ref e) if e.status().is_some_and(|s| s.code == Code::NotFound)),
+                "{response:?}"
+            );
 
-        let object = session.finalize().send().await?;
-        assert_eq!(object.name, "test-object");
-        assert_eq!(object.size, 5);
+            Ok(())
+        }
 
-        Ok(())
+        fn grpc_frame(message: &impl prost::Message) -> Vec<u8> {
+            let payload = message.encode_to_vec();
+            let mut body = Vec::with_capacity(5 + payload.len());
+            body.push(0);
+            body.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+            body.extend_from_slice(&payload);
+            body
+        }
+
+        fn expect_create_object_write_session(server: &Server) {
+            let want_create = CreateObjectWriteSessionRequest {
+                object_write_session_spec: Some(ObjectWriteSessionSpec {
+                    resource: Some(Object {
+                        bucket: "projects/_/buckets/test-bucket".to_string(),
+                        name: "test-object".to_string(),
+                        ..Object::default()
+                    }),
+                    ..ObjectWriteSessionSpec::default()
+                }),
+                ..CreateObjectWriteSessionRequest::default()
+            };
+            let session_proto = ObjectWriteSession {
+                name: SESSION_NAME.to_string(),
+                segment_size_bytes: 1024,
+                ..ObjectWriteSession::default()
+            };
+            server.expect(
+                Expectation::matching(all_of![
+                    request::method_path(
+                        "POST",
+                        "/google.storage.v2.Storage/CreateObjectWriteSession"
+                    ),
+                    request::headers(contains((
+                        "x-goog-request-params",
+                        "bucket=projects%2F_%2Fbuckets%2Ftest-bucket"
+                    ))),
+                    request::body(grpc_frame(&want_create)),
+                ])
+                .times(1)
+                .respond_with(
+                    status_code(200)
+                        .append_header("content-type", "application/grpc")
+                        .append_header("grpc-status", "0")
+                        .body(grpc_frame(&session_proto)),
+                ),
+            );
+        }
+
+        #[tokio::test]
+        async fn create_object_write_session_and_abort() -> anyhow::Result<()> {
+            let server = Server::run();
+            expect_create_object_write_session(&server);
+            server.expect(
+                Expectation::matching(all_of![
+                    request::method_path(
+                        "POST",
+                        "/google.storage.v2.Storage/AbortObjectWriteSession"
+                    ),
+                    request::headers(contains(("x-goog-request-params", SESSION_BUCKET_PARAM))),
+                    request::body(grpc_frame(&AbortObjectWriteSessionRequest {
+                        name: SESSION_NAME.to_string(),
+                    })),
+                ])
+                .times(1)
+                .respond_with(
+                    status_code(200)
+                        .append_header("content-type", "application/grpc")
+                        .append_header("grpc-status", "0")
+                        .body(grpc_frame(&())),
+                ),
+            );
+
+            let client = crate::client::Storage::builder()
+                .with_endpoint(format!("http://{}", server.addr()))
+                .with_credentials(Anonymous::new().build())
+                .build()
+                .await?;
+            let session = client
+                .parallel_upload("projects/_/buckets/test-bucket", "test-object")
+                .create_session()
+                .await?;
+            assert_eq!(session.name(), SESSION_NAME);
+            assert_eq!(session.segment_size_bytes(), 1024);
+
+            let abort = session.abort().send().await?;
+            assert_eq!(abort, AbortSessionResponse::new());
+
+            Ok(())
+        }
+
+        #[tokio::test]
+        async fn write_segment_not_found() -> anyhow::Result<()> {
+            let server = Server::run();
+            expect_create_object_write_session(&server);
+            server.expect(
+                Expectation::matching(all_of![
+                    request::method_path("POST", "/google.storage.v2.Storage/BidiWriteSegment"),
+                    request::headers(contains(("x-goog-request-params", SESSION_BUCKET_PARAM))),
+                ])
+                .times(1)
+                .respond_with(
+                    status_code(200)
+                        .append_header("content-type", "application/grpc")
+                        .append_header("grpc-status", "5")
+                        .append_header("grpc-message", "not here"),
+                ),
+            );
+
+            let client = crate::client::Storage::builder()
+                .with_endpoint(format!("http://{}", server.addr()))
+                .with_credentials(Anonymous::new().build())
+                .build()
+                .await?;
+            let session = client
+                .parallel_upload("projects/_/buckets/test-bucket", "test-object")
+                .create_session()
+                .await?;
+            let response = session.write_segment(1, "hello").send().await;
+            assert!(
+                matches!(response, Err(ref e) if e.status().is_some_and(|s| s.code == Code::NotFound)),
+                "{response:?}"
+            );
+
+            Ok(())
+        }
+
+        #[tokio::test]
+        async fn create_write_segment_and_finalize() -> anyhow::Result<()> {
+            let mut want_write_body = grpc_frame(&BidiWriteSegmentRequest {
+                name: format!("{SESSION_NAME}/segments/1"),
+                write_offset: 0,
+                checksummed_data: Some(ChecksummedData {
+                    content: bytes::Bytes::from_static(b"hello"),
+                    crc32c: None,
+                }),
+                finish_write: false,
+                common_object_request_params: None,
+            });
+            want_write_body.extend_from_slice(&grpc_frame(&BidiWriteSegmentRequest {
+                name: String::new(),
+                write_offset: 5,
+                checksummed_data: None,
+                finish_write: true,
+                common_object_request_params: None,
+            }));
+            let write_response = BidiWriteSegmentResponse {
+                segment: Some(Segment {
+                    name: format!("{SESSION_NAME}/segments/1"),
+                    size_bytes: 5,
+                    segment_crc32c: 42,
+                }),
+            };
+            let want_finalize = FinalizeObjectWriteSessionRequest {
+                name: SESSION_NAME.to_string(),
+                total_segment_count: 1,
+                ..FinalizeObjectWriteSessionRequest::default()
+            };
+            let finalized_object = Object {
+                bucket: "projects/_/buckets/test-bucket".to_string(),
+                name: "test-object".to_string(),
+                size: 5,
+                ..Object::default()
+            };
+
+            let server = Server::run();
+            expect_create_object_write_session(&server);
+            server.expect(
+                Expectation::matching(all_of![
+                    request::method_path("POST", "/google.storage.v2.Storage/BidiWriteSegment"),
+                    request::headers(contains(("x-goog-request-params", SESSION_BUCKET_PARAM))),
+                    request::body(want_write_body),
+                ])
+                .times(1)
+                .respond_with(
+                    status_code(200)
+                        .append_header("content-type", "application/grpc")
+                        .append_header("grpc-status", "0")
+                        .body(grpc_frame(&write_response)),
+                ),
+            );
+            server.expect(
+                Expectation::matching(all_of![
+                    request::method_path(
+                        "POST",
+                        "/google.storage.v2.Storage/FinalizeObjectWriteSession"
+                    ),
+                    request::headers(contains(("x-goog-request-params", SESSION_BUCKET_PARAM))),
+                    request::body(grpc_frame(&want_finalize)),
+                ])
+                .times(1)
+                .respond_with(
+                    status_code(200)
+                        .append_header("content-type", "application/grpc")
+                        .append_header("grpc-status", "0")
+                        .body(grpc_frame(&finalized_object)),
+                ),
+            );
+
+            let client = crate::client::Storage::builder()
+                .with_endpoint(format!("http://{}", server.addr()))
+                .with_credentials(Anonymous::new().build())
+                .build()
+                .await?;
+            let session = client
+                .parallel_upload("projects/_/buckets/test-bucket", "test-object")
+                .create_session()
+                .await?;
+            let segment = session.write_segment(1, "hello").send().await?;
+            assert_eq!(segment.name, format!("{SESSION_NAME}/segments/1"));
+            assert_eq!(segment.size_bytes, 5);
+            assert_eq!(segment.segment_crc32c, 42);
+
+            let object = session.finalize().send().await?;
+            assert_eq!(object.name, "test-object");
+            assert_eq!(object.size, 5);
+
+            Ok(())
+        }
     }
 
     #[track_caller]
