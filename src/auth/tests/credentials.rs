@@ -986,6 +986,34 @@ mod tests {
 
     #[tokio::test]
     #[serial]
+    async fn create_signer_credentials_adc_impersonated_sa_source() -> TestResult {
+        let contents = json!({
+            "type": "impersonated_service_account",
+            "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/test-principal:generateAccessToken",
+            "source_credentials": {
+                "type": "service_account",
+                "project_id": "test-project-id",
+                "private_key_id": "test-private-key-id",
+                "private_key": "-----BEGIN PRIVATE KEY-----\nBLAHBLAHBLAH\n-----END PRIVATE KEY-----\n",
+                "client_email": "source-client-email",
+                "universe_domain": "test-universe-domain"
+            }
+        })
+        .to_string();
+
+        let path = write_cred_json(&contents);
+        let _e = ScopedEnv::set("GOOGLE_APPLICATION_CREDENTIALS", path.to_str().unwrap());
+
+        let signer = google_cloud_auth::credentials::Builder::default().build_signer()?;
+        let fmt = format!("{signer:?}");
+        assert!(fmt.contains("IamSigner"), "{fmt}");
+        assert!(!fmt.contains("ServiceAccountSigner"), "{fmt}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[serial]
     async fn create_signer_credentials_adc_user_account_not_supported() -> TestResult {
         let contents = r#"{
                 "client_id": "test-client-id",

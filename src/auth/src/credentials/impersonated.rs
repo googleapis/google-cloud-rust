@@ -646,10 +646,6 @@ impl Builder {
     /// The returned [crate::signer::Signer] uses the [IAM signBlob API] to sign content. This API
     /// requires a network request for each signing operation.
     ///
-    /// Note that if the source credentials are a service account, the signer
-    /// might perform signing locally. For more details on local signing, see
-    /// [crate::credentials::service_account::Builder::build_signer].
-    ///
     /// # Example
     ///
     /// ```
@@ -680,12 +676,6 @@ impl Builder {
             .map(crate::universe_domain::parse_universe_domain)
             .transpose()?;
         let iam_endpoint = self.iam_endpoint_override.clone();
-        let source = self.source.clone();
-        if let BuilderSource::FromJson(json) = source
-            && let Some(signer) = build_signer_from_json(json.clone())?
-        {
-            return Ok(signer);
-        }
         let impersonation_url = self.resolve_impersonation_url()?;
         let client_email = impersonation_url.client_email()?;
         let creds = self.build()?;
@@ -839,33 +829,6 @@ pub(crate) fn build_components_from_json(
         scopes: config.scopes,
         universe_domain: config.universe_domain,
     })
-}
-
-// Check if the source credentials is a service account and if so, build a signer from it.
-// Service account signers can do signing locally, which is more efficient than using the
-// remote/API based signer.
-fn build_signer_from_json(json: Value) -> BuildResult<Option<crate::signer::Signer>> {
-    use crate::credentials::service_account::ServiceAccountKey;
-    use crate::signer::service_account::ServiceAccountSigner;
-
-    let config = config_from_json(json)?;
-
-    let client_email = extract_client_email(&config.service_account_impersonation_url)?;
-    let source_credential_type = extract_credential_type(&config.source_credentials)?;
-    if source_credential_type == "service_account" {
-        let service_account_key =
-            serde_json::from_value::<ServiceAccountKey>(config.source_credentials)
-                .map_err(BuilderError::parsing)?;
-        let signing_provider = ServiceAccountSigner::from_impersonated_service_account(
-            service_account_key,
-            client_email,
-        );
-        let signer = crate::signer::Signer {
-            inner: Arc::new(signing_provider),
-        };
-        return Ok(Some(signer));
-    }
-    Ok(None)
 }
 
 fn extract_client_email(service_account_impersonation_url: &str) -> BuildResult<String> {
@@ -1197,7 +1160,6 @@ struct GenerateAccessTokenResponse {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::credentials::service_account::ServiceAccountKey;
     use crate::credentials::tests::MockCredentials;
     use crate::credentials::tests::PKCS8_PK;
     use crate::credentials::tests::{
@@ -2964,30 +2926,86 @@ mod tests {
     #[tokio::test]
     #[parallel]
     async fn test_impersonated_sa_signer() -> TestResult {
+        let server = Server::run();
+        let expire_time = (OffsetDateTime::now_utc() + time::Duration::hours(1))
+            .format(&time::format_description::well_known::Rfc3339)
+            .unwrap();
+        let delegate = "projects/-/serviceAccounts/delegate@example.iam.gserviceaccount.com";
+        let payload = BASE64_STANDARD.encode("test");
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path(
+                    "POST",
+                    "/v1/projects/-/serviceAccounts/target-sa@example.iam.gserviceaccount.com:generateAccessToken"
+                ),
+                request::headers(contains((
+                    "authorization",
+                    matches("^Bearer .+\\..+\\..+$")
+                ))),
+                request::body(json_decoded(eq(json!({
+                    "delegates": [delegate],
+                    "scope": [DEFAULT_SCOPE],
+                    "lifetime": "3600s",
+                }))))
+            ])
+            .times(1)
+            .respond_with(json_encoded(json!({
+                "accessToken": "test-impersonated-token",
+                "expireTime": expire_time
+            }))),
+        );
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path(
+                    "POST",
+                    "/v1/projects/-/serviceAccounts/target-sa@example.iam.gserviceaccount.com:signBlob"
+                ),
+                request::headers(contains((
+                    "authorization",
+                    "Bearer test-impersonated-token"
+                ))),
+                request::body(json_decoded(eq(json!({
+                    "payload": payload,
+                }))))
+            ])
+            .times(1)
+            .respond_with(json_encoded(json!({
+                "signedBlob": BASE64_STANDARD.encode("signed_blob"),
+            }))),
+        );
+
         let service_account = json!({
             "type": "service_account",
-            "client_email": "test-client-email",
+            "client_email": "source-sa@example.iam.gserviceaccount.com",
             "private_key_id": "test-private-key-id",
             "private_key": Value::from(PKCS8_PK.clone()),
             "project_id": "test-project-id",
         });
+        let impersonation_url = server
+            .url("/v1/projects/-/serviceAccounts/target-sa@example.iam.gserviceaccount.com:generateAccessToken")
+            .to_string();
         let impersonated_credential = json!({
             "type": "impersonated_service_account",
-            "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/test-principal:generateAccessToken",
-            "source_credentials": service_account.clone(),
+            "service_account_impersonation_url": impersonation_url,
+            "source_credentials": service_account,
         });
+        let iam_endpoint = server
+            .url("/")
+            .to_string()
+            .trim_end_matches('/')
+            .to_string();
 
-        let signer = Builder::new(impersonated_credential).build_signer()?;
+        let signer = Builder::new(impersonated_credential)
+            .with_delegates([delegate])
+            .maybe_iam_endpoint_override(Some(iam_endpoint))
+            .without_access_boundary()
+            .build_signer()?;
 
         let client_email = signer.client_email().await?;
-        assert_eq!(client_email, "test-principal");
+        assert_eq!(client_email, "target-sa@example.iam.gserviceaccount.com");
 
         let result = signer.sign(b"test").await?;
-
-        let service_account_key = serde_json::from_value::<ServiceAccountKey>(service_account)?;
-        let inner_signer = service_account_key.signer().unwrap();
-        let inner_result = inner_signer.sign(b"test")?;
-        assert_eq!(result.as_ref(), inner_result);
+        assert_eq!(result.as_ref(), b"signed_blob");
 
         Ok(())
     }
