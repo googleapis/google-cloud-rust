@@ -1366,6 +1366,7 @@ impl DatabaseClientBuilder {
                 self.spanner.instance_type(),
                 &database_name,
                 self.spanner.is_emulator(),
+                self.spanner.is_stub(),
                 self.spanner.export_builtin_metrics_to_cloud_monitoring(),
                 self.spanner.export_builtin_metrics_to_custom_provider(),
                 self.spanner.meter_provider(),
@@ -1379,6 +1380,7 @@ impl DatabaseClientBuilder {
                 self.spanner.instance_type(),
                 &database_name,
                 self.spanner.is_emulator(),
+                self.spanner.is_stub(),
             )
             .await,
         );
