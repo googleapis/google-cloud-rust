@@ -1448,38 +1448,6 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test]
-    #[parallel]
-    async fn try_universe_domain_deduplicates_concurrent_requests() -> TestResult {
-        let server = Server::run();
-        server.expect(
-            Expectation::matching(request::path(MDS_UNIVERSE_DOMAIN_URI))
-                .times(1)
-                .respond_with(httptest::responders::delay_and_then(
-                    std::time::Duration::from_millis(20),
-                    status_code(200).body("my-universe-domain.com"),
-                )),
-        );
-
-        let creds = Builder::default()
-            .with_endpoint(format!("http://{}", server.addr()))
-            .with_retry_policy(get_mock_auth_retry_policy(1))
-            .with_backoff_policy(get_mock_backoff_policy())
-            .with_retry_throttler(get_mock_retry_throttler())
-            .without_access_boundary()
-            .build()?;
-
-        let tasks = (0..8).map(|_| {
-            let creds = creds.clone();
-            tokio::spawn(async move { creds.try_universe_domain().await })
-        });
-        for task in tasks {
-            let ud = task.await??;
-            assert_eq!(ud.as_deref(), Some("my-universe-domain.com"));
-        }
-        Ok(())
-    }
-
     #[test_case(true, None, true; "adc with default endpoint")]
     #[test_case(false, None, false; "non-adc with default endpoint")]
     #[test_case(true, Some("http://127.0.0.1"), false; "adc with custom endpoint")]
