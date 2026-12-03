@@ -100,6 +100,7 @@ members = [
   "src/generated/apps/script/drive",
   "src/generated/apps/script/gmail",
   "src/generated/apps/script/gtype",
+  "src/generated/apps/script/meet",
   "src/generated/apps/script/sheets",
   "src/generated/apps/script/slides",
   "src/generated/backstory",
@@ -109,6 +110,7 @@ members = [
   "src/generated/cloud/advisorynotifications/v1",
   "src/generated/cloud/agentidentity/v1",
   "src/generated/cloud/agentregistry/v1",
+  "src/generated/cloud/agentregistryendpoint/v1",
   "src/generated/cloud/aiplatform/schema/predict/instance",
   "src/generated/cloud/aiplatform/schema/predict/params",
   "src/generated/cloud/aiplatform/schema/predict/prediction",
@@ -267,6 +269,7 @@ members = [
   "src/generated/cloud/timeseriesinsights/v1",
   "src/generated/cloud/tpu/v2",
   "src/generated/cloud/translate/v3",
+  "src/generated/cloud/universalledger/v1",
   "src/generated/cloud/vectorsearch/v1",
   "src/generated/cloud/video/livestream/v1",
   "src/generated/cloud/video/stitcher/v1",
@@ -440,6 +443,7 @@ arc-swap              = { default-features = false, version = "1.9" }
 arrow                 = { default-features = false, version = "60.0" }
 arrow-json            = { default-features = false, version = "60.0" }
 async-trait           = { default-features = false, version = "0.1.85" }
+base16ct              = { default-features = false, version = "1.0.0", features = ["alloc"] }
 base64                = { default-features = false, version = "0.23", features = ["std"] }
 bytes                 = { default-features = false, version = "1.10", features = ["serde"] }
 cargo_metadata        = { default-features = false, version = "0.23" }
@@ -449,7 +453,6 @@ clap                  = { default-features = false, version = "4" }
 crc32c                = { default-features = false, version = "0.6.8" }
 futures               = { default-features = false, version = "0.3" }
 h2                    = { default-features = false, version = "0.4.14" }
-hex                   = { default-features = false, version = "0.4.3" }
 http                  = { default-features = false, version = "1.1", features = ["std"] }
 http-body             = { default-features = false, version = "1.1" }
 hyper                 = { default-features = false, version = "1.10" }
@@ -558,6 +561,7 @@ google-cloud-lro         = { default-features = false, version = "1.12.0", path 
 google-cloud-rpc         = { default-features = false, version = "1.6.0", path = "src/generated/rpc/types", package = "google-cloud-rpc" }
 google-cloud-type        = { default-features = false, version = "1.6.0", path = "src/generated/type" }
 # These are used by specific generated libraries.
+google-cloud-agentregistry-v1                   = { default-features = false, version = "1.2.0", path = "src/generated/cloud/agentregistry/v1" }
 google-cloud-apphub-v1                          = { default-features = false, version = "1.16.0", path = "src/generated/cloud/apphub/v1" }
 google-cloud-config-v1                          = { default-features = false, version = "1.15.0", path = "src/generated/cloud/config/v1" }
 google-apps-card-v1                             = { default-features = false, version = "1.0.0", path = "src/generated/apps/card/v1" }
@@ -567,6 +571,7 @@ google-cloud-apps-script-type-calendar          = { default-features = false, ve
 google-cloud-apps-script-type-docs              = { default-features = false, version = "1.8.0", path = "src/generated/apps/script/docs" }
 google-cloud-apps-script-type-drive             = { default-features = false, version = "1.8.0", path = "src/generated/apps/script/drive" }
 google-cloud-apps-script-type-gmail             = { default-features = false, version = "1.8.0", path = "src/generated/apps/script/gmail" }
+google-cloud-apps-script-type-meet              = { default-features = false, version = "1.0.0", path = "src/generated/apps/script/meet" }
 google-cloud-apps-script-type-sheets            = { default-features = false, version = "1.8.0", path = "src/generated/apps/script/sheets" }
 google-cloud-apps-script-type-slides            = { default-features = false, version = "1.8.0", path = "src/generated/apps/script/slides" }
 google-cloud-common                             = { default-features = false, version = "1.7.0", path = "src/generated/cloud/common" }
@@ -598,8 +603,8 @@ google-cloud-compute-v1              = { default-features = false, path = "src/g
 google-cloud-storage                 = { default-features = false, path = "src/storage" }
 google-cloud-pubsub                  = { default-features = false, path = "src/pubsub" }
 google-cloud-spanner                 = { default-features = false, path = "src/spanner" }
-google-cloud-bigquery                = { default-features = false, path = "src/bigquery", version = "0.20.0" }
-google-cloud-bigquery-derive         = { default-features = false, path = "src/bigquery-derive", version = "0.3.0" }
+google-cloud-bigquery                = { default-features = false, path = "src/bigquery", version = "0.21.0" }
+google-cloud-bigquery-derive         = { default-features = false, path = "src/bigquery-derive", version = "0.4.0" }
 google-cloud-bigquery-v2             = { default-features = false, path = "src/generated/cloud/bigquery/v2", version = "1.1.0" }
 google-cloud-bigtable-admin-v2       = { default-features = false, path = "src/generated/bigtable/admin/v2" }
 google-cloud-iam-credentials-v1      = { default-features = false, path = "src/generated/iam/credentials/v1" }

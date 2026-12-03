@@ -18,7 +18,10 @@ use super::segment_payload::SegmentPayload;
 use super::{Client, GrpcClient, TonicStreaming};
 use crate::google::storage::v2;
 use crate::model::Object;
-use crate::model_ext::{AbortSessionResponse, CreateObjectWriteSessionRequest, Segment};
+use crate::model_ext::{
+    AbortSessionRequest, AbortSessionResponse, CreateObjectWriteSessionRequest,
+    FinalizeSessionRequest, Segment, WriteSegmentRequest,
+};
 use crate::request_options::RequestOptions;
 use crate::storage::info::X_GOOG_API_CLIENT_HEADER;
 use crate::streaming_source::StreamingSource;
@@ -59,7 +62,6 @@ enum SendOutcome {
 /// - `T`: a type implementing the [`Client`] trait (mocked in unit tests).
 pub(crate) struct ParallelUploadSessionTransport<T = GrpcClient> {
     client: T,
-    options: RequestOptions,
     session_name: String,
     request_params: String,
     segment_size_bytes: u64,
@@ -78,7 +80,7 @@ where
     pub(crate) async fn create(
         client: T,
         request: CreateObjectWriteSessionRequest,
-        options: RequestOptions,
+        options: &RequestOptions,
     ) -> Result<Self> {
         let bucket = request.resource.as_ref().map(|r| r.bucket.as_str());
         let request_params = bucket_request_params(bucket)?;
@@ -105,7 +107,6 @@ where
 
         Ok(Self {
             client,
-            options,
             session_name: session.name,
             request_params,
             segment_size_bytes,
@@ -138,6 +139,7 @@ where
         &self,
         segment_number: u32,
         segment_payload: &mut SegmentPayload,
+        options: &RequestOptions,
     ) -> Result<Segment> {
         let hint = segment_payload.size_hint().await?;
         if hint.lower() > self.segment_size_bytes {
@@ -149,7 +151,7 @@ where
         // not arrive until the service receives `finish_write`.
         let (outcome, segment) = tokio::try_join!(
             self.send_segment_requests(segment_number, segment_payload, tx),
-            self.recv_segment_response(rx),
+            self.recv_segment_response(options, rx),
         )?;
         let SendOutcome::Sent(bytes_written) = outcome else {
             return Err(Error::io(
@@ -219,6 +221,7 @@ where
 
     async fn recv_segment_response(
         &self,
+        options: &RequestOptions,
         rx: Receiver<v2::BidiWriteSegmentRequest>,
     ) -> Result<v2::Segment> {
         let response = self
@@ -227,7 +230,7 @@ where
                 method("BidiWriteSegment"),
                 PathAndQuery::from_static("/google.storage.v2.Storage/BidiWriteSegment"),
                 rx,
-                self.options.gax(),
+                options.gax(),
                 &X_GOOG_API_CLIENT_HEADER,
                 &self.request_params,
             )
@@ -292,18 +295,24 @@ where
 
     async fn write_segment(
         &self,
-        segment_number: u32,
-        mut segment_payload: SegmentPayload,
+        mut payload: SegmentPayload,
+        req: WriteSegmentRequest,
+        options: RequestOptions,
     ) -> Result<Segment> {
-        if segment_number == 0 {
+        if req.segment_number == 0 {
             return Err(Error::binding("segment_number must be at least 1"));
         }
         // TODO: add per-segment retries, redirects, and hedging in follow-ups.
-        self.write_segment_once(segment_number, &mut segment_payload)
+        self.write_segment_once(req.segment_number, &mut payload, &options)
             .await
     }
 
-    async fn finalize(&self) -> Result<Object> {
+    async fn finalize(
+        &self,
+        _req: FinalizeSessionRequest,
+        options: RequestOptions,
+    ) -> Result<Object> {
+        // TODO: apply `FinalizeSessionRequest` fields once setters are added.
         let total_segment_count = self.validated_segment_count()?;
         let request = v2::FinalizeObjectWriteSessionRequest {
             name: self.session_name.clone(),
@@ -319,7 +328,7 @@ where
                 method("FinalizeObjectWriteSession"),
                 PathAndQuery::from_static("/google.storage.v2.Storage/FinalizeObjectWriteSession"),
                 request,
-                self.options.gax(),
+                options.gax(),
                 &X_GOOG_API_CLIENT_HEADER,
                 &self.request_params,
             )
@@ -327,7 +336,11 @@ where
         FromProto::<Object>::cnv(response.into_inner()).map_err(Error::deser)
     }
 
-    async fn abort(&self) -> Result<AbortSessionResponse> {
+    async fn abort(
+        &self,
+        _req: AbortSessionRequest,
+        options: RequestOptions,
+    ) -> Result<AbortSessionResponse> {
         let request = v2::AbortObjectWriteSessionRequest {
             name: self.session_name.clone(),
         };
@@ -338,7 +351,7 @@ where
                 method("AbortObjectWriteSession"),
                 PathAndQuery::from_static("/google.storage.v2.Storage/AbortObjectWriteSession"),
                 request,
-                self.options.gax(),
+                options.gax(),
                 &X_GOOG_API_CLIENT_HEADER,
                 &self.request_params,
             )
@@ -357,7 +370,6 @@ where
         let mut debug = f.debug_struct("ParallelUploadSessionTransport");
         debug
             .field("client", &self.client)
-            .field("options", &self.options)
             .field("session_name", &self.session_name)
             .field("request_params", &self.request_params)
             .field("segment_size_bytes", &self.segment_size_bytes)
@@ -440,6 +452,36 @@ mod tests {
     const SEGMENT_SIZE: u64 = 1024;
     const ROUTING: &str = "bucket=projects%2F_%2Fbuckets%2Ftest-bucket";
 
+    async fn write_segment(
+        transport: &ParallelUploadSessionTransport<SharedMockClient>,
+        segment_number: u32,
+        payload: SegmentPayload,
+    ) -> Result<Segment> {
+        transport
+            .write_segment(
+                payload,
+                WriteSegmentRequest::new().set_segment_number(segment_number),
+                test_options(),
+            )
+            .await
+    }
+
+    async fn finalize(
+        transport: &ParallelUploadSessionTransport<SharedMockClient>,
+    ) -> Result<Object> {
+        transport
+            .finalize(FinalizeSessionRequest::new(), test_options())
+            .await
+    }
+
+    async fn abort(
+        transport: &ParallelUploadSessionTransport<SharedMockClient>,
+    ) -> Result<AbortSessionResponse> {
+        transport
+            .abort(AbortSessionRequest::new(), test_options())
+            .await
+    }
+
     fn create_request() -> CreateObjectWriteSessionRequest {
         CreateObjectWriteSessionRequest::new()
             .set_resource(Object::new().set_bucket(BUCKET).set_name(OBJECT))
@@ -465,8 +507,12 @@ mod tests {
         mock: MockTestClient,
         request: CreateObjectWriteSessionRequest,
     ) -> Result<ParallelUploadSessionTransport<SharedMockClient>> {
-        ParallelUploadSessionTransport::create(SharedMockClient::new(mock), request, test_options())
-            .await
+        ParallelUploadSessionTransport::create(
+            SharedMockClient::new(mock),
+            request,
+            &test_options(),
+        )
+        .await
     }
 
     fn transport(
@@ -476,7 +522,6 @@ mod tests {
     ) -> ParallelUploadSessionTransport<SharedMockClient> {
         ParallelUploadSessionTransport {
             client: SharedMockClient::new(mock),
-            options: test_options(),
             session_name: session_name.to_string(),
             request_params: session_request_params(session_name).expect("valid test session name"),
             segment_size_bytes: SEGMENT_SIZE,
@@ -627,16 +672,20 @@ mod tests {
         fn need_send<T: Send>(_val: &T) {}
 
         let client = SharedMockClient::new(MockTestClient::new());
-        let create =
-            ParallelUploadSessionTransport::create(client, create_request(), test_options());
+        let opts = test_options();
+        let create = ParallelUploadSessionTransport::create(client, create_request(), &opts);
         need_send(&create);
 
         let transport = transport(MockTestClient::new(), SESSION, &[]);
-        let write = transport.write_segment(1, SegmentPayload::new(Payload::from("hello")));
+        let write = transport.write_segment(
+            SegmentPayload::new(Payload::from("hello")),
+            WriteSegmentRequest::new().set_segment_number(1),
+            test_options(),
+        );
         need_send(&write);
-        let finalize = transport.finalize();
+        let finalize = transport.finalize(FinalizeSessionRequest::new(), test_options());
         need_send(&finalize);
-        let abort = transport.abort();
+        let abort = transport.abort(AbortSessionRequest::new(), test_options());
         need_send(&abort);
     }
 
@@ -704,11 +753,10 @@ mod tests {
         let mut options = test_options();
         options.with_user_agent("test-agent");
         let transport =
-            ParallelUploadSessionTransport::create(SharedMockClient::new(mock), request, options)
+            ParallelUploadSessionTransport::create(SharedMockClient::new(mock), request, &options)
                 .await?;
         assert_eq!(transport.name(), SESSION);
         assert_eq!(transport.segment_size_bytes(), SEGMENT_SIZE);
-        assert_eq!(transport.options.user_agent.as_deref(), Some("test-agent"));
         Ok(())
     }
 
@@ -786,7 +834,8 @@ mod tests {
 
         let mut transport = transport(mock, SESSION, &[]);
         transport.params = Some(params.clone());
-        transport.options.with_user_agent("test-agent");
+        let mut options = test_options();
+        options.with_user_agent("test-agent");
 
         // The empty chunk is skipped.
         let payload = SegmentPayload::new(Payload::from(vec![
@@ -794,7 +843,13 @@ mod tests {
             Bytes::new(),
             Bytes::from_static(b" world"),
         ]));
-        let got = transport.write_segment(1, payload).await?;
+        let got = transport
+            .write_segment(
+                payload,
+                WriteSegmentRequest::new().set_segment_number(1),
+                options,
+            )
+            .await?;
         let want = Segment::new()
             .set_name(format!("{SESSION}/segments/1"))
             .set_size_bytes(11)
@@ -845,7 +900,7 @@ mod tests {
         let mut transport = transport(mock, SESSION, &[]);
         transport.segment_size_bytes = data.len() as u64;
         let payload = SegmentPayload::new(Payload::from(data.clone()));
-        let got = transport.write_segment(2, payload).await?;
+        let got = write_segment(&transport, 2, payload).await?;
         assert_eq!(got.size_bytes, size);
 
         let requests = requests.await?;
@@ -882,7 +937,7 @@ mod tests {
         let mut transport = transport(mock, SESSION, &[]);
         transport.params = Some(params.clone());
         let payload = SegmentPayload::new(Payload::from(Bytes::new()));
-        let got = transport.write_segment(1, payload).await?;
+        let got = write_segment(&transport, 1, payload).await?;
         assert_eq!(got.size_bytes, 0);
         assert_eq!(completed(&transport), BTreeMap::from([(1, 0)]));
 
@@ -904,7 +959,7 @@ mod tests {
 
         let transport = transport(mock, SESSION, &[(1, 5)]);
         let payload = SegmentPayload::new(Payload::from("override"));
-        let got = transport.write_segment(1, payload).await?;
+        let got = write_segment(&transport, 1, payload).await?;
         assert_eq!(got.size_bytes, 8);
         assert_eq!(completed(&transport), BTreeMap::from([(1, 8)]));
         Ok(())
@@ -920,8 +975,7 @@ mod tests {
 
         let transport = transport(mock, SESSION, &[]);
         let payload = SegmentPayload::new(Payload::from(Bytes::from(vec![0_u8; size])));
-        let err = transport
-            .write_segment(segment_number, payload)
+        let err = write_segment(&transport, segment_number, payload)
             .await
             .unwrap_err();
         assert!(err.is_binding(), "{err:?}");
@@ -948,7 +1002,7 @@ mod tests {
         ]);
         let payload = scripted_payload(items);
         let transport = transport(mock, SESSION, &[]);
-        let err = transport.write_segment(1, payload).await.unwrap_err();
+        let err = write_segment(&transport, 1, payload).await.unwrap_err();
         assert!(err.is_binding(), "{err:?}");
         assert!(completed(&transport).is_empty());
         let requests = requests.await?;
@@ -969,7 +1023,7 @@ mod tests {
                 .chain([Err(ErrorKind::BrokenPipe)]);
         let payload = scripted_payload(items);
         let transport = transport(mock, SESSION, &[]);
-        let err = transport.write_segment(1, payload).await.unwrap_err();
+        let err = write_segment(&transport, 1, payload).await.unwrap_err();
         assert!(err.is_serialization(), "{err:?}");
         assert_eq!(
             err.source()
@@ -1001,7 +1055,9 @@ mod tests {
             });
 
         let transport = transport(mock, SESSION, &[]);
-        let err = transport.write_segment(1, many_chunks()).await.unwrap_err();
+        let err = write_segment(&transport, 1, many_chunks())
+            .await
+            .unwrap_err();
         assert_eq!(
             err.status().map(|s| s.code),
             Some(Code::PermissionDenied),
@@ -1032,7 +1088,9 @@ mod tests {
             });
 
         let transport = transport(mock, SESSION, &[]);
-        let err = transport.write_segment(1, many_chunks()).await.unwrap_err();
+        let err = write_segment(&transport, 1, many_chunks())
+            .await
+            .unwrap_err();
         assert_eq!(
             err.status().map(|s| s.code),
             Some(Code::Unavailable),
@@ -1063,7 +1121,7 @@ mod tests {
         let transport = transport(mock, SESSION, &[]);
         let chunks = vec![Bytes::from_static(b"x"); chunk_count];
         let payload = SegmentPayload::new(Payload::from(chunks));
-        let err = transport.write_segment(1, payload).await.unwrap_err();
+        let err = write_segment(&transport, 1, payload).await.unwrap_err();
         assert!(err.is_io(), "{err:?}");
         assert!(err.to_string().contains("before finish_write"), "{err:?}");
         assert!(completed(&transport).is_empty());
@@ -1090,7 +1148,7 @@ mod tests {
 
         let transport = transport(mock, SESSION, &[]);
         let payload = SegmentPayload::new(Payload::from("hello"));
-        let err = transport.write_segment(1, payload).await.unwrap_err();
+        let err = write_segment(&transport, 1, payload).await.unwrap_err();
         assert_eq!(
             err.status().map(|s| s.code),
             Some(Code::Unavailable),
@@ -1114,7 +1172,7 @@ mod tests {
 
         let transport = transport(mock, SESSION, &[]);
         let payload = SegmentPayload::new(Payload::from("hello"));
-        let err = transport.write_segment(1, payload).await.unwrap_err();
+        let err = write_segment(&transport, 1, payload).await.unwrap_err();
         if expect_io {
             assert!(err.is_io(), "{err:?}");
         } else {
@@ -1148,9 +1206,12 @@ mod tests {
             });
 
         let segments = [(1, SEGMENT_SIZE), (2, SEGMENT_SIZE), (3, 5)];
-        let mut transport = transport(mock, SESSION, &segments);
-        transport.options.with_user_agent("test-agent");
-        let got = transport.finalize().await?;
+        let transport = transport(mock, SESSION, &segments);
+        let mut options = test_options();
+        options.with_user_agent("test-agent");
+        let got = transport
+            .finalize(FinalizeSessionRequest::new(), options)
+            .await?;
         let want = Object::new()
             .set_bucket(BUCKET)
             .set_name(OBJECT)
@@ -1174,7 +1235,7 @@ mod tests {
             });
 
         let transport = transport(mock, SESSION, segments);
-        let _ = transport.finalize().await?;
+        let _ = finalize(&transport).await?;
         Ok(())
     }
 
@@ -1205,7 +1266,7 @@ mod tests {
             .lock()
             .expect("never poisoned")
             .insert(1, 5);
-        let _ = transport.finalize().await?;
+        let _ = finalize(&transport).await?;
         Ok(())
     }
 
@@ -1242,7 +1303,7 @@ mod tests {
             .lock()
             .expect("never poisoned")
             .insert(1, 5);
-        let _ = transport.finalize().await?;
+        let _ = finalize(&transport).await?;
         Ok(())
     }
 
@@ -1257,7 +1318,7 @@ mod tests {
         mock.expect_finalize_object_write_session().never();
 
         let transport = transport(mock, SESSION, segments);
-        let err = transport.finalize().await.unwrap_err();
+        let err = finalize(&transport).await.unwrap_err();
         assert!(err.is_binding(), "{err:?}");
     }
 
@@ -1269,7 +1330,7 @@ mod tests {
             .return_once(|_, _, _, _, _, _| Err(permanent_error()));
 
         let transport = transport(mock, SESSION, &[(1, 5)]);
-        let err = transport.finalize().await.unwrap_err();
+        let err = finalize(&transport).await.unwrap_err();
         assert_eq!(err.status(), permanent_error().status(), "{err:?}");
     }
 
@@ -1291,9 +1352,10 @@ mod tests {
             });
 
         // A session can be aborted before any segment is complete.
-        let mut transport = transport(mock, SESSION, &[]);
-        transport.options.with_user_agent("test-agent");
-        let got = transport.abort().await?;
+        let transport = transport(mock, SESSION, &[]);
+        let mut options = test_options();
+        options.with_user_agent("test-agent");
+        let got = transport.abort(AbortSessionRequest::new(), options).await?;
         assert_eq!(got, AbortSessionResponse::new());
         Ok(())
     }
@@ -1306,7 +1368,7 @@ mod tests {
             .return_once(|_, _, _, _, _, _| Err(permanent_error()));
 
         let transport = transport(mock, SESSION, &[]);
-        let err = transport.abort().await.unwrap_err();
+        let err = abort(&transport).await.unwrap_err();
         assert_eq!(err.status(), permanent_error().status(), "{err:?}");
     }
 }

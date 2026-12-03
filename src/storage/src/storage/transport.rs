@@ -426,7 +426,7 @@ impl Storage {
         options: RequestOptions,
     ) -> Result<ParallelUploadSession> {
         let transport =
-            ParallelUploadSessionTransport::create(self.inner.grpc.clone(), request, options)
+            ParallelUploadSessionTransport::create(self.inner.grpc.clone(), request, &options)
                 .await?;
         Ok(ParallelUploadSession::new(transport))
     }
@@ -1478,7 +1478,7 @@ mod tests {
         assert_eq!(session.name(), SESSION_NAME);
         assert_eq!(session.segment_size_bytes(), 1024);
 
-        let abort = session.abort().await?;
+        let abort = session.abort().send().await?;
         assert_eq!(abort, AbortSessionResponse::new());
 
         Ok(())

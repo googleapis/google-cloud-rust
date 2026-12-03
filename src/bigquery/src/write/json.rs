@@ -16,22 +16,38 @@
 //!
 //! [`BatchEncoder`][batch::BatchEncoder] encodes a batch of rows,
 //! [`RowEncoder`][row::RowEncoder] decodes one JSON object using [`ColumnMap`],
+//! [`RepeatedEncoder`][repeated::RepeatedEncoder] decodes `REPEATED` arrays,
 //! and [`ValueEncoder`][value::ValueEncoder] converts individual column values.
 
 mod batch;
+mod repeated;
 mod row;
 mod value;
 
 use crate::model::TableFieldSchema;
 use crate::model::table_field_schema::Type;
 use prost_reflect::{FieldDescriptor, MessageDescriptor};
+use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
 use std::collections::HashMap;
+use std::fmt;
 
 /// Pairs a column's protobuf [`FieldDescriptor`] with its BigQuery SQL [`Type`].
 #[derive(Debug)]
 struct Column {
     proto: FieldDescriptor,
     r#type: Type,
+}
+
+impl Column {
+    /// Returns the BigQuery SQL name of this column's type for error messages
+    /// (the element type inside `ARRAY<...>` for `REPEATED` columns).
+    fn sql_type_name(&self) -> &str {
+        match self.r#type {
+            // The Storage Write proto enum calls SQL `FLOAT64` `DOUBLE`.
+            Type::Double => "FLOAT64",
+            _ => self.r#type.name().unwrap_or("UNKNOWN"),
+        }
+    }
 }
 
 /// Case-insensitive lookup map from JSON object keys to BigQuery columns.
@@ -82,6 +98,108 @@ impl ColumnMap {
         })?;
         self.columns.get(index)
     }
+}
+
+/// Safe `serde_json` token visitor that never quotes customer values on type
+/// mismatches and drains rejected containers so malformed JSON still surfaces
+/// as a syntax/EOF error.
+trait JsonVisitor<'de>: Sized {
+    type Value;
+
+    /// Error returned when a JSON token kind is not accepted by this visitor.
+    fn unexpected<E: de::Error>(self) -> E;
+
+    fn visit_null<E: de::Error>(self) -> Result<Self::Value, E> {
+        Err(self.unexpected())
+    }
+
+    fn visit_bool<E: de::Error>(self, _: bool) -> Result<Self::Value, E> {
+        Err(self.unexpected())
+    }
+
+    fn visit_i64<E: de::Error>(self, _: i64) -> Result<Self::Value, E> {
+        Err(self.unexpected())
+    }
+
+    fn visit_u64<E: de::Error>(self, _: u64) -> Result<Self::Value, E> {
+        Err(self.unexpected())
+    }
+
+    fn visit_f64<E: de::Error>(self, _: f64) -> Result<Self::Value, E> {
+        Err(self.unexpected())
+    }
+
+    fn visit_str<E: de::Error>(self, _: &str) -> Result<Self::Value, E> {
+        Err(self.unexpected())
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        while seq.next_element::<de::IgnoredAny>()?.is_some() {}
+        Err(self.unexpected())
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        while map
+            .next_entry::<de::IgnoredAny, de::IgnoredAny>()?
+            .is_some()
+        {}
+        Err(self.unexpected())
+    }
+}
+
+/// Deserializes a JSON value with [`JsonVisitor`], overriding every
+/// `serde_json::Deserializer::deserialize_any` callback so `serde`'s default
+/// error messages never quote customer input values.
+fn deserialize_json<'de, D, V>(deserializer: D, visitor: V) -> Result<V::Value, D::Error>
+where
+    D: Deserializer<'de>,
+    V: JsonVisitor<'de>,
+{
+    struct Adapter<V>(V);
+
+    impl<'de, V: JsonVisitor<'de>> Visitor<'de> for Adapter<V> {
+        type Value = V::Value;
+
+        // Unreachable for `serde_json::Deserializer::deserialize_any` because
+        // every callback is overridden below.
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("a JSON value")
+        }
+
+        fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+            self.0.visit_null()
+        }
+
+        fn visit_bool<E: de::Error>(self, v: bool) -> Result<Self::Value, E> {
+            self.0.visit_bool(v)
+        }
+
+        fn visit_i64<E: de::Error>(self, v: i64) -> Result<Self::Value, E> {
+            self.0.visit_i64(v)
+        }
+
+        fn visit_u64<E: de::Error>(self, v: u64) -> Result<Self::Value, E> {
+            self.0.visit_u64(v)
+        }
+
+        fn visit_f64<E: de::Error>(self, v: f64) -> Result<Self::Value, E> {
+            self.0.visit_f64(v)
+        }
+
+        fn visit_str<E: de::Error>(self, v: &str) -> Result<Self::Value, E> {
+            self.0.visit_str(v)
+        }
+
+        fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+            self.0.visit_seq(seq)
+        }
+
+        fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+            self.0.visit_map(map)
+        }
+    }
+
+    deserializer.deserialize_any(Adapter(visitor))
 }
 
 #[cfg(test)]
@@ -139,5 +257,46 @@ mod tests {
         let map = ColumnMap::new(&root, &[]);
         assert!(map.get("").is_none());
         assert!(map.get("id").is_none());
+    }
+
+    #[test]
+    fn json_visitor_rejects_tokens_without_leaking_values() {
+        struct RejectAll;
+
+        impl<'de> JsonVisitor<'de> for RejectAll {
+            type Value = ();
+
+            fn unexpected<E: de::Error>(self) -> E {
+                de::Error::custom("rejected")
+            }
+        }
+
+        for json in [
+            "null",
+            "true",
+            "false",
+            "12345",
+            "-12345",
+            "123.45",
+            r#""secret_pii""#,
+            r#"["secret_pii"]"#,
+            r#"{"k": "secret_pii"}"#,
+        ] {
+            let mut de = serde_json::Deserializer::from_str(json);
+            let err = deserialize_json(&mut de, RejectAll).expect_err(json);
+            assert!(err.is_data(), "{json}: {err}");
+            let msg = err.to_string();
+            assert!(msg.starts_with("rejected"), "{json}: {msg}");
+            for forbidden in ["secret_pii", "12345", "123.45", "true", "false"] {
+                assert!(!msg.contains(forbidden), "{json}: {msg}");
+            }
+        }
+
+        for bad_json in [r#"["secret_pii","#, r#"{"secret_pii": [1,"#] {
+            let mut de = serde_json::Deserializer::from_str(bad_json);
+            let err = deserialize_json(&mut de, RejectAll).expect_err(bad_json);
+            assert!(!err.is_data(), "{bad_json}: {err}");
+            assert!(!err.to_string().contains("secret_pii"), "{bad_json}: {err}");
+        }
     }
 }

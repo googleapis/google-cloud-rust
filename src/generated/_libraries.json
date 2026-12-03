@@ -80,6 +80,15 @@
       "Product": "Agent Registry API"
     }
   ],
+  "google-cloud-agentregistryendpoint-v1": [
+    {
+      "PkgName": "google-cloud-agentregistryendpoint-v1",
+      "Language": "Rust",
+      "DocsURL": "https://docs.rs/google-cloud-agentregistryendpoint-v1/latest",
+      "APIShortname": "agentregistryendpoint",
+      "Product": "Agent Registry Endpoint API"
+    }
+  ],
   "google-cloud-aiplatform-v1": [
     {
       "PkgName": "google-cloud-aiplatform-v1",
@@ -1824,6 +1833,15 @@
       "DocsURL": "https://docs.rs/google-cloud-type/latest",
       "APIShortname": "type",
       "Product": "Common Types"
+    }
+  ],
+  "google-cloud-universalledger-v1": [
+    {
+      "PkgName": "google-cloud-universalledger-v1",
+      "Language": "Rust",
+      "DocsURL": "https://docs.rs/google-cloud-universalledger-v1/latest",
+      "APIShortname": "universalledger",
+      "Product": "Universal Ledger API"
     }
   ],
   "google-cloud-vectorsearch-v1": [

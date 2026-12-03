@@ -14,12 +14,11 @@
 
 //! Encodes individual column JSON values into [`prost_reflect::Value`]s.
 
-use super::Column;
+use super::{Column, JsonVisitor, deserialize_json};
 use crate::model::table_field_schema::Type;
 use prost_reflect::Value;
-use serde::de::{self, DeserializeSeed, Deserializer, MapAccess, SeqAccess, Visitor};
+use serde::de::{self, DeserializeSeed, Deserializer};
 use serde_json::value::RawValue;
-use std::fmt;
 
 fn parse_f64(s: &str) -> Option<f64> {
     let f = s.parse::<f64>().ok()?;
@@ -40,20 +39,12 @@ fn parse_f64(s: &str) -> Option<f64> {
 pub(super) struct ValueEncoder<'a>(pub(super) &'a Column);
 
 impl ValueEncoder<'_> {
-    fn expected_type(&self) -> &str {
-        match self.0.r#type {
-            // The Storage Write proto enum calls SQL `FLOAT64` `DOUBLE`.
-            Type::Double => "FLOAT64",
-            _ => self.0.r#type.name().unwrap_or("UNKNOWN"),
-        }
-    }
-
-    fn invalid_value<E: de::Error>(self) -> Result<Option<Value>, E> {
-        Err(de::Error::custom(format!(
+    fn invalid_value<E: de::Error>(self) -> E {
+        de::Error::custom(format!(
             "invalid value for field '{}': expected {}",
             self.0.proto.name(),
-            self.expected_type()
-        )))
+            self.0.sql_type_name()
+        ))
     }
 
     // Reads the raw JSON token so numbers keep their exact text.
@@ -76,7 +67,7 @@ impl ValueEncoder<'_> {
             return Ok(Some(Value::String(s)));
         }
         if raw.starts_with(['[', '{']) {
-            return self.invalid_value();
+            return Err(self.invalid_value());
         }
         // Remaining valid JSON tokens are booleans and numbers.
         Ok(Some(Value::String(raw.to_owned())))
@@ -96,7 +87,7 @@ impl<'de> DeserializeSeed<'de> for ValueEncoder<'_> {
             | Type::Datetime
             | Type::Time
             | Type::Geography
-            | Type::Interval => deserializer.deserialize_any(self),
+            | Type::Interval => deserialize_json(deserializer, self),
             _ => Err(de::Error::custom(format!(
                 "unsupported type '{}' for field '{}'",
                 self.0.r#type,
@@ -106,14 +97,14 @@ impl<'de> DeserializeSeed<'de> for ValueEncoder<'_> {
     }
 }
 
-impl<'de> Visitor<'de> for ValueEncoder<'_> {
+impl<'de> JsonVisitor<'de> for ValueEncoder<'_> {
     type Value = Option<Value>;
 
-    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "a {} value or null", self.expected_type())
+    fn unexpected<E: de::Error>(self) -> E {
+        self.invalid_value()
     }
 
-    fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+    fn visit_null<E: de::Error>(self) -> Result<Self::Value, E> {
         Ok(None)
     }
 
@@ -121,7 +112,7 @@ impl<'de> Visitor<'de> for ValueEncoder<'_> {
         if self.0.r#type == Type::Bool {
             return Ok(Some(Value::Bool(v)));
         }
-        self.invalid_value()
+        Err(self.invalid_value())
     }
 
     fn visit_str<E: de::Error>(self, v: &str) -> Result<Self::Value, E> {
@@ -130,16 +121,16 @@ impl<'de> Visitor<'de> for ValueEncoder<'_> {
             Type::Bool if v.eq_ignore_ascii_case("false") => Ok(Some(Value::Bool(false))),
             Type::Int64 => match v.parse::<i64>() {
                 Ok(n) => Ok(Some(Value::I64(n))),
-                Err(_) => self.invalid_value(),
+                Err(_) => Err(self.invalid_value()),
             },
             Type::Double => match parse_f64(v) {
                 Some(f) => Ok(Some(Value::F64(f))),
-                None => self.invalid_value(),
+                None => Err(self.invalid_value()),
             },
             Type::Date | Type::Datetime | Type::Time | Type::Geography | Type::Interval => {
                 Ok(Some(Value::String(v.to_owned())))
             }
-            _ => self.invalid_value(),
+            _ => Err(self.invalid_value()),
         }
     }
 
@@ -147,7 +138,7 @@ impl<'de> Visitor<'de> for ValueEncoder<'_> {
         match self.0.r#type {
             Type::Int64 => Ok(Some(Value::I64(v))),
             Type::Double => Ok(Some(Value::F64(v as f64))),
-            _ => self.invalid_value(),
+            _ => Err(self.invalid_value()),
         }
     }
 
@@ -155,33 +146,18 @@ impl<'de> Visitor<'de> for ValueEncoder<'_> {
         match self.0.r#type {
             Type::Int64 => match i64::try_from(v) {
                 Ok(n) => Ok(Some(Value::I64(n))),
-                Err(_) => self.invalid_value(),
+                Err(_) => Err(self.invalid_value()),
             },
             Type::Double => Ok(Some(Value::F64(v as f64))),
-            _ => self.invalid_value(),
+            _ => Err(self.invalid_value()),
         }
     }
 
     fn visit_f64<E: de::Error>(self, v: f64) -> Result<Self::Value, E> {
         match self.0.r#type {
             Type::Double if v.is_finite() => Ok(Some(Value::F64(v))),
-            _ => self.invalid_value(),
+            _ => Err(self.invalid_value()),
         }
-    }
-
-    // Drain nested tokens first so broken JSON inside `[...]` or `{...}` still
-    // surfaces as a syntax/EOF error rather than a type mismatch.
-    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
-        while seq.next_element::<de::IgnoredAny>()?.is_some() {}
-        self.invalid_value()
-    }
-
-    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-        while map
-            .next_entry::<de::IgnoredAny, de::IgnoredAny>()?
-            .is_some()
-        {}
-        self.invalid_value()
     }
 }
 

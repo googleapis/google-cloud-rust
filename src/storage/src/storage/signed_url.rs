@@ -653,7 +653,7 @@ impl SignedUrlBuilder {
         .join("\n");
 
         let canonical_request_hash = Sha256::digest(canonical_request.as_bytes());
-        let canonical_request_hash = hex::encode(canonical_request_hash);
+        let canonical_request_hash = base16ct::lower::encode_string(&canonical_request_hash);
 
         let string_to_sign = [
             "GOOG4-RSA-SHA256".to_string(),
@@ -668,7 +668,7 @@ impl SignedUrlBuilder {
             .await
             .map_err(SigningError::signing)?;
 
-        let signature = hex::encode(signature);
+        let signature = base16ct::lower::encode_string(&signature);
 
         let signed_url = format!(
             "{}?{}&X-Goog-Signature={}",

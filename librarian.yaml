@@ -222,6 +222,14 @@ libraries:
         - name: google-cloud-apphub-v1
           package: google-cloud-apphub-v1
           source: google.cloud.apphub.v1
+  - name: google-cloud-agentregistryendpoint-v1
+    version: 1.0.0
+    copyright_year: "2026"
+    rust:
+      package_dependencies:
+        - name: google-cloud-agentregistry-v1
+          package: google-cloud-agentregistry-v1
+          source: google.cloud.agentregistry.v1
   - name: google-cloud-aiplatform-v1
     version: 1.19.0
     copyright_year: "2025"
@@ -424,6 +432,17 @@ libraries:
         - name: google-cloud-apps-script-type
           package: google-cloud-apps-script-type
           source: google.apps.script.type
+  - name: google-cloud-apps-script-type-meet
+    version: 1.0.0
+    apis:
+      - path: google/apps/script/type/meet
+    copyright_year: "2026"
+    output: src/generated/apps/script/meet
+    rust:
+      package_dependencies:
+        - name: google-cloud-apps-script-type
+          package: google-cloud-apps-script-type
+          source: google.apps.script.type
   - name: google-cloud-apps-script-type-sheets
     version: 1.8.0
     apis:
@@ -511,7 +530,7 @@ libraries:
     version: 2.4.0
     copyright_year: "2025"
   - name: google-cloud-bigquery
-    version: 0.20.0
+    version: 0.21.0
     copyright_year: "2026"
     output: src/bigquery
     rust:
@@ -572,7 +591,7 @@ libraries:
     version: 1.13.0
     copyright_year: "2025"
   - name: google-cloud-bigquery-derive
-    version: 0.3.0
+    version: 0.4.0
     copyright_year: "2026"
     output: src/bigquery-derive
   - name: google-cloud-bigquery-migration-v2
@@ -1105,6 +1124,9 @@ libraries:
         - name: google-cloud-apps-script-type-gmail
           package: google-cloud-apps-script-type-gmail
           source: google.apps.script.type.gmail
+        - name: google-cloud-apps-script-type-meet
+          package: google-cloud-apps-script-type-meet
+          source: google.apps.script.type.meet
         - name: google-cloud-apps-script-type-sheets
           package: google-cloud-apps-script-type-sheets
           source: google.apps.script.type.sheets
@@ -1808,6 +1830,9 @@ libraries:
     copyright_year: "2024"
     rust:
       package_name_override: google-cloud-type
+  - name: google-cloud-universalledger-v1
+    version: 1.0.0
+    copyright_year: "2026"
   - name: google-cloud-vectorsearch-v1
     version: 1.7.0
     copyright_year: "2026"
