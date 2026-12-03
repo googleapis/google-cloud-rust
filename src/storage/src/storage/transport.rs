@@ -1353,6 +1353,7 @@ mod tests {
         };
         use crate::model_ext::AbortSessionResponse;
         use google_cloud_gax::error::rpc::Code;
+        use httptest::responders::Responder;
         use pretty_assertions::assert_eq;
 
         const SESSION_NAME: &str =
@@ -1374,12 +1375,7 @@ mod tests {
                     ))),
                 ])
                 .times(1)
-                .respond_with(
-                    status_code(200)
-                        .append_header("content-type", "application/grpc")
-                        .append_header("grpc-status", "5")
-                        .append_header("grpc-message", "not here"),
-                ),
+                .respond_with(grpc_error("5", "not here")),
             );
 
             let client = crate::client::Storage::builder()
@@ -1406,6 +1402,20 @@ mod tests {
             body.extend_from_slice(&(payload.len() as u32).to_be_bytes());
             body.extend_from_slice(&payload);
             body
+        }
+
+        fn grpc_ok<M: prost::Message>(message: &M) -> impl Responder + use<M> {
+            status_code(200)
+                .append_header("content-type", "application/grpc")
+                .append_header("grpc-status", "0")
+                .body(grpc_frame(message))
+        }
+
+        fn grpc_error(code: &str, message: &str) -> impl Responder + use<> {
+            status_code(200)
+                .append_header("content-type", "application/grpc")
+                .append_header("grpc-status", code)
+                .append_header("grpc-message", message)
         }
 
         fn expect_create_object_write_session(server: &Server) {
@@ -1438,12 +1448,7 @@ mod tests {
                     request::body(grpc_frame(&want_create)),
                 ])
                 .times(1)
-                .respond_with(
-                    status_code(200)
-                        .append_header("content-type", "application/grpc")
-                        .append_header("grpc-status", "0")
-                        .body(grpc_frame(&session_proto)),
-                ),
+                .respond_with(grpc_ok(&session_proto)),
             );
         }
 
@@ -1463,12 +1468,7 @@ mod tests {
                     })),
                 ])
                 .times(1)
-                .respond_with(
-                    status_code(200)
-                        .append_header("content-type", "application/grpc")
-                        .append_header("grpc-status", "0")
-                        .body(grpc_frame(&())),
-                ),
+                .respond_with(grpc_ok(&())),
             );
 
             let client = crate::client::Storage::builder()
@@ -1499,12 +1499,7 @@ mod tests {
                     request::headers(contains(("x-goog-request-params", SESSION_BUCKET_PARAM))),
                 ])
                 .times(1)
-                .respond_with(
-                    status_code(200)
-                        .append_header("content-type", "application/grpc")
-                        .append_header("grpc-status", "5")
-                        .append_header("grpc-message", "not here"),
-                ),
+                .respond_with(grpc_error("5", "not here")),
             );
 
             let client = crate::client::Storage::builder()
@@ -1572,12 +1567,7 @@ mod tests {
                     request::body(want_write_body),
                 ])
                 .times(1)
-                .respond_with(
-                    status_code(200)
-                        .append_header("content-type", "application/grpc")
-                        .append_header("grpc-status", "0")
-                        .body(grpc_frame(&write_response)),
-                ),
+                .respond_with(grpc_ok(&write_response)),
             );
             server.expect(
                 Expectation::matching(all_of![
@@ -1589,12 +1579,7 @@ mod tests {
                     request::body(grpc_frame(&want_finalize)),
                 ])
                 .times(1)
-                .respond_with(
-                    status_code(200)
-                        .append_header("content-type", "application/grpc")
-                        .append_header("grpc-status", "0")
-                        .body(grpc_frame(&finalized_object)),
-                ),
+                .respond_with(grpc_ok(&finalized_object)),
             );
 
             let client = crate::client::Storage::builder()
