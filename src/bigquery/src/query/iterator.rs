@@ -1098,56 +1098,29 @@ mod tests {
 
     #[tokio::test]
     async fn test_row_iterator_storage_read_multi_stream_session() -> TestResult {
-        use crate::model::{ArrowRecordBatch, ArrowSchema, ReadSession, ReadStream};
-        use crate::query::tests::MockRead;
-        use arrow::array::Int64Array;
-        use arrow::datatypes::{DataType, Field, Schema as ArrowSchemaDef};
-        use arrow::ipc::writer::StreamWriter;
-        use google_cloud_bigquery_v2::model::{
-            Job, JobConfiguration, JobConfigurationQuery, TableReference,
+        use crate::model::{ArrowSchema, ReadSession, ReadStream};
+        use crate::query::storage_reader::tests::{
+            arrow_batch_response, encode_int64_schema_and_batch, job_with_dest_table,
         };
+        use crate::query::tests::MockRead;
         use google_cloud_gax::streaming::ResponseStream;
         use tokio::sync::mpsc;
 
-        let arrow_schema = Arc::new(ArrowSchemaDef::new(vec![Field::new(
-            "col",
-            DataType::Int64,
-            false,
-        )]));
-        let mut schema_buf = Vec::new();
-        let _ = StreamWriter::try_new(&mut schema_buf, &arrow_schema)?;
-
-        let encode_batch = |values: Vec<i64>| -> anyhow::Result<bytes::Bytes> {
-            let batch = RecordBatch::try_new(
-                arrow_schema.clone(),
-                vec![Arc::new(Int64Array::from(values))],
-            )?;
-            let mut buf = Vec::new();
-            let mut writer = StreamWriter::try_new(&mut buf, &arrow_schema)?;
-            writer.write(&batch)?;
-            Ok(bytes::Bytes::from(buf[schema_buf.len()..].to_vec()))
-        };
-        let batch0 = encode_batch(vec![10, 20])?;
-        let batch1 = encode_batch(vec![30, 40])?;
+        let (schema_bytes, batch0) =
+            encode_int64_schema_and_batch(vec![10, 20]).map_err(|e| anyhow::anyhow!("{e}"))?;
+        let (_, batch1) =
+            encode_int64_schema_and_batch(vec![30, 40]).map_err(|e| anyhow::anyhow!("{e}"))?;
 
         let mut mock_job = MockJobService::new();
         mock_job.expect_get_query_results().never();
         mock_job.expect_get_job().times(1).returning(|_, _| {
-            Ok(Response::from(
-                Job::new().set_configuration(
-                    JobConfiguration::new().set_query(
-                        JobConfigurationQuery::new().set_destination_table(
-                            TableReference::new()
-                                .set_project_id("dest_project")
-                                .set_dataset_id("_anon_ds")
-                                .set_table_id("anon_tbl"),
-                        ),
-                    ),
-                ),
-            ))
+            Ok(Response::from(job_with_dest_table(
+                "dest_project",
+                "_anon_ds",
+                "anon_tbl",
+            )))
         });
 
-        let schema_bytes = bytes::Bytes::from(schema_buf);
         let mut mock_read = MockRead::new();
         mock_read
             .expect_create_read_session()
@@ -1166,32 +1139,25 @@ mod tests {
             .expect_read_rows()
             .times(2)
             .returning(move |req, _| {
-                let batch_bytes = match req.read_stream.as_str() {
-                    "sessions/s1/streams/0" => batch0.clone(),
-                    "sessions/s1/streams/1" => batch1.clone(),
-                    other => panic!("unexpected stream: {other}"),
+                let batch = if req.read_stream.ends_with("/0") {
+                    batch0.clone()
+                } else {
+                    batch1.clone()
                 };
                 let (tx, rx) = mpsc::channel(1);
-                tx.try_send(Ok(crate::model::ReadRowsResponse::default().set_rows(
-                    crate::model::read_rows_response::Rows::ArrowRecordBatch(Box::new(
-                        ArrowRecordBatch::default().set_serialized_record_batch(batch_bytes),
-                    )),
-                )))
-                .expect("channel has capacity");
+                tx.try_send(Ok(arrow_batch_response(batch)))
+                    .expect("channel has capacity");
                 Ok(ResponseStream::from(rx))
             });
 
-        let job_service = create_job_service(mock_job);
-        let read_client = Arc::new(crate::client::Read::from_stub(mock_read));
-
         let mut q = create_test_complete_query(
-            job_service,
+            create_job_service(mock_job),
             Some(create_test_job_ref()),
             vec![create_test_row("cached_rest_row")],
             Some("rest_page_token".to_string()),
         );
-        q.read_client = Some(read_client);
-        q.metadata.total_rows = Some(10_000_000); // above DEFAULT_MULTI_STREAM_THRESHOLD
+        q.read_client = Some(Arc::new(crate::client::Read::from_stub(mock_read)));
+        q.metadata.total_rows = Some(10_000_000);
 
         let mut iter = q.read();
         let mut got = Vec::new();
