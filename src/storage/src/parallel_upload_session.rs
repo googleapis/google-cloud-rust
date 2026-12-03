@@ -15,6 +15,7 @@
 //! Defines the session handle and segment payload for [Storage::parallel_upload][crate::client::Storage::parallel_upload].
 
 use crate::builder::storage::{AbortSession, FinalizeSession, WriteSegment};
+use crate::request_options::RequestOptions;
 use crate::storage::parallel_upload::stub::dynamic::ParallelUploadSession as ParallelUploadSessionStub;
 use crate::streaming_source::{Payload, Seek, StreamingSource};
 use std::sync::Arc;
@@ -30,6 +31,7 @@ pub use crate::storage::parallel_upload::segment_payload::SegmentPayload;
 #[derive(Clone, Debug)]
 pub struct ParallelUploadSession {
     inner: Arc<dyn ParallelUploadSessionStub>,
+    options: RequestOptions,
 }
 
 impl ParallelUploadSession {
@@ -53,7 +55,12 @@ impl ParallelUploadSession {
         P: StreamingSource + Seek + Clone + Send + Sync + 'static,
     {
         let payload = SegmentPayload::new(segment_payload.into());
-        WriteSegment::new(self.inner.clone(), segment_number, payload)
+        WriteSegment::new(
+            self.inner.clone(),
+            segment_number,
+            payload,
+            self.options.clone(),
+        )
     }
 
     /// Starts a request to finalize the parallel upload session and return the
@@ -61,7 +68,7 @@ impl ParallelUploadSession {
     ///
     /// Call [`FinalizeSession::send`] to execute the finalize RPC.
     pub fn finalize(&self) -> FinalizeSession {
-        FinalizeSession::new(self.inner.clone())
+        FinalizeSession::new(self.inner.clone(), self.options.clone())
     }
 
     /// Starts a request to abort the parallel upload session and discard any
@@ -69,7 +76,7 @@ impl ParallelUploadSession {
     ///
     /// Call [`AbortSession::send`] to execute the abort RPC.
     pub fn abort(&self) -> AbortSession {
-        AbortSession::new(self.inner.clone())
+        AbortSession::new(self.inner.clone(), self.options.clone())
     }
 
     /// Creates a new instance from a stub implementation.
@@ -82,7 +89,13 @@ impl ParallelUploadSession {
     {
         Self {
             inner: Arc::new(inner),
+            options: RequestOptions::new(),
         }
+    }
+
+    pub(crate) fn with_options(mut self, options: RequestOptions) -> Self {
+        self.options = options;
+        self
     }
 
     #[allow(dead_code)]
@@ -94,7 +107,6 @@ impl ParallelUploadSession {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::RequestOptions;
     use crate::model::Object;
     use crate::model_ext::{
         AbortSessionRequest, AbortSessionResponse, FinalizeSessionRequest, Segment,
@@ -103,12 +115,12 @@ mod tests {
     use crate::storage::parallel_upload::mocks::MockSession;
     use bytes::Bytes;
     use static_assertions::assert_impl_all;
+    use std::time::Duration;
 
     fn assert_default_options(options: &RequestOptions) {
-        assert_eq!(options.idempotent(), None);
-        assert!(options.user_agent().is_none());
-        assert!(options.quota_project().is_none());
-        assert!(options.attempt_timeout().is_none());
+        assert_eq!(options.idempotency, None);
+        assert_eq!(options.user_agent, None);
+        assert_eq!(options.quota_project, None);
     }
 
     #[test]
@@ -238,6 +250,42 @@ mod tests {
         let abort_resp = session.abort().send().await?;
         assert_eq!(abort_resp, AbortSessionResponse::new());
         let _ = session.into_parts();
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn session_forwards_seeded_options() -> anyhow::Result<()> {
+        let mut seeded = RequestOptions::new();
+        seeded.with_user_agent("session-agent");
+        seeded.set_quota_project("session-project");
+        seeded.set_bidi_attempt_timeout(Duration::from_secs(15));
+
+        let mut mock = MockSession::new();
+        mock.expect_write_segment()
+            .times(1)
+            .returning(|_, _, options| {
+                assert_eq!(options.user_agent.as_deref(), Some("session-agent"));
+                assert_eq!(options.quota_project.as_deref(), Some("session-project"));
+                assert_eq!(options.bidi_attempt_timeout, Duration::from_secs(15));
+                Ok(Segment::new())
+            });
+        mock.expect_finalize().times(1).returning(|_, options| {
+            assert_eq!(options.user_agent.as_deref(), Some("session-agent"));
+            assert_eq!(options.quota_project.as_deref(), Some("session-project"));
+            assert_eq!(options.bidi_attempt_timeout, Duration::from_secs(15));
+            Ok(Object::new())
+        });
+        mock.expect_abort().times(1).returning(|_, options| {
+            assert_eq!(options.user_agent.as_deref(), Some("session-agent"));
+            assert_eq!(options.quota_project.as_deref(), Some("session-project"));
+            assert_eq!(options.bidi_attempt_timeout, Duration::from_secs(15));
+            Ok(AbortSessionResponse::new())
+        });
+
+        let session = ParallelUploadSession::new(mock).with_options(seeded);
+        let _ = session.write_segment(1, "hello").send().await?;
+        let _ = session.finalize().send().await?;
+        let _ = session.abort().send().await?;
         Ok(())
     }
 }

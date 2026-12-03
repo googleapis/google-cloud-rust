@@ -12,7 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::GaxRequestOptions;
 use super::segment_payload::SegmentPayload;
 use super::stub::dynamic::ParallelUploadSession as ParallelUploadSessionStub;
 use crate::Result;
@@ -20,6 +19,7 @@ use crate::model::Object;
 use crate::model_ext::{
     AbortSessionRequest, AbortSessionResponse, FinalizeSessionRequest, Segment, WriteSegmentRequest,
 };
+use crate::request_options::RequestOptions;
 use std::sync::Arc;
 
 /// A request builder for
@@ -31,7 +31,7 @@ pub struct WriteSegment {
     inner: Arc<dyn ParallelUploadSessionStub>,
     payload: SegmentPayload,
     request: WriteSegmentRequest,
-    options: GaxRequestOptions,
+    options: RequestOptions,
 }
 
 impl WriteSegment {
@@ -39,12 +39,13 @@ impl WriteSegment {
         inner: Arc<dyn ParallelUploadSessionStub>,
         segment_number: u32,
         payload: SegmentPayload,
+        options: RequestOptions,
     ) -> Self {
         Self {
             inner,
             payload,
             request: WriteSegmentRequest::new().set_segment_number(segment_number),
-            options: GaxRequestOptions::default(),
+            options,
         }
     }
 
@@ -70,15 +71,15 @@ impl WriteSegment {
 pub struct FinalizeSession {
     inner: Arc<dyn ParallelUploadSessionStub>,
     request: FinalizeSessionRequest,
-    options: GaxRequestOptions,
+    options: RequestOptions,
 }
 
 impl FinalizeSession {
-    pub(crate) fn new(inner: Arc<dyn ParallelUploadSessionStub>) -> Self {
+    pub(crate) fn new(inner: Arc<dyn ParallelUploadSessionStub>, options: RequestOptions) -> Self {
         Self {
             inner,
             request: FinalizeSessionRequest::new(),
-            options: GaxRequestOptions::default(),
+            options,
         }
     }
 
@@ -100,15 +101,15 @@ impl FinalizeSession {
 pub struct AbortSession {
     inner: Arc<dyn ParallelUploadSessionStub>,
     request: AbortSessionRequest,
-    options: GaxRequestOptions,
+    options: RequestOptions,
 }
 
 impl AbortSession {
-    pub(crate) fn new(inner: Arc<dyn ParallelUploadSessionStub>) -> Self {
+    pub(crate) fn new(inner: Arc<dyn ParallelUploadSessionStub>, options: RequestOptions) -> Self {
         Self {
             inner,
             request: AbortSessionRequest::new(),
-            options: GaxRequestOptions::default(),
+            options,
         }
     }
 

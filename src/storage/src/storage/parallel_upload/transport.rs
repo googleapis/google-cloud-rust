@@ -15,7 +15,7 @@
 //! Implements parallel upload sessions over gRPC.
 
 use super::segment_payload::SegmentPayload;
-use super::{Client, GaxRequestOptions, GrpcClient, TonicStreaming};
+use super::{Client, GrpcClient, TonicStreaming};
 use crate::google::storage::v2;
 use crate::model::Object;
 use crate::model_ext::{
@@ -62,7 +62,6 @@ enum SendOutcome {
 /// - `T`: a type implementing the [`Client`] trait (mocked in unit tests).
 pub(crate) struct ParallelUploadSessionTransport<T = GrpcClient> {
     client: T,
-    options: RequestOptions,
     session_name: String,
     request_params: String,
     segment_size_bytes: u64,
@@ -108,7 +107,6 @@ where
 
         Ok(Self {
             client,
-            options,
             session_name: session.name,
             request_params,
             segment_size_bytes,
@@ -141,6 +139,7 @@ where
         &self,
         segment_number: u32,
         segment_payload: &mut SegmentPayload,
+        options: &RequestOptions,
     ) -> Result<Segment> {
         let hint = segment_payload.size_hint().await?;
         if hint.lower() > self.segment_size_bytes {
@@ -152,7 +151,7 @@ where
         // not arrive until the service receives `finish_write`.
         let (outcome, segment) = tokio::try_join!(
             self.send_segment_requests(segment_number, segment_payload, tx),
-            self.recv_segment_response(rx),
+            self.recv_segment_response(options, rx),
         )?;
         let SendOutcome::Sent(bytes_written) = outcome else {
             return Err(Error::io(
@@ -222,6 +221,7 @@ where
 
     async fn recv_segment_response(
         &self,
+        options: &RequestOptions,
         rx: Receiver<v2::BidiWriteSegmentRequest>,
     ) -> Result<v2::Segment> {
         let response = self
@@ -230,7 +230,7 @@ where
                 method("BidiWriteSegment"),
                 PathAndQuery::from_static("/google.storage.v2.Storage/BidiWriteSegment"),
                 rx,
-                self.options.gax(),
+                options.gax(),
                 &X_GOOG_API_CLIENT_HEADER,
                 &self.request_params,
             )
@@ -297,23 +297,22 @@ where
         &self,
         mut payload: SegmentPayload,
         req: WriteSegmentRequest,
-        _options: GaxRequestOptions,
+        options: RequestOptions,
     ) -> Result<Segment> {
-        // TODO: merge per-call `RequestOptions` with session defaults once option setters are added.
         if req.segment_number == 0 {
             return Err(Error::binding("segment_number must be at least 1"));
         }
         // TODO: add per-segment retries, redirects, and hedging in follow-ups.
-        self.write_segment_once(req.segment_number, &mut payload)
+        self.write_segment_once(req.segment_number, &mut payload, &options)
             .await
     }
 
     async fn finalize(
         &self,
         _req: FinalizeSessionRequest,
-        _options: GaxRequestOptions,
+        options: RequestOptions,
     ) -> Result<Object> {
-        // TODO: merge per-call `RequestOptions` and finalize request fields once setters are added.
+        // TODO: apply `FinalizeSessionRequest` fields once setters are added.
         let total_segment_count = self.validated_segment_count()?;
         let request = v2::FinalizeObjectWriteSessionRequest {
             name: self.session_name.clone(),
@@ -329,7 +328,7 @@ where
                 method("FinalizeObjectWriteSession"),
                 PathAndQuery::from_static("/google.storage.v2.Storage/FinalizeObjectWriteSession"),
                 request,
-                self.options.gax(),
+                options.gax(),
                 &X_GOOG_API_CLIENT_HEADER,
                 &self.request_params,
             )
@@ -340,9 +339,8 @@ where
     async fn abort(
         &self,
         _req: AbortSessionRequest,
-        _options: GaxRequestOptions,
+        options: RequestOptions,
     ) -> Result<AbortSessionResponse> {
-        // TODO: merge per-call `RequestOptions` with session defaults once option setters are added.
         let request = v2::AbortObjectWriteSessionRequest {
             name: self.session_name.clone(),
         };
@@ -353,7 +351,7 @@ where
                 method("AbortObjectWriteSession"),
                 PathAndQuery::from_static("/google.storage.v2.Storage/AbortObjectWriteSession"),
                 request,
-                self.options.gax(),
+                options.gax(),
                 &X_GOOG_API_CLIENT_HEADER,
                 &self.request_params,
             )
@@ -372,7 +370,6 @@ where
         let mut debug = f.debug_struct("ParallelUploadSessionTransport");
         debug
             .field("client", &self.client)
-            .field("options", &self.options)
             .field("session_name", &self.session_name)
             .field("request_params", &self.request_params)
             .field("segment_size_bytes", &self.segment_size_bytes)
@@ -464,7 +461,7 @@ mod tests {
             .write_segment(
                 payload,
                 WriteSegmentRequest::new().set_segment_number(segment_number),
-                GaxRequestOptions::default(),
+                test_options(),
             )
             .await
     }
@@ -473,7 +470,7 @@ mod tests {
         transport: &ParallelUploadSessionTransport<SharedMockClient>,
     ) -> Result<Object> {
         transport
-            .finalize(FinalizeSessionRequest::new(), GaxRequestOptions::default())
+            .finalize(FinalizeSessionRequest::new(), test_options())
             .await
     }
 
@@ -481,7 +478,7 @@ mod tests {
         transport: &ParallelUploadSessionTransport<SharedMockClient>,
     ) -> Result<AbortSessionResponse> {
         transport
-            .abort(AbortSessionRequest::new(), GaxRequestOptions::default())
+            .abort(AbortSessionRequest::new(), test_options())
             .await
     }
 
@@ -521,7 +518,6 @@ mod tests {
     ) -> ParallelUploadSessionTransport<SharedMockClient> {
         ParallelUploadSessionTransport {
             client: SharedMockClient::new(mock),
-            options: test_options(),
             session_name: session_name.to_string(),
             request_params: session_request_params(session_name).expect("valid test session name"),
             segment_size_bytes: SEGMENT_SIZE,
@@ -680,13 +676,12 @@ mod tests {
         let write = transport.write_segment(
             SegmentPayload::new(Payload::from("hello")),
             WriteSegmentRequest::new().set_segment_number(1),
-            GaxRequestOptions::default(),
+            test_options(),
         );
         need_send(&write);
-        let finalize =
-            transport.finalize(FinalizeSessionRequest::new(), GaxRequestOptions::default());
+        let finalize = transport.finalize(FinalizeSessionRequest::new(), test_options());
         need_send(&finalize);
-        let abort = transport.abort(AbortSessionRequest::new(), GaxRequestOptions::default());
+        let abort = transport.abort(AbortSessionRequest::new(), test_options());
         need_send(&abort);
     }
 
@@ -758,7 +753,6 @@ mod tests {
                 .await?;
         assert_eq!(transport.name(), SESSION);
         assert_eq!(transport.segment_size_bytes(), SEGMENT_SIZE);
-        assert_eq!(transport.options.user_agent.as_deref(), Some("test-agent"));
         Ok(())
     }
 
@@ -836,7 +830,8 @@ mod tests {
 
         let mut transport = transport(mock, SESSION, &[]);
         transport.params = Some(params.clone());
-        transport.options.with_user_agent("test-agent");
+        let mut options = test_options();
+        options.with_user_agent("test-agent");
 
         // The empty chunk is skipped.
         let payload = SegmentPayload::new(Payload::from(vec![
@@ -844,7 +839,13 @@ mod tests {
             Bytes::new(),
             Bytes::from_static(b" world"),
         ]));
-        let got = write_segment(&transport, 1, payload).await?;
+        let got = transport
+            .write_segment(
+                payload,
+                WriteSegmentRequest::new().set_segment_number(1),
+                options,
+            )
+            .await?;
         let want = Segment::new()
             .set_name(format!("{SESSION}/segments/1"))
             .set_size_bytes(11)
@@ -1201,9 +1202,12 @@ mod tests {
             });
 
         let segments = [(1, SEGMENT_SIZE), (2, SEGMENT_SIZE), (3, 5)];
-        let mut transport = transport(mock, SESSION, &segments);
-        transport.options.with_user_agent("test-agent");
-        let got = finalize(&transport).await?;
+        let transport = transport(mock, SESSION, &segments);
+        let mut options = test_options();
+        options.with_user_agent("test-agent");
+        let got = transport
+            .finalize(FinalizeSessionRequest::new(), options)
+            .await?;
         let want = Object::new()
             .set_bucket(BUCKET)
             .set_name(OBJECT)
@@ -1344,9 +1348,10 @@ mod tests {
             });
 
         // A session can be aborted before any segment is complete.
-        let mut transport = transport(mock, SESSION, &[]);
-        transport.options.with_user_agent("test-agent");
-        let got = abort(&transport).await?;
+        let transport = transport(mock, SESSION, &[]);
+        let mut options = test_options();
+        options.with_user_agent("test-agent");
+        let got = transport.abort(AbortSessionRequest::new(), options).await?;
         assert_eq!(got, AbortSessionResponse::new());
         Ok(())
     }

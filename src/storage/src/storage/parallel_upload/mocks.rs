@@ -21,6 +21,7 @@ use crate::model_ext::{
     AbortSessionRequest, AbortSessionResponse, FinalizeSessionRequest, Segment, WriteSegmentRequest,
 };
 use crate::parallel_upload_session::SegmentPayload;
+use crate::request_options::RequestOptions;
 use gaxi::grpc::tonic::{Extensions, Response as TonicResponse, Result as TonicResult};
 use mockall::mock;
 use std::sync::Arc;
@@ -179,17 +180,17 @@ mock! {
             &self,
             payload: SegmentPayload,
             req: WriteSegmentRequest,
-            options: GaxRequestOptions,
+            options: RequestOptions,
         ) -> crate::Result<Segment>;
         async fn finalize(
             &self,
             req: FinalizeSessionRequest,
-            options: GaxRequestOptions,
+            options: RequestOptions,
         ) -> crate::Result<crate::model::Object>;
         async fn abort(
             &self,
             req: AbortSessionRequest,
-            options: GaxRequestOptions,
+            options: RequestOptions,
         ) -> crate::Result<AbortSessionResponse>;
     }
 }

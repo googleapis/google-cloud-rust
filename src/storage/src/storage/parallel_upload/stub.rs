@@ -16,12 +16,12 @@ use super::segment_payload::SegmentPayload;
 
 pub(crate) mod dynamic {
     use super::SegmentPayload;
-    use crate::RequestOptions as GaxRequestOptions;
     use crate::model::Object;
     use crate::model_ext::{
         AbortSessionRequest, AbortSessionResponse, FinalizeSessionRequest, Segment,
         WriteSegmentRequest,
     };
+    use crate::request_options::RequestOptions;
 
     /// An object-safe dynamic trait for [crate::parallel_upload_session::ParallelUploadSession].
     #[async_trait::async_trait]
@@ -32,17 +32,17 @@ pub(crate) mod dynamic {
             &self,
             payload: SegmentPayload,
             req: WriteSegmentRequest,
-            options: GaxRequestOptions,
+            options: RequestOptions,
         ) -> crate::Result<Segment>;
         async fn finalize(
             &self,
             req: FinalizeSessionRequest,
-            options: GaxRequestOptions,
+            options: RequestOptions,
         ) -> crate::Result<Object>;
         async fn abort(
             &self,
             req: AbortSessionRequest,
-            options: GaxRequestOptions,
+            options: RequestOptions,
         ) -> crate::Result<AbortSessionResponse>;
     }
 
@@ -60,7 +60,7 @@ pub(crate) mod dynamic {
             &self,
             payload: SegmentPayload,
             req: WriteSegmentRequest,
-            options: GaxRequestOptions,
+            options: RequestOptions,
         ) -> crate::Result<Segment> {
             T::write_segment(self, payload, req, options).await
         }
@@ -68,7 +68,7 @@ pub(crate) mod dynamic {
         async fn finalize(
             &self,
             req: FinalizeSessionRequest,
-            options: GaxRequestOptions,
+            options: RequestOptions,
         ) -> crate::Result<Object> {
             T::finalize(self, req, options).await
         }
@@ -76,7 +76,7 @@ pub(crate) mod dynamic {
         async fn abort(
             &self,
             req: AbortSessionRequest,
-            options: GaxRequestOptions,
+            options: RequestOptions,
         ) -> crate::Result<AbortSessionResponse> {
             T::abort(self, req, options).await
         }

@@ -96,17 +96,17 @@ mod tests {
                 &self,
                 payload: SegmentPayload,
                 req: WriteSegmentRequest,
-                options: google_cloud_gax::options::RequestOptions,
+                options: RequestOptions,
             ) -> Result<Segment>;
             async fn finalize(
                 &self,
                 req: FinalizeSessionRequest,
-                options: google_cloud_gax::options::RequestOptions,
+                options: RequestOptions,
             ) -> Result<Object>;
             async fn abort(
                 &self,
                 req: AbortSessionRequest,
-                options: google_cloud_gax::options::RequestOptions,
+                options: RequestOptions,
             ) -> Result<AbortSessionResponse>;
         }
     }

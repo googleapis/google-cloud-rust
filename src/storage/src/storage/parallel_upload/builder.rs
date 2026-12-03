@@ -233,9 +233,11 @@ where
         // `max_concurrency` only applies to whole-object uploads;
         // TODO: plumb `enable_hedging` via `RequestOptions` once hedging is implemented.
         let _ = (self.max_concurrency, self.enable_hedging);
-        self.stub
-            .create_object_write_session(self.request, self.options)
-            .await
+        let session = self
+            .stub
+            .create_object_write_session(self.request, self.options.clone())
+            .await?;
+        Ok(session.with_options(self.options))
     }
 }
 
@@ -467,13 +469,31 @@ mod tests {
             }
         }
 
-        #[derive(Debug)]
-        struct DummySession;
-        impl crate::stub::ParallelUploadSession for DummySession {
-            fn name(&self) -> &str {
-                "projects/_/buckets/test-bucket/objectWriteSessions/s-1"
-            }
-        }
+        let mut session_mock = super::super::mocks::MockSession::new();
+        session_mock
+            .expect_name()
+            .return_const("projects/_/buckets/test-bucket/objectWriteSessions/s-1".to_string());
+        session_mock
+            .expect_write_segment()
+            .times(1)
+            .returning(|_, _, got_options| {
+                assert_test_options(&got_options);
+                Ok(crate::model_ext::Segment::new())
+            });
+        session_mock
+            .expect_finalize()
+            .times(1)
+            .returning(|_, got_options| {
+                assert_test_options(&got_options);
+                Ok(crate::model::Object::new())
+            });
+        session_mock
+            .expect_abort()
+            .times(1)
+            .returning(|_, got_options| {
+                assert_test_options(&got_options);
+                Ok(crate::model_ext::AbortSessionResponse::new())
+            });
 
         let key = KeyAes256::new(&[0x42; 32])?;
         let (custom_time, retain_until) = test_timestamps()?;
@@ -485,12 +505,16 @@ mod tests {
             .set_resource(want_test_object(custom_time, retain_until));
 
         let mut mock = MockStorageStub::new();
+        let mut session_opt = Some(session_mock);
         mock.expect_create_object_write_session()
             .times(1)
             .returning(move |got_request, got_options| {
                 assert_eq!(got_request, want_request);
                 assert_test_options(&got_options);
-                Ok(ParallelUploadSession::new(DummySession))
+                let session_mock = session_opt
+                    .take()
+                    .expect("create_object_write_session called once");
+                Ok(ParallelUploadSession::new(session_mock))
             });
 
         let client = Storage::from_stub(mock);
@@ -506,6 +530,9 @@ mod tests {
             session.name(),
             "projects/_/buckets/test-bucket/objectWriteSessions/s-1"
         );
+        let _ = session.write_segment(1, "hello").send().await?;
+        let _ = session.finalize().send().await?;
+        let _ = session.abort().send().await?;
         Ok(())
     }
 }
