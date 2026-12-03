@@ -343,8 +343,9 @@ impl Builder {
             .continue_on_too_many_requests()
             .continue_on_client_timeout()
             .with_attempt_limit(DEFAULT_UNIVERSE_DOMAIN_RETRY_ATTEMPTS);
-        let (backoff_policy, retry_throttler, retry_policy) =
-            retry_builder.resolve_with_default_retry_policy(default_retry_policy.into());
+        let (backoff_policy, retry_throttler, retry_policy) = retry_builder
+            .with_default_retry_policy(default_retry_policy.into())
+            .resolve();
         let mdsc = MDSCredentials {
             quota_project_id: self.quota_project_id.clone(),
             universe_domain_override: self.universe_domain.clone(),
