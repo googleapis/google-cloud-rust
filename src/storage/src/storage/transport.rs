@@ -1597,6 +1597,7 @@ mod tests {
             assert_eq!(segment.segment_crc32c, 42);
 
             let object = session.finalize().send().await?;
+            assert_eq!(object.bucket, "projects/_/buckets/test-bucket");
             assert_eq!(object.name, "test-object");
             assert_eq!(object.size, 5);
 
