@@ -80,7 +80,7 @@ where
     pub(crate) async fn create(
         client: T,
         request: CreateObjectWriteSessionRequest,
-        options: RequestOptions,
+        options: &RequestOptions,
     ) -> Result<Self> {
         let bucket = request.resource.as_ref().map(|r| r.bucket.as_str());
         let request_params = bucket_request_params(bucket)?;
@@ -507,8 +507,12 @@ mod tests {
         mock: MockTestClient,
         request: CreateObjectWriteSessionRequest,
     ) -> Result<ParallelUploadSessionTransport<SharedMockClient>> {
-        ParallelUploadSessionTransport::create(SharedMockClient::new(mock), request, test_options())
-            .await
+        ParallelUploadSessionTransport::create(
+            SharedMockClient::new(mock),
+            request,
+            &test_options(),
+        )
+        .await
     }
 
     fn transport(
@@ -668,8 +672,8 @@ mod tests {
         fn need_send<T: Send>(_val: &T) {}
 
         let client = SharedMockClient::new(MockTestClient::new());
-        let create =
-            ParallelUploadSessionTransport::create(client, create_request(), test_options());
+        let opts = test_options();
+        let create = ParallelUploadSessionTransport::create(client, create_request(), &opts);
         need_send(&create);
 
         let transport = transport(MockTestClient::new(), SESSION, &[]);
@@ -749,7 +753,7 @@ mod tests {
         let mut options = test_options();
         options.with_user_agent("test-agent");
         let transport =
-            ParallelUploadSessionTransport::create(SharedMockClient::new(mock), request, options)
+            ParallelUploadSessionTransport::create(SharedMockClient::new(mock), request, &options)
                 .await?;
         assert_eq!(transport.name(), SESSION);
         assert_eq!(transport.segment_size_bytes(), SEGMENT_SIZE);

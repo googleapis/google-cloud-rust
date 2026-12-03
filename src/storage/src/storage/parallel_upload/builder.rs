@@ -505,15 +505,11 @@ mod tests {
             .set_resource(want_test_object(custom_time, retain_until));
 
         let mut mock = MockStorageStub::new();
-        let mut session_opt = Some(session_mock);
         mock.expect_create_object_write_session()
             .times(1)
-            .returning(move |got_request, got_options| {
+            .return_once(move |got_request, got_options| {
                 assert_eq!(got_request, want_request);
                 assert_test_options(&got_options);
-                let session_mock = session_opt
-                    .take()
-                    .expect("create_object_write_session called once");
                 Ok(ParallelUploadSession::new(session_mock))
             });
 
