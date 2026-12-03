@@ -443,6 +443,7 @@ arc-swap              = { default-features = false, version = "1.9" }
 arrow                 = { default-features = false, version = "60.0" }
 arrow-json            = { default-features = false, version = "60.0" }
 async-trait           = { default-features = false, version = "0.1.85" }
+base16ct              = { default-features = false, version = "1.0.0", features = ["alloc"] }
 base64                = { default-features = false, version = "0.23", features = ["std"] }
 bytes                 = { default-features = false, version = "1.10", features = ["serde"] }
 cargo_metadata        = { default-features = false, version = "0.23" }
@@ -452,7 +453,6 @@ clap                  = { default-features = false, version = "4" }
 crc32c                = { default-features = false, version = "0.6.8" }
 futures               = { default-features = false, version = "0.3" }
 h2                    = { default-features = false, version = "0.4.14" }
-hex                   = { default-features = false, version = "0.4.3" }
 http                  = { default-features = false, version = "1.1", features = ["std"] }
 http-body             = { default-features = false, version = "1.1" }
 hyper                 = { default-features = false, version = "1.10" }
