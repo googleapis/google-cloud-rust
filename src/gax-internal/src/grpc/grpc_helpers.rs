@@ -216,7 +216,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::headers::X_GOOG_API_KEY;
+    use crate::headers::{X_ALLOWED_LOCATIONS, X_GOOG_API_KEY};
     use google_cloud_auth::credentials::{CacheableResource, CredentialsProvider, EntityTag};
     use google_cloud_auth::errors::CredentialsError;
     use http::{Extensions, header::HeaderName, header::HeaderValue};
@@ -511,6 +511,10 @@ mod tests {
             http::header::AUTHORIZATION,
             HeaderValue::from_static("custom-authorization"),
         );
+        custom_headers.insert(
+            X_ALLOWED_LOCATIONS,
+            HeaderValue::from_static("custom-allowed-locations"),
+        );
         custom_headers.insert(X_GOOG_API_KEY, HeaderValue::from_static("custom-api-key"));
         // A legitimate custom header
         custom_headers.insert(
@@ -543,6 +547,10 @@ mod tests {
         custom_headers.insert(
             http::header::AUTHORIZATION,
             HeaderValue::from_static("global-authorization"),
+        );
+        custom_headers.insert(
+            X_ALLOWED_LOCATIONS,
+            HeaderValue::from_static("global-allowed-locations"),
         );
         custom_headers.insert(X_GOOG_API_KEY, HeaderValue::from_static("global-api-key"));
         // A legitimate custom header, distinct from the request-level one

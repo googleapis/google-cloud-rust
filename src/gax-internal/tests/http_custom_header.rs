@@ -23,6 +23,7 @@ mod tests {
     use http::{HeaderMap, HeaderValue, header::HeaderName};
     use serde_json::json;
 
+    const X_ALLOWED_LOCATIONS: &str = "x-allowed-locations";
     const X_GOOG_USER_PROJECT: &str = "x-goog-user-project";
 
     fn with_custom_header(
@@ -100,6 +101,10 @@ mod tests {
                 http::header::AUTHORIZATION,
                 HeaderValue::from_static("Bearer valid-token"),
             );
+            map.insert(
+                HeaderName::from_static(X_ALLOWED_LOCATIONS),
+                HeaderValue::from_static("0x1234"),
+            );
             Ok(CacheableResource::New {
                 data: map,
                 entity_tag: EntityTag::default(),
@@ -111,6 +116,10 @@ mod tests {
         global_headers.insert(
             http::header::AUTHORIZATION,
             HeaderValue::from_static("Bearer global-fake"),
+        );
+        global_headers.insert(
+            HeaderName::from_static(X_ALLOWED_LOCATIONS),
+            HeaderValue::from_static("0xglobal"),
         );
         global_headers.insert(
             HeaderName::from_static("x-goog-api-key"),
@@ -134,6 +143,7 @@ mod tests {
         let builder = client.builder(reqwest::Method::GET, "/echo".into());
         let mut options = RequestOptions::default();
         options = with_custom_header(options, "authorization", "Bearer fake-token");
+        options = with_custom_header(options, X_ALLOWED_LOCATIONS, "");
         options = with_custom_header(options, "x-goog-api-key", "fake-api-key");
         options = with_custom_header(options, "user-agent", "fake-agent");
         options = with_custom_header(options, X_GOOG_USER_PROJECT, "fake-project");
@@ -149,6 +159,11 @@ mod tests {
         assert_eq!(
             get_header_value(&response, "authorization").as_deref(),
             Some("Bearer valid-token"),
+            "{response:?}"
+        );
+        assert_eq!(
+            get_header_value(&response, X_ALLOWED_LOCATIONS).as_deref(),
+            Some("0x1234"),
             "{response:?}"
         );
         assert!(
@@ -178,6 +193,10 @@ mod tests {
             HeaderValue::from_static("Bearer global-fake"),
         );
         global_headers.insert(
+            HeaderName::from_static(X_ALLOWED_LOCATIONS),
+            HeaderValue::from_static("0xglobal"),
+        );
+        global_headers.insert(
             HeaderName::from_static("x-goog-api-key"),
             HeaderValue::from_static("global-api-key"),
         );
@@ -201,6 +220,7 @@ mod tests {
         options = with_custom_header(options, "user-agent", "fake-agent");
         options = with_custom_header(options, X_GOOG_USER_PROJECT, "fake-project");
         options = with_custom_header(options, "authorization", "Bearer fake-token");
+        options = with_custom_header(options, X_ALLOWED_LOCATIONS, "");
         options = with_custom_header(options, "x-goog-api-key", "fake-api-key");
 
         let response: serde_json::Value = client
@@ -221,8 +241,45 @@ mod tests {
             "authorization should be stripped when unset on options: {response:?}"
         );
         assert!(
+            get_header_value(&response, X_ALLOWED_LOCATIONS).is_none(),
+            "x-allowed-locations should be stripped when unset on credentials: {response:?}"
+        );
+        assert!(
             get_header_value(&response, "x-goog-api-key").is_none(),
             "x-goog-api-key should be stripped when unset on options: {response:?}"
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn global_x_allowed_locations_stripped_without_per_request_headers() -> anyhow::Result<()>
+    {
+        let (endpoint, _server) = echo_server::start().await?;
+
+        // Specifically verify global `with_extension(HeaderMap)` (which populates
+        // `reqwest::ClientBuilder::default_headers`) does not leak `x-allowed-locations`
+        // when credentials omit it and no per-request custom headers are set.
+        let mut global_headers = HeaderMap::new();
+        global_headers.insert(
+            HeaderName::from_static(X_ALLOWED_LOCATIONS),
+            HeaderValue::from_static("0xglobal"),
+        );
+
+        let client = echo_server::builder(endpoint)
+            .with_credentials(Credentials::from(mock_credentials()))
+            .with_extension(global_headers)
+            .build()
+            .await?;
+
+        let builder = client.builder(reqwest::Method::GET, "/echo".into());
+        let response: serde_json::Value = client
+            .execute(builder, Some(json!({})), RequestOptions::default())
+            .await?
+            .into_body();
+
+        assert!(
+            get_header_value(&response, X_ALLOWED_LOCATIONS).is_none(),
+            "global x-allowed-locations must not leak via reqwest default_headers: {response:?}"
         );
         Ok(())
     }
