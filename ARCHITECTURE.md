@@ -184,18 +184,32 @@ configure the behavior of the client, so their functions use `with_*()`.
 
 When both an environment variable and a programmatic `ClientBuilder` option
 configure the same client setting—such as `GOOGLE_CLOUD_UNIVERSE_DOMAIN` vs.
-`with_universe_domain()`, `GOOGLE_CLOUD_RUST_LOGGING` vs. `with_tracing()`, or
+`with_universe_domain()`, `GOOGLE_CLOUD_RUST_LOGGING` vs. `with_tracing()`,
 service `*_EMULATOR_HOST` variables vs. `with_endpoint()` and
-`with_credentials()`—the environment variable takes higher precedence.
+`with_credentials()`, or service-specific tuning variables (such as
+`SPANNER_NUM_CHANNELS`, `SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL`, and
+`SPANNER_DISABLE_BUILTIN_METRICS`)—the environment variable takes higher
+precedence.
 
 Giving environment variables higher precedence lets operators and test runners
-redirect or instrument application code that already configures explicit
-endpoints, universe domains, or credentials without modifying or recompiling the
-application. When a `*_EMULATOR_HOST` variable is set and non-empty, the client
-also overrides explicit credentials with anonymous credentials so production
-tokens are never sent over plaintext HTTP to an emulator. Tests that exercise
-explicit endpoints or credentials must isolate ambient environment variables
-(for example, with `scoped_env::ScopedEnv`).
+redirect, tune, or instrument application code that already configures explicit
+endpoints, universe domains, credentials, or client options without modifying or
+recompiling the application. When a `*_EMULATOR_HOST` variable is set:
+
+- It overrides `with_endpoint()`, `with_credentials()`,
+  `with_universe_domain()`, and `GOOGLE_CLOUD_UNIVERSE_DOMAIN`.
+- It unconditionally replaces explicit credentials with anonymous credentials so
+  production tokens are never sent over plaintext HTTP to an emulator, and it
+  bypasses universe-domain matching against credentials.
+- If it is set to an empty or whitespace-only string, a malformed URI, or a
+  non-`http://` scheme, `ClientBuilder::build()` must fail fast with an error
+  instead of silently falling back to production. (By contrast, empty or
+  whitespace-only tuning variables such as `SPANNER_NUM_CHANNELS` or
+  `SPANNER_DISABLE_BUILTIN_METRICS` are treated as unset.)
+
+Tests that exercise explicit endpoints, credentials, or client defaults must
+isolate ambient environment variables (for example, with
+`scoped_env::ScopedEnv`).
 
 ### Auth library
 

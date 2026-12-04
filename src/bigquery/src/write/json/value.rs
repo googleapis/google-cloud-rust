@@ -16,6 +16,9 @@
 
 use super::{Column, JsonVisitor, deserialize_json};
 use crate::model::table_field_schema::Type;
+use base64::Engine;
+use base64::prelude::BASE64_STANDARD;
+use bytes::Bytes;
 use prost_reflect::Value;
 use serde::de::{self, DeserializeSeed, Deserializer};
 use serde_json::value::RawValue;
@@ -28,6 +31,28 @@ fn parse_f64(s: &str) -> Option<f64> {
         return None;
     }
     Some(f)
+}
+
+fn is_all_digits(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
+}
+
+// Checks whether `s` is a valid JSON number: optional `-`, integer (`0` or no
+// leading zeros), optional `.digits`, and optional `e`/`E` with optional `+`/`-`
+// and digits. Rejects whitespace, leading `+`, `.5`/`1.`, and `NaN`/`Infinity`.
+fn is_json_number(s: &str) -> bool {
+    let (number, exp) = match s.split_once(['e', 'E']) {
+        Some((n, e)) => (n, Some(e)),
+        None => (s, None),
+    };
+    let number = number.strip_prefix('-').unwrap_or(number);
+    let (int, frac) = match number.split_once('.') {
+        Some((i, f)) => (i, Some(f)),
+        None => (number, None),
+    };
+    (int == "0" || (!int.starts_with('0') && is_all_digits(int)))
+        && frac.is_none_or(is_all_digits)
+        && exp.is_none_or(|e| is_all_digits(e.strip_prefix(['+', '-']).unwrap_or(e)))
 }
 
 /// Encodes a single JSON value for a [`Column`] into a [`prost_reflect::Value`],
@@ -47,6 +72,15 @@ impl ValueEncoder<'_> {
         ))
     }
 
+    fn unescape_string<E: de::Error>(&self, raw: &str) -> Result<String, E> {
+        serde_json::from_str(raw).map_err(|_| {
+            de::Error::custom(format!(
+                "invalid string escape for field '{}'",
+                self.0.proto.name()
+            ))
+        })
+    }
+
     // Reads the raw JSON token so numbers keep their exact text.
     fn encode_string<'de, D: Deserializer<'de>>(
         self,
@@ -58,19 +92,36 @@ impl ValueEncoder<'_> {
             return Ok(None);
         }
         if raw.starts_with('"') {
-            let s: String = serde_json::from_str(raw).map_err(|_| {
-                de::Error::custom(format!(
-                    "invalid string escape for field '{}'",
-                    self.0.proto.name()
-                ))
-            })?;
-            return Ok(Some(Value::String(s)));
+            return Ok(Some(Value::String(self.unescape_string(raw)?)));
         }
         if raw.starts_with(['[', '{']) {
             return Err(self.invalid_value());
         }
         // Remaining valid JSON tokens are booleans and numbers.
         Ok(Some(Value::String(raw.to_owned())))
+    }
+
+    // Reads the raw JSON token so arbitrary-precision numbers keep their exact text.
+    fn encode_numeric<'de, D: Deserializer<'de>>(
+        self,
+        deserializer: D,
+    ) -> Result<Option<Value>, D::Error> {
+        let raw: &'de RawValue = serde::Deserialize::deserialize(deserializer)?;
+        let raw = raw.get();
+        if raw == "null" {
+            return Ok(None);
+        }
+        if raw.starts_with('"') {
+            let s = self.unescape_string(raw)?;
+            if !is_json_number(&s) {
+                return Err(self.invalid_value());
+            }
+            return Ok(Some(Value::String(s)));
+        }
+        if raw.starts_with(|c: char| c == '-' || c.is_ascii_digit()) {
+            return Ok(Some(Value::String(raw.to_owned())));
+        }
+        Err(self.invalid_value())
     }
 }
 
@@ -80,9 +131,11 @@ impl<'de> DeserializeSeed<'de> for ValueEncoder<'_> {
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
         match self.0.r#type {
             Type::String => self.encode_string(deserializer),
+            Type::Numeric | Type::Bignumeric => self.encode_numeric(deserializer),
             Type::Bool
             | Type::Int64
             | Type::Double
+            | Type::Bytes
             | Type::Date
             | Type::Datetime
             | Type::Time
@@ -126,6 +179,10 @@ impl<'de> JsonVisitor<'de> for ValueEncoder<'_> {
             Type::Double => match parse_f64(v) {
                 Some(f) => Ok(Some(Value::F64(f))),
                 None => Err(self.invalid_value()),
+            },
+            Type::Bytes => match BASE64_STANDARD.decode(v) {
+                Ok(b) => Ok(Some(Value::Bytes(Bytes::from(b)))),
+                Err(_) => Err(self.invalid_value()),
             },
             Type::Date | Type::Datetime | Type::Time | Type::Geography | Type::Interval => {
                 Ok(Some(Value::String(v.to_owned())))
@@ -392,6 +449,116 @@ mod tests {
         let col = map.get("s").context("column present")?;
         let err = encode(col, "[1,").expect_err("malformed JSON should fail");
         assert!(!err.is_data(), "{err}");
+        Ok(())
+    }
+
+    #[test_case(r#""AQIDBA==""#, Some(b"\x01\x02\x03\x04".as_slice()))]
+    #[test_case(r#""+//+""#, Some(b"\xfb\xff\xfe".as_slice()))]
+    #[test_case(r#""\u0041QIDBA==""#, Some(b"\x01\x02\x03\x04".as_slice()))]
+    #[test_case(r#""""#, Some(b"".as_slice()))]
+    #[test_case("null", None)]
+    fn bytes_values(json: &str, want: Option<&[u8]>) -> anyhow::Result<()> {
+        let map = column_map("b", Type::Bytes)?;
+        let col = map.get("b").context("column present")?;
+        assert_eq!(
+            encode(col, json)?,
+            want.map(|b| Value::Bytes(Bytes::copy_from_slice(b))),
+            "{json}"
+        );
+        Ok(())
+    }
+
+    // Invalid base64 strings (characters, missing padding, URL-safe, trailing bits).
+    #[test_case(r#""not base64!""#)]
+    #[test_case(r#""AQIDBA""#)]
+    #[test_case(r#""-__-""#)]
+    #[test_case(r#""AB==""#)]
+    // Non-string JSON tokens.
+    #[test_case("true")]
+    #[test_case("12345")]
+    #[test_case("-12345")]
+    #[test_case("123.45")]
+    fn bytes_rejects_invalid_values(json: &str) -> anyhow::Result<()> {
+        let map = column_map("b", Type::Bytes)?;
+        let col = map.get("b").context("column present")?;
+        let err = encode(col, json).expect_err(json);
+        assert!(err.is_data(), "{json}: {err}");
+        let want = format!(
+            "invalid value for field 'b': expected BYTES at line {} column {}",
+            err.line(),
+            err.column()
+        );
+        assert_eq!(err.to_string(), want, "{json}");
+        Ok(())
+    }
+
+    #[test_case("0", true)]
+    #[test_case("42", true)]
+    #[test_case("-12.34", true)]
+    #[test_case("1e3", true)]
+    #[test_case("-0.5e-9", true)]
+    #[test_case("1E+400", true)]
+    #[test_case("", false)]
+    #[test_case("1 ", false)]
+    #[test_case("+1", false)]
+    #[test_case(".5", false)]
+    #[test_case("1.", false)]
+    #[test_case("01", false)]
+    #[test_case("1e+", false)]
+    #[test_case("1.2.3", false)]
+    #[test_case("1e1.5", false)]
+    fn json_number_syntax(input: &str, want: bool) {
+        assert_eq!(is_json_number(input), want, "{input:?}");
+    }
+
+    #[test_case(Type::Numeric, "-123.4500", Some("-123.4500"))]
+    #[test_case(
+        Type::Bignumeric,
+        "578960446186580977117854925043439539266.34992332820282019728792003956564819967",
+        Some("578960446186580977117854925043439539266.34992332820282019728792003956564819967")
+    )]
+    #[test_case(Type::Bignumeric, r#""1E+400""#, Some("1E+400"))]
+    #[test_case(Type::Numeric, r#""\u00342""#, Some("42"))]
+    #[test_case(Type::Numeric, "null", None)]
+    fn numeric_values(r#type: Type, json: &str, want: Option<&str>) -> anyhow::Result<()> {
+        let map = column_map("n", r#type)?;
+        let col = map.get("n").context("column present")?;
+        assert_eq!(
+            encode(col, json)?,
+            want.map(|s| Value::String(s.to_owned())),
+            "{json}"
+        );
+        Ok(())
+    }
+
+    #[test_case(Type::Bignumeric, r#""secret_pii""#, "BIGNUMERIC")]
+    #[test_case(Type::Numeric, r#""null""#, "NUMERIC")]
+    #[test_case(Type::Numeric, "true", "NUMERIC")]
+    #[test_case(Type::Numeric, r#"{"k": "secret_pii"}"#, "NUMERIC")]
+    fn numeric_rejects_invalid_values(
+        r#type: Type,
+        json: &str,
+        want_type: &str,
+    ) -> anyhow::Result<()> {
+        let map = column_map("n", r#type)?;
+        let col = map.get("n").context("column present")?;
+        let err = encode(col, json).expect_err(json);
+        assert!(err.is_data(), "{json}: {err}");
+        assert_eq!(
+            err.to_string(),
+            format!("invalid value for field 'n': expected {want_type}"),
+            "{json}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn numeric_rejects_invalid_unicode_escape() -> anyhow::Result<()> {
+        let map = column_map("n", Type::Numeric)?;
+        let col = map.get("n").context("column present")?;
+        let err = encode(col, r#""secret_pii\uD800""#).expect_err("invalid escape should fail");
+        assert!(err.is_data(), "{err}");
+        assert_eq!(err.to_string(), "invalid string escape for field 'n'");
         Ok(())
     }
 
