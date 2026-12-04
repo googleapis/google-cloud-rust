@@ -6421,7 +6421,7 @@ mod tests {
         );
         assert!(
             resolve_location_aware_routing_enabled(Some(true), Some("invalid")),
-            "unparseable env var must fall back to programmatic setting"
+            "unparsable env var must fall back to programmatic setting"
         );
     }
 }
