@@ -412,7 +412,6 @@ impl StorageInner {
     pub(self) async fn from_parts(builder: ClientBuilder) -> BuilderResult<Self> {
         let (mut config, options) = builder.into_parts()?;
         config.disable_automatic_decompression = true;
-        config.disable_follow_redirects = true;
 
         let client = gaxi::http::ReqwestClient::new(config.clone(), super::DEFAULT_HOST).await?;
         let client = if gaxi::options::tracing_enabled(&config) {
