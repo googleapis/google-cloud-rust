@@ -1352,6 +1352,7 @@ mod tests {
             Object, ObjectWriteSession, ObjectWriteSessionSpec, Segment,
         };
         use crate::model_ext::AbortSessionResponse;
+        use crate::parallel_upload_session::ParallelUploadSession;
         use google_cloud_gax::error::rpc::Code;
         use httptest::responders::Responder;
         use pretty_assertions::assert_eq;
@@ -1378,11 +1379,7 @@ mod tests {
                 .respond_with(grpc_error("5", "not here")),
             );
 
-            let client = crate::client::Storage::builder()
-                .with_endpoint(format!("http://{}", server.addr()))
-                .with_credentials(Anonymous::new().build())
-                .build()
-                .await?;
+            let client = test_client(&server).await?;
             let response = client
                 .parallel_upload("projects/_/buckets/test-bucket", "test-object")
                 .create_session()
@@ -1452,6 +1449,22 @@ mod tests {
             );
         }
 
+        async fn test_client(server: &Server) -> anyhow::Result<crate::client::Storage> {
+            Ok(crate::client::Storage::builder()
+                .with_endpoint(format!("http://{}", server.addr()))
+                .with_credentials(Anonymous::new().build())
+                .build()
+                .await?)
+        }
+
+        async fn create_test_session(server: &Server) -> anyhow::Result<ParallelUploadSession> {
+            let client = test_client(server).await?;
+            Ok(client
+                .parallel_upload("projects/_/buckets/test-bucket", "test-object")
+                .create_session()
+                .await?)
+        }
+
         #[tokio::test]
         async fn create_object_write_session_and_abort() -> anyhow::Result<()> {
             let server = Server::run();
@@ -1471,15 +1484,7 @@ mod tests {
                 .respond_with(grpc_ok(&())),
             );
 
-            let client = crate::client::Storage::builder()
-                .with_endpoint(format!("http://{}", server.addr()))
-                .with_credentials(Anonymous::new().build())
-                .build()
-                .await?;
-            let session = client
-                .parallel_upload("projects/_/buckets/test-bucket", "test-object")
-                .create_session()
-                .await?;
+            let session = create_test_session(&server).await?;
             assert_eq!(session.name(), SESSION_NAME);
             assert_eq!(session.segment_size_bytes(), 1024);
 
@@ -1502,15 +1507,7 @@ mod tests {
                 .respond_with(grpc_error("5", "not here")),
             );
 
-            let client = crate::client::Storage::builder()
-                .with_endpoint(format!("http://{}", server.addr()))
-                .with_credentials(Anonymous::new().build())
-                .build()
-                .await?;
-            let session = client
-                .parallel_upload("projects/_/buckets/test-bucket", "test-object")
-                .create_session()
-                .await?;
+            let session = create_test_session(&server).await?;
             let response = session.write_segment(1, "hello").send().await;
             assert!(
                 matches!(response, Err(ref e) if e.status().is_some_and(|s| s.code == Code::NotFound)),
@@ -1582,15 +1579,7 @@ mod tests {
                 .respond_with(grpc_ok(&finalized_object)),
             );
 
-            let client = crate::client::Storage::builder()
-                .with_endpoint(format!("http://{}", server.addr()))
-                .with_credentials(Anonymous::new().build())
-                .build()
-                .await?;
-            let session = client
-                .parallel_upload("projects/_/buckets/test-bucket", "test-object")
-                .create_session()
-                .await?;
+            let session = create_test_session(&server).await?;
             let segment = session.write_segment(1, "hello").send().await?;
             assert_eq!(segment.name, format!("{SESSION_NAME}/segments/1"));
             assert_eq!(segment.size_bytes, 5);
