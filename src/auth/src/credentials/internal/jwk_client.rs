@@ -81,19 +81,19 @@ impl JwkClient {
     }
 
     fn resolve_jwks_url(&self, alg: Algorithm, jwks_url: Option<String>) -> Result<String> {
-        if let Some(jwks_url) = jwks_url {
-            return Ok(jwks_url);
-        }
-        match alg {
-            Algorithm::RS256 => Ok(OAUTH2_JWK_URL.to_string()),
-            Algorithm::ES256 => Ok(IAP_JWK_URL.to_string()),
-            _ => Err(CredentialsError::from_msg(
-                false,
-                format!(
-                    "unexpected signing algorithm: expected either RS256 or ES256: found {alg:?}"
-                ),
-            )),
-        }
+        let default_url = match alg {
+            Algorithm::RS256 => OAUTH2_JWK_URL,
+            Algorithm::ES256 => IAP_JWK_URL,
+            _ => {
+                return Err(CredentialsError::from_msg(
+                    false,
+                    format!(
+                        "unexpected signing algorithm: expected either RS256 or ES256: found {alg:?}"
+                    ),
+                ));
+            }
+        };
+        Ok(jwks_url.unwrap_or_else(|| default_url.to_string()))
     }
 
     async fn fetch_certs(&self, jwks_url: String) -> Result<JwkSet> {
@@ -307,6 +307,12 @@ pub(crate) mod tests {
                 .unwrap(),
             url
         );
+        assert_eq!(
+            client
+                .resolve_jwks_url(Algorithm::ES256, Some(url.clone()))
+                .unwrap(),
+            url
+        );
 
         // Default for RS256
         assert_eq!(
@@ -320,8 +326,10 @@ pub(crate) mod tests {
             IAP_JWK_URL
         );
 
-        // Unsupported algorithm
+        // Unsupported algorithm (with or without custom URL)
         let result = client.resolve_jwks_url(Algorithm::HS256, None);
+        assert!(result.is_err(), "{result:?}");
+        let result = client.resolve_jwks_url(Algorithm::HS256, Some(url));
         assert!(result.is_err(), "{result:?}");
 
         Ok(())

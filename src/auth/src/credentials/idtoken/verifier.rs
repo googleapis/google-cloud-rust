@@ -37,12 +37,15 @@
 //! [OIDC ID Tokens]: https://cloud.google.com/docs/authentication/token-types#identity-tokens
 
 use crate::credentials::internal::jwk_client::JwkClient;
-use jsonwebtoken::Validation;
+use jsonwebtoken::{Algorithm, Validation};
 /// Represents the claims in an ID token.
 pub use serde_json::Map;
 /// Represents a claim value in an ID token.
 pub use serde_json::Value;
 use std::time::Duration;
+
+/// Asymmetric signing algorithms accepted in Google-issued ID tokens.
+const ALLOWED_ALGORITHMS: &[Algorithm] = &[Algorithm::RS256, Algorithm::ES256];
 
 /// Issuers accepted in Google-issued ID tokens.
 ///
@@ -180,11 +183,21 @@ impl Verifier {
     pub async fn verify(&self, token: &str) -> std::result::Result<Map<String, Value>, Error> {
         let header = jsonwebtoken::decode_header(token).map_err(Error::decode)?;
 
+        let alg = header.alg;
+        if !ALLOWED_ALGORITHMS.contains(&alg) {
+            return Err(Error::invalid_field(
+                "alg",
+                format!(
+                    "unexpected signing algorithm: expected one of {ALLOWED_ALGORITHMS:?}, found {alg:?}"
+                ),
+            ));
+        }
+
         let key_id = header
             .kid
             .ok_or_else(|| Error::invalid_field("kid", "kid header is missing"))?;
 
-        let mut validation = Validation::new(header.alg);
+        let mut validation = Validation::new(alg);
         validation.leeway = self.clock_skew.as_secs();
         // TODO(#3591): Support TPC/REP that can have different issuers
         validation.set_issuer(ID_TOKEN_ISSUERS);
@@ -195,7 +208,7 @@ impl Verifier {
 
         let cert = self
             .jwk_client
-            .get_or_load_cert(key_id, header.alg, jwks_url)
+            .get_or_load_cert(key_id, alg, jwks_url)
             .await
             .map_err(Error::load_cert)?;
 
@@ -308,19 +321,24 @@ enum ErrorKind {
 pub(crate) mod tests {
     use super::*;
     use crate::credentials::idtoken::tests::{
-        generate_test_id_token, generate_test_id_token_es256,
+        TEST_KEY_ID, generate_test_id_token, generate_test_id_token_es256,
         generate_test_id_token_es256_with_claims, generate_test_id_token_with_claims,
     };
     use crate::credentials::internal::jwk_client::tests::{
         create_es256_jwk_set_response, create_rsa256_jwk_set_response,
     };
+    use base64::Engine;
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
     use httptest::matchers::{all_of, request};
     use httptest::responders::{json_encoded, status_code};
     use httptest::{Expectation, Server};
-    use jsonwebtoken::{Algorithm, EncodingKey, Header};
+    use jsonwebtoken::{EncodingKey, Header};
     use rsa::pkcs1::EncodeRsaPrivateKey;
+    use static_assertions::assert_impl_all;
     use std::collections::HashMap;
+    use std::panic::{RefUnwindSafe, UnwindSafe};
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
+    use test_case::test_case;
 
     type TestResult = anyhow::Result<()>;
 
@@ -669,5 +687,119 @@ pub(crate) mod tests {
         assert_eq!(claims["iss"].as_str(), Some("https://cloud.google.com/iap"));
 
         Ok(())
+    }
+
+    fn token_with_algorithm(alg: Algorithm, kid: &str) -> String {
+        let mut header = Header::new(alg);
+        header.kid = Some(kid.to_string());
+        let encoded_header = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&header).unwrap());
+        let encoded_payload = URL_SAFE_NO_PAD.encode(b"{}");
+        let encoded_sig = URL_SAFE_NO_PAD.encode(b"sig");
+        format!("{encoded_header}.{encoded_payload}.{encoded_sig}")
+    }
+
+    #[test_case(Algorithm::HS256)]
+    #[test_case(Algorithm::HS384)]
+    #[test_case(Algorithm::HS512)]
+    #[test_case(Algorithm::RS384)]
+    #[test_case(Algorithm::RS512)]
+    #[test_case(Algorithm::PS256)]
+    #[test_case(Algorithm::ES384)]
+    #[test_case(Algorithm::EdDSA)]
+    #[tokio::test]
+    async fn test_verify_disallowed_algorithm_with_custom_jwks_url(alg: Algorithm) -> TestResult {
+        // Server has no expectations, so any HTTP request fails the test.
+        let server = Server::run();
+        let verifier = Builder::new(["https://example.com"])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .build();
+
+        let token = token_with_algorithm(alg, TEST_KEY_ID);
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`alg`"), "{err}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_verify_hs256_signed_token_rejected_with_custom_jwks_url() -> TestResult {
+        // Server has no expectations, so any HTTP request fails the test.
+        let server = Server::run();
+        let audience = "https://example.com";
+        let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+
+        let mut header = Header::new(Algorithm::HS256);
+        header.kid = Some(TEST_KEY_ID.to_string());
+        let claims = serde_json::json!({
+            "aud": audience,
+            "iss": "accounts.google.com",
+            "exp": now + 3600,
+            "iat": now,
+        });
+        let token =
+            jsonwebtoken::encode(&header, &claims, &EncodingKey::from_secret(b"test-secret")?)?;
+
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .build();
+
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`alg`"), "{err}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_verify_disallowed_algorithm_default_jwks_url() -> TestResult {
+        let verifier = Builder::new(["https://example.com"]).build();
+        let token = token_with_algorithm(Algorithm::HS256, TEST_KEY_ID);
+
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`alg`"), "{err}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_verify_disallowed_algorithm_with_cached_kid() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(json_encoded(create_rsa256_jwk_set_response())),
+        );
+
+        let audience = "https://example.com";
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .build();
+
+        // Populate the cache with a valid RS256 token.
+        let valid_token = generate_test_id_token(audience);
+        verifier.verify(&valid_token).await?;
+
+        // Tokens using disallowed algorithms must still be rejected even for a cached kid.
+        for alg in [Algorithm::HS256, Algorithm::RS384, Algorithm::PS256] {
+            let token = token_with_algorithm(alg, TEST_KEY_ID);
+            let err = verifier.verify(&token).await.unwrap_err();
+            assert!(err.is_invalid(), "{alg:?}: {err:?}");
+        }
+
+        Ok(())
+    }
+
+    #[test]
+    fn test_auto_traits() {
+        assert_impl_all!(Builder: Send, Sync, UnwindSafe, RefUnwindSafe);
+        assert_impl_all!(Verifier: Send, Sync);
+
+        fn assert_send<T: Send>(_: T) {}
+        let verifier = Builder::new(["https://example.com"]).build();
+        let _ = move || {
+            assert_send(verifier.verify("token"));
+        };
     }
 }
