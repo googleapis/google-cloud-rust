@@ -21,6 +21,7 @@ use crate::http_client::LazyClient;
 use crate::mds::client::Client as MDSClient;
 use crate::universe_domain::is_default_universe_domain;
 use crate::{Result, errors};
+use bytes::Bytes;
 use google_cloud_gax::Result as GaxResult;
 use google_cloud_gax::backoff_policy::BackoffPolicy;
 use google_cloud_gax::error::Error as GaxError;
@@ -35,8 +36,6 @@ use std::fmt::Debug;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use tokio::sync::watch;
 use tokio::time::{Duration, Instant, sleep};
-
-const NO_OP_ENCODED_LOCATIONS: &str = "0x0";
 
 // TTL: 6 hours
 const DEFAULT_TTL: Duration = Duration::from_secs(6 * 60 * 60);
@@ -68,10 +67,10 @@ impl Drop for AccessBoundary {
 
 #[derive(Debug, Clone)]
 struct BoundaryValue {
-    /// This is an `Option` because the IAM service can signal that the
-    /// given credential has no access boundary. In that case, we save it as `None`
-    /// (along with the TTL in `expires_at`) so we don't repeatedly
-    /// fetch a non-existent boundary.
+    /// This is an `Option` because a credential may have no access boundary
+    /// (for example, in a non-default universe domain or when no lookup URL
+    /// applies). In that case, we save it as `None` (along with the TTL in
+    /// `expires_at`) so we don't repeatedly fetch a non-existent boundary.
     value: Option<(HeaderValue, EntityTag)>,
     expires_at: Instant,
 }
@@ -91,8 +90,7 @@ impl BoundaryValue {
 }
 
 fn is_effective_boundary_value(value: &HeaderValue) -> bool {
-    let trimmed = value.as_bytes().trim_ascii();
-    !trimmed.is_empty() && trimmed != NO_OP_ENCODED_LOCATIONS.as_bytes()
+    !value.as_bytes().trim_ascii().is_empty()
 }
 
 fn normalize_boundary_value(value: Option<HeaderValue>) -> Option<HeaderValue> {
@@ -394,7 +392,7 @@ where
         }
         let client = AccessBoundaryClient::new(credentials, self.url.clone())
             .with_http_client(self.http_client.clone());
-        client.fetch().await
+        client.fetch().await.map(Some)
     }
 }
 
@@ -438,16 +436,14 @@ where
 
         let client =
             AccessBoundaryClient::new(credentials, url).with_http_client(self.http_client.clone());
-        client.fetch().await
+        client.fetch().await.map(Some)
     }
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(serde::Deserialize)]
 struct AllowedLocationsResponse {
-    #[allow(dead_code)]
-    locations: Vec<String>,
-    #[serde(rename = "encodedLocations")]
-    encoded_locations: String,
+    #[serde(default, rename = "encodedLocations")]
+    encoded_locations: Option<String>,
 }
 
 /// Makes the `fetch()` function easier to test.
@@ -487,28 +483,35 @@ impl<T> AccessBoundaryClient<T>
 where
     T: dynamic::AccessTokenCredentialsProvider + Send + Sync + 'static,
 {
-    async fn fetch(self) -> Result<Option<HeaderValue>> {
-        let resp = self
+    async fn fetch(self) -> Result<HeaderValue> {
+        let body = self
             .fetch_with_retry()
             .await
-            .map_err(|e| crate::errors::from_gax_error(e, "failed to fetch access boundary"))?;
+            .map_err(|e| errors::from_gax_error(e, "failed to fetch access boundary"))?;
 
-        if resp.encoded_locations.is_empty() {
-            return Ok(None);
-        }
+        let resp: AllowedLocationsResponse = serde_json::from_slice(&body).map_err(|e| {
+            errors::CredentialsError::new(false, "failed to parse access boundary response", e)
+        })?;
 
-        if resp.encoded_locations.trim().is_empty() {
+        let encoded = match resp.encoded_locations {
+            Some(encoded) if !encoded.is_empty() => encoded,
+            _ => {
+                return Err(errors::non_retryable_from_str(
+                    "access boundary response is missing non-empty encodedLocations",
+                ));
+            }
+        };
+
+        if encoded.trim().is_empty() {
             return Err(errors::non_retryable_from_str(
                 "invalid access boundary: encodedLocations contains only whitespace",
             ));
         }
 
-        let value =
-            HeaderValue::from_str(&resp.encoded_locations).map_err(errors::non_retryable)?;
-        Ok(Some(value))
+        HeaderValue::from_str(&encoded).map_err(errors::non_retryable)
     }
 
-    async fn fetch_with_retry(self) -> GaxResult<AllowedLocationsResponse> {
+    async fn fetch_with_retry(self) -> GaxResult<Bytes> {
         let client = self.http_client.get().await.map_err(GaxError::io)?.clone();
         let sleep = async |d| tokio::time::sleep(d).await;
 
@@ -547,7 +550,7 @@ async fn fetch_access_boundary_call(
     client: &Client,
     url: &str,
     headers: CacheableResource<HeaderMap>,
-) -> GaxResult<AllowedLocationsResponse> {
+) -> GaxResult<Bytes> {
     let headers = match headers {
         CacheableResource::New { data, .. } => data,
         CacheableResource::NotModified => {
@@ -568,7 +571,7 @@ async fn fetch_access_boundary_call(
         return Err(crate::errors::gax_error_from_http_response(resp).await);
     }
 
-    resp.json().await.map_err(GaxError::io)
+    resp.bytes().await.map_err(GaxError::io)
 }
 
 async fn refresh_task<T>(provider: T, tx_header: watch::Sender<Option<BoundaryValue>>)
@@ -738,19 +741,17 @@ pub(crate) mod tests {
         assert_eq!(actual.as_deref(), expected);
     }
 
+    #[test_case(r#"{"encodedLocations": "0x123", "locations": ["us-east1"]}"#, "0x123"; "with locations")]
+    #[test_case(r#"{"encodedLocations": "0x0"}"#, "0x0"; "0x0 omits locations")]
     #[tokio::test]
-    #[parallel]
     #[cfg(google_cloud_unstable_trust_boundaries)]
-    async fn test_fetch_access_boundary_success() -> TestResult {
+    async fn test_fetch_access_boundary_success(body: &str, expected: &str) -> TestResult {
         let server = Server::run();
         server.expect(
             Expectation::matching(request::method_path("GET", "/allowedLocations")).respond_with(
-                json_encoded(json!(
-                    {
-                        "encodedLocations": "0x123",
-                        "locations": ["us-east1"]
-                    }
-                )),
+                status_code(200)
+                    .append_header("content-type", "application/json")
+                    .body(body.to_string()),
             ),
         );
 
@@ -781,7 +782,7 @@ pub(crate) mod tests {
         let access_boundary = get_access_boundary_from_headers(cached_headers);
         assert_eq!(
             access_boundary.as_deref(),
-            Some("0x123"),
+            Some(expected),
             "{access_boundary:?}"
         );
 
@@ -852,21 +853,25 @@ pub(crate) mod tests {
         Ok(())
     }
 
+    #[test_case(r#"{"encodedLocations": "0x0"}"#, "0x0"; "0x0 omits locations")]
+    #[test_case(r#"{"locations": ["us-east1"], "encodedLocations": "0x123"}"#, "0x123"; "with locations")]
+    #[test_case(r#"{"locations": null, "encodedLocations": "0x0"}"#, "0x0"; "null locations")]
+    #[test_case(r#"{"encodedLocations": "0x123", "extraField": {"nested": true}}"#, "0x123"; "unknown proto3 field")]
     #[tokio::test]
-    #[parallel]
-    async fn test_fetch_access_boundary_empty() -> TestResult {
+    async fn test_fetch_access_boundary_valid_responses(body: &str, expected: &str) -> TestResult {
         let server = Server::run();
         server.expect(
-            Expectation::matching(request::method_path("GET", "/allowedLocations")).respond_with(
-                json_encoded(json!({
-                    "encodedLocations": "",
-                    "locations": []
-                })),
-            ),
+            Expectation::matching(request::method_path("GET", "/allowedLocations"))
+                .times(1)
+                .respond_with(
+                    status_code(200)
+                        .append_header("content-type", "application/json")
+                        .body(body.to_string()),
+                ),
         );
 
         let mut mock = MockCredentials::new();
-        mock.expect_headers().return_once(|_extensions| {
+        mock.expect_headers().times(1).returning(|_extensions| {
             let headers = HeaderMap::from_iter([(
                 AUTHORIZATION,
                 HeaderValue::from_static("Bearer test-token"),
@@ -879,9 +884,48 @@ pub(crate) mod tests {
         let url = server.url("/allowedLocations").to_string();
         let client = AccessBoundaryClient::new(Arc::new(mock), url);
         let val = client.fetch().await?;
-        assert!(val.is_none(), "{val:?}");
+        assert_eq!(val, HeaderValue::from_str(expected)?);
 
         Ok(())
+    }
+
+    #[test_case(r#"{}"#; "empty json object")]
+    #[test_case(r#"{"locations": ["us-east1"]}"#; "missing encodedLocations")]
+    #[test_case(r#"{"encodedLocations": null}"#; "null encodedLocations")]
+    #[test_case(r#"{"encodedLocations": ""}"#; "empty encodedLocations")]
+    #[test_case(r#"{"locations": [], "encodedLocations": ""}"#; "empty locations and encodedLocations")]
+    #[test_case(r#"{"encodedLocations": "   "}"#; "whitespace only encodedLocations")]
+    #[test_case(r#"{not json"#; "malformed json")]
+    #[test_case(r#""#; "empty body")]
+    #[test_case(r#"{"encodedLocations": 123}"#; "wrong type for encodedLocations")]
+    #[tokio::test]
+    async fn test_fetch_access_boundary_invalid_responses(body: &str) {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/allowedLocations"))
+                .times(1)
+                .respond_with(
+                    status_code(200)
+                        .append_header("content-type", "application/json")
+                        .body(body.to_string()),
+                ),
+        );
+
+        let mut mock = MockCredentials::new();
+        mock.expect_headers().times(1).returning(|_extensions| {
+            let headers = HeaderMap::from_iter([(
+                AUTHORIZATION,
+                HeaderValue::from_static("Bearer test-token"),
+            )]);
+            Ok(CacheableResource::New {
+                entity_tag: EntityTag::default(),
+                data: headers,
+            })
+        });
+        let url = server.url("/allowedLocations").to_string();
+        let client = AccessBoundaryClient::new(Arc::new(mock), url);
+        let err = client.fetch().await.unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
     }
 
     #[tokio::test]
@@ -996,7 +1040,7 @@ pub(crate) mod tests {
 
     #[tokio::test]
     #[parallel]
-    async fn test_access_boundary_header_value_no_op() {
+    async fn test_access_boundary_header_value() {
         let (tx, rx_header) = watch::channel(None);
         let access_boundary = AccessBoundary {
             rx_header,
@@ -1014,20 +1058,26 @@ pub(crate) mod tests {
         );
 
         let _ = tx.send(Some(BoundaryValue::new(Some((
-            HeaderValue::from_static(NO_OP_ENCODED_LOCATIONS),
+            HeaderValue::from_static("0x0"),
             EntityTag::new(),
         )))));
-        let val = access_boundary.header_value();
-        assert!(val.is_none(), "{val:?}");
+        assert_eq!(
+            access_boundary.header_value(),
+            Some(HeaderValue::from_static("0x0"))
+        );
 
-        for whitespace in ["   ", "\t"] {
+        for empty_or_ws in ["", "   ", "\t"] {
             let _ = tx.send(Some(BoundaryValue::new(Some((
-                HeaderValue::from_static(whitespace),
+                HeaderValue::from_static(empty_or_ws),
                 EntityTag::new(),
             )))));
             let val = access_boundary.header_value();
             assert!(val.is_none(), "{val:?}");
         }
+
+        let _ = tx.send(Some(BoundaryValue::new(None)));
+        let val = access_boundary.header_value();
+        assert!(val.is_none(), "{val:?}");
 
         let _ = tx.send(None);
         let val = access_boundary.header_value();
@@ -1319,7 +1369,7 @@ pub(crate) mod tests {
         let mut client = AccessBoundaryClient::new(Arc::new(mock), url);
         client.backoff_policy = Arc::new(test_backoff_policy());
         let val = client.fetch().await?;
-        assert_eq!(val, Some(HeaderValue::from_static("0x123")));
+        assert_eq!(val, HeaderValue::from_static("0x123"));
 
         Ok(())
     }
@@ -1987,12 +2037,8 @@ pub(crate) mod tests {
         let mut mock_boundary = MockAccessBoundaryProvider::new();
         mock_boundary
             .expect_fetch_access_boundary()
-            .times(1)
+            .times(2)
             .returning(|| Ok(None));
-        mock_boundary
-            .expect_fetch_access_boundary()
-            .times(1)
-            .returning(|| Ok(Some(HeaderValue::from_static(NO_OP_ENCODED_LOCATIONS))));
         mock_boundary
             .expect_fetch_access_boundary()
             .times(2)
@@ -2019,7 +2065,7 @@ pub(crate) mod tests {
             CacheableResource::NotModified
         ));
 
-        // Second fetch returns "0x0" (no-op): ETag must still not churn.
+        // Second fetch also returns Ok(None): ETag must still not churn.
         tokio::time::advance(DEFAULT_TTL - REFRESH_SLACK).await;
         tokio::task::yield_now().await;
         let mut ext = Extensions::new();
