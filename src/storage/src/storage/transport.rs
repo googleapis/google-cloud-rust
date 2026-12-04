@@ -1393,11 +1393,11 @@ mod tests {
         }
 
         fn grpc_frame(message: &impl prost::Message) -> Vec<u8> {
-            let payload = message.encode_to_vec();
-            let mut body = Vec::with_capacity(5 + payload.len());
+            let len = message.encoded_len();
+            let mut body = Vec::with_capacity(5 + len);
             body.push(0);
-            body.extend_from_slice(&(payload.len() as u32).to_be_bytes());
-            body.extend_from_slice(&payload);
+            body.extend_from_slice(&(len as u32).to_be_bytes());
+            message.encode_raw(&mut body);
             body
         }
 
