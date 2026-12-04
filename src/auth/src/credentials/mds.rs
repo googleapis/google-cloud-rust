@@ -1493,7 +1493,7 @@ mod tests {
         server.expect(
             Expectation::matching(request::path(MDS_UNIVERSE_DOMAIN_URI))
                 .times(1)
-                .respond_with(status_code(503).body("unavailable")),
+                .respond_with(status_code(403).body("forbidden")),
         );
 
         let signer = Builder::default()
