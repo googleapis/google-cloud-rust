@@ -66,6 +66,7 @@ use crate::credentials::dynamic::{AccessTokenCredentialsProvider, CredentialsPro
 use crate::credentials::{AccessToken, AccessTokenCredentials, CacheableResource, Credentials};
 use crate::errors::{self, CredentialsError};
 use crate::headers_util::AuthHeadersBuilder;
+use crate::http_client::LazyClient;
 use crate::retry::Builder as RetryTokenProviderBuilder;
 use crate::token::{CachedTokenProvider, Token, TokenProvider};
 use crate::token_cache::TokenCache;
@@ -74,7 +75,6 @@ use google_cloud_gax::backoff_policy::BackoffPolicyArg;
 use google_cloud_gax::retry_policy::RetryPolicyArg;
 use google_cloud_gax::retry_throttler::RetryThrottlerArg;
 use http::{Extensions, HeaderMap};
-use reqwest::Client;
 use serde_json::Value;
 use std::sync::Mutex;
 use tokio::time::{Duration, Instant};
@@ -336,7 +336,7 @@ impl Builder {
         });
 
         let token_provider = ExternalAccountAuthorizedUserTokenProvider {
-            client: Client::new(),
+            http_client: LazyClient::new(),
             client_id: authorized_user.client_id,
             client_secret: authorized_user.client_secret,
             refresh_token: Mutex::new(authorized_user.refresh_token),
@@ -388,7 +388,7 @@ struct ExternalAccountAuthorizedUserComponents {
 }
 
 struct ExternalAccountAuthorizedUserTokenProvider {
-    client: Client,
+    http_client: LazyClient,
     client_id: String,
     client_secret: String,
     // STS may rotate the refresh token, returning a new one with each access
@@ -420,8 +420,12 @@ impl TokenProvider for ExternalAccountAuthorizedUserTokenProvider {
             ("grant_type", "refresh_token"),
             ("refresh_token", refresh_token.as_str()),
         ];
-        let resp = self
-            .client
+        let client = self
+            .http_client
+            .get()
+            .await
+            .map_err(|e| errors::from_http_error(e, MSG))?;
+        let resp = client
             .post(self.token_url.as_str())
             .basic_auth(&self.client_id, Some(&self.client_secret))
             .form(&params)
@@ -609,7 +613,7 @@ mod tests {
     #[test]
     fn debug_token_provider() {
         let provider = ExternalAccountAuthorizedUserTokenProvider {
-            client: Client::new(),
+            http_client: LazyClient::new(),
             client_id: "test-client-id".to_string(),
             client_secret: "test-client-secret".to_string(),
             refresh_token: Mutex::new("test-refresh-token".to_string()),
@@ -724,7 +728,7 @@ mod tests {
         );
 
         let tp = ExternalAccountAuthorizedUserTokenProvider {
-            client: Client::new(),
+            http_client: LazyClient::new(),
             client_id: "test-client-id".to_string(),
             client_secret: "test-client-secret".to_string(),
             refresh_token: Mutex::new("test-refresh-token".to_string()),
@@ -789,7 +793,7 @@ mod tests {
         );
 
         let tp = ExternalAccountAuthorizedUserTokenProvider {
-            client: Client::new(),
+            http_client: LazyClient::new(),
             client_id: "test-client-id".to_string(),
             client_secret: "test-client-secret".to_string(),
             refresh_token: Mutex::new("test-refresh-token".to_string()),
@@ -902,6 +906,31 @@ mod tests {
         let creds = Builder::new(authorized_user_json(server.url("/token").to_string())).build()?;
         let err = creds.headers(Extensions::new()).await.unwrap_err();
         assert!(!err.is_transient(), "{err:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn does_not_follow_redirects() -> TestResult {
+        let trap = Server::run();
+        trap.expect(
+            Expectation::matching(httptest::matchers::any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("POST", "/token"))
+                .times(1)
+                .respond_with(
+                    status_code(307).insert_header("Location", trap.url("/steal").to_string()),
+                ),
+        );
+
+        let creds = Builder::new(authorized_user_json(server.url("/token").to_string())).build()?;
+        let err = creds.headers(Extensions::new()).await.unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(format!("{err:?}").contains("307"), "{err:?}");
         Ok(())
     }
 

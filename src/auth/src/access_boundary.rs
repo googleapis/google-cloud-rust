@@ -17,6 +17,7 @@ use crate::credentials::EntityTag;
 use crate::credentials::{
     AccessToken, AccessTokenCredentialsProvider, CacheableResource, CredentialsProvider, dynamic,
 };
+use crate::http_client::LazyClient;
 use crate::mds::client::Client as MDSClient;
 use crate::universe_domain::is_default_universe_domain;
 use crate::{Result, errors};
@@ -243,6 +244,7 @@ where
         let provider = IAMAccessBoundaryProvider {
             credentials: Arc::downgrade(&credentials),
             url: access_boundary_url,
+            http_client: LazyClient::new(),
         };
         let access_boundary = Arc::new(AccessBoundary::new(provider));
         Self {
@@ -263,6 +265,7 @@ where
             mds_client,
             iam_endpoint_override,
             url: OnceLock::new(),
+            http_client: LazyClient::new(),
         };
         let access_boundary = Arc::new(AccessBoundary::new(provider));
         Self {
@@ -406,6 +409,7 @@ where
 {
     credentials: Weak<T>,
     url: Option<String>,
+    http_client: LazyClient,
 }
 
 #[async_trait::async_trait]
@@ -427,7 +431,8 @@ where
         let Some(url) = self.url.as_ref() else {
             return Ok(None); // No URL means no access boundary
         };
-        let client = AccessBoundaryClient::new(credentials, url.clone());
+        let client = AccessBoundaryClient::new(credentials, url.clone())
+            .with_http_client(self.http_client.clone());
         client.fetch().await
     }
 }
@@ -442,6 +447,7 @@ where
     mds_client: MDSClient,
     iam_endpoint_override: Option<String>,
     url: OnceLock<String>,
+    http_client: LazyClient,
 }
 
 #[async_trait::async_trait]
@@ -471,7 +477,8 @@ where
         }
 
         let url = self.url.get().unwrap().to_string();
-        let client = AccessBoundaryClient::new(credentials, url);
+        let client =
+            AccessBoundaryClient::new(credentials, url).with_http_client(self.http_client.clone());
         client.fetch().await
     }
 }
@@ -492,6 +499,7 @@ struct AllowedLocationsResponse {
 struct AccessBoundaryClient<T> {
     credentials: Arc<T>,
     url: String,
+    http_client: LazyClient,
     retry_policy: Arc<dyn RetryPolicy>,
     backoff_policy: Arc<dyn BackoffPolicy>,
 }
@@ -504,9 +512,15 @@ impl<T> AccessBoundaryClient<T> {
         Self {
             credentials,
             url,
+            http_client: LazyClient::new(),
             retry_policy: Arc::new(retry_policy),
             backoff_policy: Arc::new(backoff_policy),
         }
+    }
+
+    fn with_http_client(mut self, http_client: LazyClient) -> Self {
+        self.http_client = http_client;
+        self
     }
 }
 
@@ -528,7 +542,7 @@ where
     }
 
     async fn fetch_with_retry(self) -> GaxResult<AllowedLocationsResponse> {
-        let client = Client::new();
+        let client = self.http_client.get().await.map_err(GaxError::io)?.clone();
         let sleep = async |d| tokio::time::sleep(d).await;
 
         let retry_throttler: RetryThrottlerArg = AdaptiveThrottler::default().into();
@@ -940,6 +954,43 @@ pub(crate) mod tests {
 
     #[tokio::test]
     #[parallel]
+    async fn test_fetch_access_boundary_does_not_follow_redirects() {
+        let trap = Server::run();
+        trap.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/allowedLocations"))
+                .times(1)
+                .respond_with(
+                    status_code(302).insert_header("Location", trap.url("/steal").to_string()),
+                ),
+        );
+
+        let mut mock = MockCredentials::new();
+        mock.expect_headers().return_once(|_extensions| {
+            let headers = HeaderMap::from_iter([(
+                AUTHORIZATION,
+                HeaderValue::from_static("Bearer test-token"),
+            )]);
+            Ok(CacheableResource::New {
+                entity_tag: EntityTag::default(),
+                data: headers,
+            })
+        });
+
+        let url = server.url("/allowedLocations").to_string();
+        let client = AccessBoundaryClient::new(Arc::new(mock), url);
+        let err = client.fetch().await.unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
+    }
+
+    #[tokio::test]
+    #[parallel]
     async fn test_access_boundary_new_disabled() -> TestResult {
         let mut mock = MockCredentials::new();
         mock.expect_headers().return_once(|_extensions| {
@@ -1337,6 +1388,7 @@ pub(crate) mod tests {
             mds_client,
             iam_endpoint_override: None,
             url: OnceLock::new(),
+            http_client: LazyClient::new(),
         };
 
         let val = provider.fetch_access_boundary().await?;
@@ -1456,6 +1508,7 @@ pub(crate) mod tests {
         let iam_provider = IAMAccessBoundaryProvider {
             credentials: Arc::downgrade(&creds),
             url: Some("http://127.0.0.1:1/allowedLocations".to_string()),
+            http_client: LazyClient::new(),
         };
         let err = iam_provider.fetch_access_boundary().await.unwrap_err();
         assert!(err.is_transient(), "{err:?}");
@@ -1465,6 +1518,7 @@ pub(crate) mod tests {
             mds_client: MDSClient::new(Some("http://127.0.0.1:1".to_string())),
             iam_endpoint_override: None,
             url: OnceLock::new(),
+            http_client: LazyClient::new(),
         };
         let err = mds_provider.fetch_access_boundary().await.unwrap_err();
         assert!(err.is_transient(), "{err:?}");
@@ -1517,12 +1571,14 @@ pub(crate) mod tests {
                 mds_client: MDSClient::new(None),
                 iam_endpoint_override: None,
                 url: OnceLock::new(),
+                http_client: LazyClient::new(),
             };
             provider.fetch_access_boundary().await
         } else {
             let provider = IAMAccessBoundaryProvider {
                 credentials: weak_creds,
                 url: Some("http://localhost".to_string()),
+                http_client: LazyClient::new(),
             };
             provider.fetch_access_boundary().await
         };

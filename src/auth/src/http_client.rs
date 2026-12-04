@@ -37,6 +37,12 @@ pub(crate) fn metadata_builder() -> ClientBuilder {
     builder().no_proxy()
 }
 
+#[derive(Clone, Copy, Debug)]
+enum Kind {
+    Standard,
+    Metadata,
+}
+
 /// A lazily initialized, cloneable HTTP client cached per credential provider.
 ///
 /// Defers constructing the underlying [`reqwest::Client`] (including TLS
@@ -46,21 +52,36 @@ pub(crate) fn metadata_builder() -> ClientBuilder {
 #[derive(Clone, Debug)]
 pub(crate) struct LazyClient {
     cell: Arc<OnceCell<Client>>,
+    kind: Kind,
 }
 
 impl LazyClient {
+    /// Creates a lazy [`Client`] with automatic HTTP redirect following disabled.
+    pub(crate) fn new() -> Self {
+        Self {
+            cell: Arc::new(OnceCell::new()),
+            kind: Kind::Standard,
+        }
+    }
+
     /// Creates a lazy [`Client`] for link-local metadata servers with redirects
     /// disabled and environment proxies bypassed.
     pub(crate) fn metadata() -> Self {
         Self {
             cell: Arc::new(OnceCell::new()),
+            kind: Kind::Metadata,
         }
     }
 
     /// Returns the cached [`Client`], initializing it on first use.
     pub(crate) async fn get(&self) -> std::result::Result<&Client, reqwest::Error> {
         self.cell
-            .get_or_try_init(|| async { metadata_builder().build() })
+            .get_or_try_init(|| async {
+                match self.kind {
+                    Kind::Standard => builder().build(),
+                    Kind::Metadata => metadata_builder().build(),
+                }
+            })
             .await
     }
 }
@@ -71,9 +92,10 @@ mod tests {
     use httptest::{Expectation, Server, matchers::*, responders::*};
     use test_case::test_case;
 
+    #[test_case(LazyClient::new(); "standard")]
+    #[test_case(LazyClient::metadata(); "metadata")]
     #[tokio::test]
-    async fn lazy_client_initializes_lazily_and_reuses_instance() {
-        let lazy = LazyClient::metadata();
+    async fn lazy_client_initializes_lazily_and_reuses_instance(lazy: LazyClient) {
         assert!(!lazy.cell.initialized());
 
         let cloned = lazy.clone();
@@ -102,20 +124,21 @@ mod tests {
         let origin = Server::run();
         origin.expect(
             Expectation::matching(request::method_path("POST", "/token"))
-                .times(1)
+                .times(2)
                 .respond_with(
                     status_code(code).insert_header("Location", trap.url("/steal").to_string()),
                 ),
         );
 
-        let lazy = LazyClient::metadata();
-        let client = lazy.get().await.expect("client build should succeed");
-        let resp = client
-            .post(origin.url("/token").to_string())
-            .body("secret=payload")
-            .send()
-            .await
-            .expect("request should return 3xx response without following redirect");
-        assert_eq!(resp.status().as_u16(), code);
+        for lazy in [LazyClient::new(), LazyClient::metadata()] {
+            let client = lazy.get().await.expect("client build should succeed");
+            let resp = client
+                .post(origin.url("/token").to_string())
+                .body("secret=payload")
+                .send()
+                .await
+                .expect("request should return 3xx response without following redirect");
+            assert_eq!(resp.status().as_u16(), code);
+        }
     }
 }

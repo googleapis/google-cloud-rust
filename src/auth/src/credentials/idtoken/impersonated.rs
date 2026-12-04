@@ -77,6 +77,7 @@ use crate::{
     },
     errors,
     headers_util::{self, ID_TOKEN_REQUEST_TYPE, metrics_header_value},
+    http_client::LazyClient,
     retry::{Builder as RetryTokenProviderBuilder, TokenProviderWithRetry},
     token::{CachedTokenProvider, Token, TokenProvider},
     token_cache::TokenCache,
@@ -342,6 +343,7 @@ impl Builder {
             delegates: self.delegates.or(components.delegates),
             include_email: self.include_email,
             target_audience: self.target_audience,
+            http_client: LazyClient::new(),
         };
         Ok(self.retry_builder.build(token_provider))
     }
@@ -378,6 +380,7 @@ pub(crate) struct ImpersonatedTokenProvider {
     pub(crate) delegates: Option<Vec<String>>,
     pub(crate) target_audience: String,
     pub(crate) include_email: Option<bool>,
+    http_client: LazyClient,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq)]
@@ -395,6 +398,7 @@ async fn generate_id_token(
     audience: String,
     include_email: Option<bool>,
     service_account_impersonation_url: &str,
+    http_client: LazyClient,
 ) -> Result<Token> {
     GenerateIdTokenClient::new(
         source_headers,
@@ -403,6 +407,7 @@ async fn generate_id_token(
         include_email,
         service_account_impersonation_url.to_string(),
     )
+    .with_http_client(http_client)
     .fetch()
     .await
 }
@@ -446,6 +451,7 @@ struct GenerateIdTokenClient {
     audience: String,
     include_email: Option<bool>,
     url: String,
+    http_client: LazyClient,
     retry_policy: Arc<dyn RetryPolicy>,
     backoff_policy: Arc<dyn BackoffPolicy>,
 }
@@ -470,13 +476,24 @@ impl GenerateIdTokenClient {
             audience,
             include_email,
             url,
+            http_client: LazyClient::new(),
             retry_policy: Arc::new(retry_policy),
             backoff_policy: Arc::new(backoff_policy),
         }
     }
 
+    fn with_http_client(mut self, http_client: LazyClient) -> Self {
+        self.http_client = http_client;
+        self
+    }
+
     async fn fetch(self) -> Result<Token> {
-        let client = Client::new();
+        let client = self
+            .http_client
+            .get()
+            .await
+            .map_err(|e| errors::from_http_error(e, MSG))?
+            .clone();
         let body = GenerateIdTokenRequest {
             audience: self.audience,
             delegates: self.delegates,
@@ -547,6 +564,7 @@ impl TokenProvider for ImpersonatedTokenProvider {
             self.target_audience.clone(),
             self.include_email,
             &url,
+            self.http_client.clone(),
         )
         .await
     }
@@ -636,6 +654,39 @@ mod tests {
 
         let err = client.fetch().await.unwrap_err();
         assert!(err.is_transient(), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn test_generate_id_token_does_not_follow_redirects() {
+        let trap = Server::run();
+        trap.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+
+        let server = Server::run();
+        let impersonation_path = "/v1/projects/-/serviceAccounts/test-principal:generateIdToken";
+        server.expect(
+            Expectation::matching(request::method_path("POST", impersonation_path))
+                .times(1)
+                .respond_with(
+                    status_code(307).insert_header("Location", trap.url("/steal").to_string()),
+                ),
+        );
+
+        let mut headers = HeaderMap::new();
+        headers.insert("authorization", "Bearer source-secret".parse().unwrap());
+        let client = GenerateIdTokenClient::new(
+            headers,
+            None,
+            "https://my-service.a.run.app".to_string(),
+            None,
+            server.url(impersonation_path).to_string(),
+        );
+
+        let err = client.fetch().await.unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
     }
 
     #[tokio::test]

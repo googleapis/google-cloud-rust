@@ -13,7 +13,6 @@
 // limitations under the License.
 
 use google_cloud_gax::error::CredentialsError;
-use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{collections::HashMap, time::Duration};
@@ -64,10 +63,10 @@ const JSON_FORMAT_TYPE: &str = "json";
 impl SubjectTokenProvider for UrlSourcedCredentials {
     type Error = CredentialsError;
     async fn subject_token(&self) -> Result<SubjectToken> {
-        let client = Client::builder()
+        let client = crate::http_client::builder()
             .timeout(Duration::from_secs(10))
             .build()
-            .unwrap();
+            .map_err(|e| errors::from_http_error(e, MSG))?;
 
         let request = client.get(self.url.clone());
         let request = self
@@ -214,6 +213,41 @@ mod tests {
                 .contains("{\"wrong_field\":\"an_example_token\"}"),
             "{err:?}"
         );
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn get_token_does_not_follow_redirects() -> TestResult {
+        let trap = Server::run();
+        trap.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path("GET", "/token"),
+                request::headers(contains(("x-custom-secret", "top-secret"))),
+            ])
+            .times(1)
+            .respond_with(
+                status_code(302).insert_header("Location", trap.url("/steal").to_string()),
+            ),
+        );
+
+        let token_provider = UrlSourcedCredentials {
+            url: server.url("/token").to_string(),
+            format: "text".into(),
+            subject_token_field_name: "".into(),
+            headers: HashMap::from([("X-Custom-Secret".to_string(), "top-secret".to_string())]),
+        };
+
+        let err = token_provider.subject_token().await.unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(err.to_string().contains("302"), "{err}");
 
         Ok(())
     }

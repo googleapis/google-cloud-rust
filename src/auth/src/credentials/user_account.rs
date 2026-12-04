@@ -107,7 +107,7 @@ use google_cloud_gax::retry_policy::RetryPolicyArg;
 use google_cloud_gax::retry_throttler::RetryThrottlerArg;
 use http::header::CONTENT_TYPE;
 use http::{Extensions, HeaderMap, HeaderValue};
-use reqwest::{Client, Method};
+use reqwest::Method;
 use serde_json::Value;
 use std::sync::Arc;
 use tokio::time::{Duration, Instant};
@@ -389,6 +389,7 @@ impl Builder {
             endpoint,
             scopes: self.scopes.map(|scopes| scopes.join(" ")),
             source: UserTokenSource::AccessToken,
+            http_client: crate::http_client::LazyClient::new(),
         };
 
         let token_provider = TokenCache::new(self.retry_builder.build(token_provider));
@@ -400,7 +401,6 @@ impl Builder {
     }
 }
 
-#[derive(PartialEq)]
 pub(crate) struct UserTokenProvider {
     client_id: String,
     client_secret: String,
@@ -408,6 +408,7 @@ pub(crate) struct UserTokenProvider {
     endpoint: String,
     scopes: Option<String>,
     source: UserTokenSource,
+    http_client: crate::http_client::LazyClient,
 }
 
 #[derive(PartialEq)]
@@ -446,6 +447,7 @@ impl UserTokenProvider {
             endpoint,
             source: UserTokenSource::IdToken,
             scopes: None,
+            http_client: crate::http_client::LazyClient::new(),
         })
     }
 }
@@ -453,7 +455,11 @@ impl UserTokenProvider {
 #[async_trait::async_trait]
 impl TokenProvider for UserTokenProvider {
     async fn token(&self) -> Result<Token> {
-        let client = Client::new();
+        let client = self
+            .http_client
+            .get()
+            .await
+            .map_err(|e| errors::from_http_error(e, MSG))?;
 
         // Make the request
         let req = Oauth2RefreshRequest {
@@ -724,6 +730,7 @@ mod tests {
             endpoint: OAUTH2_TOKEN_SERVER_URL.to_string(),
             scopes: Some("https://www.googleapis.com/auth/pubsub".to_string()),
             source: UserTokenSource::AccessToken,
+            http_client: crate::http_client::LazyClient::new(),
         };
         let fmt = format!("{expected:?}");
         assert!(fmt.contains("test-client-id"), "{fmt}");
@@ -1077,6 +1084,7 @@ mod tests {
             endpoint: server.url("/token").to_string(),
             scopes: Some("scope1 scope2".to_string()),
             source: UserTokenSource::AccessToken,
+            http_client: crate::http_client::LazyClient::new(),
         };
         let now = Instant::now();
         let token = tp.token().await?;
@@ -1484,6 +1492,41 @@ mod tests {
 
         let e = Builder::new(authorized_user).build().unwrap_err();
         assert!(e.is_parsing(), "{e}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn token_provider_does_not_follow_redirects() -> TestResult {
+        let trap = Server::run();
+        trap.expect(
+            Expectation::matching(httptest::matchers::any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("POST", "/token"))
+                .times(1)
+                .respond_with(
+                    status_code(307).insert_header("Location", trap.url("/steal").to_string()),
+                ),
+        );
+
+        let authorized_user = serde_json::json!({
+            "client_id": "test-client-id",
+            "client_secret": "test-client-secret",
+            "refresh_token": "test-refresh-token",
+            "type": "authorized_user",
+            "token_uri": server.url("/token").to_string()
+        });
+
+        let uc = Builder::new(authorized_user).build()?;
+        let err = uc.headers(Extensions::new()).await.unwrap_err();
+        let original_err = find_source_error::<CredentialsError>(&err).unwrap();
+        assert!(!original_err.is_transient(), "{err:?}");
+        assert!(original_err.to_string().contains("307"), "{err:?}");
 
         Ok(())
     }

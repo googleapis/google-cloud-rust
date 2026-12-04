@@ -14,6 +14,7 @@
 
 use crate::Result;
 use crate::errors::CredentialsError;
+use crate::http_client::LazyClient;
 use jsonwebtoken::{
     Algorithm, AlgorithmFamily, DecodingKey,
     jwk::{Jwk, JwkSet, KeyAlgorithm, PublicKeyUse},
@@ -59,6 +60,7 @@ struct CacheEntry {
 pub struct JwkClient {
     cache: Arc<RwLock<HashMap<String, CacheEntry>>>, // KeyID -> Certificate
     ttl: Duration,
+    http_client: LazyClient,
 }
 
 impl JwkClient {
@@ -66,6 +68,7 @@ impl JwkClient {
         Self {
             cache: Arc::new(RwLock::new(HashMap::new())),
             ttl: CACHE_TTL,
+            http_client: LazyClient::new(),
         }
     }
 
@@ -120,7 +123,11 @@ impl JwkClient {
     }
 
     async fn fetch_certs(&self, jwks_url: &str) -> Result<JwkSet> {
-        let client = reqwest::Client::new();
+        let client = self
+            .http_client
+            .get()
+            .await
+            .map_err(|e| crate::errors::from_http_error(e, "failed to fetch JWK set"))?;
         // TODO(#3592): add retries
         let response = client
             .get(jwks_url)
@@ -184,6 +191,7 @@ pub(crate) mod tests {
             Self {
                 cache: Arc::new(RwLock::new(HashMap::new())),
                 ttl,
+                http_client: LazyClient::new(),
             }
         }
     }
@@ -517,6 +525,39 @@ pub(crate) mod tests {
         let _key = client
             .get_or_load_cert("no-use-kid", Algorithm::RS256, Some(&jwks_url))
             .await?;
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn test_get_or_load_cert_does_not_follow_redirects() -> TestResult {
+        let trap = Server::run();
+        trap.expect(
+            Expectation::matching(httptest::matchers::any())
+                .times(0)
+                .respond_with(httptest::responders::status_code(200)),
+        );
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(
+                    httptest::responders::status_code(302)
+                        .insert_header("Location", trap.url("/steal").to_string()),
+                ),
+        );
+
+        let client = JwkClient::new();
+        let jwks_url = format!("http://{}/certs", server.addr());
+
+        let err = client
+            .get_or_load_cert(TEST_KEY_ID, Algorithm::RS256, Some(&jwks_url))
+            .await
+            .unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(err.to_string().contains("302"), "{err}");
 
         Ok(())
     }

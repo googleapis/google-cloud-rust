@@ -13,6 +13,7 @@
 // limitations under the License.
 
 use crate::credentials::{CacheableResource, Credentials};
+use crate::http_client::LazyClient;
 use crate::signer::{Result, SigningError, dynamic::SigningProvider};
 use google_cloud_gax::backoff_policy::BackoffPolicy;
 use google_cloud_gax::exponential_backoff::ExponentialBackoff;
@@ -35,7 +36,7 @@ pub(crate) struct IamSigner {
     client_email: String,
     inner: Credentials,
     iam_endpoint_override: Option<String>,
-    client: Client,
+    http_client: LazyClient,
     retry_policy: Arc<dyn RetryPolicy>,
     backoff_policy: Arc<dyn BackoffPolicy>,
 }
@@ -63,7 +64,7 @@ impl IamSigner {
             client_email,
             inner,
             iam_endpoint_override,
-            client: Client::new(),
+            http_client: LazyClient::new(),
             retry_policy: Arc::new(retry_policy),
             backoff_policy: Arc::new(backoff_policy),
         }
@@ -103,9 +104,15 @@ impl SigningProvider for IamSigner {
         let payload = BASE64_STANDARD.encode(content);
         let body = SignBlobRequest { payload };
 
+        let client = self
+            .http_client
+            .get()
+            .await
+            .map_err(SigningError::transport)?
+            .clone();
         let response = sign_blob_call_with_retry(
             self.inner.clone(),
-            self.client.clone(),
+            client,
             self.client_email.clone(),
             self.iam_endpoint_override.clone(),
             body,
@@ -481,6 +488,50 @@ mod tests {
         let mut signer = IamSigner::new("test@example.com".to_string(), creds, None);
         signer.retry_policy = Arc::new(Aip194Strict.with_attempt_limit(3));
         signer.backoff_policy = Arc::new(test_backoff_policy());
+        let err = signer.sign(b"test").await.unwrap_err();
+        assert!(err.is_transport(), "{err:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_sign_does_not_follow_redirects() -> TestResult {
+        let trap = Server::run();
+        trap.expect(
+            Expectation::matching(httptest::matchers::any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path(
+                "POST",
+                "/v1/projects/-/serviceAccounts/test@example.com:signBlob",
+            ))
+            .times(1)
+            .respond_with(
+                status_code(307).insert_header("Location", trap.url("/steal").to_string()),
+            ),
+        );
+
+        let endpoint = server
+            .url("/")
+            .to_string()
+            .trim_end_matches('/')
+            .to_string();
+
+        let mut mock = MockCredentials::new();
+        mock.expect_headers().return_once(|_extensions| {
+            let mut headers = HeaderMap::new();
+            headers.insert("authorization", "Bearer source-secret".parse().unwrap());
+            Ok(CacheableResource::New {
+                entity_tag: EntityTag::default(),
+                data: headers,
+            })
+        });
+        let creds = Credentials::from(mock);
+
+        let signer = IamSigner::new("test@example.com".to_string(), creds, Some(endpoint));
         let err = signer.sign(b"test").await.unwrap_err();
         assert!(err.is_transport(), "{err:?}");
         Ok(())

@@ -101,6 +101,7 @@ use crate::errors::{self, CredentialsError};
 use crate::headers_util::{
     self, ACCESS_TOKEN_REQUEST_TYPE, AuthHeadersBuilder, metrics_header_value,
 };
+use crate::http_client::LazyClient;
 use crate::retry::{Builder as RetryTokenProviderBuilder, TokenProviderWithRetry};
 use crate::token::{CachedTokenProvider, Token, TokenProvider};
 use crate::token_cache::TokenCache;
@@ -735,6 +736,7 @@ impl Builder {
             scopes,
             lifetime: self.lifetime.unwrap_or(DEFAULT_LIFETIME),
             universe_domain,
+            http_client: LazyClient::new(),
         };
         let token_provider = self.retry_builder.build(token_provider);
         Ok((token_provider, quota_project_id, source_credentials))
@@ -965,6 +967,7 @@ struct ImpersonatedTokenProvider {
     scopes: Vec<String>,
     lifetime: Duration,
     universe_domain: Option<String>,
+    http_client: LazyClient,
 }
 
 impl ImpersonatedTokenProvider {
@@ -1056,6 +1059,7 @@ struct GenerateAccessTokenClient {
     scopes: Vec<String>,
     lifetime: Duration,
     url: String,
+    http_client: LazyClient,
     retry_policy: Arc<dyn RetryPolicy>,
     backoff_policy: Arc<dyn BackoffPolicy>,
 }
@@ -1080,13 +1084,24 @@ impl GenerateAccessTokenClient {
             scopes,
             lifetime,
             url,
+            http_client: LazyClient::new(),
             retry_policy: Arc::new(retry_policy),
             backoff_policy: Arc::new(backoff_policy),
         }
     }
 
+    fn with_http_client(mut self, http_client: LazyClient) -> Self {
+        self.http_client = http_client;
+        self
+    }
+
     async fn fetch(self) -> Result<Token> {
-        let client = Client::new();
+        let client = self
+            .http_client
+            .get()
+            .await
+            .map_err(|e| errors::from_http_error(e, MSG))?
+            .clone();
         let body = GenerateAccessTokenRequest {
             delegates: self.delegates,
             scope: self.scopes,
@@ -1164,13 +1179,15 @@ impl TokenProvider for ImpersonatedTokenProvider {
             }
         };
 
-        generate_access_token(
+        GenerateAccessTokenClient::new(
             source_headers,
             self.delegates.clone(),
             self.scopes.clone(),
             self.lifetime,
-            &url,
+            url,
         )
+        .with_http_client(self.http_client.clone())
+        .fetch()
         .await
     }
 }
@@ -1290,6 +1307,41 @@ mod tests {
 
         let err = client.fetch().await.unwrap_err();
         assert!(err.is_transient(), "{err:?}");
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn test_generate_access_token_does_not_follow_redirects() {
+        let trap = Server::run();
+        trap.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+
+        let server = Server::run();
+        let impersonation_path =
+            "/v1/projects/-/serviceAccounts/test-principal:generateAccessToken";
+        server.expect(
+            Expectation::matching(request::method_path("POST", impersonation_path))
+                .times(1)
+                .respond_with(
+                    status_code(307).insert_header("Location", trap.url("/steal").to_string()),
+                ),
+        );
+
+        let mut headers = HeaderMap::new();
+        headers.insert("authorization", "Bearer source-secret".parse().unwrap());
+        let client = GenerateAccessTokenClient::new(
+            headers,
+            None,
+            vec!["scope1".to_string()],
+            Duration::from_secs(3600),
+            server.url(impersonation_path).to_string(),
+        );
+
+        let err = client.fetch().await.unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
     }
 
     #[tokio::test]
@@ -1688,6 +1740,7 @@ mod tests {
             scopes: vec!["scope1".to_string()],
             lifetime: Duration::from_secs(3600),
             universe_domain: Some("my-custom-universe.com".to_string()),
+            http_client: LazyClient::new(),
         };
         let fmt = format!("{expected:?}");
         assert!(fmt.contains("UserCredentials"), "{fmt}");
@@ -1770,6 +1823,7 @@ mod tests {
             scopes: vec!["scope1".to_string()],
             lifetime: DEFAULT_LIFETIME,
             universe_domain: None,
+            http_client: LazyClient::new(),
         };
 
         let err = token_provider.token().await.unwrap_err();
