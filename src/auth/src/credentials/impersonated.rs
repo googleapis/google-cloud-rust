@@ -2171,8 +2171,18 @@ mod tests {
     #[tokio::test]
     #[parallel]
     async fn universe_domain_mds_source() -> TestResult {
-        let builder = mds_builder();
-        let creds = builder.build()?;
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::path(crate::mds::MDS_UNIVERSE_DOMAIN_URI))
+                .respond_with(status_code(200).body(crate::constants::DEFAULT_UNIVERSE_DOMAIN)),
+        );
+        let source_credentials = crate::credentials::mds::Builder::default()
+            .with_endpoint(format!("http://{}", server.addr()))
+            .without_access_boundary()
+            .build()?;
+        let creds = Builder::from_source_credentials(source_credentials)
+            .with_target_principal("test-principal@example.iam.gserviceaccount.com")
+            .build()?;
         let universe_domain = creds.universe_domain().await;
 
         assert!(
