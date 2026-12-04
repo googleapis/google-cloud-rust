@@ -51,7 +51,7 @@ serde_with.workspace       = true
 sha2.workspace             = true
 thiserror.workspace        = true
 tokio-stream.workspace     = true
-tokio                      = { workspace = true, features = ["io-util"] }
+tokio                      = { workspace = true, features = ["io-util", "rt"] }
 tracing.workspace          = true
 uuid.workspace             = true
 url.workspace              = true
