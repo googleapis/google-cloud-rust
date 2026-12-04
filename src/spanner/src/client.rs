@@ -478,6 +478,7 @@ fn parse_emulator_host(raw: &str) -> ClientBuilderResult<String> {
     if parsed.scheme() != "http"
         || !parsed.has_host()
         || parsed.host_str().is_none_or(str::is_empty)
+        || parsed.path() != "/"
         || !parsed.username().is_empty()
         || parsed.password().is_some()
         || parsed.query().is_some()
@@ -3491,6 +3492,9 @@ mod tests {
             "data:text/plain",
             "mailto:user@example.com",
             "http://user:pass@localhost:9010",
+            "http://localhost:9010/path",
+            "http://localhost:9010/path/",
+            "localhost:9010/path",
             "http://localhost:9010?q=1",
             "http://localhost:9010#frag",
             "bad host:9010",

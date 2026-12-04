@@ -176,6 +176,8 @@ async fn emulator_rejects_empty_and_invalid_host() {
         "grpc://127.0.0.1:9010",
         "http://user:pass@127.0.0.1:9010",
         "127.0.0.1:0",
+        "http://127.0.0.1:9010/path",
+        "127.0.0.1:9010/path",
         "http://127.0.0.1:9010?q=1",
     ];
 
