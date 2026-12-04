@@ -1392,79 +1392,6 @@ mod tests {
             Ok(())
         }
 
-        fn grpc_frame(message: &impl prost::Message) -> Vec<u8> {
-            let len = message.encoded_len();
-            let mut body = Vec::with_capacity(5 + len);
-            body.push(0);
-            body.extend_from_slice(&(len as u32).to_be_bytes());
-            message.encode_raw(&mut body);
-            body
-        }
-
-        fn grpc_ok<M: prost::Message>(message: &M) -> impl Responder + use<M> {
-            status_code(200)
-                .append_header("content-type", "application/grpc")
-                .append_header("grpc-status", "0")
-                .body(grpc_frame(message))
-        }
-
-        fn grpc_error(code: &str, message: &str) -> impl Responder + use<> {
-            status_code(200)
-                .append_header("content-type", "application/grpc")
-                .append_header("grpc-status", code)
-                .append_header("grpc-message", message)
-        }
-
-        fn expect_create_object_write_session(server: &Server) {
-            let want_create = CreateObjectWriteSessionRequest {
-                object_write_session_spec: Some(ObjectWriteSessionSpec {
-                    resource: Some(Object {
-                        bucket: "projects/_/buckets/test-bucket".to_string(),
-                        name: "test-object".to_string(),
-                        ..Object::default()
-                    }),
-                    ..ObjectWriteSessionSpec::default()
-                }),
-                ..CreateObjectWriteSessionRequest::default()
-            };
-            let session_proto = ObjectWriteSession {
-                name: SESSION_NAME.to_string(),
-                segment_size_bytes: 1024,
-                ..ObjectWriteSession::default()
-            };
-            server.expect(
-                Expectation::matching(all_of![
-                    request::method_path(
-                        "POST",
-                        "/google.storage.v2.Storage/CreateObjectWriteSession"
-                    ),
-                    request::headers(contains((
-                        "x-goog-request-params",
-                        "bucket=projects%2F_%2Fbuckets%2Ftest-bucket"
-                    ))),
-                    request::body(grpc_frame(&want_create)),
-                ])
-                .times(1)
-                .respond_with(grpc_ok(&session_proto)),
-            );
-        }
-
-        async fn test_client(server: &Server) -> anyhow::Result<crate::client::Storage> {
-            Ok(crate::client::Storage::builder()
-                .with_endpoint(format!("http://{}", server.addr()))
-                .with_credentials(Anonymous::new().build())
-                .build()
-                .await?)
-        }
-
-        async fn create_test_session(server: &Server) -> anyhow::Result<ParallelUploadSession> {
-            let client = test_client(server).await?;
-            Ok(client
-                .parallel_upload("projects/_/buckets/test-bucket", "test-object")
-                .create_session()
-                .await?)
-        }
-
         #[tokio::test]
         async fn create_object_write_session_and_abort() -> anyhow::Result<()> {
             let server = Server::run();
@@ -1591,6 +1518,79 @@ mod tests {
             assert_eq!(object.size, 5);
 
             Ok(())
+        }
+
+        async fn test_client(server: &Server) -> anyhow::Result<crate::client::Storage> {
+            Ok(crate::client::Storage::builder()
+                .with_endpoint(format!("http://{}", server.addr()))
+                .with_credentials(Anonymous::new().build())
+                .build()
+                .await?)
+        }
+
+        async fn create_test_session(server: &Server) -> anyhow::Result<ParallelUploadSession> {
+            let client = test_client(server).await?;
+            Ok(client
+                .parallel_upload("projects/_/buckets/test-bucket", "test-object")
+                .create_session()
+                .await?)
+        }
+
+        fn expect_create_object_write_session(server: &Server) {
+            let want_create = CreateObjectWriteSessionRequest {
+                object_write_session_spec: Some(ObjectWriteSessionSpec {
+                    resource: Some(Object {
+                        bucket: "projects/_/buckets/test-bucket".to_string(),
+                        name: "test-object".to_string(),
+                        ..Object::default()
+                    }),
+                    ..ObjectWriteSessionSpec::default()
+                }),
+                ..CreateObjectWriteSessionRequest::default()
+            };
+            let session_proto = ObjectWriteSession {
+                name: SESSION_NAME.to_string(),
+                segment_size_bytes: 1024,
+                ..ObjectWriteSession::default()
+            };
+            server.expect(
+                Expectation::matching(all_of![
+                    request::method_path(
+                        "POST",
+                        "/google.storage.v2.Storage/CreateObjectWriteSession"
+                    ),
+                    request::headers(contains((
+                        "x-goog-request-params",
+                        "bucket=projects%2F_%2Fbuckets%2Ftest-bucket"
+                    ))),
+                    request::body(grpc_frame(&want_create)),
+                ])
+                .times(1)
+                .respond_with(grpc_ok(&session_proto)),
+            );
+        }
+
+        fn grpc_ok<M: prost::Message>(message: &M) -> impl Responder + use<M> {
+            status_code(200)
+                .append_header("content-type", "application/grpc")
+                .append_header("grpc-status", "0")
+                .body(grpc_frame(message))
+        }
+
+        fn grpc_error(code: &str, message: &str) -> impl Responder + use<> {
+            status_code(200)
+                .append_header("content-type", "application/grpc")
+                .append_header("grpc-status", code)
+                .append_header("grpc-message", message)
+        }
+
+        fn grpc_frame(message: &impl prost::Message) -> Vec<u8> {
+            let len = message.encoded_len();
+            let mut body = Vec::with_capacity(5 + len);
+            body.push(0);
+            body.extend_from_slice(&(len as u32).to_be_bytes());
+            message.encode_raw(&mut body);
+            body
         }
     }
 
