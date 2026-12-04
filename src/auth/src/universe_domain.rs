@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use crate::Result;
 use crate::constants::DEFAULT_UNIVERSE_DOMAIN;
 use crate::credentials::Credentials;
 
@@ -27,44 +28,67 @@ pub(crate) fn is_default_universe_domain(universe_domain: Option<&str>) -> bool 
     }
 }
 
-pub(crate) async fn resolve(cred: &Credentials) -> String {
-    let cred_universe = cred.universe_domain().await;
-    cred_universe
-        .as_deref()
-        .unwrap_or(DEFAULT_UNIVERSE_DOMAIN)
-        .to_string()
+/// Resolves the effective universe domain for a credential, defaulting to
+/// [`DEFAULT_UNIVERSE_DOMAIN`] when none is configured and propagating lookup errors.
+pub(crate) async fn resolve(cred: &Credentials) -> Result<String> {
+    let cred_universe = cred.try_universe_domain().await?;
+    Ok(cred_universe.unwrap_or_else(|| DEFAULT_UNIVERSE_DOMAIN.to_string()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    use crate::credentials::tests::MockCredentials;
+    use crate::credentials::{CacheableResource, CredentialsProvider};
+    use crate::errors::CredentialsError;
+    use http::{Extensions, HeaderMap};
     use test_case::test_case;
-
-    #[tokio::test]
-    async fn test_resolve_default() {
-        let mut mock = MockCredentials::new();
-        mock.expect_universe_domain().return_const(None);
-        let cred = Credentials::from(mock);
-        let result = resolve(&cred).await;
-        assert_eq!(result, DEFAULT_UNIVERSE_DOMAIN);
-    }
-
-    #[tokio::test]
-    async fn test_resolve_custom() {
-        let mut mock = MockCredentials::new();
-        mock.expect_universe_domain()
-            .return_const(Some("some-universe-domain.com".into()));
-        let cred = Credentials::from(mock);
-        let result = resolve(&cred).await;
-        assert_eq!(result, "some-universe-domain.com");
-    }
 
     #[test_case(None, true)]
     #[test_case(Some(DEFAULT_UNIVERSE_DOMAIN), true)]
     #[test_case(Some("some-universe-domain.com"), false)]
     fn test_is_default_universe_domain(universe_domain: Option<&str>, expected: bool) {
         assert_eq!(is_default_universe_domain(universe_domain), expected);
+    }
+
+    #[tokio::test]
+    async fn test_resolve_default() -> anyhow::Result<()> {
+        let mut mock = crate::credentials::tests::MockCredentials::new();
+        mock.expect_universe_domain().return_once(|| None);
+        let creds = Credentials::from(mock);
+        assert_eq!(resolve(&creds).await?, DEFAULT_UNIVERSE_DOMAIN);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_resolve_custom() -> anyhow::Result<()> {
+        let mut mock = crate::credentials::tests::MockCredentials::new();
+        mock.expect_universe_domain()
+            .return_once(|| Some("my-custom-universe.com".to_string()));
+        let creds = Credentials::from(mock);
+        assert_eq!(resolve(&creds).await?, "my-custom-universe.com");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_resolve_error() {
+        #[derive(Debug)]
+        struct ErrorCredentials;
+
+        impl CredentialsProvider for ErrorCredentials {
+            async fn headers(
+                &self,
+                _extensions: Extensions,
+            ) -> Result<CacheableResource<HeaderMap>> {
+                unreachable!()
+            }
+
+            async fn try_universe_domain(&self) -> Result<Option<String>> {
+                Err(CredentialsError::from_msg(true, "mds unavailable"))
+            }
+        }
+
+        let creds = Credentials::from(ErrorCredentials);
+        let err = resolve(&creds).await.unwrap_err();
+        assert!(err.is_transient(), "{err:?}");
     }
 }

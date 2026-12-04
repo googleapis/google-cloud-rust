@@ -1373,3 +1373,1556 @@ impl<'de> serde::de::Deserialize<'de> for super::AddOns {
         deserializer.deserialize_any(Visitor)
     }
 }
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::GetChatAppConfigRequest {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __name,
+            __view,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for GetChatAppConfigRequest")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "name" => Ok(__FieldTag::__name),
+                            "view" => Ok(__FieldTag::__view),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::GetChatAppConfigRequest;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct GetChatAppConfigRequest")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__name => {
+                            if !fields.insert(__FieldTag::__name) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for name",
+                                ));
+                            }
+                            result.name = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__view => {
+                            if !fields.insert(__FieldTag::__view) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for view",
+                                ));
+                            }
+                            result.view = map
+                                .next_value::<std::option::Option<
+                                    crate::model::get_chat_app_config_request::ChatAppConfigView,
+                                >>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::UpdateChatAppConfigRequest {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __chat_app_config,
+            __update_mask,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for UpdateChatAppConfigRequest")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "chatAppConfig" => Ok(__FieldTag::__chat_app_config),
+                            "chat_app_config" => Ok(__FieldTag::__chat_app_config),
+                            "updateMask" => Ok(__FieldTag::__update_mask),
+                            "update_mask" => Ok(__FieldTag::__update_mask),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::UpdateChatAppConfigRequest;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct UpdateChatAppConfigRequest")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__chat_app_config => {
+                            if !fields.insert(__FieldTag::__chat_app_config) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for chat_app_config",
+                                ));
+                            }
+                            result.chat_app_config = map
+                                .next_value::<std::option::Option<crate::model::ChatAppConfig>>()?;
+                        }
+                        __FieldTag::__update_mask => {
+                            if !fields.insert(__FieldTag::__update_mask) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for update_mask",
+                                ));
+                            }
+                            result.update_mask =
+                                map.next_value::<std::option::Option<wkt::FieldMask>>()?;
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::ChatAppConfig {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __name,
+            __display_name,
+            __avatar_uri,
+            __description,
+            __state,
+            __interactive_feature_config,
+            __error_logging_enabled,
+            __markup_syntax,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for ChatAppConfig")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "name" => Ok(__FieldTag::__name),
+                            "displayName" => Ok(__FieldTag::__display_name),
+                            "display_name" => Ok(__FieldTag::__display_name),
+                            "avatarUri" => Ok(__FieldTag::__avatar_uri),
+                            "avatar_uri" => Ok(__FieldTag::__avatar_uri),
+                            "description" => Ok(__FieldTag::__description),
+                            "state" => Ok(__FieldTag::__state),
+                            "interactiveFeatureConfig" => {
+                                Ok(__FieldTag::__interactive_feature_config)
+                            }
+                            "interactive_feature_config" => {
+                                Ok(__FieldTag::__interactive_feature_config)
+                            }
+                            "errorLoggingEnabled" => Ok(__FieldTag::__error_logging_enabled),
+                            "error_logging_enabled" => Ok(__FieldTag::__error_logging_enabled),
+                            "markupSyntax" => Ok(__FieldTag::__markup_syntax),
+                            "markup_syntax" => Ok(__FieldTag::__markup_syntax),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::ChatAppConfig;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct ChatAppConfig")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__name => {
+                            if !fields.insert(__FieldTag::__name) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for name",
+                                ));
+                            }
+                            result.name = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__display_name => {
+                            if !fields.insert(__FieldTag::__display_name) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for display_name",
+                                ));
+                            }
+                            result.display_name = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__avatar_uri => {
+                            if !fields.insert(__FieldTag::__avatar_uri) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for avatar_uri",
+                                ));
+                            }
+                            result.avatar_uri =
+                                map.next_value::<std::option::Option<std::string::String>>()?;
+                        }
+                        __FieldTag::__description => {
+                            if !fields.insert(__FieldTag::__description) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for description",
+                                ));
+                            }
+                            result.description = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__state => {
+                            if !fields.insert(__FieldTag::__state) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for state",
+                                ));
+                            }
+                            result.state = map.next_value::<std::option::Option<crate::model::chat_app_config::AppState>>()?
+                                ;
+                        }
+                        __FieldTag::__interactive_feature_config => {
+                            if !fields.insert(__FieldTag::__interactive_feature_config) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for interactive_feature_config",
+                                ));
+                            }
+                            result.interactive_feature_config = map.next_value::<std::option::Option<crate::model::InteractiveFeatureConfig>>()?
+                                ;
+                        }
+                        __FieldTag::__error_logging_enabled => {
+                            if !fields.insert(__FieldTag::__error_logging_enabled) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for error_logging_enabled",
+                                ));
+                            }
+                            result.error_logging_enabled =
+                                map.next_value::<std::option::Option<bool>>()?;
+                        }
+                        __FieldTag::__markup_syntax => {
+                            if !fields.insert(__FieldTag::__markup_syntax) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for markup_syntax",
+                                ));
+                            }
+                            result.markup_syntax =
+                                map.next_value::<std::option::Option<
+                                    crate::model::chat_app_config::MarkupSyntax,
+                                >>()?;
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::InteractiveFeatureConfig {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __supports_multiuser_spaces,
+            __connection_config,
+            __app_commands,
+            __url_patterns,
+            __allowlisted_testing_principals,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for InteractiveFeatureConfig")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "supportsMultiuserSpaces" => {
+                                Ok(__FieldTag::__supports_multiuser_spaces)
+                            }
+                            "supports_multiuser_spaces" => {
+                                Ok(__FieldTag::__supports_multiuser_spaces)
+                            }
+                            "connectionConfig" => Ok(__FieldTag::__connection_config),
+                            "connection_config" => Ok(__FieldTag::__connection_config),
+                            "appCommands" => Ok(__FieldTag::__app_commands),
+                            "app_commands" => Ok(__FieldTag::__app_commands),
+                            "urlPatterns" => Ok(__FieldTag::__url_patterns),
+                            "url_patterns" => Ok(__FieldTag::__url_patterns),
+                            "allowlistedTestingPrincipals" => {
+                                Ok(__FieldTag::__allowlisted_testing_principals)
+                            }
+                            "allowlisted_testing_principals" => {
+                                Ok(__FieldTag::__allowlisted_testing_principals)
+                            }
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::InteractiveFeatureConfig;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct InteractiveFeatureConfig")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__supports_multiuser_spaces => {
+                            if !fields.insert(__FieldTag::__supports_multiuser_spaces) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for supports_multiuser_spaces",
+                                ));
+                            }
+                            result.supports_multiuser_spaces =
+                                map.next_value::<std::option::Option<bool>>()?;
+                        }
+                        __FieldTag::__connection_config => {
+                            if !fields.insert(__FieldTag::__connection_config) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for connection_config",
+                                ));
+                            }
+                            result.connection_config = map
+                                .next_value::<std::option::Option<crate::model::ConnectionConfig>>(
+                                )?;
+                        }
+                        __FieldTag::__app_commands => {
+                            if !fields.insert(__FieldTag::__app_commands) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for app_commands",
+                                ));
+                            }
+                            result.app_commands = map.next_value::<std::option::Option<std::vec::Vec<crate::model::AppCommand>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__url_patterns => {
+                            if !fields.insert(__FieldTag::__url_patterns) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for url_patterns",
+                                ));
+                            }
+                            result.url_patterns = map.next_value::<std::option::Option<std::vec::Vec<crate::model::UrlPattern>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__allowlisted_testing_principals => {
+                            if !fields.insert(__FieldTag::__allowlisted_testing_principals) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for allowlisted_testing_principals",
+                                ));
+                            }
+                            result.allowlisted_testing_principals = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::ConnectionConfig {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __http_endpoint_config,
+            __apps_script_endpoint_config,
+            __cloud_pub_sub_endpoint_config,
+            __dialogflow_endpoint_config,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for ConnectionConfig")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "httpEndpointConfig" => Ok(__FieldTag::__http_endpoint_config),
+                            "http_endpoint_config" => Ok(__FieldTag::__http_endpoint_config),
+                            "appsScriptEndpointConfig" => {
+                                Ok(__FieldTag::__apps_script_endpoint_config)
+                            }
+                            "apps_script_endpoint_config" => {
+                                Ok(__FieldTag::__apps_script_endpoint_config)
+                            }
+                            "cloudPubSubEndpointConfig" => {
+                                Ok(__FieldTag::__cloud_pub_sub_endpoint_config)
+                            }
+                            "cloud_pub_sub_endpoint_config" => {
+                                Ok(__FieldTag::__cloud_pub_sub_endpoint_config)
+                            }
+                            "dialogflowEndpointConfig" => {
+                                Ok(__FieldTag::__dialogflow_endpoint_config)
+                            }
+                            "dialogflow_endpoint_config" => {
+                                Ok(__FieldTag::__dialogflow_endpoint_config)
+                            }
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::ConnectionConfig;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct ConnectionConfig")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__http_endpoint_config => {
+                            if !fields.insert(__FieldTag::__http_endpoint_config) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for http_endpoint_config",
+                                ));
+                            }
+                            if result.config.is_some() {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for `config`, a oneof with full ID .google.cloud.gsuiteaddons.v1.ConnectionConfig.http_endpoint_config, latest field was httpEndpointConfig",
+                                ));
+                            }
+                            result.config = std::option::Option::Some(
+                                crate::model::connection_config::Config::HttpEndpointConfig(
+                                    map.next_value::<std::option::Option<
+                                        std::boxed::Box<crate::model::HttpEndpointConfig>,
+                                    >>()?
+                                    .unwrap_or_default(),
+                                ),
+                            );
+                        }
+                        __FieldTag::__apps_script_endpoint_config => {
+                            if !fields.insert(__FieldTag::__apps_script_endpoint_config) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for apps_script_endpoint_config",
+                                ));
+                            }
+                            if result.config.is_some() {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for `config`, a oneof with full ID .google.cloud.gsuiteaddons.v1.ConnectionConfig.apps_script_endpoint_config, latest field was appsScriptEndpointConfig",
+                                ));
+                            }
+                            result.config = std::option::Option::Some(
+                                crate::model::connection_config::Config::AppsScriptEndpointConfig(
+                                    map.next_value::<std::option::Option<
+                                        std::boxed::Box<crate::model::AppsScriptEndpointConfig>,
+                                    >>()?
+                                    .unwrap_or_default(),
+                                ),
+                            );
+                        }
+                        __FieldTag::__cloud_pub_sub_endpoint_config => {
+                            if !fields.insert(__FieldTag::__cloud_pub_sub_endpoint_config) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for cloud_pub_sub_endpoint_config",
+                                ));
+                            }
+                            if result.config.is_some() {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for `config`, a oneof with full ID .google.cloud.gsuiteaddons.v1.ConnectionConfig.cloud_pub_sub_endpoint_config, latest field was cloudPubSubEndpointConfig",
+                                ));
+                            }
+                            result.config = std::option::Option::Some(
+                                crate::model::connection_config::Config::CloudPubSubEndpointConfig(
+                                    map.next_value::<std::option::Option<
+                                        std::boxed::Box<crate::model::CloudPubSubEndpointConfig>,
+                                    >>()?
+                                    .unwrap_or_default(),
+                                ),
+                            );
+                        }
+                        __FieldTag::__dialogflow_endpoint_config => {
+                            if !fields.insert(__FieldTag::__dialogflow_endpoint_config) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for dialogflow_endpoint_config",
+                                ));
+                            }
+                            if result.config.is_some() {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for `config`, a oneof with full ID .google.cloud.gsuiteaddons.v1.ConnectionConfig.dialogflow_endpoint_config, latest field was dialogflowEndpointConfig",
+                                ));
+                            }
+                            result.config = std::option::Option::Some(
+                                crate::model::connection_config::Config::DialogflowEndpointConfig(
+                                    map.next_value::<std::option::Option<
+                                        std::boxed::Box<crate::model::DialogflowEndpointConfig>,
+                                    >>()?
+                                    .unwrap_or_default(),
+                                ),
+                            );
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::HttpEndpointConfig {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __common_url,
+            __per_event_endpoint_config,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for HttpEndpointConfig")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "commonUrl" => Ok(__FieldTag::__common_url),
+                            "common_url" => Ok(__FieldTag::__common_url),
+                            "perEventEndpointConfig" => Ok(__FieldTag::__per_event_endpoint_config),
+                            "per_event_endpoint_config" => {
+                                Ok(__FieldTag::__per_event_endpoint_config)
+                            }
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::HttpEndpointConfig;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct HttpEndpointConfig")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__common_url => {
+                            if !fields.insert(__FieldTag::__common_url) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for common_url",
+                                ));
+                            }
+                            if result.config.is_some() {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for `config`, a oneof with full ID .google.cloud.gsuiteaddons.v1.HttpEndpointConfig.common_url, latest field was commonUrl",
+                                ));
+                            }
+                            result.config = std::option::Option::Some(
+                                crate::model::http_endpoint_config::Config::CommonUrl(
+                                    map.next_value::<std::option::Option<std::string::String>>()?
+                                        .unwrap_or_default(),
+                                ),
+                            );
+                        }
+                        __FieldTag::__per_event_endpoint_config => {
+                            if !fields.insert(__FieldTag::__per_event_endpoint_config) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for per_event_endpoint_config",
+                                ));
+                            }
+                            if result.config.is_some() {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for `config`, a oneof with full ID .google.cloud.gsuiteaddons.v1.HttpEndpointConfig.per_event_endpoint_config, latest field was perEventEndpointConfig",
+                                ));
+                            }
+                            result.config = std::option::Option::Some(
+                                crate::model::http_endpoint_config::Config::PerEventEndpointConfig(
+                                    map.next_value::<std::option::Option<
+                                        std::boxed::Box<crate::model::HttpPerEventEndpointConfig>,
+                                    >>()?
+                                    .unwrap_or_default(),
+                                ),
+                            );
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::HttpPerEventEndpointConfig {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __app_command_endpoint,
+            __added_to_space_endpoint,
+            __message_endpoint,
+            __removed_from_space_endpoint,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for HttpPerEventEndpointConfig")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "appCommandEndpoint" => Ok(__FieldTag::__app_command_endpoint),
+                            "app_command_endpoint" => Ok(__FieldTag::__app_command_endpoint),
+                            "addedToSpaceEndpoint" => Ok(__FieldTag::__added_to_space_endpoint),
+                            "added_to_space_endpoint" => Ok(__FieldTag::__added_to_space_endpoint),
+                            "messageEndpoint" => Ok(__FieldTag::__message_endpoint),
+                            "message_endpoint" => Ok(__FieldTag::__message_endpoint),
+                            "removedFromSpaceEndpoint" => {
+                                Ok(__FieldTag::__removed_from_space_endpoint)
+                            }
+                            "removed_from_space_endpoint" => {
+                                Ok(__FieldTag::__removed_from_space_endpoint)
+                            }
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::HttpPerEventEndpointConfig;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct HttpPerEventEndpointConfig")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__app_command_endpoint => {
+                            if !fields.insert(__FieldTag::__app_command_endpoint) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for app_command_endpoint",
+                                ));
+                            }
+                            result.app_command_endpoint = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__added_to_space_endpoint => {
+                            if !fields.insert(__FieldTag::__added_to_space_endpoint) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for added_to_space_endpoint",
+                                ));
+                            }
+                            result.added_to_space_endpoint = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__message_endpoint => {
+                            if !fields.insert(__FieldTag::__message_endpoint) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for message_endpoint",
+                                ));
+                            }
+                            result.message_endpoint = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__removed_from_space_endpoint => {
+                            if !fields.insert(__FieldTag::__removed_from_space_endpoint) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for removed_from_space_endpoint",
+                                ));
+                            }
+                            result.removed_from_space_endpoint = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::AppsScriptEndpointConfig {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __deployment_id,
+            __per_event_endpoint_config,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for AppsScriptEndpointConfig")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "deploymentId" => Ok(__FieldTag::__deployment_id),
+                            "deployment_id" => Ok(__FieldTag::__deployment_id),
+                            "perEventEndpointConfig" => Ok(__FieldTag::__per_event_endpoint_config),
+                            "per_event_endpoint_config" => {
+                                Ok(__FieldTag::__per_event_endpoint_config)
+                            }
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::AppsScriptEndpointConfig;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct AppsScriptEndpointConfig")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__deployment_id => {
+                            if !fields.insert(__FieldTag::__deployment_id) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for deployment_id",
+                                ));
+                            }
+                            result.deployment_id = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__per_event_endpoint_config => {
+                            if !fields.insert(__FieldTag::__per_event_endpoint_config) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for per_event_endpoint_config",
+                                ));
+                            }
+                            result.per_event_endpoint_config = map
+                                .next_value::<std::option::Option<
+                                    crate::model::AppsScriptPerEventEndpointConfig,
+                                >>()?;
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::AppsScriptPerEventEndpointConfig {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __app_command_endpoint,
+            __added_to_space_endpoint,
+            __message_endpoint,
+            __removed_from_space_endpoint,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for AppsScriptPerEventEndpointConfig")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "appCommandEndpoint" => Ok(__FieldTag::__app_command_endpoint),
+                            "app_command_endpoint" => Ok(__FieldTag::__app_command_endpoint),
+                            "addedToSpaceEndpoint" => Ok(__FieldTag::__added_to_space_endpoint),
+                            "added_to_space_endpoint" => Ok(__FieldTag::__added_to_space_endpoint),
+                            "messageEndpoint" => Ok(__FieldTag::__message_endpoint),
+                            "message_endpoint" => Ok(__FieldTag::__message_endpoint),
+                            "removedFromSpaceEndpoint" => {
+                                Ok(__FieldTag::__removed_from_space_endpoint)
+                            }
+                            "removed_from_space_endpoint" => {
+                                Ok(__FieldTag::__removed_from_space_endpoint)
+                            }
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::AppsScriptPerEventEndpointConfig;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct AppsScriptPerEventEndpointConfig")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__app_command_endpoint => {
+                            if !fields.insert(__FieldTag::__app_command_endpoint) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for app_command_endpoint",
+                                ));
+                            }
+                            result.app_command_endpoint =
+                                map.next_value::<std::option::Option<std::string::String>>()?;
+                        }
+                        __FieldTag::__added_to_space_endpoint => {
+                            if !fields.insert(__FieldTag::__added_to_space_endpoint) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for added_to_space_endpoint",
+                                ));
+                            }
+                            result.added_to_space_endpoint =
+                                map.next_value::<std::option::Option<std::string::String>>()?;
+                        }
+                        __FieldTag::__message_endpoint => {
+                            if !fields.insert(__FieldTag::__message_endpoint) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for message_endpoint",
+                                ));
+                            }
+                            result.message_endpoint =
+                                map.next_value::<std::option::Option<std::string::String>>()?;
+                        }
+                        __FieldTag::__removed_from_space_endpoint => {
+                            if !fields.insert(__FieldTag::__removed_from_space_endpoint) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for removed_from_space_endpoint",
+                                ));
+                            }
+                            result.removed_from_space_endpoint =
+                                map.next_value::<std::option::Option<std::string::String>>()?;
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::CloudPubSubEndpointConfig {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __topic,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for CloudPubSubEndpointConfig")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "topic" => Ok(__FieldTag::__topic),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::CloudPubSubEndpointConfig;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct CloudPubSubEndpointConfig")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__topic => {
+                            if !fields.insert(__FieldTag::__topic) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for topic",
+                                ));
+                            }
+                            result.topic = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::DialogflowEndpointConfig {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __dialogflow_edition,
+            __agent,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for DialogflowEndpointConfig")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "dialogflowEdition" => Ok(__FieldTag::__dialogflow_edition),
+                            "dialogflow_edition" => Ok(__FieldTag::__dialogflow_edition),
+                            "agent" => Ok(__FieldTag::__agent),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::DialogflowEndpointConfig;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct DialogflowEndpointConfig")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__dialogflow_edition => {
+                            if !fields.insert(__FieldTag::__dialogflow_edition) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for dialogflow_edition",
+                                ));
+                            }
+                            result.dialogflow_edition = map
+                                .next_value::<std::option::Option<
+                                    crate::model::dialogflow_endpoint_config::DialogflowEdition,
+                                >>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__agent => {
+                            if !fields.insert(__FieldTag::__agent) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for agent",
+                                ));
+                            }
+                            result.agent =
+                                map.next_value::<std::option::Option<std::string::String>>()?;
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::AppCommand {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __command_type,
+            __command_id,
+            __command,
+            __display_name,
+            __description,
+            __dialog_enabled,
+            __loading_notification_message,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for AppCommand")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "commandType" => Ok(__FieldTag::__command_type),
+                            "command_type" => Ok(__FieldTag::__command_type),
+                            "commandId" => Ok(__FieldTag::__command_id),
+                            "command_id" => Ok(__FieldTag::__command_id),
+                            "command" => Ok(__FieldTag::__command),
+                            "displayName" => Ok(__FieldTag::__display_name),
+                            "display_name" => Ok(__FieldTag::__display_name),
+                            "description" => Ok(__FieldTag::__description),
+                            "dialogEnabled" => Ok(__FieldTag::__dialog_enabled),
+                            "dialog_enabled" => Ok(__FieldTag::__dialog_enabled),
+                            "loadingNotificationMessage" => {
+                                Ok(__FieldTag::__loading_notification_message)
+                            }
+                            "loading_notification_message" => {
+                                Ok(__FieldTag::__loading_notification_message)
+                            }
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::AppCommand;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct AppCommand")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__command_type => {
+                            if !fields.insert(__FieldTag::__command_type) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for command_type",
+                                ));
+                            }
+                            result.command_type = map.next_value::<std::option::Option<crate::model::app_command::CommandType>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__command_id => {
+                            if !fields.insert(__FieldTag::__command_id) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for command_id",
+                                ));
+                            }
+                            struct __With(std::option::Option<i32>);
+                            impl<'de> serde::de::Deserialize<'de> for __With {
+                                fn deserialize<D>(
+                                    deserializer: D,
+                                ) -> std::result::Result<Self, D::Error>
+                                where
+                                    D: serde::de::Deserializer<'de>,
+                                {
+                                    serde_with::As::< std::option::Option<wkt::internal::I32> >::deserialize(deserializer).map(__With)
+                                }
+                            }
+                            result.command_id = map.next_value::<__With>()?.0.unwrap_or_default();
+                        }
+                        __FieldTag::__command => {
+                            if !fields.insert(__FieldTag::__command) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for command",
+                                ));
+                            }
+                            result.command = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__display_name => {
+                            if !fields.insert(__FieldTag::__display_name) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for display_name",
+                                ));
+                            }
+                            result.display_name = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__description => {
+                            if !fields.insert(__FieldTag::__description) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for description",
+                                ));
+                            }
+                            result.description = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__dialog_enabled => {
+                            if !fields.insert(__FieldTag::__dialog_enabled) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for dialog_enabled",
+                                ));
+                            }
+                            result.dialog_enabled = map
+                                .next_value::<std::option::Option<bool>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__loading_notification_message => {
+                            if !fields.insert(__FieldTag::__loading_notification_message) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for loading_notification_message",
+                                ));
+                            }
+                            result.loading_notification_message = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::UrlPattern {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __host_pattern,
+            __path_prefix,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for UrlPattern")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "hostPattern" => Ok(__FieldTag::__host_pattern),
+                            "host_pattern" => Ok(__FieldTag::__host_pattern),
+                            "pathPrefix" => Ok(__FieldTag::__path_prefix),
+                            "path_prefix" => Ok(__FieldTag::__path_prefix),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::UrlPattern;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct UrlPattern")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__host_pattern => {
+                            if !fields.insert(__FieldTag::__host_pattern) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for host_pattern",
+                                ));
+                            }
+                            result.host_pattern = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__path_prefix => {
+                            if !fields.insert(__FieldTag::__path_prefix) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for path_prefix",
+                                ));
+                            }
+                            result.path_prefix = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}

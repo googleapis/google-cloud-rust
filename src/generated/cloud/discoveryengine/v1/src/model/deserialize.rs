@@ -10198,7 +10198,7 @@ impl<'de> serde::de::Deserialize<'de> for super::DoubleList {
     }
 }
 
-#[cfg(feature = "acl-config-service")]
+#[cfg(any(feature = "acl-config-service", feature = "project-service",))]
 #[doc(hidden)]
 impl<'de> serde::de::Deserialize<'de> for super::IdpConfig {
     fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
@@ -10292,7 +10292,7 @@ impl<'de> serde::de::Deserialize<'de> for super::IdpConfig {
     }
 }
 
-#[cfg(feature = "acl-config-service")]
+#[cfg(any(feature = "acl-config-service", feature = "project-service",))]
 #[doc(hidden)]
 impl<'de> serde::de::Deserialize<'de> for super::idp_config::ExternalIdpConfig {
     fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
@@ -42942,6 +42942,9 @@ impl<'de> serde::de::Deserialize<'de> for super::ProvisionProjectRequest {
             __accept_data_use_terms,
             __data_use_terms_version,
             __saas_params,
+            __provision_intent,
+            __idp_config,
+            __pre_provision_mode,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -42969,6 +42972,12 @@ impl<'de> serde::de::Deserialize<'de> for super::ProvisionProjectRequest {
                             "data_use_terms_version" => Ok(__FieldTag::__data_use_terms_version),
                             "saasParams" => Ok(__FieldTag::__saas_params),
                             "saas_params" => Ok(__FieldTag::__saas_params),
+                            "provisionIntent" => Ok(__FieldTag::__provision_intent),
+                            "provision_intent" => Ok(__FieldTag::__provision_intent),
+                            "idpConfig" => Ok(__FieldTag::__idp_config),
+                            "idp_config" => Ok(__FieldTag::__idp_config),
+                            "preProvisionMode" => Ok(__FieldTag::__pre_provision_mode),
+                            "pre_provision_mode" => Ok(__FieldTag::__pre_provision_mode),
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -43033,6 +43042,37 @@ impl<'de> serde::de::Deserialize<'de> for super::ProvisionProjectRequest {
                             result.saas_params = map.next_value::<std::option::Option<
                                 crate::model::provision_project_request::SaasParams,
                             >>()?;
+                        }
+                        __FieldTag::__provision_intent => {
+                            if !fields.insert(__FieldTag::__provision_intent) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for provision_intent",
+                                ));
+                            }
+                            result.provision_intent = map
+                                .next_value::<std::option::Option<
+                                    crate::model::provision_project_request::ProvisionIntent,
+                                >>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__idp_config => {
+                            if !fields.insert(__FieldTag::__idp_config) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for idp_config",
+                                ));
+                            }
+                            result.idp_config =
+                                map.next_value::<std::option::Option<crate::model::IdpConfig>>()?;
+                        }
+                        __FieldTag::__pre_provision_mode => {
+                            if !fields.insert(__FieldTag::__pre_provision_mode) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for pre_provision_mode",
+                                ));
+                            }
+                            result.pre_provision_mode = map
+                                .next_value::<std::option::Option<bool>>()?
+                                .unwrap_or_default();
                         }
                         __FieldTag::Unknown(key) => {
                             let value = map.next_value::<serde_json::Value>()?;

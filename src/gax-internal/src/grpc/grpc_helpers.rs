@@ -322,7 +322,7 @@ mod tests {
 
         // Assert
         assert_eq!(
-            result.universe_domain().await.as_deref(),
+            result.try_universe_domain().await?.as_deref(),
             Some(expected_domain)
         );
         Ok(())

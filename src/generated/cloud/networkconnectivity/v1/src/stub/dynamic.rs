@@ -972,6 +972,36 @@ pub trait HubService: std::fmt::Debug + Send + Sync {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
 
+    async fn create_gateway_advertised_route(
+        &self,
+        req: crate::model::CreateGatewayAdvertisedRouteRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
+
+    async fn get_gateway_advertised_route(
+        &self,
+        req: crate::model::GetGatewayAdvertisedRouteRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::GatewayAdvertisedRoute>>;
+
+    async fn list_gateway_advertised_routes(
+        &self,
+        req: crate::model::ListGatewayAdvertisedRoutesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListGatewayAdvertisedRoutesResponse>>;
+
+    async fn update_gateway_advertised_route(
+        &self,
+        req: crate::model::UpdateGatewayAdvertisedRouteRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
+
+    async fn delete_gateway_advertised_route(
+        &self,
+        req: crate::model::DeleteGatewayAdvertisedRouteRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
+
     async fn list_locations(
         &self,
         req: google_cloud_location::model::ListLocationsRequest,
@@ -1250,6 +1280,51 @@ impl<T: super::HubService> HubService for T {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
         T::update_group(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn create_gateway_advertised_route(
+        &self,
+        req: crate::model::CreateGatewayAdvertisedRouteRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        T::create_gateway_advertised_route(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn get_gateway_advertised_route(
+        &self,
+        req: crate::model::GetGatewayAdvertisedRouteRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::GatewayAdvertisedRoute>> {
+        T::get_gateway_advertised_route(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn list_gateway_advertised_routes(
+        &self,
+        req: crate::model::ListGatewayAdvertisedRoutesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListGatewayAdvertisedRoutesResponse>> {
+        T::list_gateway_advertised_routes(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn update_gateway_advertised_route(
+        &self,
+        req: crate::model::UpdateGatewayAdvertisedRouteRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        T::update_gateway_advertised_route(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn delete_gateway_advertised_route(
+        &self,
+        req: crate::model::DeleteGatewayAdvertisedRouteRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        T::delete_gateway_advertised_route(self, req, options).await
     }
 
     /// Forwards the call to the implementation provided by `T`.

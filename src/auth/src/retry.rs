@@ -70,6 +70,11 @@ impl Builder {
         self
     }
 
+    pub(crate) fn with_default_retry_policy(mut self, retry_policy: RetryPolicyArg) -> Self {
+        self.retry_policy.get_or_insert(retry_policy);
+        self
+    }
+
     pub(crate) fn resolve(
         self,
     ) -> (

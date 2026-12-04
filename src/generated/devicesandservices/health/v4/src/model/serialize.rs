@@ -4221,6 +4221,9 @@ impl serde::ser::Serialize for super::OvulationTest {
         if !wkt::internal::is_default(&self.result) {
             state.serialize_entry("result", &self.result)?;
         }
+        if !wkt::internal::is_default(&self.test_type) {
+            state.serialize_entry("testType", &self.test_type)?;
+        }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
                 state.serialize_entry(key, &value)?;
@@ -4793,6 +4796,9 @@ impl serde::ser::Serialize for super::ListDataPointsRequest {
         if !self.filter.is_empty() {
             state.serialize_entry("filter", &self.filter)?;
         }
+        if !self.data_source_family.is_empty() {
+            state.serialize_entry("dataSourceFamily", &self.data_source_family)?;
+        }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
                 state.serialize_entry(key, &value)?;
@@ -5196,6 +5202,9 @@ impl serde::ser::Serialize for super::DailyRollUpDataPointsResponse {
         let mut state = serializer.serialize_map(std::option::Option::None)?;
         if !self.rollup_data_points.is_empty() {
             state.serialize_entry("rollupDataPoints", &self.rollup_data_points)?;
+        }
+        if !self.next_page_token.is_empty() {
+            state.serialize_entry("nextPageToken", &self.next_page_token)?;
         }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {

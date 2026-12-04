@@ -1154,3 +1154,2312 @@ impl wkt::message::Message for AddOns {
         "type.googleapis.com/google.cloud.gsuiteaddons.v1.AddOns"
     }
 }
+
+/// Request message to get the Chat app configuration.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetChatAppConfigRequest {
+    /// Required. Resource name of the Chat app configuration.
+    ///
+    /// Format: `projects/{project}/chatAppConfig`, where `{project}` is the Google
+    /// Cloud project number.
+    pub name: std::string::String,
+
+    /// Optional. The view of the ChatAppConfig to return. If unspecified, defaults
+    /// to `BASIC`.
+    pub view: crate::model::get_chat_app_config_request::ChatAppConfigView,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GetChatAppConfigRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetChatAppConfigRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::GetChatAppConfigRequest;
+    /// # let project_id = "project_id";
+    /// let x = GetChatAppConfigRequest::new().set_name(format!("projects/{project_id}/chatAppConfig"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [view][crate::model::GetChatAppConfigRequest::view].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::GetChatAppConfigRequest;
+    /// use google_cloud_gsuiteaddons_v1::model::get_chat_app_config_request::ChatAppConfigView;
+    /// let x0 = GetChatAppConfigRequest::new().set_view(ChatAppConfigView::Basic);
+    /// let x1 = GetChatAppConfigRequest::new().set_view(ChatAppConfigView::Full);
+    /// ```
+    pub fn set_view<
+        T: std::convert::Into<crate::model::get_chat_app_config_request::ChatAppConfigView>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.view = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for GetChatAppConfigRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.gsuiteaddons.v1.GetChatAppConfigRequest"
+    }
+}
+
+/// Defines additional types related to [GetChatAppConfigRequest].
+pub mod get_chat_app_config_request {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// A view that specifies which fields should be populated in the ChatAppConfig
+    /// resource.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum ChatAppConfigView {
+        /// The default or unset value. Defaults to `BASIC`.
+        Unspecified,
+        /// Populates only the basic metadata about the app configuration, without
+        /// the interactive feature configuration.
+        /// This is the default value.
+        Basic,
+        /// Populates all the fields including the interactive feature
+        /// configurations.
+        Full,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [ChatAppConfigView::value] or
+        /// [ChatAppConfigView::name].
+        UnknownValue(chat_app_config_view::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod chat_app_config_view {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl ChatAppConfigView {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Basic => std::option::Option::Some(1),
+                Self::Full => std::option::Option::Some(2),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("CHAT_APP_CONFIG_VIEW_UNSPECIFIED"),
+                Self::Basic => std::option::Option::Some("BASIC"),
+                Self::Full => std::option::Option::Some("FULL"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for ChatAppConfigView {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for ChatAppConfigView {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for ChatAppConfigView {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Basic,
+                2 => Self::Full,
+                _ => Self::UnknownValue(chat_app_config_view::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for ChatAppConfigView {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "CHAT_APP_CONFIG_VIEW_UNSPECIFIED" => Self::Unspecified,
+                "BASIC" => Self::Basic,
+                "FULL" => Self::Full,
+                _ => Self::UnknownValue(chat_app_config_view::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for ChatAppConfigView {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Basic => serializer.serialize_i32(1),
+                Self::Full => serializer.serialize_i32(2),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for ChatAppConfigView {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<ChatAppConfigView>::new(
+                ".google.cloud.gsuiteaddons.v1.GetChatAppConfigRequest.ChatAppConfigView",
+            ))
+        }
+    }
+}
+
+/// Request message for UpdateChatAppConfig.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct UpdateChatAppConfigRequest {
+    /// Required. The app configuration to update.
+    pub chat_app_config: std::option::Option<crate::model::ChatAppConfig>,
+
+    /// Optional. The list of fields to update.
+    ///
+    /// If omitted, only the fields with non-empty values in the provided Chat app
+    /// configuration are updated.
+    pub update_mask: std::option::Option<wkt::FieldMask>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl UpdateChatAppConfigRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [chat_app_config][crate::model::UpdateChatAppConfigRequest::chat_app_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::UpdateChatAppConfigRequest;
+    /// use google_cloud_gsuiteaddons_v1::model::ChatAppConfig;
+    /// let x = UpdateChatAppConfigRequest::new().set_chat_app_config(ChatAppConfig::default()/* use setters */);
+    /// ```
+    pub fn set_chat_app_config<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ChatAppConfig>,
+    {
+        self.chat_app_config = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [chat_app_config][crate::model::UpdateChatAppConfigRequest::chat_app_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::UpdateChatAppConfigRequest;
+    /// use google_cloud_gsuiteaddons_v1::model::ChatAppConfig;
+    /// let x = UpdateChatAppConfigRequest::new().set_or_clear_chat_app_config(Some(ChatAppConfig::default()/* use setters */));
+    /// let x = UpdateChatAppConfigRequest::new().set_or_clear_chat_app_config(None::<ChatAppConfig>);
+    /// ```
+    pub fn set_or_clear_chat_app_config<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ChatAppConfig>,
+    {
+        self.chat_app_config = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_mask][crate::model::UpdateChatAppConfigRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::UpdateChatAppConfigRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateChatAppConfigRequest::new().set_update_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_update_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_mask][crate::model::UpdateChatAppConfigRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::UpdateChatAppConfigRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateChatAppConfigRequest::new().set_or_clear_update_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = UpdateChatAppConfigRequest::new().set_or_clear_update_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for UpdateChatAppConfigRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.gsuiteaddons.v1.UpdateChatAppConfigRequest"
+    }
+}
+
+/// Represents the configuration of a Google Chat app built as a Google Workspace
+/// add-on.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ChatAppConfig {
+    /// Required. Identifier. Resource name of the Chat app configuration.
+    ///
+    /// Format: `projects/{project}/chatAppConfig`, where `{project}` is the Google
+    /// Cloud project number.
+    pub name: std::string::String,
+
+    /// Required. The display name of the Chat app. Length should be between 3 and
+    /// 25 characters.
+    pub display_name: std::string::String,
+
+    /// Optional. The URL for the app's avatar image. Must be an HTTPS URL that
+    /// hosts a square (aspect ratio of 1:1) PNG image. Recommended minimum size:
+    /// 256 by 256 pixels. A default app avatar will be used if not specified.
+    pub avatar_uri: std::option::Option<std::string::String>,
+
+    /// Required. A short description of the Chat app.
+    /// Should be between 1 and 40 characters.
+    pub description: std::string::String,
+
+    /// Optional. The state of the app. Defaults to `ACTIVE` if not specified.
+    pub state: std::option::Option<crate::model::chat_app_config::AppState>,
+
+    /// Optional. The settings for interactive features of the app. If this is not
+    /// provided, the app will be non-interactive, meaning that it can use the Chat
+    /// API, but users can't interact with the app.
+    pub interactive_feature_config: std::option::Option<crate::model::InteractiveFeatureConfig>,
+
+    /// Optional. Whether to log errors to Cloud Logging. Defaults to `false` if
+    /// not specified.
+    pub error_logging_enabled: std::option::Option<bool>,
+
+    /// Optional. The default markup syntax for messages sent or read by this Chat
+    /// app. Defaults to `MARKUP_SYNTAX_MARKDOWN` if not specified.
+    pub markup_syntax: std::option::Option<crate::model::chat_app_config::MarkupSyntax>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ChatAppConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::ChatAppConfig::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::ChatAppConfig;
+    /// # let project_id = "project_id";
+    /// let x = ChatAppConfig::new().set_name(format!("projects/{project_id}/chatAppConfig"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [display_name][crate::model::ChatAppConfig::display_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::ChatAppConfig;
+    /// let x = ChatAppConfig::new().set_display_name("example");
+    /// ```
+    pub fn set_display_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.display_name = v.into();
+        self
+    }
+
+    /// Sets the value of [avatar_uri][crate::model::ChatAppConfig::avatar_uri].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::ChatAppConfig;
+    /// let x = ChatAppConfig::new().set_avatar_uri("example");
+    /// ```
+    pub fn set_avatar_uri<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.avatar_uri = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [avatar_uri][crate::model::ChatAppConfig::avatar_uri].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::ChatAppConfig;
+    /// let x = ChatAppConfig::new().set_or_clear_avatar_uri(Some("example"));
+    /// let x = ChatAppConfig::new().set_or_clear_avatar_uri(None::<String>);
+    /// ```
+    pub fn set_or_clear_avatar_uri<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.avatar_uri = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [description][crate::model::ChatAppConfig::description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::ChatAppConfig;
+    /// let x = ChatAppConfig::new().set_description("example");
+    /// ```
+    pub fn set_description<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.description = v.into();
+        self
+    }
+
+    /// Sets the value of [state][crate::model::ChatAppConfig::state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::ChatAppConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::chat_app_config::AppState;
+    /// let x0 = ChatAppConfig::new().set_state(AppState::Active);
+    /// let x1 = ChatAppConfig::new().set_state(AppState::Disabled);
+    /// ```
+    pub fn set_state<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::chat_app_config::AppState>,
+    {
+        self.state = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [state][crate::model::ChatAppConfig::state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::ChatAppConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::chat_app_config::AppState;
+    /// let x0 = ChatAppConfig::new().set_or_clear_state(Some(AppState::Active));
+    /// let x1 = ChatAppConfig::new().set_or_clear_state(Some(AppState::Disabled));
+    /// let x_none = ChatAppConfig::new().set_or_clear_state(None::<AppState>);
+    /// ```
+    pub fn set_or_clear_state<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::chat_app_config::AppState>,
+    {
+        self.state = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [interactive_feature_config][crate::model::ChatAppConfig::interactive_feature_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::ChatAppConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::InteractiveFeatureConfig;
+    /// let x = ChatAppConfig::new().set_interactive_feature_config(InteractiveFeatureConfig::default()/* use setters */);
+    /// ```
+    pub fn set_interactive_feature_config<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::InteractiveFeatureConfig>,
+    {
+        self.interactive_feature_config = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [interactive_feature_config][crate::model::ChatAppConfig::interactive_feature_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::ChatAppConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::InteractiveFeatureConfig;
+    /// let x = ChatAppConfig::new().set_or_clear_interactive_feature_config(Some(InteractiveFeatureConfig::default()/* use setters */));
+    /// let x = ChatAppConfig::new().set_or_clear_interactive_feature_config(None::<InteractiveFeatureConfig>);
+    /// ```
+    pub fn set_or_clear_interactive_feature_config<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::InteractiveFeatureConfig>,
+    {
+        self.interactive_feature_config = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [error_logging_enabled][crate::model::ChatAppConfig::error_logging_enabled].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::ChatAppConfig;
+    /// let x = ChatAppConfig::new().set_error_logging_enabled(true);
+    /// ```
+    pub fn set_error_logging_enabled<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<bool>,
+    {
+        self.error_logging_enabled = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [error_logging_enabled][crate::model::ChatAppConfig::error_logging_enabled].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::ChatAppConfig;
+    /// let x = ChatAppConfig::new().set_or_clear_error_logging_enabled(Some(false));
+    /// let x = ChatAppConfig::new().set_or_clear_error_logging_enabled(None::<bool>);
+    /// ```
+    pub fn set_or_clear_error_logging_enabled<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<bool>,
+    {
+        self.error_logging_enabled = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [markup_syntax][crate::model::ChatAppConfig::markup_syntax].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::ChatAppConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::chat_app_config::MarkupSyntax;
+    /// let x0 = ChatAppConfig::new().set_markup_syntax(MarkupSyntax::Chat);
+    /// let x1 = ChatAppConfig::new().set_markup_syntax(MarkupSyntax::Markdown);
+    /// ```
+    pub fn set_markup_syntax<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::chat_app_config::MarkupSyntax>,
+    {
+        self.markup_syntax = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [markup_syntax][crate::model::ChatAppConfig::markup_syntax].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::ChatAppConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::chat_app_config::MarkupSyntax;
+    /// let x0 = ChatAppConfig::new().set_or_clear_markup_syntax(Some(MarkupSyntax::Chat));
+    /// let x1 = ChatAppConfig::new().set_or_clear_markup_syntax(Some(MarkupSyntax::Markdown));
+    /// let x_none = ChatAppConfig::new().set_or_clear_markup_syntax(None::<MarkupSyntax>);
+    /// ```
+    pub fn set_or_clear_markup_syntax<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::chat_app_config::MarkupSyntax>,
+    {
+        self.markup_syntax = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for ChatAppConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.gsuiteaddons.v1.ChatAppConfig"
+    }
+}
+
+/// Defines additional types related to [ChatAppConfig].
+pub mod chat_app_config {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// The current state of the Chat app.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum AppState {
+        /// Default value. Unspecified.
+        Unspecified,
+        /// Maps to LIVE in the Chat API configuration page.
+        /// The app is active, it can be found and used by people with visibility.
+        Active,
+        /// The app is disabled, it can no longer be found by anyone, and nobody can
+        /// talk to the app any more.
+        Disabled,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [AppState::value] or
+        /// [AppState::name].
+        UnknownValue(app_state::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod app_state {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl AppState {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Active => std::option::Option::Some(1),
+                Self::Disabled => std::option::Option::Some(2),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("APP_STATE_UNSPECIFIED"),
+                Self::Active => std::option::Option::Some("ACTIVE"),
+                Self::Disabled => std::option::Option::Some("DISABLED"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for AppState {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for AppState {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for AppState {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Active,
+                2 => Self::Disabled,
+                _ => Self::UnknownValue(app_state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for AppState {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "APP_STATE_UNSPECIFIED" => Self::Unspecified,
+                "ACTIVE" => Self::Active,
+                "DISABLED" => Self::Disabled,
+                _ => Self::UnknownValue(app_state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for AppState {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Active => serializer.serialize_i32(1),
+                Self::Disabled => serializer.serialize_i32(2),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for AppState {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<AppState>::new(
+                ".google.cloud.gsuiteaddons.v1.ChatAppConfig.AppState",
+            ))
+        }
+    }
+
+    /// The markup syntax used to format message text for this Chat app.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum MarkupSyntax {
+        /// Default value. Unspecified. Existing Chat apps created before
+        /// `markup_syntax` was introduced have this value and use
+        /// `MARKUP_SYNTAX_CHAT` until explicitly updated.
+        Unspecified,
+        /// Uses Google Chat's markup syntax.
+        /// See
+        /// <https://developers.google.com/workspace/chat/format-messages#format-texts>
+        /// for more information.
+        Chat,
+        /// Uses Markdown syntax. This syntax is based on the
+        /// [CommonMark](https://commonmark.org/help/) specification, with additional
+        /// extensions.
+        /// See
+        /// <https://developers.google.com/workspace/chat/format-messages#format-texts>
+        /// for more information.
+        Markdown,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [MarkupSyntax::value] or
+        /// [MarkupSyntax::name].
+        UnknownValue(markup_syntax::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod markup_syntax {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl MarkupSyntax {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Chat => std::option::Option::Some(1),
+                Self::Markdown => std::option::Option::Some(2),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("MARKUP_SYNTAX_UNSPECIFIED"),
+                Self::Chat => std::option::Option::Some("MARKUP_SYNTAX_CHAT"),
+                Self::Markdown => std::option::Option::Some("MARKUP_SYNTAX_MARKDOWN"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for MarkupSyntax {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for MarkupSyntax {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for MarkupSyntax {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Chat,
+                2 => Self::Markdown,
+                _ => Self::UnknownValue(markup_syntax::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for MarkupSyntax {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "MARKUP_SYNTAX_UNSPECIFIED" => Self::Unspecified,
+                "MARKUP_SYNTAX_CHAT" => Self::Chat,
+                "MARKUP_SYNTAX_MARKDOWN" => Self::Markdown,
+                _ => Self::UnknownValue(markup_syntax::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for MarkupSyntax {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Chat => serializer.serialize_i32(1),
+                Self::Markdown => serializer.serialize_i32(2),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for MarkupSyntax {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<MarkupSyntax>::new(
+                ".google.cloud.gsuiteaddons.v1.ChatAppConfig.MarkupSyntax",
+            ))
+        }
+    }
+}
+
+/// Settings for the [interactive
+/// features](https://developers.google.com/workspace/chat/interact-users-overview)
+/// of the app.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct InteractiveFeatureConfig {
+    /// Optional. Whether the app can be added to 1:1 human DMs, group chats and
+    /// spaces. Defaults to `false` if not specified.
+    pub supports_multiuser_spaces: std::option::Option<bool>,
+
+    /// Required. How the app receives events from Google Chat.
+    pub connection_config: std::option::Option<crate::model::ConnectionConfig>,
+
+    /// Optional. Configuration for app commands.
+    pub app_commands: std::vec::Vec<crate::model::AppCommand>,
+
+    /// Optional. Configuration for link previews.
+    pub url_patterns: std::vec::Vec<crate::model::UrlPattern>,
+
+    /// Optional. The email addresses of users and groups in your Google Workspace
+    /// domain who can find and use the app.
+    pub allowlisted_testing_principals: std::vec::Vec<std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl InteractiveFeatureConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [supports_multiuser_spaces][crate::model::InteractiveFeatureConfig::supports_multiuser_spaces].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::InteractiveFeatureConfig;
+    /// let x = InteractiveFeatureConfig::new().set_supports_multiuser_spaces(true);
+    /// ```
+    pub fn set_supports_multiuser_spaces<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<bool>,
+    {
+        self.supports_multiuser_spaces = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [supports_multiuser_spaces][crate::model::InteractiveFeatureConfig::supports_multiuser_spaces].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::InteractiveFeatureConfig;
+    /// let x = InteractiveFeatureConfig::new().set_or_clear_supports_multiuser_spaces(Some(false));
+    /// let x = InteractiveFeatureConfig::new().set_or_clear_supports_multiuser_spaces(None::<bool>);
+    /// ```
+    pub fn set_or_clear_supports_multiuser_spaces<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<bool>,
+    {
+        self.supports_multiuser_spaces = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [connection_config][crate::model::InteractiveFeatureConfig::connection_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::InteractiveFeatureConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::ConnectionConfig;
+    /// let x = InteractiveFeatureConfig::new().set_connection_config(ConnectionConfig::default()/* use setters */);
+    /// ```
+    pub fn set_connection_config<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ConnectionConfig>,
+    {
+        self.connection_config = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [connection_config][crate::model::InteractiveFeatureConfig::connection_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::InteractiveFeatureConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::ConnectionConfig;
+    /// let x = InteractiveFeatureConfig::new().set_or_clear_connection_config(Some(ConnectionConfig::default()/* use setters */));
+    /// let x = InteractiveFeatureConfig::new().set_or_clear_connection_config(None::<ConnectionConfig>);
+    /// ```
+    pub fn set_or_clear_connection_config<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ConnectionConfig>,
+    {
+        self.connection_config = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [app_commands][crate::model::InteractiveFeatureConfig::app_commands].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::InteractiveFeatureConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::AppCommand;
+    /// let x = InteractiveFeatureConfig::new()
+    ///     .set_app_commands([
+    ///         AppCommand::default()/* use setters */,
+    ///         AppCommand::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_app_commands<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::AppCommand>,
+    {
+        use std::iter::Iterator;
+        self.app_commands = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [url_patterns][crate::model::InteractiveFeatureConfig::url_patterns].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::InteractiveFeatureConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::UrlPattern;
+    /// let x = InteractiveFeatureConfig::new()
+    ///     .set_url_patterns([
+    ///         UrlPattern::default()/* use setters */,
+    ///         UrlPattern::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_url_patterns<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::UrlPattern>,
+    {
+        use std::iter::Iterator;
+        self.url_patterns = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [allowlisted_testing_principals][crate::model::InteractiveFeatureConfig::allowlisted_testing_principals].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::InteractiveFeatureConfig;
+    /// let x = InteractiveFeatureConfig::new().set_allowlisted_testing_principals(["a", "b", "c"]);
+    /// ```
+    pub fn set_allowlisted_testing_principals<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.allowlisted_testing_principals = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for InteractiveFeatureConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.gsuiteaddons.v1.InteractiveFeatureConfig"
+    }
+}
+
+/// How the app receives events.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ConnectionConfig {
+    /// The type of connection.
+    pub config: std::option::Option<crate::model::connection_config::Config>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ConnectionConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [config][crate::model::ConnectionConfig::config].
+    ///
+    /// Note that all the setters affecting `config` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::ConnectionConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::HttpEndpointConfig;
+    /// let x = ConnectionConfig::new().set_config(Some(
+    ///     google_cloud_gsuiteaddons_v1::model::connection_config::Config::HttpEndpointConfig(HttpEndpointConfig::default().into())));
+    /// ```
+    pub fn set_config<
+        T: std::convert::Into<std::option::Option<crate::model::connection_config::Config>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.config = v.into();
+        self
+    }
+
+    /// The value of [config][crate::model::ConnectionConfig::config]
+    /// if it holds a `HttpEndpointConfig`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn http_endpoint_config(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::HttpEndpointConfig>> {
+        #[allow(unreachable_patterns)]
+        self.config.as_ref().and_then(|v| match v {
+            crate::model::connection_config::Config::HttpEndpointConfig(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [config][crate::model::ConnectionConfig::config]
+    /// to hold a `HttpEndpointConfig`.
+    ///
+    /// Note that all the setters affecting `config` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::ConnectionConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::HttpEndpointConfig;
+    /// let x = ConnectionConfig::new().set_http_endpoint_config(HttpEndpointConfig::default()/* use setters */);
+    /// assert!(x.http_endpoint_config().is_some());
+    /// assert!(x.apps_script_endpoint_config().is_none());
+    /// assert!(x.cloud_pub_sub_endpoint_config().is_none());
+    /// assert!(x.dialogflow_endpoint_config().is_none());
+    /// ```
+    pub fn set_http_endpoint_config<
+        T: std::convert::Into<std::boxed::Box<crate::model::HttpEndpointConfig>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.config = std::option::Option::Some(
+            crate::model::connection_config::Config::HttpEndpointConfig(v.into()),
+        );
+        self
+    }
+
+    /// The value of [config][crate::model::ConnectionConfig::config]
+    /// if it holds a `AppsScriptEndpointConfig`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn apps_script_endpoint_config(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::AppsScriptEndpointConfig>> {
+        #[allow(unreachable_patterns)]
+        self.config.as_ref().and_then(|v| match v {
+            crate::model::connection_config::Config::AppsScriptEndpointConfig(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [config][crate::model::ConnectionConfig::config]
+    /// to hold a `AppsScriptEndpointConfig`.
+    ///
+    /// Note that all the setters affecting `config` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::ConnectionConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::AppsScriptEndpointConfig;
+    /// let x = ConnectionConfig::new().set_apps_script_endpoint_config(AppsScriptEndpointConfig::default()/* use setters */);
+    /// assert!(x.apps_script_endpoint_config().is_some());
+    /// assert!(x.http_endpoint_config().is_none());
+    /// assert!(x.cloud_pub_sub_endpoint_config().is_none());
+    /// assert!(x.dialogflow_endpoint_config().is_none());
+    /// ```
+    pub fn set_apps_script_endpoint_config<
+        T: std::convert::Into<std::boxed::Box<crate::model::AppsScriptEndpointConfig>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.config = std::option::Option::Some(
+            crate::model::connection_config::Config::AppsScriptEndpointConfig(v.into()),
+        );
+        self
+    }
+
+    /// The value of [config][crate::model::ConnectionConfig::config]
+    /// if it holds a `CloudPubSubEndpointConfig`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn cloud_pub_sub_endpoint_config(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::CloudPubSubEndpointConfig>> {
+        #[allow(unreachable_patterns)]
+        self.config.as_ref().and_then(|v| match v {
+            crate::model::connection_config::Config::CloudPubSubEndpointConfig(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [config][crate::model::ConnectionConfig::config]
+    /// to hold a `CloudPubSubEndpointConfig`.
+    ///
+    /// Note that all the setters affecting `config` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::ConnectionConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::CloudPubSubEndpointConfig;
+    /// let x = ConnectionConfig::new().set_cloud_pub_sub_endpoint_config(CloudPubSubEndpointConfig::default()/* use setters */);
+    /// assert!(x.cloud_pub_sub_endpoint_config().is_some());
+    /// assert!(x.http_endpoint_config().is_none());
+    /// assert!(x.apps_script_endpoint_config().is_none());
+    /// assert!(x.dialogflow_endpoint_config().is_none());
+    /// ```
+    pub fn set_cloud_pub_sub_endpoint_config<
+        T: std::convert::Into<std::boxed::Box<crate::model::CloudPubSubEndpointConfig>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.config = std::option::Option::Some(
+            crate::model::connection_config::Config::CloudPubSubEndpointConfig(v.into()),
+        );
+        self
+    }
+
+    /// The value of [config][crate::model::ConnectionConfig::config]
+    /// if it holds a `DialogflowEndpointConfig`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn dialogflow_endpoint_config(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::DialogflowEndpointConfig>> {
+        #[allow(unreachable_patterns)]
+        self.config.as_ref().and_then(|v| match v {
+            crate::model::connection_config::Config::DialogflowEndpointConfig(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [config][crate::model::ConnectionConfig::config]
+    /// to hold a `DialogflowEndpointConfig`.
+    ///
+    /// Note that all the setters affecting `config` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::ConnectionConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::DialogflowEndpointConfig;
+    /// let x = ConnectionConfig::new().set_dialogflow_endpoint_config(DialogflowEndpointConfig::default()/* use setters */);
+    /// assert!(x.dialogflow_endpoint_config().is_some());
+    /// assert!(x.http_endpoint_config().is_none());
+    /// assert!(x.apps_script_endpoint_config().is_none());
+    /// assert!(x.cloud_pub_sub_endpoint_config().is_none());
+    /// ```
+    pub fn set_dialogflow_endpoint_config<
+        T: std::convert::Into<std::boxed::Box<crate::model::DialogflowEndpointConfig>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.config = std::option::Option::Some(
+            crate::model::connection_config::Config::DialogflowEndpointConfig(v.into()),
+        );
+        self
+    }
+}
+
+impl wkt::message::Message for ConnectionConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.gsuiteaddons.v1.ConnectionConfig"
+    }
+}
+
+/// Defines additional types related to [ConnectionConfig].
+pub mod connection_config {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// The type of connection.
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Config {
+        /// HTTP endpoint configuration.
+        HttpEndpointConfig(std::boxed::Box<crate::model::HttpEndpointConfig>),
+        /// Apps Script deployment configuration.
+        AppsScriptEndpointConfig(std::boxed::Box<crate::model::AppsScriptEndpointConfig>),
+        /// Pub/Sub topic configuration.
+        CloudPubSubEndpointConfig(std::boxed::Box<crate::model::CloudPubSubEndpointConfig>),
+        /// Dialogflow configuration.
+        DialogflowEndpointConfig(std::boxed::Box<crate::model::DialogflowEndpointConfig>),
+    }
+}
+
+/// HTTP endpoint configuration.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct HttpEndpointConfig {
+    /// The HTTP endpoint URL configuration.
+    pub config: std::option::Option<crate::model::http_endpoint_config::Config>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl HttpEndpointConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [config][crate::model::HttpEndpointConfig::config].
+    ///
+    /// Note that all the setters affecting `config` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::HttpEndpointConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::http_endpoint_config::Config;
+    /// let x = HttpEndpointConfig::new().set_config(Some(Config::CommonUrl("example".to_string())));
+    /// ```
+    pub fn set_config<
+        T: std::convert::Into<std::option::Option<crate::model::http_endpoint_config::Config>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.config = v.into();
+        self
+    }
+
+    /// The value of [config][crate::model::HttpEndpointConfig::config]
+    /// if it holds a `CommonUrl`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn common_url(&self) -> std::option::Option<&std::string::String> {
+        #[allow(unreachable_patterns)]
+        self.config.as_ref().and_then(|v| match v {
+            crate::model::http_endpoint_config::Config::CommonUrl(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [config][crate::model::HttpEndpointConfig::config]
+    /// to hold a `CommonUrl`.
+    ///
+    /// Note that all the setters affecting `config` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::HttpEndpointConfig;
+    /// let x = HttpEndpointConfig::new().set_common_url("example");
+    /// assert!(x.common_url().is_some());
+    /// assert!(x.per_event_endpoint_config().is_none());
+    /// ```
+    pub fn set_common_url<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.config = std::option::Option::Some(
+            crate::model::http_endpoint_config::Config::CommonUrl(v.into()),
+        );
+        self
+    }
+
+    /// The value of [config][crate::model::HttpEndpointConfig::config]
+    /// if it holds a `PerEventEndpointConfig`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn per_event_endpoint_config(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::HttpPerEventEndpointConfig>> {
+        #[allow(unreachable_patterns)]
+        self.config.as_ref().and_then(|v| match v {
+            crate::model::http_endpoint_config::Config::PerEventEndpointConfig(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [config][crate::model::HttpEndpointConfig::config]
+    /// to hold a `PerEventEndpointConfig`.
+    ///
+    /// Note that all the setters affecting `config` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::HttpEndpointConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::HttpPerEventEndpointConfig;
+    /// let x = HttpEndpointConfig::new().set_per_event_endpoint_config(HttpPerEventEndpointConfig::default()/* use setters */);
+    /// assert!(x.per_event_endpoint_config().is_some());
+    /// assert!(x.common_url().is_none());
+    /// ```
+    pub fn set_per_event_endpoint_config<
+        T: std::convert::Into<std::boxed::Box<crate::model::HttpPerEventEndpointConfig>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.config = std::option::Option::Some(
+            crate::model::http_endpoint_config::Config::PerEventEndpointConfig(v.into()),
+        );
+        self
+    }
+}
+
+impl wkt::message::Message for HttpEndpointConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.gsuiteaddons.v1.HttpEndpointConfig"
+    }
+}
+
+/// Defines additional types related to [HttpEndpointConfig].
+pub mod http_endpoint_config {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// The HTTP endpoint URL configuration.
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Config {
+        /// Optional. The HTTPS URL to which Google Chat sends all interactive
+        /// events.
+        CommonUrl(std::string::String),
+        /// Optional. Separate HTTPS URLs to which Google Chat sends each type of
+        /// interactive event.
+        PerEventEndpointConfig(std::boxed::Box<crate::model::HttpPerEventEndpointConfig>),
+    }
+}
+
+/// HTTP endpoint configuration for specific event types.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct HttpPerEventEndpointConfig {
+    /// Required. HTTPS URL endpoint for app command events.
+    pub app_command_endpoint: std::string::String,
+
+    /// Required. HTTPS URL endpoint for added to space events.
+    pub added_to_space_endpoint: std::string::String,
+
+    /// Required. HTTPS URL endpoint for message events.
+    pub message_endpoint: std::string::String,
+
+    /// Required. HTTPS URL endpoint for removed from space events.
+    pub removed_from_space_endpoint: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl HttpPerEventEndpointConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [app_command_endpoint][crate::model::HttpPerEventEndpointConfig::app_command_endpoint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::HttpPerEventEndpointConfig;
+    /// let x = HttpPerEventEndpointConfig::new().set_app_command_endpoint("example");
+    /// ```
+    pub fn set_app_command_endpoint<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.app_command_endpoint = v.into();
+        self
+    }
+
+    /// Sets the value of [added_to_space_endpoint][crate::model::HttpPerEventEndpointConfig::added_to_space_endpoint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::HttpPerEventEndpointConfig;
+    /// let x = HttpPerEventEndpointConfig::new().set_added_to_space_endpoint("example");
+    /// ```
+    pub fn set_added_to_space_endpoint<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.added_to_space_endpoint = v.into();
+        self
+    }
+
+    /// Sets the value of [message_endpoint][crate::model::HttpPerEventEndpointConfig::message_endpoint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::HttpPerEventEndpointConfig;
+    /// let x = HttpPerEventEndpointConfig::new().set_message_endpoint("example");
+    /// ```
+    pub fn set_message_endpoint<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.message_endpoint = v.into();
+        self
+    }
+
+    /// Sets the value of [removed_from_space_endpoint][crate::model::HttpPerEventEndpointConfig::removed_from_space_endpoint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::HttpPerEventEndpointConfig;
+    /// let x = HttpPerEventEndpointConfig::new().set_removed_from_space_endpoint("example");
+    /// ```
+    pub fn set_removed_from_space_endpoint<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.removed_from_space_endpoint = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for HttpPerEventEndpointConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.gsuiteaddons.v1.HttpPerEventEndpointConfig"
+    }
+}
+
+/// Apps Script endpoint configuration.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AppsScriptEndpointConfig {
+    /// Required. The Apps Script deployment ID.
+    pub deployment_id: std::string::String,
+
+    /// Optional. The names of the Apps Script functions that Google Chat calls
+    /// for each type of interactive event. If not specified, Chat calls the
+    /// default function for each event type.
+    pub per_event_endpoint_config:
+        std::option::Option<crate::model::AppsScriptPerEventEndpointConfig>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AppsScriptEndpointConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [deployment_id][crate::model::AppsScriptEndpointConfig::deployment_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::AppsScriptEndpointConfig;
+    /// let x = AppsScriptEndpointConfig::new().set_deployment_id("example");
+    /// ```
+    pub fn set_deployment_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.deployment_id = v.into();
+        self
+    }
+
+    /// Sets the value of [per_event_endpoint_config][crate::model::AppsScriptEndpointConfig::per_event_endpoint_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::AppsScriptEndpointConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::AppsScriptPerEventEndpointConfig;
+    /// let x = AppsScriptEndpointConfig::new().set_per_event_endpoint_config(AppsScriptPerEventEndpointConfig::default()/* use setters */);
+    /// ```
+    pub fn set_per_event_endpoint_config<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::AppsScriptPerEventEndpointConfig>,
+    {
+        self.per_event_endpoint_config = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [per_event_endpoint_config][crate::model::AppsScriptEndpointConfig::per_event_endpoint_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::AppsScriptEndpointConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::AppsScriptPerEventEndpointConfig;
+    /// let x = AppsScriptEndpointConfig::new().set_or_clear_per_event_endpoint_config(Some(AppsScriptPerEventEndpointConfig::default()/* use setters */));
+    /// let x = AppsScriptEndpointConfig::new().set_or_clear_per_event_endpoint_config(None::<AppsScriptPerEventEndpointConfig>);
+    /// ```
+    pub fn set_or_clear_per_event_endpoint_config<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::AppsScriptPerEventEndpointConfig>,
+    {
+        self.per_event_endpoint_config = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AppsScriptEndpointConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.gsuiteaddons.v1.AppsScriptEndpointConfig"
+    }
+}
+
+/// Apps Script endpoint configuration for specific event types.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AppsScriptPerEventEndpointConfig {
+    /// Optional. Function name for app command events. If not specified, the
+    /// default `onAppCommand` function name will be used.
+    pub app_command_endpoint: std::option::Option<std::string::String>,
+
+    /// Optional. Function name for added to space events. If not specified, the
+    /// default `onAddedToSpace` function name will be used.
+    pub added_to_space_endpoint: std::option::Option<std::string::String>,
+
+    /// Optional. Function name for message events. If not specified, the default
+    /// `onMessage` function name will be used.
+    pub message_endpoint: std::option::Option<std::string::String>,
+
+    /// Optional. Function name for removed from space events. If not specified,
+    /// the default `onRemovedFromSpace` function name will be used.
+    pub removed_from_space_endpoint: std::option::Option<std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AppsScriptPerEventEndpointConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [app_command_endpoint][crate::model::AppsScriptPerEventEndpointConfig::app_command_endpoint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::AppsScriptPerEventEndpointConfig;
+    /// let x = AppsScriptPerEventEndpointConfig::new().set_app_command_endpoint("example");
+    /// ```
+    pub fn set_app_command_endpoint<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.app_command_endpoint = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [app_command_endpoint][crate::model::AppsScriptPerEventEndpointConfig::app_command_endpoint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::AppsScriptPerEventEndpointConfig;
+    /// let x = AppsScriptPerEventEndpointConfig::new().set_or_clear_app_command_endpoint(Some("example"));
+    /// let x = AppsScriptPerEventEndpointConfig::new().set_or_clear_app_command_endpoint(None::<String>);
+    /// ```
+    pub fn set_or_clear_app_command_endpoint<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.app_command_endpoint = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [added_to_space_endpoint][crate::model::AppsScriptPerEventEndpointConfig::added_to_space_endpoint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::AppsScriptPerEventEndpointConfig;
+    /// let x = AppsScriptPerEventEndpointConfig::new().set_added_to_space_endpoint("example");
+    /// ```
+    pub fn set_added_to_space_endpoint<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.added_to_space_endpoint = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [added_to_space_endpoint][crate::model::AppsScriptPerEventEndpointConfig::added_to_space_endpoint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::AppsScriptPerEventEndpointConfig;
+    /// let x = AppsScriptPerEventEndpointConfig::new().set_or_clear_added_to_space_endpoint(Some("example"));
+    /// let x = AppsScriptPerEventEndpointConfig::new().set_or_clear_added_to_space_endpoint(None::<String>);
+    /// ```
+    pub fn set_or_clear_added_to_space_endpoint<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.added_to_space_endpoint = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [message_endpoint][crate::model::AppsScriptPerEventEndpointConfig::message_endpoint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::AppsScriptPerEventEndpointConfig;
+    /// let x = AppsScriptPerEventEndpointConfig::new().set_message_endpoint("example");
+    /// ```
+    pub fn set_message_endpoint<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.message_endpoint = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [message_endpoint][crate::model::AppsScriptPerEventEndpointConfig::message_endpoint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::AppsScriptPerEventEndpointConfig;
+    /// let x = AppsScriptPerEventEndpointConfig::new().set_or_clear_message_endpoint(Some("example"));
+    /// let x = AppsScriptPerEventEndpointConfig::new().set_or_clear_message_endpoint(None::<String>);
+    /// ```
+    pub fn set_or_clear_message_endpoint<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.message_endpoint = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [removed_from_space_endpoint][crate::model::AppsScriptPerEventEndpointConfig::removed_from_space_endpoint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::AppsScriptPerEventEndpointConfig;
+    /// let x = AppsScriptPerEventEndpointConfig::new().set_removed_from_space_endpoint("example");
+    /// ```
+    pub fn set_removed_from_space_endpoint<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.removed_from_space_endpoint = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [removed_from_space_endpoint][crate::model::AppsScriptPerEventEndpointConfig::removed_from_space_endpoint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::AppsScriptPerEventEndpointConfig;
+    /// let x = AppsScriptPerEventEndpointConfig::new().set_or_clear_removed_from_space_endpoint(Some("example"));
+    /// let x = AppsScriptPerEventEndpointConfig::new().set_or_clear_removed_from_space_endpoint(None::<String>);
+    /// ```
+    pub fn set_or_clear_removed_from_space_endpoint<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.removed_from_space_endpoint = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AppsScriptPerEventEndpointConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.gsuiteaddons.v1.AppsScriptPerEventEndpointConfig"
+    }
+}
+
+/// Pub/Sub endpoint configuration.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct CloudPubSubEndpointConfig {
+    /// Required. The Pub/Sub topic to which Google Chat publishes all interactive
+    /// events. The topic must be in the same Google Cloud project as the app, and
+    /// Chat must have permission to publish messages to the topic. For details,
+    /// see [Build a Google Chat app with
+    /// Pub/Sub](https://developers.google.com/workspace/chat/quickstart/pub-sub#configure-chat-app).
+    ///
+    /// Format: `projects/{project}/topics/{topic}`
+    pub topic: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl CloudPubSubEndpointConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [topic][crate::model::CloudPubSubEndpointConfig::topic].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::CloudPubSubEndpointConfig;
+    /// let x = CloudPubSubEndpointConfig::new().set_topic("example");
+    /// ```
+    pub fn set_topic<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.topic = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for CloudPubSubEndpointConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.gsuiteaddons.v1.CloudPubSubEndpointConfig"
+    }
+}
+
+/// Dialogflow endpoint configuration.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DialogflowEndpointConfig {
+    /// Required. The Dialogflow edition.
+    pub dialogflow_edition: crate::model::dialogflow_endpoint_config::DialogflowEdition,
+
+    /// Optional. The Dialogflow CX agent or environment name.
+    /// Required for Dialogflow CX. Do not set for Dialogflow ES.
+    ///
+    /// Format: `projects/{project}/locations/{location}/agents/{agent}` or
+    /// `projects/{project}/locations/{location}/agents/{agent}/environments/{environment}`.
+    pub agent: std::option::Option<std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl DialogflowEndpointConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [dialogflow_edition][crate::model::DialogflowEndpointConfig::dialogflow_edition].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::DialogflowEndpointConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::dialogflow_endpoint_config::DialogflowEdition;
+    /// let x0 = DialogflowEndpointConfig::new().set_dialogflow_edition(DialogflowEdition::Es);
+    /// let x1 = DialogflowEndpointConfig::new().set_dialogflow_edition(DialogflowEdition::Cx);
+    /// ```
+    pub fn set_dialogflow_edition<
+        T: std::convert::Into<crate::model::dialogflow_endpoint_config::DialogflowEdition>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.dialogflow_edition = v.into();
+        self
+    }
+
+    /// Sets the value of [agent][crate::model::DialogflowEndpointConfig::agent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::DialogflowEndpointConfig;
+    /// let x = DialogflowEndpointConfig::new().set_agent("example");
+    /// ```
+    pub fn set_agent<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.agent = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [agent][crate::model::DialogflowEndpointConfig::agent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::DialogflowEndpointConfig;
+    /// let x = DialogflowEndpointConfig::new().set_or_clear_agent(Some("example"));
+    /// let x = DialogflowEndpointConfig::new().set_or_clear_agent(None::<String>);
+    /// ```
+    pub fn set_or_clear_agent<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.agent = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for DialogflowEndpointConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.gsuiteaddons.v1.DialogflowEndpointConfig"
+    }
+}
+
+/// Defines additional types related to [DialogflowEndpointConfig].
+pub mod dialogflow_endpoint_config {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Dialogflow edition type.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum DialogflowEdition {
+        /// Default value. Unspecified.
+        Unspecified,
+        /// Dialogflow ES edition. To use this edition, a Dialogflow ES agent must
+        /// exist in the same Google Cloud project as the app. Google Chat sends all
+        /// interactive events to that agent.
+        Es,
+        /// Dialogflow CX edition. To use this edition, a Dialogflow CX agent must
+        /// exist in the same Google Cloud project as the app and be specified in the
+        /// `agent` field. Google Chat sends all interactive events to that agent.
+        Cx,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [DialogflowEdition::value] or
+        /// [DialogflowEdition::name].
+        UnknownValue(dialogflow_edition::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod dialogflow_edition {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl DialogflowEdition {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Es => std::option::Option::Some(1),
+                Self::Cx => std::option::Option::Some(2),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("DIALOGFLOW_EDITION_UNSPECIFIED"),
+                Self::Es => std::option::Option::Some("ES"),
+                Self::Cx => std::option::Option::Some("CX"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for DialogflowEdition {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for DialogflowEdition {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for DialogflowEdition {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Es,
+                2 => Self::Cx,
+                _ => Self::UnknownValue(dialogflow_edition::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for DialogflowEdition {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "DIALOGFLOW_EDITION_UNSPECIFIED" => Self::Unspecified,
+                "ES" => Self::Es,
+                "CX" => Self::Cx,
+                _ => Self::UnknownValue(dialogflow_edition::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for DialogflowEdition {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Es => serializer.serialize_i32(1),
+                Self::Cx => serializer.serialize_i32(2),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for DialogflowEdition {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<DialogflowEdition>::new(
+                ".google.cloud.gsuiteaddons.v1.DialogflowEndpointConfig.DialogflowEdition",
+            ))
+        }
+    }
+}
+
+/// Configuration for an [app
+/// command](https://developers.google.com/workspace/chat/commands).
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AppCommand {
+    /// Required. The type of this command.
+    pub command_type: crate::model::app_command::CommandType,
+
+    /// Required. The ID of the command (1-1000). Must be unique within the app.
+    pub command_id: i32,
+
+    /// Optional. The name of the command. Required for SLASH_COMMAND, do not set
+    /// for other command types. Must start with a "/", e.g., "/command".
+    pub command: std::string::String,
+
+    /// Optional. The user-friendly display name of the command. Required for
+    /// MESSAGE_ACTION and QUICK_COMMAND, do not set for SLASH_COMMAND.
+    pub display_name: std::string::String,
+
+    /// Required. A short description of the command.
+    pub description: std::string::String,
+
+    /// Optional. Whether this command should trigger a dialog. Defaults to
+    /// `false`, if not specified.
+    pub dialog_enabled: bool,
+
+    /// Optional. A notification to be sent to the user when they trigger the
+    /// message action. Only supported for MESSAGE_ACTION commands.
+    pub loading_notification_message: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AppCommand {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [command_type][crate::model::AppCommand::command_type].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::AppCommand;
+    /// use google_cloud_gsuiteaddons_v1::model::app_command::CommandType;
+    /// let x0 = AppCommand::new().set_command_type(CommandType::SlashCommand);
+    /// let x1 = AppCommand::new().set_command_type(CommandType::QuickCommand);
+    /// let x2 = AppCommand::new().set_command_type(CommandType::MessageAction);
+    /// ```
+    pub fn set_command_type<T: std::convert::Into<crate::model::app_command::CommandType>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.command_type = v.into();
+        self
+    }
+
+    /// Sets the value of [command_id][crate::model::AppCommand::command_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::AppCommand;
+    /// let x = AppCommand::new().set_command_id(42);
+    /// ```
+    pub fn set_command_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.command_id = v.into();
+        self
+    }
+
+    /// Sets the value of [command][crate::model::AppCommand::command].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::AppCommand;
+    /// let x = AppCommand::new().set_command("example");
+    /// ```
+    pub fn set_command<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.command = v.into();
+        self
+    }
+
+    /// Sets the value of [display_name][crate::model::AppCommand::display_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::AppCommand;
+    /// let x = AppCommand::new().set_display_name("example");
+    /// ```
+    pub fn set_display_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.display_name = v.into();
+        self
+    }
+
+    /// Sets the value of [description][crate::model::AppCommand::description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::AppCommand;
+    /// let x = AppCommand::new().set_description("example");
+    /// ```
+    pub fn set_description<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.description = v.into();
+        self
+    }
+
+    /// Sets the value of [dialog_enabled][crate::model::AppCommand::dialog_enabled].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::AppCommand;
+    /// let x = AppCommand::new().set_dialog_enabled(true);
+    /// ```
+    pub fn set_dialog_enabled<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.dialog_enabled = v.into();
+        self
+    }
+
+    /// Sets the value of [loading_notification_message][crate::model::AppCommand::loading_notification_message].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::AppCommand;
+    /// let x = AppCommand::new().set_loading_notification_message("example");
+    /// ```
+    pub fn set_loading_notification_message<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.loading_notification_message = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for AppCommand {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.gsuiteaddons.v1.AppCommand"
+    }
+}
+
+/// Defines additional types related to [AppCommand].
+pub mod app_command {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// The type of the App Command.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum CommandType {
+        /// Default value. Unspecified.
+        Unspecified,
+        /// A command invoked by typing a '/' followed by the command name.
+        /// It may accept additional arguments in the message text.
+        SlashCommand,
+        /// A quick command invoked from the message compose context menu.
+        /// Quick commands do not accept additional arguments.
+        QuickCommand,
+        /// A command invoked from a message context menu.
+        MessageAction,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [CommandType::value] or
+        /// [CommandType::name].
+        UnknownValue(command_type::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod command_type {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl CommandType {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::SlashCommand => std::option::Option::Some(1),
+                Self::QuickCommand => std::option::Option::Some(2),
+                Self::MessageAction => std::option::Option::Some(3),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("COMMAND_TYPE_UNSPECIFIED"),
+                Self::SlashCommand => std::option::Option::Some("SLASH_COMMAND"),
+                Self::QuickCommand => std::option::Option::Some("QUICK_COMMAND"),
+                Self::MessageAction => std::option::Option::Some("MESSAGE_ACTION"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for CommandType {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for CommandType {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for CommandType {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::SlashCommand,
+                2 => Self::QuickCommand,
+                3 => Self::MessageAction,
+                _ => Self::UnknownValue(command_type::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for CommandType {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "COMMAND_TYPE_UNSPECIFIED" => Self::Unspecified,
+                "SLASH_COMMAND" => Self::SlashCommand,
+                "QUICK_COMMAND" => Self::QuickCommand,
+                "MESSAGE_ACTION" => Self::MessageAction,
+                _ => Self::UnknownValue(command_type::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for CommandType {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::SlashCommand => serializer.serialize_i32(1),
+                Self::QuickCommand => serializer.serialize_i32(2),
+                Self::MessageAction => serializer.serialize_i32(3),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for CommandType {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<CommandType>::new(
+                ".google.cloud.gsuiteaddons.v1.AppCommand.CommandType",
+            ))
+        }
+    }
+}
+
+/// Configuration for a [link
+/// preview](https://developers.google.com/workspace/chat/preview-links).
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct UrlPattern {
+    /// Required. The domain to match.
+    /// Match a specific subdomain, like "subdomain.example.com", or an entire
+    /// domain by including an asterisk (*) as a leading wildcard character. For
+    /// example, "*.example.com" matches `https://subdomain.example.com` and
+    /// `https://any.number.of.subdomains.example.com`.
+    pub host_pattern: std::string::String,
+
+    /// Optional. Path prefix appended to the host pattern. If blank, matches all
+    /// URLs in the host pattern. For example, when paired with the host pattern
+    /// "subdomain.example.com", specify "path/" to match page URLs that begin with
+    /// `https://subdomain.example.com/path/`.
+    pub path_prefix: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl UrlPattern {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [host_pattern][crate::model::UrlPattern::host_pattern].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::UrlPattern;
+    /// let x = UrlPattern::new().set_host_pattern("example");
+    /// ```
+    pub fn set_host_pattern<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.host_pattern = v.into();
+        self
+    }
+
+    /// Sets the value of [path_prefix][crate::model::UrlPattern::path_prefix].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::UrlPattern;
+    /// let x = UrlPattern::new().set_path_prefix("example");
+    /// ```
+    pub fn set_path_prefix<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.path_prefix = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for UrlPattern {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.gsuiteaddons.v1.UrlPattern"
+    }
+}

@@ -145,36 +145,6 @@ impl std::fmt::Debug for super::PrecipitationSegment {
     }
 }
 
-impl std::fmt::Debug for super::PrecipitationEvent {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut debug_struct = f.debug_struct("PrecipitationEvent");
-        debug_struct.field("title", &self.title);
-        debug_struct.field("subtitle", &self.subtitle);
-        debug_struct.field("time_frame", &self.time_frame);
-        debug_struct.field("intervals", &self.intervals);
-        if !self._unknown_fields.is_empty() {
-            debug_struct.field("_unknown_fields", &self._unknown_fields);
-        }
-        debug_struct.finish()
-    }
-}
-
-impl std::fmt::Debug for super::PrecipitationsInterval {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut debug_struct = f.debug_struct("PrecipitationsInterval");
-        debug_struct.field("time_frame", &self.time_frame);
-        debug_struct.field("r#type", &self.r#type);
-        debug_struct.field("probability", &self.probability);
-        debug_struct.field("qpf", &self.qpf);
-        debug_struct.field("snow_qpf", &self.snow_qpf);
-        debug_struct.field("intensity", &self.intensity);
-        if !self._unknown_fields.is_empty() {
-            debug_struct.field("_unknown_fields", &self._unknown_fields);
-        }
-        debug_struct.finish()
-    }
-}
-
 impl std::fmt::Debug for super::HistoryHour {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("HistoryHour");

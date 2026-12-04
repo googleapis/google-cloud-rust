@@ -355,6 +355,17 @@ pub trait Dataform: std::fmt::Debug + Send + Sync {
         gaxi::unimplemented::unimplemented_stub()
     }
 
+    /// Implements [super::client::Dataform::create_workspace_long_running].
+    fn create_workspace_long_running(
+        &self,
+        _req: crate::model::CreateWorkspaceRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
     /// Implements [super::client::Dataform::delete_workspace].
     fn delete_workspace(
         &self,

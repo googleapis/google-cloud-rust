@@ -135,6 +135,9 @@ impl serde::ser::Serialize for super::GenerateAuditReportRequest {
         if !wkt::internal::is_default(&self.validate_only) {
             state.serialize_entry("validateOnly", &self.validate_only)?;
         }
+        if !self.report_export_formats.is_empty() {
+            state.serialize_entry("reportExportFormats", &self.report_export_formats)?;
+        }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
                 state.serialize_entry(key, &value)?;
@@ -635,6 +638,9 @@ impl serde::ser::Serialize for super::AuditReport {
                 &self.cloud_control_parameter_states,
             )?;
         }
+        if !self.report_export_formats.is_empty() {
+            state.serialize_entry("reportExportFormats", &self.report_export_formats)?;
+        }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
                 state.serialize_entry(key, &value)?;
@@ -1056,6 +1062,9 @@ impl serde::ser::Serialize for super::AuditSchedule {
         }
         if !self.parameter_overrides.is_empty() {
             state.serialize_entry("parameterOverrides", &self.parameter_overrides)?;
+        }
+        if !self.report_export_formats.is_empty() {
+            state.serialize_entry("reportExportFormats", &self.report_export_formats)?;
         }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {

@@ -852,6 +852,22 @@ impl std::fmt::Debug for super::Hub {
         debug_struct.field("policy_mode", &self.policy_mode);
         debug_struct.field("preset_topology", &self.preset_topology);
         debug_struct.field("export_psc", &self.export_psc);
+        debug_struct.field("export_psc_config", &self.export_psc_config);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::hub::ExportPscConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ExportPscConfig");
+        debug_struct.field(
+            "published_services_and_regional_google_apis",
+            &self.published_services_and_regional_google_apis,
+        );
+        debug_struct.field("global_google_apis", &self.global_google_apis);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -894,6 +910,7 @@ impl std::fmt::Debug for super::Spoke {
             &self.linked_router_appliance_instances,
         );
         debug_struct.field("linked_vpc_network", &self.linked_vpc_network);
+        debug_struct.field("gateway", &self.gateway);
         debug_struct.field(
             "linked_producer_vpc_network",
             &self.linked_producer_vpc_network,
@@ -969,6 +986,7 @@ impl std::fmt::Debug for super::Route {
             "next_hop_interconnect_attachment",
             &self.next_hop_interconnect_attachment,
         );
+        debug_struct.field("next_hop_spoke", &self.next_hop_spoke);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -1466,6 +1484,25 @@ impl std::fmt::Debug for super::LinkedVpnTunnels {
         );
         debug_struct.field("vpc_network", &self.vpc_network);
         debug_struct.field("include_import_ranges", &self.include_import_ranges);
+        debug_struct.field(
+            "proposed_include_import_ranges",
+            &self.proposed_include_import_ranges,
+        );
+        debug_struct.field("exclude_import_ranges", &self.exclude_import_ranges);
+        debug_struct.field(
+            "proposed_exclude_import_ranges",
+            &self.proposed_exclude_import_ranges,
+        );
+        debug_struct.field("include_export_ranges", &self.include_export_ranges);
+        debug_struct.field(
+            "proposed_include_export_ranges",
+            &self.proposed_include_export_ranges,
+        );
+        debug_struct.field("exclude_export_ranges", &self.exclude_export_ranges);
+        debug_struct.field(
+            "proposed_exclude_export_ranges",
+            &self.proposed_exclude_export_ranges,
+        );
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -1483,6 +1520,25 @@ impl std::fmt::Debug for super::LinkedInterconnectAttachments {
         );
         debug_struct.field("vpc_network", &self.vpc_network);
         debug_struct.field("include_import_ranges", &self.include_import_ranges);
+        debug_struct.field(
+            "proposed_include_import_ranges",
+            &self.proposed_include_import_ranges,
+        );
+        debug_struct.field("exclude_import_ranges", &self.exclude_import_ranges);
+        debug_struct.field(
+            "proposed_exclude_import_ranges",
+            &self.proposed_exclude_import_ranges,
+        );
+        debug_struct.field("include_export_ranges", &self.include_export_ranges);
+        debug_struct.field(
+            "proposed_include_export_ranges",
+            &self.proposed_include_export_ranges,
+        );
+        debug_struct.field("exclude_export_ranges", &self.exclude_export_ranges);
+        debug_struct.field(
+            "proposed_exclude_export_ranges",
+            &self.proposed_exclude_export_ranges,
+        );
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -1500,6 +1556,25 @@ impl std::fmt::Debug for super::LinkedRouterApplianceInstances {
         );
         debug_struct.field("vpc_network", &self.vpc_network);
         debug_struct.field("include_import_ranges", &self.include_import_ranges);
+        debug_struct.field(
+            "proposed_include_import_ranges",
+            &self.proposed_include_import_ranges,
+        );
+        debug_struct.field("exclude_import_ranges", &self.exclude_import_ranges);
+        debug_struct.field(
+            "proposed_exclude_import_ranges",
+            &self.proposed_exclude_import_ranges,
+        );
+        debug_struct.field("include_export_ranges", &self.include_export_ranges);
+        debug_struct.field(
+            "proposed_include_export_ranges",
+            &self.proposed_include_export_ranges,
+        );
+        debug_struct.field("exclude_export_ranges", &self.exclude_export_ranges);
+        debug_struct.field(
+            "proposed_exclude_export_ranges",
+            &self.proposed_exclude_export_ranges,
+        );
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -1522,6 +1597,132 @@ impl std::fmt::Debug for super::LinkedVpcNetwork {
             &self.proposed_exclude_export_ranges,
         );
         debug_struct.field("producer_vpc_spokes", &self.producer_vpc_spokes);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::Gateway {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("Gateway");
+        debug_struct.field("ip_range_reservations", &self.ip_range_reservations);
+        debug_struct.field("capacity", &self.capacity);
+        debug_struct.field("cloud_routers", &self.cloud_routers);
+        debug_struct.field("sac_attachment", &self.sac_attachment);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::gateway::IpRangeReservation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("IpRangeReservation");
+        debug_struct.field("ip_range", &self.ip_range);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::GatewayAdvertisedRoute {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("GatewayAdvertisedRoute");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("create_time", &self.create_time);
+        debug_struct.field("update_time", &self.update_time);
+        debug_struct.field("labels", &self.labels);
+        debug_struct.field("description", &self.description);
+        debug_struct.field("unique_id", &self.unique_id);
+        debug_struct.field("state", &self.state);
+        debug_struct.field("ip_range", &self.ip_range);
+        debug_struct.field("priority", &self.priority);
+        debug_struct.field("recipient", &self.recipient);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::CreateGatewayAdvertisedRouteRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("CreateGatewayAdvertisedRouteRequest");
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field(
+            "gateway_advertised_route_id",
+            &self.gateway_advertised_route_id,
+        );
+        debug_struct.field("gateway_advertised_route", &self.gateway_advertised_route);
+        debug_struct.field("request_id", &self.request_id);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::GetGatewayAdvertisedRouteRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("GetGatewayAdvertisedRouteRequest");
+        debug_struct.field("name", &self.name);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ListGatewayAdvertisedRoutesRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListGatewayAdvertisedRoutesRequest");
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        debug_struct.field("filter", &self.filter);
+        debug_struct.field("order_by", &self.order_by);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ListGatewayAdvertisedRoutesResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListGatewayAdvertisedRoutesResponse");
+        debug_struct.field("gateway_advertised_routes", &self.gateway_advertised_routes);
+        debug_struct.field("next_page_token", &self.next_page_token);
+        debug_struct.field("unreachable", &self.unreachable);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::UpdateGatewayAdvertisedRouteRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("UpdateGatewayAdvertisedRouteRequest");
+        debug_struct.field("update_mask", &self.update_mask);
+        debug_struct.field("gateway_advertised_route", &self.gateway_advertised_route);
+        debug_struct.field("request_id", &self.request_id);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::DeleteGatewayAdvertisedRouteRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("DeleteGatewayAdvertisedRouteRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("request_id", &self.request_id);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -1627,6 +1828,21 @@ impl std::fmt::Debug for super::NextHopInterconnectAttachment {
         let mut debug_struct = f.debug_struct("NextHopInterconnectAttachment");
         debug_struct.field("uri", &self.uri);
         debug_struct.field("vpc_network", &self.vpc_network);
+        debug_struct.field(
+            "site_to_site_data_transfer",
+            &self.site_to_site_data_transfer,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::NextHopSpoke {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("NextHopSpoke");
+        debug_struct.field("uri", &self.uri);
         debug_struct.field(
             "site_to_site_data_transfer",
             &self.site_to_site_data_transfer,

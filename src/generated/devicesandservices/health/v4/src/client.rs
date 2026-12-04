@@ -331,14 +331,17 @@ impl DataPointsService {
     /// # Example
     /// ```
     /// # use google_devicesandservices_health_v4::client::DataPointsService;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
     /// use google_devicesandservices_health_v4::Result;
     /// async fn sample(
     ///    client: &DataPointsService
     /// ) -> Result<()> {
-    ///     let response = client.daily_roll_up_data_points()
+    ///     let mut list = client.daily_roll_up_data_points()
     ///         /* set fields */
-    ///         .send().await?;
-    ///     println!("response {:?}", response);
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
     ///     Ok(())
     /// }
     /// ```
@@ -353,8 +356,13 @@ impl DataPointsService {
     /// **IMPORTANT:** HTTP clients must append `?alt=media` to the
     /// request URL to download the raw TCX file.
     ///
-    /// Example:
+    /// ## Examples:
+    ///
+    /// ##
+    ///
     /// `<https://health.googleapis.com/v4/users/me/dataTypes/exercise/dataPoints/EXERCISE_ID:exportExerciseTcx?alt=media>`
+    ///
+    /// `<https://health.googleapis.com/v4/users/1234567890/dataTypes/exercise/dataPoints/EXERCISE_ID:exportExerciseTcx?alt=media>`
     ///
     /// Without `alt=media`, the server returns a JSON response
     /// (`ExportExerciseTcxResponse`)

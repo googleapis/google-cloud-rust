@@ -11381,9 +11381,6 @@ pub mod memory_layer {
     #[derive(Clone, Default, PartialEq)]
     #[non_exhaustive]
     pub struct MemoryConfig {
-        /// Output only. Reporting the current size of the memory layer in GiB.
-        pub storage_size_gib: i32,
-
         pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
     }
 
@@ -11391,18 +11388,6 @@ pub mod memory_layer {
         /// Creates a new default instance.
         pub fn new() -> Self {
             std::default::Default::default()
-        }
-
-        /// Sets the value of [storage_size_gib][crate::model::memory_layer::MemoryConfig::storage_size_gib].
-        ///
-        /// # Example
-        /// ```ignore,no_run
-        /// # use google_cloud_bigtable_admin_v2::model::memory_layer::MemoryConfig;
-        /// let x = MemoryConfig::new().set_storage_size_gib(42);
-        /// ```
-        pub fn set_storage_size_gib<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
-            self.storage_size_gib = v.into();
-            self
         }
     }
 

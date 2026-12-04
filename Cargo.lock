@@ -453,7 +453,7 @@ dependencies = [
  "google-cloud-auth",
  "google-cloud-bigquery",
  "integration-tests-o11y",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "opentelemetry",
  "opentelemetry_sdk",
  "serde",
@@ -511,7 +511,7 @@ dependencies = [
  "clap",
  "google-cloud-bigquery",
  "google-cloud-bigquery-v2",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "rand 0.10.4",
  "tokio",
 ]
@@ -701,9 +701,9 @@ dependencies = [
 
 [[package]]
 name = "clap"
-version = "4.6.9"
+version = "4.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "844c5c0b65be192cb68d570cca1b21a6444431d24e39c084dc0336177015337c"
+checksum = "50066ca966813ca8957ee15361752f19424a8ff620dbe9c8993d9f99d99b04b3"
 dependencies = [
  "clap_builder",
  "clap_derive",
@@ -711,9 +711,9 @@ dependencies = [
 
 [[package]]
 name = "clap_builder"
-version = "4.6.7"
+version = "4.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ec0797fb7aeb1406c84efac526901f7ec3ead2124f946b494e72879d4b54704d"
+checksum = "a0ed97c96ef4efb3cc84e09fa388df4463e7cc3224ec38d7b1d9e45749333590"
 dependencies = [
  "anstyle",
  "clap_lex",
@@ -1197,7 +1197,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1619,11 +1619,29 @@ dependencies = [
  "anyhow",
  "async-trait",
  "bytes",
+ "google-cloud-apphub-v1",
  "google-cloud-gax",
  "google-cloud-gax-internal",
  "google-cloud-location",
  "google-cloud-longrunning",
  "google-cloud-lro",
+ "google-cloud-wkt",
+ "serde",
+ "serde_json",
+ "serde_with",
+ "tracing",
+]
+
+[[package]]
+name = "google-cloud-agentregistryendpoint-v1"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "bytes",
+ "google-cloud-agentregistry-v1",
+ "google-cloud-gax",
+ "google-cloud-gax-internal",
  "google-cloud-wkt",
  "serde",
  "serde_json",
@@ -2037,6 +2055,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "google-cloud-apps-script-type-meet"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "google-cloud-apps-script-type",
+ "google-cloud-wkt",
+ "serde",
+ "serde_json",
+ "serde_with",
+]
+
+[[package]]
 name = "google-cloud-apps-script-type-sheets"
 version = "1.8.0"
 dependencies = [
@@ -2166,20 +2197,20 @@ dependencies = [
 
 [[package]]
 name = "google-cloud-auth"
-version = "1.19.0"
+version = "1.20.0"
 dependencies = [
  "anyhow",
  "async-trait",
  "aws-lc-rs",
+ "base16ct",
  "base64 0.23.1",
  "bytes",
  "google-cloud-gax",
- "hex",
  "hmac",
  "http",
  "httptest",
  "hyper",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "jsonwebtoken",
  "mockall",
  "mutants",
@@ -2384,7 +2415,7 @@ dependencies = [
 
 [[package]]
 name = "google-cloud-bigquery"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -2511,7 +2542,7 @@ dependencies = [
 
 [[package]]
 name = "google-cloud-bigquery-derive"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -5168,6 +5199,8 @@ dependencies = [
  "google-cloud-gax-internal",
  "google-cloud-iam-v1",
  "google-cloud-location",
+ "google-cloud-longrunning",
+ "google-cloud-lro",
  "google-cloud-rpc",
  "google-cloud-wkt",
  "serde",
@@ -5503,6 +5536,7 @@ version = "1.22.0"
 dependencies = [
  "anyhow",
  "async-trait",
+ "base16ct",
  "base64 0.23.1",
  "bytes",
  "crc32c",
@@ -5519,12 +5553,11 @@ dependencies = [
  "google-cloud-test-utils",
  "google-cloud-type",
  "google-cloud-wkt",
- "hex",
  "http",
  "http-body",
  "http-body-util",
  "httptest",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "md5",
  "mockall",
  "multer",
@@ -5821,6 +5854,23 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_with",
+]
+
+[[package]]
+name = "google-cloud-universalledger-v1"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "bytes",
+ "google-cloud-gax",
+ "google-cloud-gax-internal",
+ "google-cloud-rpc",
+ "google-cloud-wkt",
+ "serde",
+ "serde_json",
+ "serde_with",
+ "tracing",
 ]
 
 [[package]]
@@ -6477,6 +6527,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "bytes",
+ "google-cloud-api",
  "google-cloud-gax",
  "google-cloud-gax-internal",
  "google-cloud-type",
@@ -6766,9 +6817,9 @@ dependencies = [
 
 [[package]]
 name = "h2"
-version = "0.4.20"
+version = "0.4.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d29020232d6aa3fb1daca64c1127cf662cf97f254ae16c18c05b8ab635fc118"
+checksum = "b634322c4924093fe6a6e05ecbe5717cd3c6014934455f4ae8e5cf14ba3264a8"
 dependencies = [
  "atomic-waker",
  "bytes",
@@ -6919,9 +6970,9 @@ dependencies = [
 
 [[package]]
 name = "hyper"
-version = "1.12.0"
+version = "1.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2c3e324da4c95177d6291d4c8730197c0d1822f8a9766814a4a44fa5ab797c9c"
+checksum = "229c6ff5584df4c6becbfe00567128bac768c8cd32ebc8a8366bd81ed072e8f3"
 dependencies = [
  "atomic-waker",
  "bytes",
@@ -7338,7 +7389,7 @@ dependencies = [
  "google-cloud-gax",
  "google-cloud-lro",
  "google-cloud-test-utils",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -7419,7 +7470,7 @@ dependencies = [
  "google-cloud-wkt",
  "http",
  "httptest",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "opentelemetry",
  "opentelemetry-appender-tracing",
  "opentelemetry-otlp",
@@ -7633,12 +7684,12 @@ dependencies = [
 
 [[package]]
 name = "jiff"
-version = "1.0.2"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c5e77cbfb9fff4798e283c2d69dff39fc2c45e7da017e5ce95b654e46ea41236"
+checksum = "379ed44bd4e16d3926160e2b3a78b79ca0952ef5c037f124f554842ba272ef92"
 dependencies = [
- "jiff-core 1.0.1",
- "jiff-static 1.0.2",
+ "jiff-core 1.1.0",
+ "jiff-static 1.1.0",
  "jiff-tzdb-platform 1.0.0",
  "log",
  "portable-atomic",
@@ -7658,9 +7709,9 @@ dependencies = [
 
 [[package]]
 name = "jiff-core"
-version = "1.0.1"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b6b46a105a9874634dd96231021526bf24ca04955a5998c59a9c7666e634b7b8"
+checksum = "0df46fc314b4f458aee614afcd8676ed6cb3637413aa359d47d2646cbc038b79"
 dependencies = [
  "log",
 ]
@@ -7679,11 +7730,11 @@ dependencies = [
 
 [[package]]
 name = "jiff-static"
-version = "1.0.2"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e9067a0b23e5be3147d56b2dcf652b18e6b1364caca93fb157653b6fbcab23a9"
+checksum = "27b729c549d3efb5855b3c80b0ee8ee1850d56330a127382fe2760965741c1f3"
 dependencies = [
- "jiff-core 1.0.1",
+ "jiff-core 1.1.0",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
@@ -8675,7 +8726,7 @@ dependencies = [
  "clap",
  "google-cloud-auth",
  "google-cloud-pubsub",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "prost",
  "pubsub-grpc-mock",
  "rand 0.10.4",
@@ -8695,7 +8746,7 @@ dependencies = [
  "google-cloud-pubsub",
  "google-cloud-test-utils",
  "google-cloud-wkt",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "rand 0.10.4",
  "tokio",
  "tracing",
@@ -8709,7 +8760,7 @@ dependencies = [
  "bytes",
  "clap",
  "google-cloud-pubsub",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "tokio",
 ]
 
@@ -8767,7 +8818,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -9101,7 +9152,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -9160,7 +9211,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -9435,7 +9486,7 @@ dependencies = [
  "indexmap 1.9.3",
  "indexmap 2.14.2",
  "jiff 0.2.46",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "schemars 0.9.0",
  "schemars 1.2.3",
  "serde_core",
@@ -9718,7 +9769,7 @@ dependencies = [
  "google-cloud-auth",
  "google-cloud-gax",
  "google-cloud-storage",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "parse-size",
  "rand 0.10.4",
  "test-case",
@@ -9766,7 +9817,7 @@ dependencies = [
  "google-cloud-gax",
  "google-cloud-storage",
  "http",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "rand 0.10.4",
  "test-case",
  "tokio",
@@ -9786,7 +9837,7 @@ dependencies = [
  "google-cloud-gax",
  "google-cloud-storage",
  "integration-tests-o11y",
- "jiff 1.0.2",
+ "jiff 1.1.0",
  "opentelemetry_sdk",
  "parse-size",
  "pin-project",
@@ -9895,7 +9946,7 @@ dependencies = [
  "getrandom 0.3.4",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -10168,9 +10219,9 @@ dependencies = [
 
 [[package]]
 name = "toml_edit"
-version = "0.25.20+spec-1.1.0"
+version = "0.25.21+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e76360e201d6dbd6583e17795ba71a88f47365a9139c8450a7979c32303b8e73"
+checksum = "88497dab46de5bf343ec66b05c251e48c6213f3e9170c70a70a823f7abe886a4"
 dependencies = [
  "indexmap 2.14.2",
  "toml_datetime",
@@ -10181,9 +10232,9 @@ dependencies = [
 
 [[package]]
 name = "toml_parser"
-version = "1.1.6+spec-1.1.0"
+version = "1.1.7+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e6769c452d71ba30696c6b37770c439a9cc9110f47f7d5cdbeda79840ef5ea31"
+checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
 dependencies = [
  "winnow",
 ]
@@ -10695,7 +10746,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

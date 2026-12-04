@@ -380,6 +380,10 @@ where
     async fn universe_domain(&self) -> Option<String> {
         self.credentials.universe_domain().await
     }
+
+    async fn try_universe_domain(&self) -> Result<Option<String>> {
+        self.credentials.try_universe_domain().await
+    }
 }
 
 impl<T> AccessTokenCredentialsProvider for CredentialsWithAccessBoundary<T>
@@ -417,7 +421,7 @@ where
         let Some(credentials) = self.credentials.upgrade() else {
             return Err(errors::non_retryable_from_str("credentials dropped"));
         };
-        let universe_domain = credentials.universe_domain().await;
+        let universe_domain = credentials.try_universe_domain().await?;
         if !is_default_universe_domain(universe_domain.as_deref()) {
             return Ok(None);
         }
@@ -450,7 +454,7 @@ where
         let Some(credentials) = self.credentials.upgrade() else {
             return Err(errors::non_retryable_from_str("credentials dropped"));
         };
-        let universe_domain = credentials.universe_domain().await;
+        let universe_domain = credentials.try_universe_domain().await?;
         if !is_default_universe_domain(universe_domain.as_deref()) {
             return Ok(None);
         }
@@ -1338,6 +1342,57 @@ pub(crate) mod tests {
         );
 
         Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn test_access_boundary_providers_fail_closed_on_universe_domain_error() {
+        #[derive(Debug)]
+        struct ErrorUniverseCredentials;
+
+        impl CredentialsProvider for ErrorUniverseCredentials {
+            async fn headers(
+                &self,
+                _extensions: Extensions,
+            ) -> Result<CacheableResource<HeaderMap>> {
+                unreachable!()
+            }
+
+            async fn universe_domain(&self) -> Option<String> {
+                None
+            }
+
+            async fn try_universe_domain(&self) -> Result<Option<String>> {
+                Err(crate::errors::CredentialsError::from_msg(
+                    true,
+                    "mds unavailable",
+                ))
+            }
+        }
+
+        impl AccessTokenCredentialsProvider for ErrorUniverseCredentials {
+            async fn access_token(&self) -> Result<AccessToken> {
+                unreachable!()
+            }
+        }
+
+        let creds = Arc::new(ErrorUniverseCredentials);
+
+        let iam_provider = IAMAccessBoundaryProvider {
+            credentials: Arc::downgrade(&creds),
+            url: Some("http://127.0.0.1:1/allowedLocations".to_string()),
+        };
+        let err = iam_provider.fetch_access_boundary().await.unwrap_err();
+        assert!(err.is_transient(), "{err:?}");
+
+        let mds_provider = MDSAccessBoundaryProvider {
+            credentials: Arc::downgrade(&creds),
+            mds_client: MDSClient::new(Some("http://127.0.0.1:1".to_string())),
+            iam_endpoint_override: None,
+            url: OnceLock::new(),
+        };
+        let err = mds_provider.fetch_access_boundary().await.unwrap_err();
+        assert!(err.is_transient(), "{err:?}");
     }
 
     #[tokio::test(start_paused = true)]

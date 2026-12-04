@@ -22,6 +22,345 @@
 ///
 /// # Example
 /// ```
+/// # use google_cloud_apihub_v1::client::ApiHubAddon;
+/// use google_cloud_gax::paginator::ItemPaginator as _;
+/// async fn sample(
+///    project_id: &str,
+///    location_id: &str,
+/// ) -> anyhow::Result<()> {
+///     let client = ApiHubAddon::builder().build().await?;
+///     let mut list = client.list_addons()
+///         .set_parent(format!("projects/{project_id}/locations/{location_id}"))
+///         .by_item();
+///     while let Some(item) = list.next().await.transpose()? {
+///         println!("{:?}", item);
+///     }
+///     Ok(())
+/// }
+/// ```
+///
+/// # Service Description
+///
+/// This service is used for managing addons inside the API Hub.
+///
+/// # Configuration
+///
+/// To configure `ApiHubAddon` use the `with_*` methods in the type returned
+/// by [builder()][ApiHubAddon::builder]. The default configuration should
+/// work for most applications. Common configuration changes include
+///
+/// * [with_endpoint()]: by default this client uses the global default endpoint
+///   (`https://apihub.googleapis.com`). Applications using regional
+///   endpoints or running in restricted networks (e.g. a network configured
+///   with [Private Google Access with VPC Service Controls]) may want to
+///   override this default.
+/// * [with_credentials()]: by default this client uses
+///   [Application Default Credentials]. Applications using custom
+///   authentication may need to override this default.
+///
+/// [with_endpoint()]: super::builder::api_hub_addon::ClientBuilder::with_endpoint
+/// [with_credentials()]: super::builder::api_hub_addon::ClientBuilder::with_credentials
+/// [Private Google Access with VPC Service Controls]: https://cloud.google.com/vpc-service-controls/docs/private-connectivity
+/// [Application Default Credentials]: https://cloud.google.com/docs/authentication#adc
+///
+/// # Pooling and Cloning
+///
+/// `ApiHubAddon` holds a connection pool internally, it is advised to
+/// create one and reuse it. You do not need to wrap `ApiHubAddon` in
+/// an [Rc](std::rc::Rc) or [Arc](std::sync::Arc) to reuse it, because it
+/// already uses an `Arc` internally.
+#[derive(Clone, Debug)]
+pub struct ApiHubAddon {
+    inner: std::sync::Arc<dyn super::stub::dynamic::ApiHubAddon>,
+}
+
+impl ApiHubAddon {
+    /// Returns a builder for [ApiHubAddon].
+    ///
+    /// ```
+    /// # async fn sample() -> google_cloud_gax::client_builder::Result<()> {
+    /// # use google_cloud_apihub_v1::client::ApiHubAddon;
+    /// let client = ApiHubAddon::builder().build().await?;
+    /// # Ok(()) }
+    /// ```
+    pub fn builder() -> super::builder::api_hub_addon::ClientBuilder {
+        crate::new_client_builder(super::builder::api_hub_addon::client::Factory)
+    }
+
+    /// Creates a new client from the provided stub.
+    ///
+    /// The most common case for calling this function is in tests mocking the
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
+    pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
+    where
+        T: super::stub::ApiHubAddon + 'static,
+    {
+        Self { inner: stub.into() }
+    }
+
+    pub(crate) async fn new(
+        config: gaxi::options::ClientConfig,
+    ) -> crate::ClientBuilderResult<Self> {
+        let inner = Self::build_inner(config).await?;
+        Ok(Self { inner })
+    }
+
+    async fn build_inner(
+        conf: gaxi::options::ClientConfig,
+    ) -> crate::ClientBuilderResult<std::sync::Arc<dyn super::stub::dynamic::ApiHubAddon>> {
+        if gaxi::options::tracing_enabled(&conf) {
+            return Ok(std::sync::Arc::new(Self::build_with_tracing(conf).await?));
+        }
+        Ok(std::sync::Arc::new(Self::build_transport(conf).await?))
+    }
+
+    async fn build_transport(
+        conf: gaxi::options::ClientConfig,
+    ) -> crate::ClientBuilderResult<impl super::stub::ApiHubAddon> {
+        super::transport::ApiHubAddon::new(conf).await
+    }
+
+    async fn build_with_tracing(
+        conf: gaxi::options::ClientConfig,
+    ) -> crate::ClientBuilderResult<impl super::stub::ApiHubAddon> {
+        Self::build_transport(conf)
+            .await
+            .map(super::tracing::ApiHubAddon::new)
+    }
+
+    /// Get an addon.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_apihub_v1::client::ApiHubAddon;
+    /// use google_cloud_apihub_v1::Result;
+    /// async fn sample(
+    ///    client: &ApiHubAddon, project_id: &str, location_id: &str, addon_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.get_addon()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/addons/{addon_id}"))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_addon(&self) -> super::builder::api_hub_addon::GetAddon {
+        super::builder::api_hub_addon::GetAddon::new(self.inner.clone())
+    }
+
+    /// Manage addon config.
+    /// This RPC is used for managing the config of the addon. Calling this RPC
+    /// moves the addon into an updating state until the long-running operation
+    /// succeeds.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_apihub_v1::client::ApiHubAddon;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_apihub_v1::Result;
+    /// async fn sample(
+    ///    client: &ApiHubAddon
+    /// ) -> Result<()> {
+    ///     let response = client.manage_addon_config()
+    ///         /* set fields */
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn manage_addon_config(&self) -> super::builder::api_hub_addon::ManageAddonConfig {
+        super::builder::api_hub_addon::ManageAddonConfig::new(self.inner.clone())
+    }
+
+    /// List addons.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_apihub_v1::client::ApiHubAddon;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_apihub_v1::Result;
+    /// async fn sample(
+    ///    client: &ApiHubAddon, project_id: &str, location_id: &str
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_addons()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}"))
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_addons(&self) -> super::builder::api_hub_addon::ListAddons {
+        super::builder::api_hub_addon::ListAddons::new(self.inner.clone())
+    }
+
+    /// Lists information about the supported locations for this service.
+    ///
+    /// This method lists locations based on the resource scope provided in
+    /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+    /// **Global locations**: If `name` is empty, the method lists the
+    /// public locations available to all projects. * **Project-specific
+    /// locations**: If `name` follows the format
+    /// `projects/{project}`, the method lists locations visible to that
+    /// specific project. This includes public, private, or other
+    /// project-specific locations enabled for the project.
+    ///
+    /// For gRPC and client library implementations, the resource name is
+    /// passed as the `name` field. For direct service calls, the resource
+    /// name is
+    /// incorporated into the request path based on the specific service
+    /// implementation and version.
+    ///
+    /// [google.cloud.location.ListLocationsRequest.name]: google_cloud_location::model::ListLocationsRequest::name
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_apihub_v1::client::ApiHubAddon;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_apihub_v1::Result;
+    /// async fn sample(
+    ///    client: &ApiHubAddon
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_locations()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_locations(&self) -> super::builder::api_hub_addon::ListLocations {
+        super::builder::api_hub_addon::ListLocations::new(self.inner.clone())
+    }
+
+    /// Gets information about a location.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_apihub_v1::client::ApiHubAddon;
+    /// use google_cloud_apihub_v1::Result;
+    /// async fn sample(
+    ///    client: &ApiHubAddon
+    /// ) -> Result<()> {
+    ///     let response = client.get_location()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_location(&self) -> super::builder::api_hub_addon::GetLocation {
+        super::builder::api_hub_addon::GetLocation::new(self.inner.clone())
+    }
+
+    /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+    ///
+    /// [google.longrunning.Operations]: google-cloud-longrunning::client::Operations
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_apihub_v1::client::ApiHubAddon;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_apihub_v1::Result;
+    /// async fn sample(
+    ///    client: &ApiHubAddon
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_operations()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_operations(&self) -> super::builder::api_hub_addon::ListOperations {
+        super::builder::api_hub_addon::ListOperations::new(self.inner.clone())
+    }
+
+    /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+    ///
+    /// [google.longrunning.Operations]: google-cloud-longrunning::client::Operations
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_apihub_v1::client::ApiHubAddon;
+    /// use google_cloud_apihub_v1::Result;
+    /// async fn sample(
+    ///    client: &ApiHubAddon
+    /// ) -> Result<()> {
+    ///     let response = client.get_operation()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_operation(&self) -> super::builder::api_hub_addon::GetOperation {
+        super::builder::api_hub_addon::GetOperation::new(self.inner.clone())
+    }
+
+    /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+    ///
+    /// [google.longrunning.Operations]: google-cloud-longrunning::client::Operations
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_apihub_v1::client::ApiHubAddon;
+    /// use google_cloud_apihub_v1::Result;
+    /// async fn sample(
+    ///    client: &ApiHubAddon
+    /// ) -> Result<()> {
+    ///     client.delete_operation()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn delete_operation(&self) -> super::builder::api_hub_addon::DeleteOperation {
+        super::builder::api_hub_addon::DeleteOperation::new(self.inner.clone())
+    }
+
+    /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+    ///
+    /// [google.longrunning.Operations]: google-cloud-longrunning::client::Operations
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_apihub_v1::client::ApiHubAddon;
+    /// use google_cloud_apihub_v1::Result;
+    /// async fn sample(
+    ///    client: &ApiHubAddon
+    /// ) -> Result<()> {
+    ///     client.cancel_operation()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn cancel_operation(&self) -> super::builder::api_hub_addon::CancelOperation {
+        super::builder::api_hub_addon::CancelOperation::new(self.inner.clone())
+    }
+}
+
+/// Implements a client for the API hub API.
+///
+/// # Example
+/// ```
 /// # use google_cloud_apihub_v1::client::ApiHub;
 /// use google_cloud_gax::paginator::ItemPaginator as _;
 /// async fn sample(
@@ -212,6 +551,7 @@ impl ApiHub {
     /// * [maturity_level][google.cloud.apihub.v1.Api.maturity_level]
     /// * [api_style][google.cloud.apihub.v1.Api.api_style]
     /// * [attributes][google.cloud.apihub.v1.Api.attributes]
+    /// * [fingerprint][google.cloud.apihub.v1.Api.fingerprint]
     ///
     /// The
     /// [update_mask][google.cloud.apihub.v1.UpdateApiRequest.update_mask]
@@ -227,6 +567,7 @@ impl ApiHub {
     /// [google.cloud.apihub.v1.Api.description]: crate::model::Api::description
     /// [google.cloud.apihub.v1.Api.display_name]: crate::model::Api::display_name
     /// [google.cloud.apihub.v1.Api.documentation]: crate::model::Api::documentation
+    /// [google.cloud.apihub.v1.Api.fingerprint]: crate::model::Api::fingerprint
     /// [google.cloud.apihub.v1.Api.maturity_level]: crate::model::Api::maturity_level
     /// [google.cloud.apihub.v1.Api.owner]: crate::model::Api::owner
     /// [google.cloud.apihub.v1.Api.target_user]: crate::model::Api::target_user
@@ -512,6 +853,28 @@ impl ApiHub {
         super::builder::api_hub::GetSpecContents::new(self.inner.clone())
     }
 
+    /// Fetch additional spec content.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_apihub_v1::client::ApiHub;
+    /// use google_cloud_apihub_v1::Result;
+    /// async fn sample(
+    ///    client: &ApiHub
+    /// ) -> Result<()> {
+    ///     let response = client.fetch_additional_spec_content()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn fetch_additional_spec_content(
+        &self,
+    ) -> super::builder::api_hub::FetchAdditionalSpecContent {
+        super::builder::api_hub::FetchAdditionalSpecContent::new(self.inner.clone())
+    }
+
     /// List specs corresponding to a particular API resource.
     ///
     /// # Example
@@ -594,7 +957,7 @@ impl ApiHub {
 
     /// Delete a spec.
     /// Deleting a spec will also delete the associated operations from the
-    /// version.
+    /// version and remove any links between the spec and deployments.
     ///
     /// # Example
     /// ```
@@ -692,6 +1055,18 @@ impl ApiHub {
     /// * [details.http_operation.method][ApiOperation.details.http_operation.method]
     /// * [details.deprecated][ApiOperation.details.deprecated]
     /// * [attributes][google.cloud.apihub.v1.ApiOperation.attributes]
+    /// * [details.mcp_tool.title][ApiOperation.details.mcp_tool.title]
+    /// * [details.mcp_tool.description][ApiOperation.details.mcp_tool.description]
+    /// * [details.mcp_tool.input_schema][ApiOperation.details.mcp_tool.input_schema]
+    /// * [details.mcp_tool.output_schema][ApiOperation.details.mcp_tool.output_schema]
+    /// * [details.input_schema][ApiOperation.details.input_schema]
+    /// * [details.output_schema][ApiOperation.details.output_schema]
+    /// * [details.mcp_tool.annotations.title][ApiOperation.details.mcp_tool.annotations.title]
+    /// * [details.mcp_tool.annotations.read_only_hint][ApiOperation.details.mcp_tool.annotations.read_only_hint]
+    /// * [details.mcp_tool.annotations.destructive_hint][ApiOperation.details.mcp_tool.annotations.destructive_hint]
+    /// * [details.mcp_tool.annotations.idempotent_hint][ApiOperation.details.mcp_tool.annotations.idempotent_hint]
+    /// * [details.mcp_tool.annotations.open_world_hint][ApiOperation.details.mcp_tool.annotations.open_world_hint]
+    /// * [details.mcp_tool.annotations.additional_hints][ApiOperation.details.mcp_tool.annotations.additional_hints]
     ///
     /// The
     /// [update_mask][google.cloud.apihub.v1.UpdateApiOperationRequest.update_mask]
@@ -734,6 +1109,8 @@ impl ApiHub {
     /// Delete an operation in an API version and we can delete only the
     /// operations created via create API. If the operation was created by parsing
     /// the spec, then it can be deleted by editing or deleting the spec.
+    /// Deleting an operation will also remove any links between the operation and
+    /// deployments.
     ///
     /// # Example
     /// ```
@@ -902,7 +1279,9 @@ impl ApiHub {
         super::builder::api_hub::UpdateDeployment::new(self.inner.clone())
     }
 
-    /// Delete a deployment resource in the API hub.
+    /// Deletes a deployment resource in the API hub. A deployment can only be
+    /// deleted after its links to any versions, specs, and API operations have
+    /// been removed.
     ///
     /// # Example
     /// ```
@@ -1229,7 +1608,82 @@ impl ApiHub {
         super::builder::api_hub::ListExternalApis::new(self.inner.clone())
     }
 
+    /// Retrieve API views.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_apihub_v1::client::ApiHub;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_apihub_v1::Result;
+    /// async fn sample(
+    ///    client: &ApiHub
+    /// ) -> Result<()> {
+    ///     let mut list = client.retrieve_api_views()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn retrieve_api_views(&self) -> super::builder::api_hub::RetrieveApiViews {
+        super::builder::api_hub::RetrieveApiViews::new(self.inner.clone())
+    }
+
+    /// Configures and deploys a given server config for given target. Currently
+    /// this API supports only deploying MCP server in Apigee X. For mcp server
+    /// deployment in apigee X, if there is already a mcp proxy deployed, then this
+    /// method will try to overwrite it by creating new revision i.e. all existing
+    /// tools will be removed and new set of tools will be deployed.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_apihub_v1::client::ApiHub;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_apihub_v1::Result;
+    /// async fn sample(
+    ///    client: &ApiHub
+    /// ) -> Result<()> {
+    ///     let response = client.configure_and_deploy_server()
+    ///         /* set fields */
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn configure_and_deploy_server(&self) -> super::builder::api_hub::ConfigureAndDeployServer {
+        super::builder::api_hub::ConfigureAndDeployServer::new(self.inner.clone())
+    }
+
     /// Lists information about the supported locations for this service.
+    ///
+    /// This method lists locations based on the resource scope provided in
+    /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+    /// **Global locations**: If `name` is empty, the method lists the
+    /// public locations available to all projects. * **Project-specific
+    /// locations**: If `name` follows the format
+    /// `projects/{project}`, the method lists locations visible to that
+    /// specific project. This includes public, private, or other
+    /// project-specific locations enabled for the project.
+    ///
+    /// For gRPC and client library implementations, the resource name is
+    /// passed as the `name` field. For direct service calls, the resource
+    /// name is
+    /// incorporated into the request path based on the specific service
+    /// implementation and version.
+    ///
+    /// [google.cloud.location.ListLocationsRequest.name]: google_cloud_location::model::ListLocationsRequest::name
     ///
     /// # Example
     /// ```
@@ -1604,6 +2058,23 @@ impl ApiHubDependencies {
 
     /// Lists information about the supported locations for this service.
     ///
+    /// This method lists locations based on the resource scope provided in
+    /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+    /// **Global locations**: If `name` is empty, the method lists the
+    /// public locations available to all projects. * **Project-specific
+    /// locations**: If `name` follows the format
+    /// `projects/{project}`, the method lists locations visible to that
+    /// specific project. This includes public, private, or other
+    /// project-specific locations enabled for the project.
+    ///
+    /// For gRPC and client library implementations, the resource name is
+    /// passed as the `name` field. For direct service calls, the resource
+    /// name is
+    /// incorporated into the request path based on the specific service
+    /// implementation and version.
+    ///
+    /// [google.cloud.location.ListLocationsRequest.name]: google_cloud_location::model::ListLocationsRequest::name
+    ///
     /// # Example
     /// ```
     /// # use google_cloud_apihub_v1::client::ApiHubDependencies;
@@ -1877,6 +2348,23 @@ impl ApiHubCollect {
     }
 
     /// Lists information about the supported locations for this service.
+    ///
+    /// This method lists locations based on the resource scope provided in
+    /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+    /// **Global locations**: If `name` is empty, the method lists the
+    /// public locations available to all projects. * **Project-specific
+    /// locations**: If `name` follows the format
+    /// `projects/{project}`, the method lists locations visible to that
+    /// specific project. This includes public, private, or other
+    /// project-specific locations enabled for the project.
+    ///
+    /// For gRPC and client library implementations, the resource name is
+    /// passed as the `name` field. For direct service calls, the resource
+    /// name is
+    /// incorporated into the request path based on the specific service
+    /// implementation and version.
+    ///
+    /// [google.cloud.location.ListLocationsRequest.name]: google_cloud_location::model::ListLocationsRequest::name
     ///
     /// # Example
     /// ```
@@ -2252,6 +2740,23 @@ impl ApiHubCurate {
 
     /// Lists information about the supported locations for this service.
     ///
+    /// This method lists locations based on the resource scope provided in
+    /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+    /// **Global locations**: If `name` is empty, the method lists the
+    /// public locations available to all projects. * **Project-specific
+    /// locations**: If `name` follows the format
+    /// `projects/{project}`, the method lists locations visible to that
+    /// specific project. This includes public, private, or other
+    /// project-specific locations enabled for the project.
+    ///
+    /// For gRPC and client library implementations, the resource name is
+    /// passed as the `name` field. For direct service calls, the resource
+    /// name is
+    /// incorporated into the request path based on the specific service
+    /// implementation and version.
+    ///
+    /// [google.cloud.location.ListLocationsRequest.name]: google_cloud_location::model::ListLocationsRequest::name
+    ///
     /// # Example
     /// ```
     /// # use google_cloud_apihub_v1::client::ApiHubCurate;
@@ -2595,6 +3100,23 @@ impl ApiHubDiscovery {
 
     /// Lists information about the supported locations for this service.
     ///
+    /// This method lists locations based on the resource scope provided in
+    /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+    /// **Global locations**: If `name` is empty, the method lists the
+    /// public locations available to all projects. * **Project-specific
+    /// locations**: If `name` follows the format
+    /// `projects/{project}`, the method lists locations visible to that
+    /// specific project. This includes public, private, or other
+    /// project-specific locations enabled for the project.
+    ///
+    /// For gRPC and client library implementations, the resource name is
+    /// passed as the `name` field. For direct service calls, the resource
+    /// name is
+    /// incorporated into the request path based on the specific service
+    /// implementation and version.
+    ///
+    /// [google.cloud.location.ListLocationsRequest.name]: google_cloud_location::model::ListLocationsRequest::name
+    ///
     /// # Example
     /// ```
     /// # use google_cloud_apihub_v1::client::ApiHubDiscovery;
@@ -2845,8 +3367,9 @@ impl HostProjectRegistrationService {
     /// Create a host project registration.
     /// A Google cloud project can be registered as a host project if it is not
     /// attached as a runtime project to another host project.
-    /// A project can be registered as a host project only once. Subsequent
-    /// register calls for the same project will fail.
+    /// A project can have only one host project registration at a time.
+    /// Subsequent register calls for the same project will fail until the
+    /// existing registration is deleted.
     ///
     /// # Example
     /// ```
@@ -2926,6 +3449,23 @@ impl HostProjectRegistrationService {
     }
 
     /// Lists information about the supported locations for this service.
+    ///
+    /// This method lists locations based on the resource scope provided in
+    /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+    /// **Global locations**: If `name` is empty, the method lists the
+    /// public locations available to all projects. * **Project-specific
+    /// locations**: If `name` follows the format
+    /// `projects/{project}`, the method lists locations visible to that
+    /// specific project. This includes public, private, or other
+    /// project-specific locations enabled for the project.
+    ///
+    /// For gRPC and client library implementations, the resource name is
+    /// passed as the `name` field. For direct service calls, the resource
+    /// name is
+    /// incorporated into the request path based on the specific service
+    /// implementation and version.
+    ///
+    /// [google.cloud.location.ListLocationsRequest.name]: google_cloud_location::model::ListLocationsRequest::name
     ///
     /// # Example
     /// ```
@@ -3266,6 +3806,23 @@ impl LintingService {
     }
 
     /// Lists information about the supported locations for this service.
+    ///
+    /// This method lists locations based on the resource scope provided in
+    /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+    /// **Global locations**: If `name` is empty, the method lists the
+    /// public locations available to all projects. * **Project-specific
+    /// locations**: If `name` follows the format
+    /// `projects/{project}`, the method lists locations visible to that
+    /// specific project. This includes public, private, or other
+    /// project-specific locations enabled for the project.
+    ///
+    /// For gRPC and client library implementations, the resource name is
+    /// passed as the `name` field. For direct service calls, the resource
+    /// name is
+    /// incorporated into the request path based on the specific service
+    /// implementation and version.
+    ///
+    /// [google.cloud.location.ListLocationsRequest.name]: google_cloud_location::model::ListLocationsRequest::name
     ///
     /// # Example
     /// ```
@@ -3909,7 +4466,46 @@ impl ApiHubPlugin {
         super::builder::api_hub_plugin::DeletePluginInstance::new(self.inner.clone())
     }
 
+    /// Manages data for a given plugin instance.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_apihub_v1::client::ApiHubPlugin;
+    /// use google_cloud_apihub_v1::Result;
+    /// async fn sample(
+    ///    client: &ApiHubPlugin
+    /// ) -> Result<()> {
+    ///     let response = client.manage_plugin_instance_source_data()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn manage_plugin_instance_source_data(
+        &self,
+    ) -> super::builder::api_hub_plugin::ManagePluginInstanceSourceData {
+        super::builder::api_hub_plugin::ManagePluginInstanceSourceData::new(self.inner.clone())
+    }
+
     /// Lists information about the supported locations for this service.
+    ///
+    /// This method lists locations based on the resource scope provided in
+    /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+    /// **Global locations**: If `name` is empty, the method lists the
+    /// public locations available to all projects. * **Project-specific
+    /// locations**: If `name` follows the format
+    /// `projects/{project}`, the method lists locations visible to that
+    /// specific project. This includes public, private, or other
+    /// project-specific locations enabled for the project.
+    ///
+    /// For gRPC and client library implementations, the resource name is
+    /// passed as the `name` field. For direct service calls, the resource
+    /// name is
+    /// incorporated into the request path based on the specific service
+    /// implementation and version.
+    ///
+    /// [google.cloud.location.ListLocationsRequest.name]: google_cloud_location::model::ListLocationsRequest::name
     ///
     /// # Example
     /// ```
@@ -4188,6 +4784,8 @@ impl Provisioning {
     }
 
     /// Deletes the API hub instance.
+    /// Deleting the API hub instance will also result in the removal of all
+    /// associated runtime project attachments and the host project registration.
     ///
     /// # Long running operations
     ///
@@ -4237,8 +4835,58 @@ impl Provisioning {
         super::builder::provisioning::GetApiHubInstance::new(self.inner.clone())
     }
 
-    /// Looks up an Api Hub instance in a given GCP project. There will always be
-    /// only one Api Hub instance for a GCP project across all locations.
+    /// Update an Api Hub instance. The following fields in the
+    /// [ApiHubInstance][google.cloud.apihub.v1.ApiHubInstance] can be updated:
+    ///
+    /// * [disable_search][ApiHubInstance.config.disable_search]
+    /// * [vertex_location][ApiHubInstance.config.vertex_location]
+    /// * [agent_registry_sync_config][ApiHubInstance.config.agent_registry_sync_config]
+    ///
+    /// The
+    /// [update_mask][google.cloud.apihub.v1.UpdateApiHubInstanceRequest.update_mask]
+    /// should be used to specify the fields being updated.
+    ///
+    /// [google.cloud.apihub.v1.ApiHubInstance]: crate::model::ApiHubInstance
+    /// [google.cloud.apihub.v1.UpdateApiHubInstanceRequest.update_mask]: crate::model::UpdateApiHubInstanceRequest::update_mask
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_apihub_v1::client::Provisioning;
+    /// use google_cloud_lro::Poller;
+    /// # extern crate wkt as google_cloud_wkt;
+    /// use google_cloud_wkt::FieldMask;
+    /// use google_cloud_apihub_v1::model::ApiHubInstance;
+    /// use google_cloud_apihub_v1::Result;
+    /// async fn sample(
+    ///    client: &Provisioning, project_id: &str, location_id: &str, api_hub_instance_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.update_api_hub_instance()
+    ///         .set_api_hub_instance(
+    ///             ApiHubInstance::new().set_name(format!("projects/{project_id}/locations/{location_id}/apiHubInstances/{api_hub_instance_id}"))/* set fields */
+    ///         )
+    ///         .set_update_mask(FieldMask::default().set_paths(["updated.field.path1", "updated.field.path2"]))
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn update_api_hub_instance(&self) -> super::builder::provisioning::UpdateApiHubInstance {
+        super::builder::provisioning::UpdateApiHubInstance::new(self.inner.clone())
+    }
+
+    /// Looks up an Api Hub instance in a given Google Cloud project. There will
+    /// always be only one Api Hub instance for a Google Cloud project across all
+    /// locations.
     ///
     /// # Example
     /// ```
@@ -4259,6 +4907,23 @@ impl Provisioning {
     }
 
     /// Lists information about the supported locations for this service.
+    ///
+    /// This method lists locations based on the resource scope provided in
+    /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+    /// **Global locations**: If `name` is empty, the method lists the
+    /// public locations available to all projects. * **Project-specific
+    /// locations**: If `name` follows the format
+    /// `projects/{project}`, the method lists locations visible to that
+    /// specific project. This includes public, private, or other
+    /// project-specific locations enabled for the project.
+    ///
+    /// For gRPC and client library implementations, the resource name is
+    /// passed as the `name` field. For direct service calls, the resource
+    /// name is
+    /// incorporated into the request path based on the specific service
+    /// implementation and version.
+    ///
+    /// [google.cloud.location.ListLocationsRequest.name]: google_cloud_location::model::ListLocationsRequest::name
     ///
     /// # Example
     /// ```
@@ -4636,6 +5301,23 @@ impl RuntimeProjectAttachmentService {
     }
 
     /// Lists information about the supported locations for this service.
+    ///
+    /// This method lists locations based on the resource scope provided in
+    /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+    /// **Global locations**: If `name` is empty, the method lists the
+    /// public locations available to all projects. * **Project-specific
+    /// locations**: If `name` follows the format
+    /// `projects/{project}`, the method lists locations visible to that
+    /// specific project. This includes public, private, or other
+    /// project-specific locations enabled for the project.
+    ///
+    /// For gRPC and client library implementations, the resource name is
+    /// passed as the `name` field. For direct service calls, the resource
+    /// name is
+    /// incorporated into the request path based on the specific service
+    /// implementation and version.
+    ///
+    /// [google.cloud.location.ListLocationsRequest.name]: google_cloud_location::model::ListLocationsRequest::name
     ///
     /// # Example
     /// ```

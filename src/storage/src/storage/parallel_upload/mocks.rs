@@ -17,7 +17,13 @@ use crate::google::storage::v2::{
     AbortObjectWriteSessionRequest, BidiWriteSegmentRequest, BidiWriteSegmentResponse,
     CreateObjectWriteSessionRequest, FinalizeObjectWriteSessionRequest, Object, ObjectWriteSession,
 };
+use crate::model_ext::{
+    AbortSessionRequest, AbortSessionResponse, FinalizeSessionRequest, Segment, WriteSegmentRequest,
+};
+use crate::parallel_upload_session::SegmentPayload;
+use crate::request_options::RequestOptions;
 use gaxi::grpc::tonic::{Extensions, Response as TonicResponse, Result as TonicResult};
+use mockall::mock;
 use std::sync::Arc;
 use tokio::sync::mpsc::Sender;
 
@@ -162,3 +168,29 @@ pub(crate) trait TestClient: std::fmt::Debug {
 
 pub(crate) type MockStream = Receiver<TonicResult<BidiWriteSegmentResponse>>;
 pub(crate) type MockStreamSender = Sender<TonicResult<BidiWriteSegmentResponse>>;
+
+mock! {
+    #[derive(Debug)]
+    pub(crate) Session {}
+
+    impl crate::stub::ParallelUploadSession for Session {
+        fn name(&self) -> &str;
+        fn segment_size_bytes(&self) -> u64;
+        async fn write_segment(
+            &self,
+            payload: SegmentPayload,
+            req: WriteSegmentRequest,
+            options: RequestOptions,
+        ) -> crate::Result<Segment>;
+        async fn finalize(
+            &self,
+            req: FinalizeSessionRequest,
+            options: RequestOptions,
+        ) -> crate::Result<crate::model::Object>;
+        async fn abort(
+            &self,
+            req: AbortSessionRequest,
+            options: RequestOptions,
+        ) -> crate::Result<AbortSessionResponse>;
+    }
+}

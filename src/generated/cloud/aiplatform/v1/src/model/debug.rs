@@ -17,6 +17,516 @@
 #[allow(unused_imports)]
 use super::*;
 
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::AgentAnomalyDetectionScope {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AgentAnomalyDetectionScope");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("display_name", &self.display_name);
+        debug_struct.field("log_buckets", &self.log_buckets);
+        debug_struct.field("observability_buckets", &self.observability_buckets);
+        debug_struct.field("auto_enroll", &self.auto_enroll);
+        debug_struct.field("state", &self.state);
+        debug_struct.field("encryption_spec", &self.encryption_spec);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::MonitoredAgent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("MonitoredAgent");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("display_name", &self.display_name);
+        debug_struct.field("agent_resource", &self.agent_resource);
+        debug_struct.field("state", &self.state);
+        debug_struct.field("status_message", &self.status_message);
+        debug_struct.field("create_time", &self.create_time);
+        debug_struct.field("update_time", &self.update_time);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::AgentResource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AgentResource");
+        debug_struct.field("agent_type", &self.agent_type);
+        debug_struct.field("agent", &self.agent);
+        debug_struct.field("location", &self.location);
+        debug_struct.field("agent_framework", &self.agent_framework);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::CreateAgentAnomalyDetectionScopeRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("CreateAgentAnomalyDetectionScopeRequest");
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field(
+            "agent_anomaly_detection_scope",
+            &self.agent_anomaly_detection_scope,
+        );
+        debug_struct.field(
+            "agent_anomaly_detection_scope_id",
+            &self.agent_anomaly_detection_scope_id,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::CreateAgentAnomalyDetectionScopeOperationMetadata {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("CreateAgentAnomalyDetectionScopeOperationMetadata");
+        debug_struct.field("generic_metadata", &self.generic_metadata);
+        debug_struct.field("done_time", &self.done_time);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::GetAgentAnomalyDetectionScopeRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("GetAgentAnomalyDetectionScopeRequest");
+        debug_struct.field("name", &self.name);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::DeleteAgentAnomalyDetectionScopeRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("DeleteAgentAnomalyDetectionScopeRequest");
+        debug_struct.field("name", &self.name);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::DeleteAgentAnomalyDetectionScopeOperationMetadata {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("DeleteAgentAnomalyDetectionScopeOperationMetadata");
+        debug_struct.field("generic_metadata", &self.generic_metadata);
+        debug_struct.field("done_time", &self.done_time);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::ListAgentAnomalyDetectionScopesRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListAgentAnomalyDetectionScopesRequest");
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::ListAgentAnomalyDetectionScopesResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListAgentAnomalyDetectionScopesResponse");
+        debug_struct.field(
+            "agent_anomaly_detection_scopes",
+            &self.agent_anomaly_detection_scopes,
+        );
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::GetMonitoredAgentRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("GetMonitoredAgentRequest");
+        debug_struct.field("name", &self.name);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::ListMonitoredAgentsRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListMonitoredAgentsRequest");
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        debug_struct.field("filter", &self.filter);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::ListMonitoredAgentsResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListMonitoredAgentsResponse");
+        debug_struct.field("monitored_agents", &self.monitored_agents);
+        debug_struct.field("next_page_token", &self.next_page_token);
+        debug_struct.field("total_size", &self.total_size);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::EnableMonitoredAgentRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("EnableMonitoredAgentRequest");
+        debug_struct.field("name", &self.name);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::EnableMonitoredAgentOperationMetadata {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("EnableMonitoredAgentOperationMetadata");
+        debug_struct.field("generic_metadata", &self.generic_metadata);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::DisableMonitoredAgentRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("DisableMonitoredAgentRequest");
+        debug_struct.field("name", &self.name);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::DisableMonitoredAgentOperationMetadata {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("DisableMonitoredAgentOperationMetadata");
+        debug_struct.field("generic_metadata", &self.generic_metadata);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::ClearTrainingDataRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ClearTrainingDataRequest");
+        debug_struct.field("name", &self.name);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::ClearTrainingDataResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ClearTrainingDataResponse");
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::ClearTrainingDataOperationMetadata {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ClearTrainingDataOperationMetadata");
+        debug_struct.field("generic_metadata", &self.generic_metadata);
+        debug_struct.field("done_time", &self.done_time);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::Assessment {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("Assessment");
+        debug_struct.field("detector_findings", &self.detector_findings);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::assessment::DetectorFinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("DetectorFinding");
+        debug_struct.field("detector_id", &self.detector_id);
+        debug_struct.field("display_name", &self.display_name);
+        debug_struct.field("severity", &self.severity);
+        debug_struct.field("explanation", &self.explanation);
+        debug_struct.field("probability", &self.probability);
+        debug_struct.field("recommendations", &self.recommendations);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::AnalyzedSession {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AnalyzedSession");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("session_id", &self.session_id);
+        debug_struct.field("user_id", &self.user_id);
+        debug_struct.field("agent_resource_name", &self.agent_resource_name);
+        debug_struct.field("create_time", &self.create_time);
+        debug_struct.field("latest_analyzed_time", &self.latest_analyzed_time);
+        debug_struct.field("assessment", &self.assessment);
+        debug_struct.field("severities", &self.severities);
+        debug_struct.field("session_state", &self.session_state);
+        debug_struct.field("agent_display_name", &self.agent_display_name);
+        debug_struct.field("agent_state", &self.agent_state);
+        debug_struct.field("location", &self.location);
+        debug_struct.field("agent_type", &self.agent_type);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::analyzed_session::SeveritySummary {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SeveritySummary");
+        debug_struct.field("detector_ids", &self.detector_ids);
+        debug_struct.field("severity_level", &self.severity_level);
+        debug_struct.field("sessions_count", &self.sessions_count);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::ListAnalyzedSessionsRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListAnalyzedSessionsRequest");
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        debug_struct.field("filter", &self.filter);
+        debug_struct.field("view", &self.view);
+        debug_struct.field("order_by", &self.order_by);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::ListAnalyzedSessionsResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListAnalyzedSessionsResponse");
+        debug_struct.field("analyzed_sessions", &self.analyzed_sessions);
+        debug_struct.field("next_page_token", &self.next_page_token);
+        debug_struct.field("summary", &self.summary);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::list_analyzed_sessions_response::ViewSummary {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ViewSummary");
+        debug_struct.field("severities", &self.severities);
+        debug_struct.field("anomalous_sessions_count", &self.anomalous_sessions_count);
+        debug_struct.field("total_sessions_count", &self.total_sessions_count);
+        debug_struct.field("anomalous_agents_count", &self.anomalous_agents_count);
+        debug_struct.field(
+            "llm_scanned_sessions_count",
+            &self.llm_scanned_sessions_count,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::GetAnalyzedSessionRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("GetAnalyzedSessionRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("view", &self.view);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::AnalyzedInvocation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AnalyzedInvocation");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("invocation_id", &self.invocation_id);
+        debug_struct.field("assessment", &self.assessment);
+        debug_struct.field("invocation_state", &self.invocation_state);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::GetAnalyzedInvocationRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("GetAnalyzedInvocationRequest");
+        debug_struct.field("name", &self.name);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::ListAnalyzedInvocationsRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListAnalyzedInvocationsRequest");
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::ListAnalyzedInvocationsResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListAnalyzedInvocationsResponse");
+        debug_struct.field("analyzed_invocations", &self.analyzed_invocations);
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::AggregateAnalyzedSessionsRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AggregateAnalyzedSessionsRequest");
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("filter", &self.filter);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::AggregateAnalyzedSessionsResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AggregateAnalyzedSessionsResponse");
+        debug_struct.field("agent_aggregates", &self.agent_aggregates);
+        debug_struct.field("summary", &self.summary);
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl std::fmt::Debug for super::aggregate_analyzed_sessions_response::AgentAggregate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AgentAggregate");
+        debug_struct.field("monitored_agent", &self.monitored_agent);
+        debug_struct.field("agent_resource_name", &self.agent_resource_name);
+        debug_struct.field("agent_display_name", &self.agent_display_name);
+        debug_struct.field("agent_status", &self.agent_status);
+        debug_struct.field("location", &self.location);
+        debug_struct.field("agent_type", &self.agent_type);
+        debug_struct.field("total_sessions_count", &self.total_sessions_count);
+        debug_struct.field("anomalous_sessions_count", &self.anomalous_sessions_count);
+        debug_struct.field("latest_session_time", &self.latest_session_time);
+        debug_struct.field("severities", &self.severities);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
 #[cfg(feature = "dataset-service")]
 impl std::fmt::Debug for super::Annotation {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -2076,6 +2586,7 @@ impl std::fmt::Debug for super::QueryDeployedModelsResponse {
 }
 
 #[cfg(any(
+    feature = "agent-anomaly-detection-service",
     feature = "dataset-service",
     feature = "deployment-resource-pool-service",
     feature = "endpoint-service",
@@ -5810,6 +6321,7 @@ impl std::fmt::Debug for super::UpdateFeatureGroupOperationMetadata {
 }
 
 #[cfg(all(
+    feature = "agent-anomaly-detection-service",
     feature = "data-foundry-service",
     feature = "dataset-service",
     feature = "deployment-resource-pool-service",
@@ -12452,6 +12964,7 @@ impl std::fmt::Debug for super::Schema {
 }
 
 #[cfg(any(
+    feature = "agent-anomaly-detection-service",
     feature = "dataset-service",
     feature = "deployment-resource-pool-service",
     feature = "endpoint-service",

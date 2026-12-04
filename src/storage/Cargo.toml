@@ -33,6 +33,7 @@ workspace = true
 
 [dependencies]
 async-trait.workspace      = true
+base16ct.workspace         = true
 base64.workspace           = true
 bytes.workspace            = true
 crc32c.workspace           = true
@@ -54,7 +55,6 @@ tokio                      = { workspace = true, features = ["io-util"] }
 tracing.workspace          = true
 uuid.workspace             = true
 url.workspace              = true
-hex                        = { workspace = true, features = ["std"] }
 # Local crates
 google-cloud-auth        = { workspace = true }
 google-cloud-gax         = { workspace = true }
