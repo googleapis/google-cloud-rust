@@ -34,6 +34,7 @@ use ::tonic::{Request as TonicRequest, Response as TonicResponse};
 use from_status::to_gax_error;
 use futures::TryFutureExt;
 use google_cloud_auth::credentials::Credentials;
+use google_cloud_auth::internal::TargetEndpoint;
 use google_cloud_gax::Result;
 use google_cloud_gax::client_builder::Error as BuilderError;
 use google_cloud_gax::client_builder::Result as ClientBuilderResult;
@@ -73,6 +74,7 @@ pub struct Client {
     metric: crate::observability::TransportMetric,
     tracing_attributes: Option<TracingAttributes>,
     credentials: Credentials,
+    target_endpoint: TargetEndpoint,
     transport_policies: TransportPolicies,
     attempt_interceptor: Option<Arc<dyn AttemptInterceptor>>,
     extensions: crate::options::Extensions,
@@ -107,7 +109,7 @@ impl Client {
             crate::universe_domain::resolve(config.universe_domain.as_deref(), &credentials)
                 .await?;
 
-        let (inner, tracing_attributes) = Self::make_inner(
+        let (inner, tracing_attributes, target_endpoint) = Self::make_inner(
             &config,
             default_endpoint,
             tracing_enabled,
@@ -121,6 +123,7 @@ impl Client {
             metric: crate::observability::TransportMetric::new(instrumentation),
             tracing_attributes,
             credentials,
+            target_endpoint,
             transport_policies: TransportPolicies::from_config(&config),
             attempt_interceptor: None,
             extensions: config.extensions,
@@ -207,7 +210,8 @@ impl Client {
             request_params,
             &options,
         )?;
-        let mut headers = add_auth_headers(headers, &self.credentials).await?;
+        let mut headers =
+            add_auth_headers(headers, &self.credentials, &self.target_endpoint).await?;
         self.intercept(&mut headers, 1);
         crate::observability::propagation::inject_context(&tracing::Span::current(), &mut headers);
         let metadata = tonic::MetadataMap::from_headers(headers);
@@ -362,7 +366,8 @@ impl Client {
             request_params,
             &options,
         )?;
-        let mut headers = add_auth_headers(headers, &self.credentials).await?;
+        let mut headers =
+            add_auth_headers(headers, &self.credentials, &self.target_endpoint).await?;
         self.intercept(&mut headers, 1);
         crate::observability::propagation::inject_context(&tracing::Span::current(), &mut headers);
         let metadata = tonic::MetadataMap::from_headers(headers);
@@ -500,7 +505,8 @@ impl Client {
         );
 
         #[allow(unused_mut)]
-        let mut headers = add_auth_headers(headers, &self.credentials).await?;
+        let mut headers =
+            add_auth_headers(headers, &self.credentials, &self.target_endpoint).await?;
 
         crate::observability::propagation::inject_context(&span, &mut headers);
         let attempt_number = prior_attempt_count as u32 + 1;
@@ -611,9 +617,9 @@ impl Client {
         tracing_enabled: bool,
         universe_domain: &str,
         instrumentation: Option<&'static crate::options::InstrumentationClientInfo>,
-    ) -> ClientBuilderResult<(InnerClient, Option<TracingAttributes>)> {
+    ) -> ClientBuilderResult<(InnerClient, Option<TracingAttributes>, TargetEndpoint)> {
         use ::tonic::transport::{Channel, channel::Change};
-        let endpoint = Self::make_endpoint(
+        let (endpoint, target_endpoint) = Self::make_endpoint(
             config.endpoint.clone(),
             default_endpoint,
             universe_domain,
@@ -656,9 +662,9 @@ impl Client {
 
         let inner_client = InnerClient::new(channel).max_decoding_message_size(usize::MAX);
         if tracing_enabled {
-            Ok((inner_client, Some(attrs)))
+            Ok((inner_client, Some(attrs), target_endpoint))
         } else {
-            Ok((inner_client, None))
+            Ok((inner_client, None, target_endpoint))
         }
     }
 
@@ -668,14 +674,17 @@ impl Client {
         universe_domain: &str,
         grpc_max_header_list_size: Option<u32>,
         tls_config: Option<::tonic::transport::ClientTlsConfig>,
-    ) -> ClientBuilderResult<::tonic::transport::Endpoint> {
+    ) -> ClientBuilderResult<(::tonic::transport::Endpoint, TargetEndpoint)> {
         use ::tonic::transport::{ClientTlsConfig, Endpoint};
 
         let service_endpoint = default_endpoint.replace(DEFAULT_UNIVERSE_DOMAIN, universe_domain);
         let origin = crate::host::origin(endpoint.as_deref(), default_endpoint, universe_domain)
             .map_err(|e| e.client_builder())?;
-        let target_endpoint = endpoint.unwrap_or(service_endpoint);
-        let endpoint = Endpoint::from_shared(target_endpoint).map_err(BuilderError::transport)?;
+        let target_endpoint_url = endpoint.unwrap_or(service_endpoint);
+        let endpoint =
+            Endpoint::from_shared(target_endpoint_url).map_err(BuilderError::transport)?;
+        let target_endpoint = TargetEndpoint::new(endpoint.uri().host().unwrap_or(""))
+            .with_authority(origin.host().unwrap_or(""));
         let endpoint = if endpoint
             .uri()
             .scheme()
@@ -697,7 +706,7 @@ impl Client {
         if let Some(limit) = grpc_max_header_list_size {
             endpoint = endpoint.http2_max_header_list_size(limit);
         }
-        Ok(endpoint)
+        Ok((endpoint, target_endpoint))
     }
 
     pub fn get_polling_error_policy(
@@ -738,28 +747,31 @@ mod tests {
     type TestResult = anyhow::Result<()>;
 
     #[tokio::test]
-    #[test_case(None, DEFAULT_UNIVERSE_DOMAIN, "https://test.googleapis.com/"; "default GDU")]
-    #[test_case(None, "my-custom-universe.com", "https://test.my-custom-universe.com/"; "default custom universe domain")]
-    #[test_case(Some("https://test.googleapis.com/"), DEFAULT_UNIVERSE_DOMAIN, "https://test.googleapis.com/"; "GDU override")]
-    #[test_case(Some("https://another-custom-universe.com/"), "my-custom-universe.com", "https://another-custom-universe.com/"; "custom endpoint override with universe domain")]
-    #[test_case(Some("https://test.us-central1.rep.googleapis.com/"), "my-custom-universe.com", "https://test.us-central1.rep.googleapis.com/"; "regional endpoint with universe domain")]
-    #[test_case(Some("http://www.my-custom-universe.com/"), "my-custom-universe.com", "http://www.my-custom-universe.com/"; "global custom universe")]
-    #[test_case(Some("http://private.my-custom-universe.com/"), "my-custom-universe.com", "http://private.my-custom-universe.com/"; "VPC-SC private custom universe")]
-    #[test_case(Some("http://restricted.my-custom-universe.com/"), "my-custom-universe.com", "http://restricted.my-custom-universe.com/"; "VPC-SC restricted custom universe")]
-    #[test_case(Some("http://test-my-private-ep.p.my-custom-universe.com/"), "my-custom-universe.com", "http://test-my-private-ep.p.my-custom-universe.com/"; "PSC custom endpoint custom universe")]
-    #[test_case(Some("https://us-central1-test.my-custom-universe.com/"), "my-custom-universe.com", "https://us-central1-test.my-custom-universe.com/"; "locational custom universe")]
-    #[test_case(Some("https://us-central1-test.googleapis.com/"), "my-custom-universe.com", "https://us-central1-test.googleapis.com/"; "locational endpoint with universe domain")]
-    #[test_case(Some("https://us-central1-test.googleapis.com/"), DEFAULT_UNIVERSE_DOMAIN, "https://us-central1-test.googleapis.com/"; "locational GDU")]
-    #[test_case(Some("https://test.us-central1.rep.my-custom-universe.com/"), "my-custom-universe.com", "https://test.us-central1.rep.my-custom-universe.com/"; "regional custom universe")]
-    #[test_case(Some("https://test.us-central1.rep.googleapis.com/"), DEFAULT_UNIVERSE_DOMAIN, "https://test.us-central1.rep.googleapis.com/"; "regional GDU")]
-
+    #[test_case(None, DEFAULT_UNIVERSE_DOMAIN, "https://test.googleapis.com/", "test.googleapis.com", "test.googleapis.com"; "default GDU")]
+    #[test_case(None, "my-custom-universe.com", "https://test.my-custom-universe.com/", "test.my-custom-universe.com", "test.my-custom-universe.com"; "default custom universe domain")]
+    #[test_case(Some("https://test.googleapis.com/"), DEFAULT_UNIVERSE_DOMAIN, "https://test.googleapis.com/", "test.googleapis.com", "test.googleapis.com"; "GDU override")]
+    #[test_case(Some("https://another-custom-universe.com/"), "my-custom-universe.com", "https://another-custom-universe.com/", "another-custom-universe.com", "another-custom-universe.com"; "custom endpoint override with universe domain")]
+    #[test_case(Some("https://test.us-central1.rep.googleapis.com/"), "my-custom-universe.com", "https://test.us-central1.rep.googleapis.com/", "test.us-central1.rep.googleapis.com", "test.us-central1.rep.googleapis.com"; "regional endpoint with universe domain")]
+    #[test_case(Some("http://www.my-custom-universe.com/"), "my-custom-universe.com", "http://www.my-custom-universe.com/", "www.my-custom-universe.com", "test.my-custom-universe.com"; "global custom universe")]
+    #[test_case(Some("http://private.my-custom-universe.com/"), "my-custom-universe.com", "http://private.my-custom-universe.com/", "private.my-custom-universe.com", "test.my-custom-universe.com"; "VPC-SC private custom universe")]
+    #[test_case(Some("http://restricted.my-custom-universe.com/"), "my-custom-universe.com", "http://restricted.my-custom-universe.com/", "restricted.my-custom-universe.com", "test.my-custom-universe.com"; "VPC-SC restricted custom universe")]
+    #[test_case(Some("http://test-my-private-ep.p.my-custom-universe.com/"), "my-custom-universe.com", "http://test-my-private-ep.p.my-custom-universe.com/", "test-my-private-ep.p.my-custom-universe.com", "test.my-custom-universe.com"; "PSC custom endpoint custom universe")]
+    #[test_case(Some("https://us-central1-test.my-custom-universe.com/"), "my-custom-universe.com", "https://us-central1-test.my-custom-universe.com/", "us-central1-test.my-custom-universe.com", "us-central1-test.my-custom-universe.com"; "locational custom universe")]
+    #[test_case(Some("https://us-central1-test.googleapis.com/"), "my-custom-universe.com", "https://us-central1-test.googleapis.com/", "us-central1-test.googleapis.com", "us-central1-test.googleapis.com"; "locational endpoint with universe domain")]
+    #[test_case(Some("https://us-central1-test.googleapis.com/"), DEFAULT_UNIVERSE_DOMAIN, "https://us-central1-test.googleapis.com/", "us-central1-test.googleapis.com", "us-central1-test.googleapis.com"; "locational GDU")]
+    #[test_case(Some("https://test.us-central1.rep.my-custom-universe.com/"), "my-custom-universe.com", "https://test.us-central1.rep.my-custom-universe.com/", "test.us-central1.rep.my-custom-universe.com", "test.us-central1.rep.my-custom-universe.com"; "regional custom universe")]
+    #[test_case(Some("https://test.us-central1.rep.googleapis.com/"), DEFAULT_UNIVERSE_DOMAIN, "https://test.us-central1.rep.googleapis.com/", "test.us-central1.rep.googleapis.com", "test.us-central1.rep.googleapis.com"; "regional GDU")]
+    #[test_case(Some("https://test.us-central1.rep.mtls.googleapis.com/"), DEFAULT_UNIVERSE_DOMAIN, "https://test.us-central1.rep.mtls.googleapis.com/", "test.us-central1.rep.mtls.googleapis.com", "test.googleapis.com"; "regional mtls GDU")]
+    #[test_case(Some("https://private.googleapis.com/"), DEFAULT_UNIVERSE_DOMAIN, "https://private.googleapis.com/", "private.googleapis.com", "test.googleapis.com"; "VPC-SC private GDU")]
     async fn make_endpoint_with_universe_domain(
         endpoint_override: Option<&str>,
         universe_domain: &str,
         expected_uri: &str,
+        expected_endpoint_host: &str,
+        expected_authority: &str,
     ) -> TestResult {
         let default_endpoint = "https://test.googleapis.com";
-        let endpoint = Client::make_endpoint(
+        let (endpoint, target_endpoint) = Client::make_endpoint(
             endpoint_override.map(String::from),
             default_endpoint,
             universe_domain,
@@ -769,6 +781,10 @@ mod tests {
         .await?;
 
         assert_eq!(endpoint.uri().to_string(), expected_uri);
+        assert_eq!(
+            target_endpoint,
+            TargetEndpoint::new(expected_endpoint_host).with_authority(expected_authority)
+        );
 
         Ok(())
     }
@@ -822,7 +838,7 @@ mod tests {
     #[tokio::test]
     async fn make_endpoint_with_custom_tls_config() -> TestResult {
         let custom_tls = ClientTlsConfig::new().domain_name("custom.domain");
-        let endpoint = Client::make_endpoint(
+        let (endpoint, _) = Client::make_endpoint(
             Some("https://custom.endpoint.com:15000".to_string()),
             "https://default.endpoint.com",
             DEFAULT_UNIVERSE_DOMAIN,
@@ -856,7 +872,7 @@ mod tests {
 
     #[tokio::test]
     async fn make_endpoint_plaintext_without_tls_config_succeeds() -> TestResult {
-        let endpoint = Client::make_endpoint(
+        let (endpoint, _) = Client::make_endpoint(
             Some("http://localhost:15000".to_string()),
             "https://default.endpoint.com",
             DEFAULT_UNIVERSE_DOMAIN,

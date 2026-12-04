@@ -21,6 +21,7 @@ use crate::options::ClientConfig;
 use google_cloud_auth::credentials::{
     Builder as CredentialsBuilder, CacheableResource, Credentials,
 };
+use google_cloud_auth::internal::TargetEndpoint;
 use google_cloud_gax::Result;
 use google_cloud_gax::client_builder::{Error as BuilderError, Result as ClientBuilderResult};
 use google_cloud_gax::error::Error;
@@ -36,9 +37,12 @@ use std::future::Future;
 pub(crate) async fn add_auth_headers(
     headers: HeaderMap,
     credentials: &Credentials,
+    target_endpoint: &TargetEndpoint,
 ) -> Result<HeaderMap> {
+    let mut extensions = http::Extensions::new();
+    extensions.insert(target_endpoint.clone());
     let h = credentials
-        .headers(http::Extensions::new())
+        .headers(extensions)
         .await
         .map_err(Error::authentication)?;
 
@@ -259,8 +263,12 @@ mod tests {
             ),
         ]);
 
+        let expected_target =
+            TargetEndpoint::new("private.googleapis.com").with_authority("storage.googleapis.com");
+        let target_for_mock = expected_target.clone();
         let mut provider = MockCredentials::new();
-        provider.expect_headers().return_once(|_extensions| {
+        provider.expect_headers().return_once(move |extensions| {
+            assert_eq!(extensions.get::<TargetEndpoint>(), Some(&target_for_mock));
             Ok(CacheableResource::New {
                 entity_tag: EntityTag::default(),
                 data: auth_headers,
@@ -280,7 +288,7 @@ mod tests {
         );
 
         // Act
-        let headers = add_auth_headers(request_headers, &credentials).await?;
+        let headers = add_auth_headers(request_headers, &credentials, &expected_target).await?;
 
         // Assert
         assert_eq!(

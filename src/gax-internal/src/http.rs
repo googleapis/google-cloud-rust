@@ -34,6 +34,7 @@ use google_cloud_api::model::HttpBody;
 use google_cloud_auth::credentials::{
     Builder as CredentialsBuilder, CacheableResource, Credentials,
 };
+use google_cloud_auth::internal::TargetEndpoint;
 use google_cloud_gax::Result;
 use google_cloud_gax::backoff_policy::BackoffPolicy;
 use google_cloud_gax::client_builder::Error as BuilderError;
@@ -478,6 +479,14 @@ impl ReqwestClient {
         retry_loop(inner, sleep, idempotent, throttler, retry, backoff).await
     }
 
+    fn target_endpoint_from_request(request: &reqwest::Request) -> TargetEndpoint {
+        let target = TargetEndpoint::new(request.url().host_str().unwrap_or(""));
+        match request.headers().get(http::header::HOST) {
+            Some(host) => target.with_authority(host.to_str().unwrap_or("")),
+            None => target,
+        }
+    }
+
     async fn request(
         &self,
         mut builder: reqwest::RequestBuilder,
@@ -493,6 +502,9 @@ impl ReqwestClient {
             builder = builder.timeout(timeout);
         }
 
+        let request = builder.build().map_err(map_send_error)?;
+        let target_endpoint = Self::target_endpoint_from_request(&request);
+
         use google_cloud_gax::options::internal::RequestOptionsExt;
         let mut headers = options
             .get_extension::<http::HeaderMap>()
@@ -502,7 +514,9 @@ impl ReqwestClient {
         // Sanitize user custom headers by stripping away any keys conflicting with system headers or authentication headers.
         sanitize_custom_headers(&mut headers);
 
-        let cred_headers = match self.cred.headers(Extensions::new()).await {
+        let mut cred_extensions = Extensions::new();
+        cred_extensions.insert(target_endpoint);
+        let cred_headers = match self.cred.headers(cred_extensions).await {
             Err(e) => return Err(Error::authentication(e)),
             Ok(CacheableResource::New { data, .. }) => data,
             Ok(CacheableResource::NotModified) => unreachable!("headers are not cached"),
@@ -530,7 +544,8 @@ impl ReqwestClient {
             );
         }
 
-        builder = builder.headers(headers);
+        let builder =
+            ::reqwest::RequestBuilder::from_parts(self.inner.clone(), request).headers(headers);
 
         builder.build().map_err(map_send_error)
     }
@@ -1566,6 +1581,81 @@ mod tests {
         Ok(())
     }
 
+    #[test_case(
+        None,
+        "https://storage.googleapis.com",
+        "storage.googleapis.com",
+        "storage.googleapis.com";
+        "default global"
+    )]
+    #[test_case(
+        Some("https://private.googleapis.com"),
+        "https://iam.googleapis.com",
+        "private.googleapis.com",
+        "iam.googleapis.com";
+        "vpc-sc iam preserves endpoint and authority"
+    )]
+    #[test_case(
+        Some("https://storage.us-central1.rep.googleapis.com"),
+        "https://storage.googleapis.com",
+        "storage.us-central1.rep.googleapis.com",
+        "storage.us-central1.rep.googleapis.com";
+        "regional endpoint"
+    )]
+    #[test_case(
+        Some("https://storage.us-central1.rep.mtls.googleapis.com"),
+        "https://storage.googleapis.com",
+        "storage.us-central1.rep.mtls.googleapis.com",
+        "storage.googleapis.com";
+        "regional mtls preserves endpoint"
+    )]
+    #[test_case(
+        Some("http://localhost:8080"),
+        "https://storage.googleapis.com",
+        "localhost",
+        "localhost";
+        "emulator"
+    )]
+    #[tokio::test]
+    async fn passes_target_endpoint_to_credentials(
+        endpoint_override: Option<&str>,
+        default_endpoint: &str,
+        want_endpoint: &str,
+        want_authority: &str,
+    ) -> TestResult {
+        use google_cloud_auth::credentials::EntityTag;
+
+        let want = TargetEndpoint::new(want_endpoint).with_authority(want_authority);
+        let mut cred = MockCredentials::new();
+        cred.expect_universe_domain().returning(|| None);
+        cred.expect_headers().times(2).returning(move |extensions| {
+            assert_eq!(extensions.get::<TargetEndpoint>(), Some(&want));
+            Ok(CacheableResource::New {
+                entity_tag: EntityTag::default(),
+                data: HeaderMap::new(),
+            })
+        });
+
+        let mut config = ClientConfig::default();
+        config.endpoint = endpoint_override.map(String::from);
+        config.cred = Some(cred.into());
+        let client = ReqwestClient::new(config, default_endpoint).await?;
+
+        // 1. Standard JSON RPC builder path.
+        let builder = client.builder(Method::GET, "/v1/test".to_string());
+        let _ = client
+            .request(builder, &RequestOptions::default(), None)
+            .await?;
+
+        // 2. Plain HttpRequestBuilder path.
+        let _ = client
+            .http_builder(Method::GET, "/v1/test")
+            .build_for_tests()
+            .await?;
+
+        Ok(())
+    }
+
     #[tokio::test]
     async fn default_does_not_follow_same_origin_or_http_builder_redirects() -> anyhow::Result<()> {
         let origin = Server::run();
@@ -1770,6 +1860,39 @@ mod tests {
             .send(RequestOptions::default(), AttemptInfo::new(0))
             .await?;
         assert_eq!(response.status(), reqwest::StatusCode::TEMPORARY_REDIRECT);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn http_builder_with_url_passes_dynamic_target_endpoint() -> TestResult {
+        use google_cloud_auth::credentials::EntityTag;
+
+        let want = TargetEndpoint::new("storage.us-central1.rep.googleapis.com")
+            .with_authority("storage.us-central1.rep.googleapis.com");
+        let mut cred = MockCredentials::new();
+        cred.expect_universe_domain().returning(|| None);
+        cred.expect_headers().times(1).returning(move |extensions| {
+            assert_eq!(extensions.get::<TargetEndpoint>(), Some(&want));
+            Ok(CacheableResource::New {
+                entity_tag: EntityTag::default(),
+                data: HeaderMap::new(),
+            })
+        });
+
+        let mut config = ClientConfig::default();
+        config.cred = Some(cred.into());
+        let client = ReqwestClient::new(config, "https://storage.googleapis.com").await?;
+
+        // Dynamic regional upload URL on a client configured with the global endpoint.
+        let _ = client
+            .http_builder_with_url(
+                Method::PUT,
+                "https://storage.us-central1.rep.googleapis.com/upload/storage/v1/b/bucket/o",
+                "https://storage.googleapis.com",
+            )?
+            .build_for_tests()
+            .await?;
+
         Ok(())
     }
 }
