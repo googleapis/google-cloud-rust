@@ -1593,6 +1593,7 @@ mod tests {
     async fn e2e_access_boundary() -> TestResult {
         use crate::credentials::tests::get_access_boundary_from_headers;
         use crate::mds::MDS_UNIVERSE_DOMAIN_URI;
+        use httptest::matchers::{any, not};
 
         let server = Server::run();
         server.expect(
@@ -1605,7 +1606,7 @@ mod tests {
         );
         server.expect(
             Expectation::matching(all_of![request::path(format!("{MDS_DEFAULT_URI}/email")),])
-                .respond_with(mds_status(200).body("test-client-email")),
+                .respond_with(mds_status(200).body("test-sa@my-project.iam.gserviceaccount.com\n")),
         );
         server.expect(
             Expectation::matching(all_of![request::path(MDS_UNIVERSE_DOMAIN_URI),])
@@ -1615,9 +1616,10 @@ mod tests {
             Expectation::matching(all_of![
                 request::method_path(
                     "GET",
-                    "/v1/projects/-/serviceAccounts/test-client-email/allowedLocations"
+                    "/v1/projects/-/serviceAccounts/test-sa@my-project.iam.gserviceaccount.com/allowedLocations"
                 ),
                 request::headers(contains(("authorization", "Bearer test-access-token"))),
+                request::headers(not(contains((QUOTA_PROJECT_KEY, any())))),
             ])
             .respond_with(json_encoded(json!({
                 "locations": ["us-central1", "us-east1"],
@@ -1633,6 +1635,7 @@ mod tests {
 
         let creds = Builder::default()
             .with_endpoint(&endpoint)
+            .with_quota_project_id("test-quota-project")
             .maybe_iam_endpoint_override(Some(endpoint))
             .build_credentials()?;
 
@@ -1641,8 +1644,13 @@ mod tests {
 
         let headers = creds.headers(Extensions::new()).await?;
         let token = get_token_from_headers(headers.clone());
-        let access_boundary = get_access_boundary_from_headers(headers);
+        let access_boundary = get_access_boundary_from_headers(headers.clone());
+        let header_map = get_headers_from_cache(headers)?;
         assert!(token.is_some(), "should have some token: {token:?}");
+        assert_eq!(
+            header_map.get(QUOTA_PROJECT_KEY),
+            Some(&HeaderValue::from_static("test-quota-project"))
+        );
         assert_eq!(
             access_boundary.as_deref(),
             Some("0x1234"),
