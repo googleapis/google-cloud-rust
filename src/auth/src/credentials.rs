@@ -191,7 +191,7 @@ impl Credentials {
         note = "use `try_universe_domain` instead; `universe_domain` hides errors as `None`."
     )]
     pub async fn universe_domain(&self) -> Option<String> {
-        self.inner.universe_domain().await
+        self.inner.try_universe_domain().await.ok().flatten()
     }
 
     /// Retrieves the universe domain associated with the credentials,
@@ -260,7 +260,7 @@ impl CredentialsProvider for AccessTokenCredentials {
     }
 
     async fn universe_domain(&self) -> Option<String> {
-        self.inner.universe_domain().await
+        self.inner.try_universe_domain().await.ok().flatten()
     }
 
     async fn try_universe_domain(&self) -> Result<Option<String>> {
@@ -397,19 +397,16 @@ pub trait CredentialsProvider: std::fmt::Debug {
     ///   domain (for example, anonymous credentials).
     /// * `Err(...)` if the universe domain could not be retrieved.
     ///
-    /// The default implementation returns `Ok(Some("googleapis.com"))`.
+    /// The default implementation returns `Ok(None)`.
     fn try_universe_domain(&self) -> impl Future<Output = Result<Option<String>>> + Send
     where
         Self: Sync,
     {
         async {
-            // Delegate to the deprecated `universe_domain()` method and map `None` to
-            // `"googleapis.com"` for backwards compatibility with existing implementations.
+            // Delegate to the deprecated `universe_domain()` method for
+            // backwards compatibility with existing implementations.
             #[allow(deprecated)]
-            let ud = self.universe_domain().await;
-            Ok(Some(ud.unwrap_or_else(|| {
-                crate::constants::DEFAULT_UNIVERSE_DOMAIN.to_string()
-            })))
+            Ok(self.universe_domain().await)
         }
     }
 }
@@ -444,29 +441,16 @@ pub(crate) mod dynamic {
         ///   generating the headers.
         async fn headers(&self, extensions: Extensions) -> Result<CacheableResource<HeaderMap>>;
 
-        /// Retrieves the universe domain associated with the credentials, if any.
-        ///
-        /// Implementations must provide this method explicitly (no default) so
-        /// credential types that support custom universe domains resolve and
-        /// return their configured universe domain rather than falling back to
-        /// `googleapis.com`.
-        async fn universe_domain(&self) -> Option<String>;
-
         /// Retrieves the universe domain associated with the credentials,
         /// returning an error if it cannot be determined.
         ///
-        /// Returns `Ok(Some(domain))` when the credentials are associated with
-        /// a specific universe domain, `Ok(None)` when they are not tied to any
-        /// universe domain (for example, anonymous credentials), or `Err(...)`
-        /// if the lookup fails.
-        // TODO(#7553): Remove `universe_domain` from `dynamic::CredentialsProvider`
-        // and remove this default implementation so all internal providers implement
-        // `try_universe_domain` explicitly.
-        async fn try_universe_domain(&self) -> Result<Option<String>> {
-            Ok(Some(self.universe_domain().await.unwrap_or_else(|| {
-                crate::constants::DEFAULT_UNIVERSE_DOMAIN.to_string()
-            })))
-        }
+        /// Implementations must provide this method explicitly (no default) so
+        /// every credential type explicitly chooses between:
+        /// * `Ok(Some(domain))` when associated with a specific universe domain,
+        /// * `Ok(None)` when not tied to any universe domain (for example,
+        ///   anonymous credentials), or
+        /// * `Err(...)` if the lookup fails.
+        async fn try_universe_domain(&self) -> Result<Option<String>>;
     }
 
     /// The public CredentialsProvider implements the dyn-compatible CredentialsProvider.
@@ -477,10 +461,6 @@ pub(crate) mod dynamic {
     {
         async fn headers(&self, extensions: Extensions) -> Result<CacheableResource<HeaderMap>> {
             T::headers(self, extensions).await
-        }
-        async fn universe_domain(&self) -> Option<String> {
-            #[allow(deprecated)]
-            T::universe_domain(self).await
         }
         async fn try_universe_domain(&self) -> Result<Option<String>> {
             T::try_universe_domain(self).await
@@ -1041,8 +1021,8 @@ pub mod testing {
             Err(super::CredentialsError::from_msg(self.0, "test-only"))
         }
 
-        async fn universe_domain(&self) -> Option<String> {
-            None
+        async fn try_universe_domain(&self) -> Result<Option<String>> {
+            Ok(None)
         }
     }
 }
@@ -1743,7 +1723,7 @@ pub(crate) mod tests {
         );
         #[allow(deprecated)]
         let legacy = creds.universe_domain().await;
-        assert_eq!(legacy, None);
+        assert_eq!(legacy.as_deref(), Some("custom-universe.com"));
         Ok(())
     }
 }

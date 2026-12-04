@@ -901,14 +901,6 @@ where
             .build()
     }
 
-    async fn universe_domain(&self) -> Option<String> {
-        if let Some(universe_domain) = &self.universe_domain_override {
-            return Some(universe_domain.clone());
-        }
-        #[allow(deprecated)]
-        self.source_credentials.universe_domain().await
-    }
-
     async fn try_universe_domain(&self) -> Result<Option<String>> {
         if let Some(universe_domain) = &self.universe_domain_override {
             return Ok(Some(universe_domain.clone()));
@@ -2179,11 +2171,25 @@ mod tests {
     #[tokio::test]
     #[parallel]
     async fn universe_domain_mds_source() -> TestResult {
-        let builder = mds_builder();
-        let creds = builder.build()?;
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::path(crate::mds::MDS_UNIVERSE_DOMAIN_URI))
+                .respond_with(status_code(200).body(crate::constants::DEFAULT_UNIVERSE_DOMAIN)),
+        );
+        let source_credentials = crate::credentials::mds::Builder::default()
+            .with_endpoint(format!("http://{}", server.addr()))
+            .without_access_boundary()
+            .build()?;
+        let creds = Builder::from_source_credentials(source_credentials)
+            .with_target_principal("test-principal@example.iam.gserviceaccount.com")
+            .build()?;
         let universe_domain = creds.universe_domain().await;
 
-        assert!(is_default_universe_domain(universe_domain.as_deref()));
+        assert!(
+            universe_domain
+                .as_deref()
+                .is_some_and(is_default_universe_domain)
+        );
 
         Ok(())
     }
@@ -2232,7 +2238,7 @@ mod tests {
     }
 
     #[allow(deprecated)]
-    #[test_case(None, None, None, None; "omitted everywhere")]
+    #[test_case(None, None, None, Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN); "omitted everywhere")]
     #[test_case(Some("outer.com"), None, None, Some("outer.com"); "outer only")]
     #[test_case(Some("outer.com"), Some(None), None, Some("outer.com"); "outer with null source")]
     #[test_case(Some("same.com"), Some(Some("same.com")), None, Some("same.com"); "matching outer and source")]
