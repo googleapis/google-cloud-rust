@@ -1197,7 +1197,10 @@ impl TokenProvider for ImpersonatedTokenProvider {
         // building the URL string for each request.
         let url = self.access_token_url().await?;
 
-        let source_headers = self.source_credentials.headers(Extensions::new()).await?;
+        let source_headers = self
+            .source_credentials
+            .headers(crate::internal::extensions_for_target(&url))
+            .await?;
         let source_headers = match source_headers {
             CacheableResource::New { data, .. } => data,
             CacheableResource::NotModified => {

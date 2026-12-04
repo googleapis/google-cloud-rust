@@ -19,6 +19,7 @@ use crate::credentials::{
 };
 use crate::errors::CredentialsError;
 use crate::http_client::LazyClient;
+use crate::internal::TargetEndpoint;
 use crate::mds::client::Client as MDSClient;
 use crate::universe_domain::is_default_universe_domain;
 use crate::{Result, errors};
@@ -58,6 +59,78 @@ const MAX_COOLDOWN: Duration = Duration::from_secs(6 * 60 * 60);
 const FETCH_TIMEOUT: Duration = Duration::from_secs(60);
 // Per-attempt timeout cap within the 60-second lookup budget so stalled attempts can retry.
 const ATTEMPT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Regional endpoint suffixes where regional access boundaries do not apply.
+const REGIONAL_ENDPOINT_SUFFIXES: &[&str] = &[
+    ".rep.googleapis.com",
+    ".rep.sandbox.googleapis.com",
+    ".rep.mtls.googleapis.com",
+    ".rep.mtls.sandbox.googleapis.com",
+];
+
+/// Auth, IAM, and STS service names excluded from regional access boundaries.
+const EXCLUDED_SERVICES: &[&str] = &["iam", "iamcredentials", "sts"];
+
+fn strip_ascii_suffix<'a>(value: &'a str, suffix: &str) -> Option<&'a str> {
+    let split = value.len().checked_sub(suffix.len())?;
+    let (prefix, tail) = value.split_at_checked(split)?;
+    tail.eq_ignore_ascii_case(suffix).then_some(prefix)
+}
+
+fn is_valid_dns_label(label: &str) -> bool {
+    !label.is_empty()
+        && !label.starts_with('-')
+        && !label.ends_with('-')
+        && label
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
+/// Returns `true` if `raw` (a URL, authority, or host) identifies an eligible
+/// global `*.googleapis.com` host for regional access boundaries.
+fn is_rab_eligible_host(raw: &str) -> bool {
+    let Ok(uri) = raw.parse::<http::Uri>() else {
+        return false;
+    };
+    let Some(authority) = uri.authority() else {
+        return false;
+    };
+    if authority.as_str().contains('@') {
+        return false;
+    }
+    let host = authority.host();
+    if authority.as_str().len() != host.len() && authority.port_u16().is_none() {
+        return false;
+    }
+    // Normalize at most one trailing FQDN dot.
+    let host = host.strip_suffix('.').unwrap_or(host);
+    let Some(prefix) = strip_ascii_suffix(host, ".googleapis.com") else {
+        return false;
+    };
+    if !prefix.split('.').all(is_valid_dns_label) {
+        return false;
+    }
+    if REGIONAL_ENDPOINT_SUFFIXES
+        .iter()
+        .any(|suffix| strip_ascii_suffix(host, suffix).is_some())
+    {
+        return false;
+    }
+    let base_service = strip_ascii_suffix(prefix, ".sandbox").unwrap_or(prefix);
+    let base_service = strip_ascii_suffix(base_service, ".mtls").unwrap_or(base_service);
+    !EXCLUDED_SERVICES
+        .iter()
+        .any(|service| base_service.eq_ignore_ascii_case(service))
+}
+
+fn is_rab_eligible(extensions: &Extensions) -> bool {
+    let Some(target) = extensions.get::<TargetEndpoint>() else {
+        // Preserve backwards compatibility for direct callers and older
+        // transports that do not populate `TargetEndpoint`.
+        return true;
+    };
+    is_rab_eligible_host(target.endpoint()) && target.authority().is_none_or(is_rab_eligible_host)
+}
 
 #[derive(Debug)]
 struct AbortOnDrop(tokio::task::AbortHandle);
@@ -436,6 +509,9 @@ where
         let Some(active) = &self.boundary else {
             return self.credentials.headers(extensions).await;
         };
+        if !is_rab_eligible(&extensions) {
+            return self.credentials.headers(extensions).await;
+        }
 
         let (_, boundary_tag) = active.access_boundary.latest_header_value_and_entity_tag();
         let caller_tag = extensions.get::<EntityTag>().cloned();
@@ -3897,6 +3973,218 @@ pub(crate) mod tests {
 
         tokio::task::yield_now().await;
         drop(creds);
+        Ok(())
+    }
+
+    #[test_case("storage.googleapis.com", true; "global service")]
+    #[test_case("www.googleapis.com", true; "www global")]
+    #[test_case("private.googleapis.com", true; "vpc-sc private")]
+    #[test_case("restricted.googleapis.com", true; "vpc-sc restricted")]
+    #[test_case("storage-myep.p.googleapis.com", true; "psc endpoint")]
+    #[test_case("us-central1-pubsub.googleapis.com", true; "locational endpoint")]
+    #[test_case("storage.mtls.googleapis.com", true; "global mtls")]
+    #[test_case("storage.sandbox.googleapis.com", true; "global sandbox")]
+    #[test_case("storage.mtls.sandbox.googleapis.com", true; "global mtls sandbox")]
+    #[test_case("replication.googleapis.com", true; "service name containing rep")]
+    #[test_case("STORAGE.GOOGLEAPIS.COM", true; "uppercase global")]
+    #[test_case("storage.googleapis.com:443", true; "global with port")]
+    #[test_case("storage.googleapis.com.", true; "global with trailing dot")]
+    #[test_case("https://storage.googleapis.com:443/v1/b", true; "global full url")]
+    #[test_case("storage.us-central1.rep.googleapis.com", false; "regional rep")]
+    #[test_case("storage.us-central1.rep.sandbox.googleapis.com", false; "regional rep sandbox")]
+    #[test_case("storage.us-central1.rep.mtls.googleapis.com", false; "regional rep mtls")]
+    #[test_case("storage.us-central1.rep.mtls.sandbox.googleapis.com", false; "regional rep mtls sandbox")]
+    #[test_case("STORAGE.US-CENTRAL1.REP.GOOGLEAPIS.COM.:443", false; "regional uppercase dot port")]
+    #[test_case("https://storage.us-central1.rep.googleapis.com/v1/b", false; "regional full url")]
+    #[test_case("iam.googleapis.com", false; "iam")]
+    #[test_case("iamcredentials.googleapis.com", false; "iamcredentials")]
+    #[test_case("sts.googleapis.com", false; "sts")]
+    #[test_case("IAM.GOOGLEAPIS.COM.:443", false; "iam uppercase dot port")]
+    #[test_case("https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/a", false; "iamcredentials url")]
+    #[test_case("iam.mtls.googleapis.com", false; "iam mtls")]
+    #[test_case("iamcredentials.sandbox.googleapis.com", false; "iamcredentials sandbox")]
+    #[test_case("sts.mtls.sandbox.googleapis.com", false; "sts mtls sandbox")]
+    #[test_case("storage.my-tpc.com", false; "tpc domain")]
+    #[test_case("localhost", false; "localhost")]
+    #[test_case("http://localhost:8080", false; "localhost url")]
+    #[test_case("127.0.0.1:8080", false; "ipv4")]
+    #[test_case("[::1]:8080", false; "ipv6")]
+    #[test_case("googleapis.com", false; "bare googleapis.com")]
+    #[test_case(".googleapis.com", false; "leading dot")]
+    #[test_case("storage.notgoogleapis.com", false; "missing dot boundary")]
+    #[test_case("storage.googleapis.com.evil.com", false; "extra suffix")]
+    #[test_case("storage.googleapis.com..", false; "double trailing dot")]
+    #[test_case("storage..googleapis.com", false; "empty dns label")]
+    #[test_case("https://user@storage.googleapis.com", false; "userinfo rejected")]
+    #[test_case("storage.googleapis.com:abc", false; "invalid port")]
+    #[test_case("", false; "empty host")]
+    fn test_is_rab_eligible_host(host: &str, want: bool) {
+        assert_eq!(is_rab_eligible_host(host), want, "host={host:?}");
+    }
+
+    #[test_case(None, true; "absent target endpoint defaults eligible")]
+    #[test_case(Some(TargetEndpoint::new("storage.googleapis.com")), true; "endpoint only eligible")]
+    #[test_case(Some(TargetEndpoint::new("private.googleapis.com").with_authority("storage.googleapis.com")), true; "vpc-sc to storage eligible")]
+    #[test_case(Some(TargetEndpoint::new("private.googleapis.com").with_authority("iam.googleapis.com")), false; "vpc-sc to iam skipped")]
+    #[test_case(Some(TargetEndpoint::new("private.googleapis.com").with_authority("iamcredentials.googleapis.com")), false; "vpc-sc to iamcredentials skipped")]
+    #[test_case(Some(TargetEndpoint::new("private.googleapis.com").with_authority("sts.googleapis.com")), false; "vpc-sc to sts skipped")]
+    #[test_case(Some(TargetEndpoint::new("storage.us-central1.rep.mtls.googleapis.com").with_authority("storage.googleapis.com")), false; "regional mtls endpoint with global authority skipped")]
+    #[test_case(Some(TargetEndpoint::new("127.0.0.1").with_authority("storage.googleapis.com")), false; "non-googleapis endpoint with global authority skipped")]
+    fn test_is_rab_eligible(target: Option<TargetEndpoint>, want: bool) {
+        let mut extensions = Extensions::new();
+        if let Some(target) = target {
+            extensions.insert(target);
+        }
+        assert_eq!(
+            is_rab_eligible(&extensions),
+            want,
+            "extensions={extensions:?}"
+        );
+    }
+
+    #[test_case(TargetEndpoint::new("storage.us-central1.rep.googleapis.com"); "regional endpoint")]
+    #[test_case(TargetEndpoint::new("storage.us-central1.rep.sandbox.googleapis.com"); "regional sandbox endpoint")]
+    #[test_case(TargetEndpoint::new("storage.us-central1.rep.mtls.googleapis.com"); "regional mtls endpoint")]
+    #[test_case(TargetEndpoint::new("storage.us-central1.rep.mtls.sandbox.googleapis.com"); "regional mtls sandbox endpoint")]
+    #[test_case(TargetEndpoint::new("iam.googleapis.com"); "iam endpoint")]
+    #[test_case(TargetEndpoint::new("iamcredentials.googleapis.com"); "iamcredentials endpoint")]
+    #[test_case(TargetEndpoint::new("sts.googleapis.com"); "sts endpoint")]
+    #[test_case(TargetEndpoint::new("private.googleapis.com").with_authority("iam.googleapis.com"); "vpc-sc iam endpoint")]
+    #[test_case(TargetEndpoint::new("localhost:8080"); "emulator endpoint")]
+    #[test_case(TargetEndpoint::new("storage.my-tpc.com"); "tpc endpoint")]
+    #[tokio::test]
+    async fn ineligible_target_skips_rab_lookup_and_injection(
+        target: TargetEndpoint,
+    ) -> TestResult {
+        let mut mock_creds = MockCredentials::new();
+        mock_creds.expect_headers().returning(|_extensions| {
+            let headers = HeaderMap::from_iter([(
+                AUTHORIZATION,
+                HeaderValue::from_static("Bearer test-token"),
+            )]);
+            Ok(CacheableResource::New {
+                entity_tag: EntityTag::new(),
+                data: headers,
+            })
+        });
+
+        let mut mock_provider = MockAccessBoundaryProvider::new();
+        mock_provider.expect_fetch_access_boundary().times(0);
+
+        let creds = CredentialsWithAccessBoundary::new_with_access_boundary(
+            mock_creds,
+            AccessBoundary::new_enabled(mock_provider),
+        );
+
+        let mut extensions = Extensions::new();
+        extensions.insert(target);
+        let headers = creds.headers(extensions).await?;
+        tokio::task::yield_now().await;
+
+        assert!(!creds.has_refresh_task());
+        assert!(get_token_from_headers(headers.clone()).is_some());
+        assert!(
+            get_access_boundary_from_headers(headers).is_none(),
+            "ineligible target must not inject x-allowed-locations"
+        );
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    #[parallel]
+    async fn mixed_eligible_and_ineligible_targets_gate_injection_and_etags() -> TestResult {
+        let token_etag = EntityTag::new();
+        let mut mock_creds = MockCredentials::new();
+        mock_creds.expect_headers().returning(move |extensions| {
+            let user_etag = extensions.get::<EntityTag>();
+            if user_etag == Some(&token_etag) {
+                return Ok(CacheableResource::NotModified);
+            }
+            let headers = HeaderMap::from_iter([(
+                AUTHORIZATION,
+                HeaderValue::from_static("Bearer test-token"),
+            )]);
+            Ok(CacheableResource::New {
+                entity_tag: token_etag.clone(),
+                data: headers,
+            })
+        });
+
+        let mut mock_provider = MockAccessBoundaryProvider::new();
+        mock_provider
+            .expect_fetch_access_boundary()
+            .times(1)
+            .return_once(|| {
+                Ok(AccessBoundaryFetch::Value(Some(HeaderValue::from_static(
+                    "0x123",
+                ))))
+            });
+
+        let creds = CredentialsWithAccessBoundary::new_with_access_boundary(
+            mock_creds,
+            AccessBoundary::new_enabled(mock_provider),
+        );
+
+        // Calling an ineligible host first must not start the RAB lookup task.
+        let mut regional_ext = Extensions::new();
+        regional_ext.insert(TargetEndpoint::new(
+            "storage.us-central1.rep.googleapis.com",
+        ));
+        let res = creds.headers(regional_ext).await?;
+        tokio::task::yield_now().await;
+        assert!(!creds.has_refresh_task());
+        assert!(get_access_boundary_from_headers(res).is_none());
+
+        // Calling an eligible host starts the background lookup lazily.
+        let mut global_ext = Extensions::new();
+        global_ext.insert(TargetEndpoint::new("storage.googleapis.com"));
+        let _ = creds.headers(global_ext.clone()).await?;
+        assert!(creds.has_refresh_task());
+        creds.wait_for_boundary().await;
+
+        let global_res = creds.headers(global_ext.clone()).await?;
+        let global_etag = match &global_res {
+            CacheableResource::New { entity_tag, .. } => entity_tag.clone(),
+            CacheableResource::NotModified => panic!("expected New"),
+        };
+        assert_eq!(
+            get_access_boundary_from_headers(global_res).as_deref(),
+            Some("0x123")
+        );
+
+        // Even after RAB is populated and when passing the eligible ETag, an
+        // ineligible target must NOT return NotModified or inject RAB.
+        let mut regional_with_global_tag = Extensions::new();
+        regional_with_global_tag.insert(TargetEndpoint::new(
+            "storage.us-central1.rep.googleapis.com",
+        ));
+        regional_with_global_tag.insert(global_etag);
+        let regional_res = creds.headers(regional_with_global_tag).await?;
+        let regional_etag = match &regional_res {
+            CacheableResource::New { entity_tag, .. } => entity_tag.clone(),
+            CacheableResource::NotModified => {
+                panic!("ineligible host must not match eligible ETag")
+            }
+        };
+        assert!(get_access_boundary_from_headers(regional_res).is_none());
+
+        // Passing the ineligible ETag back to an eligible target must return
+        // New headers with x-allowed-locations instead of NotModified.
+        let mut global_with_regional_tag = global_ext;
+        global_with_regional_tag.insert(regional_etag);
+        let global_res = creds.headers(global_with_regional_tag).await?;
+        assert_eq!(
+            get_access_boundary_from_headers(global_res).as_deref(),
+            Some("0x123")
+        );
+
+        // Absent TargetEndpoint remains eligible (backwards compatibility).
+        let absent_res = creds.headers(Extensions::new()).await?;
+        assert_eq!(
+            get_access_boundary_from_headers(absent_res).as_deref(),
+            Some("0x123")
+        );
+
         Ok(())
     }
 

@@ -22,7 +22,7 @@ use google_cloud_gax::retry_policy::{Aip194Strict, RetryPolicy, RetryPolicyExt};
 use google_cloud_gax::retry_throttler::{
     AdaptiveThrottler, RetryThrottlerArg, SharedRetryThrottler,
 };
-use http::{Extensions, HeaderMap};
+use http::HeaderMap;
 use reqwest::Client;
 use std::sync::Arc;
 use std::time::Duration;
@@ -157,7 +157,7 @@ async fn sign_blob_call_with_retry(
             )
             .await?;
             let source_headers = credentials
-                .headers(Extensions::new())
+                .headers(crate::internal::extensions_for_target(&url))
                 .await
                 .map_err(google_cloud_gax::error::Error::authentication)?;
 
