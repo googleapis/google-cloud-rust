@@ -20,3 +20,17 @@ pub(crate) const METADATA_FLAVOR_VALUE: &str = "Google";
 pub(crate) const METADATA_FLAVOR: &str = "metadata-flavor";
 pub(crate) const METADATA_ROOT: &str = "http://metadata.google.internal";
 pub(crate) const GCE_METADATA_HOST_ENV_VAR: &str = "GCE_METADATA_HOST";
+
+#[cfg(test)]
+pub(crate) mod test_helpers {
+    use super::{METADATA_FLAVOR, METADATA_FLAVOR_VALUE};
+    use httptest::responders::{ResponseBuilder, json_encoded, status_code};
+
+    pub(crate) fn mds_status(code: u16) -> ResponseBuilder<&'static str> {
+        status_code(code).insert_header(METADATA_FLAVOR, METADATA_FLAVOR_VALUE)
+    }
+
+    pub(crate) fn mds_json<T: serde::Serialize>(body: T) -> ResponseBuilder<String> {
+        json_encoded(body).insert_header(METADATA_FLAVOR, METADATA_FLAVOR_VALUE)
+    }
+}

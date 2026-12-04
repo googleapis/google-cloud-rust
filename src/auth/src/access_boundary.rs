@@ -814,6 +814,7 @@ pub(crate) mod tests {
     #[cfg(google_cloud_unstable_trust_boundaries)]
     async fn test_fetch_access_boundary_mds_success() -> TestResult {
         use crate::mds::MDS_DEFAULT_URI;
+        use crate::mds::test_helpers::mds_status;
 
         let server = Server::run();
         server.expect(
@@ -830,7 +831,7 @@ pub(crate) mod tests {
         );
         server.expect(
             Expectation::matching(all_of![request::path(format!("{MDS_DEFAULT_URI}/email")),])
-                .respond_with(status_code(200).body("some-client-email")),
+                .respond_with(mds_status(200).body("some-client-email")),
         );
 
         let mut mock = MockCredentials::new();
@@ -1419,7 +1420,7 @@ pub(crate) mod tests {
                 crate::mds::MDS_DEFAULT_URI
             )))
             .times(1)
-            .respond_with(status_code(200).body("sa@example.com")),
+            .respond_with(crate::mds::test_helpers::mds_status(200).body("sa@example.com")),
         );
         server.expect(
             Expectation::matching(request::path(
@@ -1595,13 +1596,14 @@ pub(crate) mod tests {
         use_mds: bool,
     ) -> TestResult {
         use crate::mds::MDS_DEFAULT_URI;
+        use crate::mds::test_helpers::mds_status;
 
         let server = Server::run();
         let allowed_locations_path = if use_mds {
             server.expect(
                 Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/email")))
                     .times(1)
-                    .respond_with(status_code(200).body("some-client-email")),
+                    .respond_with(mds_status(200).body("some-client-email")),
             );
             "/v1/projects/-/serviceAccounts/some-client-email/allowedLocations"
         } else {

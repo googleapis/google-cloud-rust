@@ -569,21 +569,25 @@ mod tests {
             Expectation::matching(request::path(
                 "/computeMetadata/v1/instance/service-accounts/default/token",
             ))
-            .respond_with(json_encoded(response)),
+            .respond_with(json_encoded(response).insert_header("Metadata-Flavor", "Google")),
         );
         server.expect(
             Expectation::matching(request::path(
                 "/computeMetadata/v1/instance/service-accounts/default/email",
             ))
             .times(0..)
-            .respond_with(status_code(200).body("some-client-email")),
+            .respond_with(
+                status_code(200)
+                    .insert_header("Metadata-Flavor", "Google")
+                    .body("some-client-email"),
+            ),
         ); // The access boundary background task might query the MDS for its email.
         server.expect(
             Expectation::matching(request::path(
                 "/computeMetadata/v1/universe/universe-domain",
             ))
             .times(0..)
-            .respond_with(status_code(404)),
+            .respond_with(status_code(404).insert_header("Metadata-Flavor", "Google")),
         ); // The access boundary background task might query the MDS for its universe domain.
 
         let test_quota_project = "test-quota-project";

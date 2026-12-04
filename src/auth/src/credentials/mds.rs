@@ -553,6 +553,7 @@ mod tests {
     use crate::errors;
     use crate::errors::CredentialsError;
     use crate::mds::client::MDSTokenResponse;
+    use crate::mds::test_helpers::{mds_json, mds_status};
     use crate::mds::{
         GCE_METADATA_HOST_ENV_VAR, MDS_DEFAULT_URI, MDS_UNIVERSE_DOMAIN_URI, METADATA_ROOT,
     };
@@ -651,9 +652,7 @@ mod tests {
                 .respond_with(cycle![
                     status_code(503).body("try-again"),
                     status_code(503).body("try-again"),
-                    status_code(200)
-                        .append_header("Content-Type", "application/json")
-                        .body(serde_json::to_string(&response).unwrap()),
+                    mds_json(&response),
                 ]),
         );
 
@@ -742,7 +741,7 @@ mod tests {
         };
         server.expect(
             Expectation::matching(all_of![request::path(format!("{MDS_DEFAULT_URI}/token")),])
-                .respond_with(json_encoded(response)),
+                .respond_with(mds_json(response)),
         );
 
         let creds = Builder::default()
@@ -885,7 +884,7 @@ mod tests {
                 request::path(format!("{MDS_DEFAULT_URI}/token")),
                 request::query(url_decoded(contains(("scopes", scopes.join(",")))))
             ])
-            .respond_with(json_encoded(response)),
+            .respond_with(mds_json(response)),
         );
 
         let addr = server.addr().to_string();
@@ -920,7 +919,7 @@ mod tests {
                 request::path(format!("{MDS_DEFAULT_URI}/token")),
                 request::query(url_decoded(contains(("scopes", scopes.join(",")))))
             ])
-            .respond_with(json_encoded(response)),
+            .respond_with(mds_json(response)),
         );
 
         let mdsc = Builder::default()
@@ -962,7 +961,7 @@ mod tests {
                 request::query(url_decoded(contains(("scopes", scopes.join(",")))))
             ])
             .times(1)
-            .respond_with(json_encoded(response)),
+            .respond_with(mds_json(response)),
         );
 
         let mdsc = Builder::default()
@@ -984,7 +983,7 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test(start_paused = true)]
+    #[tokio::test]
     #[parallel]
     async fn token_provider_full() -> TestResult {
         let server = Server::run();
@@ -999,29 +998,28 @@ mod tests {
                 request::path(format!("{MDS_DEFAULT_URI}/token")),
                 request::query(url_decoded(contains(("scopes", scopes.join(",")))))
             ])
-            .respond_with(json_encoded(response)),
+            .respond_with(mds_json(response)),
         );
 
+        let before = Instant::now();
         let token = Builder::default()
             .with_endpoint(format!("http://{}", server.addr()))
             .with_scopes(scopes)
             .build_token_provider()
             .token()
             .await?;
+        let after = Instant::now();
 
-        let now = tokio::time::Instant::now();
         assert_eq!(token.token, "test-access-token");
         assert_eq!(token.token_type, "test-token-type");
-        assert!(
-            token
-                .expires_at
-                .is_some_and(|d| d >= now + Duration::from_secs(3600))
-        );
+        assert!(token.expires_at.is_some_and(|d| {
+            d >= before + Duration::from_secs(3600) && d <= after + Duration::from_secs(3600)
+        }));
 
         Ok(())
     }
 
-    #[tokio::test(start_paused = true)]
+    #[tokio::test]
     #[parallel]
     async fn token_provider_full_no_scopes() -> TestResult {
         let server = Server::run();
@@ -1032,23 +1030,22 @@ mod tests {
         };
         server.expect(
             Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/token")))
-                .respond_with(json_encoded(response)),
+                .respond_with(mds_json(response)),
         );
 
+        let before = Instant::now();
         let token = Builder::default()
             .with_endpoint(format!("http://{}", server.addr()))
             .build_token_provider()
             .token()
             .await?;
+        let after = Instant::now();
 
-        let now = Instant::now();
         assert_eq!(token.token, "test-access-token");
         assert_eq!(token.token_type, "test-token-type");
-        assert!(
-            token
-                .expires_at
-                .is_some_and(|d| d == now + Duration::from_secs(3600))
-        );
+        assert!(token.expires_at.is_some_and(|d| {
+            d >= before + Duration::from_secs(3600) && d <= after + Duration::from_secs(3600)
+        }));
 
         Ok(())
     }
@@ -1068,7 +1065,7 @@ mod tests {
                 request::path(format!("{MDS_DEFAULT_URI}/token")),
                 request::query(url_decoded(contains(("scopes", scopes.join(",")))))
             ])
-            .respond_with(json_encoded(response)),
+            .respond_with(mds_json(response)),
         );
 
         let mdsc = Builder::default()
@@ -1160,7 +1157,7 @@ mod tests {
                 request::path(format!("{MDS_DEFAULT_URI}/token")),
                 request::query(url_decoded(contains(("scopes", scopes.join(",")))))
             ])
-            .respond_with(json_encoded("bad json")),
+            .respond_with(mds_json("bad json")),
         );
 
         let mdsc = Builder::default()
@@ -1181,7 +1178,7 @@ mod tests {
         let server = Server::run();
         server.expect(
             Expectation::matching(all_of![request::path(MDS_UNIVERSE_DOMAIN_URI),])
-                .respond_with(status_code(404)),
+                .respond_with(mds_status(404)),
         );
 
         let mut mock = MockTokenProvider::new();
@@ -1243,7 +1240,7 @@ mod tests {
         let server = Server::run();
         server.expect(
             Expectation::matching(all_of![request::path(MDS_UNIVERSE_DOMAIN_URI),])
-                .respond_with(status_code(200).body("my-universe-domain.com")),
+                .respond_with(mds_status(200).body("my-universe-domain.com")),
         );
 
         let mut mock = MockTokenProvider::new();
@@ -1276,7 +1273,7 @@ mod tests {
                 .respond_with(cycle![
                     status_code(503).body("transient error"),
                     status_code(503).body("transient error"),
-                    status_code(200).body("my-universe-domain.com"),
+                    mds_status(200).body("my-universe-domain.com"),
                 ]),
         );
 
@@ -1311,7 +1308,7 @@ mod tests {
                 .times(2)
                 .respond_with(cycle![
                     status_code(503).body("transient error"),
-                    status_code(200).body("my-universe-domain.com"),
+                    mds_status(200).body("my-universe-domain.com"),
                 ]),
         );
 
@@ -1349,7 +1346,7 @@ mod tests {
         server.expect(
             Expectation::matching(all_of![request::path(MDS_UNIVERSE_DOMAIN_URI),])
                 .times(1)
-                .respond_with(status_code(404).body("permanent error")),
+                .respond_with(mds_status(404).body("permanent error")),
         );
 
         let mut mock = MockTokenProvider::new();
@@ -1386,14 +1383,25 @@ mod tests {
     #[tokio::test]
     #[parallel]
     async fn try_universe_domain_errors_are_not_cached() -> TestResult {
-        for (status, body) in [(503, "transient error"), (403, "forbidden"), (200, "")] {
+        for (status, with_flavor, body) in [
+            (503, true, "transient error"),
+            (403, true, "forbidden"),
+            (200, true, ""),
+            (404, false, "not found from non-mds server"),
+            (200, false, "fake-universe-domain.com"),
+        ] {
             let server = Server::run();
+            let first = if with_flavor {
+                mds_status(status).body(body)
+            } else {
+                status_code(status).body(body)
+            };
             server.expect(
                 Expectation::matching(all_of![request::path(MDS_UNIVERSE_DOMAIN_URI),])
                     .times(2)
                     .respond_with(cycle![
-                        status_code(status).body(body),
-                        status_code(200).body("my-universe-domain.com"),
+                        first,
+                        mds_status(200).body("my-universe-domain.com"),
                     ]),
             );
 
@@ -1419,7 +1427,7 @@ mod tests {
             let err = creds.try_universe_domain().await.unwrap_err();
             assert!(
                 err.to_string().contains("failed to fetch universe domain"),
-                "status={status}, body={body:?}: {err:?}"
+                "status={status}, with_flavor={with_flavor}, body={body:?}: {err:?}"
             );
 
             let universe_domain = creds.try_universe_domain().await?;
@@ -1443,7 +1451,7 @@ mod tests {
                 .respond_with(cycle![
                     status_code(503).body("unavailable"),
                     status_code(503).body("unavailable"),
-                    status_code(200).body("my-universe-domain.com"),
+                    mds_status(200).body("my-universe-domain.com"),
                 ]),
         );
 
@@ -1500,7 +1508,7 @@ mod tests {
         server.expect(
             Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/token")))
                 .times(..)
-                .respond_with(json_encoded(MDSTokenResponse {
+                .respond_with(mds_json(MDSTokenResponse {
                     access_token: "custom-ud-token".to_string(),
                     expires_in: Some(3600),
                     token_type: "Bearer".to_string(),
@@ -1509,12 +1517,12 @@ mod tests {
         server.expect(
             Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/email")))
                 .times(1)
-                .respond_with(status_code(200).body("test-client-email")),
+                .respond_with(mds_status(200).body("test-client-email")),
         );
         server.expect(
             Expectation::matching(request::path(MDS_UNIVERSE_DOMAIN_URI))
                 .times(1)
-                .respond_with(status_code(403).body("forbidden")),
+                .respond_with(mds_status(403).body("forbidden")),
         );
 
         let signer = Builder::default()
@@ -1535,7 +1543,7 @@ mod tests {
         let server = Server::run();
         server.expect(
             Expectation::matching(all_of![request::path(format!("{MDS_DEFAULT_URI}/token")),])
-                .respond_with(json_encoded(MDSTokenResponse {
+                .respond_with(mds_json(MDSTokenResponse {
                     access_token: "test-access-token".to_string(),
                     expires_in: None,
                     token_type: "Bearer".to_string(),
@@ -1543,7 +1551,7 @@ mod tests {
         );
         server.expect(
             Expectation::matching(all_of![request::path(format!("{MDS_DEFAULT_URI}/email")),])
-                .respond_with(status_code(200).body("test-client-email")),
+                .respond_with(mds_status(200).body("test-client-email")),
         );
         server.expect(
             Expectation::matching(all_of![
@@ -1589,7 +1597,7 @@ mod tests {
         let server = Server::run();
         server.expect(
             Expectation::matching(all_of![request::path(format!("{MDS_DEFAULT_URI}/token")),])
-                .respond_with(json_encoded(MDSTokenResponse {
+                .respond_with(mds_json(MDSTokenResponse {
                     access_token: "test-access-token".to_string(),
                     expires_in: None,
                     token_type: "Bearer".to_string(),
@@ -1597,11 +1605,11 @@ mod tests {
         );
         server.expect(
             Expectation::matching(all_of![request::path(format!("{MDS_DEFAULT_URI}/email")),])
-                .respond_with(status_code(200).body("test-client-email")),
+                .respond_with(mds_status(200).body("test-client-email")),
         );
         server.expect(
             Expectation::matching(all_of![request::path(MDS_UNIVERSE_DOMAIN_URI),])
-                .respond_with(status_code(404)),
+                .respond_with(mds_status(404)),
         );
         server.expect(
             Expectation::matching(all_of![

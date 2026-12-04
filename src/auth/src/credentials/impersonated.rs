@@ -2265,8 +2265,10 @@ mod tests {
     async fn universe_domain_mds_source() -> TestResult {
         let server = Server::run();
         server.expect(
-            Expectation::matching(request::path(crate::mds::MDS_UNIVERSE_DOMAIN_URI))
-                .respond_with(status_code(200).body(crate::constants::DEFAULT_UNIVERSE_DOMAIN)),
+            Expectation::matching(request::path(crate::mds::MDS_UNIVERSE_DOMAIN_URI)).respond_with(
+                crate::mds::test_helpers::mds_status(200)
+                    .body(crate::constants::DEFAULT_UNIVERSE_DOMAIN),
+            ),
         );
         let source_credentials = crate::credentials::mds::Builder::default()
             .with_endpoint(format!("http://{}", server.addr()))
@@ -3269,7 +3271,7 @@ mod tests {
                 crate::mds::MDS_DEFAULT_URI
             )))
             .times(..)
-            .respond_with(json_encoded(json!({
+            .respond_with(crate::mds::test_helpers::mds_json(json!({
                 "access_token": "custom-ud-token",
                 "expires_in": 3600,
                 "token_type": "Bearer",

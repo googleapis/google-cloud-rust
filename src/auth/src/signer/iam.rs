@@ -465,7 +465,7 @@ mod tests {
                 crate::mds::MDS_DEFAULT_URI
             )))
             .times(..)
-            .respond_with(json_encoded(json!({
+            .respond_with(crate::mds::test_helpers::mds_json(json!({
                 "access_token": "custom-ud-token",
                 "expires_in": 3600,
                 "token_type": "Bearer",
@@ -474,7 +474,7 @@ mod tests {
         server.expect(
             Expectation::matching(request::path(crate::mds::MDS_UNIVERSE_DOMAIN_URI))
                 .times(3)
-                .respond_with(status_code(503).body("unavailable")),
+                .respond_with(crate::mds::test_helpers::mds_status(503).body("unavailable")),
         );
 
         let creds = crate::credentials::mds::Builder::default()

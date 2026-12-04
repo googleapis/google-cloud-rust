@@ -21,6 +21,7 @@
 
 use reqwest::{Client, ClientBuilder, redirect::Policy};
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::sync::OnceCell;
 
 /// Returns a [`ClientBuilder`] with automatic HTTP redirect following disabled.
@@ -53,6 +54,8 @@ enum Kind {
 pub(crate) struct LazyClient {
     cell: Arc<OnceCell<Client>>,
     kind: Kind,
+    connect_timeout: Option<Duration>,
+    request_timeout: Option<Duration>,
 }
 
 impl LazyClient {
@@ -61,6 +64,8 @@ impl LazyClient {
         Self {
             cell: Arc::new(OnceCell::new()),
             kind: Kind::Standard,
+            connect_timeout: None,
+            request_timeout: None,
         }
     }
 
@@ -70,6 +75,23 @@ impl LazyClient {
         Self {
             cell: Arc::new(OnceCell::new()),
             kind: Kind::Metadata,
+            connect_timeout: None,
+            request_timeout: None,
+        }
+    }
+
+    /// Creates a lazy [`Client`] for link-local metadata servers with redirects
+    /// disabled, environment proxies bypassed, and explicit connect and request
+    /// timeouts.
+    pub(crate) fn metadata_with_timeouts(
+        connect_timeout: Duration,
+        request_timeout: Duration,
+    ) -> Self {
+        Self {
+            cell: Arc::new(OnceCell::new()),
+            kind: Kind::Metadata,
+            connect_timeout: Some(connect_timeout),
+            request_timeout: Some(request_timeout),
         }
     }
 
@@ -77,10 +99,17 @@ impl LazyClient {
     pub(crate) async fn get(&self) -> std::result::Result<&Client, reqwest::Error> {
         self.cell
             .get_or_try_init(|| async {
-                match self.kind {
-                    Kind::Standard => builder().build(),
-                    Kind::Metadata => metadata_builder().build(),
+                let mut client_builder = match self.kind {
+                    Kind::Standard => builder(),
+                    Kind::Metadata => metadata_builder(),
+                };
+                if let Some(timeout) = self.connect_timeout {
+                    client_builder = client_builder.connect_timeout(timeout);
                 }
+                if let Some(timeout) = self.request_timeout {
+                    client_builder = client_builder.timeout(timeout);
+                }
+                client_builder.build()
             })
             .await
     }
@@ -94,6 +123,10 @@ mod tests {
 
     #[test_case(LazyClient::new(); "standard")]
     #[test_case(LazyClient::metadata(); "metadata")]
+    #[test_case(
+        LazyClient::metadata_with_timeouts(Duration::from_secs(2), Duration::from_secs(10));
+        "metadata_with_timeouts"
+    )]
     #[tokio::test]
     async fn lazy_client_initializes_lazily_and_reuses_instance(lazy: LazyClient) {
         assert!(!lazy.cell.initialized());
