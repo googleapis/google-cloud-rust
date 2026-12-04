@@ -274,11 +274,11 @@ In particular:
   than silently routing to production. (By contrast, empty or whitespace-only
   tuning variables such as `SPANNER_NUM_CHANNELS` or
   `SPANNER_DISABLE_BUILTIN_METRICS` are treated as unset.)
-- Test both precedence directions with `scoped_env::ScopedEnv`. Put
-  end-to-end tests that mutate `*_EMULATOR_HOST` or other builder-read
-  environment variables in a dedicated integration test binary (or synchronize
-  all colliding tests with `serial_test`), and clear ambient environment
-  variables in unit or conformance harnesses that test explicit endpoints.
+- Test both precedence directions with `scoped_env::ScopedEnv`. Put end-to-end
+  tests that mutate `*_EMULATOR_HOST` or other builder-read environment
+  variables in a dedicated integration test binary (or synchronize all colliding
+  tests with `serial_test`), and clear ambient environment variables in unit or
+  conformance harnesses that test explicit endpoints.
 
 ### Iterate with `next() -> Option<Result<T>>`
 
