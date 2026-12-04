@@ -80,6 +80,14 @@ const MLKEM1024_NEGATIVE_ADDR: &str = "localhost:7475";
 const MLKEM1024_NEGATIVE_ENDPOINT: &str = "https://localhost:7475";
 
 const TLS_GROUP_HEADER: &str = "x-showcase-tls-group";
+/// IANA TLS named group code for hybrid `X25519MLKEM768` (passed to `--tls-groups`).
+const TLS_GROUP_X25519MLKEM768_CODE: &str = "0x11ec";
+/// Expected `x-showcase-tls-group` header value for hybrid `X25519MLKEM768`.
+const TLS_GROUP_X25519MLKEM768_NAME: &str = "X25519MLKEM768";
+/// IANA TLS named group code for pure `MLKEM1024` (passed to `--tls-groups`).
+const TLS_GROUP_MLKEM1024_CODE: &str = "0x0202";
+/// Expected `x-showcase-tls-group` header value for pure `MLKEM1024`.
+const TLS_GROUP_MLKEM1024_NAME: &str = "MLKEM1024";
 
 /// Minimal protobuf wire representation of `EchoRequest` / `EchoResponse` for
 /// unary gRPC metadata header inspection via `gaxi::grpc::Client`.
@@ -110,8 +118,13 @@ impl Drop for ShowcaseTlsServer {
 pub async fn run() -> Result<()> {
     let _guard = google_cloud_test_utils::tracing::enable_tracing();
 
-    let _server =
-        spawn_showcase_tls_server(PQC_PORT, PQC_FALLBACK_PORT, "0x11ec", "x25519mlkem768").await?;
+    let _server = spawn_showcase_tls_server(
+        PQC_PORT,
+        PQC_FALLBACK_PORT,
+        TLS_GROUP_X25519MLKEM768_CODE,
+        "x25519mlkem768",
+    )
+    .await?;
 
     if let Err(e) = wait_until_ready(PQC_ENDPOINT).await {
         return Err(Error::msg(format!(
@@ -120,10 +133,10 @@ pub async fn run() -> Result<()> {
     }
 
     tracing::info!("testing default hybrid PQC transport (HTTP unary)");
-    test_pqc_http(PQC_ENDPOINT, "X25519MLKEM768").await?;
+    test_pqc_http(PQC_ENDPOINT, TLS_GROUP_X25519MLKEM768_NAME).await?;
 
     tracing::info!("testing default hybrid PQC transport (gRPC)");
-    test_pqc_grpc(PQC_ENDPOINT, "X25519MLKEM768").await?;
+    test_pqc_grpc(PQC_ENDPOINT, TLS_GROUP_X25519MLKEM768_NAME).await?;
 
     Ok(())
 }
@@ -139,7 +152,7 @@ pub async fn run_default_client_rejects_mlkem1024() -> Result<()> {
     let _server = spawn_showcase_tls_server(
         MLKEM1024_NEGATIVE_PORT,
         MLKEM1024_NEGATIVE_FALLBACK_PORT,
-        "0x0202",
+        TLS_GROUP_MLKEM1024_CODE,
         "mlkem1024_negative",
     )
     .await?;
@@ -222,7 +235,7 @@ pub async fn run_mlkem1024() -> Result<()> {
     let _server = spawn_showcase_tls_server(
         MLKEM1024_PORT,
         MLKEM1024_FALLBACK_PORT,
-        "0x0202",
+        TLS_GROUP_MLKEM1024_CODE,
         "mlkem1024",
     )
     .await?;
@@ -234,10 +247,10 @@ pub async fn run_mlkem1024() -> Result<()> {
     }
 
     tracing::info!("testing MLKEM1024 opt-in transport (HTTP unary)");
-    test_pqc_http(MLKEM1024_ENDPOINT, "MLKEM1024").await?;
+    test_pqc_http(MLKEM1024_ENDPOINT, TLS_GROUP_MLKEM1024_NAME).await?;
 
     tracing::info!("testing MLKEM1024 opt-in transport (gRPC)");
-    test_pqc_grpc(MLKEM1024_ENDPOINT, "MLKEM1024").await?;
+    test_pqc_grpc(MLKEM1024_ENDPOINT, TLS_GROUP_MLKEM1024_NAME).await?;
 
     Ok(())
 }

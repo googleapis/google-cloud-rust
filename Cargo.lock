@@ -7565,7 +7565,6 @@ dependencies = [
  "prost",
  "rustls",
  "scoped-env",
- "serial_test",
  "tokio",
  "tracing",
  "uuid",
