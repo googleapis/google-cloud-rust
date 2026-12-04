@@ -298,6 +298,11 @@ impl Builder {
         }
     }
 
+    pub(crate) fn without_access_boundary(mut self) -> Self {
+        self.is_access_boundary_enabled = false;
+        self
+    }
+
     fn build_token_provider(self) -> TokenProviderWithRetry<MDSAccessTokenProvider> {
         let tp = MDSAccessTokenProvider::builder()
             .endpoint(self.endpoint)
@@ -581,11 +586,6 @@ mod tests {
     impl Builder {
         fn maybe_iam_endpoint_override(mut self, iam_endpoint_override: Option<String>) -> Self {
             self.iam_endpoint_override = iam_endpoint_override;
-            self
-        }
-
-        pub(crate) fn without_access_boundary(mut self) -> Self {
-            self.is_access_boundary_enabled = false;
             self
         }
     }

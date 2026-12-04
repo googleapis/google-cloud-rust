@@ -94,8 +94,8 @@ use crate::build_errors::Error as BuilderError;
 use crate::constants::DEFAULT_SCOPE;
 use crate::credentials::dynamic::{AccessTokenCredentialsProvider, CredentialsProvider};
 use crate::credentials::{
-    AccessToken, AccessTokenCredentials, CacheableResource, Credentials, build_credentials,
-    extract_credential_type,
+    AccessToken, AccessTokenCredentials, CacheableResource, Credentials,
+    build_credentials_without_access_boundary, extract_credential_type,
 };
 use crate::errors::{self, CredentialsError};
 use crate::headers_util::{
@@ -550,6 +550,11 @@ impl Builder {
         self
     }
 
+    pub(crate) fn without_access_boundary(mut self) -> Self {
+        self.is_access_boundary_enabled = false;
+        self
+    }
+
     /// Returns a [Credentials] instance with the configured settings.
     ///
     /// # Errors
@@ -623,10 +628,6 @@ impl Builder {
         let iam_endpoint_override = self.iam_endpoint_override.clone();
         let (token_provider, quota_project_id, source_credentials) = self.build_components()?;
         let universe_domain_override = token_provider.inner.universe_domain.clone();
-        let access_boundary_url = crate::access_boundary::service_account_lookup_url(
-            &client_email,
-            iam_endpoint_override.as_deref(),
-        );
         let creds = ImpersonatedServiceAccount {
             token_provider: TokenCache::new(token_provider),
             quota_project_id,
@@ -638,9 +639,14 @@ impl Builder {
             return Ok(CredentialsWithAccessBoundary::new_no_op(creds));
         }
 
+        let access_boundary_url = crate::access_boundary::service_account_lookup_url(
+            &client_email,
+            iam_endpoint_override.as_deref(),
+        );
+
         Ok(CredentialsWithAccessBoundary::new(
             creds,
-            Some(access_boundary_url),
+            access_boundary_url,
         ))
     }
 
@@ -824,7 +830,7 @@ pub(crate) fn build_components_from_json(
         .as_deref()
         .or(config.universe_domain.as_deref())
         .map(str::to_string);
-    let source_credentials = build_credentials(
+    let source_credentials = build_credentials_without_access_boundary(
         Some(config.source_credentials),
         None,
         None,
@@ -844,14 +850,51 @@ pub(crate) fn build_components_from_json(
     })
 }
 
-fn extract_client_email(service_account_impersonation_url: &str) -> BuildResult<String> {
-    let mut parts = service_account_impersonation_url.split("/serviceAccounts/");
-    match (parts.nth(1), parts.next()) {
-        (Some(email), None) => Ok(email.trim_end_matches(":generateAccessToken").to_string()),
-        _ => Err(BuilderError::parsing(
-            "invalid service account impersonation URL",
-        )),
+pub(crate) fn extract_client_email(service_account_impersonation_url: &str) -> BuildResult<String> {
+    let err = || BuilderError::parsing("invalid service account impersonation URL");
+    let url_path = service_account_impersonation_url
+        .split(['?', '#'])
+        .next()
+        .unwrap_or("");
+    let mut parts = url_path.split("/serviceAccounts/");
+    let path_segment = match (parts.nth(1), parts.next()) {
+        (Some(segment), None) => segment,
+        _ => return Err(err()),
+    };
+    if path_segment.contains(['/', '\\'])
+        || path_segment
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control())
+    {
+        return Err(err());
     }
+    let email = if let Some((local, rest)) = path_segment.split_once('@') {
+        if local.is_empty() || rest.contains('@') {
+            return Err(err());
+        }
+        let domain = match rest.split_once(':') {
+            Some((domain, method))
+                if !domain.is_empty() && !method.is_empty() && !method.contains(':') =>
+            {
+                domain
+            }
+            Some(_) => return Err(err()),
+            None if !rest.is_empty() => rest,
+            None => return Err(err()),
+        };
+        format!("{local}@{domain}")
+    } else {
+        let principal = match path_segment.split_once(':') {
+            Some((principal, method)) if !method.is_empty() && !method.contains(':') => principal,
+            Some(_) => return Err(err()),
+            None => path_segment,
+        };
+        principal.to_string()
+    };
+    if email.is_empty() || email == "." || email == ".." {
+        return Err(err());
+    }
+    Ok(email)
 }
 
 pub(crate) fn build_components_from_credentials(
@@ -1194,11 +1237,6 @@ mod tests {
     impl Builder {
         fn maybe_iam_endpoint_override(mut self, iam_endpoint_override: Option<String>) -> Self {
             self.iam_endpoint_override = iam_endpoint_override;
-            self
-        }
-
-        fn without_access_boundary(mut self) -> Self {
-            self.is_access_boundary_enabled = false;
             self
         }
 
@@ -3409,6 +3447,195 @@ mod tests {
         Ok(())
     }
 
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
+        Some("sa@proj.iam.gserviceaccount.com");
+        "generate_access_token"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateIdToken",
+        Some("sa@proj.iam.gserviceaccount.com");
+        "generate_id_token"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:signBlob",
+        Some("sa@proj.iam.gserviceaccount.com");
+        "sign_blob"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken?alt=json",
+        Some("sa@proj.iam.gserviceaccount.com");
+        "with_query_params"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken?redirect=https://example.com/a:b#frag",
+        Some("sa@proj.iam.gserviceaccount.com");
+        "with_query_containing_slash_and_colon"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com#frag",
+        Some("sa@proj.iam.gserviceaccount.com");
+        "with_fragment_no_method"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com",
+        Some("sa@proj.iam.gserviceaccount.com");
+        "no_method_suffix"
+    )]
+    #[test_case(
+        "http://127.0.0.1:8080/v1/projects/-/serviceAccounts/test-principal:generateAccessToken",
+        Some("test-principal");
+        "localhost_with_port"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/:generateAccessToken",
+        None;
+        "empty_email_with_method"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/",
+        None;
+        "empty_email"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:",
+        None;
+        "empty_method_after_colon"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken:extra",
+        None;
+        "multiple_colons_in_segment"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com/extra",
+        None;
+        "extra_path_segment"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken/extra",
+        None;
+        "extra_path_segment_after_method"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/a/serviceAccounts/b:generateAccessToken",
+        None;
+        "duplicate_service_accounts_segment"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/example.com:my-proj@appspot.gserviceaccount.com:generateAccessToken",
+        Some("example.com:my-proj@appspot.gserviceaccount.com");
+        "domain_scoped_app_engine_sa_with_method"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/example.com:my-proj@appspot.gserviceaccount.com",
+        Some("example.com:my-proj@appspot.gserviceaccount.com");
+        "domain_scoped_app_engine_sa_no_method"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/example.com:my-proj@appspot.gserviceaccount.com:",
+        None;
+        "domain_scoped_app_engine_sa_empty_method"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/example.com:my-proj@appspot.gserviceaccount.com:generateAccessToken:extra",
+        None;
+        "domain_scoped_app_engine_sa_multiple_colons_after_domain"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/sa@:generateAccessToken",
+        None;
+        "empty_domain"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/@proj.iam.gserviceaccount.com:generateAccessToken",
+        None;
+        "empty_local_part"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/..:generateAccessToken",
+        None;
+        "dot_dot_principal"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/.:generateAccessToken",
+        None;
+        "dot_principal"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/sa @proj.iam.gserviceaccount.com:generateAccessToken",
+        None;
+        "whitespace_in_email"
+    )]
+    #[test_case(
+        "https://example.com/impersonate?next=/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
+        None;
+        "service_accounts_in_query_only"
+    )]
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken?next=/serviceAccounts/other",
+        Some("sa@proj.iam.gserviceaccount.com");
+        "service_accounts_also_in_query"
+    )]
+    #[test_case(
+        "http://example.com/test-principal:generateAccessToken",
+        None;
+        "missing_service_accounts_segment"
+    )]
+    fn test_extract_client_email(url: &str, expected: Option<&str>) {
+        let actual = extract_client_email(url);
+        match expected {
+            Some(email) => assert_eq!(actual.unwrap(), email),
+            None => {
+                let err = actual.unwrap_err();
+                assert!(err.is_parsing(), "{err:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn build_components_from_json_does_not_spawn_source_access_boundary() -> TestResult {
+        // Sync test without a Tokio runtime: if internal `source_credentials` spawned
+        // a background RAB refresh task when trust boundaries are enabled, `tokio::spawn`
+        // would panic here.
+        let sources = [
+            json!({
+                "type": "service_account",
+                "client_email": "source@test.iam.gserviceaccount.com",
+                "private_key_id": "test-key-id",
+                "private_key": Value::from(PKCS8_PK.clone()),
+                "project_id": "test-project",
+            }),
+            json!({
+                "type": "external_account",
+                "audience": "//iam.googleapis.com/projects/12345/locations/global/workloadIdentityPools/my-pool/providers/my-provider",
+                "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+                "token_url": "http://127.0.0.1:1/token",
+                "credential_source": {
+                    "file": "/nonexistent-test-token-file"
+                }
+            }),
+            json!({
+                "type": "external_account_authorized_user",
+                "audience": "//iam.googleapis.com/locations/global/workforcePools/my-pool/providers/my-provider",
+                "client_id": "test-client-id",
+                "client_secret": "test-client-secret",
+                "refresh_token": "test-refresh-token",
+                "token_url": "http://127.0.0.1:1/oauthtoken",
+            }),
+        ];
+
+        for source in sources {
+            let impersonated_json = json!({
+                "type": "impersonated_service_account",
+                "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/target@test.iam.gserviceaccount.com:generateAccessToken",
+                "source_credentials": source,
+            });
+            let _components = build_components_from_json(impersonated_json, None)?;
+        }
+        Ok(())
+    }
+
     #[tokio::test]
     #[parallel]
     async fn test_generate_access_token_redacts_error_body() -> TestResult {
@@ -3716,6 +3943,118 @@ mod tests {
             get_access_boundary_from_headers(headers).as_deref(),
             Some("0x1234")
         );
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    async fn e2e_access_boundary_json_source_does_not_query_source_boundary() -> TestResult {
+        use crate::constants::TRUST_BOUNDARY_HEADER;
+        use crate::credentials::tests::{get_access_boundary_from_headers, get_token_from_headers};
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/subject_token")).respond_with(
+                json_encoded(json!({
+                    "access_token": "subject-token",
+                })),
+            ),
+        );
+        server.expect(
+            Expectation::matching(request::method_path("POST", "/sts-token")).respond_with(
+                json_encoded(json!({
+                    "access_token": "sts-source-token",
+                    "issued_token_type": "urn:ietf:params:oauth:token-type:access_token",
+                    "token_type": "Bearer",
+                    "expires_in": 3600,
+                })),
+            ),
+        );
+
+        let expire_time = (OffsetDateTime::now_utc() + time::Duration::hours(1))
+            .format(&time::format_description::well_known::Rfc3339)?;
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path(
+                    "POST",
+                    "/v1/projects/-/serviceAccounts/target-sa@test.iam.gserviceaccount.com:generateAccessToken"
+                ),
+                request::headers(not(contains(key(TRUST_BOUNDARY_HEADER)))),
+            ])
+            .times(2)
+            .respond_with(json_encoded(json!({
+                "accessToken": "target-impersonated-token",
+                "expireTime": expire_time,
+            }))),
+        );
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path(
+                    "GET",
+                    "/v1/projects/-/serviceAccounts/target-sa@test.iam.gserviceaccount.com/allowedLocations"
+                ),
+                request::headers(contains((
+                    "authorization",
+                    "Bearer target-impersonated-token"
+                ))),
+            ])
+            .times(2)
+            .respond_with(json_encoded(json!({
+                "locations": ["us-central1"],
+                "encodedLocations": "0x7777",
+            }))),
+        );
+
+        let iam_endpoint = server
+            .url("/")
+            .to_string()
+            .trim_end_matches('/')
+            .to_string();
+        let impersonation_url = server
+            .url("/v1/projects/-/serviceAccounts/target-sa@test.iam.gserviceaccount.com:generateAccessToken")
+            .to_string();
+
+        let sa_source = json!({
+            "type": "service_account",
+            "client_email": "source-sa@test.iam.gserviceaccount.com",
+            "private_key_id": "test-key-id",
+            "private_key": Value::from(PKCS8_PK.clone()),
+            "project_id": "test-project",
+        });
+        let ext_source = json!({
+            "type": "external_account",
+            "audience": "//iam.googleapis.com/projects/12345/locations/global/workloadIdentityPools/source-pool/providers/source-provider",
+            "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+            "token_url": server.url("/sts-token").to_string(),
+            "credential_source": {
+                "url": server.url("/subject_token").to_string(),
+                "format": {
+                    "type": "json",
+                    "subject_token_field_name": "access_token"
+                }
+            }
+        });
+
+        for source in [sa_source, ext_source] {
+            let impersonated_json = json!({
+                "type": "impersonated_service_account",
+                "service_account_impersonation_url": impersonation_url,
+                "source_credentials": source,
+            });
+            let creds = Builder::new(impersonated_json)
+                .maybe_iam_endpoint_override(Some(iam_endpoint.clone()))
+                .build_credentials()?;
+
+            creds.wait_for_boundary().await;
+
+            let headers = creds.headers(Extensions::new()).await?;
+            let token = get_token_from_headers(headers.clone());
+            let access_boundary = get_access_boundary_from_headers(headers);
+            assert_eq!(token.as_deref(), Some("target-impersonated-token"));
+            assert_eq!(access_boundary.as_deref(), Some("0x7777"));
+        }
+
         Ok(())
     }
 }

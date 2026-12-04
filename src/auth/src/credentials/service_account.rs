@@ -209,6 +209,7 @@ pub struct Builder {
     quota_project_id: Option<String>,
     universe_domain: Option<String>,
     iam_endpoint_override: Option<String>,
+    is_access_boundary_enabled: bool,
 }
 
 impl Builder {
@@ -225,6 +226,7 @@ impl Builder {
             quota_project_id: None,
             universe_domain: None,
             iam_endpoint_override: None,
+            is_access_boundary_enabled: true,
         }
     }
 
@@ -300,6 +302,11 @@ impl Builder {
         self
     }
 
+    pub(crate) fn without_access_boundary(mut self) -> Self {
+        self.is_access_boundary_enabled = false;
+        self
+    }
+
     fn build_token_provider(self) -> BuildResult<ServiceAccountTokenProvider> {
         let service_account_key =
             serde_json::from_value::<ServiceAccountKey>(self.service_account_key)
@@ -370,6 +377,7 @@ impl Builder {
     fn build_credentials(
         self,
     ) -> BuildResult<CredentialsWithAccessBoundary<ServiceAccountCredentials<TokenCache>>> {
+        let is_access_boundary_enabled = self.is_access_boundary_enabled;
         let iam_endpoint = self.iam_endpoint_override.clone();
         let quota_project_id = self.quota_project_id.clone();
         let universe_domain_override = self.universe_domain.clone();
@@ -380,19 +388,22 @@ impl Builder {
             .as_deref()
             .map(crate::universe_domain::parse_universe_domain)
             .transpose()?;
-        let access_boundary_url = crate::access_boundary::service_account_lookup_url(
-            &client_email,
-            iam_endpoint.as_deref(),
-        );
         let creds = ServiceAccountCredentials {
             quota_project_id,
             token_provider: TokenCache::new(token_provider),
             universe_domain,
         };
+        if !is_access_boundary_enabled {
+            return Ok(CredentialsWithAccessBoundary::new_no_op(creds));
+        }
+        let access_boundary_url = crate::access_boundary::service_account_lookup_url(
+            &client_email,
+            iam_endpoint.as_deref(),
+        );
 
         Ok(CredentialsWithAccessBoundary::new(
             creds,
-            Some(access_boundary_url),
+            access_boundary_url,
         ))
     }
 

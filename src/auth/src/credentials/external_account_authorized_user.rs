@@ -96,6 +96,7 @@ pub struct Builder {
     universe_domain: Option<String>,
     retry_builder: RetryTokenProviderBuilder,
     iam_endpoint_override: Option<String>,
+    is_access_boundary_enabled: bool,
 }
 
 impl Builder {
@@ -111,6 +112,7 @@ impl Builder {
             universe_domain: None,
             retry_builder: RetryTokenProviderBuilder::default(),
             iam_endpoint_override: None,
+            is_access_boundary_enabled: true,
         }
     }
 
@@ -268,6 +270,11 @@ impl Builder {
         self
     }
 
+    pub(crate) fn without_access_boundary(mut self) -> Self {
+        self.is_access_boundary_enabled = false;
+        self
+    }
+
     /// Returns a [Credentials] instance with the configured settings.
     ///
     /// # Errors
@@ -357,6 +364,7 @@ impl Builder {
     ) -> BuildResult<
         CredentialsWithAccessBoundary<ExternalAccountAuthorizedUserCredentials<TokenCache>>,
     > {
+        let is_access_boundary_enabled = self.is_access_boundary_enabled;
         let ExternalAccountAuthorizedUserComponents {
             token_provider,
             quota_project_id,
@@ -372,10 +380,12 @@ impl Builder {
             universe_domain,
         };
 
-        Ok(CredentialsWithAccessBoundary::new(
-            creds,
-            access_boundary_url,
-        ))
+        match access_boundary_url {
+            Some(url) if is_access_boundary_enabled => {
+                Ok(CredentialsWithAccessBoundary::new(creds, url))
+            }
+            _ => Ok(CredentialsWithAccessBoundary::new_no_op(creds)),
+        }
     }
 }
 
@@ -822,6 +832,7 @@ mod tests {
         let creds = Builder::new(json)
             .with_token_url(server.url("/token").to_string())
             .with_quota_project_id("test-project")
+            .without_access_boundary()
             .build()?;
 
         for _ in 0..2 {
@@ -845,6 +856,7 @@ mod tests {
         );
 
         let creds = Builder::new(authorized_user_json(server.url("/token").to_string()))
+            .without_access_boundary()
             .build_access_token_credentials()?;
         let token = creds.access_token().await?;
         assert_eq!(token.token, "test-access-token");
@@ -868,6 +880,7 @@ mod tests {
             .with_retry_policy(get_mock_auth_retry_policy(3))
             .with_backoff_policy(get_mock_backoff_policy())
             .with_retry_throttler(get_mock_retry_throttler())
+            .without_access_boundary()
             .build()?;
         let token = get_token_from_headers(creds.headers(Extensions::new()).await?);
         assert_eq!(token.as_deref(), Some("test-access-token"));
@@ -888,6 +901,7 @@ mod tests {
             .with_retry_policy(get_mock_auth_retry_policy(3))
             .with_backoff_policy(get_mock_backoff_policy())
             .with_retry_throttler(get_mock_retry_throttler())
+            .without_access_boundary()
             .build()?;
         let err = creds.headers(Extensions::new()).await.unwrap_err();
         assert!(!err.is_transient(), "{err:?}");
@@ -903,9 +917,33 @@ mod tests {
                 .respond_with(json_encoded("bad json".to_string())),
         );
 
-        let creds = Builder::new(authorized_user_json(server.url("/token").to_string())).build()?;
+        let creds = Builder::new(authorized_user_json(server.url("/token").to_string()))
+            .without_access_boundary()
+            .build()?;
         let err = creds.headers(Extensions::new()).await.unwrap_err();
         assert!(!err.is_transient(), "{err:?}");
+        Ok(())
+    }
+
+    #[test_case(None; "missing_audience")]
+    #[test_case(Some("not-a-workforce-pool"); "unrecognized_audience")]
+    fn missing_or_unrecognized_audience_uses_no_op_access_boundary(
+        audience: Option<&str>,
+    ) -> TestResult {
+        let mut json = serde_json::json!({
+            "type": "external_account_authorized_user",
+            "client_id": "test-client-id",
+            "client_secret": "test-client-secret",
+            "refresh_token": "test-refresh-token",
+            "token_url": "http://127.0.0.1:1/token",
+        });
+        if let Some(audience) = audience {
+            json["audience"] = audience.into();
+        }
+        // Sync test without a Tokio runtime: verifies `new_no_op()` is used and
+        // no background refresh task is spawned even when trust boundaries are enabled.
+        let creds = Builder::new(json).build_credentials()?;
+        assert!(!creds.has_refresh_task());
         Ok(())
     }
 

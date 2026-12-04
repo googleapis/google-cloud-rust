@@ -813,14 +813,41 @@ fn build_credentials(
     scopes: Option<Vec<String>>,
     universe_domain: Option<String>,
 ) -> BuildResult<AccessTokenCredentials> {
+    build_credentials_with_options(json, quota_project_id, scopes, universe_domain, true)
+}
+
+pub(crate) fn build_credentials_without_access_boundary(
+    json: Option<Value>,
+    quota_project_id: Option<String>,
+    scopes: Option<Vec<String>>,
+    universe_domain: Option<String>,
+) -> BuildResult<AccessTokenCredentials> {
+    build_credentials_with_options(json, quota_project_id, scopes, universe_domain, false)
+}
+
+fn build_credentials_with_options(
+    json: Option<Value>,
+    quota_project_id: Option<String>,
+    scopes: Option<Vec<String>>,
+    universe_domain: Option<String>,
+    is_access_boundary_enabled: bool,
+) -> BuildResult<AccessTokenCredentials> {
     match json {
-        None => config_builder!(
-            mds::Builder::from_adc(),
-            quota_project_id,
-            scopes,
-            universe_domain.clone(),
-            |b: mds::Builder, s: Vec<String>| b.with_scopes(s)
-        ),
+        None => {
+            let builder = mds::Builder::from_adc();
+            let builder = if is_access_boundary_enabled {
+                builder
+            } else {
+                builder.without_access_boundary()
+            };
+            config_builder!(
+                builder,
+                quota_project_id,
+                scopes,
+                universe_domain.clone(),
+                |b: mds::Builder, s: Vec<String>| b.with_scopes(s)
+            )
+        }
         Some(json) => {
             let cred_type = extract_credential_type(&json)?;
             match cred_type {
@@ -833,37 +860,70 @@ fn build_credentials(
                         |b: user_account::Builder, s: Vec<String>| b.with_scopes(s)
                     )
                 }
-                "service_account" => config_builder!(
-                    service_account::Builder::new(json),
-                    quota_project_id,
-                    scopes,
-                    universe_domain.clone(),
-                    |b: service_account::Builder, s: Vec<String>| b
-                        .with_access_specifier(service_account::AccessSpecifier::from_scopes(s))
-                ),
-                "impersonated_service_account" => {
+                "service_account" => {
+                    let builder = service_account::Builder::new(json);
+                    let builder = if is_access_boundary_enabled {
+                        builder
+                    } else {
+                        builder.without_access_boundary()
+                    };
                     config_builder!(
-                        impersonated::Builder::new(json),
+                        builder,
+                        quota_project_id,
+                        scopes,
+                        universe_domain.clone(),
+                        |b: service_account::Builder, s: Vec<String>| b.with_access_specifier(
+                            service_account::AccessSpecifier::from_scopes(s)
+                        )
+                    )
+                }
+                "impersonated_service_account" => {
+                    let builder = impersonated::Builder::new(json);
+                    let builder = if is_access_boundary_enabled {
+                        builder
+                    } else {
+                        builder.without_access_boundary()
+                    };
+                    config_builder!(
+                        builder,
                         quota_project_id,
                         scopes,
                         universe_domain.clone(),
                         |b: impersonated::Builder, s: Vec<String>| b.with_scopes(s)
                     )
                 }
-                "external_account" => config_builder!(
-                    external_account::Builder::new(json),
-                    quota_project_id,
-                    scopes,
-                    universe_domain.clone(),
-                    |b: external_account::Builder, s: Vec<String>| b.with_scopes(s)
-                ),
-                "external_account_authorized_user" => config_builder!(
-                    external_account_authorized_user::Builder::new(json),
-                    quota_project_id,
-                    scopes,
-                    universe_domain.clone(),
-                    |b: external_account_authorized_user::Builder, s: Vec<String>| b.with_scopes(s)
-                ),
+                "external_account" => {
+                    let builder = external_account::Builder::new(json);
+                    let builder = if is_access_boundary_enabled {
+                        builder
+                    } else {
+                        builder.without_access_boundary()
+                    };
+                    config_builder!(
+                        builder,
+                        quota_project_id,
+                        scopes,
+                        universe_domain.clone(),
+                        |b: external_account::Builder, s: Vec<String>| b.with_scopes(s)
+                    )
+                }
+                "external_account_authorized_user" => {
+                    let builder = external_account_authorized_user::Builder::new(json);
+                    let builder = if is_access_boundary_enabled {
+                        builder
+                    } else {
+                        builder.without_access_boundary()
+                    };
+                    config_builder!(
+                        builder,
+                        quota_project_id,
+                        scopes,
+                        universe_domain.clone(),
+                        |b: external_account_authorized_user::Builder, s: Vec<String>| {
+                            b.with_scopes(s)
+                        }
+                    )
+                }
                 "gdch_service_account" => Err(BuilderError::not_supported(format!(
                     "{cred_type}, use gdch::Builder directly."
                 ))),
@@ -1724,6 +1784,28 @@ pub(crate) mod tests {
         #[allow(deprecated)]
         let legacy = creds.universe_domain().await;
         assert_eq!(legacy.as_deref(), Some("custom-universe.com"));
+        Ok(())
+    }
+    #[test]
+    fn build_credentials_without_access_boundary_does_not_spawn_refresh_task() -> TestResult {
+        // Sync test without a Tokio runtime: verifies none of the RAB-capable
+        // credential builders spawn a refresh task when built without access boundaries.
+        let _mds = build_credentials_without_access_boundary(None, None, None, None)?;
+
+        let impersonated_json = serde_json::json!({
+            "type": "impersonated_service_account",
+            "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/target@test.iam.gserviceaccount.com:generateAccessToken",
+            "source_credentials": {
+                "type": "service_account",
+                "client_email": "source@test.iam.gserviceaccount.com",
+                "private_key_id": "test-key-id",
+                "private_key": Value::from(PKCS8_PK.clone()),
+                "project_id": "test-project",
+            }
+        });
+        let _impersonated =
+            build_credentials_without_access_boundary(Some(impersonated_json), None, None, None)?;
+
         Ok(())
     }
 }

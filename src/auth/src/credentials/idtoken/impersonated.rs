@@ -1153,4 +1153,129 @@ mod tests {
         assert_error_chain_redacts(&err, CANARY_SECRET);
         Ok(())
     }
+
+    #[test]
+    fn build_from_json_does_not_spawn_access_boundary() -> TestResult {
+        use crate::credentials::tests::PKCS8_PK;
+
+        // Sync test without a Tokio runtime: verifies neither ID token impersonated
+        // credentials nor their internal source credentials spawn a RAB refresh task
+        // when trust boundaries are enabled.
+        let sources = [
+            json!({
+                "type": "service_account",
+                "client_email": "source@test.iam.gserviceaccount.com",
+                "private_key_id": "test-key-id",
+                "private_key": serde_json::Value::from(PKCS8_PK.clone()),
+                "project_id": "test-project",
+            }),
+            json!({
+                "type": "external_account",
+                "audience": "//iam.googleapis.com/projects/12345/locations/global/workloadIdentityPools/my-pool/providers/my-provider",
+                "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+                "token_url": "http://127.0.0.1:1/token",
+                "credential_source": {
+                    "file": "/nonexistent-test-token-file"
+                }
+            }),
+            json!({
+                "type": "external_account_authorized_user",
+                "audience": "//iam.googleapis.com/locations/global/workforcePools/my-pool/providers/my-provider",
+                "client_id": "test-client-id",
+                "client_secret": "test-client-secret",
+                "refresh_token": "test-refresh-token",
+                "token_url": "http://127.0.0.1:1/oauthtoken",
+            }),
+        ];
+
+        for source in sources {
+            let impersonated_json = json!({
+                "type": "impersonated_service_account",
+                "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/target@test.iam.gserviceaccount.com:generateAccessToken",
+                "source_credentials": source,
+            });
+            let _creds = Builder::new("https://my-service.a.run.app", impersonated_json).build()?;
+        }
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    async fn e2e_idtoken_impersonated_no_access_boundary_calls() -> TestResult {
+        use crate::constants::TRUST_BOUNDARY_HEADER;
+        use crate::credentials::tests::PKCS8_PK;
+
+        let audience = "https://my-service.a.run.app";
+        let token_string = generate_test_id_token(audience);
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/subject_token")).respond_with(
+                json_encoded(json!({
+                    "access_token": "subject-token",
+                })),
+            ),
+        );
+        server.expect(
+            Expectation::matching(request::method_path("POST", "/sts-token")).respond_with(
+                json_encoded(json!({
+                    "access_token": "sts-source-token",
+                    "issued_token_type": "urn:ietf:params:oauth:token-type:access_token",
+                    "token_type": "Bearer",
+                    "expires_in": 3600,
+                })),
+            ),
+        );
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path(
+                    "POST",
+                    "/v1/projects/-/serviceAccounts/target-sa@test.iam.gserviceaccount.com:generateIdToken"
+                ),
+                request::headers(not(contains(key(TRUST_BOUNDARY_HEADER)))),
+            ])
+            .times(2)
+            .respond_with(json_encoded(json!({
+                "token": token_string,
+            }))),
+        );
+
+        let impersonation_url = server
+            .url("/v1/projects/-/serviceAccounts/target-sa@test.iam.gserviceaccount.com:generateAccessToken")
+            .to_string();
+
+        let sa_source = json!({
+            "type": "service_account",
+            "client_email": "source-sa@test.iam.gserviceaccount.com",
+            "private_key_id": "test-key-id",
+            "private_key": serde_json::Value::from(PKCS8_PK.clone()),
+            "project_id": "test-project",
+        });
+        let ext_source = json!({
+            "type": "external_account",
+            "audience": "//iam.googleapis.com/projects/12345/locations/global/workloadIdentityPools/source-pool/providers/source-provider",
+            "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+            "token_url": server.url("/sts-token").to_string(),
+            "credential_source": {
+                "url": server.url("/subject_token").to_string(),
+                "format": {
+                    "type": "json",
+                    "subject_token_field_name": "access_token"
+                }
+            }
+        });
+
+        for source in [sa_source, ext_source] {
+            let impersonated_json = json!({
+                "type": "impersonated_service_account",
+                "service_account_impersonation_url": impersonation_url,
+                "source_credentials": source,
+            });
+            let creds = Builder::new(audience, impersonated_json).build()?;
+            let id_token = creds.id_token().await?;
+            assert_eq!(id_token, token_string);
+        }
+
+        Ok(())
+    }
 }
