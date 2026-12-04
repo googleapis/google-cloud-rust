@@ -562,7 +562,7 @@ pub(crate) struct AuthorizedUser {
 }
 
 fn validate_universe_domain(universe_domain: Option<&str>) -> BuildResult<()> {
-    if !crate::universe_domain::is_default_universe_domain(universe_domain) {
+    if universe_domain.is_some_and(|ud| !crate::universe_domain::is_default_universe_domain(ud)) {
         return Err(BuilderError::not_supported(
             "User Account Credentials are not supported in universes other than googleapis.com",
         ));

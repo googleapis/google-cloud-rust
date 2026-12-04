@@ -2175,7 +2175,11 @@ mod tests {
         let creds = builder.build()?;
         let universe_domain = creds.universe_domain().await;
 
-        assert!(is_default_universe_domain(universe_domain.as_deref()));
+        assert!(
+            universe_domain
+                .as_deref()
+                .is_some_and(is_default_universe_domain)
+        );
 
         Ok(())
     }

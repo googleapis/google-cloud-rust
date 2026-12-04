@@ -18,6 +18,7 @@ use crate::credentials::{
     AccessToken, AccessTokenCredentialsProvider, CacheableResource, CredentialsProvider, dynamic,
 };
 use crate::mds::client::Client as MDSClient;
+use crate::universe_domain::is_default_universe_domain;
 use crate::{Result, errors};
 use google_cloud_gax::Result as GaxResult;
 use google_cloud_gax::backoff_policy::BackoffPolicy;
@@ -417,7 +418,10 @@ where
             return Err(errors::non_retryable_from_str("credentials dropped"));
         };
         let universe_domain = credentials.try_universe_domain().await?;
-        if universe_domain.as_deref() != Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN) {
+        if !universe_domain
+            .as_deref()
+            .is_some_and(is_default_universe_domain)
+        {
             return Ok(None);
         }
         let Some(url) = self.url.as_ref() else {
@@ -450,7 +454,10 @@ where
             return Err(errors::non_retryable_from_str("credentials dropped"));
         };
         let universe_domain = credentials.try_universe_domain().await?;
-        if universe_domain.as_deref() != Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN) {
+        if !universe_domain
+            .as_deref()
+            .is_some_and(is_default_universe_domain)
+        {
             return Ok(None);
         }
 
