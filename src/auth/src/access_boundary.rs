@@ -595,14 +595,8 @@ async fn fetch_access_boundary_call(
         .await
         .map_err(GaxError::io)?;
 
-    let status = resp.status();
-    if !status.is_success() {
-        let err_headers = resp.headers().clone();
-        let err_payload = resp
-            .bytes()
-            .await
-            .map_err(|e| GaxError::transport(err_headers.clone(), e))?;
-        return Err(GaxError::http(status.as_u16(), err_headers, err_payload));
+    if !resp.status().is_success() {
+        return Err(crate::errors::gax_error_from_http_response(resp).await);
     }
 
     resp.json().await.map_err(GaxError::io)
@@ -1661,6 +1655,35 @@ pub(crate) mod tests {
         Ok(())
     }
 
+    #[tokio::test]
+    async fn fetch_access_boundary_redacts_error_body() -> TestResult {
+        use crate::errors::tests::{CANARY_SECRET, assert_error_chain_redacts};
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path(
+                "GET",
+                "/v1/projects/-/serviceAccounts/test@example.com/allowedLocations",
+            ))
+            .respond_with(status_code(403).body(format!("raw body {CANARY_SECRET}"))),
+        );
+
+        let client = Client::new();
+        let headers = CacheableResource::New {
+            entity_tag: EntityTag::default(),
+            data: HeaderMap::new(),
+        };
+        let url = server
+            .url("/v1/projects/-/serviceAccounts/test@example.com/allowedLocations")
+            .to_string();
+        let Err(err) = fetch_access_boundary_call(&client, &url, headers).await else {
+            panic!("expected error");
+        };
+
+        assert_eq!(err.http_status_code(), Some(403));
+        assert_error_chain_redacts(&err, CANARY_SECRET);
+        Ok(())
+    }
     /// Makes the tests go faster.
     fn test_backoff_policy() -> ExponentialBackoff {
         ExponentialBackoffBuilder::new()

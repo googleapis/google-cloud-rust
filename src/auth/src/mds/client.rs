@@ -199,20 +199,10 @@ impl Client {
 
     async fn check_response_status(
         response: reqwest::Response,
-        error_message: String,
+        _error_message: String,
     ) -> Result<reqwest::Response, GaxError> {
-        let status = response.status();
-        if !status.is_success() {
-            let err_headers = response.headers().clone();
-            let err_payload = response
-                .bytes()
-                .await
-                .map_err(|e| GaxError::transport(err_headers.clone(), e))?;
-            return Err(GaxError::http(
-                status.as_u16(),
-                err_headers,
-                format!("{error_message} :{err_payload:?}").into(),
-            ));
+        if !response.status().is_success() {
+            return Err(crate::errors::gax_error_from_http_response(response).await);
         }
         Ok(response)
     }
@@ -1116,5 +1106,27 @@ mod tests {
         assert_eq!(domain, "my-universe-domain.com");
 
         Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn test_error_redacts_response_body() {
+        use crate::errors::tests::{CANARY_SECRET, assert_error_chain_redacts};
+
+        let server = Server::run();
+        let client = Client::new(Some(format!("http://{}", server.addr())));
+
+        server.expect(
+            Expectation::matching(all_of![
+                request::method("GET"),
+                request::path(format!("{}/token", MDS_DEFAULT_URI)),
+            ])
+            .respond_with(status_code(500).body(format!("mds failure: {CANARY_SECRET}"))),
+        );
+
+        let err = client.access_token(None).send().await.unwrap_err();
+        assert!(err.is_transient(), "{err:?}");
+        assert!(err.to_string().contains("failed to fetch access token"));
+        assert_error_chain_redacts(&err, CANARY_SECRET);
     }
 }

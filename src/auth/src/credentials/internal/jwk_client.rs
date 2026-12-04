@@ -45,7 +45,6 @@ const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 const DEFAULT_RETRY_ATTEMPTS: u32 = 3;
 const DEFAULT_RETRY_TIME_LIMIT: Duration = Duration::from_secs(30);
 const MAX_JWKS_RESPONSE_BYTES: usize = 1024 * 1024;
-const MAX_ERROR_BODY_BYTES: usize = 16 * 1024;
 
 #[derive(Clone, Debug)]
 struct CachedKey {
@@ -270,11 +269,8 @@ impl JwkClient {
                 };
                 let response = request.send().await.map_err(map_reqwest_error)?;
 
-                let status = response.status();
-                if !status.is_success() {
-                    let err_headers = response.headers().clone();
-                    let err_payload = read_bounded_error_body(response, MAX_ERROR_BODY_BYTES).await;
-                    return Err(GaxError::http(status.as_u16(), err_headers, err_payload));
+                if !response.status().is_success() {
+                    return Err(crate::errors::gax_error_from_http_response(response).await);
                 }
 
                 let headers = response.headers().clone();
@@ -336,21 +332,6 @@ async fn read_bounded_body(
         body.extend_from_slice(&chunk);
     }
     Ok(body)
-}
-
-async fn read_bounded_error_body(
-    mut response: reqwest::Response,
-    max_bytes: usize,
-) -> bytes::Bytes {
-    let mut body = Vec::new();
-    while let Ok(Some(chunk)) = response.chunk().await {
-        let remaining = max_bytes.saturating_sub(body.len());
-        if remaining == 0 {
-            break;
-        }
-        body.extend_from_slice(&chunk[..chunk.len().min(remaining)]);
-    }
-    bytes::Bytes::from(body)
 }
 
 fn lookup_url_state(
@@ -1672,6 +1653,32 @@ pub(crate) mod tests {
             err.to_string().contains("unsupported JWK public key use"),
             "{err:?}"
         );
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn test_fetch_certs_redacts_error_body() -> TestResult {
+        use crate::errors::tests::{CANARY_SECRET, assert_error_chain_redacts};
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::path("/certs"))
+                .times(1)
+                .respond_with(status_code(403).body(format!("raw jwks error {CANARY_SECRET}"))),
+        );
+
+        let client = JwkClient::new();
+        let jwks_url = format!("http://{}/certs", server.addr());
+
+        let err = client
+            .get_or_load_cert(TEST_KEY_ID, Algorithm::RS256, Some(&jwks_url))
+            .await
+            .unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(err.to_string().contains("failed to fetch JWK set"), "{err}");
+        assert_error_chain_redacts(&err, CANARY_SECRET);
 
         Ok(())
     }

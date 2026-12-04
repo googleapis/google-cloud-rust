@@ -431,14 +431,8 @@ async fn generate_id_token_call(
         .await
         .map_err(GaxError::io)?;
 
-    let status = response.status();
-    if !status.is_success() {
-        let err_headers = response.headers().clone();
-        let err_payload = response
-            .bytes()
-            .await
-            .map_err(|e| GaxError::transport(err_headers.clone(), e))?;
-        return Err(GaxError::http(status.as_u16(), err_headers, err_payload));
+    if !response.status().is_success() {
+        return Err(errors::gax_error_from_http_response(response).await);
     }
 
     Ok(response)
@@ -1126,6 +1120,37 @@ mod tests {
             .unwrap_err();
         assert!(err.is_parsing(), "{err:?}");
 
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_generate_id_token_redacts_error_body() -> TestResult {
+        use crate::errors::tests::{CANARY_SECRET, assert_error_chain_redacts};
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path(
+                "POST",
+                "/v1/projects/-/serviceAccounts/test-principal:generateIdToken",
+            ))
+            .respond_with(status_code(403).body(format!("raw body {CANARY_SECRET}"))),
+        );
+
+        let err = generate_id_token(
+            HeaderMap::new(),
+            None,
+            "https://example.com".to_string(),
+            None,
+            &server
+                .url("/v1/projects/-/serviceAccounts/test-principal:generateIdToken")
+                .to_string(),
+            LazyClient::new(),
+        )
+        .await
+        .unwrap_err();
+
+        assert!(!err.is_transient(), "{err:?}");
+        assert_error_chain_redacts(&err, CANARY_SECRET);
         Ok(())
     }
 }

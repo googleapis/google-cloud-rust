@@ -67,12 +67,19 @@ impl SubjectTokenProvider for FileSourcedCredentials {
                     Some(Value::String(token)) => {
                         Ok(SubjectTokenBuilder::new(token.clone()).build())
                     }
-                    None | Some(_) => {
+                    None => {
                         let msg = format!(
-                            "failed to read subject token field `{}` as string, body=<{}>",
-                            self.subject_token_field_name, json_response,
+                            "failed to read subject token field `{}`: field not found",
+                            self.subject_token_field_name,
                         );
-                        Err(CredentialsError::from_msg(false, msg.as_str()))
+                        Err(CredentialsError::from_msg(false, msg))
+                    }
+                    Some(_) => {
+                        let msg = format!(
+                            "failed to read subject token field `{}` as string",
+                            self.subject_token_field_name,
+                        );
+                        Err(CredentialsError::from_msg(false, msg))
                     }
                 }
             }
@@ -128,8 +135,10 @@ mod tests {
 
     #[tokio::test]
     async fn get_json_token_missing_field() -> TestResult {
+        use crate::errors::tests::{CANARY_SECRET, assert_error_chain_redacts};
+
         let response_body = json!({
-            "wrong_field":"an_example_token",
+            "wrong_field": CANARY_SECRET,
         })
         .to_string();
         let file = create_temp_file(&response_body)?;
@@ -145,11 +154,45 @@ mod tests {
         assert!(!err.is_transient(), "{err:?}");
         assert!(err.source().is_none(), "{:?}", err.source());
         assert!(err.to_string().contains("`access_token`"), "{err:?}");
-        assert!(
-            err.to_string()
-                .contains("{\"wrong_field\":\"an_example_token\"}"),
-            "{err:?}"
-        );
+        assert_error_chain_redacts(&err, CANARY_SECRET);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn get_json_token_non_string_and_invalid_json_redact_secrets() -> TestResult {
+        use crate::errors::tests::{CANARY_SECRET, assert_error_chain_redacts};
+
+        let non_string_body = json!({
+            "access_token": 12345,
+            "sibling_secret": CANARY_SECRET,
+        })
+        .to_string();
+        let file = create_temp_file(&non_string_body)?;
+        let token_provider = FileSourcedCredentials {
+            file: file.path().to_str().unwrap().to_string(),
+            format: "json".into(),
+            subject_token_field_name: "access_token".into(),
+        };
+        let err = token_provider
+            .subject_token()
+            .await
+            .expect_err("parsing should fail");
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(err.to_string().contains("`access_token`"), "{err:?}");
+        assert_error_chain_redacts(&err, CANARY_SECRET);
+
+        let raw_token_file = create_temp_file(CANARY_SECRET)?;
+        let token_provider = FileSourcedCredentials {
+            file: raw_token_file.path().to_str().unwrap().to_string(),
+            format: "json".into(),
+            subject_token_field_name: "access_token".into(),
+        };
+        let err = token_provider
+            .subject_token()
+            .await
+            .expect_err("parsing should fail");
+        assert!(!err.is_transient(), "{err:?}");
+        assert_error_chain_redacts(&err, CANARY_SECRET);
         Ok(())
     }
 

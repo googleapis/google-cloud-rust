@@ -121,11 +121,6 @@ impl SigningProvider for IamSigner {
         )
         .await?;
 
-        if !response.status().is_success() {
-            let err_text = response.text().await.map_err(SigningError::transport)?;
-            return Err(SigningError::transport(format!("err status: {err_text:?}")));
-        }
-
         let res = response
             .json::<SignBlobResponse>()
             .await
@@ -200,18 +195,8 @@ async fn sign_blob_call(
         .await
         .map_err(google_cloud_gax::error::Error::io)?;
 
-    let status = response.status();
-    if !status.is_success() {
-        let err_headers = response.headers().clone();
-        let err_payload = response
-            .bytes()
-            .await
-            .map_err(|e| google_cloud_gax::error::Error::transport(err_headers.clone(), e))?;
-        return Err(google_cloud_gax::error::Error::http(
-            status.as_u16(),
-            err_headers,
-            err_payload,
-        ));
+    if !response.status().is_success() {
+        return Err(crate::errors::gax_error_from_http_response(response).await);
     }
 
     Ok(response)
@@ -534,6 +519,65 @@ mod tests {
         let signer = IamSigner::new("test@example.com".to_string(), creds, Some(endpoint));
         let err = signer.sign(b"test").await.unwrap_err();
         assert!(err.is_transport(), "{err:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_iam_sign_redacts_error_body() -> TestResult {
+        use crate::errors::tests::{CANARY_SECRET, assert_error_chain_redacts};
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path(
+                "POST",
+                "/v1/projects/-/serviceAccounts/test@example.com:signBlob",
+            ))
+            .times(2)
+            .respond_with(cycle![
+                status_code(500).body(format!("internal trace: {CANARY_SECRET}")),
+                status_code(403).body(
+                    json!({
+                        "error": {
+                            "code": 403,
+                            "status": "PERMISSION_DENIED",
+                            "message": "signBlob denied",
+                            "secret": CANARY_SECRET,
+                        },
+                        "access_token": CANARY_SECRET,
+                    })
+                    .to_string(),
+                ),
+            ]),
+        );
+        let endpoint = server
+            .url("/")
+            .to_string()
+            .trim_end_matches('/')
+            .to_string();
+
+        let mut mock = MockCredentials::new();
+        mock.expect_headers().returning(|_extensions| {
+            Ok(CacheableResource::New {
+                entity_tag: EntityTag::default(),
+                data: HeaderMap::new(),
+            })
+        });
+        let creds = Credentials::from(mock);
+
+        let signer = IamSigner::new("test@example.com".to_string(), creds, Some(endpoint));
+
+        let raw_err = signer.sign(b"test").await.unwrap_err();
+        assert!(raw_err.is_transport(), "{raw_err:?}");
+        assert_error_chain_redacts(&raw_err, CANARY_SECRET);
+
+        let json_err = signer.sign(b"test").await.unwrap_err();
+        assert!(json_err.is_transport(), "{json_err:?}");
+        assert!(
+            json_err.to_string().contains("PERMISSION_DENIED"),
+            "{json_err}"
+        );
+        assert_error_chain_redacts(&json_err, CANARY_SECRET);
+
         Ok(())
     }
 

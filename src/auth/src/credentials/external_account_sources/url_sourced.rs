@@ -98,12 +98,19 @@ impl SubjectTokenProvider for UrlSourcedCredentials {
                     Some(Value::String(token)) => {
                         Ok(SubjectTokenBuilder::new(token.clone()).build())
                     }
-                    None | Some(_) => {
+                    None => {
                         let msg = format!(
-                            "failed to read subject token field `{}` as string, body=<{}>",
-                            self.subject_token_field_name, json_response,
+                            "failed to read subject token field `{}`: field not found",
+                            self.subject_token_field_name,
                         );
-                        Err(CredentialsError::from_msg(false, msg.as_str()))
+                        Err(CredentialsError::from_msg(false, msg))
+                    }
+                    Some(_) => {
+                        let msg = format!(
+                            "failed to read subject token field `{}` as string",
+                            self.subject_token_field_name,
+                        );
+                        Err(CredentialsError::from_msg(false, msg))
                     }
                 }
             }
@@ -177,8 +184,10 @@ mod tests {
 
     #[tokio::test]
     async fn get_json_token_missing_field() -> TestResult {
+        use crate::errors::tests::{CANARY_SECRET, assert_error_chain_redacts};
+
         let response_body = json!({
-            "wrong_field":"an_example_token",
+            "wrong_field": CANARY_SECRET,
         })
         .to_string();
 
@@ -208,11 +217,58 @@ mod tests {
         assert!(err.source().is_none(), "{:?}", err.source());
 
         assert!(err.to_string().contains("`access_token`"), "{err:?}");
-        assert!(
-            err.to_string()
-                .contains("{\"wrong_field\":\"an_example_token\"}"),
-            "{err:?}"
+        assert_error_chain_redacts(&err, CANARY_SECRET);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn get_json_token_non_string_and_http_error_redact_secrets() -> TestResult {
+        use crate::errors::tests::{CANARY_SECRET, assert_error_chain_redacts};
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/non-string")).respond_with(
+                status_code(200).body(
+                    json!({
+                        "access_token": 42,
+                        "sibling_secret": CANARY_SECRET,
+                    })
+                    .to_string(),
+                ),
+            ),
         );
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/http-error"))
+                .respond_with(status_code(500).body(format!("leak {CANARY_SECRET}"))),
+        );
+
+        let non_string_provider = UrlSourcedCredentials {
+            url: server.url("/non-string").to_string(),
+            format: "json".into(),
+            subject_token_field_name: "access_token".into(),
+            headers: HashMap::new(),
+        };
+        let err = non_string_provider
+            .subject_token()
+            .await
+            .expect_err("parsing should fail");
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(err.to_string().contains("`access_token`"), "{err:?}");
+        assert_error_chain_redacts(&err, CANARY_SECRET);
+
+        let http_err_provider = UrlSourcedCredentials {
+            url: server.url("/http-error").to_string(),
+            format: "json".into(),
+            subject_token_field_name: "access_token".into(),
+            headers: HashMap::new(),
+        };
+        let err = http_err_provider
+            .subject_token()
+            .await
+            .expect_err("http error should fail");
+        assert!(err.is_transient(), "{err:?}");
+        assert_error_chain_redacts(&err, CANARY_SECRET);
 
         Ok(())
     }
