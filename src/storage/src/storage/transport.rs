@@ -1357,6 +1357,7 @@ mod tests {
         use httptest::responders::Responder;
         use pretty_assertions::assert_eq;
 
+        const CREATE_BUCKET_PARAM: &str = "bucket=projects%2F_%2Fbuckets%2Ftest-bucket";
         const SESSION_NAME: &str =
             "projects/123/buckets/test-bucket/objectWriteSessions/test-session";
         const SESSION_BUCKET_PARAM: &str = "bucket=projects%2F123%2Fbuckets%2Ftest-bucket";
@@ -1370,10 +1371,7 @@ mod tests {
                         "POST",
                         "/google.storage.v2.Storage/CreateObjectWriteSession"
                     ),
-                    request::headers(contains((
-                        "x-goog-request-params",
-                        "bucket=projects%2F_%2Fbuckets%2Ftest-bucket"
-                    ))),
+                    request::headers(contains(("x-goog-request-params", CREATE_BUCKET_PARAM))),
                 ])
                 .times(1)
                 .respond_with(grpc_error("5", "not here")),
@@ -1559,10 +1557,7 @@ mod tests {
                         "POST",
                         "/google.storage.v2.Storage/CreateObjectWriteSession"
                     ),
-                    request::headers(contains((
-                        "x-goog-request-params",
-                        "bucket=projects%2F_%2Fbuckets%2Ftest-bucket"
-                    ))),
+                    request::headers(contains(("x-goog-request-params", CREATE_BUCKET_PARAM))),
                     request::body(grpc_frame(&want_create)),
                 ])
                 .times(1)
@@ -1585,11 +1580,11 @@ mod tests {
         }
 
         fn grpc_frame(message: &impl prost::Message) -> Vec<u8> {
-            let len = message.encoded_len();
-            let mut body = Vec::with_capacity(5 + len);
+            let payload = message.encode_to_vec();
+            let mut body = Vec::with_capacity(5 + payload.len());
             body.push(0);
-            body.extend_from_slice(&(len as u32).to_be_bytes());
-            message.encode_raw(&mut body);
+            body.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+            body.extend_from_slice(&payload);
             body
         }
     }
