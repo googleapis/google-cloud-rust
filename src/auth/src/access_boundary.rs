@@ -846,6 +846,7 @@ pub(crate) mod tests {
     #[cfg(google_cloud_unstable_trust_boundaries)]
     async fn test_fetch_access_boundary_mds_success() -> TestResult {
         use crate::mds::MDS_DEFAULT_URI;
+        use crate::mds::test_helpers::mds_status;
 
         let server = Server::run();
         server.expect(
@@ -866,7 +867,7 @@ pub(crate) mod tests {
         );
         server.expect(
             Expectation::matching(all_of![request::path(format!("{MDS_DEFAULT_URI}/email")),])
-                .respond_with(status_code(200).body("  test-sa@project.iam.gserviceaccount.com\n")),
+                .respond_with(mds_status(200).body("  test-sa@project.iam.gserviceaccount.com\n")),
         );
 
         let mut mock = MockCredentials::new();
@@ -1557,13 +1558,14 @@ pub(crate) mod tests {
         use_mds: bool,
     ) -> TestResult {
         use crate::mds::MDS_DEFAULT_URI;
+        use crate::mds::test_helpers::mds_status;
 
         let server = Server::run();
         let allowed_locations_path = if use_mds {
             server.expect(
                 Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/email")))
                     .times(1)
-                    .respond_with(status_code(200).body("test-sa@project.iam.gserviceaccount.com")),
+                    .respond_with(mds_status(200).body("test-sa@project.iam.gserviceaccount.com")),
             );
             "/v1/projects/-/serviceAccounts/test-sa@project.iam.gserviceaccount.com/allowedLocations"
         } else {
@@ -1646,12 +1648,13 @@ pub(crate) mod tests {
     #[parallel]
     async fn test_mds_provider_non_sa_email_disables_permanently(mds_email: &str) -> TestResult {
         use crate::mds::MDS_DEFAULT_URI;
+        use crate::mds::test_helpers::mds_status;
 
         let server = Server::run();
         server.expect(
             Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/email")))
                 .times(1)
-                .respond_with(status_code(200).body(mds_email.to_string())),
+                .respond_with(mds_status(200).body(mds_email.to_string())),
         );
 
         let mut mock = MockCredentials::new();
