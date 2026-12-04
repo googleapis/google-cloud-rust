@@ -377,10 +377,6 @@ where
         Ok(new)
     }
 
-    async fn universe_domain(&self) -> Option<String> {
-        self.credentials.universe_domain().await
-    }
-
     async fn try_universe_domain(&self) -> Result<Option<String>> {
         self.credentials.try_universe_domain().await
     }
@@ -422,7 +418,10 @@ where
             return Err(errors::non_retryable_from_str("credentials dropped"));
         };
         let universe_domain = credentials.try_universe_domain().await?;
-        if !is_default_universe_domain(universe_domain.as_deref()) {
+        if !universe_domain
+            .as_deref()
+            .is_some_and(is_default_universe_domain)
+        {
             return Ok(None);
         }
         let Some(url) = self.url.as_ref() else {
@@ -455,7 +454,10 @@ where
             return Err(errors::non_retryable_from_str("credentials dropped"));
         };
         let universe_domain = credentials.try_universe_domain().await?;
-        if !is_default_universe_domain(universe_domain.as_deref()) {
+        if !universe_domain
+            .as_deref()
+            .is_some_and(is_default_universe_domain)
+        {
             return Ok(None);
         }
 
@@ -770,7 +772,8 @@ pub(crate) mod tests {
                 data: headers,
             })
         });
-        mock.expect_universe_domain().returning(|| None);
+        mock.expect_universe_domain()
+            .returning(|| Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN.to_string()));
 
         let url = server.url("/allowedLocations").to_string();
 
@@ -827,7 +830,8 @@ pub(crate) mod tests {
                 data: headers,
             })
         });
-        mock.expect_universe_domain().returning(|| None);
+        mock.expect_universe_domain()
+            .returning(|| Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN.to_string()));
 
         let endpoint = server
             .url("/")
@@ -1500,7 +1504,8 @@ pub(crate) mod tests {
                 data: headers,
             })
         });
-        mock.expect_universe_domain().returning(|| None);
+        mock.expect_universe_domain()
+            .returning(|| Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN.to_string()));
 
         let creds = if use_mds {
             let endpoint = server

@@ -777,13 +777,28 @@ mod tests {
     async fn make_endpoint_with_universe_domain_mismatch() -> TestResult {
         let mut config = crate::options::ClientConfig::default();
         config.universe_domain = Some("my-custom-universe.com".to_string());
-        config.cred = Some(google_cloud_auth::credentials::anonymous::Builder::new().build());
+        config.cred = Some(
+            google_cloud_auth::credentials::mds::Builder::default()
+                .with_universe_domain("googleapis.com")
+                .build()?,
+        );
 
         let err = Client::new(config, "https://language.googleapis.com")
             .await
             .unwrap_err();
 
         assert!(err.is_universe_domain_mismatch(), "{err:?}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn make_endpoint_with_anonymous_custom_universe_domain() -> TestResult {
+        let mut config = crate::options::ClientConfig::default();
+        config.universe_domain = Some("my-custom-universe.com".to_string());
+        config.cred = Some(google_cloud_auth::credentials::anonymous::Builder::new().build());
+
+        let _client = Client::new(config, "https://language.googleapis.com").await?;
 
         Ok(())
     }

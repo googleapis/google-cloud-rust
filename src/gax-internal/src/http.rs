@@ -1069,13 +1069,29 @@ mod tests {
     async fn host_from_endpoint_with_universe_domain_mismatch_fails() -> TestResult {
         let mut config = ClientConfig::default();
         config.universe_domain = Some("custom.com".to_string());
-        config.cred = Some(Anonymous::new().build());
+        let mut cred = MockCredentials::new();
+        cred.expect_universe_domain()
+            .returning(|| Some("googleapis.com".to_string()));
+        config.cred = Some(cred.into());
 
         let err = ReqwestClient::new(config, "https://language.googleapis.com")
             .await
             .unwrap_err();
 
         assert!(err.is_universe_domain_mismatch(), "{err:?}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn host_from_endpoint_with_anonymous_custom_universe_domain() -> TestResult {
+        let mut config = ClientConfig::default();
+        config.universe_domain = Some("custom.com".to_string());
+        config.cred = Some(Anonymous::new().build());
+
+        let client = ReqwestClient::new(config, "https://language.googleapis.com").await?;
+        assert_eq!(client.universe_domain, "custom.com");
+        assert_eq!(client.host, "language.custom.com");
 
         Ok(())
     }

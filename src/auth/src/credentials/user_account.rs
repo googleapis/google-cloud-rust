@@ -369,11 +369,12 @@ impl Builder {
         let authorized_user = serde_json::from_value::<AuthorizedUser>(self.authorized_user)
             .map_err(BuilderError::parsing)?;
 
-        let universe_domain = self
-            .universe_domain
-            .as_deref()
-            .or(authorized_user.universe_domain.as_deref());
-        validate_universe_domain(universe_domain)?;
+        // User account credentials do not support custom universe domains, so
+        // validate both the builder value and the JSON field independently
+        // rather than letting a default override mask a non-default
+        // `universe_domain` in the JSON.
+        validate_universe_domain(self.universe_domain.as_deref())?;
+        validate_universe_domain(authorized_user.universe_domain.as_deref())?;
 
         let endpoint = self
             .token_uri
@@ -529,9 +530,9 @@ where
             .build()
     }
 
-    async fn universe_domain(&self) -> Option<String> {
+    async fn try_universe_domain(&self) -> Result<Option<String>> {
         // User account credentials only support the default universe domain (`googleapis.com`).
-        Some(DEFAULT_UNIVERSE_DOMAIN.to_string())
+        Ok(Some(DEFAULT_UNIVERSE_DOMAIN.to_string()))
     }
 }
 
@@ -562,7 +563,7 @@ pub(crate) struct AuthorizedUser {
 }
 
 fn validate_universe_domain(universe_domain: Option<&str>) -> BuildResult<()> {
-    if !crate::universe_domain::is_default_universe_domain(universe_domain) {
+    if universe_domain.is_some_and(|ud| !crate::universe_domain::is_default_universe_domain(ud)) {
         return Err(BuilderError::not_supported(
             "User Account Credentials are not supported in universes other than googleapis.com",
         ));
@@ -807,65 +808,48 @@ mod tests {
             token_provider: mock,
             quota_project_id: None,
         };
-        assert_eq!(uc.universe_domain().await.unwrap(), DEFAULT_UNIVERSE_DOMAIN);
+        assert_eq!(
+            uc.try_universe_domain().await.unwrap().as_deref(),
+            Some(DEFAULT_UNIVERSE_DOMAIN)
+        );
     }
 
-    #[test]
-    fn builder_rejects_non_default_universe() {
-        let json = serde_json::json!({
-            "client_id": "test-client-id",
-            "client_secret": "test-client-secret",
-            "refresh_token": "test-refresh-token",
-            "type": "authorized_user",
-            "universe_domain": "non-default-universe.com",
-        });
-
-        let err = Builder::new(json).build().unwrap_err();
-        assert!(err.is_not_supported(), "{err:?}");
-    }
-
-    #[tokio::test]
-    async fn builder_rejects_non_default_universe_override() {
-        let json = serde_json::json!({
-            "client_id": "test-client-id",
-            "client_secret": "test-client-secret",
-            "refresh_token": "test-refresh-token",
-            "type": "authorized_user",
-        });
-
-        let err = Builder::new(json)
-            .with_universe_domain("non-default-universe.com")
-            .build()
-            .unwrap_err();
-        assert!(err.is_not_supported(), "{err:?}");
-    }
-
-    #[tokio::test]
-    async fn builder_allows_default_universe_override() {
-        let json = serde_json::json!({
+    #[test_case(None, None, true; "neither set")]
+    #[test_case(None, Some(DEFAULT_UNIVERSE_DOMAIN), true; "default builder override")]
+    #[test_case(None, Some("non-default-universe.com"), false; "non-default builder override")]
+    #[test_case(Some(DEFAULT_UNIVERSE_DOMAIN), None, true; "default json")]
+    #[test_case(Some(DEFAULT_UNIVERSE_DOMAIN), Some(DEFAULT_UNIVERSE_DOMAIN), true; "both default")]
+    #[test_case(Some(DEFAULT_UNIVERSE_DOMAIN), Some("non-default-universe.com"), false; "default json with non-default builder override")]
+    #[test_case(Some("non-default-universe.com"), None, false; "non-default json")]
+    #[test_case(Some("non-default-universe.com"), Some(DEFAULT_UNIVERSE_DOMAIN), false; "non-default json with default builder override")]
+    #[test_case(Some("non-default-universe.com"), Some("non-default-universe.com"), false; "both non-default")]
+    fn builder_universe_domain_validation(
+        json_universe: Option<&str>,
+        builder_universe: Option<&str>,
+        expect_ok: bool,
+    ) {
+        let mut json = serde_json::json!({
             "client_id": "test-client-id",
             "client_secret": "test-client-secret",
             "refresh_token": "test-refresh-token",
             "type": "authorized_user",
         });
+        if let Some(ud) = json_universe {
+            json["universe_domain"] = serde_json::json!(ud);
+        }
 
-        let creds = Builder::new(json)
-            .with_universe_domain(DEFAULT_UNIVERSE_DOMAIN)
-            .build();
-        assert!(creds.is_ok(), "{creds:?}");
+        let mut builder = Builder::new(json);
+        if let Some(ud) = builder_universe {
+            builder = builder.with_universe_domain(ud);
+        }
 
-        let json_with_custom_universe = serde_json::json!({
-            "client_id": "test-client-id",
-            "client_secret": "test-client-secret",
-            "refresh_token": "test-refresh-token",
-            "type": "authorized_user",
-            "universe_domain": "non-default-universe.com",
-        });
-
-        let creds = Builder::new(json_with_custom_universe)
-            .with_universe_domain(DEFAULT_UNIVERSE_DOMAIN)
-            .build();
-        assert!(creds.is_ok(), "{creds:?}");
+        let result = builder.build();
+        if expect_ok {
+            assert!(result.is_ok(), "{result:?}");
+        } else {
+            let err = result.unwrap_err();
+            assert!(err.is_not_supported(), "{err:?}");
+        }
     }
 
     #[tokio::test]
