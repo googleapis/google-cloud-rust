@@ -14,7 +14,10 @@
 
 use crate::Result;
 use crate::errors::CredentialsError;
-use jsonwebtoken::{Algorithm, DecodingKey, jwk::JwkSet};
+use jsonwebtoken::{
+    Algorithm, AlgorithmFamily, DecodingKey,
+    jwk::{Jwk, JwkSet, KeyAlgorithm, PublicKeyUse},
+};
 use std::{
     collections::HashMap,
     sync::Arc,
@@ -27,8 +30,28 @@ const OAUTH2_JWK_URL: &str = "https://www.googleapis.com/oauth2/v3/certs";
 const CACHE_TTL: Duration = Duration::from_secs(3600);
 
 #[derive(Clone, Debug)]
-struct CacheEntry {
+struct CachedKey {
     key: DecodingKey,
+    alg: Option<KeyAlgorithm>,
+}
+
+impl CachedKey {
+    fn decoding_key(&self, alg: Algorithm) -> Result<DecodingKey> {
+        if let Some(key_alg) = self.alg
+            && key_alg != KeyAlgorithm::from(alg)
+        {
+            return Err(CredentialsError::from_msg(
+                false,
+                format!("JWK algorithm `{key_alg:?}` does not match token algorithm `{alg:?}`"),
+            ));
+        }
+        Ok(self.key.clone())
+    }
+}
+
+#[derive(Clone, Debug)]
+struct CacheEntry {
+    key: CachedKey,
     expires_at: Instant,
 }
 
@@ -48,39 +71,39 @@ impl JwkClient {
 
     pub async fn get_or_load_cert(
         &self,
-        key_id: String,
+        key_id: &str,
         alg: Algorithm,
-        jwks_url: Option<String>,
+        jwks_url: Option<&str>,
     ) -> Result<DecodingKey> {
-        let key_id_str = key_id.as_str();
+        let jwks_url = self.resolve_jwks_url(alg, jwks_url)?;
+
         // A read lock is shared, so concurrent lookups of cached keys don't wait for each other.
-        if let Some(entry) = self.cache.read().await.get(key_id_str)
+        if let Some(entry) = self.cache.read().await.get(key_id)
             && entry.expires_at > Instant::now()
         {
-            return Ok(entry.key.clone());
+            return entry.key.decoding_key(alg);
         }
 
         // Fetch without holding the lock, so a slow fetch doesn't block lookups of cached keys.
         // Concurrent misses for the same key may each fetch it, which is harmless.
-        let jwks_url = self.resolve_jwks_url(alg, jwks_url)?;
-        let jwk_set: JwkSet = self.fetch_certs(jwks_url).await?;
-        let jwk = jwk_set.find(key_id_str).ok_or_else(|| {
+        let jwk_set: JwkSet = self.fetch_certs(&jwks_url).await?;
+        let jwk = jwk_set.find(key_id).ok_or_else(|| {
             CredentialsError::from_msg(false, "JWKS did not contain a matching `kid`")
         })?;
 
-        let key = DecodingKey::from_jwk(jwk)
-            .map_err(|e| CredentialsError::new(false, "failed to parse JWK", e))?;
+        let cached = parse_jwk(jwk)?;
+        let key = cached.decoding_key(alg)?;
 
         let entry = CacheEntry {
-            key: key.clone(),
+            key: cached,
             expires_at: Instant::now() + self.ttl,
         };
-        self.cache.write().await.insert(key_id, entry);
+        self.cache.write().await.insert(key_id.to_string(), entry);
 
         Ok(key)
     }
 
-    fn resolve_jwks_url(&self, alg: Algorithm, jwks_url: Option<String>) -> Result<String> {
+    fn resolve_jwks_url(&self, alg: Algorithm, jwks_url: Option<&str>) -> Result<String> {
         let default_url = match alg {
             Algorithm::RS256 => OAUTH2_JWK_URL,
             Algorithm::ES256 => IAP_JWK_URL,
@@ -93,10 +116,10 @@ impl JwkClient {
                 ));
             }
         };
-        Ok(jwks_url.unwrap_or_else(|| default_url.to_string()))
+        Ok(jwks_url.unwrap_or(default_url).to_string())
     }
 
-    async fn fetch_certs(&self, jwks_url: String) -> Result<JwkSet> {
+    async fn fetch_certs(&self, jwks_url: &str) -> Result<JwkSet> {
         let client = reqwest::Client::new();
         // TODO(#3592): add retries
         let response = client
@@ -117,6 +140,29 @@ impl JwkClient {
 
         Ok(jwk_set)
     }
+}
+
+fn parse_jwk(jwk: &Jwk) -> Result<CachedKey> {
+    if let Some(ref key_use) = jwk.common.public_key_use
+        && *key_use != PublicKeyUse::Signature
+    {
+        return Err(CredentialsError::from_msg(
+            false,
+            format!("unsupported JWK public key use: {key_use:?}"),
+        ));
+    }
+    let key = DecodingKey::from_jwk(jwk)
+        .map_err(|e| CredentialsError::new(false, "failed to parse JWK", e))?;
+    if !matches!(key.family(), AlgorithmFamily::Rsa | AlgorithmFamily::Ec) {
+        return Err(CredentialsError::from_msg(
+            false,
+            format!("unsupported JWK key family: {:?}", key.family()),
+        ));
+    }
+    Ok(CachedKey {
+        key,
+        alg: jwk.common.key_algorithm,
+    })
 }
 
 #[cfg(test)]
@@ -194,16 +240,12 @@ pub(crate) mod tests {
 
         // First call, should fetch from URL
         let _key = client
-            .get_or_load_cert(
-                TEST_KEY_ID.to_string(),
-                Algorithm::RS256,
-                Some(jwks_url.clone()),
-            )
+            .get_or_load_cert(TEST_KEY_ID, Algorithm::RS256, Some(&jwks_url))
             .await?;
 
         // Second call, should use cache
         let _key = client
-            .get_or_load_cert(TEST_KEY_ID.to_string(), Algorithm::RS256, Some(jwks_url))
+            .get_or_load_cert(TEST_KEY_ID, Algorithm::RS256, Some(&jwks_url))
             .await?;
 
         Ok(())
@@ -229,12 +271,8 @@ pub(crate) mod tests {
         let jwks_url = format!("http://{}/certs", server.addr());
 
         let (first, second) = tokio::join!(
-            client.get_or_load_cert(
-                TEST_KEY_ID.to_string(),
-                Algorithm::RS256,
-                Some(jwks_url.clone()),
-            ),
-            client.get_or_load_cert(TEST_KEY_ID.to_string(), Algorithm::RS256, Some(jwks_url)),
+            client.get_or_load_cert(TEST_KEY_ID, Algorithm::RS256, Some(&jwks_url)),
+            client.get_or_load_cert(TEST_KEY_ID, Algorithm::RS256, Some(&jwks_url)),
         );
         first?;
         second?;
@@ -257,7 +295,7 @@ pub(crate) mod tests {
         let jwks_url = format!("http://{}/certs", server.addr());
 
         let result = client
-            .get_or_load_cert("unknown-kid".to_string(), Algorithm::RS256, Some(jwks_url))
+            .get_or_load_cert("unknown-kid", Algorithm::RS256, Some(&jwks_url))
             .await;
 
         assert!(result.is_err(), "{result:?}");
@@ -284,7 +322,7 @@ pub(crate) mod tests {
         let jwks_url = format!("http://{}/certs", server.addr());
 
         let result = client
-            .get_or_load_cert(TEST_KEY_ID.to_string(), Algorithm::RS256, Some(jwks_url))
+            .get_or_load_cert(TEST_KEY_ID, Algorithm::RS256, Some(&jwks_url))
             .await;
 
         assert!(result.is_err(), "{result:?}");
@@ -299,17 +337,17 @@ pub(crate) mod tests {
     fn test_resolve_jwks_url() -> TestResult {
         let client = JwkClient::new();
 
-        // Custom URL
-        let url = "https://example.com/jwks".to_string();
+        // Custom URL with allowed algorithms
+        let url = "https://example.com/jwks";
         assert_eq!(
             client
-                .resolve_jwks_url(Algorithm::RS256, Some(url.clone()))
+                .resolve_jwks_url(Algorithm::RS256, Some(url))
                 .unwrap(),
             url
         );
         assert_eq!(
             client
-                .resolve_jwks_url(Algorithm::ES256, Some(url.clone()))
+                .resolve_jwks_url(Algorithm::ES256, Some(url))
                 .unwrap(),
             url
         );
@@ -326,10 +364,12 @@ pub(crate) mod tests {
             IAP_JWK_URL
         );
 
-        // Unsupported algorithm (with or without custom URL)
+        // Unsupported algorithm rejected with both default and custom URL
         let result = client.resolve_jwks_url(Algorithm::HS256, None);
         assert!(result.is_err(), "{result:?}");
         let result = client.resolve_jwks_url(Algorithm::HS256, Some(url));
+        assert!(result.is_err(), "{result:?}");
+        let result = client.resolve_jwks_url(Algorithm::RS384, Some(url));
         assert!(result.is_err(), "{result:?}");
 
         Ok(())
@@ -351,20 +391,12 @@ pub(crate) mod tests {
 
         // First call, should fetch from URL and cache it.
         let _key = client
-            .get_or_load_cert(
-                TEST_KEY_ID.to_string(),
-                Algorithm::RS256,
-                Some(jwks_url.clone()),
-            )
+            .get_or_load_cert(TEST_KEY_ID, Algorithm::RS256, Some(&jwks_url))
             .await?;
 
         // Second call, should still be cached.
         let _key = client
-            .get_or_load_cert(
-                TEST_KEY_ID.to_string(),
-                Algorithm::RS256,
-                Some(jwks_url.clone()),
-            )
+            .get_or_load_cert(TEST_KEY_ID, Algorithm::RS256, Some(&jwks_url))
             .await?;
 
         // Wait for the cache to expire.
@@ -372,7 +404,7 @@ pub(crate) mod tests {
 
         // This call should fetch from URL again.
         let _key = client
-            .get_or_load_cert(TEST_KEY_ID.to_string(), Algorithm::RS256, Some(jwks_url))
+            .get_or_load_cert(TEST_KEY_ID, Algorithm::RS256, Some(&jwks_url))
             .await?;
 
         Ok(())
@@ -394,16 +426,96 @@ pub(crate) mod tests {
 
         // First call, should fetch from URL
         let _key = client
-            .get_or_load_cert(
-                TEST_KEY_ID.to_string(),
-                Algorithm::ES256,
-                Some(jwks_url.clone()),
-            )
+            .get_or_load_cert(TEST_KEY_ID, Algorithm::ES256, Some(&jwks_url))
             .await?;
 
         // Second call, should use cache
         let _key = client
-            .get_or_load_cert(TEST_KEY_ID.to_string(), Algorithm::ES256, Some(jwks_url))
+            .get_or_load_cert(TEST_KEY_ID, Algorithm::ES256, Some(&jwks_url))
+            .await?;
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn test_get_or_load_cert_rejects_invalid_jwk_metadata() -> TestResult {
+        let server = Server::run();
+        let pub_cert = crate::credentials::tests::RSA_PRIVATE_KEY.to_public_key();
+        let e = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(pub_cert.e().to_bytes_be());
+        let n = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(pub_cert.n().to_bytes_be());
+        let response = serde_json::json!({
+            "keys": [
+                {
+                    "kid": "sym-kid",
+                    "kty": "oct",
+                    "k": base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b"super-secret-key"),
+                    "alg": "HS256"
+                },
+                {
+                    "kid": "rs384-kid",
+                    "kty": "RSA",
+                    "use": "sig",
+                    "alg": "RS384",
+                    "e": e,
+                    "n": n,
+                },
+                {
+                    "kid": "enc-kid",
+                    "kty": "RSA",
+                    "use": "enc",
+                    "alg": "RS256",
+                    "e": e,
+                    "n": n,
+                },
+                {
+                    "kid": "no-use-kid",
+                    "kty": "RSA",
+                    "alg": "RS256",
+                    "e": e,
+                    "n": n,
+                }
+            ]
+        });
+        server.expect(
+            Expectation::matching(request::path("/certs"))
+                .times(4)
+                .respond_with(json_encoded(response)),
+        );
+
+        let client = JwkClient::new();
+        let jwks_url = format!("http://{}/certs", server.addr());
+
+        let err = client
+            .get_or_load_cert("sym-kid", Algorithm::RS256, Some(&jwks_url))
+            .await
+            .unwrap_err();
+        assert!(
+            err.to_string().contains("unsupported JWK key family"),
+            "{err:?}"
+        );
+
+        let err = client
+            .get_or_load_cert("rs384-kid", Algorithm::RS256, Some(&jwks_url))
+            .await
+            .unwrap_err();
+        assert!(
+            err.to_string().contains("does not match token algorithm"),
+            "{err:?}"
+        );
+
+        let err = client
+            .get_or_load_cert("enc-kid", Algorithm::RS256, Some(&jwks_url))
+            .await
+            .unwrap_err();
+        assert!(
+            err.to_string().contains("unsupported JWK public key use"),
+            "{err:?}"
+        );
+
+        // Omitted `use` field remains accepted.
+        let _key = client
+            .get_or_load_cert("no-use-kid", Algorithm::RS256, Some(&jwks_url))
             .await?;
 
         Ok(())
