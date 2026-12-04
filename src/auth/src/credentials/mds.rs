@@ -346,9 +346,14 @@ impl Builder {
         let (backoff_policy, retry_throttler, retry_policy) = retry_builder
             .with_default_retry_policy(default_retry_policy.into())
             .resolve();
+        let universe_domain_override = self
+            .universe_domain
+            .as_deref()
+            .map(crate::universe_domain::parse_universe_domain)
+            .transpose()?;
         let mdsc = MDSCredentials {
             quota_project_id: self.quota_project_id.clone(),
-            universe_domain_override: self.universe_domain.clone(),
+            universe_domain_override,
             universe_domain: OnceCell::new(),
             token_provider: TokenCache::new(self.build_token_provider()),
             mds_client: mds_client.clone(),
@@ -1208,12 +1213,28 @@ mod tests {
     #[allow(deprecated)]
     async fn get_universe_domain_override() -> TestResult {
         let creds = Builder::default()
-            .with_universe_domain("my-universe-domain.com")
+            .with_universe_domain("  MY-UNIVERSE-DOMAIN.COM. ")
             .without_access_boundary()
             .build()?;
         let universe_domain = creds.universe_domain().await;
         assert_eq!(universe_domain.as_deref(), Some("my-universe-domain.com"));
+        assert_eq!(
+            creds.try_universe_domain().await?.as_deref(),
+            Some("my-universe-domain.com")
+        );
         Ok(())
+    }
+
+    #[test]
+    #[parallel]
+    fn invalid_universe_domain_override_rejected() {
+        for invalid in ["", "   ", "my-tpc.com..", "tpc.example/path"] {
+            let err = Builder::default()
+                .with_universe_domain(invalid)
+                .build()
+                .unwrap_err();
+            assert!(err.is_parsing(), "invalid={invalid:?}: {err:?}");
+        }
     }
 
     #[tokio::test]

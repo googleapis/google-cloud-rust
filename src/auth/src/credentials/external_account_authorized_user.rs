@@ -314,7 +314,12 @@ impl Builder {
             serde_json::from_value::<ExternalAccountAuthorizedUser>(self.authorized_user)
                 .map_err(BuilderError::parsing)?;
 
-        let universe_domain = self.universe_domain.or(authorized_user.universe_domain);
+        let universe_domain = self
+            .universe_domain
+            .or(authorized_user.universe_domain)
+            .as_deref()
+            .map(crate::universe_domain::parse_universe_domain)
+            .transpose()?;
         let token_url = self
             .token_url
             .or(authorized_user.token_url)
@@ -647,9 +652,10 @@ mod tests {
 
     #[test_case(None, None, None, None, "https://sts.googleapis.com/v1/oauthtoken"; "default")]
     #[test_case(None, None, Some("my-custom-universe.com"), None, "https://sts.my-custom-universe.com/v1/oauthtoken"; "json universe_domain")]
+    #[test_case(None, None, Some("  MY-CUSTOM-UNIVERSE.COM. "), None, "https://sts.my-custom-universe.com/v1/oauthtoken"; "normalized json universe_domain")]
     #[test_case(None, None, None, Some("my-custom-universe.com"), "https://sts.my-custom-universe.com/v1/oauthtoken"; "builder universe_domain")]
     #[test_case(None, None, Some("json-universe.com"), Some("override-universe.com"), "https://sts.override-universe.com/v1/oauthtoken"; "builder overrides json universe_domain")]
-    #[test_case(None, None, Some("json-universe.com"), Some("googleapis.com"), "https://sts.googleapis.com/v1/oauthtoken"; "builder overrides to default universe_domain")]
+    #[test_case(None, None, Some("json-universe.com"), Some("GOOGLEAPIS.COM."), "https://sts.googleapis.com/v1/oauthtoken"; "builder overrides to normalized default universe_domain")]
     #[test_case(Some("https://sts-json.p.googleapis.com/v1/oauthtoken"), None, Some("my-custom-universe.com"), None, "https://sts-json.p.googleapis.com/v1/oauthtoken"; "explicit json token_url preserved")]
     #[test_case(Some("https://sts-json.p.googleapis.com/v1/oauthtoken"), Some("https://sts-builder.p.googleapis.com/v1/oauthtoken"), Some("my-custom-universe.com"), Some("override.com"), "https://sts-builder.p.googleapis.com/v1/oauthtoken"; "explicit builder token_url preserved")]
     fn default_token_url_uses_universe_domain(
@@ -682,6 +688,19 @@ mod tests {
         let components = builder.build_components()?;
         assert_eq!(components.token_provider.token_url, expected_token_url);
         Ok(())
+    }
+
+    #[test]
+    fn invalid_universe_domain_rejected() {
+        let json = serde_json::json!({
+            "type": "external_account_authorized_user",
+            "client_id": "test-client-id",
+            "client_secret": "test-client-secret",
+            "refresh_token": "test-refresh-token",
+            "universe_domain": "tpc.example/path",
+        });
+        let err = Builder::new(json).build().unwrap_err();
+        assert!(err.is_parsing(), "{err:?}");
     }
 
     #[tokio::test(start_paused = true)]

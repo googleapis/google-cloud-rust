@@ -400,7 +400,7 @@ mod tests {
     async fn test_sign_blob_url_custom_universe() -> TestResult {
         let mut mock = MockCredentials::new();
         mock.expect_universe_domain()
-            .returning(|| Some("my-custom-universe.com".to_string()));
+            .returning(|| Some("  MY-CUSTOM-UNIVERSE.COM. ".to_string()));
         let creds = Credentials::from(mock);
         let url = sign_blob_url(&creds, "test@example.com", None).await?;
         assert_eq!(
@@ -408,6 +408,18 @@ mod tests {
             "https://iamcredentials.my-custom-universe.com/v1/projects/-/serviceAccounts/test@example.com:signBlob"
         );
         Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_sign_blob_url_invalid_universe_fails_closed() {
+        let mut mock = MockCredentials::new();
+        mock.expect_universe_domain()
+            .returning(|| Some("tpc.example/path".to_string()));
+        let creds = Credentials::from(mock);
+        let err = sign_blob_url(&creds, "test@example.com", None)
+            .await
+            .unwrap_err();
+        assert!(err.is_authentication(), "{err:?}");
     }
 
     #[tokio::test]

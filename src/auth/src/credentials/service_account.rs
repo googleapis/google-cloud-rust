@@ -375,8 +375,11 @@ impl Builder {
         let universe_domain_override = self.universe_domain.clone();
         let token_provider = self.build_token_provider()?;
         let client_email = token_provider.service_account_key.client_email.clone();
-        let universe_domain =
-            universe_domain_override.or(token_provider.service_account_key.universe_domain.clone());
+        let universe_domain = universe_domain_override
+            .or(token_provider.service_account_key.universe_domain.clone())
+            .as_deref()
+            .map(crate::universe_domain::parse_universe_domain)
+            .transpose()?;
         let access_boundary_url = crate::access_boundary::service_account_lookup_url(
             &client_email,
             iam_endpoint.as_deref(),
@@ -424,6 +427,12 @@ impl Builder {
         let service_account_key =
             serde_json::from_value::<ServiceAccountKey>(self.service_account_key.clone())
                 .map_err(BuilderError::parsing)?;
+        let _universe_domain = self
+            .universe_domain
+            .as_deref()
+            .or(service_account_key.universe_domain.as_deref())
+            .map(crate::universe_domain::parse_universe_domain)
+            .transpose()?;
         let signing_provider =
             crate::signer::service_account::ServiceAccountSigner::new(service_account_key);
         Ok(crate::signer::Signer {
@@ -933,8 +942,8 @@ mod tests {
         let universe_domain = credentials.universe_domain().await;
         assert_eq!(universe_domain.as_deref(), Some("some-universe-domain.com"));
 
-        let credentials = Builder::new(json_value)
-            .with_universe_domain("other-universe-domain.com")
+        let credentials = Builder::new(json_value.clone())
+            .with_universe_domain("  OTHER-UNIVERSE-DOMAIN.COM. ")
             .build()?;
 
         let universe_domain = credentials.universe_domain().await;
@@ -942,6 +951,27 @@ mod tests {
             universe_domain.as_deref(),
             Some("other-universe-domain.com")
         );
+
+        let mut normalized_json = json_value.clone();
+        normalized_json["universe_domain"] = json!("  SOME-UNIVERSE-DOMAIN.COM. \n");
+        let credentials = Builder::new(normalized_json).build()?;
+        assert_eq!(
+            credentials.try_universe_domain().await?.as_deref(),
+            Some("some-universe-domain.com")
+        );
+
+        let err = Builder::new(json_value.clone())
+            .with_universe_domain("tpc.example/path")
+            .build()
+            .unwrap_err();
+        assert!(err.is_parsing(), "{err:?}");
+
+        let mut invalid_json = json_value;
+        invalid_json["universe_domain"] = json!("");
+        let err = Builder::new(invalid_json.clone()).build().unwrap_err();
+        assert!(err.is_parsing(), "{err:?}");
+        let err = Builder::new(invalid_json).build_signer().unwrap_err();
+        assert!(err.is_parsing(), "{err:?}");
 
         Ok(())
     }

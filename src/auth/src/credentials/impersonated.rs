@@ -238,6 +238,13 @@ impl ImpersonationUrl {
                 format!("{endpoint}/v1/projects/-/serviceAccounts/{principal}:{method}")
             }
             (None, Some(ud)) => {
+                let ud =
+                    crate::universe_domain::normalize_universe_domain(ud).ok_or_else(|| {
+                        CredentialsError::from_msg(
+                            false,
+                            format!("invalid universe domain: {ud:?}"),
+                        )
+                    })?;
                 format!(
                     "https://iamcredentials.{ud}/v1/projects/-/serviceAccounts/{principal}:{method}"
                 )
@@ -666,6 +673,11 @@ impl Builder {
     ///
     /// [IAM signBlob API]: https://cloud.google.com/iam/docs/reference/credentials/rest/v1/projects.serviceAccounts/signBlob
     pub fn build_signer(self) -> BuildResult<crate::signer::Signer> {
+        let _universe_domain = self
+            .universe_domain
+            .as_deref()
+            .map(crate::universe_domain::parse_universe_domain)
+            .transpose()?;
         let iam_endpoint = self.iam_endpoint_override.clone();
         let source = self.source.clone();
         if let BuilderSource::FromJson(json) = source
@@ -689,9 +701,14 @@ impl Builder {
         Option<String>,
         Credentials,
     )> {
+        let universe_domain_override = self
+            .universe_domain
+            .as_deref()
+            .map(crate::universe_domain::parse_universe_domain)
+            .transpose()?;
         let components = match self.source {
             BuilderSource::FromJson(json) => {
-                build_components_from_json(json, self.universe_domain.as_deref())?
+                build_components_from_json(json, universe_domain_override.as_deref())?
             }
             BuilderSource::FromCredentials(source_credentials) => {
                 build_components_from_credentials(
@@ -708,7 +725,7 @@ impl Builder {
 
         let quota_project_id = self.quota_project_id.or(components.quota_project_id);
         let delegates = self.delegates.or(components.delegates);
-        let universe_domain = self.universe_domain.or(components.universe_domain);
+        let universe_domain = universe_domain_override.or(components.universe_domain);
 
         let source_credentials = components.source_credentials;
         let token_provider = ImpersonatedTokenProvider {
@@ -750,17 +767,24 @@ pub(crate) struct ImpersonatedCredentialComponents {
 }
 
 fn config_from_json(json: Value) -> BuildResult<ImpersonatedConfig> {
-    let config =
+    let mut config =
         serde_json::from_value::<ImpersonatedConfig>(json).map_err(BuilderError::parsing)?;
+    config.universe_domain = config
+        .universe_domain
+        .as_deref()
+        .map(crate::universe_domain::parse_universe_domain)
+        .transpose()?;
     if let (Some(outer), Some(Value::String(source))) = (
         config.universe_domain.as_deref(),
         config.source_credentials.get("universe_domain"),
-    ) && outer != source
-    {
-        return Err(BuilderError::parsing(format!(
-            "conflicting `universe_domain` values: impersonated config specifies `{outer}`, \
-             but `source_credentials` specifies `{source}`"
-        )));
+    ) {
+        let source = crate::universe_domain::parse_universe_domain(source)?;
+        if outer != source {
+            return Err(BuilderError::parsing(format!(
+                "conflicting `universe_domain` values: impersonated config specifies `{outer}`, \
+                 but `source_credentials` specifies `{source}`"
+            )));
+        }
     }
     Ok(config)
 }
@@ -770,6 +794,9 @@ pub(crate) fn build_components_from_json(
     universe_domain_override: Option<&str>,
 ) -> BuildResult<ImpersonatedCredentialComponents> {
     let config = config_from_json(json)?;
+    let universe_domain_override = universe_domain_override
+        .map(crate::universe_domain::parse_universe_domain)
+        .transpose()?;
 
     let source_credential_type = extract_credential_type(&config.source_credentials)?;
     if source_credential_type == "impersonated_service_account" {
@@ -789,6 +816,7 @@ pub(crate) fn build_components_from_json(
     // JSON) to `source_credentials`. Any conflict between the outer and source
     // JSON values was already rejected by `config_from_json`.
     let source_universe_domain = universe_domain_override
+        .as_deref()
         .or(config.universe_domain.as_deref())
         .map(str::to_string);
     let source_credentials = build_credentials(
@@ -905,7 +933,17 @@ where
         if let Some(universe_domain) = &self.universe_domain_override {
             return Ok(Some(universe_domain.clone()));
         }
-        self.source_credentials.try_universe_domain().await
+        match self.source_credentials.try_universe_domain().await? {
+            Some(raw) => crate::universe_domain::normalize_universe_domain(&raw)
+                .map(Some)
+                .ok_or_else(|| {
+                    CredentialsError::from_msg(
+                        false,
+                        format!("invalid universe domain in credentials: {raw:?}"),
+                    )
+                }),
+            None => Ok(None),
+        }
     }
 }
 
@@ -2242,13 +2280,14 @@ mod tests {
     #[test_case(Some("outer.com"), None, None, Some("outer.com"); "outer only")]
     #[test_case(Some("outer.com"), Some(None), None, Some("outer.com"); "outer with null source")]
     #[test_case(Some("same.com"), Some(Some("same.com")), None, Some("same.com"); "matching outer and source")]
+    #[test_case(Some("  SAME.COM. "), Some(Some("same.com")), None, Some("same.com"); "normalized outer matches source")]
     #[test_case(None, Some(Some("source.com")), None, Some("source.com"); "source only")]
-    #[test_case(Some("outer.com"), None, Some("builder.com"), Some("builder.com"); "builder overrides outer")]
+    #[test_case(Some("outer.com"), None, Some("  BUILDER.COM. "), Some("builder.com"); "builder overrides outer and normalizes")]
     #[test_case(Some("same.com"), Some(Some("same.com")), Some("builder.com"), Some("builder.com"); "builder overrides matching json")]
     #[test_case(None, Some(Some("source.com")), Some("builder.com"), Some("builder.com"); "builder overrides explicit source")]
     #[test_case(None, None, Some("builder.com"), Some("builder.com"); "builder only when json omits both")]
-    #[tokio::test]
     #[parallel]
+    #[tokio::test]
     async fn json_universe_domain_resolution(
         outer_ud: Option<&str>,
         source_ud: Option<Option<&str>>,
@@ -2339,7 +2378,7 @@ mod tests {
 
         let (token_provider, _, _) = Builder::from_source_credentials(source_credentials)
             .with_target_principal("test-principal@example.iam.gserviceaccount.com")
-            .with_universe_domain("override-universe.com")
+            .with_universe_domain("  OVERRIDE-UNIVERSE.COM. ")
             .build_components()?;
 
         let url = token_provider.inner.access_token_url().await?;
@@ -2348,6 +2387,28 @@ mod tests {
             "https://iamcredentials.override-universe.com/v1/projects/-/serviceAccounts/test-principal@example.iam.gserviceaccount.com:generateAccessToken"
         );
         Ok(())
+    }
+
+    #[test]
+    #[parallel]
+    fn invalid_universe_domain_rejected() {
+        let json = impersonated_json(Some("tpc.example/path"), None);
+        let err = Builder::new(json.clone()).build().unwrap_err();
+        assert!(err.is_parsing(), "{err:?}");
+        let err = Builder::new(json).build_signer().unwrap_err();
+        assert!(err.is_parsing(), "{err:?}");
+
+        let valid_json = impersonated_json(None, None);
+        let err = Builder::new(valid_json.clone())
+            .with_universe_domain("")
+            .build()
+            .unwrap_err();
+        assert!(err.is_parsing(), "{err:?}");
+        let err = Builder::new(valid_json)
+            .with_universe_domain("")
+            .build_signer()
+            .unwrap_err();
+        assert!(err.is_parsing(), "{err:?}");
     }
 
     #[tokio::test]

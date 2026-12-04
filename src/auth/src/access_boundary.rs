@@ -1350,6 +1350,77 @@ pub(crate) mod tests {
 
     #[tokio::test]
     #[parallel]
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    async fn test_access_boundary_providers_accept_normalized_default_universe() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::path("/allowedLocations"))
+                .times(1)
+                .respond_with(json_encoded(json!({
+                    "locations": ["us-east1"],
+                    "encodedLocations": "0x1",
+                }))),
+        );
+        server.expect(
+            Expectation::matching(request::path(format!(
+                "{}/email",
+                crate::mds::MDS_DEFAULT_URI
+            )))
+            .times(1)
+            .respond_with(status_code(200).body("sa@example.com")),
+        );
+        server.expect(
+            Expectation::matching(request::path(
+                "/v1/projects/-/serviceAccounts/sa@example.com/allowedLocations",
+            ))
+            .times(1)
+            .respond_with(json_encoded(json!({
+                "locations": ["us-east1"],
+                "encodedLocations": "0x2",
+            }))),
+        );
+
+        let mut mock = MockCredentials::new();
+        mock.expect_universe_domain()
+            .returning(|| Some("  GOOGLEAPIS.COM. ".to_string()));
+        mock.expect_headers().returning(|_extensions| {
+            let headers = HeaderMap::from_iter([(
+                AUTHORIZATION,
+                HeaderValue::from_static("Bearer test-token"),
+            )]);
+            Ok(CacheableResource::New {
+                entity_tag: EntityTag::default(),
+                data: headers,
+            })
+        });
+        let mock = Arc::new(mock);
+
+        let iam_provider = IAMAccessBoundaryProvider {
+            credentials: Arc::downgrade(&mock),
+            url: Some(server.url_str("/allowedLocations")),
+        };
+        assert_eq!(
+            iam_provider.fetch_access_boundary().await?.as_deref(),
+            Some("0x1")
+        );
+
+        let base = format!("http://{}", server.addr());
+        let mds_provider = MDSAccessBoundaryProvider {
+            credentials: Arc::downgrade(&mock),
+            mds_client: MDSClient::new(Some(base.clone())),
+            iam_endpoint_override: Some(base),
+            url: OnceLock::new(),
+        };
+        assert_eq!(
+            mds_provider.fetch_access_boundary().await?.as_deref(),
+            Some("0x2")
+        );
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
     async fn test_access_boundary_providers_fail_closed_on_universe_domain_error() {
         #[derive(Debug)]
         struct ErrorUniverseCredentials;

@@ -563,7 +563,11 @@ pub(crate) struct AuthorizedUser {
 }
 
 fn validate_universe_domain(universe_domain: Option<&str>) -> BuildResult<()> {
-    if universe_domain.is_some_and(|ud| !crate::universe_domain::is_default_universe_domain(ud)) {
+    let Some(raw) = universe_domain else {
+        return Ok(());
+    };
+    let normalized = crate::universe_domain::parse_universe_domain(raw)?;
+    if normalized != DEFAULT_UNIVERSE_DOMAIN {
         return Err(BuilderError::not_supported(
             "User Account Credentials are not supported in universes other than googleapis.com",
         ));
@@ -816,8 +820,10 @@ mod tests {
 
     #[test_case(None, None, true; "neither set")]
     #[test_case(None, Some(DEFAULT_UNIVERSE_DOMAIN), true; "default builder override")]
+    #[test_case(None, Some("  GOOGLEAPIS.COM. "), true; "normalized default builder override")]
     #[test_case(None, Some("non-default-universe.com"), false; "non-default builder override")]
     #[test_case(Some(DEFAULT_UNIVERSE_DOMAIN), None, true; "default json")]
+    #[test_case(Some("  GOOGLEAPIS.COM. "), None, true; "normalized default json")]
     #[test_case(Some(DEFAULT_UNIVERSE_DOMAIN), Some(DEFAULT_UNIVERSE_DOMAIN), true; "both default")]
     #[test_case(Some(DEFAULT_UNIVERSE_DOMAIN), Some("non-default-universe.com"), false; "default json with non-default builder override")]
     #[test_case(Some("non-default-universe.com"), None, false; "non-default json")]
@@ -850,6 +856,31 @@ mod tests {
             let err = result.unwrap_err();
             assert!(err.is_not_supported(), "{err:?}");
         }
+    }
+
+    #[test_case(Some(""), None; "empty json")]
+    #[test_case(None, Some(""); "empty builder")]
+    #[test_case(Some("googleapis.com/evil"), None; "malformed json")]
+    #[test_case(None, Some("googleapis.com.."); "malformed builder")]
+    fn builder_invalid_universe_domain_rejected(
+        json_universe: Option<&str>,
+        builder_universe: Option<&str>,
+    ) {
+        let mut json = serde_json::json!({
+            "client_id": "test-client-id",
+            "client_secret": "test-client-secret",
+            "refresh_token": "test-refresh-token",
+            "type": "authorized_user",
+        });
+        if let Some(ud) = json_universe {
+            json["universe_domain"] = serde_json::json!(ud);
+        }
+        let mut builder = Builder::new(json);
+        if let Some(ud) = builder_universe {
+            builder = builder.with_universe_domain(ud);
+        }
+        let err = builder.build().unwrap_err();
+        assert!(err.is_parsing(), "{err:?}");
     }
 
     #[tokio::test]

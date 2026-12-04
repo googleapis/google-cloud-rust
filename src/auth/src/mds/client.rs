@@ -356,15 +356,22 @@ impl UniverseDomainRequest {
             .await
             .map_err(|e| CredentialsError::from_source(!e.is_decode(), e))?;
 
-        let universe_domain = universe_domain.trim();
-        if universe_domain.is_empty() {
+        let trimmed = universe_domain.trim();
+        if trimmed.is_empty() {
             return Err(CredentialsError::from_msg(
                 false,
                 "failed to fetch universe domain: metadata server returned empty response",
             ));
         }
 
-        Ok(universe_domain.to_string())
+        crate::universe_domain::normalize_universe_domain(trimmed).ok_or_else(|| {
+            CredentialsError::from_msg(
+                false,
+                format!(
+                    "failed to fetch universe domain: metadata server returned invalid universe domain {trimmed:?}"
+                ),
+            )
+        })
     }
 }
 
@@ -541,19 +548,24 @@ mod tests {
     #[tokio::test]
     #[parallel]
     async fn test_universe_domain_success() -> TestResult {
-        let server = Server::run();
-        let client = Client::new(Some(format!("http://{}", server.addr())));
+        for (body, expected) in [
+            ("my-universe-domain.com", "my-universe-domain.com"),
+            ("  MY-UNIVERSE-DOMAIN.COM. \n", "my-universe-domain.com"),
+        ] {
+            let server = Server::run();
+            let client = Client::new(Some(format!("http://{}", server.addr())));
 
-        server.expect(
-            Expectation::matching(all_of![
-                request::method("GET"),
-                request::path(MDS_UNIVERSE_DOMAIN_URI),
-            ])
-            .respond_with(status_code(200).body("my-universe-domain.com")),
-        );
+            server.expect(
+                Expectation::matching(all_of![
+                    request::method("GET"),
+                    request::path(MDS_UNIVERSE_DOMAIN_URI),
+                ])
+                .respond_with(status_code(200).body(body)),
+            );
 
-        let domain = client.universe_domain().send().await?;
-        assert_eq!(domain, "my-universe-domain.com");
+            let domain = client.universe_domain().send().await?;
+            assert_eq!(domain, expected, "body={body:?}");
+        }
 
         Ok(())
     }
@@ -586,6 +598,8 @@ mod tests {
             (403, "Forbidden", false),
             (200, "", false),
             (200, "   \n\t  ", false),
+            (200, "my-universe.com/evil", false),
+            (200, "my-universe.com..", false),
         ] {
             let server = Server::run();
             let client = Client::new(Some(format!("http://{}", server.addr())));

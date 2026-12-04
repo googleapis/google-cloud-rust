@@ -778,9 +778,12 @@ impl Builder {
             file.scopes = Some(scopes);
         }
 
-        if let Some(ref ud) = self.universe_domain {
-            file.universe_domain = Some(ud.clone());
-        }
+        file.universe_domain = self
+            .universe_domain
+            .or(file.universe_domain)
+            .as_deref()
+            .map(crate::universe_domain::parse_universe_domain)
+            .transpose()?;
 
         if file.workforce_pool_user_project.is_some()
             && !is_valid_workforce_pool_audience(&file.audience)
@@ -1455,6 +1458,10 @@ impl ProgrammaticBuilder {
         } = self;
 
         let mut config_builder = config;
+        if let Some(ud) = config_builder.universe_domain.as_deref() {
+            let normalized = crate::universe_domain::parse_universe_domain(ud)?;
+            config_builder = config_builder.with_universe_domain(normalized);
+        }
         if config_builder.scopes.is_none() {
             config_builder = config_builder.with_scopes(vec![DEFAULT_SCOPE.to_string()]);
         }
@@ -1686,6 +1693,11 @@ mod tests {
         "custom universe_domain"
     )]
     #[test_case(
+        Some("  MY-CUSTOM-UNIVERSE.COM. "),
+        "https://iamcredentials.my-custom-universe.com/v1/projects/-/serviceAccounts/test-principal:generateAccessToken";
+        "normalized custom universe_domain"
+    )]
+    #[test_case(
         Some("googleapis.com"),
         "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/test-principal:generateAccessToken";
         "explicit default universe_domain"
@@ -1724,6 +1736,35 @@ mod tests {
                 Some(expected_url)
             );
         }
+    }
+
+    #[test]
+    fn test_external_account_rejects_invalid_universe_domain() {
+        let mut json = serde_json::json!({
+            "type": "external_account",
+            "audience": "//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/p/providers/pr",
+            "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+            "token_url": "https://sts.googleapis.com/v1/token",
+            "credential_source": { "file": "/tmp/token" },
+            "universe_domain": "tpc.example/path",
+        });
+        let err = Builder::new(json.clone()).build().unwrap_err();
+        assert!(err.is_parsing(), "{err:?}");
+
+        json["universe_domain"] = serde_json::json!("  MY-TPC.COM. ");
+        let err = Builder::new(json)
+            .with_universe_domain("")
+            .build()
+            .unwrap_err();
+        assert!(err.is_parsing(), "{err:?}");
+
+        let err = ProgrammaticBuilder::new(Arc::new(TestSubjectTokenProvider))
+            .with_audience("test-audience")
+            .with_subject_token_type("test-token-type")
+            .with_universe_domain("tpc.example@evil.com")
+            .build()
+            .unwrap_err();
+        assert!(err.is_parsing(), "{err:?}");
     }
 
     #[tokio::test]

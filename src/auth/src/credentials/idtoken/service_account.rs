@@ -181,14 +181,13 @@ impl Builder {
             serde_json::from_value::<ServiceAccountKey>(self.service_account_key)
                 .map_err(BuilderError::parsing)?;
 
-        if service_account_key
-            .universe_domain
-            .as_deref()
-            .is_some_and(|ud| !crate::universe_domain::is_default_universe_domain(ud))
-        {
-            return Err(BuilderError::not_supported(
-                "Service Account Credentials do not support getting an ID token in universes other than googleapis.com",
-            ));
+        if let Some(raw) = service_account_key.universe_domain.as_deref() {
+            let normalized = crate::universe_domain::parse_universe_domain(raw)?;
+            if normalized != crate::constants::DEFAULT_UNIVERSE_DOMAIN {
+                return Err(BuilderError::not_supported(
+                    "Service Account Credentials do not support getting an ID token in universes other than googleapis.com",
+                ));
+            }
         }
 
         Ok(ServiceAccountTokenProvider {
@@ -335,6 +334,23 @@ mod tests {
         assert!(result.is_err(), "{result:?}");
         let err = result.unwrap_err();
         assert!(err.is_not_supported(), "{err:?}");
+
+        let mut normalized_gdu_key = get_mock_service_key();
+        normalized_gdu_key["universe_domain"] = Value::from("  GOOGLEAPIS.COM. ");
+        normalized_gdu_key["private_key"] = Value::from(PKCS8_PK.clone());
+        assert!(
+            Builder::new("test-audience", normalized_gdu_key)
+                .build()
+                .is_ok()
+        );
+
+        let mut invalid_key = get_mock_service_key();
+        invalid_key["universe_domain"] = Value::from("");
+        invalid_key["private_key"] = Value::from(PKCS8_PK.clone());
+        let err = Builder::new("test-audience", invalid_key)
+            .build()
+            .unwrap_err();
+        assert!(err.is_parsing(), "{err:?}");
 
         Ok(())
     }
