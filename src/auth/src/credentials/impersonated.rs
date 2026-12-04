@@ -325,6 +325,9 @@ impl Builder {
     /// Sets the target principal. This is required when using `from_source_credentials`.
     /// Target principal is the email of the service account to impersonate.
     ///
+    /// Any value set here overrides a `service_account_impersonation_url` value from the
+    /// input `impersonated_service_account` JSON.
+    ///
     /// # Example
     /// ```
     /// # use google_cloud_auth::credentials::impersonated;
@@ -699,7 +702,12 @@ impl Builder {
             .transpose()?;
         let components = match self.source {
             BuilderSource::FromJson(json) => {
-                build_components_from_json(json, universe_domain_override.as_deref())?
+                let mut components =
+                    build_components_from_json(json, universe_domain_override.as_deref())?;
+                if let Some(url) = self.service_account_impersonation_url {
+                    components.service_account_impersonation_url = url;
+                }
+                components
             }
             BuilderSource::FromCredentials(source_credentials) => {
                 build_components_from_credentials(
@@ -733,10 +741,15 @@ impl Builder {
     }
 
     fn resolve_impersonation_url(&self) -> BuildResult<ImpersonationUrl> {
-        match self.source.clone() {
+        match &self.source {
             BuilderSource::FromJson(json) => {
-                let config = config_from_json(json)?;
-                Ok(ImpersonationUrl::exact(config.service_account_impersonation_url))
+                let config = config_from_json(json.clone())?;
+                Ok(self
+                    .service_account_impersonation_url
+                    .clone()
+                    .unwrap_or_else(|| {
+                        ImpersonationUrl::exact(config.service_account_impersonation_url)
+                    }))
             }
             BuilderSource::FromCredentials(_) => {
                 self.service_account_impersonation_url.clone().ok_or_else(|| {
@@ -3318,6 +3331,84 @@ mod tests {
 
         Ok(())
     }
+    #[test_case(
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/original@example.iam.gserviceaccount.com:generateAccessToken";
+        "overrides standard impersonation url"
+    )]
+    #[test_case(
+        "https://custom.example.com/non-standard";
+        "overrides non-standard impersonation url"
+    )]
+    #[tokio::test]
+    async fn json_builder_with_target_principal_default_universe(json_url: &str) -> TestResult {
+        let json = json!({
+            "type": "impersonated_service_account",
+            "service_account_impersonation_url": json_url,
+            "source_credentials": {
+                "type": "authorized_user",
+                "client_id": "test-client-id",
+                "client_secret": "test-client-secret",
+                "refresh_token": "test-refresh-token"
+            }
+        });
+        let target = "override@example.iam.gserviceaccount.com";
+
+        let (token_provider, _, _) = Builder::new(json.clone())
+            .with_target_principal(target)
+            .build_components()?;
+        let url = token_provider.inner.access_token_url().await?;
+        assert_eq!(
+            url,
+            format!(
+                "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/{target}:generateAccessToken"
+            )
+        );
+
+        let _creds = Builder::new(json)
+            .with_target_principal(target)
+            .without_access_boundary()
+            .build()?;
+        Ok(())
+    }
+
+    #[test_case(None, None, Some("my-tpc.com"), "my-tpc.com"; "builder universe override")]
+    #[test_case(Some("outer-tpc.com"), None, None, "outer-tpc.com"; "outer json universe")]
+    #[test_case(None, Some(Some("source-tpc.com")), None, "source-tpc.com"; "source json universe")]
+    #[test_case(Some("outer-tpc.com"), None, Some("builder-tpc.com"), "builder-tpc.com"; "builder overrides outer json universe")]
+    #[tokio::test]
+    async fn json_builder_with_target_principal_custom_universe_domain(
+        outer_ud: Option<&str>,
+        source_ud: Option<Option<&str>>,
+        builder_ud: Option<&str>,
+        expected_ud: &str,
+    ) -> TestResult {
+        let target = "override@example.iam.gserviceaccount.com";
+        let make_builder = || {
+            let mut builder =
+                Builder::new(impersonated_json(outer_ud, source_ud)).with_target_principal(target);
+            if let Some(ud) = builder_ud {
+                builder = builder.with_universe_domain(ud);
+            }
+            builder
+        };
+
+        let (token_provider, _, _) = make_builder().build_components()?;
+        let url = token_provider.inner.access_token_url().await?;
+        assert_eq!(
+            url,
+            format!(
+                "https://iamcredentials.{expected_ud}/v1/projects/-/serviceAccounts/{target}:generateAccessToken"
+            )
+        );
+
+        let creds = make_builder().without_access_boundary().build()?;
+        assert_eq!(
+            creds.try_universe_domain().await?.as_deref(),
+            Some(expected_ud)
+        );
+        Ok(())
+    }
+
     #[tokio::test]
     #[parallel]
     async fn test_generate_access_token_redacts_error_body() -> TestResult {
@@ -3346,6 +3437,285 @@ mod tests {
 
         assert!(!err.is_transient(), "{err:?}");
         assert_error_chain_redacts(&err, CANARY_SECRET);
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn json_builder_with_target_principal_fetches_token() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("POST", "/token")).respond_with(
+                json_encoded(json!({
+                    "access_token": "test-user-account-token",
+                    "expires_in": 3600,
+                    "token_type": "Bearer",
+                })),
+            ),
+        );
+        let expire_time = (OffsetDateTime::now_utc() + time::Duration::hours(1))
+            .format(&time::format_description::well_known::Rfc3339)
+            .unwrap();
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path(
+                    "POST",
+                    "/v1/projects/-/serviceAccounts/override-principal:generateAccessToken"
+                ),
+                request::headers(contains((
+                    "authorization",
+                    "Bearer test-user-account-token"
+                ))),
+            ])
+            .respond_with(json_encoded(json!({
+                "accessToken": "override-impersonated-token",
+                "expireTime": expire_time
+            }))),
+        );
+
+        let impersonated_credential = json!({
+            "type": "impersonated_service_account",
+            "service_account_impersonation_url": server
+                .url("/v1/projects/-/serviceAccounts/original-principal:generateAccessToken")
+                .to_string(),
+            "source_credentials": {
+                "type": "authorized_user",
+                "client_id": "test-client-id",
+                "client_secret": "test-client-secret",
+                "refresh_token": "test-refresh-token",
+                "token_uri": server.url("/token").to_string()
+            }
+        });
+        let endpoint = server.url("/").to_string();
+        let endpoint = endpoint.trim_end_matches('/');
+
+        let creds = Builder::new(impersonated_credential)
+            .with_target_principal("override-principal")
+            .with_impersonation_endpoint(endpoint)
+            .without_access_boundary()
+            .build_access_token_credentials()?;
+        let token = creds.access_token().await?;
+        assert_eq!(token.token, "override-impersonated-token");
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn json_builder_with_target_principal_remote_signer() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("POST", "/token")).respond_with(
+                json_encoded(json!({
+                    "access_token": "test-user-account-token",
+                    "expires_in": 3600,
+                    "token_type": "Bearer",
+                })),
+            ),
+        );
+        let expire_time = (OffsetDateTime::now_utc() + time::Duration::hours(1))
+            .format(&time::format_description::well_known::Rfc3339)
+            .unwrap();
+        server.expect(
+            Expectation::matching(request::method_path(
+                "POST",
+                "/v1/projects/-/serviceAccounts/override-principal:generateAccessToken",
+            ))
+            .respond_with(json_encoded(json!({
+                "accessToken": "override-impersonated-token",
+                "expireTime": expire_time
+            }))),
+        );
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path(
+                    "POST",
+                    "/v1/projects/-/serviceAccounts/override-principal:signBlob"
+                ),
+                request::headers(contains((
+                    "authorization",
+                    "Bearer override-impersonated-token"
+                ))),
+            ])
+            .respond_with(json_encoded(json!({
+                "signedBlob": BASE64_STANDARD.encode("signed_blob"),
+            }))),
+        );
+
+        let impersonated_credential = json!({
+            "type": "impersonated_service_account",
+            "service_account_impersonation_url": "https://custom.example.com/non-standard",
+            "source_credentials": {
+                "type": "authorized_user",
+                "client_id": "test-client-id",
+                "client_secret": "test-client-secret",
+                "refresh_token": "test-refresh-token",
+                "token_uri": server.url("/token").to_string()
+            }
+        });
+        let endpoint = server.url("/").to_string();
+        let endpoint = endpoint.trim_end_matches('/');
+
+        let signer = Builder::new(impersonated_credential)
+            .with_target_principal("override-principal")
+            .with_impersonation_endpoint(endpoint)
+            .maybe_iam_endpoint_override(Some(endpoint.to_string()))
+            .without_access_boundary()
+            .build_signer()?;
+
+        assert_eq!(signer.client_email().await?, "override-principal");
+        let signed = signer.sign(b"test").await?;
+        assert_eq!(signed.as_ref(), b"signed_blob");
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn json_builder_with_target_principal_sa_signer() -> TestResult {
+        let server = Server::run();
+        let expire_time = (OffsetDateTime::now_utc() + time::Duration::hours(1))
+            .format(&time::format_description::well_known::Rfc3339)
+            .unwrap();
+        let payload = BASE64_STANDARD.encode("test");
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path(
+                    "POST",
+                    "/v1/projects/-/serviceAccounts/override-principal:generateAccessToken"
+                ),
+                request::headers(contains((
+                    "authorization",
+                    matches("^Bearer .+\\..+\\..+$")
+                ))),
+            ])
+            .times(1)
+            .respond_with(json_encoded(json!({
+                "accessToken": "override-impersonated-token",
+                "expireTime": expire_time
+            }))),
+        );
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path(
+                    "POST",
+                    "/v1/projects/-/serviceAccounts/override-principal:signBlob"
+                ),
+                request::headers(contains((
+                    "authorization",
+                    "Bearer override-impersonated-token"
+                ))),
+                request::body(json_decoded(eq(json!({
+                    "payload": payload,
+                }))))
+            ])
+            .times(1)
+            .respond_with(json_encoded(json!({
+                "signedBlob": BASE64_STANDARD.encode("signed_blob"),
+            }))),
+        );
+
+        let impersonated_credential = json!({
+            "type": "impersonated_service_account",
+            "service_account_impersonation_url": "https://custom.example.com/non-standard",
+            "source_credentials": {
+                "type": "service_account",
+                "client_email": "test-client-email",
+                "private_key_id": "test-private-key-id",
+                "private_key": Value::from(PKCS8_PK.clone()),
+                "project_id": "test-project-id",
+            },
+        });
+        let endpoint = server.url("/").to_string();
+        let endpoint = endpoint.trim_end_matches('/');
+
+        let signer = Builder::new(impersonated_credential)
+            .with_target_principal("override-principal")
+            .with_impersonation_endpoint(endpoint)
+            .maybe_iam_endpoint_override(Some(endpoint.to_string()))
+            .without_access_boundary()
+            .build_signer()?;
+
+        assert_eq!(signer.client_email().await?, "override-principal");
+        let signed = signer.sign(b"test").await?;
+        assert_eq!(signed.as_ref(), b"signed_blob");
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    async fn e2e_access_boundary_json_with_target_principal() -> TestResult {
+        use crate::credentials::tests::{get_access_boundary_from_headers, get_token_from_headers};
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("POST", "/token")).respond_with(
+                json_encoded(json!({
+                    "access_token": "test-user-account-token",
+                    "expires_in": 3600,
+                    "token_type": "Bearer",
+                })),
+            ),
+        );
+        let expire_time = (OffsetDateTime::now_utc() + time::Duration::hours(1))
+            .format(&time::format_description::well_known::Rfc3339)
+            .unwrap();
+        server.expect(
+            Expectation::matching(request::method_path(
+                "POST",
+                "/v1/projects/-/serviceAccounts/override-principal:generateAccessToken",
+            ))
+            .respond_with(json_encoded(json!({
+                "accessToken": "override-impersonated-token",
+                "expireTime": expire_time
+            }))),
+        );
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path(
+                    "GET",
+                    "/v1/projects/-/serviceAccounts/override-principal/allowedLocations"
+                ),
+                request::headers(contains((
+                    "authorization",
+                    "Bearer override-impersonated-token"
+                ))),
+            ])
+            .respond_with(json_encoded(json!({
+                "locations": ["us-central1", "us-east1"],
+                "encodedLocations": "0x1234"
+            }))),
+        );
+
+        let impersonated_credential = json!({
+            "type": "impersonated_service_account",
+            "service_account_impersonation_url": server
+                .url("/v1/projects/-/serviceAccounts/original-principal:generateAccessToken")
+                .to_string(),
+            "source_credentials": {
+                "type": "authorized_user",
+                "client_id": "test-client-id",
+                "client_secret": "test-client-secret",
+                "refresh_token": "test-refresh-token",
+                "token_uri": server.url("/token").to_string()
+            }
+        });
+        let endpoint = server.url("/").to_string();
+        let endpoint = endpoint.trim_end_matches('/');
+
+        let creds = Builder::new(impersonated_credential)
+            .with_target_principal("override-principal")
+            .with_impersonation_endpoint(endpoint)
+            .maybe_iam_endpoint_override(Some(endpoint.to_string()))
+            .build_credentials()?;
+
+        creds.wait_for_boundary().await;
+
+        let headers = creds.headers(Extensions::new()).await?;
+        assert!(get_token_from_headers(headers.clone()).is_some());
+        assert_eq!(
+            get_access_boundary_from_headers(headers).as_deref(),
+            Some("0x1234")
+        );
         Ok(())
     }
 }
