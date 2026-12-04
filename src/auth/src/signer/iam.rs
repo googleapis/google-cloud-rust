@@ -75,18 +75,20 @@ async fn sign_blob_url(
     client_email: &str,
     iam_endpoint_override: Option<&str>,
 ) -> google_cloud_gax::Result<String> {
-    let endpoint = match iam_endpoint_override {
-        Some(endpoint) => endpoint.to_string(),
+    let url = match iam_endpoint_override {
+        Some(endpoint) => {
+            format!("{endpoint}/v1/projects/-/serviceAccounts/{client_email}:signBlob")
+        }
         None => {
             let universe_domain = crate::universe_domain::resolve(credentials)
                 .await
                 .map_err(google_cloud_gax::error::Error::authentication)?;
-            format!("https://iamcredentials.{universe_domain}")
+            format!(
+                "https://iamcredentials.{universe_domain}/v1/projects/-/serviceAccounts/{client_email}:signBlob"
+            )
         }
     };
-    Ok(format!(
-        "{endpoint}/v1/projects/-/serviceAccounts/{client_email}:signBlob"
-    ))
+    Ok(url)
 }
 
 #[async_trait::async_trait]
