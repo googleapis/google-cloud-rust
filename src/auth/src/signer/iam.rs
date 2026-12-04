@@ -68,16 +68,6 @@ impl IamSigner {
             backoff_policy: Arc::new(backoff_policy),
         }
     }
-
-    #[cfg(test)]
-    async fn sign_blob_url(&self) -> google_cloud_gax::Result<String> {
-        sign_blob_url(
-            &self.inner,
-            &self.client_email,
-            self.iam_endpoint_override.as_deref(),
-        )
-        .await
-    }
 }
 
 async fn sign_blob_url(
@@ -383,12 +373,7 @@ mod tests {
         mock.expect_universe_domain()
             .returning(move || universe_domain.clone());
         let creds = Credentials::from(mock);
-        let signer = IamSigner::new(
-            "test@example.com".to_string(),
-            creds,
-            Some("http://example.com".to_string()),
-        );
-        let url = signer.sign_blob_url().await?;
+        let url = sign_blob_url(&creds, "test@example.com", Some("http://example.com")).await?;
         assert_eq!(
             url,
             "http://example.com/v1/projects/-/serviceAccounts/test@example.com:signBlob"
@@ -401,8 +386,7 @@ mod tests {
         let mut mock = MockCredentials::new();
         mock.expect_universe_domain().returning(|| None);
         let creds = Credentials::from(mock);
-        let signer = IamSigner::new("test@example.com".to_string(), creds, None);
-        let url = signer.sign_blob_url().await?;
+        let url = sign_blob_url(&creds, "test@example.com", None).await?;
         assert_eq!(
             url,
             "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/test@example.com:signBlob"
@@ -416,8 +400,7 @@ mod tests {
         mock.expect_universe_domain()
             .returning(|| Some("my-custom-universe.com".to_string()));
         let creds = Credentials::from(mock);
-        let signer = IamSigner::new("test@example.com".to_string(), creds, None);
-        let url = signer.sign_blob_url().await?;
+        let url = sign_blob_url(&creds, "test@example.com", None).await?;
         assert_eq!(
             url,
             "https://iamcredentials.my-custom-universe.com/v1/projects/-/serviceAccounts/test@example.com:signBlob"
@@ -443,8 +426,7 @@ mod tests {
         });
         let creds =
             crate::credentials::impersonated::Builder::new(impersonated_credential).build()?;
-        let signer = IamSigner::new("test-principal".to_string(), creds, None);
-        let url = signer.sign_blob_url().await?;
+        let url = sign_blob_url(&creds, "test-principal", None).await?;
         assert_eq!(
             url,
             "https://iamcredentials.outer-universe.com/v1/projects/-/serviceAccounts/test-principal:signBlob"
