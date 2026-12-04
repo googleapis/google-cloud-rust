@@ -152,6 +152,38 @@ impl google_cloud_gax::client_builder::internal::ClientFactory for Factory {
     }
 }
 
+/// Transport settings for individual connections in the Spanner channel pool.
+#[derive(Clone, Debug, Default)]
+pub struct GrpcChannelOptions(gaxi::grpc::ChannelOptions);
+
+impl GrpcChannelOptions {
+    /// Limits each TCP connection attempt. RPCs may wait for a channel across
+    /// multiple connection attempts.
+    pub fn with_connect_timeout(mut self, timeout: std::time::Duration) -> Self {
+        self.0.connect_timeout = Some(timeout);
+        self
+    }
+
+    /// Enables HTTP/2 keepalive pings at this interval. Choose an interval
+    /// supported by the service's [keepalive policy](https://grpc.io/docs/guides/keepalive/).
+    pub fn with_keep_alive_interval(mut self, interval: std::time::Duration) -> Self {
+        self.0.keep_alive_interval = Some(interval);
+        self
+    }
+
+    /// Closes the connection if a keepalive ping goes unacknowledged for this long.
+    pub fn with_keep_alive_timeout(mut self, timeout: std::time::Duration) -> Self {
+        self.0.keep_alive_timeout = Some(timeout);
+        self
+    }
+
+    /// Allows keepalive pings while the connection has no active RPCs.
+    pub fn with_keep_alive_while_idle(mut self, enabled: bool) -> Self {
+        self.0.keep_alive_while_idle = Some(enabled);
+        self
+    }
+}
+
 /// A builder for the Spanner client.
 pub type ClientBuilder = google_cloud_gax::client_builder::ClientBuilder<Factory, Credentials>;
 
@@ -189,6 +221,22 @@ pub trait SpannerBuilderExt: sealed::SpannerBuilderExt {
     /// starting with 4 channels and scaling up to 256 channels based on RPC concurrency and error feedback.
     /// When connecting to the Spanner emulator, the client defaults to a static pool with 1 channel.
     fn with_channel_pool(self, pool_config: impl Into<ChannelPoolConfig>) -> Self;
+
+    /// Configures the transport for every connection in the Spanner channel pool,
+    /// including channels added as the pool grows. Unset options use transport defaults.
+    ///
+    /// ```
+    /// # use google_cloud_spanner::client::{GrpcChannelOptions, Spanner, SpannerBuilderExt};
+    /// use std::time::Duration;
+    /// # async fn sample() -> anyhow::Result<()> {
+    /// let options = GrpcChannelOptions::default()
+    ///     .with_connect_timeout(Duration::from_secs(10))
+    ///     .with_keep_alive_interval(Duration::from_secs(120))
+    ///     .with_keep_alive_timeout(Duration::from_secs(20));
+    /// let client = Spanner::builder().with_grpc_channel_options(options).build().await?;
+    /// # Ok(()) }
+    /// ```
+    fn with_grpc_channel_options(self, options: GrpcChannelOptions) -> Self;
 
     /// Sets the target [`InstanceType`] (`Cloud` vs `Omni`) for the Spanner client.
     ///
@@ -367,6 +415,10 @@ struct ExportBuiltinMetricsToCustomProvider(bool);
 impl SpannerBuilderExt for ClientBuilder {
     fn with_channel_pool(self, pool_config: impl Into<ChannelPoolConfig>) -> Self {
         self.with_extension(pool_config.into())
+    }
+
+    fn with_grpc_channel_options(self, options: GrpcChannelOptions) -> Self {
+        self.with_extension(options.0)
     }
 
     fn with_instance_type(self, instance_type: InstanceType) -> Self {
