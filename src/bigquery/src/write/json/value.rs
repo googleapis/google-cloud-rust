@@ -123,6 +123,29 @@ impl ValueEncoder<'_> {
         }
         Err(self.invalid_value())
     }
+
+    // Encodes a BigQuery `JSON` column value:
+    // - `null` leaves the field unset (SQL NULL).
+    // - A string is unescaped and must contain valid JSON.
+    // - Any other value (object, array, number, boolean) is sent as-is.
+    fn encode_json<'de, D: Deserializer<'de>>(
+        self,
+        deserializer: D,
+    ) -> Result<Option<Value>, D::Error> {
+        let raw: &'de RawValue = serde::Deserialize::deserialize(deserializer)?;
+        let raw = raw.get();
+        if raw == "null" {
+            return Ok(None);
+        }
+        if raw.starts_with('"') {
+            let s = self.unescape_string(raw)?;
+            if serde_json::from_str::<de::IgnoredAny>(&s).is_err() {
+                return Err(self.invalid_value());
+            }
+            return Ok(Some(Value::String(s)));
+        }
+        Ok(Some(Value::String(raw.to_owned())))
+    }
 }
 
 impl<'de> DeserializeSeed<'de> for ValueEncoder<'_> {
@@ -132,6 +155,7 @@ impl<'de> DeserializeSeed<'de> for ValueEncoder<'_> {
         match self.0.r#type {
             Type::String => self.encode_string(deserializer),
             Type::Numeric | Type::Bignumeric => self.encode_numeric(deserializer),
+            Type::Json => self.encode_json(deserializer),
             Type::Bool
             | Type::Int64
             | Type::Double
@@ -559,6 +583,56 @@ mod tests {
         let err = encode(col, r#""secret_pii\uD800""#).expect_err("invalid escape should fail");
         assert!(err.is_data(), "{err}");
         assert_eq!(err.to_string(), "invalid string escape for field 'n'");
+        Ok(())
+    }
+
+    #[test_case(
+        r#"{"a": 1, "b": [true, null]}"#,
+        Some(r#"{"a": 1, "b": [true, null]}"#)
+    )]
+    #[test_case(r#"[1, "two", null]"#, Some(r#"[1, "two", null]"#))]
+    #[test_case("true", Some("true"))]
+    #[test_case("1e400", Some("1e400"))]
+    #[test_case(r#""{\"n\": 1e400}""#, Some(r#"{"n": 1e400}"#))]
+    #[test_case(r#""\"hello\"""#, Some(r#""hello""#))]
+    #[test_case(r#""null""#, Some("null"))]
+    #[test_case(r#""\u007b\u007d""#, Some("{}"))]
+    #[test_case("null", None)]
+    fn json_values(json: &str, want: Option<&str>) -> anyhow::Result<()> {
+        let map = column_map("j", Type::Json)?;
+        let col = map.get("j").context("column present")?;
+        assert_eq!(
+            encode(col, json)?,
+            want.map(|s| Value::String(s.to_owned())),
+            "{json}"
+        );
+        Ok(())
+    }
+
+    #[test_case(r#""secret_pii""#)]
+    #[test_case(r#""""#)]
+    #[test_case(r#""{\"a\": 1} extra""#)]
+    #[test_case(r#""{\"a\":""#)]
+    fn json_rejects_invalid_values(json: &str) -> anyhow::Result<()> {
+        let map = column_map("j", Type::Json)?;
+        let col = map.get("j").context("column present")?;
+        let err = encode(col, json).expect_err(json);
+        assert!(err.is_data(), "{json}: {err}");
+        assert_eq!(
+            err.to_string(),
+            "invalid value for field 'j': expected JSON",
+            "{json}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn json_rejects_invalid_unicode_escape() -> anyhow::Result<()> {
+        let map = column_map("j", Type::Json)?;
+        let col = map.get("j").context("column present")?;
+        let err = encode(col, r#""secret_pii\uD800""#).expect_err("invalid escape should fail");
+        assert!(err.is_data(), "{err}");
+        assert_eq!(err.to_string(), "invalid string escape for field 'j'");
         Ok(())
     }
 
