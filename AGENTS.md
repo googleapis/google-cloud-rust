@@ -298,10 +298,17 @@ Rules that are hard to fix after a release:
   options that change the client library behavior.
 - Environment variables that configure client behavior, endpoints, or
   credentials (such as `GOOGLE_CLOUD_UNIVERSE_DOMAIN`,
-  `GOOGLE_CLOUD_RUST_LOGGING`, and `*_EMULATOR_HOST`) take higher precedence
-  than `ClientBuilder` options (`with_endpoint()`, `with_universe_domain()`,
-  `with_credentials()`, `with_tracing()`). Emulator variables also configure
-  anonymous credentials so real credentials are never sent over plaintext HTTP.
+  `GOOGLE_CLOUD_RUST_LOGGING`, `*_EMULATOR_HOST`, and service-specific tuning
+  variables like `SPANNER_NUM_CHANNELS`, `SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL`,
+  and `SPANNER_DISABLE_BUILTIN_METRICS`) take higher precedence than
+  `ClientBuilder` options (`with_endpoint()`, `with_universe_domain()`,
+  `with_credentials()`, `with_tracing()`, `with_channel_pool()`, etc.). When
+  `*_EMULATOR_HOST` is set, it unconditionally replaces explicit credentials
+  with anonymous credentials so real credentials are never sent over plaintext
+  HTTP, bypasses universe-domain validation even when
+  `GOOGLE_CLOUD_UNIVERSE_DOMAIN` or `with_universe_domain()` is non-GDU, and
+  fails fast during `build()` if set to an empty, whitespace-only, malformed,
+  or non-`http://` value (never silently falling back to production).
 - Outer retry loops (such as transaction runners) must not re-retry errors
   already retried by `gax` (`error.is_transient_and_before_rpc()` or calls with
   explicit `idempotent == true`), and HTTP retry classifiers inspect
@@ -331,8 +338,12 @@ Required checks, in the same pull request as the new API:
   setters, test chaining in both orders (`set_a().set_b()` and
   `set_b().set_a()`). If a setter overrides a client-level default, test that
   the override wins for every request kind that accepts it, and test that
-  environment variables override `ClientBuilder` options (isolating ambient
-  variables with `scoped_env::ScopedEnv`).
+  environment variables override `ClientBuilder` options, including
+  `*_EMULATOR_HOST` precedence over `with_endpoint()` and `with_credentials()`,
+  fail-fast rejection of empty/malformed emulator hosts, and non-GDU
+  `GOOGLE_CLOUD_UNIVERSE_DOMAIN` compatibility (isolating env-mutating tests
+  with `scoped_env::ScopedEnv` in dedicated integration test binaries or via
+  `serial_test`).
 - For multi-RPC operations (pagination, continuations, resumable reads), tests
   for a transient failure that recovers, for retries running out, and for the
   behavior after the terminal error.

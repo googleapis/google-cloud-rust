@@ -258,16 +258,27 @@ stubs, and transaction or session runners. Do not mix `set_x()` on one type and
 See "Environment variables override client options" in
 [ARCHITECTURE.md](../../ARCHITECTURE.md). When a client supports environment
 variables such as `GOOGLE_CLOUD_UNIVERSE_DOMAIN`, `GOOGLE_CLOUD_RUST_LOGGING`,
-or a service `*_EMULATOR_HOST`, non-empty environment variables take higher
-precedence than programmatic `ClientBuilder` calls (`with_endpoint()`,
-`with_universe_domain()`, `with_credentials()`, `with_tracing()`).
+`*_EMULATOR_HOST`, or service-specific tuning variables (such as channel pool or
+metrics flags), environment variables take higher precedence than programmatic
+`ClientBuilder` calls (`with_endpoint()`, `with_universe_domain()`,
+`with_credentials()`, `with_tracing()`, `with_channel_pool()`, etc.).
 
-In particular, a non-empty `*_EMULATOR_HOST` overrides both `with_endpoint()`
-(and `with_universe_domain()`) and `with_credentials()`, configuring anonymous
-credentials so production tokens are never sent over plaintext HTTP to an
-emulator. Test both precedence directions with `scoped_env::ScopedEnv`, and
-clear ambient environment variables in unit or conformance harnesses that test
-explicit endpoints.
+In particular:
+
+- An active `*_EMULATOR_HOST` unconditionally overrides `with_endpoint()`,
+  `with_credentials()` (forcing anonymous credentials so production tokens are
+  never sent over plaintext HTTP), `with_universe_domain()`, and
+  `GOOGLE_CLOUD_UNIVERSE_DOMAIN` (bypassing universe-domain validation).
+- Any set `*_EMULATOR_HOST` that is empty, whitespace-only, malformed, or uses a
+  non-`http://` scheme MUST fail fast during `ClientBuilder::build()` rather
+  than silently routing to production. (By contrast, empty or whitespace-only
+  tuning variables such as `SPANNER_NUM_CHANNELS` or
+  `SPANNER_DISABLE_BUILTIN_METRICS` are treated as unset.)
+- Test both precedence directions with `scoped_env::ScopedEnv`. Put
+  end-to-end tests that mutate `*_EMULATOR_HOST` or other builder-read
+  environment variables in a dedicated integration test binary (or synchronize
+  all colliding tests with `serial_test`), and clear ambient environment
+  variables in unit or conformance harnesses that test explicit endpoints.
 
 ### Iterate with `next() -> Option<Result<T>>`
 
@@ -458,8 +469,10 @@ hand-written crate:
   protocol `oneof` unions preserve unknown variants opaquely.
 - [ ] Mutually exclusive wire `oneof` setters clear sibling branches;
   constructible `PartialEq` structs have no unsettable `pub(crate)` fields.
-- [ ] Environment variables (such as `*_EMULATOR_HOST`) override `ClientBuilder`
-  options and configure anonymous credentials for emulators.
+- [ ] Environment variables (such as `*_EMULATOR_HOST` and service-specific
+  tuning variables) override `ClientBuilder` options, unconditionally configure
+  anonymous credentials and bypass universe-domain checks for emulators, and
+  fail fast on empty or malformed `*_EMULATOR_HOST` values.
 - [ ] Outer `async fn` `Send` tests exist for closure APIs, and all docs and
   samples use `async move`.
 - [ ] Outer retry policies exclude `is_transient_and_before_rpc()` and explicit
