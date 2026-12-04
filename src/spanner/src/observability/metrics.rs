@@ -496,10 +496,21 @@ impl Observability {
         disable_builtin_metrics_env: Option<&str>,
         universe_domain_env: Option<&str>,
     ) -> CloudMonitoringDecision {
-        let disable_builtin_metrics = disable_builtin_metrics_env
-            .is_some_and(|value| value.eq_ignore_ascii_case("true") || value == "1");
-        let allowed =
-            export_builtin_metrics_to_cloud_monitoring.unwrap_or(!disable_builtin_metrics);
+        let env_allowed = disable_builtin_metrics_env
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .and_then(|value| {
+                if value.eq_ignore_ascii_case("true") || value == "1" {
+                    Some(false)
+                } else if value.eq_ignore_ascii_case("false") || value == "0" {
+                    Some(true)
+                } else {
+                    None
+                }
+            });
+        let allowed = env_allowed
+            .or(export_builtin_metrics_to_cloud_monitoring)
+            .unwrap_or(true);
 
         if !allowed || instance_type == InstanceType::Omni || is_emulator || is_stub {
             return CloudMonitoringDecision::Disabled;
@@ -3082,7 +3093,7 @@ mod tests {
                 expected: CloudMonitoringDecision::Disabled,
             },
             Case {
-                name: "explicit opt-in overrides SPANNER_DISABLE_BUILTIN_METRICS on standard endpoint",
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=true overrides explicit opt-in on standard endpoint",
                 endpoint: None,
                 config_universe_domain: None,
                 env_universe_domain: None,
@@ -3091,7 +3102,55 @@ mod tests {
                 is_emulator: false,
                 is_stub: false,
                 explicit_cloud_monitoring: Some(true),
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=1 overrides explicit opt-in on standard endpoint",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("1"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(true),
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=false overrides explicit opt-out on standard endpoint",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("false"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(false),
                 expected: CloudMonitoringDecision::Enabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=false does not override emulator automatic disable",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("false"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: true,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=false does not override omni automatic disable",
+                endpoint: Some("https://spanner.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("false"),
+                instance_type: InstanceType::Omni,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Disabled,
             },
         ];
 
