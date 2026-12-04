@@ -13,6 +13,7 @@
 // limitations under the License.
 
 use crate::errors::CredentialsError;
+use crate::http_client::LazyClient;
 use crate::token::Token;
 use google_cloud_gax::backoff_policy::BackoffPolicyArg;
 use google_cloud_gax::error::Error as GaxError;
@@ -22,7 +23,7 @@ use google_cloud_gax::retry_policy::{NeverRetry, RetryPolicyArg};
 use google_cloud_gax::retry_throttler::{
     AdaptiveThrottler, RetryThrottlerArg, SharedRetryThrottler,
 };
-use reqwest::{Client as ReqwestClient, RequestBuilder};
+use reqwest::RequestBuilder;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::time::Instant;
@@ -34,7 +35,7 @@ pub(crate) struct Client {
     /// True if the endpoint was NOT overridden by env var or constructor arg.
     pub(crate) is_default_endpoint: bool,
     retry_config: RetryConfig,
-    http_client: ReqwestClient,
+    http_client: LazyClient,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
@@ -50,13 +51,10 @@ impl Client {
     pub(crate) fn new(endpoint_override: Option<String>) -> Self {
         let (endpoint, is_default_endpoint) = Self::resolve_endpoint(endpoint_override);
         let endpoint = endpoint.trim_end_matches('/').to_string();
-        // Reuse a single HTTP client configured to bypass environment proxies (so link-local
-        // metadata traffic is never routed through HTTP_PROXY/ALL_PROXY) and disable redirects.
-        let http_client = ReqwestClient::builder()
-            .no_proxy()
-            .redirect(reqwest::redirect::Policy::none())
-            .build()
-            .expect("statically configured MDS HTTP client builder should not fail");
+        // Reuse a lazily initialized HTTP client configured to bypass environment proxies
+        // (so link-local metadata traffic is never routed through HTTP_PROXY/ALL_PROXY) and
+        // disable redirects.
+        let http_client = LazyClient::metadata();
 
         Self {
             endpoint,
@@ -81,11 +79,16 @@ impl Client {
     }
 
     /// Creates a GET request to the MDS service with the correct headers.
-    fn get(&self, path: &str) -> RequestBuilder {
+    async fn get(&self, path: &str, error_message: &'static str) -> crate::Result<RequestBuilder> {
         let url = format!("{}{}", self.endpoint, path);
-        self.http_client
+        let client = self
+            .http_client
+            .get()
+            .await
+            .map_err(|e| crate::errors::from_http_error(e, error_message))?;
+        Ok(client
             .get(url)
-            .header(super::METADATA_FLAVOR, super::METADATA_FLAVOR_VALUE)
+            .header(super::METADATA_FLAVOR, super::METADATA_FLAVOR_VALUE))
     }
 
     /// Fetches an access token for the default service account.
@@ -220,8 +223,9 @@ pub(crate) struct AccessTokenRequest {
 
 impl AccessTokenRequest {
     pub(crate) async fn send(self) -> crate::Result<Token> {
+        let error_message = "failed to fetch access token";
         let path = format!("{}/token", super::MDS_DEFAULT_URI);
-        let request = self.client.get(&path);
+        let request = self.client.get(&path, error_message).await?;
 
         // Use the `scopes` option if set, otherwise let the MDS use the default
         // scopes.
@@ -229,8 +233,6 @@ impl AccessTokenRequest {
         let request = scopes
             .into_iter()
             .fold(request, |r, s| r.query(&[("scopes", s)]));
-
-        let error_message = "failed to fetch access token";
 
         // If the connection to MDS was not successful, it is useful to retry when really
         // running on MDS environments and not useful if there is no MDS. We will mark the error
@@ -268,10 +270,12 @@ pub(crate) struct IdTokenRequest {
 #[cfg(feature = "idtoken")]
 impl IdTokenRequest {
     pub(crate) async fn send(self) -> crate::Result<String> {
+        let error_message = "failed to fetch id token";
         let path = format!("{}/identity", super::MDS_DEFAULT_URI);
         let request = self
             .client
-            .get(&path)
+            .get(&path, error_message)
+            .await?
             .query(&[("audience", &self.target_audience)]);
         let request = self.format.iter().fold(request, |builder, format| {
             builder.query(&[("format", format)])
@@ -280,7 +284,6 @@ impl IdTokenRequest {
             builder.query(&[("licenses", licenses)])
         });
 
-        let error_message = "failed to fetch id token";
         let response = self.client.send(request, error_message).await?;
 
         let token = response
@@ -299,9 +302,9 @@ pub(crate) struct EmailRequest {
 
 impl EmailRequest {
     pub(crate) async fn send(self) -> crate::Result<String> {
-        let path = format!("{}/email", super::MDS_DEFAULT_URI);
-        let request = self.client.get(&path);
         let error_message = "failed to fetch email";
+        let path = format!("{}/email", super::MDS_DEFAULT_URI);
+        let request = self.client.get(&path, error_message).await?;
 
         let response = self.client.send(request, error_message).await?;
 
@@ -339,9 +342,9 @@ impl UniverseDomainRequest {
     }
 
     pub(crate) async fn send(self) -> crate::Result<String> {
-        let path = super::MDS_UNIVERSE_DOMAIN_URI;
-        let request = self.client.get(path);
         let error_message = "failed to fetch universe domain";
+        let path = super::MDS_UNIVERSE_DOMAIN_URI;
+        let request = self.client.get(path, error_message).await?;
 
         let response = match self.client.send(request, error_message).await {
             Ok(response) => response,

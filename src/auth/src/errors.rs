@@ -85,14 +85,28 @@ pub(crate) fn from_http_error(err: reqwest::Error, msg: &str) -> CredentialsErro
 }
 
 pub(crate) async fn from_http_response(response: reqwest::Response, msg: &str) -> CredentialsError {
-    let err = response
-        .error_for_status_ref()
-        .expect_err("this function is only called on errors");
-    let body = response.text().await;
-    let transient = crate::errors::is_retryable(&err);
-    match body {
-        Err(e) => CredentialsError::new(transient, msg, e),
-        Ok(b) => CredentialsError::new(transient, format!("{msg}, body=<{b}>"), err),
+    let status = response.status();
+    match response.error_for_status_ref() {
+        Err(err) => {
+            let body = response.text().await;
+            let transient = crate::errors::is_retryable(&err);
+            match body {
+                Err(e) => CredentialsError::new(transient, msg, e),
+                Ok(b) => CredentialsError::new(transient, format!("{msg}, body=<{b}>"), err),
+            }
+        }
+        Ok(_) => {
+            // `error_for_status_ref` only produces an error for 4xx/5xx responses.
+            // Other non-success statuses (such as 3xx redirects when redirects are
+            // disabled) must still return a non-retryable error without panicking.
+            let body = response.text().await;
+            match body {
+                Err(e) => CredentialsError::new(false, format!("{msg}, status={status}"), e),
+                Ok(b) => {
+                    CredentialsError::from_msg(false, format!("{msg}, status={status}, body=<{b}>"))
+                }
+            }
+        }
     }
 }
 
@@ -189,6 +203,7 @@ mod tests {
 
     #[test_case(GaxError::http(503, HeaderMap::new(), Bytes::from("test")), true ; "retryable http status")]
     #[test_case(GaxError::http(404, HeaderMap::new(), Bytes::from("test")), false ; "non-retryable http status")]
+    #[test_case(GaxError::http(302, HeaderMap::new(), Bytes::from("test")), false ; "redirect http status")]
     #[test_case(GaxError::authentication(CredentialsError::new(true, "msg", "NaN".parse::<u32>().unwrap_err())), true ; "transient credentials error")]
     #[test_case(GaxError::authentication(CredentialsError::new(false, "msg", "NaN".parse::<u32>().unwrap_err())), false ; "permanent credentials error")]
     #[test_case(GaxError::io("some io error"), false ; "io error fallback")]
@@ -196,5 +211,39 @@ mod tests {
     fn test_is_gax_error_retryable(gax_err: GaxError, expected: bool) {
         let cred_err = from_gax_error(gax_err, "some msg");
         assert_eq!(cred_err.is_transient(), expected);
+    }
+
+    #[test_case(StatusCode::FOUND ; "302 found")]
+    #[test_case(StatusCode::TEMPORARY_REDIRECT ; "307 temporary redirect")]
+    #[tokio::test]
+    async fn from_http_response_redirect_is_non_retryable(status: StatusCode) {
+        use httptest::{Expectation, Server, matchers::*, responders::*};
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/redirect")).respond_with(
+                status_code(status.as_u16())
+                    .insert_header("Location", "http://example.invalid/other")
+                    .body("redirect body"),
+            ),
+        );
+
+        let client = crate::http_client::LazyClient::new();
+        let response = client
+            .get()
+            .await
+            .expect("client build should succeed")
+            .get(server.url("/redirect").to_string())
+            .send()
+            .await
+            .expect("request should succeed without following redirect");
+        assert_eq!(response.status(), status);
+
+        let err = from_http_response(response, "failed to fetch").await;
+        assert!(!err.is_transient(), "{err:?}");
+        let display = err.to_string();
+        assert!(display.contains("failed to fetch"), "{display}");
+        assert!(display.contains(&status.to_string()), "{display}");
+        assert!(display.contains("redirect body"), "{display}");
     }
 }
