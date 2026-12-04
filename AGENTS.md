@@ -306,9 +306,10 @@ Rules that are hard to fix after a release:
   `*_EMULATOR_HOST` is set, it unconditionally replaces explicit credentials
   with anonymous credentials so real credentials are never sent over plaintext
   HTTP, bypasses universe-domain validation even when
-  `GOOGLE_CLOUD_UNIVERSE_DOMAIN` or `with_universe_domain()` is non-GDU, and
-  fails fast during `build()` if set to an empty, whitespace-only, malformed, or
-  non-`http://` value (never silently falling back to production).
+  `GOOGLE_CLOUD_UNIVERSE_DOMAIN` or `with_universe_domain()` is outside the
+  Google Default Universe (GDU), and fails fast during `build()` if set to an
+  empty, whitespace-only, or malformed value, or a non-`http://` scheme (never
+  silently falling back to production).
 - Outer retry loops (such as transaction runners) must not re-retry errors
   already retried by `gax` (`error.is_transient_and_before_rpc()` or calls with
   explicit `idempotent == true`), and HTTP retry classifiers inspect
