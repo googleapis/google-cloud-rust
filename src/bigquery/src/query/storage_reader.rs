@@ -21,12 +21,19 @@ use crate::client::Read as ReadClient;
 use crate::error::RowError;
 use crate::query::arrow::RecordBatchSource;
 use arrow::record_batch::RecordBatch;
+use google_cloud_bigquery_v2::client::JobService;
 use google_cloud_bigquery_v2::model::JobReference;
+use multi_stream::MultiStreamReader;
+use session::{ReadSessionInfo, try_create_read_session};
 use single_stream::SingleStreamReader;
 use std::sync::Arc;
 
 /// Default threshold below which queries stick to REST pagination.
 pub(crate) const DEFAULT_REST_ROW_THRESHOLD: u64 = 10_000;
+
+/// Default threshold above which queries upgrade from the single `_default` job
+/// stream to a `ReadSession` against the job's destination table.
+pub(crate) const DEFAULT_MULTI_STREAM_THRESHOLD: u64 = 5_000_000;
 
 // TODO(#7038): remove environment variable override once benchmarks establish the optimal threshold.
 pub(crate) fn rest_row_threshold() -> u64 {
@@ -36,28 +43,122 @@ pub(crate) fn rest_row_threshold() -> u64 {
         .unwrap_or(DEFAULT_REST_ROW_THRESHOLD)
 }
 
+// TODO(#7041): remove environment variable override once benchmarks establish the optimal threshold.
+pub(crate) fn multi_stream_threshold() -> u64 {
+    std::env::var("GOOGLE_CLOUD_RUST_BIGQUERY_MULTI_STREAM_THRESHOLD")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(DEFAULT_MULTI_STREAM_THRESHOLD)
+}
+
 #[derive(Debug)]
 pub(crate) enum ReaderState {
     Unopened,
-    Streaming(SingleStreamReader),
+    SingleStream(SingleStreamReader),
+    MultiStream(MultiStreamReader),
     Completed,
 }
 
-/// Reads query results via a single Storage Read API stream (`_default`).
+/// Reads query results via the BigQuery Storage Read API.
+///
+/// Uses the query job's `_default` stream by default and upgrades to a
+/// `ReadSession` against the job's destination table when `total_rows` exceeds
+/// `multi_stream_threshold`.
 #[derive(Debug)]
 pub(crate) struct StorageReader {
-    pub(crate) read_client: Arc<ReadClient>,
-    pub(crate) job_ref: JobReference,
-    pub(crate) state: ReaderState,
+    read_client: Arc<ReadClient>,
+    job_service: Arc<JobService>,
+    job_ref: JobReference,
+    options: RequestOptions,
+    total_rows: Option<u64>,
+    multi_stream_threshold: u64,
+    state: ReaderState,
 }
 
 impl StorageReader {
-    pub(crate) fn new(read_client: Arc<ReadClient>, job_ref: JobReference) -> Self {
+    pub(crate) fn new(
+        read_client: Arc<ReadClient>,
+        job_service: Arc<JobService>,
+        job_ref: JobReference,
+        options: RequestOptions,
+        total_rows: Option<u64>,
+    ) -> Self {
         Self {
             read_client,
+            job_service,
             job_ref,
+            options,
+            total_rows,
+            multi_stream_threshold: multi_stream_threshold(),
             state: ReaderState::Unopened,
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_multi_stream_threshold(mut self, threshold: u64) -> Self {
+        self.multi_stream_threshold = threshold;
+        self
+    }
+
+    async fn open(&mut self) -> Result<ReaderState, RowError> {
+        if self
+            .total_rows
+            .is_some_and(|r| r > self.multi_stream_threshold)
+            && let Some(session) = try_create_read_session(
+                &self.read_client,
+                &self.job_service,
+                &self.job_ref,
+                &self.options,
+            )
+            .await?
+        {
+            return Self::open_session(&self.read_client, session, self.options.clone()).await;
+        }
+
+        Self::open_default_stream(&self.read_client, &self.job_ref, self.options.clone()).await
+    }
+
+    async fn open_session(
+        read_client: &Arc<ReadClient>,
+        mut session: ReadSessionInfo,
+        options: RequestOptions,
+    ) -> Result<ReaderState, RowError> {
+        if session.streams.is_empty() {
+            return Ok(ReaderState::Completed);
+        }
+
+        if session.streams.len() == 1
+            && let Some(stream_name) = session.streams.pop()
+        {
+            let reader = SingleStreamReader::open(
+                read_client,
+                stream_name,
+                session.arrow_schema.as_ref(),
+                options,
+            )
+            .await?;
+            return Ok(ReaderState::SingleStream(reader));
+        }
+
+        Ok(ReaderState::MultiStream(MultiStreamReader::open(
+            Arc::clone(read_client),
+            session,
+            options,
+        )))
+    }
+
+    async fn open_default_stream(
+        read_client: &ReadClient,
+        job_ref: &JobReference,
+        options: RequestOptions,
+    ) -> Result<ReaderState, RowError> {
+        let project = &job_ref.project_id;
+        let location = job_ref.location.as_deref().unwrap_or("US");
+        let job_id = &job_ref.job_id;
+        let stream_name =
+            format!("projects/{project}/locations/{location}/jobs/{job_id}/streams/_default");
+        let reader = SingleStreamReader::open(read_client, stream_name, None, options).await?;
+        Ok(ReaderState::SingleStream(reader))
     }
 }
 
@@ -66,31 +167,25 @@ impl RecordBatchSource for StorageReader {
         loop {
             match &mut self.state {
                 ReaderState::Completed => return Ok(None),
-                ReaderState::Unopened => {
-                    let project = &self.job_ref.project_id;
-                    let location = self.job_ref.location.as_deref().unwrap_or("US");
-                    let job_id = &self.job_ref.job_id;
-                    let stream_name = format!(
-                        "projects/{project}/locations/{location}/jobs/{job_id}/streams/_default"
-                    );
-                    let reader = match SingleStreamReader::open(
-                        &self.read_client,
-                        stream_name,
-                        None,
-                        RequestOptions::default(),
-                    )
-                    .await
-                    {
-                        Ok(reader) => reader,
-                        Err(err) => {
-                            self.state = ReaderState::Completed;
-                            return Err(err);
-                        }
-                    };
-
-                    self.state = ReaderState::Streaming(reader);
-                }
-                ReaderState::Streaming(reader) => match reader.next_record_batch().await {
+                ReaderState::Unopened => match self.open().await {
+                    Ok(state) => self.state = state,
+                    Err(err) => {
+                        self.state = ReaderState::Completed;
+                        return Err(err);
+                    }
+                },
+                ReaderState::SingleStream(reader) => match reader.next_record_batch().await {
+                    Ok(Some(batch)) => return Ok(Some(batch)),
+                    Ok(None) => {
+                        self.state = ReaderState::Completed;
+                        return Ok(None);
+                    }
+                    Err(err) => {
+                        self.state = ReaderState::Completed;
+                        return Err(err);
+                    }
+                },
+                ReaderState::MultiStream(reader) => match reader.next_record_batch().await {
                     Ok(Some(batch)) => return Ok(Some(batch)),
                     Ok(None) => {
                         self.state = ReaderState::Completed;
@@ -110,21 +205,42 @@ impl RecordBatchSource for StorageReader {
 pub(super) mod tests {
     use super::*;
     use crate::model::{
-        ArrowRecordBatch, ArrowSchema, ReadRowsResponse, read_rows_response::Rows,
-        read_rows_response::Schema as ReadRowsResponseSchema,
+        ArrowRecordBatch, ArrowSchema, ReadRowsResponse, ReadSession, ReadStream,
+        read_rows_response::Rows, read_rows_response::Schema as ReadRowsResponseSchema,
     };
-    use crate::query::tests::MockRead;
+    use crate::query::tests::{MockJobService, MockRead, create_job_service};
     use arrow::array::Int64Array;
     use arrow::datatypes::{DataType, Field, Schema as ArrowSchemaDef};
     use arrow::ipc::writer::StreamWriter;
+    use google_cloud_bigquery_v2::model::{
+        Job, JobConfiguration, JobConfigurationQuery, TableReference,
+    };
     use google_cloud_gax::error::Error as GaxError;
     use google_cloud_gax::error::rpc::{Code, Status};
+    use google_cloud_gax::response::Response;
     use google_cloud_gax::streaming::ResponseStream;
     use tokio::sync::mpsc;
 
     pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-    pub(super) fn encode_int64_schema_and_batch(
+    pub(in crate::query) fn job_with_dest_table(
+        project_id: &str,
+        dataset_id: &str,
+        table_id: &str,
+    ) -> Job {
+        Job::new().set_configuration(
+            JobConfiguration::new().set_query(
+                JobConfigurationQuery::new().set_destination_table(
+                    TableReference::new()
+                        .set_project_id(project_id)
+                        .set_dataset_id(dataset_id)
+                        .set_table_id(table_id),
+                ),
+            ),
+        )
+    }
+
+    pub(in crate::query) fn encode_int64_schema_and_batch(
         values: Vec<i64>,
     ) -> Result<(bytes::Bytes, bytes::Bytes), Box<dyn std::error::Error>> {
         let arrow_schema = Arc::new(ArrowSchemaDef::new(vec![Field::new(
@@ -150,47 +266,76 @@ pub(super) mod tests {
         ))
     }
 
+    pub(in crate::query) fn arrow_schema_response(bytes: bytes::Bytes) -> ReadRowsResponse {
+        ReadRowsResponse::default().set_schema(ReadRowsResponseSchema::ArrowSchema(Box::new(
+            ArrowSchema::default().set_serialized_schema(bytes),
+        )))
+    }
+
+    pub(in crate::query) fn arrow_batch_response(bytes: bytes::Bytes) -> ReadRowsResponse {
+        ReadRowsResponse::default().set_rows(Rows::ArrowRecordBatch(Box::new(
+            ArrowRecordBatch::default().set_serialized_record_batch(bytes),
+        )))
+    }
+
+    fn default_reader(mock_read: MockRead, job_ref: JobReference) -> StorageReader {
+        let mut mock_job = MockJobService::new();
+        mock_job.expect_get_job().never();
+        StorageReader::new(
+            Arc::new(crate::client::Read::from_stub(mock_read)),
+            create_job_service(mock_job),
+            job_ref,
+            RequestOptions::default(),
+            None,
+        )
+    }
+
+    #[test]
+    fn test_storage_reader_is_send() {
+        fn assert_send<T: Send>(_: T) {}
+        static_assertions::assert_impl_all!(StorageReader: Send);
+        let _check_futures = |reader: &mut StorageReader| assert_send(reader.next_record_batch());
+    }
+
     #[tokio::test]
     async fn test_storage_reader_reads_batches_successfully() -> TestResult {
         let (schema_buf, batch_buf) = encode_int64_schema_and_batch(vec![1, 2, 3])?;
 
         let (tx, rx) = mpsc::channel(2);
-        // First message: schema only
-        tx.send(Ok(ReadRowsResponse::default().set_schema(
-            ReadRowsResponseSchema::ArrowSchema(Box::new(
-                ArrowSchema::default().set_serialized_schema(schema_buf),
-            )),
-        )))
-        .await?;
-        // Second message: rows
-        tx.send(Ok(ReadRowsResponse::default().set_rows(
-            Rows::ArrowRecordBatch(Box::new(
-                ArrowRecordBatch::default().set_serialized_record_batch(batch_buf),
-            )),
-        )))
-        .await?;
+        tx.send(Ok(arrow_schema_response(schema_buf))).await?;
+        tx.send(Ok(arrow_batch_response(batch_buf))).await?;
         drop(tx);
 
         let mut mock_read = MockRead::new();
         mock_read
             .expect_read_rows()
             .times(1)
-            .return_once(move |req, _| {
+            .return_once(move |req, opts| {
                 assert_eq!(
                     req.read_stream,
                     "projects/p1/locations/loc1/jobs/j1/streams/_default"
                 );
                 assert_eq!(req.offset, 0);
+                assert_eq!(opts.quota_project().as_deref(), Some("quota-proj"));
                 Ok(ResponseStream::from(rx))
             });
 
-        let read_client = Arc::new(crate::client::Read::from_stub(mock_read));
+        let mut mock_job = MockJobService::new();
+        mock_job.expect_get_job().never();
         let job_ref = JobReference::default()
             .set_project_id("p1")
             .set_location("loc1")
             .set_job_id("j1");
+        let mut options = RequestOptions::default();
+        options.set_quota_project("quota-proj");
 
-        let mut reader = StorageReader::new(read_client, job_ref);
+        let mut reader = StorageReader::new(
+            Arc::new(crate::client::Read::from_stub(mock_read)),
+            create_job_service(mock_job),
+            job_ref,
+            options,
+            Some(20_000),
+        );
 
         let batch1 = reader
             .next_record_batch()
@@ -206,10 +351,7 @@ pub(super) mod tests {
                 .values(),
             &[1, 2, 3]
         );
-
-        let batch2 = reader.next_record_batch().await?;
-        assert!(batch2.is_none());
-
+        assert!(reader.next_record_batch().await?.is_none());
         Ok(())
     }
 
@@ -223,19 +365,15 @@ pub(super) mod tests {
             Err(GaxError::service(status))
         });
 
-        let read_client = Arc::new(crate::client::Read::from_stub(mock_read));
         let job_ref = JobReference::default()
             .set_project_id("p1")
             .set_job_id("j1");
 
-        let mut reader = StorageReader::new(read_client, job_ref);
+        let mut reader = default_reader(mock_read, job_ref);
         let err = reader.next_record_batch().await.unwrap_err();
         assert!(matches!(err, RowError::Rpc { .. }), "{err:?}");
         assert!(err.to_string().contains("permission denied on stream"));
-
-        // After error, reader is Completed and returns None
         assert!(reader.next_record_batch().await?.is_none());
-
         Ok(())
     }
 
@@ -250,14 +388,12 @@ pub(super) mod tests {
             .times(1)
             .return_once(move |_, _| Ok(ResponseStream::from(rx)));
 
-        let read_client = Arc::new(crate::client::Read::from_stub(mock_read));
         let job_ref = JobReference::default()
             .set_project_id("p1")
             .set_job_id("j1");
 
-        let mut reader = StorageReader::new(read_client, job_ref);
+        let mut reader = default_reader(mock_read, job_ref);
         assert!(reader.next_record_batch().await?.is_none());
-
         Ok(())
     }
 
@@ -265,13 +401,9 @@ pub(super) mod tests {
     async fn test_storage_reader_handles_decoding_error_and_transitions_to_completed() -> TestResult
     {
         let (tx, rx) = mpsc::channel(1);
-        tx.send(Ok(ReadRowsResponse::default().set_schema(
-            ReadRowsResponseSchema::ArrowSchema(Box::new(
-                ArrowSchema::default().set_serialized_schema(bytes::Bytes::from_static(
-                    b"\xff\xff\xff\xff\x08\x00\x00\x00invalid_schema",
-                )),
-            )),
-        )))
+        tx.send(Ok(arrow_schema_response(bytes::Bytes::from_static(
+            b"\xff\xff\xff\xff\x08\x00\x00\x00invalid_schema",
+        ))))
         .await?;
         drop(tx);
 
@@ -281,18 +413,14 @@ pub(super) mod tests {
             .times(1)
             .return_once(move |_, _| Ok(ResponseStream::from(rx)));
 
-        let read_client = Arc::new(crate::client::Read::from_stub(mock_read));
         let job_ref = JobReference::default()
             .set_project_id("p1")
             .set_job_id("j1");
 
-        let mut reader = StorageReader::new(read_client, job_ref);
+        let mut reader = default_reader(mock_read, job_ref);
         let err = reader.next_record_batch().await.unwrap_err();
         assert!(matches!(err, RowError::InvalidRowFormat(_)), "{err:?}");
-
-        // After decoding error, reader must be Completed and return None
         assert!(reader.next_record_batch().await?.is_none());
-
         Ok(())
     }
 
@@ -300,13 +428,9 @@ pub(super) mod tests {
     async fn test_storage_reader_handles_batch_decoding_error_and_transitions_to_completed()
     -> TestResult {
         let (tx, rx) = mpsc::channel(1);
-        tx.send(Ok(ReadRowsResponse::default().set_rows(
-            Rows::ArrowRecordBatch(Box::new(
-                ArrowRecordBatch::default().set_serialized_record_batch(bytes::Bytes::from_static(
-                    b"\xff\xff\xff\xff\x08\x00\x00\x00invalid_batch",
-                )),
-            )),
-        )))
+        tx.send(Ok(arrow_batch_response(bytes::Bytes::from_static(
+            b"\xff\xff\xff\xff\x08\x00\x00\x00invalid_batch",
+        ))))
         .await?;
         drop(tx);
 
@@ -316,18 +440,199 @@ pub(super) mod tests {
             .times(1)
             .return_once(move |_, _| Ok(ResponseStream::from(rx)));
 
-        let read_client = Arc::new(crate::client::Read::from_stub(mock_read));
         let job_ref = JobReference::default()
             .set_project_id("p1")
             .set_job_id("j1");
 
-        let mut reader = StorageReader::new(read_client, job_ref);
+        let mut reader = default_reader(mock_read, job_ref);
         let err = reader.next_record_batch().await.unwrap_err();
         assert!(matches!(err, RowError::InvalidRowFormat(_)), "{err:?}");
-
-        // After decoding error, reader must be Completed and return None
         assert!(reader.next_record_batch().await?.is_none());
+        Ok(())
+    }
 
+    #[test_case::test_case(0; "zero streams")]
+    #[test_case::test_case(1; "single stream")]
+    #[test_case::test_case(2; "multiple streams")]
+    #[tokio::test]
+    async fn test_storage_reader_upgrades_to_read_session(stream_count: usize) -> TestResult {
+        let (schema_bytes, _) = encode_int64_schema_and_batch(vec![])?;
+        let mut batches_by_stream = std::collections::HashMap::new();
+        let mut stream_names = Vec::new();
+        let mut expected_values = Vec::new();
+
+        for i in 0..stream_count {
+            let name = format!("sessions/s1/streams/{i}");
+            let base = (i as i64) * 10;
+            let values = vec![base + 1, base + 2];
+            expected_values.extend_from_slice(&values);
+            let (_, batch_bytes) = encode_int64_schema_and_batch(values)?;
+            batches_by_stream.insert(name.clone(), batch_bytes);
+            stream_names.push(name);
+        }
+
+        let mut mock_job = MockJobService::new();
+        mock_job.expect_get_job().times(1).returning(|_, _| {
+            Ok(Response::from(job_with_dest_table(
+                "dest-proj",
+                "_anon_ds",
+                "anon_tbl",
+            )))
+        });
+
+        let mut mock_read = MockRead::new();
+        mock_read
+            .expect_create_read_session()
+            .times(1)
+            .return_once(move |_, opts| {
+                assert_eq!(opts.quota_project().as_deref(), Some("quota-proj"));
+                let streams = stream_names
+                    .into_iter()
+                    .map(|name| ReadStream::new().set_name(name));
+                Ok(Response::from(
+                    ReadSession::new()
+                        .set_arrow_schema(ArrowSchema::new().set_serialized_schema(schema_bytes))
+                        .set_streams(streams),
+                ))
+            });
+        mock_read
+            .expect_read_rows()
+            .times(stream_count)
+            .returning(move |req, opts| {
+                assert_eq!(opts.quota_project().as_deref(), Some("quota-proj"));
+                let batch_bytes = batches_by_stream[&req.read_stream].clone();
+                let (tx, rx) = mpsc::channel(1);
+                tx.try_send(Ok(arrow_batch_response(batch_bytes)))
+                    .expect("channel has capacity");
+                Ok(ResponseStream::from(rx))
+            });
+
+        let job_ref = JobReference::new()
+            .set_project_id("p1")
+            .set_location("US")
+            .set_job_id("j1");
+        let mut options = RequestOptions::default();
+        options.set_quota_project("quota-proj");
+
+        let mut reader = StorageReader::new(
+            Arc::new(crate::client::Read::from_stub(mock_read)),
+            create_job_service(mock_job),
+            job_ref,
+            options,
+            Some(100),
+        )
+        .with_multi_stream_threshold(50);
+
+        let mut got_values: Vec<i64> = Vec::new();
+        while let Some(batch) = reader.next_record_batch().await? {
+            let col = batch
+                .column(0)
+                .as_any()
+                .downcast_ref::<Int64Array>()
+                .expect("Int64Array column");
+            got_values.extend_from_slice(col.values());
+        }
+        got_values.sort_unstable();
+        expected_values.sort_unstable();
+        assert_eq!(got_values, expected_values);
+        assert!(reader.next_record_batch().await?.is_none());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_storage_reader_falls_back_to_default_without_destination_table() -> TestResult {
+        let (schema_buf, batch_buf) = encode_int64_schema_and_batch(vec![7, 8])?;
+
+        let mut mock_job = MockJobService::new();
+        mock_job
+            .expect_get_job()
+            .times(1)
+            .returning(|_, _| Ok(Response::from(Job::new())));
+
+        let (tx, rx) = mpsc::channel(2);
+        tx.send(Ok(arrow_schema_response(schema_buf))).await?;
+        tx.send(Ok(arrow_batch_response(batch_buf))).await?;
+        drop(tx);
+
+        let mut mock_read = MockRead::new();
+        mock_read.expect_create_read_session().never();
+        mock_read
+            .expect_read_rows()
+            .times(1)
+            .return_once(move |req, _| {
+                assert_eq!(
+                    req.read_stream,
+                    "projects/p1/locations/US/jobs/j1/streams/_default"
+                );
+                Ok(ResponseStream::from(rx))
+            });
+
+        let mut reader = StorageReader::new(
+            Arc::new(crate::client::Read::from_stub(mock_read)),
+            create_job_service(mock_job),
+            JobReference::new().set_project_id("p1").set_job_id("j1"),
+            RequestOptions::default(),
+            Some(100),
+        )
+        .with_multi_stream_threshold(50);
+
+        let batch = reader
+            .next_record_batch()
+            .await?
+            .expect("should yield batch from _default stream");
+        assert_eq!(
+            batch
+                .column(0)
+                .as_any()
+                .downcast_ref::<Int64Array>()
+                .expect("Int64Array column")
+                .values(),
+            &[7, 8]
+        );
+        assert!(reader.next_record_batch().await?.is_none());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_storage_reader_propagates_session_creation_error() -> TestResult {
+        let mut mock_job = MockJobService::new();
+        mock_job.expect_get_job().times(1).returning(|_, _| {
+            Ok(Response::from(job_with_dest_table(
+                "dest-proj",
+                "_anon_ds",
+                "anon_tbl",
+            )))
+        });
+
+        let mut mock_read = MockRead::new();
+        mock_read
+            .expect_create_read_session()
+            .times(1)
+            .returning(|_, _| {
+                Err(GaxError::service(
+                    Status::default()
+                        .set_code(Code::PermissionDenied)
+                        .set_message("session denied"),
+                ))
+            });
+        mock_read.expect_read_rows().never();
+
+        let mut reader = StorageReader::new(
+            Arc::new(crate::client::Read::from_stub(mock_read)),
+            create_job_service(mock_job),
+            JobReference::new().set_project_id("p1").set_job_id("j1"),
+            RequestOptions::default(),
+            Some(100),
+        )
+        .with_multi_stream_threshold(50);
+
+        let err = reader
+            .next_record_batch()
+            .await
+            .expect_err("should propagate session error");
+        assert!(matches!(err, RowError::Rpc { .. }), "{err:?}");
+        assert!(err.to_string().contains("session denied"));
+        assert!(reader.next_record_batch().await?.is_none());
         Ok(())
     }
 }

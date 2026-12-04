@@ -136,10 +136,13 @@ impl RowIterator {
             .is_none_or(|r| r > crate::query::storage_reader::rest_row_threshold());
 
         (has_remaining_rows && exceeds_rest_threshold).then(|| {
-            ArrowReader::Storage(crate::query::storage_reader::StorageReader::new(
+            ArrowReader::Storage(Box::new(crate::query::storage_reader::StorageReader::new(
                 read_client.clone(),
+                q.job_service.clone(),
                 job_ref.clone(),
-            ))
+                q.options.clone(),
+                q.metadata.total_rows,
+            )))
         })
     }
 
@@ -1090,6 +1093,79 @@ mod tests {
         assert_eq!(row2.get::<String>("col")?, "from_json_rest");
         assert!(iter.next().await.is_none(), "{iter:?}");
 
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_row_iterator_storage_read_multi_stream_session() -> TestResult {
+        use crate::model::{ArrowSchema, ReadSession, ReadStream};
+        use crate::query::storage_reader::tests::{
+            arrow_batch_response, encode_int64_schema_and_batch, job_with_dest_table,
+        };
+        use crate::query::tests::MockRead;
+        use google_cloud_gax::streaming::ResponseStream;
+        use tokio::sync::mpsc;
+
+        let (schema_bytes, batch0) =
+            encode_int64_schema_and_batch(vec![10, 20]).map_err(|e| anyhow::anyhow!("{e}"))?;
+        let (_, batch1) =
+            encode_int64_schema_and_batch(vec![30, 40]).map_err(|e| anyhow::anyhow!("{e}"))?;
+
+        let mut mock_job = MockJobService::new();
+        mock_job.expect_get_query_results().never();
+        mock_job.expect_get_job().times(1).returning(|_, _| {
+            Ok(Response::from(job_with_dest_table(
+                "dest_project",
+                "_anon_ds",
+                "anon_tbl",
+            )))
+        });
+
+        let mut mock_read = MockRead::new();
+        mock_read
+            .expect_create_read_session()
+            .times(1)
+            .return_once(move |_, _| {
+                Ok(Response::from(
+                    ReadSession::new()
+                        .set_arrow_schema(ArrowSchema::new().set_serialized_schema(schema_bytes))
+                        .set_streams([
+                            ReadStream::new().set_name("sessions/s1/streams/0"),
+                            ReadStream::new().set_name("sessions/s1/streams/1"),
+                        ]),
+                ))
+            });
+        mock_read
+            .expect_read_rows()
+            .times(2)
+            .returning(move |req, _| {
+                let batch = if req.read_stream.ends_with("/0") {
+                    batch0.clone()
+                } else {
+                    batch1.clone()
+                };
+                let (tx, rx) = mpsc::channel(1);
+                tx.try_send(Ok(arrow_batch_response(batch)))
+                    .expect("channel has capacity");
+                Ok(ResponseStream::from(rx))
+            });
+
+        let mut q = create_test_complete_query(
+            create_job_service(mock_job),
+            Some(create_test_job_ref()),
+            vec![create_test_row("cached_rest_row")],
+            Some("rest_page_token".to_string()),
+        );
+        q.read_client = Some(Arc::new(crate::client::Read::from_stub(mock_read)));
+        q.metadata.total_rows = Some(10_000_000);
+
+        let mut iter = q.read();
+        let mut got = Vec::new();
+        while let Some(row) = iter.next().await.transpose()? {
+            got.push(row.get::<i64>("col")?);
+        }
+        got.sort_unstable();
+        assert_eq!(got, vec![10, 20, 30, 40]);
         Ok(())
     }
 }
