@@ -170,11 +170,6 @@ mod tests {
         r#"["a", {"k": "secret_pii"}]"#,
         "invalid value for field 'col': expected STRING"
     )]
-    #[test_case(
-        Type::Timestamp,
-        r#"["2026-01-01"]"#,
-        "unsupported type 'TIMESTAMP' for field 'col'"
-    )]
     fn rejects_invalid_values(r#type: Type, json: &str, want: &str) -> anyhow::Result<()> {
         let err = encode(r#type, json)?.expect_err(json);
         assert!(err.is_data(), "{json}: {err}");

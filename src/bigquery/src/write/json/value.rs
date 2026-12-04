@@ -14,6 +14,7 @@
 
 //! Encodes individual column JSON values into [`prost_reflect::Value`]s.
 
+use super::timestamp::parse_timestamp;
 use super::{Column, JsonVisitor, deserialize_json};
 use crate::model::table_field_schema::Type;
 use base64::Engine;
@@ -163,6 +164,7 @@ impl<'de> DeserializeSeed<'de> for ValueEncoder<'_> {
             | Type::Date
             | Type::Datetime
             | Type::Time
+            | Type::Timestamp
             | Type::Geography
             | Type::Interval => deserialize_json(deserializer, self),
             _ => Err(de::Error::custom(format!(
@@ -208,6 +210,10 @@ impl<'de> JsonVisitor<'de> for ValueEncoder<'_> {
                 Ok(b) => Ok(Some(Value::Bytes(Bytes::from(b)))),
                 Err(_) => Err(self.invalid_value()),
             },
+            Type::Timestamp => match parse_timestamp(v) {
+                Some(micros) => Ok(Some(Value::I64(micros))),
+                None => Err(self.invalid_value()),
+            },
             Type::Date | Type::Datetime | Type::Time | Type::Geography | Type::Interval => {
                 Ok(Some(Value::String(v.to_owned())))
             }
@@ -217,7 +223,7 @@ impl<'de> JsonVisitor<'de> for ValueEncoder<'_> {
 
     fn visit_i64<E: de::Error>(self, v: i64) -> Result<Self::Value, E> {
         match self.0.r#type {
-            Type::Int64 => Ok(Some(Value::I64(v))),
+            Type::Int64 | Type::Timestamp => Ok(Some(Value::I64(v))),
             Type::Double => Ok(Some(Value::F64(v as f64))),
             _ => Err(self.invalid_value()),
         }
@@ -225,7 +231,7 @@ impl<'de> JsonVisitor<'de> for ValueEncoder<'_> {
 
     fn visit_u64<E: de::Error>(self, v: u64) -> Result<Self::Value, E> {
         match self.0.r#type {
-            Type::Int64 => match i64::try_from(v) {
+            Type::Int64 | Type::Timestamp => match i64::try_from(v) {
                 Ok(n) => Ok(Some(Value::I64(n))),
                 Err(_) => Err(self.invalid_value()),
             },
@@ -246,6 +252,7 @@ impl<'de> JsonVisitor<'de> for ValueEncoder<'_> {
 mod tests {
     use super::super::ColumnMap;
     use super::*;
+    use crate::model::table_field_schema::FieldElementType;
     use crate::model::{TableFieldSchema, TableSchema};
     use crate::write::schema::{build_message_descriptor, table_schema_to_descriptor};
     use anyhow::Context;
@@ -319,12 +326,18 @@ mod tests {
 
     #[test]
     fn unsupported_type() -> anyhow::Result<()> {
-        let map = column_map("ts", Type::Timestamp)?;
-        let col = map.get("ts").context("column present")?;
-        let err = encode(col, "42").expect_err("unsupported type should fail");
+        let schema = TableSchema::new().set_fields([TableFieldSchema::new()
+            .set_name("r")
+            .set_type(Type::Range)
+            .set_range_element_type(FieldElementType::new().set_type(Type::Date))]);
+        let proto = table_schema_to_descriptor(&schema)?;
+        let root = build_message_descriptor(proto)?;
+        let map = ColumnMap::new(&root, &schema.fields);
+        let col = map.get("r").context("column present")?;
+        let err = encode(col, "{}").expect_err("unsupported type should fail");
         assert!(
             err.to_string()
-                .starts_with("unsupported type 'TIMESTAMP' for field 'ts'"),
+                .starts_with("unsupported type 'RANGE' for field 'r'"),
             "{err}"
         );
         Ok(())
@@ -633,6 +646,38 @@ mod tests {
         let err = encode(col, r#""secret_pii\uD800""#).expect_err("invalid escape should fail");
         assert!(err.is_data(), "{err}");
         assert_eq!(err.to_string(), "invalid string escape for field 'j'");
+        Ok(())
+    }
+
+    #[test_case("0", Some(0))]
+    #[test_case("-1", Some(-1))]
+    #[test_case(r#""1793361600123456""#, Some(1_793_361_600_123_456))]
+    #[test_case(r#""2026-10-30T12:00:00.123456Z""#, Some(1_793_361_600_123_456))]
+    #[test_case(r#""2026-10-30\u002012:00:00 UTC""#, Some(1_793_361_600_000_000))]
+    #[test_case("null", None)]
+    fn timestamp_values(json: &str, want: Option<i64>) -> anyhow::Result<()> {
+        let map = column_map("ts", Type::Timestamp)?;
+        let col = map.get("ts").context("column present")?;
+        assert_eq!(encode(col, json)?, want.map(Value::I64), "{json}");
+        Ok(())
+    }
+
+    #[test_case("9223372036854775808")]
+    #[test_case("1.5")]
+    #[test_case("true")]
+    #[test_case(r#""secret_pii""#)]
+    #[test_case(r#"{"k": "secret_pii"}"#)]
+    fn timestamp_rejects_invalid_values(json: &str) -> anyhow::Result<()> {
+        let map = column_map("ts", Type::Timestamp)?;
+        let col = map.get("ts").context("column present")?;
+        let err = encode(col, json).expect_err(json);
+        assert!(err.is_data(), "{json}: {err}");
+        let want = format!(
+            "invalid value for field 'ts': expected TIMESTAMP at line {} column {}",
+            err.line(),
+            err.column()
+        );
+        assert_eq!(err.to_string(), want, "{json}");
         Ok(())
     }
 

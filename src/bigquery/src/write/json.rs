@@ -22,6 +22,7 @@
 mod batch;
 mod repeated;
 mod row;
+mod timestamp;
 mod value;
 
 use crate::model::TableFieldSchema;
