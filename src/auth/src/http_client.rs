@@ -69,6 +69,17 @@ impl LazyClient {
         }
     }
 
+    /// Creates a lazy [`Client`] with automatic HTTP redirect following disabled
+    /// and an explicit request timeout.
+    pub(crate) fn with_timeout(request_timeout: Duration) -> Self {
+        Self {
+            cell: Arc::new(OnceCell::new()),
+            kind: Kind::Standard,
+            connect_timeout: None,
+            request_timeout: Some(request_timeout),
+        }
+    }
+
     /// Creates a lazy [`Client`] for link-local metadata servers with redirects
     /// disabled and environment proxies bypassed.
     pub(crate) fn metadata() -> Self {
@@ -113,6 +124,11 @@ impl LazyClient {
             })
             .await
     }
+
+    #[cfg(test)]
+    pub(crate) fn is_initialized(&self) -> bool {
+        self.cell.initialized()
+    }
 }
 
 #[cfg(test)]
@@ -122,6 +138,7 @@ mod tests {
     use test_case::test_case;
 
     #[test_case(LazyClient::new(); "standard")]
+    #[test_case(LazyClient::with_timeout(Duration::from_secs(60)); "standard_with_timeout")]
     #[test_case(LazyClient::metadata(); "metadata")]
     #[test_case(
         LazyClient::metadata_with_timeouts(Duration::from_secs(2), Duration::from_secs(10));

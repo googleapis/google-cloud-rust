@@ -17,6 +17,7 @@ use crate::credentials::EntityTag;
 use crate::credentials::{
     AccessToken, AccessTokenCredentialsProvider, CacheableResource, CredentialsProvider, dynamic,
 };
+use crate::errors::CredentialsError;
 use crate::http_client::LazyClient;
 use crate::mds::client::Client as MDSClient;
 use crate::universe_domain::is_default_universe_domain;
@@ -25,24 +26,35 @@ use bytes::Bytes;
 use google_cloud_gax::Result as GaxResult;
 use google_cloud_gax::backoff_policy::BackoffPolicy;
 use google_cloud_gax::error::Error as GaxError;
-use google_cloud_gax::exponential_backoff::ExponentialBackoff;
+use google_cloud_gax::exponential_backoff::{ExponentialBackoff, ExponentialBackoffBuilder};
 use google_cloud_gax::retry_loop_internal::retry_loop;
-use google_cloud_gax::retry_policy::{Aip194Strict, RetryPolicy, RetryPolicyExt};
-use google_cloud_gax::retry_throttler::{AdaptiveThrottler, RetryThrottlerArg};
-use http::{Extensions, HeaderMap, HeaderValue};
+use google_cloud_gax::retry_policy::{RetryPolicy, RetryPolicyExt};
+use google_cloud_gax::retry_result::RetryResult;
+use google_cloud_gax::retry_state::RetryState;
+use google_cloud_gax::retry_throttler::{AdaptiveThrottler, SharedRetryThrottler};
+use http::{Extensions, HeaderMap, HeaderValue, StatusCode};
 use reqwest::Client;
 use std::clone::Clone;
 use std::fmt::Debug;
+use std::future::{Future, poll_fn};
+use std::pin::pin;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::task::Poll;
 use tokio::sync::watch;
-use tokio::time::{Duration, Instant, sleep};
+use tokio::time::{Duration, Instant, sleep, sleep_until};
 
-// TTL: 6 hours
+// Hard TTL for cached access boundary values: 6 hours.
 const DEFAULT_TTL: Duration = Duration::from_secs(6 * 60 * 60);
-// Refresh slack: an hour before the TTL expires
+// Proactive soft-refresh window before hard expiry: 1 hour (refresh at expireTime - 1h).
 const REFRESH_SLACK: Duration = Duration::from_secs(60 * 60);
-// Period to wait after an error: 15 minutes
-const COOLDOWN_INTERVAL: Duration = Duration::from_secs(15 * 60);
+// Initial cooldown period after a failed lookup: 15 minutes.
+const INITIAL_COOLDOWN: Duration = Duration::from_secs(15 * 60);
+// Maximum cooldown period after consecutive failed lookups: 6 hours.
+const MAX_COOLDOWN: Duration = Duration::from_secs(6 * 60 * 60);
+// Total retry budget for a single lookup, including credential token fetch: 60 seconds.
+const FETCH_TIMEOUT: Duration = Duration::from_secs(60);
+// Per-attempt timeout cap within the 60-second lookup budget so stalled attempts can retry.
+const ATTEMPT_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Debug)]
 struct AccessBoundary {
@@ -76,8 +88,13 @@ struct BoundaryValue {
 }
 
 impl BoundaryValue {
+    #[cfg(test)]
     fn new(value: Option<(HeaderValue, EntityTag)>) -> Self {
-        Self::with_expiry(value, Instant::now() + DEFAULT_TTL)
+        Self::new_at(value, Instant::now())
+    }
+
+    fn new_at(value: Option<(HeaderValue, EntityTag)>, now: Instant) -> Self {
+        Self::with_expiry(value, now + DEFAULT_TTL)
     }
 
     fn with_expiry(value: Option<(HeaderValue, EntityTag)>, expires_at: Instant) -> Self {
@@ -86,6 +103,12 @@ impl BoundaryValue {
 
     fn is_expired_at(&self, now: Instant) -> bool {
         now >= self.expires_at
+    }
+
+    fn soft_refresh_at(&self) -> Instant {
+        self.expires_at
+            .checked_sub(REFRESH_SLACK)
+            .unwrap_or(self.expires_at)
     }
 }
 
@@ -97,9 +120,10 @@ fn normalize_boundary_value(value: Option<HeaderValue>) -> Option<HeaderValue> {
     value.filter(is_effective_boundary_value)
 }
 
-fn next_boundary_value(
+fn next_boundary_value_at(
     previous: Option<&BoundaryValue>,
     fetched: Option<HeaderValue>,
+    now: Instant,
 ) -> BoundaryValue {
     let value = normalize_boundary_value(fetched).map(|header_val| {
         let tag = match previous.and_then(|b| b.value.as_ref()) {
@@ -108,7 +132,7 @@ fn next_boundary_value(
         };
         (header_val, tag)
     });
-    BoundaryValue::new(value)
+    BoundaryValue::new_at(value, now)
 }
 
 impl AccessBoundary {
@@ -126,8 +150,15 @@ impl AccessBoundary {
     where
         T: AccessBoundaryProvider + 'static,
     {
+        Self::new_enabled_with_cooldown(provider, CooldownPolicy::default())
+    }
+
+    fn new_enabled_with_cooldown<T>(provider: T, cooldown: CooldownPolicy) -> Self
+    where
+        T: AccessBoundaryProvider + 'static,
+    {
         let (tx_header, rx_header) = watch::channel(None);
-        let handle = tokio::spawn(refresh_task(provider, tx_header)).abort_handle();
+        let handle = tokio::spawn(refresh_task(provider, tx_header, cooldown)).abort_handle();
         Self {
             rx_header,
             no_boundary_tag: EntityTag::new(),
@@ -223,7 +254,7 @@ where
         let provider = IAMAccessBoundaryProvider {
             credentials: Arc::downgrade(&credentials),
             url,
-            http_client: LazyClient::new(),
+            http_client: LazyClient::with_timeout(FETCH_TIMEOUT),
         };
         let boundary = AccessBoundary::new(provider).map(ActiveBoundary::new);
         Self {
@@ -243,7 +274,7 @@ where
             mds_client,
             iam_endpoint_override,
             url: OnceLock::new(),
-            http_client: LazyClient::new(),
+            http_client: LazyClient::with_timeout(FETCH_TIMEOUT),
         };
         let boundary = AccessBoundary::new(provider).map(ActiveBoundary::new);
         Self {
@@ -361,6 +392,12 @@ where
 #[async_trait::async_trait]
 pub(crate) trait AccessBoundaryProvider: std::fmt::Debug + Send + Sync {
     async fn fetch_access_boundary(&self) -> Result<Option<HeaderValue>>;
+
+    /// Returns `true` when the underlying credentials have been dropped and no
+    /// future lookup can succeed.
+    fn is_credentials_dropped(&self) -> bool {
+        false
+    }
 }
 
 // default implementation that uses IAM Access Boundaries API
@@ -393,6 +430,10 @@ where
         let client = AccessBoundaryClient::new(credentials, self.url.clone())
             .with_http_client(self.http_client.clone());
         client.fetch().await.map(Some)
+    }
+
+    fn is_credentials_dropped(&self) -> bool {
+        self.credentials.strong_count() == 0
     }
 }
 
@@ -438,12 +479,65 @@ where
             AccessBoundaryClient::new(credentials, url).with_http_client(self.http_client.clone());
         client.fetch().await.map(Some)
     }
+
+    fn is_credentials_dropped(&self) -> bool {
+        self.credentials.strong_count() == 0
+    }
 }
 
 #[derive(serde::Deserialize)]
 struct AllowedLocationsResponse {
     #[serde(default, rename = "encodedLocations")]
     encoded_locations: Option<String>,
+}
+
+/// Retry policy for access boundary lookups.
+///
+/// Retries only HTTP `500`, `502`, `503`, `504`, transient network/timeout
+/// errors, and transient pre-RPC authentication errors. Never retries `4xx`,
+/// `3xx`, other status codes, or malformed responses.
+#[derive(Clone, Debug)]
+struct AccessBoundaryRetryPolicy;
+
+impl RetryPolicy for AccessBoundaryRetryPolicy {
+    fn on_error(&self, state: &RetryState, error: GaxError) -> RetryResult {
+        if error.is_transient_and_before_rpc() {
+            return RetryResult::Continue(error);
+        }
+        if !state.idempotent {
+            return RetryResult::Permanent(error);
+        }
+        if error.is_timeout() || error.is_io() {
+            return RetryResult::Continue(error);
+        }
+        if error
+            .http_status_code()
+            .is_some_and(is_retryable_http_status)
+        {
+            return RetryResult::Continue(error);
+        }
+        RetryResult::Permanent(error)
+    }
+}
+
+fn is_retryable_http_status(code: u16) -> bool {
+    matches!(
+        StatusCode::from_u16(code),
+        Ok(StatusCode::INTERNAL_SERVER_ERROR
+            | StatusCode::BAD_GATEWAY
+            | StatusCode::SERVICE_UNAVAILABLE
+            | StatusCode::GATEWAY_TIMEOUT)
+    )
+}
+
+fn is_transient_access_boundary_error(error: &GaxError) -> bool {
+    error.is_transient_and_before_rpc()
+        || error.is_timeout()
+        || error.is_io()
+        || error.is_exhausted()
+        || error
+            .http_status_code()
+            .is_some_and(is_retryable_http_status)
 }
 
 /// Makes the `fetch()` function easier to test.
@@ -457,19 +551,24 @@ struct AccessBoundaryClient<T> {
     http_client: LazyClient,
     retry_policy: Arc<dyn RetryPolicy>,
     backoff_policy: Arc<dyn BackoffPolicy>,
+    retry_throttler: SharedRetryThrottler,
+    attempt_timeout: Duration,
 }
 
 impl<T> AccessBoundaryClient<T> {
     fn new(credentials: Arc<T>, url: String) -> Self {
-        let retry_policy = Aip194Strict.with_time_limit(Duration::from_secs(60));
+        let retry_policy = AccessBoundaryRetryPolicy.with_time_limit(FETCH_TIMEOUT);
         let backoff_policy = ExponentialBackoff::default();
+        let retry_throttler = Arc::new(Mutex::new(AdaptiveThrottler::default()));
 
         Self {
             credentials,
             url,
-            http_client: LazyClient::new(),
+            http_client: LazyClient::with_timeout(FETCH_TIMEOUT),
             retry_policy: Arc::new(retry_policy),
             backoff_policy: Arc::new(backoff_policy),
+            retry_throttler,
+            attempt_timeout: ATTEMPT_TIMEOUT,
         }
     }
 
@@ -484,13 +583,13 @@ where
     T: dynamic::AccessTokenCredentialsProvider + Send + Sync + 'static,
 {
     async fn fetch(self) -> Result<HeaderValue> {
-        let body = self
-            .fetch_with_retry()
-            .await
-            .map_err(|e| errors::from_gax_error(e, "failed to fetch access boundary"))?;
+        let body = self.fetch_with_retry().await.map_err(|e| {
+            let transient = is_transient_access_boundary_error(&e);
+            CredentialsError::new(transient, "failed to fetch access boundary", e)
+        })?;
 
         let resp: AllowedLocationsResponse = serde_json::from_slice(&body).map_err(|e| {
-            errors::CredentialsError::new(false, "failed to parse access boundary response", e)
+            CredentialsError::new(false, "failed to parse access boundary response", e)
         })?;
 
         let encoded = match resp.encoded_locations {
@@ -512,38 +611,74 @@ where
     }
 
     async fn fetch_with_retry(self) -> GaxResult<Bytes> {
-        let client = self.http_client.get().await.map_err(GaxError::io)?.clone();
+        let client = self
+            .http_client
+            .get()
+            .await
+            .map_err(map_reqwest_error)?
+            .clone();
         let sleep = async |d| tokio::time::sleep(d).await;
 
-        let retry_throttler: RetryThrottlerArg = AdaptiveThrottler::default().into();
         let creds = self.credentials;
         let url = self.url;
-        let inner = async move |d| {
-            let headers = creds
-                .headers(Extensions::new())
-                .await
-                .map_err(GaxError::authentication)?;
+        let attempt_timeout = self.attempt_timeout;
+        let retry_policy = self.retry_policy;
+        let now = Instant::now();
+        let loop_deadline = retry_policy
+            .remaining_time(&RetryState::new(true).set_start(now.into_std()))
+            .map(|d| now + d);
 
-            let attempt = self::fetch_access_boundary_call(&client, &url, headers);
-            match d {
-                Some(timeout) => match tokio::time::timeout(timeout, attempt).await {
-                    Ok(r) => r,
-                    Err(e) => Err(GaxError::timeout(e)),
-                },
-                None => attempt.await,
-            }
+        let inner = move |d: Option<Duration>| {
+            let remaining = match (
+                loop_deadline.map(|deadline| deadline.saturating_duration_since(Instant::now())),
+                d,
+            ) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (a, b) => a.or(b),
+            };
+            let time_limit = remaining.map_or(attempt_timeout, |r| r.min(attempt_timeout));
+            fetch_access_boundary_attempt(creds.clone(), client.clone(), url.clone(), time_limit)
         };
 
         retry_loop(
             inner,
             sleep,
             true, // fetch access boundary is idempotent
-            retry_throttler.into(),
-            self.retry_policy.clone(),
-            self.backoff_policy.clone(),
+            self.retry_throttler,
+            retry_policy,
+            self.backoff_policy,
         )
         .await
     }
+}
+
+fn fetch_access_boundary_attempt<T>(
+    creds: Arc<T>,
+    client: Client,
+    url: String,
+    time_limit: Duration,
+) -> std::pin::Pin<Box<dyn Future<Output = GaxResult<Bytes>> + Send>>
+where
+    T: dynamic::AccessTokenCredentialsProvider + Send + Sync + 'static,
+{
+    Box::pin(async move {
+        if time_limit.is_zero() {
+            return Err(GaxError::timeout(
+                "access boundary lookup time limit exceeded",
+            ));
+        }
+        let attempt = async move {
+            let headers = creds
+                .headers(Extensions::new())
+                .await
+                .map_err(GaxError::authentication)?;
+            fetch_access_boundary_call(&client, &url, headers).await
+        };
+        match tokio::time::timeout(time_limit, attempt).await {
+            Ok(r) => r,
+            Err(e) => Err(GaxError::timeout(e)),
+        }
+    })
 }
 
 async fn fetch_access_boundary_call(
@@ -565,34 +700,141 @@ async fn fetch_access_boundary_call(
         .headers(headers)
         .send()
         .await
-        .map_err(GaxError::io)?;
+        .map_err(map_reqwest_error)?;
 
     if !resp.status().is_success() {
         return Err(crate::errors::gax_error_from_http_response(resp).await);
     }
 
-    resp.bytes().await.map_err(GaxError::io)
+    resp.bytes().await.map_err(map_reqwest_error)
 }
 
-async fn refresh_task<T>(provider: T, tx_header: watch::Sender<Option<BoundaryValue>>)
+fn map_reqwest_error(err: reqwest::Error) -> GaxError {
+    if err.is_builder() || err.is_redirect() {
+        GaxError::binding(err)
+    } else if err.is_timeout() {
+        GaxError::timeout(err)
+    } else if err.is_connect() {
+        GaxError::connect(err)
+    } else {
+        GaxError::io(err)
+    }
+}
+
+/// Computes the unjittered exponential cooldown for a 1-based consecutive failure count:
+/// `15m -> 30m -> 60m -> 2h -> 4h -> 6h` (capped at `max`).
+fn base_cooldown_with(initial: Duration, max: Duration, consecutive_failures: u32) -> Duration {
+    let shift = consecutive_failures.saturating_sub(1).min(31);
+    initial.saturating_mul(1u32 << shift).min(max)
+}
+
+#[cfg(test)]
+fn base_cooldown(consecutive_failures: u32) -> Duration {
+    base_cooldown_with(INITIAL_COOLDOWN, MAX_COOLDOWN, consecutive_failures)
+}
+
+#[derive(Debug)]
+struct CooldownPolicy {
+    initial: Duration,
+    max: Duration,
+    jitter: Arc<dyn BackoffPolicy>,
+}
+
+impl Default for CooldownPolicy {
+    fn default() -> Self {
+        let jitter = ExponentialBackoffBuilder::new()
+            .with_initial_delay(INITIAL_COOLDOWN / 2)
+            .with_maximum_delay(MAX_COOLDOWN / 2)
+            .with_scaling(2.0)
+            .clamp();
+        Self {
+            initial: INITIAL_COOLDOWN,
+            max: MAX_COOLDOWN,
+            jitter: Arc::new(jitter),
+        }
+    }
+}
+
+impl CooldownPolicy {
+    fn next_delay(&self, consecutive_failures: u32) -> Duration {
+        let base = base_cooldown_with(self.initial, self.max, consecutive_failures);
+        let half = base / 2;
+        let state = RetryState::new(true).set_attempt_count(consecutive_failures);
+        let jitter = self.jitter.on_failure(&state).min(half);
+        half + jitter
+    }
+}
+
+/// Polls `first` before `second`, resolving as soon as either completes.
+///
+/// Returns `None` if `first` completes first, or `Some(output)` if `second` completes first.
+async fn select_biased<A, B, FA, FB>(first: FA, second: FB) -> Option<B>
 where
+    FA: Future<Output = A>,
+    FB: Future<Output = B>,
+{
+    let mut first = pin!(first);
+    let mut second = pin!(second);
+    poll_fn(|cx| {
+        if first.as_mut().poll(cx).is_ready() {
+            return Poll::Ready(None);
+        }
+        match second.as_mut().poll(cx) {
+            Poll::Ready(val) => Poll::Ready(Some(val)),
+            Poll::Pending => Poll::Pending,
+        }
+    })
+    .await
+}
+
+async fn refresh_task<T>(
+    provider: T,
+    tx_header: watch::Sender<Option<BoundaryValue>>,
+    cooldown: CooldownPolicy,
+) where
     T: AccessBoundaryProvider,
 {
+    let mut consecutive_failures: u32 = 0;
     loop {
-        if tx_header.receiver_count() == 0 {
+        if tx_header.is_closed() || provider.is_credentials_dropped() {
             return;
         }
-        match provider.fetch_access_boundary().await {
+        let Some(result) =
+            select_biased(tx_header.closed(), provider.fetch_access_boundary()).await
+        else {
+            return;
+        };
+        match result {
             Ok(val) => {
+                consecutive_failures = 0;
+                let now = Instant::now();
                 let next = {
                     let current = tx_header.borrow();
-                    next_boundary_value(current.as_ref(), val)
+                    next_boundary_value_at(current.as_ref(), val, now)
                 };
-                let _ = tx_header.send(Some(next));
-                sleep(DEFAULT_TTL - REFRESH_SLACK).await;
+                let next_refresh = next.soft_refresh_at();
+                if tx_header.send(Some(next)).is_err() {
+                    return;
+                }
+                if select_biased(tx_header.closed(), sleep_until(next_refresh))
+                    .await
+                    .is_none()
+                {
+                    return;
+                }
             }
             Err(_e) => {
-                sleep(COOLDOWN_INTERVAL).await;
+                if tx_header.is_closed() || provider.is_credentials_dropped() {
+                    return;
+                }
+                consecutive_failures = consecutive_failures.saturating_add(1);
+                let delay = cooldown.next_delay(consecutive_failures);
+                if select_biased(tx_header.closed(), sleep(delay))
+                    .await
+                    .is_none()
+                {
+                    return;
+                }
             }
         }
     }
@@ -657,18 +899,38 @@ pub(crate) mod tests {
     use super::*;
     use crate::credentials::EntityTag;
     use crate::credentials::tests::{
-        MockCredentials, get_access_boundary_from_headers, get_token_from_headers,
+        MockCredentials, get_access_boundary_from_headers, get_mock_retry_throttler,
+        get_token_from_headers,
     };
     use crate::errors::CredentialsError;
-    use google_cloud_gax::exponential_backoff::ExponentialBackoffBuilder;
     use http::header::{AUTHORIZATION, HeaderValue};
     use http::{Extensions, HeaderMap};
     use httptest::{Expectation, Server, cycle, matchers::*, responders::*};
     use serde_json::json;
     use serial_test::parallel;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use test_case::test_case;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
 
     type TestResult = anyhow::Result<()>;
+
+    #[derive(Debug)]
+    struct FixedFullJitterBackoff;
+
+    impl BackoffPolicy for FixedFullJitterBackoff {
+        fn on_failure(&self, state: &RetryState) -> std::time::Duration {
+            base_cooldown(state.attempt_count) / 2
+        }
+    }
+
+    fn deterministic_cooldown_policy() -> CooldownPolicy {
+        CooldownPolicy {
+            initial: INITIAL_COOLDOWN,
+            max: MAX_COOLDOWN,
+            jitter: Arc::new(FixedFullJitterBackoff),
+        }
+    }
 
     // Used by tests in other modules.
     mockall::mock! {
@@ -687,6 +949,13 @@ pub(crate) mod tests {
             T: AccessBoundaryProvider + 'static,
         {
             Self::new_enabled(provider)
+        }
+
+        fn new_with_mock_provider_and_cooldown<T>(provider: T, cooldown: CooldownPolicy) -> Self
+        where
+            T: AccessBoundaryProvider + 'static,
+        {
+            Self::new_enabled_with_cooldown(provider, cooldown)
         }
 
         fn header_value(&self) -> Option<HeaderValue> {
@@ -952,7 +1221,7 @@ pub(crate) mod tests {
 
         let url = server.url("/allowedLocations").to_string();
         let mut client = AccessBoundaryClient::new(Arc::new(mock), url);
-        client.retry_policy = Arc::new(Aip194Strict.with_attempt_limit(3));
+        client.retry_policy = Arc::new(AccessBoundaryRetryPolicy.with_attempt_limit(3));
         client.backoff_policy = Arc::new(test_backoff_policy());
 
         let result = client.fetch().await;
@@ -1101,7 +1370,7 @@ pub(crate) mod tests {
         let (tx, rx) = watch::channel(None);
 
         tokio::spawn(async move {
-            refresh_task(mock_provider, tx).await;
+            refresh_task(mock_provider, tx, deterministic_cooldown_policy()).await;
         });
 
         // allow task to start and fail the first request
@@ -1111,8 +1380,8 @@ pub(crate) mod tests {
         let val = rx.borrow().clone();
         assert!(val.is_none(), "should be None on startup/error: {val:?}");
 
-        // advance 15 minutes, next call fails
-        tokio::time::advance(COOLDOWN_INTERVAL).await;
+        // advance 15 minutes (1st cooldown), next call fails
+        tokio::time::advance(INITIAL_COOLDOWN).await;
         tokio::task::yield_now().await;
 
         let val = rx.borrow().clone();
@@ -1121,8 +1390,8 @@ pub(crate) mod tests {
             "should still be None after second error: {val:?}"
         );
 
-        // advance 15 minutes, third call succeeds
-        tokio::time::advance(COOLDOWN_INTERVAL).await;
+        // advance 30 minutes (2nd exponential cooldown), third call succeeds
+        tokio::time::advance(INITIAL_COOLDOWN * 2).await;
         tokio::task::yield_now().await;
 
         let val = rx.borrow().clone();
@@ -1849,7 +2118,7 @@ pub(crate) mod tests {
 
         // Recovery with the same value that expired must re-emit the header.
         *fetch_result.lock().unwrap() = Ok(Some(HeaderValue::from_static("0x123")));
-        tokio::time::advance(COOLDOWN_INTERVAL).await;
+        tokio::time::advance(MAX_COOLDOWN).await;
         tokio::task::yield_now().await;
 
         let mut ext = Extensions::new();
@@ -1968,7 +2237,7 @@ pub(crate) mod tests {
         ));
 
         // After cooldown, a valid fetch populates the boundary header.
-        tokio::time::advance(COOLDOWN_INTERVAL).await;
+        tokio::time::advance(INITIAL_COOLDOWN).await;
         tokio::task::yield_now().await;
 
         let mut ext = Extensions::new();
@@ -2423,6 +2692,444 @@ pub(crate) mod tests {
         assert_eq!(get_token_from_headers(res_f).as_deref(), Some("token-2"));
 
         Ok(())
+    }
+
+    #[test]
+    #[parallel]
+    fn base_cooldown_progression_and_cap() {
+        assert_eq!(base_cooldown(1), Duration::from_secs(15 * 60));
+        assert_eq!(base_cooldown(2), Duration::from_secs(30 * 60));
+        assert_eq!(base_cooldown(3), Duration::from_secs(60 * 60));
+        assert_eq!(base_cooldown(4), Duration::from_secs(2 * 60 * 60));
+        assert_eq!(base_cooldown(5), Duration::from_secs(4 * 60 * 60));
+        assert_eq!(base_cooldown(6), Duration::from_secs(6 * 60 * 60));
+        assert_eq!(base_cooldown(7), Duration::from_secs(6 * 60 * 60));
+        assert_eq!(base_cooldown(u32::MAX), Duration::from_secs(6 * 60 * 60));
+    }
+
+    #[test]
+    #[parallel]
+    fn default_cooldown_policy_applies_bounded_jitter() {
+        let policy = CooldownPolicy::default();
+        for failure in 1..=7 {
+            let base = base_cooldown(failure);
+            let min = base / 2;
+            let mut samples = Vec::with_capacity(64);
+            for _ in 0..64 {
+                let d = policy.next_delay(failure);
+                assert!(
+                    d >= min && d <= base,
+                    "failure={failure}: delay {d:?} outside [{min:?}, {base:?}]"
+                );
+                samples.push(d);
+            }
+            let first = samples[0];
+            assert!(
+                samples.iter().any(|&s| s != first),
+                "failure={failure}: expected jittered cooldown samples to vary"
+            );
+        }
+    }
+
+    #[test]
+    #[parallel]
+    fn access_boundary_retry_policy_classification() {
+        let policy = AccessBoundaryRetryPolicy;
+        let idempotent = RetryState::new(true);
+        let non_idempotent = RetryState::new(false);
+
+        for code in [500, 502, 503, 504] {
+            let err = GaxError::http(code, HeaderMap::new(), Bytes::new());
+            assert!(
+                policy.on_error(&idempotent, err).is_continue(),
+                "HTTP {code} should be retried"
+            );
+        }
+        for code in [301, 302, 400, 401, 403, 404, 408, 429, 501, 505] {
+            let err = GaxError::http(code, HeaderMap::new(), Bytes::new());
+            assert!(
+                policy.on_error(&idempotent, err).is_permanent(),
+                "HTTP {code} must not be retried"
+            );
+        }
+
+        assert!(
+            policy
+                .on_error(&idempotent, GaxError::timeout("timed out"))
+                .is_continue()
+        );
+        assert!(
+            policy
+                .on_error(&idempotent, GaxError::io("reset"))
+                .is_continue()
+        );
+        assert!(
+            policy
+                .on_error(&idempotent, GaxError::connect("refused"))
+                .is_continue()
+        );
+        assert!(
+            policy
+                .on_error(
+                    &idempotent,
+                    GaxError::authentication(CredentialsError::from_msg(true, "transient")),
+                )
+                .is_continue()
+        );
+        assert!(
+            policy
+                .on_error(
+                    &idempotent,
+                    GaxError::authentication(CredentialsError::from_msg(false, "permanent")),
+                )
+                .is_permanent()
+        );
+        assert!(
+            policy
+                .on_error(&idempotent, GaxError::deser("bad json"))
+                .is_permanent()
+        );
+        assert!(
+            policy
+                .on_error(&idempotent, GaxError::binding("bad url"))
+                .is_permanent()
+        );
+        assert!(
+            policy
+                .on_error(
+                    &non_idempotent,
+                    GaxError::http(503, HeaderMap::new(), Bytes::new()),
+                )
+                .is_permanent()
+        );
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn fetch_retries_retryable_5xx_statuses() -> TestResult {
+        for status in [500, 502, 503, 504] {
+            let server = Server::run();
+            server.expect(
+                Expectation::matching(request::method_path("GET", "/allowedLocations"))
+                    .times(3)
+                    .respond_with(cycle![
+                        status_code(status).body("retryable error"),
+                        status_code(status).body("retryable error"),
+                        json_encoded(json!({
+                            "encodedLocations": "0x123",
+                            "locations": ["us-east1"]
+                        }))
+                    ]),
+            );
+
+            let mut mock = MockCredentials::new();
+            mock.expect_headers().returning(|_extensions| {
+                let headers = HeaderMap::from_iter([(
+                    AUTHORIZATION,
+                    HeaderValue::from_static("Bearer test-token"),
+                )]);
+                Ok(CacheableResource::New {
+                    entity_tag: EntityTag::default(),
+                    data: headers,
+                })
+            });
+
+            let url = server.url("/allowedLocations").to_string();
+            let mut client = AccessBoundaryClient::new(Arc::new(mock), url);
+            client.backoff_policy = Arc::new(test_backoff_policy());
+            client.retry_throttler = Arc::new(std::sync::Mutex::new(get_mock_retry_throttler()));
+
+            let val = client.fetch().await?;
+            assert_eq!(val, HeaderValue::from_static("0x123"), "HTTP {status}");
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn fetch_never_retries_non_retryable_statuses() {
+        for status in [302, 400, 401, 403, 404, 429] {
+            let server = Server::run();
+            let responder = if status == 302 {
+                status_code(302)
+                    .insert_header("Location", server.url("/redirected").to_string())
+                    .body("redirect")
+            } else {
+                status_code(status).body("client error")
+            };
+            server.expect(
+                Expectation::matching(request::method_path("GET", "/allowedLocations"))
+                    .times(1)
+                    .respond_with(responder),
+            );
+
+            let mut mock = MockCredentials::new();
+            mock.expect_headers().times(1).returning(|_extensions| {
+                let headers = HeaderMap::from_iter([(
+                    AUTHORIZATION,
+                    HeaderValue::from_static("Bearer test-token"),
+                )]);
+                Ok(CacheableResource::New {
+                    entity_tag: EntityTag::default(),
+                    data: headers,
+                })
+            });
+
+            let url = server.url("/allowedLocations").to_string();
+            let mut client = AccessBoundaryClient::new(Arc::new(mock), url);
+            client.backoff_policy = Arc::new(test_backoff_policy());
+            client.retry_throttler = Arc::new(std::sync::Mutex::new(get_mock_retry_throttler()));
+
+            let err = client.fetch().await.unwrap_err();
+            assert!(!err.is_transient(), "HTTP {status}: {err:?}");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    #[parallel]
+    async fn fetch_includes_credential_token_fetch_in_timeout_budget() {
+        #[derive(Debug)]
+        struct SlowTokenCredentials {
+            calls: Arc<AtomicUsize>,
+        }
+
+        impl CredentialsProvider for SlowTokenCredentials {
+            async fn headers(
+                &self,
+                _extensions: Extensions,
+            ) -> Result<CacheableResource<HeaderMap>> {
+                self.calls.fetch_add(1, Ordering::SeqCst);
+                sleep(Duration::from_secs(300)).await;
+                unreachable!("should time out before slow token fetch completes")
+            }
+
+            async fn universe_domain(&self) -> Option<String> {
+                None
+            }
+        }
+
+        impl AccessTokenCredentialsProvider for SlowTokenCredentials {
+            async fn access_token(&self) -> Result<AccessToken> {
+                unreachable!()
+            }
+        }
+
+        let calls = Arc::new(AtomicUsize::new(0));
+        let creds = Arc::new(SlowTokenCredentials {
+            calls: calls.clone(),
+        });
+
+        let mut client =
+            AccessBoundaryClient::new(creds, "http://127.0.0.1:1/allowedLocations".to_string());
+        client.backoff_policy = Arc::new(test_backoff_policy());
+        client.retry_throttler = Arc::new(std::sync::Mutex::new(get_mock_retry_throttler()));
+
+        let start = Instant::now();
+        let err = client.fetch().await.unwrap_err();
+        let elapsed = start.elapsed();
+
+        assert!(err.is_transient(), "{err:?}");
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            6,
+            "expected 6 attempts of {ATTEMPT_TIMEOUT:?} within {FETCH_TIMEOUT:?} budget"
+        );
+        assert_eq!(
+            elapsed, FETCH_TIMEOUT,
+            "slow token fetch must be bounded by the {FETCH_TIMEOUT:?} lookup budget"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    #[parallel]
+    async fn soft_refresh_failure_serves_cached_header_until_hard_expiry() {
+        let mut seq = mockall::Sequence::new();
+        let mut mock_provider = MockAccessBoundaryProvider::new();
+
+        // t = 0: initial fetch succeeds.
+        mock_provider
+            .expect_fetch_access_boundary()
+            .times(1)
+            .in_sequence(&mut seq)
+            .returning(|| Ok(Some(HeaderValue::from_static("0x111"))));
+        // t = 5h, 5h15m, 5h45m: soft refresh and first two cooldown retries fail.
+        mock_provider
+            .expect_fetch_access_boundary()
+            .times(3)
+            .in_sequence(&mut seq)
+            .returning(|| Err(CredentialsError::from_msg(true, "iam unavailable")));
+        // t = 6h45m: recovery succeeds.
+        mock_provider
+            .expect_fetch_access_boundary()
+            .times(1)
+            .in_sequence(&mut seq)
+            .returning(|| Ok(Some(HeaderValue::from_static("0x222"))));
+
+        let access_boundary = AccessBoundary::new_with_mock_provider_and_cooldown(
+            mock_provider,
+            deterministic_cooldown_policy(),
+        );
+
+        tokio::task::yield_now().await;
+        assert_eq!(
+            access_boundary.header_value(),
+            Some(HeaderValue::from_static("0x111"))
+        );
+
+        // t = 5h: soft refresh fails; cached header stays valid.
+        tokio::time::advance(DEFAULT_TTL - REFRESH_SLACK).await;
+        tokio::task::yield_now().await;
+        assert_eq!(
+            access_boundary.header_value(),
+            Some(HeaderValue::from_static("0x111"))
+        );
+
+        // t = 5h15m: 1st cooldown retry fails; cached header stays valid.
+        tokio::time::advance(INITIAL_COOLDOWN).await;
+        tokio::task::yield_now().await;
+        assert_eq!(
+            access_boundary.header_value(),
+            Some(HeaderValue::from_static("0x111"))
+        );
+
+        // t = 5h45m: 2nd cooldown retry fails; cached header stays valid until 6h hard expiry.
+        tokio::time::advance(INITIAL_COOLDOWN * 2).await;
+        tokio::task::yield_now().await;
+        assert_eq!(
+            access_boundary.header_value(),
+            Some(HeaderValue::from_static("0x111"))
+        );
+
+        // t = 6h: past hard expiry; fails open.
+        tokio::time::advance(Duration::from_secs(15 * 60)).await;
+        tokio::task::yield_now().await;
+        assert!(access_boundary.header_value().is_none());
+
+        // t = 6h45m: 3rd cooldown (1h after 5h45m) recovers.
+        tokio::time::advance(Duration::from_secs(45 * 60)).await;
+        tokio::task::yield_now().await;
+        assert_eq!(
+            access_boundary.header_value(),
+            Some(HeaderValue::from_static("0x222"))
+        );
+    }
+
+    async fn read_http_request_headers(stream: &mut tokio::net::TcpStream) -> bool {
+        let mut buf = Vec::new();
+        let mut chunk = [0u8; 256];
+        loop {
+            match stream.read(&mut chunk).await {
+                Ok(0) | Err(_) => return false,
+                Ok(n) => {
+                    buf.extend_from_slice(&chunk[..n]);
+                    if buf.windows(4).any(|w| w == b"\r\n\r\n") {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn provider_lazily_initializes_and_reuses_http_client() -> TestResult {
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let addr = listener.local_addr()?;
+        let accepted = Arc::new(AtomicUsize::new(0));
+        let accepted_server = accepted.clone();
+
+        let server_task = tokio::spawn(async move {
+            let bodies = [
+                r#"{"encodedLocations":"0x111","locations":["us-east1"]}"#,
+                r#"{"encodedLocations":"0x222","locations":["us-east1"]}"#,
+            ];
+            let mut served = 0;
+            while served < bodies.len() {
+                let Ok((mut stream, _)) = listener.accept().await else {
+                    break;
+                };
+                accepted_server.fetch_add(1, Ordering::SeqCst);
+                while served < bodies.len() {
+                    if !read_http_request_headers(&mut stream).await {
+                        break;
+                    }
+                    let body = bodies[served];
+                    served += 1;
+                    let resp = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{}",
+                        body.len(),
+                        body
+                    );
+                    if stream.write_all(resp.as_bytes()).await.is_err()
+                        || stream.flush().await.is_err()
+                    {
+                        break;
+                    }
+                }
+            }
+        });
+
+        let mut mock = MockCredentials::new();
+        mock.expect_headers().returning(|_extensions| {
+            let headers = HeaderMap::from_iter([(
+                AUTHORIZATION,
+                HeaderValue::from_static("Bearer test-token"),
+            )]);
+            Ok(CacheableResource::New {
+                entity_tag: EntityTag::default(),
+                data: headers,
+            })
+        });
+        mock.expect_universe_domain().returning(|| None);
+        let mock = Arc::new(mock);
+
+        let provider = IAMAccessBoundaryProvider {
+            credentials: Arc::downgrade(&mock),
+            url: format!("http://{addr}/allowedLocations"),
+            http_client: LazyClient::with_timeout(FETCH_TIMEOUT),
+        };
+
+        assert!(
+            !provider.http_client.is_initialized(),
+            "HTTP client must be initialized lazily on first lookup"
+        );
+
+        let first = provider.fetch_access_boundary().await?;
+        assert_eq!(first, Some(HeaderValue::from_static("0x111")));
+        assert!(provider.http_client.is_initialized());
+
+        let second = provider.fetch_access_boundary().await?;
+        assert_eq!(second, Some(HeaderValue::from_static("0x222")));
+
+        assert_eq!(
+            accepted.load(Ordering::SeqCst),
+            1,
+            "reused reqwest::Client should pool and reuse the keep-alive TCP connection"
+        );
+
+        let _ = server_task.await;
+        Ok(())
+    }
+
+    #[test]
+    #[parallel]
+    fn futures_are_send() {
+        fn assert_send<F: Future + Send>(_: F) {}
+
+        let mock = Arc::new(MockCredentials::new());
+        let client = AccessBoundaryClient::new(
+            mock.clone(),
+            "http://localhost/allowedLocations".to_string(),
+        );
+        assert_send(client.fetch());
+
+        let (tx, _rx) = watch::channel(None);
+        let provider = IAMAccessBoundaryProvider {
+            credentials: Arc::downgrade(&mock),
+            url: "http://localhost/allowedLocations".to_string(),
+            http_client: LazyClient::with_timeout(FETCH_TIMEOUT),
+        };
+        assert_send(refresh_task(provider, tx, CooldownPolicy::default()));
     }
 
     /// Makes the tests go faster.
