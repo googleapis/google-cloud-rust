@@ -80,6 +80,7 @@ use crate::errors::{self};
 use crate::headers_util::AuthHeadersBuilder;
 use crate::token::{CachedTokenProvider, Token, TokenProvider};
 use crate::token_cache::TokenCache;
+use crate::universe_domain::is_default_universe_domain;
 use crate::{BuildResult, Result};
 use async_trait::async_trait;
 use http::{Extensions, HeaderMap};
@@ -388,12 +389,15 @@ impl Builder {
             .as_deref()
             .map(crate::universe_domain::parse_universe_domain)
             .transpose()?;
+        let is_default_universe = universe_domain
+            .as_deref()
+            .is_none_or(is_default_universe_domain);
         let creds = ServiceAccountCredentials {
             quota_project_id,
             token_provider: TokenCache::new(token_provider),
             universe_domain,
         };
-        if !is_access_boundary_enabled {
+        if !is_access_boundary_enabled || !is_default_universe {
             return Ok(CredentialsWithAccessBoundary::new_no_op(creds));
         }
         let access_boundary_url = crate::access_boundary::service_account_lookup_url(
@@ -1202,7 +1206,11 @@ mod tests {
             .maybe_iam_endpoint_override(Some(iam_endpoint))
             .build_credentials()?;
 
-        // let the access boundary background thread update
+        // First headers() call triggers the lazy background fetch and returns immediately.
+        let headers = creds.headers(Extensions::new()).await?;
+        assert!(get_token_from_headers(headers).is_some());
+
+        // Wait for the access boundary background task to update.
         creds.wait_for_boundary().await;
 
         let headers = creds.headers(Extensions::new()).await?;
@@ -1215,6 +1223,36 @@ mod tests {
             "should be 0x1234 but found: {access_boundary:?}"
         );
 
+        Ok(())
+    }
+
+    #[test]
+    #[parallel]
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    fn access_boundary_skipped_for_non_default_universe() -> TestResult {
+        let mut json_non_gdu = get_mock_service_key();
+        json_non_gdu["universe_domain"] = json!("my-universe.com");
+        assert!(Builder::new(json_non_gdu).build_credentials()?.is_no_op());
+
+        assert!(
+            Builder::new(get_mock_service_key())
+                .with_universe_domain("my-universe.com")
+                .build_credentials()?
+                .is_no_op()
+        );
+
+        // Omitted and explicit GDU universe domains remain enabled.
+        assert!(
+            !Builder::new(get_mock_service_key())
+                .build_credentials()?
+                .is_no_op()
+        );
+        assert!(
+            !Builder::new(get_mock_service_key())
+                .with_universe_domain("googleapis.com")
+                .build_credentials()?
+                .is_no_op()
+        );
         Ok(())
     }
 }

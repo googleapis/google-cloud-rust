@@ -70,6 +70,7 @@ use crate::http_client::LazyClient;
 use crate::retry::Builder as RetryTokenProviderBuilder;
 use crate::token::{CachedTokenProvider, Token, TokenProvider};
 use crate::token_cache::TokenCache;
+use crate::universe_domain::is_default_universe_domain;
 use crate::{BuildResult, Result};
 use google_cloud_gax::backoff_policy::BackoffPolicyArg;
 use google_cloud_gax::retry_policy::RetryPolicyArg;
@@ -374,6 +375,9 @@ impl Builder {
         } = self.build_components()?;
         let token_provider = TokenCache::new(retry_builder.build(token_provider));
 
+        let is_default_universe = universe_domain
+            .as_deref()
+            .is_none_or(is_default_universe_domain);
         let creds = ExternalAccountAuthorizedUserCredentials {
             token_provider,
             quota_project_id,
@@ -381,7 +385,7 @@ impl Builder {
         };
 
         match access_boundary_url {
-            Some(url) if is_access_boundary_enabled => {
+            Some(url) if is_access_boundary_enabled && is_default_universe => {
                 Ok(CredentialsWithAccessBoundary::new(creds, url))
             }
             _ => Ok(CredentialsWithAccessBoundary::new_no_op(creds)),
@@ -999,6 +1003,12 @@ mod tests {
             .maybe_iam_endpoint_override(Some(iam_endpoint))
             .build_credentials()?;
 
+        let headers = creds.headers(Extensions::new()).await?;
+        assert_eq!(
+            get_token_from_headers(headers).as_deref(),
+            Some("test-access-token")
+        );
+
         creds.wait_for_boundary().await;
 
         let headers = creds.headers(Extensions::new()).await?;
@@ -1007,6 +1017,28 @@ mod tests {
 
         assert_eq!(token.as_deref(), Some("test-access-token"));
         assert_eq!(access_boundary.as_deref(), Some("0x1234"));
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    fn access_boundary_skipped_for_non_default_universe() -> TestResult {
+        let base = authorized_user_json("https://sts.googleapis.com/v1/oauthtoken".to_string());
+        assert!(!Builder::new(base.clone()).build_credentials()?.is_no_op());
+
+        let mut non_gdu = base.clone();
+        non_gdu["universe_domain"] = serde_json::json!("my-universe.com");
+        assert!(Builder::new(non_gdu).build_credentials()?.is_no_op());
+        assert!(
+            Builder::new(base.clone())
+                .with_universe_domain("my-universe.com")
+                .build_credentials()?
+                .is_no_op()
+        );
+
+        let mut no_audience = base;
+        no_audience.as_object_mut().unwrap().remove("audience");
+        assert!(Builder::new(no_audience).build_credentials()?.is_no_op());
         Ok(())
     }
 }

@@ -80,6 +80,7 @@ use crate::mds::client::Client as MDSClient;
 use crate::retry::{Builder as RetryTokenProviderBuilder, TokenProviderWithRetry};
 use crate::token::{CachedTokenProvider, Token, TokenProvider};
 use crate::token_cache::TokenCache;
+use crate::universe_domain::is_default_universe_domain;
 use crate::{BuildResult, Result};
 use async_trait::async_trait;
 use google_cloud_gax::backoff_policy::{BackoffPolicy, BackoffPolicyArg};
@@ -367,7 +368,11 @@ impl Builder {
             retry_throttler,
             retry_policy,
         };
-        if !is_access_boundary_enabled {
+        let is_default_universe = mdsc
+            .universe_domain_override
+            .as_deref()
+            .is_none_or(is_default_universe_domain);
+        if !is_access_boundary_enabled || !is_default_universe {
             return Ok(CredentialsWithAccessBoundary::new_no_op(mdsc));
         }
         Ok(CredentialsWithAccessBoundary::new_for_mds(
@@ -1639,7 +1644,11 @@ mod tests {
             .maybe_iam_endpoint_override(Some(endpoint))
             .build_credentials()?;
 
-        // let the access boundary background thread update
+        // First headers() call triggers the lazy background fetch and returns immediately.
+        let headers = creds.headers(Extensions::new()).await?;
+        assert!(get_token_from_headers(headers).is_some());
+
+        // Wait for the access boundary background task to update.
         creds.wait_for_boundary().await;
 
         let headers = creds.headers(Extensions::new()).await?;
@@ -1657,6 +1666,26 @@ mod tests {
             "should be 0x1234 but found: {access_boundary:?}"
         );
 
+        Ok(())
+    }
+
+    #[test]
+    #[parallel]
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    fn access_boundary_skipped_for_non_default_universe() -> TestResult {
+        assert!(
+            Builder::default()
+                .with_universe_domain("my-universe.com")
+                .build_credentials()?
+                .is_no_op()
+        );
+        assert!(!Builder::default().build_credentials()?.is_no_op());
+        assert!(
+            !Builder::default()
+                .with_universe_domain("googleapis.com")
+                .build_credentials()?
+                .is_no_op()
+        );
         Ok(())
     }
 }

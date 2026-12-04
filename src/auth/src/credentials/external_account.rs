@@ -127,6 +127,7 @@ use crate::headers_util::AuthHeadersBuilder;
 use crate::retry::Builder as RetryTokenProviderBuilder;
 use crate::token::{CachedTokenProvider, Token, TokenProvider};
 use crate::token_cache::TokenCache;
+use crate::universe_domain::is_default_universe_domain;
 use crate::{BuildResult, Result};
 use google_cloud_gax::backoff_policy::BackoffPolicyArg;
 use google_cloud_gax::retry_policy::RetryPolicyArg;
@@ -813,10 +814,13 @@ impl Builder {
 
         let config: ExternalAccountConfig = file.into();
 
-        let access_boundary_url = self
-            .is_access_boundary_enabled
-            .then(|| config.access_boundary_url(self.iam_endpoint_override.as_deref()))
-            .flatten();
+        let access_boundary_url = (self.is_access_boundary_enabled
+            && config
+                .universe_domain
+                .as_deref()
+                .is_none_or(is_default_universe_domain))
+        .then(|| config.access_boundary_url(self.iam_endpoint_override.as_deref()))
+        .flatten();
 
         let creds = config.make_credentials(self.quota_project_id, self.retry_builder);
 
@@ -1471,7 +1475,15 @@ impl ProgrammaticBuilder {
     ) -> BuildResult<CredentialsWithAccessBoundary<ExternalAccountCredentials<TokenCache>>> {
         let iam_endpoint_override = self.iam_endpoint_override.clone();
         let (config, quota_project_id, retry_builder) = self.build_components()?;
-        let access_boundary_url = config.access_boundary_url(iam_endpoint_override.as_deref());
+        let access_boundary_url = if config
+            .universe_domain
+            .as_deref()
+            .is_none_or(is_default_universe_domain)
+        {
+            config.access_boundary_url(iam_endpoint_override.as_deref())
+        } else {
+            None
+        };
         let creds = config.make_credentials(quota_project_id, retry_builder);
         match access_boundary_url {
             Some(url) => Ok(CredentialsWithAccessBoundary::new(creds, url)),
@@ -2677,7 +2689,11 @@ mod tests {
             .maybe_iam_endpoint_override(Some(iam_endpoint))
             .build_credentials()?;
 
-        // wait for the access boundary background thread to update
+        // First headers() call triggers the lazy background fetch and returns immediately.
+        let headers = creds.headers(Extensions::new()).await?;
+        assert!(get_token_from_headers(headers).is_some());
+
+        // Wait for the access boundary background task to update.
         creds.wait_for_boundary().await;
 
         let headers = creds.headers(Extensions::new()).await?;
@@ -2686,6 +2702,57 @@ mod tests {
 
         assert!(token.is_some(), "should have some token");
         assert_eq!(access_boundary.as_deref(), Some("0x1234"));
+
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    fn access_boundary_skipped_for_non_default_universe() -> anyhow::Result<()> {
+        let base = json!({
+            "type": "external_account",
+            "audience": "//iam.googleapis.com/projects/p/locations/global/workloadIdentityPools/pool/providers/prov",
+            "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+            "token_url": "https://sts.googleapis.com/v1/token",
+            "credential_source": { "file": "/nonexistent" }
+        });
+        assert!(!Builder::new(base.clone()).build_credentials()?.is_no_op());
+
+        // Explicit non-GDU universe_domain in JSON or builder.
+        let mut non_gdu = base.clone();
+        non_gdu["universe_domain"] = json!("my-universe.com");
+        assert!(Builder::new(non_gdu).build_credentials()?.is_no_op());
+        assert!(
+            Builder::new(base.clone())
+                .with_universe_domain("my-universe.com")
+                .build_credentials()?
+                .is_no_op()
+        );
+
+        // Unrecognized/non-GDU audience produces no lookup URL.
+        let mut custom_audience = base;
+        custom_audience["audience"] = json!(
+            "//iam.my-universe.com/projects/p/locations/global/workloadIdentityPools/pool/providers/prov"
+        );
+        assert!(
+            Builder::new(custom_audience)
+                .build_credentials()?
+                .is_no_op()
+        );
+
+        // ProgrammaticBuilder also skips non-GDU universe domains at build time.
+        let programmatic_base = || {
+            ProgrammaticBuilder::new(Arc::new(TestSubjectTokenProvider))
+                .with_audience("//iam.googleapis.com/projects/p/locations/global/workloadIdentityPools/pool/providers/prov")
+                .with_subject_token_type("urn:ietf:params:oauth:token-type:jwt")
+        };
+        assert!(!programmatic_base().build_credentials()?.is_no_op());
+        assert!(
+            programmatic_base()
+                .with_universe_domain("my-universe.com")
+                .build_credentials()?
+                .is_no_op()
+        );
 
         Ok(())
     }
@@ -3089,6 +3156,12 @@ mod tests {
             .maybe_iam_endpoint_override(Some(iam_endpoint))
             .build_credentials()?;
 
+        let headers = creds.headers(Extensions::new()).await?;
+        assert_eq!(
+            get_token_from_headers(headers).as_deref(),
+            Some("impersonated-sa-token")
+        );
+
         creds.wait_for_boundary().await;
 
         let headers = creds.headers(Extensions::new()).await?;
@@ -3153,6 +3226,12 @@ mod tests {
             .with_token_url(server.url("/token").to_string())
             .maybe_iam_endpoint_override(Some(iam_endpoint))
             .build_credentials()?;
+
+        let headers = creds.headers(Extensions::new()).await?;
+        assert_eq!(
+            get_token_from_headers(headers).as_deref(),
+            Some("sts-programmatic-token")
+        );
 
         creds.wait_for_boundary().await;
 
@@ -3238,6 +3317,12 @@ mod tests {
             .maybe_iam_endpoint_override(Some(iam_endpoint))
             .build_credentials()?;
 
+        let headers = creds.headers(Extensions::new()).await?;
+        assert_eq!(
+            get_token_from_headers(headers).as_deref(),
+            Some("impersonated-programmatic-token")
+        );
+
         creds.wait_for_boundary().await;
 
         let headers = creds.headers(Extensions::new()).await?;
@@ -3297,9 +3382,10 @@ mod tests {
             .maybe_iam_endpoint_override(Some(iam_endpoint))
             .build_credentials()?;
 
-        creds.wait_for_boundary().await;
+        assert!(creds.is_no_op());
 
         let headers = creds.headers(Extensions::new()).await?;
+        creds.wait_for_boundary().await;
         let token = get_token_from_headers(headers.clone());
         let access_boundary = get_access_boundary_from_headers(headers);
 

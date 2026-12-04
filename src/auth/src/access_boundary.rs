@@ -60,22 +60,68 @@ const FETCH_TIMEOUT: Duration = Duration::from_secs(60);
 const ATTEMPT_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Debug)]
-struct AccessBoundary {
+struct AbortOnDrop(tokio::task::AbortHandle);
+
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+#[derive(Debug)]
+struct RefreshHandle {
     /// A channel to keep track of the boundary state.
     /// - `None`: We haven't fetched anything yet (uninitialized).
     /// - `Some(...)`: We successfully talked to the IAM service or have a customer provided override.
     ///   These values come with a TTL so we know how long to keep them around.
     rx_header: watch::Receiver<Option<BoundaryValue>>,
-    /// Stable entity tag representing the absence of an active access boundary
-    /// (uninitialized, explicitly empty/no-op, or expired).
-    no_boundary_tag: EntityTag,
-    refresh_task: Option<tokio::task::AbortHandle>,
+    _abort_guard: AbortOnDrop,
 }
 
-impl Drop for AccessBoundary {
-    fn drop(&mut self) {
-        if let Some(handle) = &self.refresh_task {
-            handle.abort();
+#[derive(Debug)]
+enum RefreshState {
+    Idle,
+    Running(RefreshHandle),
+    Disabled,
+}
+
+enum AccessBoundary {
+    Enabled {
+        provider: Arc<dyn AccessBoundaryProvider>,
+        cooldown: CooldownPolicy,
+        state: Arc<Mutex<RefreshState>>,
+        /// Stable entity tag representing the absence of an active access boundary
+        /// (uninitialized, explicitly empty/disabled, or expired).
+        no_boundary_tag: EntityTag,
+    },
+    #[cfg(test)]
+    Static {
+        rx_header: watch::Receiver<Option<BoundaryValue>>,
+        no_boundary_tag: EntityTag,
+    },
+}
+
+impl Debug for AccessBoundary {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Enabled {
+                state,
+                no_boundary_tag,
+                ..
+            } => f
+                .debug_struct("AccessBoundary::Enabled")
+                .field("state", state)
+                .field("no_boundary_tag", no_boundary_tag)
+                .finish_non_exhaustive(),
+            #[cfg(test)]
+            Self::Static {
+                rx_header,
+                no_boundary_tag,
+            } => f
+                .debug_struct("AccessBoundary::Static")
+                .field("rx_header", rx_header)
+                .field("no_boundary_tag", no_boundary_tag)
+                .finish(),
         }
     }
 }
@@ -160,12 +206,11 @@ impl AccessBoundary {
     where
         T: AccessBoundaryProvider + 'static,
     {
-        let (tx_header, rx_header) = watch::channel(None);
-        let handle = tokio::spawn(refresh_task(provider, tx_header, cooldown)).abort_handle();
-        Self {
-            rx_header,
+        Self::Enabled {
+            provider: Arc::new(provider),
+            cooldown,
+            state: Arc::new(Mutex::new(RefreshState::Idle)),
             no_boundary_tag: EntityTag::new(),
-            refresh_task: Some(handle),
         }
     }
 
@@ -188,16 +233,66 @@ impl AccessBoundary {
         &self,
         now: Instant,
     ) -> (Option<HeaderValue>, EntityTag) {
-        match self
-            .rx_header
-            .borrow()
+        let (boundary, no_boundary_tag) = match self {
+            Self::Enabled {
+                provider,
+                cooldown,
+                state,
+                no_boundary_tag,
+            } => {
+                let mut dead_handle = None;
+                let snapshot = {
+                    let mut guard = state.lock().unwrap_or_else(|e| e.into_inner());
+                    match &*guard {
+                        RefreshState::Disabled => None,
+                        RefreshState::Running(handle) if handle.rx_header.has_changed().is_ok() => {
+                            handle.rx_header.borrow().clone()
+                        }
+                        RefreshState::Idle | RefreshState::Running(_) => {
+                            let seed = match &*guard {
+                                RefreshState::Running(handle) => handle.rx_header.borrow().clone(),
+                                _ => None,
+                            };
+                            if let Ok(rt) = tokio::runtime::Handle::try_current() {
+                                let (tx_header, rx_header) = watch::channel(seed.clone());
+                                let abort_handle = rt
+                                    .spawn(refresh_task(
+                                        provider.clone(),
+                                        tx_header,
+                                        cooldown.clone(),
+                                        Arc::downgrade(state),
+                                    ))
+                                    .abort_handle();
+                                let new_handle = RefreshHandle {
+                                    rx_header,
+                                    _abort_guard: AbortOnDrop(abort_handle),
+                                };
+                                dead_handle = Some(std::mem::replace(
+                                    &mut *guard,
+                                    RefreshState::Running(new_handle),
+                                ));
+                            }
+                            seed
+                        }
+                    }
+                };
+                drop(dead_handle);
+                (snapshot, no_boundary_tag)
+            }
+            #[cfg(test)]
+            Self::Static {
+                rx_header,
+                no_boundary_tag,
+            } => (rx_header.borrow().clone(), no_boundary_tag),
+        };
+        match boundary
             .as_ref()
             .filter(|b| !b.is_expired_at(now))
             .and_then(|b| b.value.as_ref())
             .filter(|(v, _)| is_effective_boundary_value(v))
         {
             Some((val, tag)) => (Some(val.clone()), tag.clone()),
-            None => (None, self.no_boundary_tag.clone()),
+            None => (None, no_boundary_tag.clone()),
         }
     }
 }
@@ -293,7 +388,19 @@ where
         let Some(active) = &self.boundary else {
             return;
         };
-        let mut rx = active.access_boundary.rx_header.clone();
+        let mut rx = match &active.access_boundary {
+            AccessBoundary::Enabled { state, .. } => {
+                let guard = state.lock().unwrap_or_else(|e| e.into_inner());
+                match &*guard {
+                    RefreshState::Running(handle) => handle.rx_header.clone(),
+                    RefreshState::Disabled => return,
+                    RefreshState::Idle => {
+                        panic!("wait_for_boundary called before headers() started the refresh task")
+                    }
+                }
+            }
+            AccessBoundary::Static { rx_header, .. } => rx_header.clone(),
+        };
         if rx.borrow().is_some() {
             return;
         }
@@ -302,9 +409,21 @@ where
 
     #[cfg(test)]
     pub(crate) fn has_refresh_task(&self) -> bool {
-        self.boundary
-            .as_ref()
-            .is_some_and(|b| b.access_boundary.refresh_task.is_some())
+        let Some(active) = &self.boundary else {
+            return false;
+        };
+        match &active.access_boundary {
+            AccessBoundary::Enabled { state, .. } => matches!(
+                &*state.lock().unwrap_or_else(|e| e.into_inner()),
+                RefreshState::Running(handle) if handle.rx_header.has_changed().is_ok()
+            ),
+            AccessBoundary::Static { .. } => false,
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_no_op(&self) -> bool {
+        self.boundary.is_none()
     }
 }
 
@@ -820,7 +939,7 @@ fn base_cooldown(consecutive_failures: u32) -> Duration {
     base_cooldown_with(INITIAL_COOLDOWN, MAX_COOLDOWN, consecutive_failures)
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct CooldownPolicy {
     initial: Duration,
     max: Duration,
@@ -875,11 +994,12 @@ where
 }
 
 async fn refresh_task<T>(
-    provider: T,
+    provider: Arc<T>,
     tx_header: watch::Sender<Option<BoundaryValue>>,
     cooldown: CooldownPolicy,
+    state: Weak<Mutex<RefreshState>>,
 ) where
-    T: AccessBoundaryProvider,
+    T: AccessBoundaryProvider + ?Sized,
 {
     let mut consecutive_failures: u32 = 0;
     loop {
@@ -914,6 +1034,11 @@ async fn refresh_task<T>(
                 if tx_header.borrow().is_some() {
                     let _ = tx_header.send(None);
                 }
+                let old = state.upgrade().map(|state| {
+                    let mut guard = state.lock().unwrap_or_else(|e| e.into_inner());
+                    std::mem::replace(&mut *guard, RefreshState::Disabled)
+                });
+                drop(old);
                 return;
             }
             Err(_e) => {
@@ -1004,6 +1129,7 @@ pub(crate) fn external_account_lookup_url(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::constants::DEFAULT_UNIVERSE_DOMAIN;
     use crate::credentials::EntityTag;
     use crate::credentials::tests::{
         MockCredentials, get_access_boundary_from_headers, get_mock_retry_throttler,
@@ -1074,6 +1200,29 @@ pub(crate) mod tests {
         fn header_value(&self) -> Option<HeaderValue> {
             let (val, _) = self.latest_header_value_and_entity_tag();
             val
+        }
+
+        fn rx_header(&self) -> Option<watch::Receiver<Option<BoundaryValue>>> {
+            match self {
+                Self::Enabled { state, .. } => {
+                    let guard = state.lock().unwrap_or_else(|e| e.into_inner());
+                    match &*guard {
+                        RefreshState::Running(handle) => Some(handle.rx_header.clone()),
+                        RefreshState::Idle | RefreshState::Disabled => None,
+                    }
+                }
+                Self::Static { rx_header, .. } => Some(rx_header.clone()),
+            }
+        }
+
+        fn is_disabled(&self) -> bool {
+            match self {
+                Self::Enabled { state, .. } => matches!(
+                    &*state.lock().unwrap_or_else(|e| e.into_inner()),
+                    RefreshState::Disabled
+                ),
+                Self::Static { .. } => false,
+            }
         }
     }
 
@@ -1171,7 +1320,11 @@ pub(crate) mod tests {
 
         let creds = CredentialsWithAccessBoundary::new(mock, url);
 
-        // wait for the background task to fetch the access boundary.
+        // First headers() triggers the lazy background fetch and returns immediately.
+        let cached_headers = creds.headers(Extensions::new()).await?;
+        assert!(get_token_from_headers(cached_headers).is_some());
+
+        // Wait for the background task to fetch the access boundary.
         creds.wait_for_boundary().await;
 
         let cached_headers = creds.headers(Extensions::new()).await?;
@@ -1237,7 +1390,11 @@ pub(crate) mod tests {
 
         let creds = CredentialsWithAccessBoundary::new_for_mds(mock, mds_client, Some(endpoint));
 
-        // wait for the background task to fetch the access boundary.
+        // First headers() triggers the lazy background fetch and returns immediately.
+        let cached_headers = creds.headers(Extensions::new()).await?;
+        assert!(get_token_from_headers(cached_headers).is_some());
+
+        // Wait for the background task to fetch the access boundary.
         creds.wait_for_boundary().await;
 
         let cached_headers = creds.headers(Extensions::new()).await?;
@@ -1398,6 +1555,7 @@ pub(crate) mod tests {
             })
         });
         let creds = CredentialsWithAccessBoundary::new_no_op(mock);
+        assert!(creds.is_no_op());
         assert!(!creds.has_refresh_task());
 
         let cached_headers = creds.headers(Extensions::new()).await?;
@@ -1413,10 +1571,9 @@ pub(crate) mod tests {
     #[parallel]
     async fn test_access_boundary_header_value() {
         let (tx, rx_header) = watch::channel(None);
-        let access_boundary = AccessBoundary {
+        let access_boundary = AccessBoundary::Static {
             rx_header,
             no_boundary_tag: EntityTag::new(),
-            refresh_task: None,
         };
 
         let _ = tx.send(Some(BoundaryValue::new(Some((
@@ -1476,7 +1633,13 @@ pub(crate) mod tests {
         let (tx, rx) = watch::channel(None);
 
         tokio::spawn(async move {
-            refresh_task(mock_provider, tx, deterministic_cooldown_policy()).await;
+            refresh_task(
+                Arc::new(mock_provider),
+                tx,
+                deterministic_cooldown_policy(),
+                Weak::new(),
+            )
+            .await;
         });
 
         // allow task to start and fail the first request
@@ -1509,10 +1672,9 @@ pub(crate) mod tests {
     #[parallel]
     async fn expired_access_boundary_returns_none() {
         let (tx, rx_header) = watch::channel(None);
-        let access_boundary = AccessBoundary {
+        let access_boundary = AccessBoundary::Static {
             rx_header,
             no_boundary_tag: EntityTag::new(),
-            refresh_task: None,
         };
 
         let ttl = Duration::from_secs(10);
@@ -1568,7 +1730,8 @@ pub(crate) mod tests {
 
         let access_boundary = AccessBoundary::new_with_mock_provider(mock_provider);
 
-        // allow task to start and complete the first request
+        // Trigger lazy refresh task and allow it to complete the first request.
+        assert!(access_boundary.header_value().is_none());
         tokio::time::advance(Duration::from_secs(2)).await;
         tokio::task::yield_now().await;
 
@@ -1949,6 +2112,8 @@ pub(crate) mod tests {
 
         let access_boundary = AccessBoundary::new_with_mock_provider(mock_provider);
 
+        // Trigger the lazy refresh task.
+        assert!(access_boundary.header_value().is_none());
         tokio::task::yield_now().await;
         assert_eq!(
             access_boundary.header_value(),
@@ -2028,6 +2193,16 @@ pub(crate) mod tests {
         let weak_sentinel = Arc::downgrade(&sentinel);
 
         let mut mock = MockCredentials::new();
+        mock.expect_headers().returning(|_extensions| {
+            let headers = HeaderMap::from_iter([(
+                AUTHORIZATION,
+                HeaderValue::from_static("Bearer test-token"),
+            )]);
+            Ok(CacheableResource::New {
+                entity_tag: EntityTag::default(),
+                data: headers,
+            })
+        });
         mock.expect_access_token().returning(move || {
             let _keep_alive = &sentinel;
             Ok(test_access_token())
@@ -2047,6 +2222,7 @@ pub(crate) mod tests {
             let url = server.url(allowed_locations_path).to_string();
             CredentialsWithAccessBoundary::new(mock, url)
         };
+        let _ = creds.headers(Extensions::new()).await?;
         creds.wait_for_boundary().await;
         assert!(weak_sentinel.upgrade().is_some());
 
@@ -2091,10 +2267,9 @@ pub(crate) mod tests {
     fn test_boundary_expiry_boundary_condition() {
         let (tx, rx_header) = watch::channel(None);
         let no_boundary_tag = EntityTag::new();
-        let access_boundary = AccessBoundary {
+        let access_boundary = AccessBoundary::Static {
             rx_header,
             no_boundary_tag: no_boundary_tag.clone(),
-            refresh_task: None,
         };
 
         let boundary_tag = EntityTag::new();
@@ -2154,6 +2329,7 @@ pub(crate) mod tests {
         let creds =
             CredentialsWithAccessBoundary::new_with_access_boundary(mock_creds, access_boundary);
 
+        let _ = creds.headers(Extensions::new()).await?;
         creds.wait_for_boundary().await;
 
         let initial = creds.headers(Extensions::new()).await?;
@@ -2299,9 +2475,6 @@ pub(crate) mod tests {
         let creds =
             CredentialsWithAccessBoundary::new_with_access_boundary(mock_creds, access_boundary);
 
-        // Let the first fetch fail on the invalid header value and enter cooldown.
-        tokio::task::yield_now().await;
-
         let res = creds.headers(Extensions::new()).await?;
         let tag1 = match res {
             CacheableResource::New { ref entity_tag, .. } => entity_tag.clone(),
@@ -2312,6 +2485,9 @@ pub(crate) mod tests {
             get_access_boundary_from_headers(res).is_none(),
             "invalid boundary must fail open"
         );
+
+        // Let the first fetch fail on the invalid header value and enter cooldown.
+        tokio::task::yield_now().await;
 
         // Cache must not be poisoned for subsequent calls.
         let mut ext = Extensions::new();
@@ -2485,10 +2661,9 @@ pub(crate) mod tests {
             .returning(|_| Ok(CacheableResource::NotModified));
 
         let (_tx, rx_header) = watch::channel(None);
-        let access_boundary = AccessBoundary {
+        let access_boundary = AccessBoundary::Static {
             rx_header,
             no_boundary_tag: EntityTag::new(),
-            refresh_task: None,
         };
         let creds =
             CredentialsWithAccessBoundary::new_with_access_boundary(mock_creds, access_boundary);
@@ -2546,10 +2721,9 @@ pub(crate) mod tests {
                 CredentialsWithAccessBoundary::new_no_op(inner)
             } else {
                 let (_tx, rx_header) = watch::channel(None);
-                let access_boundary = AccessBoundary {
+                let access_boundary = AccessBoundary::Static {
                     rx_header,
                     no_boundary_tag: EntityTag::new(),
-                    refresh_task: None,
                 };
                 CredentialsWithAccessBoundary::new_with_access_boundary(inner, access_boundary)
             };
@@ -2697,10 +2871,9 @@ pub(crate) mod tests {
         };
 
         let (_tx, rx_header) = watch::channel(None);
-        let access_boundary = AccessBoundary {
+        let access_boundary = AccessBoundary::Static {
             rx_header,
             no_boundary_tag: EntityTag::new(),
-            refresh_task: None,
         };
         let creds = Arc::new(CredentialsWithAccessBoundary::new_with_access_boundary(
             inner,
@@ -3040,6 +3213,7 @@ pub(crate) mod tests {
             deterministic_cooldown_policy(),
         );
 
+        assert!(access_boundary.header_value().is_none());
         tokio::task::yield_now().await;
         assert_eq!(
             access_boundary.header_value(),
@@ -3251,8 +3425,10 @@ pub(crate) mod tests {
 
         let access_boundary = AccessBoundary::new_with_mock_provider(mock_provider);
 
+        assert!(access_boundary.header_value().is_none());
         tokio::task::yield_now().await;
         assert!(access_boundary.header_value().is_none());
+        assert!(access_boundary.is_disabled());
         assert!(
             weak_sentinel.upgrade().is_none(),
             "refresh task should exit and drop its provider when permanently disabled"
@@ -3301,7 +3477,8 @@ pub(crate) mod tests {
         let mds_client = MDSClient::new(Some(endpoint.clone()));
         let creds = CredentialsWithAccessBoundary::new_for_mds(mock, mds_client, Some(endpoint));
 
-        // wait_for_boundary completes once refresh_task exits on Disabled.
+        // First headers() triggers the lazy refresh task; wait_for_boundary completes once it exits on Disabled.
+        let _ = creds.headers(Extensions::new()).await?;
         creds.wait_for_boundary().await;
 
         let cached_headers = creds.headers(Extensions::new()).await?;
@@ -3326,12 +3503,401 @@ pub(crate) mod tests {
         assert_send(client.fetch());
 
         let (tx, _rx) = watch::channel(None);
-        let provider = IAMAccessBoundaryProvider {
+        let provider = Arc::new(IAMAccessBoundaryProvider {
             credentials: Arc::downgrade(&mock),
             url: "http://localhost/allowedLocations".to_string(),
             http_client: LazyClient::with_timeout(FETCH_TIMEOUT),
+        });
+        assert_send(refresh_task(
+            provider,
+            tx,
+            CooldownPolicy::default(),
+            Weak::new(),
+        ));
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn test_access_boundary_providers_skip_when_universe_domain_is_none() -> TestResult {
+        #[derive(Debug)]
+        struct NoUniverseCredentials;
+
+        impl CredentialsProvider for NoUniverseCredentials {
+            async fn headers(
+                &self,
+                _extensions: Extensions,
+            ) -> Result<CacheableResource<HeaderMap>> {
+                unreachable!()
+            }
+
+            async fn try_universe_domain(&self) -> Result<Option<String>> {
+                Ok(None)
+            }
+        }
+
+        impl AccessTokenCredentialsProvider for NoUniverseCredentials {
+            async fn access_token(&self) -> Result<AccessToken> {
+                unreachable!()
+            }
+        }
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(500)),
+        );
+        let endpoint = server
+            .url("/")
+            .to_string()
+            .trim_end_matches('/')
+            .to_string();
+
+        let creds = Arc::new(NoUniverseCredentials);
+
+        let iam_provider = IAMAccessBoundaryProvider {
+            credentials: Arc::downgrade(&creds),
+            url: server.url("/allowedLocations").to_string(),
+            http_client: LazyClient::with_timeout(FETCH_TIMEOUT),
         };
-        assert_send(refresh_task(provider, tx, CooldownPolicy::default()));
+        assert_eq!(
+            iam_provider.fetch_access_boundary().await?,
+            AccessBoundaryFetch::Disabled
+        );
+
+        let mds_provider = MDSAccessBoundaryProvider::new(
+            Arc::downgrade(&creds),
+            MDSClient::new(Some(endpoint.clone())),
+            Some(endpoint),
+        );
+        assert_eq!(
+            mds_provider.fetch_access_boundary().await?,
+            AccessBoundaryFetch::Disabled
+        );
+
+        Ok(())
+    }
+
+    #[test]
+    #[parallel]
+    fn access_boundary_works_without_tokio_runtime() {
+        let mut mock_provider = MockAccessBoundaryProvider::new();
+        mock_provider.expect_fetch_access_boundary().times(0);
+
+        let access_boundary = AccessBoundary::new_with_mock_provider(mock_provider);
+        assert!(access_boundary.header_value().is_none());
+        drop(access_boundary);
+    }
+
+    #[tokio::test(start_paused = true)]
+    #[parallel]
+    async fn access_boundary_does_not_fetch_eagerly_and_drops_unused_provider() {
+        let sentinel = Arc::new(());
+        let weak_sentinel = Arc::downgrade(&sentinel);
+
+        let mut mock_provider = MockAccessBoundaryProvider::new();
+        mock_provider
+            .expect_fetch_access_boundary()
+            .times(0)
+            .returning(move || {
+                let _keep_alive = &sentinel;
+                unreachable!("fetch_access_boundary should not be called eagerly")
+            });
+
+        let access_boundary = AccessBoundary::new_with_mock_provider(mock_provider);
+        tokio::task::yield_now().await;
+        tokio::time::advance(2 * DEFAULT_TTL).await;
+        tokio::task::yield_now().await;
+        assert!(weak_sentinel.upgrade().is_some());
+
+        drop(access_boundary);
+        assert!(
+            weak_sentinel.upgrade().is_none(),
+            "dropping unused AccessBoundary should release provider immediately"
+        );
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn access_boundary_cold_start_does_not_block_on_slow_provider() {
+        #[derive(Debug)]
+        struct BlockingProvider {
+            started: Arc<tokio::sync::Notify>,
+            release: Arc<tokio::sync::Notify>,
+        }
+
+        #[async_trait::async_trait]
+        impl AccessBoundaryProvider for BlockingProvider {
+            async fn fetch_access_boundary(&self) -> Result<AccessBoundaryFetch> {
+                self.started.notify_one();
+                self.release.notified().await;
+                Ok(AccessBoundaryFetch::Value(Some(HeaderValue::from_static(
+                    "0xabc",
+                ))))
+            }
+        }
+
+        let started = Arc::new(tokio::sync::Notify::new());
+        let release = Arc::new(tokio::sync::Notify::new());
+        let access_boundary = AccessBoundary::new_with_mock_provider(BlockingProvider {
+            started: started.clone(),
+            release: release.clone(),
+        });
+
+        assert!(access_boundary.header_value().is_none());
+        started.notified().await;
+        assert!(access_boundary.header_value().is_none());
+
+        release.notify_one();
+        let mut rx = access_boundary.rx_header().unwrap();
+        let _ = rx.changed().await;
+        assert_eq!(
+            access_boundary.header_value(),
+            Some(HeaderValue::from_static("0xabc"))
+        );
+    }
+
+    #[test]
+    #[parallel]
+    fn access_boundary_respawns_after_runtime_drop() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let calls_clone = calls.clone();
+
+        let mut mock_provider = MockAccessBoundaryProvider::new();
+        mock_provider
+            .expect_fetch_access_boundary()
+            .times(2)
+            .returning(move || {
+                let n = calls_clone.fetch_add(1, Ordering::SeqCst);
+                let val = HeaderValue::from_str(&format!("0x{}", n + 1)).unwrap();
+                Ok(AccessBoundaryFetch::Value(Some(val)))
+            });
+
+        let access_boundary = AccessBoundary::new_with_mock_provider(mock_provider);
+
+        let rt1 = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt1.block_on(async {
+            assert!(access_boundary.header_value().is_none());
+            let mut rx = access_boundary.rx_header().unwrap();
+            let _ = rx.changed().await;
+            assert_eq!(
+                access_boundary.header_value(),
+                Some(HeaderValue::from_static("0x1"))
+            );
+        });
+        drop(rt1);
+
+        // Outside a runtime, the previous valid cached boundary is preserved.
+        assert_eq!(
+            access_boundary.header_value(),
+            Some(HeaderValue::from_static("0x1"))
+        );
+
+        let rt2 = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt2.block_on(async {
+            // Calling inside a new runtime respawns the task while serving the valid cached value.
+            assert_eq!(
+                access_boundary.header_value(),
+                Some(HeaderValue::from_static("0x1"))
+            );
+            let mut rx = access_boundary.rx_header().unwrap();
+            let _ = rx.changed().await;
+            assert_eq!(
+                access_boundary.header_value(),
+                Some(HeaderValue::from_static("0x2"))
+            );
+        });
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn access_boundary_disabled_does_not_respawn() {
+        let mut mock_provider = MockAccessBoundaryProvider::new();
+        mock_provider
+            .expect_fetch_access_boundary()
+            .times(1)
+            .returning(|| Ok(AccessBoundaryFetch::Disabled));
+
+        let access_boundary = AccessBoundary::new_with_mock_provider(mock_provider);
+
+        // First call starts the task.
+        assert!(access_boundary.header_value().is_none());
+        if let Some(mut rx) = access_boundary.rx_header() {
+            let _ = rx.changed().await;
+        }
+        assert!(access_boundary.is_disabled());
+
+        // Subsequent calls return None without respawning (enforced by .times(1)).
+        assert!(access_boundary.header_value().is_none());
+        tokio::task::yield_now().await;
+        assert!(access_boundary.header_value().is_none());
+        assert!(access_boundary.is_disabled());
+    }
+
+    #[test]
+    #[parallel]
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    fn builders_succeed_without_tokio_runtime() -> TestResult {
+        use crate::credentials::tests::PKCS8_PK;
+        use crate::credentials::{
+            external_account, external_account_authorized_user, impersonated, mds, service_account,
+        };
+
+        let sa_key = json!({
+            "type": "service_account",
+            "client_email": "sa@project.iam.gserviceaccount.com",
+            "private_key_id": "key-id",
+            "private_key": PKCS8_PK.as_str(),
+            "project_id": "project",
+        });
+        let _ = service_account::Builder::new(sa_key.clone()).build()?;
+        let _ = service_account::Builder::new(sa_key.clone()).build_access_token_credentials()?;
+        let _ = service_account::Builder::new(sa_key).build_signer()?;
+
+        let ea_config = json!({
+            "type": "external_account",
+            "audience": "//iam.googleapis.com/projects/p/locations/global/workloadIdentityPools/pool/providers/prov",
+            "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+            "token_url": "https://sts.googleapis.com/v1/token",
+            "credential_source": { "file": "/nonexistent" }
+        });
+        let _ = external_account::Builder::new(ea_config.clone()).build()?;
+        let _ = external_account::Builder::new(ea_config).build_access_token_credentials()?;
+
+        let eaau_config = json!({
+            "type": "external_account_authorized_user",
+            "audience": "//iam.googleapis.com/locations/global/workforcePools/pool/providers/prov",
+            "client_id": "client-id",
+            "client_secret": "client-secret",
+            "refresh_token": "refresh-token",
+        });
+        let _ = external_account_authorized_user::Builder::new(eaau_config.clone()).build()?;
+        let _ = external_account_authorized_user::Builder::new(eaau_config)
+            .build_access_token_credentials()?;
+
+        let imp_config = json!({
+            "type": "impersonated_service_account",
+            "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/target@project.iam.gserviceaccount.com:generateAccessToken",
+            "source_credentials": {
+                "type": "authorized_user",
+                "client_id": "client-id",
+                "client_secret": "client-secret",
+                "refresh_token": "refresh-token",
+            },
+        });
+        let _ = impersonated::Builder::new(imp_config.clone()).build()?;
+        let _ = impersonated::Builder::new(imp_config.clone()).build_access_token_credentials()?;
+        let _ = impersonated::Builder::new(imp_config).build_signer()?;
+
+        let _ = mds::Builder::default().build()?;
+        let _ = mds::Builder::default().build_access_token_credentials()?;
+        let _ = mds::Builder::default().build_signer()?;
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    async fn access_token_does_not_trigger_access_boundary_lookup() -> TestResult {
+        use crate::mds::{MDS_DEFAULT_URI, MDS_UNIVERSE_DOMAIN_URI};
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/allowedLocations"))
+                .times(0)
+                .respond_with(status_code(500)),
+        );
+        server.expect(
+            Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/email")))
+                .times(0)
+                .respond_with(status_code(500)),
+        );
+        server.expect(
+            Expectation::matching(request::path(MDS_UNIVERSE_DOMAIN_URI))
+                .times(0)
+                .respond_with(status_code(500)),
+        );
+
+        let mut mock_iam = MockCredentials::new();
+        mock_iam.expect_access_token().times(1).returning(|| {
+            Ok(AccessToken {
+                token: "iam-token".to_string(),
+            })
+        });
+        let iam_creds = CredentialsWithAccessBoundary::new(
+            mock_iam,
+            server.url("/allowedLocations").to_string(),
+        );
+        let token = iam_creds.access_token().await?;
+        assert_eq!(token.token, "iam-token");
+
+        let mut mock_mds = MockCredentials::new();
+        mock_mds.expect_access_token().times(1).returning(|| {
+            Ok(AccessToken {
+                token: "mds-token".to_string(),
+            })
+        });
+        let endpoint = server
+            .url("/")
+            .to_string()
+            .trim_end_matches('/')
+            .to_string();
+        let mds_creds = CredentialsWithAccessBoundary::new_for_mds(
+            mock_mds,
+            MDSClient::new(Some(endpoint.clone())),
+            Some(endpoint),
+        );
+        let token = mds_creds.access_token().await?;
+        assert_eq!(token.token, "mds-token");
+
+        tokio::task::yield_now().await;
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    async fn mds_universe_domain_check_before_headers_does_not_trigger_rab() -> TestResult {
+        use crate::credentials::mds;
+        use crate::mds::test_helpers::mds_status;
+        use crate::mds::{MDS_DEFAULT_URI, MDS_UNIVERSE_DOMAIN_URI};
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::path(MDS_UNIVERSE_DOMAIN_URI))
+                .times(1)
+                .respond_with(mds_status(404)),
+        );
+        server.expect(
+            Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/token")))
+                .times(0)
+                .respond_with(status_code(500)),
+        );
+        server.expect(
+            Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/email")))
+                .times(0)
+                .respond_with(status_code(500)),
+        );
+
+        let endpoint = server
+            .url("/")
+            .to_string()
+            .trim_end_matches('/')
+            .to_string();
+        let creds = mds::Builder::default().with_endpoint(endpoint).build()?;
+        let ud = creds.try_universe_domain().await?;
+        assert_eq!(ud.as_deref(), Some(DEFAULT_UNIVERSE_DOMAIN));
+
+        tokio::task::yield_now().await;
+        drop(creds);
+        Ok(())
     }
 
     /// Makes the tests go faster.

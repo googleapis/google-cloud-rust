@@ -105,6 +105,7 @@ use crate::http_client::LazyClient;
 use crate::retry::{Builder as RetryTokenProviderBuilder, TokenProviderWithRetry};
 use crate::token::{CachedTokenProvider, Token, TokenProvider};
 use crate::token_cache::TokenCache;
+use crate::universe_domain::is_default_universe_domain;
 use crate::{BuildResult, Result};
 use async_trait::async_trait;
 use google_cloud_gax::Result as GaxResult;
@@ -626,8 +627,20 @@ impl Builder {
         let impersonation_url = self.resolve_impersonation_url()?;
         let client_email = impersonation_url.client_email()?;
         let iam_endpoint_override = self.iam_endpoint_override.clone();
+        let source_json_universe_domain = match &self.source {
+            BuilderSource::FromJson(json) => json
+                .get("source_credentials")
+                .and_then(|s| s.get("universe_domain"))
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            BuilderSource::FromCredentials(_) => None,
+        };
         let (token_provider, quota_project_id, source_credentials) = self.build_components()?;
         let universe_domain_override = token_provider.inner.universe_domain.clone();
+        let static_universe_domain = universe_domain_override
+            .as_deref()
+            .or(source_json_universe_domain.as_deref());
+        let is_default_universe = static_universe_domain.is_none_or(is_default_universe_domain);
         let creds = ImpersonatedServiceAccount {
             token_provider: TokenCache::new(token_provider),
             quota_project_id,
@@ -635,7 +648,7 @@ impl Builder {
             source_credentials,
         };
 
-        if !is_access_boundary_enabled {
+        if !is_access_boundary_enabled || !is_default_universe {
             return Ok(CredentialsWithAccessBoundary::new_no_op(creds));
         }
 
@@ -3177,7 +3190,11 @@ mod tests {
                 .maybe_iam_endpoint_override(Some(iam_endpoint))
                 .build_credentials()?;
 
-            // let the access boundary background thread update
+            // First headers() call triggers the lazy background fetch and returns immediately.
+            let headers = creds.headers(Extensions::new()).await?;
+            assert!(get_token_from_headers(headers).is_some());
+
+            // Wait for the access boundary background task to update.
             creds.wait_for_boundary().await;
 
             let headers = creds.headers(Extensions::new()).await?;
@@ -3190,6 +3207,101 @@ mod tests {
                 "should be 0x1234 but found: {access_boundary:?}"
             );
         }
+
+        Ok(())
+    }
+
+    #[test]
+    #[parallel]
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    fn access_boundary_skipped_for_non_default_universe() -> TestResult {
+        let gdu_json = impersonated_json(None, None);
+        assert!(
+            !Builder::new(gdu_json.clone())
+                .build_credentials()?
+                .is_no_op()
+        );
+
+        // Non-GDU via outer JSON, source JSON, or builder override.
+        assert!(
+            Builder::new(impersonated_json(Some("my-universe.com"), None))
+                .build_credentials()?
+                .is_no_op()
+        );
+        assert!(
+            Builder::new(impersonated_json(None, Some(Some("my-universe.com"))))
+                .build_credentials()?
+                .is_no_op()
+        );
+        assert!(
+            Builder::new(gdu_json)
+                .with_universe_domain("my-universe.com")
+                .build_credentials()?
+                .is_no_op()
+        );
+
+        // Source credentials with explicit non-GDU builder override.
+        let mock = Credentials::from(MockCredentials::new());
+        assert!(
+            Builder::from_source_credentials(mock)
+                .with_target_principal("test-principal")
+                .with_universe_domain("my-universe.com")
+                .build_credentials()?
+                .is_no_op()
+        );
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    async fn e2e_access_boundary_skipped_for_non_default_or_none_universe() -> TestResult {
+        #[derive(Debug)]
+        struct NoUniverseCredentials;
+
+        impl crate::credentials::CredentialsProvider for NoUniverseCredentials {
+            async fn headers(
+                &self,
+                _extensions: Extensions,
+            ) -> Result<CacheableResource<HeaderMap>> {
+                Err(errors::non_retryable_from_str("source headers unused"))
+            }
+
+            async fn try_universe_domain(&self) -> Result<Option<String>> {
+                Ok(None)
+            }
+        }
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(500)),
+        );
+        let iam_endpoint = server
+            .url("/")
+            .to_string()
+            .trim_end_matches('/')
+            .to_string();
+
+        // Impersonated JSON with a non-default top-level universe_domain is skipped at build time.
+        let non_default_creds =
+            Builder::new(impersonated_json(Some("my-custom-universe.com"), None))
+                .maybe_iam_endpoint_override(Some(iam_endpoint.clone()))
+                .build_credentials()?;
+        assert!(non_default_creds.is_no_op());
+        non_default_creds.wait_for_boundary().await;
+
+        // Impersonated credentials whose source returns Ok(None) for try_universe_domain()
+        // disable access boundary lookups when the lazy refresh task runs.
+        let no_universe_creds =
+            Builder::from_source_credentials(Credentials::from(NoUniverseCredentials))
+                .with_target_principal("test-principal")
+                .maybe_iam_endpoint_override(Some(iam_endpoint))
+                .build_credentials()?;
+        let _ = no_universe_creds.headers(Extensions::new()).await;
+        no_universe_creds.wait_for_boundary().await;
 
         Ok(())
     }
@@ -3935,6 +4047,9 @@ mod tests {
             .maybe_iam_endpoint_override(Some(endpoint.to_string()))
             .build_credentials()?;
 
+        let headers = creds.headers(Extensions::new()).await?;
+        assert!(get_token_from_headers(headers).is_some());
+
         creds.wait_for_boundary().await;
 
         let headers = creds.headers(Extensions::new()).await?;
@@ -4045,6 +4160,12 @@ mod tests {
             let creds = Builder::new(impersonated_json)
                 .maybe_iam_endpoint_override(Some(iam_endpoint.clone()))
                 .build_credentials()?;
+
+            let headers = creds.headers(Extensions::new()).await?;
+            assert_eq!(
+                get_token_from_headers(headers).as_deref(),
+                Some("target-impersonated-token")
+            );
 
             creds.wait_for_boundary().await;
 

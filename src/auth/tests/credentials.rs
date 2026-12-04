@@ -575,20 +575,20 @@ mod tests {
             Expectation::matching(request::path(
                 "/computeMetadata/v1/instance/service-accounts/default/email",
             ))
-            .times(0..)
+            .times(0)
             .respond_with(
                 status_code(200)
                     .insert_header("Metadata-Flavor", "Google")
                     .body("some-client-email"),
             ),
-        ); // The access boundary background task might query the MDS for its email.
+        ); // access_token() must not trigger access boundary lookups.
         server.expect(
             Expectation::matching(request::path(
                 "/computeMetadata/v1/universe/universe-domain",
             ))
-            .times(0..)
+            .times(0)
             .respond_with(status_code(404).insert_header("Metadata-Flavor", "Google")),
-        ); // The access boundary background task might query the MDS for its universe domain.
+        ); // access_token() must not trigger universe domain lookups for access boundaries.
 
         let test_quota_project = "test-quota-project";
         let mdcs = MdsBuilder::default()
