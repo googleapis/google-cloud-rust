@@ -12,29 +12,92 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Defines multi-cursor data sources for
+//! Defines payload types for
 //! [Storage::parallel_upload][crate::client::Storage::parallel_upload].
 
 use crate::streaming_source::{BytesSource, Seek, StreamingSource};
 use bytes::Bytes;
-use std::convert::Infallible;
 use std::fmt;
-use std::future::ready;
 use std::io::{Error as IoError, ErrorKind};
+use std::marker::PhantomData;
+
+/// The payload for uploads via
+/// [Storage::parallel_upload][crate::client::Storage::parallel_upload].
+///
+/// Supports zero-copy conversion from in-memory byte buffers such as [`Bytes`],
+/// `Vec<u8>`, and static byte slices.
+#[cfg_attr(docsrs, doc(cfg(google_cloud_unstable_storage_parallel_upload)))]
+pub struct Payload {
+    inner: PayloadKind,
+    // Opts out of `UnwindSafe` and `RefUnwindSafe` while preserving
+    // `Send + Sync + Unpin`, so future dynamic variants stay SemVer-safe.
+    _not_unwind_safe: PhantomData<dyn Send + Sync + Unpin>,
+}
+
+enum PayloadKind {
+    Bytes(Bytes),
+}
+
+impl Payload {
+    fn new(inner: PayloadKind) -> Self {
+        Self {
+            inner,
+            _not_unwind_safe: PhantomData,
+        }
+    }
+
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) async fn resolve(self) -> Result<BytesParallelUploadSource, IoError> {
+        match self.inner {
+            PayloadKind::Bytes(contents) => Ok(BytesParallelUploadSource::new(contents)),
+        }
+    }
+}
+
+impl fmt::Debug for Payload {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.inner {
+            PayloadKind::Bytes(contents) => f
+                .debug_struct("Payload")
+                .field("len", &contents.len())
+                .finish_non_exhaustive(),
+        }
+    }
+}
+
+impl From<Bytes> for Payload {
+    fn from(value: Bytes) -> Self {
+        Self::new(PayloadKind::Bytes(value))
+    }
+}
+
+impl From<Vec<u8>> for Payload {
+    fn from(value: Vec<u8>) -> Self {
+        Self::new(PayloadKind::Bytes(Bytes::from(value)))
+    }
+}
+
+impl From<&'static [u8]> for Payload {
+    fn from(value: &'static [u8]) -> Self {
+        Self::new(PayloadKind::Bytes(Bytes::from_static(value)))
+    }
+}
+
+impl<const N: usize> From<&'static [u8; N]> for Payload {
+    fn from(value: &'static [u8; N]) -> Self {
+        Self::new(PayloadKind::Bytes(Bytes::from_static(value)))
+    }
+}
 
 /// A data source of known size that can be sliced into independent, rewindable
 /// segment readers for concurrent parallel uploads.
-///
-/// Unlike [`StreamingSource`], which reads sequentially in a single pass,
-/// `ParallelUploadSource` knows its total byte length upfront and produces
-/// independent segment readers for arbitrary byte ranges.
-#[cfg_attr(docsrs, doc(cfg(google_cloud_unstable_storage_parallel_upload)))]
-pub trait ParallelUploadSource: Send + Sync + 'static {
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) trait ParallelUploadSource: Send + Sync + 'static {
     /// The segment reader returned by [`slice`][Self::slice].
     ///
     /// Implementations must treat [`Seek::seek`] offsets as relative to the
-    /// segment (`0..=len`), report the exact segment length (`len`, i.e.
-    /// `SizeHint::with_exact(len)`) from [`StreamingSource::size_hint`], and
+    /// segment (`0..=len`), report the exact segment length via
+    /// `SizeHint::with_exact(len)` from [`StreamingSource::size_hint`], and
     /// give each [`Clone`] an independent cursor starting at the cloned read
     /// offset.
     type SegmentSource: StreamingSource + Seek + Clone + Send + Sync + 'static;
@@ -49,57 +112,20 @@ pub trait ParallelUploadSource: Send + Sync + 'static {
     ///
     /// Zero-length slices (`len == 0` with `offset <= total_size`, including
     /// `slice(0, 0)` on an empty source) must succeed and yield no bytes.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the requested byte range is out of bounds or cannot
-    /// be created.
     fn slice(&self, offset: u64, len: u64) -> Result<Self::SegmentSource, Self::Error>;
 }
 
-/// Converts a value into a [`ParallelUploadSource`].
-#[cfg_attr(docsrs, doc(cfg(google_cloud_unstable_storage_parallel_upload)))]
-pub trait IntoParallelUploadSource: Send {
-    /// The resulting [`ParallelUploadSource`] type.
-    type Source: ParallelUploadSource;
-
-    /// The error type returned if conversion fails.
-    type Error: std::error::Error + Send + Sync + 'static;
-
-    /// Converts `self` into a [`ParallelUploadSource`].
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the underlying source cannot be initialized.
-    fn into_parallel_upload_source(
-        self,
-    ) -> impl Future<Output = Result<Self::Source, Self::Error>> + Send;
-}
-
-impl<S> IntoParallelUploadSource for S
-where
-    S: ParallelUploadSource,
-{
-    type Source = S;
-    type Error = Infallible;
-
-    fn into_parallel_upload_source(
-        self,
-    ) -> impl Future<Output = Result<Self::Source, Self::Error>> + Send {
-        ready(Ok(self))
-    }
-}
-
 /// An in-memory [`ParallelUploadSource`] backed by [`Bytes`].
-#[cfg_attr(docsrs, doc(cfg(google_cloud_unstable_storage_parallel_upload)))]
+#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Clone)]
-pub struct BytesParallelUploadSource {
+pub(crate) struct BytesParallelUploadSource {
     contents: Bytes,
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 impl BytesParallelUploadSource {
     /// Creates a new in-memory source from any value convertible to [`Bytes`].
-    pub fn new(contents: impl Into<Bytes>) -> Self {
+    pub(crate) fn new(contents: impl Into<Bytes>) -> Self {
         Self {
             contents: contents.into(),
         }
@@ -135,54 +161,10 @@ impl ParallelUploadSource for BytesParallelUploadSource {
                     ),
                 )
             })?;
-        // `offset <= end <= self.contents.len() <= usize::MAX` holds on all platforms.
+        // Invariant: `offset <= end <= self.contents.len() <= usize::MAX` holds on all platforms.
         let start = offset as usize;
         let end = end as usize;
         Ok(BytesSource::new(self.contents.slice(start..end)))
-    }
-}
-
-impl IntoParallelUploadSource for Bytes {
-    type Source = BytesParallelUploadSource;
-    type Error = Infallible;
-
-    fn into_parallel_upload_source(
-        self,
-    ) -> impl Future<Output = Result<Self::Source, Self::Error>> + Send {
-        ready(Ok(BytesParallelUploadSource::new(self)))
-    }
-}
-
-impl IntoParallelUploadSource for Vec<u8> {
-    type Source = BytesParallelUploadSource;
-    type Error = Infallible;
-
-    fn into_parallel_upload_source(
-        self,
-    ) -> impl Future<Output = Result<Self::Source, Self::Error>> + Send {
-        ready(Ok(BytesParallelUploadSource::new(self)))
-    }
-}
-
-impl IntoParallelUploadSource for &'static [u8] {
-    type Source = BytesParallelUploadSource;
-    type Error = Infallible;
-
-    fn into_parallel_upload_source(
-        self,
-    ) -> impl Future<Output = Result<Self::Source, Self::Error>> + Send {
-        ready(Ok(BytesParallelUploadSource::new(Bytes::from_static(self))))
-    }
-}
-
-impl<const N: usize> IntoParallelUploadSource for &'static [u8; N] {
-    type Source = BytesParallelUploadSource;
-    type Error = Infallible;
-
-    fn into_parallel_upload_source(
-        self,
-    ) -> impl Future<Output = Result<Self::Source, Self::Error>> + Send {
-        ready(Ok(BytesParallelUploadSource::new(Bytes::from_static(self))))
     }
 }
 
@@ -200,13 +182,6 @@ mod tests {
     fn assert_send<T: Send>(_: &T) {}
     fn assert_static<T: 'static>(_: &T) {}
 
-    async fn generic_into_source<P>(payload: P) -> Result<P::Source, P::Error>
-    where
-        P: IntoParallelUploadSource,
-    {
-        payload.into_parallel_upload_source().await
-    }
-
     async fn generic_write_first_segment<S>(
         session: &ParallelUploadSession,
         source: &S,
@@ -219,15 +194,10 @@ mod tests {
         Ok(session.write_segment(1, segment).send().await?)
     }
 
-    fn assert_generic_futures_are_send<P, S>(
-        payload: P,
-        session: &ParallelUploadSession,
-        source: &S,
-    ) where
-        P: IntoParallelUploadSource,
+    fn assert_generic_write_is_send<S>(session: &ParallelUploadSession, source: &S)
+    where
         S: ParallelUploadSource,
     {
-        assert_send(&generic_into_source(payload));
         assert_send(&generic_write_first_segment(session, source));
     }
 
@@ -235,17 +205,23 @@ mod tests {
     fn traits_and_debug() {
         // Arrange.
         assert_impl_all!(BytesParallelUploadSource: Clone, fmt::Debug, Send, Sync);
-        let secret_bytes = Bytes::from_static(b"sensitive-payload-content");
-        let source = BytesParallelUploadSource::new(secret_bytes);
+        let source =
+            BytesParallelUploadSource::new(Bytes::from_static(b"sensitive-payload-content"));
         assert_static(&source);
 
         // Act.
         let source_debug = format!("{source:?}");
 
         // Assert.
-        assert!(source_debug.contains("BytesParallelUploadSource"));
-        assert!(source_debug.contains("len: 25"));
-        assert!(!source_debug.contains("sensitive-payload-content"));
+        assert!(
+            source_debug.contains("BytesParallelUploadSource"),
+            "{source_debug}"
+        );
+        assert!(source_debug.contains("len: 25"), "{source_debug}");
+        assert!(
+            !source_debug.contains("sensitive-payload-content"),
+            "{source_debug}"
+        );
     }
 
     #[test]
@@ -253,15 +229,15 @@ mod tests {
         // Arrange.
         let source = BytesParallelUploadSource::new(Bytes::from_static(b"hello"));
         let mut segment = source.slice(0, 5)?;
+        let session = ParallelUploadSession::new(MockSession::new());
 
         // Act & Assert.
-        let session = ParallelUploadSession::new(MockSession::new());
-        assert_generic_futures_are_send(Bytes::from_static(b"hello"), &session, &source);
+        assert_generic_write_is_send(&session, &source);
 
-        let into_fut = generic_into_source(Bytes::from_static(b"hello"));
-        assert_send(&into_fut);
-        assert_static(&into_fut);
-        drop(into_fut);
+        let resolve_fut = Payload::from(Bytes::from_static(b"hello")).resolve();
+        assert_send(&resolve_fut);
+        assert_static(&resolve_fut);
+        drop(resolve_fut);
 
         let hint_fut = segment.size_hint();
         assert_send(&hint_fut);
@@ -279,28 +255,38 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn into_parallel_upload_source_conversions() -> anyhow::Result<()> {
+    async fn payload_conversions() -> anyhow::Result<()> {
         // Arrange.
         let want = b"parallel upload payload";
 
         // Act.
-        let from_bytes = Bytes::from_static(want)
-            .into_parallel_upload_source()
-            .await?;
-        let from_vec = want.to_vec().into_parallel_upload_source().await?;
-        let from_slice = want.as_slice().into_parallel_upload_source().await?;
-        let from_array = want.into_parallel_upload_source().await?;
-        let from_source = BytesParallelUploadSource::new(Bytes::from_static(want))
-            .into_parallel_upload_source()
-            .await?;
+        let payloads = [
+            Payload::from(Bytes::from_static(want)),
+            Payload::from(want.to_vec()),
+            Payload::from(want.as_slice()),
+            Payload::from(want),
+        ];
 
         // Assert.
-        for src in [from_bytes, from_vec, from_slice, from_array, from_source] {
+        for payload in payloads {
+            let src = payload.resolve().await?;
             let total = src.total_size();
             assert_eq!(total, want.len() as u64);
             let mut seg = src.slice(0, total)?;
             assert_eq!(collect_mut(&mut seg).await?, want);
         }
+
+        // Untyped integer literals infer `u8` cleanly for `Vec<u8>` and `&'static [u8; N]`.
+        let inferred_vec = Payload::from(vec![1, 2, 3]).resolve().await?;
+        let inferred_arr = Payload::from(&[1, 2, 3]).resolve().await?;
+        assert_eq!(
+            collect_mut(&mut inferred_vec.slice(0, 3)?).await?,
+            [1, 2, 3]
+        );
+        assert_eq!(
+            collect_mut(&mut inferred_arr.slice(0, 3)?).await?,
+            [1, 2, 3]
+        );
         Ok(())
     }
 
@@ -309,24 +295,24 @@ mod tests {
         // Arrange: verify zero-copy pointer preservation across all input conversions.
         let backing_bytes = Bytes::from(b"0123456789abcdef".to_vec());
         let bytes_ptr = backing_bytes.as_ptr();
-        let source = backing_bytes.into_parallel_upload_source().await?;
+        let source = Payload::from(backing_bytes).resolve().await?;
 
         let exact_vec = b"0123456789abcdef".to_vec();
         assert_eq!(exact_vec.capacity(), exact_vec.len());
         let exact_vec_ptr = exact_vec.as_ptr();
-        let exact_vec_src = exact_vec.into_parallel_upload_source().await?;
+        let exact_vec_src = Payload::from(exact_vec).resolve().await?;
 
         let mut spare_vec = Vec::with_capacity(64);
         spare_vec.extend_from_slice(b"0123456789abcdef");
         assert!(spare_vec.capacity() > spare_vec.len());
         let spare_vec_ptr = spare_vec.as_ptr();
-        let spare_vec_src = spare_vec.into_parallel_upload_source().await?;
+        let spare_vec_src = Payload::from(spare_vec).resolve().await?;
 
         let static_array: &'static [u8; 16] = b"0123456789abcdef";
         let static_slice: &'static [u8] = static_array.as_slice();
         let static_ptr = static_array.as_ptr();
-        let slice_src = static_slice.into_parallel_upload_source().await?;
-        let array_src = static_array.into_parallel_upload_source().await?;
+        let slice_src = Payload::from(static_slice).resolve().await?;
+        let array_src = Payload::from(static_array).resolve().await?;
 
         // Act & Assert: slicing and cloning `BytesParallelUploadSource` share backing memory.
         let cloned_source = source.clone();
@@ -369,10 +355,8 @@ mod tests {
     #[tokio::test]
     async fn empty_source_and_zero_length_slices() -> anyhow::Result<()> {
         // Arrange.
-        let empty = Bytes::new().into_parallel_upload_source().await?;
-        let non_empty = Bytes::from_static(b"abcd")
-            .into_parallel_upload_source()
-            .await?;
+        let empty = Payload::from(Bytes::new()).resolve().await?;
+        let non_empty = Payload::from(Bytes::from_static(b"abcd")).resolve().await?;
 
         // Act.
         let mut s_empty = empty.slice(0, 0)?;
@@ -460,7 +444,7 @@ mod tests {
         assert_eq!(collect_mut(&mut seg).await?, b"world");
         assert_eq!(collect_mut(&mut clone_mid).await?, b"world");
 
-        // Act & Assert: clone while exhausted stays exhausted; rewinding one leaves the other
+        // Act & Assert: clone while exhausted stays exhausted. Rewinding one leaves the other
         // unaffected.
         let mut clone_exhausted = seg.clone();
         seg.seek(0).await?;
@@ -512,32 +496,32 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn non_static_into_parallel_upload_source() -> anyhow::Result<()> {
-        // Arrange: a borrowed input verifies `IntoParallelUploadSource` does not require
-        // `'static`.
+    async fn eager_conversion_allows_dropped_borrow_in_spawned_future() -> anyhow::Result<()> {
+        // Arrange: a borrowed input converted eagerly produces a `Send + 'static` future that
+        // outlives the local borrow.
         struct Borrowed<'a>(&'a [u8]);
 
-        impl IntoParallelUploadSource for Borrowed<'_> {
-            type Source = BytesParallelUploadSource;
-            type Error = Infallible;
-
-            fn into_parallel_upload_source(
-                self,
-            ) -> impl Future<Output = Result<Self::Source, Self::Error>> + Send {
-                ready(Ok(BytesParallelUploadSource::new(self.0.to_vec())))
+        impl From<Borrowed<'_>> for Payload {
+            fn from(value: Borrowed<'_>) -> Self {
+                Payload::from(value.0.to_vec())
             }
         }
 
-        let local = b"borrowed local payload".to_vec();
+        let want = b"borrowed local payload".to_vec();
 
-        // Act.
-        let fut = generic_into_source(Borrowed(&local));
+        // Act: convert eagerly and drop `local` before spawning the returned future.
+        let fut = {
+            let local = want.clone();
+            let payload = Payload::from(Borrowed(&local));
+            async move { payload.resolve().await }
+        };
         assert_send(&fut);
-        let source = fut.await?;
-        let mut segment = source.slice(0, local.len() as u64)?;
+        assert_static(&fut);
+        let source = tokio::spawn(fut).await??;
+        let mut segment = source.slice(0, want.len() as u64)?;
 
         // Assert.
-        assert_eq!(collect_mut(&mut segment).await?, local);
+        assert_eq!(collect_mut(&mut segment).await?, want);
         Ok(())
     }
 
