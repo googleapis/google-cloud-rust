@@ -268,9 +268,13 @@
 //! export SPANNER_EMULATOR_HOST=localhost:9010
 //! ```
 //!
-//! The client builder automatically detects this environment variable, configures
-//! anonymous credentials, points gRPC calls to the emulator host, and defaults
-//! to a static channel pool with a single channel.
+//! The client builder automatically detects this environment variable, unconditionally
+//! configures anonymous credentials (bypassing universe-domain validation), points gRPC
+//! calls to the emulator host, and defaults to a static channel pool with a single channel.
+//! `SPANNER_EMULATOR_HOST` takes higher precedence than programmatic `with_endpoint()`,
+//! `with_credentials()`, `with_universe_domain()`, and `with_omni_tls()` settings. If
+//! `SPANNER_EMULATOR_HOST` is set to an empty, malformed, or non-`http://` value,
+//! `Spanner::builder().build()` fails fast with an error.
 //!
 //! [emulator]: https://cloud.google.com/spanner/docs/emulator
 //!
