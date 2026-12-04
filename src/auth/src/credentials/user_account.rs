@@ -107,7 +107,7 @@ use google_cloud_gax::retry_policy::RetryPolicyArg;
 use google_cloud_gax::retry_throttler::RetryThrottlerArg;
 use http::header::CONTENT_TYPE;
 use http::{Extensions, HeaderMap, HeaderValue};
-use reqwest::{Client, Method};
+use reqwest::Method;
 use serde_json::Value;
 use std::sync::Arc;
 use tokio::time::{Duration, Instant};
@@ -389,6 +389,7 @@ impl Builder {
             endpoint,
             scopes: self.scopes.map(|scopes| scopes.join(" ")),
             source: UserTokenSource::AccessToken,
+            http_client: crate::http_client::LazyClient::new(),
         };
 
         let token_provider = TokenCache::new(self.retry_builder.build(token_provider));
@@ -400,7 +401,6 @@ impl Builder {
     }
 }
 
-#[derive(PartialEq)]
 pub(crate) struct UserTokenProvider {
     client_id: String,
     client_secret: String,
@@ -408,6 +408,7 @@ pub(crate) struct UserTokenProvider {
     endpoint: String,
     scopes: Option<String>,
     source: UserTokenSource,
+    http_client: crate::http_client::LazyClient,
 }
 
 #[derive(PartialEq)]
@@ -446,6 +447,7 @@ impl UserTokenProvider {
             endpoint,
             source: UserTokenSource::IdToken,
             scopes: None,
+            http_client: crate::http_client::LazyClient::new(),
         })
     }
 }
@@ -453,7 +455,11 @@ impl UserTokenProvider {
 #[async_trait::async_trait]
 impl TokenProvider for UserTokenProvider {
     async fn token(&self) -> Result<Token> {
-        let client = Client::new();
+        let client = self
+            .http_client
+            .get()
+            .await
+            .map_err(|e| errors::from_http_error(e, MSG))?;
 
         // Make the request
         let req = Oauth2RefreshRequest {
@@ -563,7 +569,11 @@ pub(crate) struct AuthorizedUser {
 }
 
 fn validate_universe_domain(universe_domain: Option<&str>) -> BuildResult<()> {
-    if universe_domain.is_some_and(|ud| !crate::universe_domain::is_default_universe_domain(ud)) {
+    let Some(raw) = universe_domain else {
+        return Ok(());
+    };
+    let normalized = crate::universe_domain::parse_universe_domain(raw)?;
+    if normalized != DEFAULT_UNIVERSE_DOMAIN {
         return Err(BuilderError::not_supported(
             "User Account Credentials are not supported in universes other than googleapis.com",
         ));
@@ -720,6 +730,7 @@ mod tests {
             endpoint: OAUTH2_TOKEN_SERVER_URL.to_string(),
             scopes: Some("https://www.googleapis.com/auth/pubsub".to_string()),
             source: UserTokenSource::AccessToken,
+            http_client: crate::http_client::LazyClient::new(),
         };
         let fmt = format!("{expected:?}");
         assert!(fmt.contains("test-client-id"), "{fmt}");
@@ -816,8 +827,10 @@ mod tests {
 
     #[test_case(None, None, true; "neither set")]
     #[test_case(None, Some(DEFAULT_UNIVERSE_DOMAIN), true; "default builder override")]
+    #[test_case(None, Some("  GOOGLEAPIS.COM. "), true; "normalized default builder override")]
     #[test_case(None, Some("non-default-universe.com"), false; "non-default builder override")]
     #[test_case(Some(DEFAULT_UNIVERSE_DOMAIN), None, true; "default json")]
+    #[test_case(Some("  GOOGLEAPIS.COM. "), None, true; "normalized default json")]
     #[test_case(Some(DEFAULT_UNIVERSE_DOMAIN), Some(DEFAULT_UNIVERSE_DOMAIN), true; "both default")]
     #[test_case(Some(DEFAULT_UNIVERSE_DOMAIN), Some("non-default-universe.com"), false; "default json with non-default builder override")]
     #[test_case(Some("non-default-universe.com"), None, false; "non-default json")]
@@ -850,6 +863,31 @@ mod tests {
             let err = result.unwrap_err();
             assert!(err.is_not_supported(), "{err:?}");
         }
+    }
+
+    #[test_case(Some(""), None; "empty json")]
+    #[test_case(None, Some(""); "empty builder")]
+    #[test_case(Some("googleapis.com/evil"), None; "malformed json")]
+    #[test_case(None, Some("googleapis.com.."); "malformed builder")]
+    fn builder_invalid_universe_domain_rejected(
+        json_universe: Option<&str>,
+        builder_universe: Option<&str>,
+    ) {
+        let mut json = serde_json::json!({
+            "client_id": "test-client-id",
+            "client_secret": "test-client-secret",
+            "refresh_token": "test-refresh-token",
+            "type": "authorized_user",
+        });
+        if let Some(ud) = json_universe {
+            json["universe_domain"] = serde_json::json!(ud);
+        }
+        let mut builder = Builder::new(json);
+        if let Some(ud) = builder_universe {
+            builder = builder.with_universe_domain(ud);
+        }
+        let err = builder.build().unwrap_err();
+        assert!(err.is_parsing(), "{err:?}");
     }
 
     #[tokio::test]
@@ -1046,6 +1084,7 @@ mod tests {
             endpoint: server.url("/token").to_string(),
             scopes: Some("scope1 scope2".to_string()),
             source: UserTokenSource::AccessToken,
+            http_client: crate::http_client::LazyClient::new(),
         };
         let now = Instant::now();
         let token = tp.token().await?;
@@ -1453,6 +1492,41 @@ mod tests {
 
         let e = Builder::new(authorized_user).build().unwrap_err();
         assert!(e.is_parsing(), "{e}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn token_provider_does_not_follow_redirects() -> TestResult {
+        let trap = Server::run();
+        trap.expect(
+            Expectation::matching(httptest::matchers::any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("POST", "/token"))
+                .times(1)
+                .respond_with(
+                    status_code(307).insert_header("Location", trap.url("/steal").to_string()),
+                ),
+        );
+
+        let authorized_user = serde_json::json!({
+            "client_id": "test-client-id",
+            "client_secret": "test-client-secret",
+            "refresh_token": "test-refresh-token",
+            "type": "authorized_user",
+            "token_uri": server.url("/token").to_string()
+        });
+
+        let uc = Builder::new(authorized_user).build()?;
+        let err = uc.headers(Extensions::new()).await.unwrap_err();
+        let original_err = find_source_error::<CredentialsError>(&err).unwrap();
+        assert!(!original_err.is_transient(), "{err:?}");
+        assert!(original_err.to_string().contains("307"), "{err:?}");
 
         Ok(())
     }

@@ -21,6 +21,7 @@ use crate::options::ClientConfig;
 use google_cloud_auth::credentials::{
     Builder as CredentialsBuilder, CacheableResource, Credentials,
 };
+use google_cloud_auth::internal::TargetEndpoint;
 use google_cloud_gax::Result;
 use google_cloud_gax::client_builder::{Error as BuilderError, Result as ClientBuilderResult};
 use google_cloud_gax::error::Error;
@@ -36,9 +37,12 @@ use std::future::Future;
 pub(crate) async fn add_auth_headers(
     headers: HeaderMap,
     credentials: &Credentials,
+    target_endpoint: &TargetEndpoint,
 ) -> Result<HeaderMap> {
+    let mut extensions = http::Extensions::new();
+    extensions.insert(target_endpoint.clone());
     let h = credentials
-        .headers(http::Extensions::new())
+        .headers(extensions)
         .await
         .map_err(Error::authentication)?;
 
@@ -216,7 +220,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::headers::X_GOOG_API_KEY;
+    use crate::headers::{X_ALLOWED_LOCATIONS, X_GOOG_API_KEY};
     use google_cloud_auth::credentials::{CacheableResource, CredentialsProvider, EntityTag};
     use google_cloud_auth::errors::CredentialsError;
     use http::{Extensions, header::HeaderName, header::HeaderValue};
@@ -259,8 +263,12 @@ mod tests {
             ),
         ]);
 
+        let expected_target =
+            TargetEndpoint::new("private.googleapis.com").with_authority("storage.googleapis.com");
+        let target_for_mock = expected_target.clone();
         let mut provider = MockCredentials::new();
-        provider.expect_headers().return_once(|_extensions| {
+        provider.expect_headers().return_once(move |extensions| {
+            assert_eq!(extensions.get::<TargetEndpoint>(), Some(&target_for_mock));
             Ok(CacheableResource::New {
                 entity_tag: EntityTag::default(),
                 data: auth_headers,
@@ -280,7 +288,7 @@ mod tests {
         );
 
         // Act
-        let headers = add_auth_headers(request_headers, &credentials).await?;
+        let headers = add_auth_headers(request_headers, &credentials, &expected_target).await?;
 
         // Assert
         assert_eq!(
@@ -491,6 +499,10 @@ mod tests {
         let mut custom_headers = HeaderMap::new();
         // Try to override system headers with conflicting custom values
         custom_headers.insert(
+            http::header::HOST,
+            HeaderValue::from_static("custom.example.com"),
+        );
+        custom_headers.insert(
             http::header::USER_AGENT,
             HeaderValue::from_static("custom-agent"),
         );
@@ -507,6 +519,10 @@ mod tests {
             http::header::AUTHORIZATION,
             HeaderValue::from_static("custom-authorization"),
         );
+        custom_headers.insert(
+            X_ALLOWED_LOCATIONS,
+            HeaderValue::from_static("custom-allowed-locations"),
+        );
         custom_headers.insert(X_GOOG_API_KEY, HeaderValue::from_static("custom-api-key"));
         // A legitimate custom header
         custom_headers.insert(
@@ -519,6 +535,10 @@ mod tests {
     fn test_global_custom_headers() -> HeaderMap {
         let mut custom_headers = HeaderMap::new();
         // Try to override system headers with conflicting global values
+        custom_headers.insert(
+            http::header::HOST,
+            HeaderValue::from_static("global.example.com"),
+        );
         custom_headers.insert(
             http::header::USER_AGENT,
             HeaderValue::from_static("global-agent"),
@@ -535,6 +555,10 @@ mod tests {
         custom_headers.insert(
             http::header::AUTHORIZATION,
             HeaderValue::from_static("global-authorization"),
+        );
+        custom_headers.insert(
+            X_ALLOWED_LOCATIONS,
+            HeaderValue::from_static("global-allowed-locations"),
         );
         custom_headers.insert(X_GOOG_API_KEY, HeaderValue::from_static("global-api-key"));
         // A legitimate custom header, distinct from the request-level one

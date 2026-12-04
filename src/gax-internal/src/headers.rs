@@ -14,6 +14,7 @@
 
 use http::header::{HeaderMap, HeaderName};
 
+pub(crate) const X_ALLOWED_LOCATIONS: HeaderName = HeaderName::from_static("x-allowed-locations");
 pub(crate) const X_GOOG_USER_PROJECT: HeaderName = HeaderName::from_static("x-goog-user-project");
 pub(crate) const X_GOOG_API_KEY: HeaderName = HeaderName::from_static("x-goog-api-key");
 pub(crate) const X_GOOG_REQUEST_PARAMS: HeaderName =
@@ -26,13 +27,49 @@ pub(crate) const X_GOOG_API_CLIENT: HeaderName = HeaderName::from_static("x-goog
 /// sanitization behavior covered by transport test suites on both sides.
 pub(crate) fn sanitize_custom_headers(headers: &mut HeaderMap) {
     for key in [
+        http::header::HOST,
         http::header::USER_AGENT,
         http::header::AUTHORIZATION,
+        X_ALLOWED_LOCATIONS,
         X_GOOG_API_KEY,
         X_GOOG_USER_PROJECT,
         X_GOOG_REQUEST_PARAMS,
         X_GOOG_API_CLIENT,
     ] {
         headers.remove(key);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use http::header::HeaderValue;
+
+    #[test]
+    fn sanitize_strips_reserved_and_preserves_custom_headers() {
+        let mut headers = HeaderMap::new();
+        headers.insert(http::header::USER_AGENT, HeaderValue::from_static("agent"));
+        headers.insert(
+            http::header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer fake"),
+        );
+        headers.append(X_ALLOWED_LOCATIONS, HeaderValue::from_static(""));
+        headers.append(X_ALLOWED_LOCATIONS, HeaderValue::from_static("0xdeadbeef"));
+        headers.insert(X_GOOG_API_KEY, HeaderValue::from_static("key"));
+        headers.insert(X_GOOG_USER_PROJECT, HeaderValue::from_static("project"));
+        headers.insert(X_GOOG_REQUEST_PARAMS, HeaderValue::from_static("a=b"));
+        headers.insert(X_GOOG_API_CLIENT, HeaderValue::from_static("client"));
+        headers.insert(
+            HeaderName::from_static("x-custom-keep"),
+            HeaderValue::from_static("kept"),
+        );
+
+        sanitize_custom_headers(&mut headers);
+
+        let expected = HeaderMap::from_iter([(
+            HeaderName::from_static("x-custom-keep"),
+            HeaderValue::from_static("kept"),
+        )]);
+        assert_eq!(headers, expected);
     }
 }

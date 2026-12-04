@@ -13,6 +13,7 @@
 // limitations under the License.
 
 use crate::credentials::{CacheableResource, Credentials};
+use crate::http_client::LazyClient;
 use crate::signer::{Result, SigningError, dynamic::SigningProvider};
 use google_cloud_gax::backoff_policy::BackoffPolicy;
 use google_cloud_gax::exponential_backoff::ExponentialBackoff;
@@ -21,7 +22,7 @@ use google_cloud_gax::retry_policy::{Aip194Strict, RetryPolicy, RetryPolicyExt};
 use google_cloud_gax::retry_throttler::{
     AdaptiveThrottler, RetryThrottlerArg, SharedRetryThrottler,
 };
-use http::{Extensions, HeaderMap};
+use http::HeaderMap;
 use reqwest::Client;
 use std::sync::Arc;
 use std::time::Duration;
@@ -35,7 +36,7 @@ pub(crate) struct IamSigner {
     client_email: String,
     inner: Credentials,
     iam_endpoint_override: Option<String>,
-    client: Client,
+    http_client: LazyClient,
     retry_policy: Arc<dyn RetryPolicy>,
     backoff_policy: Arc<dyn BackoffPolicy>,
 }
@@ -63,7 +64,7 @@ impl IamSigner {
             client_email,
             inner,
             iam_endpoint_override,
-            client: Client::new(),
+            http_client: LazyClient::new(),
             retry_policy: Arc::new(retry_policy),
             backoff_policy: Arc::new(backoff_policy),
         }
@@ -103,9 +104,15 @@ impl SigningProvider for IamSigner {
         let payload = BASE64_STANDARD.encode(content);
         let body = SignBlobRequest { payload };
 
+        let client = self
+            .http_client
+            .get()
+            .await
+            .map_err(SigningError::transport)?
+            .clone();
         let response = sign_blob_call_with_retry(
             self.inner.clone(),
-            self.client.clone(),
+            client,
             self.client_email.clone(),
             self.iam_endpoint_override.clone(),
             body,
@@ -113,11 +120,6 @@ impl SigningProvider for IamSigner {
             self.backoff_policy.clone(),
         )
         .await?;
-
-        if !response.status().is_success() {
-            let err_text = response.text().await.map_err(SigningError::transport)?;
-            return Err(SigningError::transport(format!("err status: {err_text:?}")));
-        }
 
         let res = response
             .json::<SignBlobResponse>()
@@ -155,7 +157,7 @@ async fn sign_blob_call_with_retry(
             )
             .await?;
             let source_headers = credentials
-                .headers(Extensions::new())
+                .headers(crate::internal::extensions_for_target(&url))
                 .await
                 .map_err(google_cloud_gax::error::Error::authentication)?;
 
@@ -193,18 +195,8 @@ async fn sign_blob_call(
         .await
         .map_err(google_cloud_gax::error::Error::io)?;
 
-    let status = response.status();
-    if !status.is_success() {
-        let err_headers = response.headers().clone();
-        let err_payload = response
-            .bytes()
-            .await
-            .map_err(|e| google_cloud_gax::error::Error::transport(err_headers.clone(), e))?;
-        return Err(google_cloud_gax::error::Error::http(
-            status.as_u16(),
-            err_headers,
-            err_payload,
-        ));
+    if !response.status().is_success() {
+        return Err(crate::errors::gax_error_from_http_response(response).await);
     }
 
     Ok(response)
@@ -400,7 +392,7 @@ mod tests {
     async fn test_sign_blob_url_custom_universe() -> TestResult {
         let mut mock = MockCredentials::new();
         mock.expect_universe_domain()
-            .returning(|| Some("my-custom-universe.com".to_string()));
+            .returning(|| Some("  MY-CUSTOM-UNIVERSE.COM. ".to_string()));
         let creds = Credentials::from(mock);
         let url = sign_blob_url(&creds, "test@example.com", None).await?;
         assert_eq!(
@@ -408,6 +400,18 @@ mod tests {
             "https://iamcredentials.my-custom-universe.com/v1/projects/-/serviceAccounts/test@example.com:signBlob"
         );
         Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_sign_blob_url_invalid_universe_fails_closed() {
+        let mut mock = MockCredentials::new();
+        mock.expect_universe_domain()
+            .returning(|| Some("tpc.example/path".to_string()));
+        let creds = Credentials::from(mock);
+        let err = sign_blob_url(&creds, "test@example.com", None)
+            .await
+            .unwrap_err();
+        assert!(err.is_authentication(), "{err:?}");
     }
 
     #[tokio::test]
@@ -446,7 +450,7 @@ mod tests {
                 crate::mds::MDS_DEFAULT_URI
             )))
             .times(..)
-            .respond_with(json_encoded(json!({
+            .respond_with(crate::mds::test_helpers::mds_json(json!({
                 "access_token": "custom-ud-token",
                 "expires_in": 3600,
                 "token_type": "Bearer",
@@ -455,7 +459,7 @@ mod tests {
         server.expect(
             Expectation::matching(request::path(crate::mds::MDS_UNIVERSE_DOMAIN_URI))
                 .times(3)
-                .respond_with(status_code(503).body("unavailable")),
+                .respond_with(crate::mds::test_helpers::mds_status(503).body("unavailable")),
         );
 
         let creds = crate::credentials::mds::Builder::default()
@@ -471,6 +475,109 @@ mod tests {
         signer.backoff_policy = Arc::new(test_backoff_policy());
         let err = signer.sign(b"test").await.unwrap_err();
         assert!(err.is_transport(), "{err:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_sign_does_not_follow_redirects() -> TestResult {
+        let trap = Server::run();
+        trap.expect(
+            Expectation::matching(httptest::matchers::any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path(
+                "POST",
+                "/v1/projects/-/serviceAccounts/test@example.com:signBlob",
+            ))
+            .times(1)
+            .respond_with(
+                status_code(307).insert_header("Location", trap.url("/steal").to_string()),
+            ),
+        );
+
+        let endpoint = server
+            .url("/")
+            .to_string()
+            .trim_end_matches('/')
+            .to_string();
+
+        let mut mock = MockCredentials::new();
+        mock.expect_headers().return_once(|_extensions| {
+            let mut headers = HeaderMap::new();
+            headers.insert("authorization", "Bearer source-secret".parse().unwrap());
+            Ok(CacheableResource::New {
+                entity_tag: EntityTag::default(),
+                data: headers,
+            })
+        });
+        let creds = Credentials::from(mock);
+
+        let signer = IamSigner::new("test@example.com".to_string(), creds, Some(endpoint));
+        let err = signer.sign(b"test").await.unwrap_err();
+        assert!(err.is_transport(), "{err:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_iam_sign_redacts_error_body() -> TestResult {
+        use crate::errors::tests::{CANARY_SECRET, assert_error_chain_redacts};
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path(
+                "POST",
+                "/v1/projects/-/serviceAccounts/test@example.com:signBlob",
+            ))
+            .times(2)
+            .respond_with(cycle![
+                status_code(500).body(format!("internal trace: {CANARY_SECRET}")),
+                status_code(403).body(
+                    json!({
+                        "error": {
+                            "code": 403,
+                            "status": "PERMISSION_DENIED",
+                            "message": "signBlob denied",
+                            "secret": CANARY_SECRET,
+                        },
+                        "access_token": CANARY_SECRET,
+                    })
+                    .to_string(),
+                ),
+            ]),
+        );
+        let endpoint = server
+            .url("/")
+            .to_string()
+            .trim_end_matches('/')
+            .to_string();
+
+        let mut mock = MockCredentials::new();
+        mock.expect_headers().returning(|_extensions| {
+            Ok(CacheableResource::New {
+                entity_tag: EntityTag::default(),
+                data: HeaderMap::new(),
+            })
+        });
+        let creds = Credentials::from(mock);
+
+        let signer = IamSigner::new("test@example.com".to_string(), creds, Some(endpoint));
+
+        let raw_err = signer.sign(b"test").await.unwrap_err();
+        assert!(raw_err.is_transport(), "{raw_err:?}");
+        assert_error_chain_redacts(&raw_err, CANARY_SECRET);
+
+        let json_err = signer.sign(b"test").await.unwrap_err();
+        assert!(json_err.is_transport(), "{json_err:?}");
+        assert!(
+            json_err.to_string().contains("PERMISSION_DENIED"),
+            "{json_err}"
+        );
+        assert_error_chain_redacts(&json_err, CANARY_SECRET);
+
         Ok(())
     }
 

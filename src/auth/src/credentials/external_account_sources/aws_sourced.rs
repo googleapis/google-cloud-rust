@@ -18,6 +18,7 @@ use crate::{
         Builder as SubjectTokenBuilder, SubjectToken, SubjectTokenProvider,
     },
     errors,
+    http_client::LazyClient,
 };
 use google_cloud_gax::error::CredentialsError;
 use hmac::{Hmac, KeyInit, Mac};
@@ -68,6 +69,7 @@ pub(crate) struct AwsSourcedCredentials {
     pub imdsv2_session_token_url: Option<String>,
     /// The audience for the x-goog-cloud-target-resource header.
     pub audience: String,
+    http_client: LazyClient,
 }
 
 impl AwsSourcedCredentials {
@@ -84,6 +86,7 @@ impl AwsSourcedCredentials {
             regional_cred_verification_url,
             imdsv2_session_token_url,
             audience,
+            http_client: LazyClient::metadata(),
         }
     }
 }
@@ -116,15 +119,17 @@ impl SubjectTokenProvider for AwsSourcedCredentials {
     type Error = CredentialsError;
 
     async fn subject_token(&self) -> Result<SubjectToken> {
-        let client = Client::new();
+        let client = self
+            .http_client
+            .get()
+            .await
+            .map_err(|e| errors::from_http_error(e, MSG))?;
 
-        let imdsv2_token = self.resolve_imdsv2_token(&client).await?;
+        let imdsv2_token = self.resolve_imdsv2_token(client).await?;
 
-        let region = self
-            .resolve_region(&client, imdsv2_token.as_deref())
-            .await?;
+        let region = self.resolve_region(client, imdsv2_token.as_deref()).await?;
         let creds = self
-            .resolve_credentials(&client, imdsv2_token.as_deref())
+            .resolve_credentials(client, imdsv2_token.as_deref())
             .await?;
 
         let now = Timestamp::now();
@@ -490,9 +495,9 @@ mod tests {
             None,
             "aud".into(),
         );
-        let client = Client::new();
+        let client = creds.http_client.get().await?;
         assert_eq!(
-            creds.resolve_region(&client, None).await?,
+            creds.resolve_region(client, None).await?,
             "us-west-2",
             "{creds:?}"
         );
@@ -515,9 +520,9 @@ mod tests {
             None,
             "aud".into(),
         );
-        let client = Client::new();
+        let client = creds.http_client.get().await?;
         assert_eq!(
-            creds.resolve_region(&client, None).await?,
+            creds.resolve_region(client, None).await?,
             "us-east-1",
             "{creds:?}"
         );
@@ -537,8 +542,8 @@ mod tests {
             None,
             "aud".into(),
         );
-        let client = Client::new();
-        let resolved = creds.resolve_credentials(&client, None).await?;
+        let client = creds.http_client.get().await?;
+        let resolved = creds.resolve_credentials(client, None).await?;
         assert_eq!(resolved.access_key_id, "ACCESS_KEY_ID", "{resolved:?}");
         assert_eq!(resolved.secret_access_key, "SECRET", "{resolved:?}");
         Ok(())
@@ -572,8 +577,8 @@ mod tests {
             None,
             "aud".into(),
         );
-        let client = Client::new();
-        let resolved = creds.resolve_credentials(&client, None).await?;
+        let client = creds.http_client.get().await?;
+        let resolved = creds.resolve_credentials(client, None).await?;
         assert_eq!(resolved.access_key_id, "ACCESS_KEY_ID_IMDS", "{resolved:?}");
         assert_eq!(resolved.secret_access_key, "SECRET_IMDS", "{resolved:?}");
         assert_eq!(
@@ -607,8 +612,8 @@ mod tests {
             Some(server.url("/token").to_string()),
             "aud".into(),
         );
-        let client = Client::new();
-        let token = creds.resolve_imdsv2_token(&client).await?;
+        let client = creds.http_client.get().await?;
+        let token = creds.resolve_imdsv2_token(client).await?;
         assert_eq!(token, Some("test-token".to_string()), "{token:?}");
         Ok(())
     }
@@ -790,5 +795,79 @@ mod tests {
             hash_sha256("hello"),
             "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
         );
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn test_imdsv2_token_does_not_follow_redirects() -> TestResult {
+        let trap = Server::run();
+        trap.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("PUT", "/token"))
+                .times(1)
+                .respond_with(
+                    status_code(307).insert_header("Location", trap.url("/steal").to_string()),
+                ),
+        );
+
+        let creds = AwsSourcedCredentials::new(
+            Some(server.url("/zone").to_string()),
+            Some(server.url("/role").to_string()),
+            Some("sts.{region}.amazonaws.com".into()),
+            Some(server.url("/token").to_string()),
+            "audience".into(),
+        );
+
+        let err = creds.subject_token().await.unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(err.to_string().contains("307"), "{err}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn test_imds_get_does_not_follow_redirects() -> TestResult {
+        let trap = Server::run();
+        trap.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("PUT", "/token"))
+                .times(1)
+                .respond_with(status_code(200).body("secret-imds-token")),
+        );
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path("GET", "/zone"),
+                request::headers(contains((IMDSV2_TOKEN_HEADER, "secret-imds-token"))),
+            ])
+            .times(1)
+            .respond_with(
+                status_code(302).insert_header("Location", trap.url("/steal").to_string()),
+            ),
+        );
+
+        let creds = AwsSourcedCredentials::new(
+            Some(server.url("/zone").to_string()),
+            Some(server.url("/role").to_string()),
+            Some("sts.{region}.amazonaws.com".into()),
+            Some(server.url("/token").to_string()),
+            "audience".into(),
+        );
+
+        let err = creds.subject_token().await.unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(err.to_string().contains("302"), "{err}");
+        Ok(())
     }
 }

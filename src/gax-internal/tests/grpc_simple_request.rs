@@ -689,4 +689,290 @@ mod tests {
         assert_eq!(response.message.len(), large_msg.len());
         Ok(())
     }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn custom_host_header_is_stripped() -> anyhow::Result<()> {
+        use google_cloud_gax::options::internal::RequestOptionsExt;
+
+        let (endpoint, _server) = start_echo_server().await?;
+
+        let send_with_options = |client: grpc::Client, options: RequestOptions| async move {
+            let mut extensions = tonic::Extensions::new();
+            extensions.insert(tonic::GrpcMethod::new(
+                "google.test.v1.EchoServices",
+                "Echo",
+            ));
+            let request = google::test::v1::EchoRequest {
+                message: "test message".into(),
+                ..google::test::v1::EchoRequest::default()
+            };
+            client
+                .execute::<_, google::test::v1::EchoResponse>(
+                    extensions,
+                    http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
+                    request,
+                    options,
+                    "test-only-api-client/1.0",
+                    "",
+                )
+                .await
+                .map(tonic::Response::into_inner)
+        };
+
+        // 1. Global custom Host header only (with a legitimate custom header).
+        let mut global_headers = HeaderMap::new();
+        global_headers.insert(
+            http::header::HOST,
+            HeaderValue::from_static("global-spoof.example.com"),
+        );
+        global_headers.insert(
+            HeaderName::from_static("x-global-ok"),
+            HeaderValue::from_static("global-ok"),
+        );
+        let client_with_global = builder(endpoint.clone())
+            .with_credentials(test_credentials())
+            .with_extension(global_headers)
+            .build()
+            .await?;
+
+        let mut options = RequestOptions::default();
+        options.set_retry_policy(NeverRetry);
+        let response = send_with_options(client_with_global.clone(), options).await?;
+        assert_eq!(
+            response.metadata.get("host"),
+            None,
+            "global custom Host must be stripped: {:?}",
+            response.metadata
+        );
+        assert_eq!(
+            response.metadata.get("x-global-ok").map(String::as_str),
+            Some("global-ok")
+        );
+
+        // 2. Per-request custom Host header only (with a legitimate custom header).
+        let client = builder(endpoint)
+            .with_credentials(test_credentials())
+            .build()
+            .await?;
+        let mut request_headers = HeaderMap::new();
+        request_headers.insert(
+            http::header::HOST,
+            HeaderValue::from_static("request-spoof.example.com"),
+        );
+        request_headers.insert(
+            HeaderName::from_static("x-request-ok"),
+            HeaderValue::from_static("request-ok"),
+        );
+        let mut options = RequestOptions::default().insert_extension(request_headers);
+        options.set_retry_policy(NeverRetry);
+
+        let response = send_with_options(client, options.clone()).await?;
+        assert_eq!(
+            response.metadata.get("host"),
+            None,
+            "per-request custom Host must be stripped: {:?}",
+            response.metadata
+        );
+        assert_eq!(
+            response.metadata.get("x-request-ok").map(String::as_str),
+            Some("request-ok")
+        );
+
+        // 3. Both global and per-request custom Host headers together.
+        let response = send_with_options(client_with_global, options).await?;
+        assert_eq!(
+            response.metadata.get("host"),
+            None,
+            "combined global + per-request custom Host must be stripped: {:?}",
+            response.metadata
+        );
+        assert_eq!(
+            response.metadata.get("x-global-ok").map(String::as_str),
+            Some("global-ok")
+        );
+        assert_eq!(
+            response.metadata.get("x-request-ok").map(String::as_str),
+            Some("request-ok")
+        );
+
+        Ok(())
+    }
+
+    #[derive(Debug)]
+    struct StaticHeadersCredentials {
+        headers: HeaderMap,
+        seen_target: Arc<Mutex<Option<google_cloud_auth::internal::TargetEndpoint>>>,
+    }
+
+    impl google_cloud_auth::credentials::CredentialsProvider for StaticHeadersCredentials {
+        async fn headers(
+            &self,
+            extensions: http::Extensions,
+        ) -> std::result::Result<
+            google_cloud_auth::credentials::CacheableResource<HeaderMap>,
+            google_cloud_auth::errors::CredentialsError,
+        > {
+            *self.seen_target.lock().expect("lock poisoned") = extensions
+                .get::<google_cloud_auth::internal::TargetEndpoint>()
+                .cloned();
+            Ok(google_cloud_auth::credentials::CacheableResource::New {
+                entity_tag: google_cloud_auth::credentials::EntityTag::default(),
+                data: self.headers.clone(),
+            })
+        }
+
+        async fn universe_domain(&self) -> Option<String> {
+            None
+        }
+    }
+
+    async fn send_request_with_options(
+        client: &grpc::Client,
+        msg: &str,
+        options: RequestOptions,
+    ) -> google_cloud_gax::Result<google::test::v1::EchoResponse> {
+        let mut extensions = tonic::Extensions::new();
+        extensions.insert(tonic::GrpcMethod::new(
+            "google.test.v1.EchoServices",
+            "Echo",
+        ));
+        let request = google::test::v1::EchoRequest {
+            message: msg.into(),
+            ..Default::default()
+        };
+        client
+            .execute(
+                extensions,
+                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
+                request,
+                options,
+                "test-only-api-client/1.0",
+                "",
+            )
+            .await
+            .map(tonic::Response::into_inner)
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn x_allowed_locations_sanitized_when_credentials_emit_rab() -> anyhow::Result<()> {
+        use google_cloud_gax::options::internal::RequestOptionsExt;
+
+        let (endpoint, _server) = start_echo_server().await?;
+        let endpoint_uri: http::Uri = endpoint.parse()?;
+        let expected_host = endpoint_uri.host().expect("endpoint has host").to_string();
+
+        let seen_target = Arc::new(Mutex::new(None));
+        let mut cred_headers = HeaderMap::new();
+        cred_headers.insert(
+            HeaderName::from_static("x-allowed-locations"),
+            HeaderValue::from_static("0x1234"),
+        );
+        let creds = Credentials::from(StaticHeadersCredentials {
+            headers: cred_headers,
+            seen_target: seen_target.clone(),
+        });
+
+        let mut global_headers = HeaderMap::new();
+        global_headers.insert(
+            HeaderName::from_static("x-allowed-locations"),
+            HeaderValue::from_static("0xglobal"),
+        );
+
+        let client = builder("https://test-only.googleapis.com")
+            .with_endpoint(endpoint)
+            .with_credentials(creds)
+            .with_extension(global_headers)
+            .build()
+            .await?;
+
+        // Global custom header must not overwrite credential-emitted x-allowed-locations.
+        let mut base_options = RequestOptions::default();
+        base_options.set_retry_policy(NeverRetry);
+        let response = send_request_with_options(&client, "global", base_options).await?;
+        assert_eq!(
+            response
+                .metadata
+                .get("x-allowed-locations")
+                .map(String::as_str),
+            Some("0x1234"),
+            "{response:?}"
+        );
+        assert_eq!(
+            seen_target.lock().expect("lock poisoned").as_ref(),
+            Some(
+                &google_cloud_auth::internal::TargetEndpoint::new(expected_host.clone())
+                    .with_authority(expected_host)
+            )
+        );
+
+        // Per-request custom header (including empty value) must not overwrite or spoof.
+        let mut req_headers = HeaderMap::new();
+        req_headers.insert(
+            HeaderName::from_static("x-allowed-locations"),
+            HeaderValue::from_static(""),
+        );
+        let mut req_options = RequestOptions::default().insert_extension(req_headers);
+        req_options.set_retry_policy(NeverRetry);
+        let response = send_request_with_options(&client, "per-request", req_options).await?;
+        assert_eq!(
+            response
+                .metadata
+                .get("x-allowed-locations")
+                .map(String::as_str),
+            Some("0x1234"),
+            "{response:?}"
+        );
+        Ok(())
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn x_allowed_locations_sanitized_when_credentials_omit_rab() -> anyhow::Result<()> {
+        use google_cloud_gax::options::internal::RequestOptionsExt;
+
+        let (endpoint, _server) = start_echo_server().await?;
+
+        let seen_target = Arc::new(Mutex::new(None));
+        let creds = Credentials::from(StaticHeadersCredentials {
+            headers: HeaderMap::new(),
+            seen_target,
+        });
+
+        let mut global_headers = HeaderMap::new();
+        global_headers.insert(
+            HeaderName::from_static("x-allowed-locations"),
+            HeaderValue::from_static("0xglobal"),
+        );
+
+        let client = builder(endpoint)
+            .with_credentials(creds)
+            .with_extension(global_headers)
+            .build()
+            .await?;
+
+        // Global custom x-allowed-locations must be stripped even when credentials omit it.
+        let mut base_options = RequestOptions::default();
+        base_options.set_retry_policy(NeverRetry);
+        let response = send_request_with_options(&client, "global", base_options).await?;
+        assert_eq!(
+            response.metadata.get("x-allowed-locations"),
+            None,
+            "{response:?}"
+        );
+
+        // Per-request custom x-allowed-locations must also be stripped when credentials omit it.
+        let mut req_headers = HeaderMap::new();
+        req_headers.insert(
+            HeaderName::from_static("x-allowed-locations"),
+            HeaderValue::from_static("0xspoofed"),
+        );
+        let mut req_options = RequestOptions::default().insert_extension(req_headers);
+        req_options.set_retry_policy(NeverRetry);
+        let response = send_request_with_options(&client, "per-request", req_options).await?;
+        assert_eq!(
+            response.metadata.get("x-allowed-locations"),
+            None,
+            "{response:?}"
+        );
+        Ok(())
+    }
 }

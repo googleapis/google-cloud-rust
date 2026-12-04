@@ -183,6 +183,7 @@ mod tests {
 
             let mut config = ClientConfig::default();
             config.tracing = true;
+            config.disable_follow_redirects = false;
             config.cred = Some(test_credentials());
             let client = ReqwestClient::new(config, &endpoint).await?;
 
@@ -255,6 +256,83 @@ mod tests {
                 }
                 _ => panic!("Expected string for otel.status_description"),
             };
+
+            Ok(())
+        }
+
+        #[tokio::test]
+        async fn test_redirect_not_followed_by_default_with_tracing_on() -> Result<()> {
+            use httptest::{Expectation, Server, matchers::*, responders::*};
+            use serde_json::Value;
+
+            let server = Server::run();
+            let endpoint = server.url("/").to_string();
+            let redirect_url = server.url("/loop").to_string();
+
+            server.expect(
+                Expectation::matching(request::method_path("GET", "/loop"))
+                    .times(1)
+                    .respond_with(
+                        status_code(302).insert_header("location", redirect_url.as_str()),
+                    ),
+            );
+
+            let mut config = ClientConfig::default();
+            config.tracing = true;
+            config.cred = Some(test_credentials());
+            let client = ReqwestClient::new(config, &endpoint).await?;
+
+            let guard = TestLayer::initialize();
+
+            let builder = client.builder(reqwest::Method::GET, "loop".into());
+            let mut test_info =
+                google_cloud_gax_internal::options::InstrumentationClientInfo::default();
+            test_info.service_name = "test-service";
+            test_info.client_version = "1.2.3";
+            test_info.client_artifact = "test-artifact";
+            test_info.default_host = "localhost";
+            let recorder =
+                google_cloud_gax_internal::observability::RequestRecorder::new(test_info);
+
+            let result = recorder
+                .scope(async {
+                    client
+                        .execute::<Value, Value>(
+                            builder,
+                            Option::<Value>::None,
+                            RequestOptions::default(),
+                        )
+                        .await
+                })
+                .await;
+
+            let err = result.expect_err("Expected HTTP 302 error");
+            assert_eq!(err.http_status_code(), Some(302), "{err:?}");
+
+            let spans = TestLayer::capture(&guard);
+            assert_eq!(spans.len(), 1, "Should capture one span: {:?}", spans);
+
+            let attributes = &spans[0].attributes;
+            assert_eq!(
+                attributes.get("error.type"),
+                Some(&"302".into()),
+                "Span 0: {} mismatch, all attributes: {:?}",
+                semconv::ERROR_TYPE,
+                attributes
+            );
+            assert_eq!(
+                attributes.get("http.response.status_code"),
+                Some(&302_i64.into()),
+                "Span 0: {} mismatch, all attributes: {:?}",
+                semconv::HTTP_RESPONSE_STATUS_CODE,
+                attributes
+            );
+            assert_eq!(
+                attributes.get("otel.status_code"),
+                Some(&"ERROR".into()),
+                "Span 0: 'otel.status_code' mismatch, all attributes: {:?}",
+                attributes
+            );
 
             Ok(())
         }

@@ -59,6 +59,9 @@ pub(crate) mod constants;
 pub mod credentials;
 pub mod errors;
 pub(crate) mod headers_util;
+pub(crate) mod http_client;
+#[doc(hidden)]
+pub mod internal;
 pub(crate) mod mds;
 pub(crate) mod retry;
 pub mod signer;

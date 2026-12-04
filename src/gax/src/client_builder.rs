@@ -584,7 +584,7 @@ pub mod internal {
                 connect_timeout: None,
                 read_timeout: None,
                 disable_automatic_decompression: false,
-                disable_follow_redirects: false,
+                disable_follow_redirects: true,
                 grpc_subchannel_count: None,
                 grpc_request_buffer_capacity: None,
                 grpc_max_header_list_size: None,
@@ -648,9 +648,8 @@ pub mod internal {
 
     /// Configure HTTP redirects.
     ///
-    /// By default, the client libraries automatically follow HTTP redirects.
-    /// Internal users can disable this behavior if they need to handle redirects
-    /// manually (e.g. for 308 Resume Incomplete).
+    /// By default, the client libraries do not follow HTTP redirects.
+    /// Internal users can opt in to following same-origin redirects if needed.
     pub fn with_follow_redirects<F, Cr>(
         mut builder: super::ClientBuilder<F, Cr>,
         v: bool,
@@ -750,7 +749,7 @@ pub mod examples {
             assert!(config.polling_error_policy.is_none(), "{config:?}");
             assert!(config.polling_backoff_policy.is_none(), "{config:?}");
             assert!(!config.disable_automatic_decompression, "{config:?}");
-            assert!(!config.disable_follow_redirects, "{config:?}");
+            assert!(config.disable_follow_redirects, "{config:?}");
         }
 
         #[tokio::test]

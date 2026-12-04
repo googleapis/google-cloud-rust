@@ -84,16 +84,126 @@ pub(crate) fn from_http_error(err: reqwest::Error, msg: &str) -> CredentialsErro
     CredentialsError::new(transient, msg, err)
 }
 
-pub(crate) async fn from_http_response(response: reqwest::Response, msg: &str) -> CredentialsError {
-    let err = response
-        .error_for_status_ref()
-        .expect_err("this function is only called on errors");
-    let body = response.text().await;
-    let transient = crate::errors::is_retryable(&err);
-    match body {
-        Err(e) => CredentialsError::new(transient, msg, e),
-        Ok(b) => CredentialsError::new(transient, format!("{msg}, body=<{b}>"), err),
+const MAX_ERROR_BODY_BYTES: usize = 16 * 1024;
+const MAX_ERROR_FIELD_CHARS: usize = 512;
+
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum ErrorField {
+    OAuth2(String),
+    GoogleApi {
+        #[serde(default)]
+        status: Option<String>,
+        #[serde(default)]
+        message: Option<String>,
+    },
+}
+
+#[derive(serde::Deserialize)]
+struct StructuredHttpError {
+    error: ErrorField,
+    #[serde(default)]
+    error_description: Option<String>,
+}
+
+fn sanitize_error_field(value: &str) -> Option<String> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return None;
     }
+    let mut out = String::with_capacity(trimmed.len().min(MAX_ERROR_FIELD_CHARS));
+    let mut chars = trimmed.chars();
+    for ch in chars.by_ref().take(MAX_ERROR_FIELD_CHARS) {
+        if ch.is_control() {
+            out.push(' ');
+        } else {
+            out.push(ch);
+        }
+    }
+    if chars.next().is_some() {
+        out.push_str("...");
+    }
+    Some(out)
+}
+
+fn extract_safe_http_error(body: &[u8]) -> Option<String> {
+    let parsed: StructuredHttpError = serde_json::from_slice(body).ok()?;
+    match parsed.error {
+        ErrorField::OAuth2(error) => {
+            let error = sanitize_error_field(&error);
+            let description = parsed
+                .error_description
+                .as_deref()
+                .and_then(sanitize_error_field);
+            match (error, description) {
+                (Some(err), Some(desc)) => Some(format!("error={err}, error_description={desc}")),
+                (Some(err), None) => Some(format!("error={err}")),
+                (None, Some(desc)) => Some(format!("error_description={desc}")),
+                (None, None) => None,
+            }
+        }
+        ErrorField::GoogleApi { status, message } => {
+            let status = status.as_deref().and_then(sanitize_error_field);
+            let message = message.as_deref().and_then(sanitize_error_field);
+            match (status, message) {
+                (Some(s), Some(m)) => Some(format!("status={s}, message={m}")),
+                (Some(s), None) => Some(format!("status={s}")),
+                (None, Some(m)) => Some(format!("message={m}")),
+                (None, None) => None,
+            }
+        }
+    }
+}
+
+async fn read_bounded_body(mut response: reqwest::Response) -> Option<Vec<u8>> {
+    if response
+        .content_length()
+        .is_some_and(|len| len > MAX_ERROR_BODY_BYTES as u64)
+    {
+        return None;
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.ok()? {
+        if body.len().saturating_add(chunk.len()) > MAX_ERROR_BODY_BYTES {
+            return None;
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Some(body)
+}
+
+async fn extract_safe_error_from_response(response: reqwest::Response) -> Option<String> {
+    let body = read_bounded_body(response).await?;
+    extract_safe_http_error(&body)
+}
+
+pub(crate) async fn from_http_response(response: reqwest::Response, msg: &str) -> CredentialsError {
+    let status = response.status();
+    let status_err = response.error_for_status_ref().err();
+    let transient = status_err
+        .as_ref()
+        .map_or_else(|| is_retryable_code(status), is_retryable);
+    let detail = extract_safe_error_from_response(response).await;
+    let message = match detail {
+        Some(detail) => format!("{msg}: HTTP {status} ({detail})"),
+        None => format!("{msg}: HTTP {status}"),
+    };
+    match status_err {
+        Some(err) => CredentialsError::new(transient, message, err),
+        None => CredentialsError::from_msg(transient, message),
+    }
+}
+
+pub(crate) async fn gax_error_from_http_response(response: reqwest::Response) -> GaxError {
+    let status = response.status();
+    let err_headers = response.headers().clone();
+    let payload = match extract_safe_error_from_response(response).await {
+        Some(detail) => bytes::Bytes::from(detail),
+        None => {
+            bytes::Bytes::from_static(status.canonical_reason().unwrap_or("HTTP error").as_bytes())
+        }
+    };
+    GaxError::http(status.as_u16(), err_headers, payload)
 }
 
 /// A helper to create a non-retryable error.
@@ -146,12 +256,52 @@ fn is_retryable_code(code: StatusCode) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use bytes::Bytes;
     use http::HeaderMap;
+    use httptest::{Expectation, Server, matchers::*, responders::*};
+    use serde_json::json;
     use std::num::ParseIntError;
     use test_case::test_case;
+
+    pub(crate) const CANARY_SECRET: &str = "CANARY_SECRET_TOKEN_9f8a7b6c";
+
+    /// Asserts that `secret` does not appear in `Display`, `Debug`, or any
+    /// link in the `Error::source()` chain of `err`.
+    #[track_caller]
+    pub(crate) fn assert_error_chain_redacts(err: &(dyn Error + 'static), secret: &str) {
+        let mut current: Option<&(dyn Error + 'static)> = Some(err);
+        let mut depth = 0;
+        while let Some(e) = current {
+            let display = format!("{e}");
+            assert!(
+                !display.contains(secret),
+                "secret leaked in Display at depth {depth}: {display}"
+            );
+            let debug = format!("{e:?}");
+            assert!(
+                !debug.contains(secret),
+                "secret leaked in Debug at depth {depth}: {debug}"
+            );
+            current = e.source();
+            depth += 1;
+        }
+    }
+
+    async fn fetch_test_response(status: u16, body: impl Into<Vec<u8>>) -> reqwest::Response {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/err"))
+                .respond_with(status_code(status).body(body.into())),
+        );
+        let client = crate::http_client::builder().build().unwrap();
+        client
+            .get(server.url("/err").to_string())
+            .send()
+            .await
+            .unwrap()
+    }
 
     #[test_case(StatusCode::INTERNAL_SERVER_ERROR)]
     #[test_case(StatusCode::BAD_GATEWAY)]
@@ -189,6 +339,7 @@ mod tests {
 
     #[test_case(GaxError::http(503, HeaderMap::new(), Bytes::from("test")), true ; "retryable http status")]
     #[test_case(GaxError::http(404, HeaderMap::new(), Bytes::from("test")), false ; "non-retryable http status")]
+    #[test_case(GaxError::http(302, HeaderMap::new(), Bytes::from("test")), false ; "redirect http status")]
     #[test_case(GaxError::authentication(CredentialsError::new(true, "msg", "NaN".parse::<u32>().unwrap_err())), true ; "transient credentials error")]
     #[test_case(GaxError::authentication(CredentialsError::new(false, "msg", "NaN".parse::<u32>().unwrap_err())), false ; "permanent credentials error")]
     #[test_case(GaxError::io("some io error"), false ; "io error fallback")]
@@ -196,5 +347,184 @@ mod tests {
     fn test_is_gax_error_retryable(gax_err: GaxError, expected: bool) {
         let cred_err = from_gax_error(gax_err, "some msg");
         assert_eq!(cred_err.is_transient(), expected);
+    }
+
+    #[test_case(StatusCode::FOUND ; "302 found")]
+    #[test_case(StatusCode::TEMPORARY_REDIRECT ; "307 temporary redirect")]
+    #[tokio::test]
+    async fn from_http_response_redirect_is_non_retryable(status: StatusCode) {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/redirect")).respond_with(
+                status_code(status.as_u16())
+                    .insert_header("Location", "http://example.invalid/other")
+                    .body(format!("redirect body {CANARY_SECRET}")),
+            ),
+        );
+
+        let client = crate::http_client::LazyClient::new();
+        let response = client
+            .get()
+            .await
+            .expect("client build should succeed")
+            .get(server.url("/redirect").to_string())
+            .send()
+            .await
+            .expect("request should succeed without following redirect");
+        assert_eq!(response.status(), status);
+
+        let err = from_http_response(response, "failed to fetch").await;
+        assert!(!err.is_transient(), "{err:?}");
+        let display = err.to_string();
+        assert!(display.contains("failed to fetch"), "{display}");
+        assert!(display.contains(&status.to_string()), "{display}");
+        assert_error_chain_redacts(&err, CANARY_SECRET);
+    }
+
+    #[test_case(401, false ; "401 non-transient")]
+    #[test_case(503, true ; "503 transient")]
+    #[tokio::test]
+    async fn from_http_response_redacts_raw_body(status: u16, expected_transient: bool) {
+        let resp = fetch_test_response(status, format!("raw error: {CANARY_SECRET}")).await;
+        let err = from_http_response(resp, "failed to fetch token").await;
+
+        assert_eq!(err.is_transient(), expected_transient, "{err:?}");
+        assert!(err.to_string().contains("failed to fetch token"), "{err}");
+        assert!(err.to_string().contains(&status.to_string()), "{err}");
+        let req_err = err
+            .source()
+            .and_then(|e| e.downcast_ref::<reqwest::Error>())
+            .expect("source should be reqwest::Error");
+        assert_eq!(req_err.status().map(|s| s.as_u16()), Some(status));
+        assert_error_chain_redacts(&err, CANARY_SECRET);
+    }
+
+    #[tokio::test]
+    async fn from_http_response_extracts_oauth2_error_and_drops_sibling_secrets() {
+        let body = json!({
+            "error": "invalid_grant",
+            "error_description": "Token has been expired or revoked.",
+            "access_token": CANARY_SECRET,
+            "refresh_token": CANARY_SECRET,
+        })
+        .to_string();
+        let resp = fetch_test_response(400, body).await;
+        let err = from_http_response(resp, "failed to exchange token").await;
+
+        assert!(!err.is_transient(), "{err:?}");
+        let msg = err.to_string();
+        assert!(msg.contains("invalid_grant"), "{msg}");
+        assert!(msg.contains("Token has been expired or revoked."), "{msg}");
+        assert_error_chain_redacts(&err, CANARY_SECRET);
+    }
+
+    #[tokio::test]
+    async fn from_http_response_extracts_google_api_error_and_drops_sibling_secrets() {
+        let body = json!({
+            "error": {
+                "code": 403,
+                "status": "PERMISSION_DENIED",
+                "message": "The caller does not have permission",
+                "secret": CANARY_SECRET,
+            },
+            "subject_token": CANARY_SECRET,
+        })
+        .to_string();
+        let resp = fetch_test_response(403, body).await;
+        let err = from_http_response(resp, "failed to fetch token").await;
+
+        assert!(!err.is_transient(), "{err:?}");
+        let msg = err.to_string();
+        assert!(msg.contains("PERMISSION_DENIED"), "{msg}");
+        assert!(msg.contains("The caller does not have permission"), "{msg}");
+        assert_error_chain_redacts(&err, CANARY_SECRET);
+    }
+
+    #[tokio::test]
+    async fn from_http_response_redacts_json_without_error_fields() {
+        let body = json!({
+            "access_token": CANARY_SECRET,
+            "id_token": CANARY_SECRET,
+        })
+        .to_string();
+        let resp = fetch_test_response(400, body).await;
+        let err = from_http_response(resp, "failed to fetch token").await;
+
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(err.to_string().contains("400"), "{err}");
+        assert_error_chain_redacts(&err, CANARY_SECRET);
+    }
+
+    #[test_case(302 ; "302 Found")]
+    #[test_case(307 ; "307 Temporary Redirect")]
+    #[tokio::test]
+    async fn from_http_response_handles_3xx_without_panicking(status: u16) {
+        let resp = fetch_test_response(status, format!("redirect body {CANARY_SECRET}")).await;
+        let err = from_http_response(resp, "failed to fetch token").await;
+
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(err.to_string().contains(&status.to_string()), "{err}");
+        assert_error_chain_redacts(&err, CANARY_SECRET);
+    }
+
+    #[tokio::test]
+    async fn from_http_response_bounds_oversized_body_and_long_fields() {
+        let oversized = format!(
+            r#"{{"error":"invalid_request","error_description":"{} {CANARY_SECRET}"}}"#,
+            "a".repeat(MAX_ERROR_BODY_BYTES + 1024)
+        );
+        let resp = fetch_test_response(400, oversized).await;
+        let err = from_http_response(resp, "failed to fetch token").await;
+        assert!(err.to_string().contains("400"), "{err}");
+        assert!(!err.to_string().contains("invalid_request"), "{err}");
+        assert_error_chain_redacts(&err, CANARY_SECRET);
+
+        // Long multibyte description within body size limit is truncated safely
+        // and control characters are sanitized.
+        let long_desc = format!("line1\nline2\r\t{}", "é".repeat(MAX_ERROR_FIELD_CHARS + 50));
+        let body = json!({
+            "error": "invalid_request",
+            "error_description": long_desc,
+        })
+        .to_string();
+        let resp = fetch_test_response(400, body).await;
+        let err = from_http_response(resp, "failed to fetch token").await;
+        let msg = err.to_string();
+        assert!(msg.contains("line1 line2"), "{msg}");
+        assert!(msg.contains("..."), "{msg}");
+        assert!(!msg.contains('\n'), "{msg}");
+        assert!(!msg.contains('\r'), "{msg}");
+    }
+
+    #[tokio::test]
+    async fn gax_error_from_http_response_redacts_raw_and_preserves_structured_error() {
+        let raw_resp = fetch_test_response(500, format!("raw server dump {CANARY_SECRET}")).await;
+        let raw_err = gax_error_from_http_response(raw_resp).await;
+        assert_eq!(raw_err.http_status_code(), Some(500));
+        assert_error_chain_redacts(&raw_err, CANARY_SECRET);
+        if let Some(payload) = raw_err.http_payload() {
+            let s = String::from_utf8_lossy(payload);
+            assert!(!s.contains(CANARY_SECRET), "{s}");
+        }
+
+        let json_body = json!({
+            "error": {
+                "code": 403,
+                "status": "PERMISSION_DENIED",
+                "message": "denied",
+                "secret": CANARY_SECRET,
+            },
+            "access_token": CANARY_SECRET,
+        })
+        .to_string();
+        let json_resp = fetch_test_response(403, json_body).await;
+        let json_err = gax_error_from_http_response(json_resp).await;
+        assert_eq!(json_err.http_status_code(), Some(403));
+        assert!(
+            json_err.to_string().contains("PERMISSION_DENIED"),
+            "{json_err}"
+        );
+        assert!(json_err.to_string().contains("denied"), "{json_err}");
+        assert_error_chain_redacts(&json_err, CANARY_SECRET);
     }
 }

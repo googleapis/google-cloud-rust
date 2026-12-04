@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::universe_domain::DEFAULT_UNIVERSE_DOMAIN;
+use crate::universe_domain::{DEFAULT_UNIVERSE_DOMAIN, is_valid_dns_label};
 use google_cloud_gax::client_builder::Error as BuilderError;
 #[cfg(any(test, feature = "_internal-http-client"))]
 use google_cloud_gax::error::Error;
@@ -129,15 +129,6 @@ fn parse_host_in_universe(
         _ => UniverseHost::Other,
     };
     Some(kind)
-}
-
-fn is_valid_dns_label(label: &str) -> bool {
-    !label.is_empty()
-        && !label.starts_with('-')
-        && !label.ends_with('-')
-        && label
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
 
 fn origin_and_header(

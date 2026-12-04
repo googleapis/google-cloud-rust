@@ -34,6 +34,7 @@ use google_cloud_api::model::HttpBody;
 use google_cloud_auth::credentials::{
     Builder as CredentialsBuilder, CacheableResource, Credentials,
 };
+use google_cloud_auth::internal::TargetEndpoint;
 use google_cloud_gax::Result;
 use google_cloud_gax::backoff_policy::BackoffPolicy;
 use google_cloud_gax::client_builder::Error as BuilderError;
@@ -91,9 +92,12 @@ impl ReqwestClient {
         if config.disable_automatic_decompression {
             builder = builder.no_gzip().no_brotli().no_deflate().no_zstd();
         }
-        if config.disable_follow_redirects {
-            builder = builder.redirect(::reqwest::redirect::Policy::none());
-        }
+        let redirect_policy = if config.disable_follow_redirects {
+            ::reqwest::redirect::Policy::none()
+        } else {
+            same_origin_redirect_policy()
+        };
+        builder = builder.redirect(redirect_policy);
         if let Some(timeout) = config.connect_timeout {
             builder = builder.connect_timeout(timeout);
         }
@@ -475,6 +479,14 @@ impl ReqwestClient {
         retry_loop(inner, sleep, idempotent, throttler, retry, backoff).await
     }
 
+    fn target_endpoint_from_request(request: &reqwest::Request) -> TargetEndpoint {
+        let target = TargetEndpoint::new(request.url().host_str().unwrap_or(""));
+        match request.headers().get(http::header::HOST) {
+            Some(host) => target.with_authority(host.to_str().unwrap_or("")),
+            None => target,
+        }
+    }
+
     async fn request(
         &self,
         mut builder: reqwest::RequestBuilder,
@@ -490,6 +502,9 @@ impl ReqwestClient {
             builder = builder.timeout(timeout);
         }
 
+        let request = builder.build().map_err(map_send_error)?;
+        let target_endpoint = Self::target_endpoint_from_request(&request);
+
         use google_cloud_gax::options::internal::RequestOptionsExt;
         let mut headers = options
             .get_extension::<http::HeaderMap>()
@@ -499,7 +514,9 @@ impl ReqwestClient {
         // Sanitize user custom headers by stripping away any keys conflicting with system headers or authentication headers.
         sanitize_custom_headers(&mut headers);
 
-        let cred_headers = match self.cred.headers(Extensions::new()).await {
+        let mut cred_extensions = Extensions::new();
+        cred_extensions.insert(target_endpoint);
+        let cred_headers = match self.cred.headers(cred_extensions).await {
             Err(e) => return Err(Error::authentication(e)),
             Ok(CacheableResource::New { data, .. }) => data,
             Ok(CacheableResource::NotModified) => unreachable!("headers are not cached"),
@@ -527,7 +544,8 @@ impl ReqwestClient {
             );
         }
 
-        builder = builder.headers(headers);
+        let builder =
+            ::reqwest::RequestBuilder::from_parts(self.inner.clone(), request).headers(headers);
 
         builder.build().map_err(map_send_error)
     }
@@ -634,6 +652,26 @@ impl ReqwestClient {
             .clone()
             .unwrap_or_else(|| self.polling_backoff_policy.clone())
     }
+}
+
+fn same_origin_redirect_policy() -> ::reqwest::redirect::Policy {
+    ::reqwest::redirect::Policy::custom(|attempt| {
+        let Some(origin_url) = attempt.previous().first() else {
+            return attempt.stop();
+        };
+        if !is_same_origin_redirect(origin_url, attempt.url()) {
+            return attempt.stop();
+        }
+        ::reqwest::redirect::Policy::default().redirect(attempt)
+    })
+}
+
+fn is_same_origin_redirect(previous: &Url, next: &Url) -> bool {
+    matches!(previous.scheme(), "http" | "https")
+        && matches!(next.scheme(), "http" | "https")
+        && next.username().is_empty()
+        && next.password().is_none()
+        && next.origin() == previous.origin()
 }
 
 pub fn map_send_error(err: ::reqwest::Error) -> Error {
@@ -1003,6 +1041,60 @@ mod tests {
         // a `/`. Make sure everything still works.
         let client = ReqwestClient::new(config, "https://test.googleapis.com").await?;
         assert_eq!(client.host, expected_host);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn custom_host_header_does_not_override_computed_host() -> anyhow::Result<()> {
+        use google_cloud_gax::options::internal::RequestOptionsExt;
+
+        let mut global_headers = HeaderMap::new();
+        global_headers.insert(
+            http::header::HOST,
+            HeaderValue::from_static("global-override.example.com"),
+        );
+        global_headers.insert(
+            http::header::HeaderName::from_static("x-global-custom"),
+            HeaderValue::from_static("global-val"),
+        );
+
+        let mut config = ClientConfig::default();
+        config.endpoint = Some("https://private.googleapis.com".to_string());
+        config.cred = Some(Anonymous::new().build());
+        config.extensions.insert(global_headers);
+
+        let client = ReqwestClient::new(config, "https://test.googleapis.com").await?;
+
+        let mut request_headers = HeaderMap::new();
+        request_headers.insert(
+            http::header::HOST,
+            HeaderValue::from_static("request-override.example.com"),
+        );
+        request_headers.insert(
+            http::header::HeaderName::from_static("x-request-custom"),
+            HeaderValue::from_static("request-val"),
+        );
+        let options = RequestOptions::default().insert_extension(request_headers);
+
+        let builder = client.builder(Method::GET, "/v1/resource".to_string());
+        let request = client.request(builder, &options, None).await?;
+        assert_eq!(
+            request
+                .headers()
+                .get(http::header::HOST)
+                .and_then(|v| v.to_str().ok()),
+            Some("test.googleapis.com"),
+            "{request:?}"
+        );
+        assert_eq!(
+            request
+                .headers()
+                .get("x-request-custom")
+                .and_then(|v| v.to_str().ok()),
+            Some("request-val"),
+            "{request:?}"
+        );
 
         Ok(())
     }
@@ -1377,6 +1469,429 @@ mod tests {
         let body = resp.into_body();
         assert_eq!(body.content_type, "text/plain");
         assert_eq!(body.data, bytes::Bytes::from_static(b"raw output"));
+
+        Ok(())
+    }
+
+    #[test_case("https://service.googleapis.com/a", "https://service.googleapis.com/b", true; "same origin https")]
+    #[test_case("https://service.googleapis.com/a", "HTTPS://SERVICE.GOOGLEAPIS.COM:443/b", true; "same origin case insensitive default port")]
+    #[test_case("http://127.0.0.1:8080/a", "http://127.0.0.1:8080/b", true; "same origin local http")]
+    #[test_case("http://[::1]:8080/a", "http://[::1]:8080/b", true; "same origin ipv6")]
+    #[test_case("https://service.googleapis.com/a", "http://service.googleapis.com/b", false; "https to http downgrade")]
+    #[test_case("https://service.googleapis.com/a", "http://service.googleapis.com:443/b", false; "https to http downgrade explicit port")]
+    #[test_case("http://127.0.0.1:8080/a", "https://127.0.0.1:8080/b", false; "http to https scheme change")]
+    #[test_case("https://service.googleapis.com/a", "https://other.example.com/b", false; "cross host")]
+    #[test_case("https://service.my-universe.com/a", "https://service.googleapis.com/b", false; "cross universe")]
+    #[test_case("https://storage.googleapis.com/a", "https://us-central1-storage.googleapis.com/b", false; "different host in same universe")]
+    #[test_case("https://service.googleapis.com/a", "https://service.googleapis.com:8443/b", false; "different port")]
+    #[test_case("https://service.googleapis.com/a", "https://service.googleapis.com./b", false; "trailing dot host")]
+    #[test_case("https://service.googleapis.com/a", "https://user:pass@service.googleapis.com/b", false; "userinfo user and pass")]
+    #[test_case("https://service.googleapis.com/a", "https://user@service.googleapis.com/b", false; "userinfo user only")]
+    #[test_case("https://service.googleapis.com/a", "https://:pass@service.googleapis.com/b", false; "userinfo pass only")]
+    #[test_case("https://service.googleapis.com/a", "ftp://service.googleapis.com/b", false; "non http scheme")]
+    fn same_origin_redirect_check(previous: &str, next: &str, want: bool) -> anyhow::Result<()> {
+        let previous = Url::parse(previous)?;
+        let next = Url::parse(next)?;
+        assert_eq!(super::is_same_origin_redirect(&previous, &next), want);
+        Ok(())
+    }
+
+    fn sensitive_test_credentials() -> Credentials {
+        use google_cloud_auth::credentials::EntityTag;
+
+        let mut cred = MockCredentials::new();
+        cred.expect_universe_domain().returning(|| None);
+        cred.expect_headers().returning(|_| {
+            let mut headers = HeaderMap::new();
+            let mut api_key = HeaderValue::from_static("secret-api-key");
+            api_key.set_sensitive(true);
+            headers.insert("x-goog-api-key", api_key);
+            headers.insert(
+                "x-allowed-locations",
+                HeaderValue::from_static("0x12345678"),
+            );
+            headers.insert(
+                http::header::AUTHORIZATION,
+                HeaderValue::from_static("Bearer secret-token"),
+            );
+            Ok(CacheableResource::New {
+                data: headers,
+                entity_tag: EntityTag::default(),
+            })
+        });
+        cred.into()
+    }
+
+    #[test_case(301, Method::POST; "301 POST")]
+    #[test_case(302, Method::POST; "302 POST")]
+    #[test_case(307, Method::POST; "307 POST")]
+    #[test_case(308, Method::POST; "308 POST")]
+    #[test_case(301, Method::PUT; "301 PUT")]
+    #[test_case(302, Method::PUT; "302 PUT")]
+    #[test_case(307, Method::PUT; "307 PUT")]
+    #[test_case(308, Method::PUT; "308 PUT")]
+    #[tokio::test]
+    async fn default_does_not_follow_cross_origin_redirects(
+        status: u16,
+        method: Method,
+    ) -> anyhow::Result<()> {
+        let origin = Server::run();
+        let trap = Server::run();
+        let trap_url = trap.url_str("/steal");
+        trap.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200).body("{}")),
+        );
+        origin.expect(
+            Expectation::matching(all_of![
+                request::method_path(method.as_str().to_string(), "/v1/resource"),
+                request::headers(contains(("x-goog-api-key", "secret-api-key"))),
+                request::headers(contains(("x-goog-user-project", "quota-proj"))),
+                request::headers(contains(("x-goog-request-params", "name=projects/p"))),
+                request::headers(contains(("x-allowed-locations", "0x12345678"))),
+                request::headers(contains(key("host"))),
+                request::body(json_decoded(eq(serde_json::json!({"secret": "payload"})))),
+            ])
+            .times(1)
+            .respond_with(status_code(status).append_header("Location", trap_url.as_str())),
+        );
+
+        let mut config = ClientConfig::default();
+        config.cred = Some(sensitive_test_credentials());
+        let client = ReqwestClient::new(config, &origin.url_str("/")).await?;
+
+        let builder = client
+            .builder(method, "v1/resource".to_string())
+            .header("x-goog-request-params", "name=projects/p");
+        let mut options = RequestOptions::default();
+        options.set_quota_project("quota-proj");
+        let body = serde_json::json!({"secret": "payload"});
+
+        let err = client
+            .execute::<serde_json::Value, wkt::Empty>(builder, Some(body), options)
+            .await
+            .expect_err("redirect response should not be followed");
+        assert_eq!(err.http_status_code(), Some(status), "{err:?}");
+        assert_eq!(
+            err.http_headers().and_then(|h| h.get("location")),
+            Some(&HeaderValue::from_str(&trap_url)?),
+            "{err:?}"
+        );
+        Ok(())
+    }
+
+    #[test_case(
+        None,
+        "https://storage.googleapis.com",
+        "storage.googleapis.com",
+        "storage.googleapis.com";
+        "default global"
+    )]
+    #[test_case(
+        Some("https://private.googleapis.com"),
+        "https://iam.googleapis.com",
+        "private.googleapis.com",
+        "iam.googleapis.com";
+        "vpc-sc iam preserves endpoint and authority"
+    )]
+    #[test_case(
+        Some("https://storage.us-central1.rep.googleapis.com"),
+        "https://storage.googleapis.com",
+        "storage.us-central1.rep.googleapis.com",
+        "storage.us-central1.rep.googleapis.com";
+        "regional endpoint"
+    )]
+    #[test_case(
+        Some("https://storage.us-central1.rep.mtls.googleapis.com"),
+        "https://storage.googleapis.com",
+        "storage.us-central1.rep.mtls.googleapis.com",
+        "storage.googleapis.com";
+        "regional mtls preserves endpoint"
+    )]
+    #[test_case(
+        Some("http://localhost:8080"),
+        "https://storage.googleapis.com",
+        "localhost",
+        "localhost";
+        "emulator"
+    )]
+    #[tokio::test]
+    async fn passes_target_endpoint_to_credentials(
+        endpoint_override: Option<&str>,
+        default_endpoint: &str,
+        want_endpoint: &str,
+        want_authority: &str,
+    ) -> TestResult {
+        use google_cloud_auth::credentials::EntityTag;
+
+        let want = TargetEndpoint::new(want_endpoint).with_authority(want_authority);
+        let mut cred = MockCredentials::new();
+        cred.expect_universe_domain().returning(|| None);
+        cred.expect_headers().times(2).returning(move |extensions| {
+            assert_eq!(extensions.get::<TargetEndpoint>(), Some(&want));
+            Ok(CacheableResource::New {
+                entity_tag: EntityTag::default(),
+                data: HeaderMap::new(),
+            })
+        });
+
+        let mut config = ClientConfig::default();
+        config.endpoint = endpoint_override.map(String::from);
+        config.cred = Some(cred.into());
+        let client = ReqwestClient::new(config, default_endpoint).await?;
+
+        // 1. Standard JSON RPC builder path.
+        let builder = client.builder(Method::GET, "/v1/test".to_string());
+        let _ = client
+            .request(builder, &RequestOptions::default(), None)
+            .await?;
+
+        // 2. Plain HttpRequestBuilder path.
+        let _ = client
+            .http_builder(Method::GET, "/v1/test")
+            .build_for_tests()
+            .await?;
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn default_does_not_follow_same_origin_or_http_builder_redirects() -> anyhow::Result<()> {
+        let origin = Server::run();
+        let trap = Server::run();
+        let trap_url = trap.url_str("/steal");
+        trap.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200).body("{}")),
+        );
+        origin.expect(
+            Expectation::matching(request::method_path("GET", "/start"))
+                .times(1)
+                .respond_with(status_code(302).append_header("Location", "/final")),
+        );
+        origin.expect(
+            Expectation::matching(request::method_path("GET", "/final"))
+                .times(0)
+                .respond_with(status_code(200).body("{}")),
+        );
+        origin.expect(
+            Expectation::matching(request::method_path("PUT", "/upload"))
+                .times(1)
+                .respond_with(status_code(307).append_header("Location", trap_url.as_str())),
+        );
+
+        let mut config = ClientConfig::default();
+        config.cred = Some(sensitive_test_credentials());
+        let client = ReqwestClient::new(config, &origin.url_str("/")).await?;
+
+        // Same-origin redirect is not followed by default.
+        let builder = client.builder(Method::GET, "start".to_string());
+        let err = client
+            .execute::<NoBody, wkt::Empty>(builder, None, RequestOptions::default())
+            .await
+            .expect_err("same-origin redirect should not be followed by default");
+        assert_eq!(err.http_status_code(), Some(302), "{err:?}");
+
+        // `http_builder_with_url` also does not follow redirects past `validate_url()`.
+        let response = client
+            .http_builder_with_url(
+                Method::PUT,
+                &origin.url_str("/upload"),
+                &origin.url_str("/"),
+            )?
+            .body("upload-payload")
+            .send(RequestOptions::default(), AttemptInfo::new(0))
+            .await?;
+        assert_eq!(response.status(), reqwest::StatusCode::TEMPORARY_REDIRECT);
+        assert_eq!(
+            response.headers().get("location"),
+            Some(&HeaderValue::from_str(&trap_url)?)
+        );
+        Ok(())
+    }
+
+    #[test_case(301, Method::POST; "301 POST")]
+    #[test_case(302, Method::POST; "302 POST")]
+    #[test_case(307, Method::POST; "307 POST")]
+    #[test_case(308, Method::POST; "308 POST")]
+    #[test_case(301, Method::PUT; "301 PUT")]
+    #[test_case(302, Method::PUT; "302 PUT")]
+    #[test_case(307, Method::PUT; "307 PUT")]
+    #[test_case(308, Method::PUT; "308 PUT")]
+    #[tokio::test]
+    async fn opt_in_follow_redirects_blocks_cross_origin(
+        status: u16,
+        method: Method,
+    ) -> anyhow::Result<()> {
+        let origin = Server::run();
+        let trap = Server::run();
+        let trap_url = trap.url_str("/steal");
+        trap.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200).body("{}")),
+        );
+        origin.expect(
+            Expectation::matching(request::method_path(
+                method.as_str().to_string(),
+                "/v1/resource",
+            ))
+            .times(1)
+            .respond_with(status_code(status).append_header("Location", trap_url.as_str())),
+        );
+
+        let mut config = ClientConfig::default();
+        config.disable_follow_redirects = false;
+        config.cred = Some(sensitive_test_credentials());
+        let client = ReqwestClient::new(config, &origin.url_str("/")).await?;
+
+        let builder = client.builder(method, "v1/resource".to_string());
+        let mut options = RequestOptions::default();
+        options.set_quota_project("quota-proj");
+        let body = serde_json::json!({"secret": "payload"});
+
+        let err = client
+            .execute::<serde_json::Value, wkt::Empty>(builder, Some(body), options)
+            .await
+            .expect_err("cross-origin redirect must not be followed even when opted in");
+        assert_eq!(err.http_status_code(), Some(status), "{err:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn opt_in_follow_redirects_allows_same_origin_and_blocks_unsafe() -> anyhow::Result<()> {
+        let origin = Server::run();
+        let trap = Server::run();
+        let trap_url = trap.url_str("/steal");
+        let protocol_relative = format!("//{}/steal", trap.addr());
+        let userinfo_url = format!("http://user:pass@{}/blocked", origin.addr());
+        let scheme_change_url = format!("https://{}/blocked", origin.addr());
+        trap.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200).body("{}")),
+        );
+        origin.expect(
+            Expectation::matching(request::method_path("GET", "/start"))
+                .times(1)
+                .respond_with(status_code(302).append_header("Location", "/final")),
+        );
+        origin.expect(
+            Expectation::matching(request::method_path("GET", "/final"))
+                .times(1)
+                .respond_with(status_code(200).body("{}")),
+        );
+        origin.expect(
+            Expectation::matching(request::method_path("GET", "/userinfo"))
+                .times(1)
+                .respond_with(status_code(302).append_header("Location", userinfo_url.as_str())),
+        );
+        origin.expect(
+            Expectation::matching(request::method_path("GET", "/scheme-change"))
+                .times(1)
+                .respond_with(
+                    status_code(302).append_header("Location", scheme_change_url.as_str()),
+                ),
+        );
+        origin.expect(
+            Expectation::matching(request::method_path("GET", "/blocked"))
+                .times(0)
+                .respond_with(status_code(200).body("{}")),
+        );
+        origin.expect(
+            Expectation::matching(request::method_path("GET", "/proto-rel"))
+                .times(1)
+                .respond_with(
+                    status_code(302).append_header("Location", protocol_relative.as_str()),
+                ),
+        );
+        origin.expect(
+            Expectation::matching(request::method_path("PUT", "/upload"))
+                .times(1)
+                .respond_with(status_code(307).append_header("Location", trap_url.as_str())),
+        );
+
+        let mut config = ClientConfig::default();
+        config.disable_follow_redirects = false;
+        config.cred = Some(Anonymous::new().build());
+        let client = ReqwestClient::new(config, &origin.url_str("/")).await?;
+
+        // Same-origin redirect is followed when opted in.
+        let builder = client.builder(Method::GET, "start".to_string());
+        let resp: Response<wkt::Empty> = client
+            .execute(builder, None::<NoBody>, RequestOptions::default())
+            .await?;
+        assert_eq!(resp.into_body(), wkt::Empty::default());
+
+        // Userinfo redirect on same host/port is blocked.
+        let builder = client.builder(Method::GET, "userinfo".to_string());
+        let err = client
+            .execute::<NoBody, wkt::Empty>(builder, None, RequestOptions::default())
+            .await
+            .expect_err("userinfo redirect should be blocked");
+        assert_eq!(err.http_status_code(), Some(302), "{err:?}");
+
+        // Scheme change redirect on same host/port is blocked.
+        let builder = client.builder(Method::GET, "scheme-change".to_string());
+        let err = client
+            .execute::<NoBody, wkt::Empty>(builder, None, RequestOptions::default())
+            .await
+            .expect_err("scheme change redirect should be blocked");
+        assert_eq!(err.http_status_code(), Some(302), "{err:?}");
+
+        // Protocol-relative cross-origin redirect is blocked.
+        let builder = client.builder(Method::GET, "proto-rel".to_string());
+        let err = client
+            .execute::<NoBody, wkt::Empty>(builder, None, RequestOptions::default())
+            .await
+            .expect_err("protocol-relative cross-origin redirect should be blocked");
+        assert_eq!(err.http_status_code(), Some(302), "{err:?}");
+
+        // `http_builder_with_url` cross-origin redirect is blocked even when opted in.
+        let response = client
+            .http_builder_with_url(
+                Method::PUT,
+                &origin.url_str("/upload"),
+                &origin.url_str("/"),
+            )?
+            .body("upload-payload")
+            .send(RequestOptions::default(), AttemptInfo::new(0))
+            .await?;
+        assert_eq!(response.status(), reqwest::StatusCode::TEMPORARY_REDIRECT);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn http_builder_with_url_passes_dynamic_target_endpoint() -> TestResult {
+        use google_cloud_auth::credentials::EntityTag;
+
+        let want = TargetEndpoint::new("storage.us-central1.rep.googleapis.com")
+            .with_authority("storage.us-central1.rep.googleapis.com");
+        let mut cred = MockCredentials::new();
+        cred.expect_universe_domain().returning(|| None);
+        cred.expect_headers().times(1).returning(move |extensions| {
+            assert_eq!(extensions.get::<TargetEndpoint>(), Some(&want));
+            Ok(CacheableResource::New {
+                entity_tag: EntityTag::default(),
+                data: HeaderMap::new(),
+            })
+        });
+
+        let mut config = ClientConfig::default();
+        config.cred = Some(cred.into());
+        let client = ReqwestClient::new(config, "https://storage.googleapis.com").await?;
+
+        // Dynamic regional upload URL on a client configured with the global endpoint.
+        let _ = client
+            .http_builder_with_url(
+                Method::PUT,
+                "https://storage.us-central1.rep.googleapis.com/upload/storage/v1/b/bucket/o",
+                "https://storage.googleapis.com",
+            )?
+            .build_for_tests()
+            .await?;
 
         Ok(())
     }

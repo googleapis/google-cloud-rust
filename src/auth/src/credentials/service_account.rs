@@ -80,6 +80,7 @@ use crate::errors::{self};
 use crate::headers_util::AuthHeadersBuilder;
 use crate::token::{CachedTokenProvider, Token, TokenProvider};
 use crate::token_cache::TokenCache;
+use crate::universe_domain::is_default_universe_domain;
 use crate::{BuildResult, Result};
 use async_trait::async_trait;
 use http::{Extensions, HeaderMap};
@@ -209,6 +210,7 @@ pub struct Builder {
     quota_project_id: Option<String>,
     universe_domain: Option<String>,
     iam_endpoint_override: Option<String>,
+    is_access_boundary_enabled: bool,
 }
 
 impl Builder {
@@ -225,6 +227,7 @@ impl Builder {
             quota_project_id: None,
             universe_domain: None,
             iam_endpoint_override: None,
+            is_access_boundary_enabled: true,
         }
     }
 
@@ -300,6 +303,11 @@ impl Builder {
         self
     }
 
+    pub(crate) fn without_access_boundary(mut self) -> Self {
+        self.is_access_boundary_enabled = false;
+        self
+    }
+
     fn build_token_provider(self) -> BuildResult<ServiceAccountTokenProvider> {
         let service_account_key =
             serde_json::from_value::<ServiceAccountKey>(self.service_account_key)
@@ -370,26 +378,36 @@ impl Builder {
     fn build_credentials(
         self,
     ) -> BuildResult<CredentialsWithAccessBoundary<ServiceAccountCredentials<TokenCache>>> {
+        let is_access_boundary_enabled = self.is_access_boundary_enabled;
         let iam_endpoint = self.iam_endpoint_override.clone();
         let quota_project_id = self.quota_project_id.clone();
         let universe_domain_override = self.universe_domain.clone();
         let token_provider = self.build_token_provider()?;
         let client_email = token_provider.service_account_key.client_email.clone();
-        let universe_domain =
-            universe_domain_override.or(token_provider.service_account_key.universe_domain.clone());
-        let access_boundary_url = crate::access_boundary::service_account_lookup_url(
-            &client_email,
-            iam_endpoint.as_deref(),
-        );
+        let universe_domain = universe_domain_override
+            .or(token_provider.service_account_key.universe_domain.clone())
+            .as_deref()
+            .map(crate::universe_domain::parse_universe_domain)
+            .transpose()?;
+        let is_default_universe = universe_domain
+            .as_deref()
+            .is_none_or(is_default_universe_domain);
         let creds = ServiceAccountCredentials {
             quota_project_id,
             token_provider: TokenCache::new(token_provider),
             universe_domain,
         };
+        if !is_access_boundary_enabled || !is_default_universe {
+            return Ok(CredentialsWithAccessBoundary::new_no_op(creds));
+        }
+        let access_boundary_url = crate::access_boundary::service_account_lookup_url(
+            &client_email,
+            iam_endpoint.as_deref(),
+        );
 
         Ok(CredentialsWithAccessBoundary::new(
             creds,
-            Some(access_boundary_url),
+            access_boundary_url,
         ))
     }
 
@@ -424,6 +442,12 @@ impl Builder {
         let service_account_key =
             serde_json::from_value::<ServiceAccountKey>(self.service_account_key.clone())
                 .map_err(BuilderError::parsing)?;
+        let _universe_domain = self
+            .universe_domain
+            .as_deref()
+            .or(service_account_key.universe_domain.as_deref())
+            .map(crate::universe_domain::parse_universe_domain)
+            .transpose()?;
         let signing_provider =
             crate::signer::service_account::ServiceAccountSigner::new(service_account_key);
         Ok(crate::signer::Signer {
@@ -933,8 +957,8 @@ mod tests {
         let universe_domain = credentials.universe_domain().await;
         assert_eq!(universe_domain.as_deref(), Some("some-universe-domain.com"));
 
-        let credentials = Builder::new(json_value)
-            .with_universe_domain("other-universe-domain.com")
+        let credentials = Builder::new(json_value.clone())
+            .with_universe_domain("  OTHER-UNIVERSE-DOMAIN.COM. ")
             .build()?;
 
         let universe_domain = credentials.universe_domain().await;
@@ -942,6 +966,27 @@ mod tests {
             universe_domain.as_deref(),
             Some("other-universe-domain.com")
         );
+
+        let mut normalized_json = json_value.clone();
+        normalized_json["universe_domain"] = json!("  SOME-UNIVERSE-DOMAIN.COM. \n");
+        let credentials = Builder::new(normalized_json).build()?;
+        assert_eq!(
+            credentials.try_universe_domain().await?.as_deref(),
+            Some("some-universe-domain.com")
+        );
+
+        let err = Builder::new(json_value.clone())
+            .with_universe_domain("tpc.example/path")
+            .build()
+            .unwrap_err();
+        assert!(err.is_parsing(), "{err:?}");
+
+        let mut invalid_json = json_value;
+        invalid_json["universe_domain"] = json!("");
+        let err = Builder::new(invalid_json.clone()).build().unwrap_err();
+        assert!(err.is_parsing(), "{err:?}");
+        let err = Builder::new(invalid_json).build_signer().unwrap_err();
+        assert!(err.is_parsing(), "{err:?}");
 
         Ok(())
     }
@@ -1161,7 +1206,11 @@ mod tests {
             .maybe_iam_endpoint_override(Some(iam_endpoint))
             .build_credentials()?;
 
-        // let the access boundary background thread update
+        // First headers() call triggers the lazy background fetch and returns immediately.
+        let headers = creds.headers(Extensions::new()).await?;
+        assert!(get_token_from_headers(headers).is_some());
+
+        // Wait for the access boundary background task to update.
         creds.wait_for_boundary().await;
 
         let headers = creds.headers(Extensions::new()).await?;
@@ -1174,6 +1223,36 @@ mod tests {
             "should be 0x1234 but found: {access_boundary:?}"
         );
 
+        Ok(())
+    }
+
+    #[test]
+    #[parallel]
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    fn access_boundary_skipped_for_non_default_universe() -> TestResult {
+        let mut json_non_gdu = get_mock_service_key();
+        json_non_gdu["universe_domain"] = json!("my-universe.com");
+        assert!(Builder::new(json_non_gdu).build_credentials()?.is_no_op());
+
+        assert!(
+            Builder::new(get_mock_service_key())
+                .with_universe_domain("my-universe.com")
+                .build_credentials()?
+                .is_no_op()
+        );
+
+        // Omitted and explicit GDU universe domains remain enabled.
+        assert!(
+            !Builder::new(get_mock_service_key())
+                .build_credentials()?
+                .is_no_op()
+        );
+        assert!(
+            !Builder::new(get_mock_service_key())
+                .with_universe_domain("googleapis.com")
+                .build_credentials()?
+                .is_no_op()
+        );
         Ok(())
     }
 }

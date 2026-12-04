@@ -204,11 +204,10 @@ impl Verifier {
         validation.set_audience(&self.audiences);
 
         let expected_email = self.email.clone();
-        let jwks_url = self.jwks_url.clone();
 
         let cert = self
             .jwk_client
-            .get_or_load_cert(key_id, alg, jwks_url)
+            .get_or_load_cert(&key_id, alg, self.jwks_url.as_deref())
             .await
             .map_err(Error::load_cert)?;
 

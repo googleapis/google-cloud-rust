@@ -77,6 +77,7 @@ use crate::{
     },
     errors,
     headers_util::{self, ID_TOKEN_REQUEST_TYPE, metrics_header_value},
+    http_client::LazyClient,
     retry::{Builder as RetryTokenProviderBuilder, TokenProviderWithRetry},
     token::{CachedTokenProvider, Token, TokenProvider},
     token_cache::TokenCache,
@@ -342,6 +343,7 @@ impl Builder {
             delegates: self.delegates.or(components.delegates),
             include_email: self.include_email,
             target_audience: self.target_audience,
+            http_client: LazyClient::new(),
         };
         Ok(self.retry_builder.build(token_provider))
     }
@@ -378,6 +380,7 @@ pub(crate) struct ImpersonatedTokenProvider {
     pub(crate) delegates: Option<Vec<String>>,
     pub(crate) target_audience: String,
     pub(crate) include_email: Option<bool>,
+    http_client: LazyClient,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq)]
@@ -395,6 +398,7 @@ async fn generate_id_token(
     audience: String,
     include_email: Option<bool>,
     service_account_impersonation_url: &str,
+    http_client: LazyClient,
 ) -> Result<Token> {
     GenerateIdTokenClient::new(
         source_headers,
@@ -403,6 +407,7 @@ async fn generate_id_token(
         include_email,
         service_account_impersonation_url.to_string(),
     )
+    .with_http_client(http_client)
     .fetch()
     .await
 }
@@ -426,14 +431,8 @@ async fn generate_id_token_call(
         .await
         .map_err(GaxError::io)?;
 
-    let status = response.status();
-    if !status.is_success() {
-        let err_headers = response.headers().clone();
-        let err_payload = response
-            .bytes()
-            .await
-            .map_err(|e| GaxError::transport(err_headers.clone(), e))?;
-        return Err(GaxError::http(status.as_u16(), err_headers, err_payload));
+    if !response.status().is_success() {
+        return Err(errors::gax_error_from_http_response(response).await);
     }
 
     Ok(response)
@@ -446,6 +445,7 @@ struct GenerateIdTokenClient {
     audience: String,
     include_email: Option<bool>,
     url: String,
+    http_client: LazyClient,
     retry_policy: Arc<dyn RetryPolicy>,
     backoff_policy: Arc<dyn BackoffPolicy>,
 }
@@ -470,13 +470,24 @@ impl GenerateIdTokenClient {
             audience,
             include_email,
             url,
+            http_client: LazyClient::new(),
             retry_policy: Arc::new(retry_policy),
             backoff_policy: Arc::new(backoff_policy),
         }
     }
 
+    fn with_http_client(mut self, http_client: LazyClient) -> Self {
+        self.http_client = http_client;
+        self
+    }
+
     async fn fetch(self) -> Result<Token> {
-        let client = Client::new();
+        let client = self
+            .http_client
+            .get()
+            .await
+            .map_err(|e| errors::from_http_error(e, MSG))?
+            .clone();
         let body = GenerateIdTokenRequest {
             audience: self.audience,
             delegates: self.delegates,
@@ -533,7 +544,10 @@ impl TokenProvider for ImpersonatedTokenProvider {
             .id_token_url(&self.source_credentials)
             .await?;
 
-        let source_headers = self.source_credentials.headers(Extensions::new()).await?;
+        let source_headers = self
+            .source_credentials
+            .headers(crate::internal::extensions_for_target(&url))
+            .await?;
         let source_headers = match source_headers {
             CacheableResource::New { data, .. } => data,
             CacheableResource::NotModified => {
@@ -547,6 +561,7 @@ impl TokenProvider for ImpersonatedTokenProvider {
             self.target_audience.clone(),
             self.include_email,
             &url,
+            self.http_client.clone(),
         )
         .await
     }
@@ -636,6 +651,39 @@ mod tests {
 
         let err = client.fetch().await.unwrap_err();
         assert!(err.is_transient(), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn test_generate_id_token_does_not_follow_redirects() {
+        let trap = Server::run();
+        trap.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+
+        let server = Server::run();
+        let impersonation_path = "/v1/projects/-/serviceAccounts/test-principal:generateIdToken";
+        server.expect(
+            Expectation::matching(request::method_path("POST", impersonation_path))
+                .times(1)
+                .respond_with(
+                    status_code(307).insert_header("Location", trap.url("/steal").to_string()),
+                ),
+        );
+
+        let mut headers = HeaderMap::new();
+        headers.insert("authorization", "Bearer source-secret".parse().unwrap());
+        let client = GenerateIdTokenClient::new(
+            headers,
+            None,
+            "https://my-service.a.run.app".to_string(),
+            None,
+            server.url(impersonation_path).to_string(),
+        );
+
+        let err = client.fetch().await.unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
     }
 
     #[tokio::test]
@@ -1074,6 +1122,162 @@ mod tests {
             .build()
             .unwrap_err();
         assert!(err.is_parsing(), "{err:?}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_generate_id_token_redacts_error_body() -> TestResult {
+        use crate::errors::tests::{CANARY_SECRET, assert_error_chain_redacts};
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path(
+                "POST",
+                "/v1/projects/-/serviceAccounts/test-principal:generateIdToken",
+            ))
+            .respond_with(status_code(403).body(format!("raw body {CANARY_SECRET}"))),
+        );
+
+        let err = generate_id_token(
+            HeaderMap::new(),
+            None,
+            "https://example.com".to_string(),
+            None,
+            &server
+                .url("/v1/projects/-/serviceAccounts/test-principal:generateIdToken")
+                .to_string(),
+            LazyClient::new(),
+        )
+        .await
+        .unwrap_err();
+
+        assert!(!err.is_transient(), "{err:?}");
+        assert_error_chain_redacts(&err, CANARY_SECRET);
+        Ok(())
+    }
+
+    #[test]
+    fn build_from_json_does_not_spawn_access_boundary() -> TestResult {
+        use crate::credentials::tests::PKCS8_PK;
+
+        // Sync test without a Tokio runtime: verifies neither ID token impersonated
+        // credentials nor their internal source credentials spawn a RAB refresh task
+        // when trust boundaries are enabled.
+        let sources = [
+            json!({
+                "type": "service_account",
+                "client_email": "source@test.iam.gserviceaccount.com",
+                "private_key_id": "test-key-id",
+                "private_key": serde_json::Value::from(PKCS8_PK.clone()),
+                "project_id": "test-project",
+            }),
+            json!({
+                "type": "external_account",
+                "audience": "//iam.googleapis.com/projects/12345/locations/global/workloadIdentityPools/my-pool/providers/my-provider",
+                "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+                "token_url": "http://127.0.0.1:1/token",
+                "credential_source": {
+                    "file": "/nonexistent-test-token-file"
+                }
+            }),
+            json!({
+                "type": "external_account_authorized_user",
+                "audience": "//iam.googleapis.com/locations/global/workforcePools/my-pool/providers/my-provider",
+                "client_id": "test-client-id",
+                "client_secret": "test-client-secret",
+                "refresh_token": "test-refresh-token",
+                "token_url": "http://127.0.0.1:1/oauthtoken",
+            }),
+        ];
+
+        for source in sources {
+            let impersonated_json = json!({
+                "type": "impersonated_service_account",
+                "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/target@test.iam.gserviceaccount.com:generateAccessToken",
+                "source_credentials": source,
+            });
+            let _creds = Builder::new("https://my-service.a.run.app", impersonated_json).build()?;
+        }
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    async fn e2e_idtoken_impersonated_no_access_boundary_calls() -> TestResult {
+        use crate::constants::TRUST_BOUNDARY_HEADER;
+        use crate::credentials::tests::PKCS8_PK;
+
+        let audience = "https://my-service.a.run.app";
+        let token_string = generate_test_id_token(audience);
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/subject_token")).respond_with(
+                json_encoded(json!({
+                    "access_token": "subject-token",
+                })),
+            ),
+        );
+        server.expect(
+            Expectation::matching(request::method_path("POST", "/sts-token")).respond_with(
+                json_encoded(json!({
+                    "access_token": "sts-source-token",
+                    "issued_token_type": "urn:ietf:params:oauth:token-type:access_token",
+                    "token_type": "Bearer",
+                    "expires_in": 3600,
+                })),
+            ),
+        );
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path(
+                    "POST",
+                    "/v1/projects/-/serviceAccounts/target-sa@test.iam.gserviceaccount.com:generateIdToken"
+                ),
+                request::headers(not(contains(key(TRUST_BOUNDARY_HEADER)))),
+            ])
+            .times(2)
+            .respond_with(json_encoded(json!({
+                "token": token_string,
+            }))),
+        );
+
+        let impersonation_url = server
+            .url("/v1/projects/-/serviceAccounts/target-sa@test.iam.gserviceaccount.com:generateAccessToken")
+            .to_string();
+
+        let sa_source = json!({
+            "type": "service_account",
+            "client_email": "source-sa@test.iam.gserviceaccount.com",
+            "private_key_id": "test-key-id",
+            "private_key": serde_json::Value::from(PKCS8_PK.clone()),
+            "project_id": "test-project",
+        });
+        let ext_source = json!({
+            "type": "external_account",
+            "audience": "//iam.googleapis.com/projects/12345/locations/global/workloadIdentityPools/source-pool/providers/source-provider",
+            "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+            "token_url": server.url("/sts-token").to_string(),
+            "credential_source": {
+                "url": server.url("/subject_token").to_string(),
+                "format": {
+                    "type": "json",
+                    "subject_token_field_name": "access_token"
+                }
+            }
+        });
+
+        for source in [sa_source, ext_source] {
+            let impersonated_json = json!({
+                "type": "impersonated_service_account",
+                "service_account_impersonation_url": impersonation_url,
+                "source_credentials": source,
+            });
+            let creds = Builder::new(audience, impersonated_json).build()?;
+            let id_token = creds.id_token().await?;
+            assert_eq!(id_token, token_string);
+        }
 
         Ok(())
     }

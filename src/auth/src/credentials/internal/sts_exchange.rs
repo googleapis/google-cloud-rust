@@ -104,7 +104,7 @@ impl STSHandler {
         headers: http::HeaderMap,
         params: HashMap<&str, String>,
     ) -> Result<TokenResponse> {
-        let mut client_builder = reqwest::Client::builder();
+        let mut client_builder = crate::http_client::builder();
 
         if let Some(path) = self.ca_cert_path {
             client_builder = add_root_cert(client_builder, path).await?;
@@ -465,6 +465,40 @@ mod tests {
             .unwrap_err();
 
         assert!(!err.is_transient(), "{err:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn exchange_token_does_not_follow_redirects() -> TestResult {
+        let trap = Server::run();
+        trap.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("POST", "/sts"))
+                .times(1)
+                .respond_with(
+                    status_code(307).insert_header("Location", trap.url("/steal").to_string()),
+                ),
+        );
+
+        let token_req = ExchangeTokenRequest {
+            url: server.url("/sts").to_string(),
+            subject_token: "secret-subject-token".to_string(),
+            subject_token_type: JWT_TOKEN_TYPE.to_string(),
+            ..ExchangeTokenRequest::default()
+        };
+        let err = STSHandler::default()
+            .exchange_token(token_req)
+            .await
+            .unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(err.to_string().contains("307"), "{err}");
+
         Ok(())
     }
 }

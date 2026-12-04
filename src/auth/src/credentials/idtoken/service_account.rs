@@ -74,7 +74,6 @@ use crate::{BuildResult, credentials::idtoken::IDTokenCredentials};
 use async_trait::async_trait;
 use google_cloud_gax::error::CredentialsError;
 use http::Extensions;
-use reqwest::Client;
 use serde_json::Value;
 use std::sync::Arc;
 
@@ -108,6 +107,7 @@ struct ServiceAccountTokenProvider {
     audience: String,
     target_audience: String,
     token_server_url: String,
+    http_client: crate::http_client::LazyClient,
 }
 
 #[derive(serde::Deserialize)]
@@ -128,7 +128,11 @@ impl TokenProvider for ServiceAccountTokenProvider {
         );
         let assertion = tg.generate()?;
 
-        let client = Client::new();
+        let client = self
+            .http_client
+            .get()
+            .await
+            .map_err(|e| crate::errors::from_http_error(e, "failed to exchange id token"))?;
         let request = client.post(&self.token_server_url).form(&[
             ("grant_type", JWT_BEARER_GRANT_TYPE.to_string()),
             ("assertion", assertion),
@@ -181,14 +185,13 @@ impl Builder {
             serde_json::from_value::<ServiceAccountKey>(self.service_account_key)
                 .map_err(BuilderError::parsing)?;
 
-        if service_account_key
-            .universe_domain
-            .as_deref()
-            .is_some_and(|ud| !crate::universe_domain::is_default_universe_domain(ud))
-        {
-            return Err(BuilderError::not_supported(
-                "Service Account Credentials do not support getting an ID token in universes other than googleapis.com",
-            ));
+        if let Some(raw) = service_account_key.universe_domain.as_deref() {
+            let normalized = crate::universe_domain::parse_universe_domain(raw)?;
+            if normalized != crate::constants::DEFAULT_UNIVERSE_DOMAIN {
+                return Err(BuilderError::not_supported(
+                    "Service Account Credentials do not support getting an ID token in universes other than googleapis.com",
+                ));
+            }
         }
 
         Ok(ServiceAccountTokenProvider {
@@ -196,6 +199,7 @@ impl Builder {
             audience: OAUTH2_TOKEN_SERVER_URL.to_string(),
             target_audience,
             token_server_url: self.token_server_url,
+            http_client: crate::http_client::LazyClient::new(),
         })
     }
 
@@ -336,6 +340,54 @@ mod tests {
         let err = result.unwrap_err();
         assert!(err.is_not_supported(), "{err:?}");
 
+        let mut normalized_gdu_key = get_mock_service_key();
+        normalized_gdu_key["universe_domain"] = Value::from("  GOOGLEAPIS.COM. ");
+        normalized_gdu_key["private_key"] = Value::from(PKCS8_PK.clone());
+        assert!(
+            Builder::new("test-audience", normalized_gdu_key)
+                .build()
+                .is_ok()
+        );
+
+        let mut invalid_key = get_mock_service_key();
+        invalid_key["universe_domain"] = Value::from("");
+        invalid_key["private_key"] = Value::from(PKCS8_PK.clone());
+        let err = Builder::new("test-audience", invalid_key)
+            .build()
+            .unwrap_err();
+        assert!(err.is_parsing(), "{err:?}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn idtoken_does_not_follow_redirects() -> TestResult {
+        let trap = Server::run();
+        trap.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("POST", "/"))
+                .times(1)
+                .respond_with(
+                    status_code(307).insert_header("Location", trap.url("/steal").to_string()),
+                ),
+        );
+
+        let mut service_account_key = get_mock_service_key();
+        service_account_key["private_key"] = Value::from(PKCS8_PK.clone());
+
+        let creds = Builder::new("test-audience", service_account_key)
+            .with_token_server_url(server.url("/").to_string())
+            .build()?;
+
+        let err = creds.id_token().await.unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(err.to_string().contains("307"), "{err}");
         Ok(())
     }
 }

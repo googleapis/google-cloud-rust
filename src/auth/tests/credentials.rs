@@ -569,22 +569,26 @@ mod tests {
             Expectation::matching(request::path(
                 "/computeMetadata/v1/instance/service-accounts/default/token",
             ))
-            .respond_with(json_encoded(response)),
+            .respond_with(json_encoded(response).insert_header("Metadata-Flavor", "Google")),
         );
         server.expect(
             Expectation::matching(request::path(
                 "/computeMetadata/v1/instance/service-accounts/default/email",
             ))
-            .times(0..)
-            .respond_with(status_code(200).body("some-client-email")),
-        ); // The access boundary background task might query the MDS for its email.
+            .times(0)
+            .respond_with(
+                status_code(200)
+                    .insert_header("Metadata-Flavor", "Google")
+                    .body("some-client-email"),
+            ),
+        ); // access_token() must not trigger access boundary lookups.
         server.expect(
             Expectation::matching(request::path(
                 "/computeMetadata/v1/universe/universe-domain",
             ))
-            .times(0..)
-            .respond_with(status_code(404)),
-        ); // The access boundary background task might query the MDS for its universe domain.
+            .times(0)
+            .respond_with(status_code(404).insert_header("Metadata-Flavor", "Google")),
+        ); // access_token() must not trigger universe domain lookups for access boundaries.
 
         let test_quota_project = "test-quota-project";
         let mdcs = MdsBuilder::default()
@@ -976,6 +980,34 @@ mod tests {
         let signer = google_cloud_auth::credentials::Builder::default().build_signer()?;
         let fmt = format!("{signer:?}");
         assert!(fmt.contains("IamSigner"));
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn create_signer_credentials_adc_impersonated_sa_source() -> TestResult {
+        let contents = json!({
+            "type": "impersonated_service_account",
+            "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/test-principal:generateAccessToken",
+            "source_credentials": {
+                "type": "service_account",
+                "project_id": "test-project-id",
+                "private_key_id": "test-private-key-id",
+                "private_key": "-----BEGIN PRIVATE KEY-----\nBLAHBLAHBLAH\n-----END PRIVATE KEY-----\n",
+                "client_email": "source-client-email",
+                "universe_domain": "test-universe-domain"
+            }
+        })
+        .to_string();
+
+        let path = write_cred_json(&contents);
+        let _e = ScopedEnv::set("GOOGLE_APPLICATION_CREDENTIALS", path.to_str().unwrap());
+
+        let signer = google_cloud_auth::credentials::Builder::default().build_signer()?;
+        let fmt = format!("{signer:?}");
+        assert!(fmt.contains("IamSigner"), "{fmt}");
+        assert!(!fmt.contains("ServiceAccountSigner"), "{fmt}");
 
         Ok(())
     }
