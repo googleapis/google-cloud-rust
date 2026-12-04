@@ -1248,7 +1248,15 @@ fn resolve_location_aware_routing_enabled(
 ) -> bool {
     env_value
         .map(str::trim)
-        .and_then(|v| v.parse::<bool>().ok())
+        .and_then(|v| {
+            if v.eq_ignore_ascii_case("true") {
+                return Some(true);
+            }
+            if v.eq_ignore_ascii_case("false") {
+                return Some(false);
+            }
+            None
+        })
         .or(configured)
         .unwrap_or(false)
 }
@@ -6408,12 +6416,20 @@ mod tests {
             "env var true must override programmatic false"
         );
         assert!(
+            resolve_location_aware_routing_enabled(Some(false), Some("TRUE")),
+            "uppercase env var TRUE must override programmatic false"
+        );
+        assert!(
             resolve_location_aware_routing_enabled(Some(false), Some(" true ")),
             "whitespace-padded env var true must override programmatic false"
         );
         assert!(
             !resolve_location_aware_routing_enabled(Some(true), Some("false")),
             "env var false must override programmatic true"
+        );
+        assert!(
+            !resolve_location_aware_routing_enabled(Some(true), Some("False")),
+            "mixed-case env var False must override programmatic true"
         );
         assert!(
             resolve_location_aware_routing_enabled(Some(true), Some("")),
