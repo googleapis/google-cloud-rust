@@ -188,6 +188,9 @@ pub trait SpannerBuilderExt: sealed::SpannerBuilderExt {
     /// By default, the client uses a dynamic channel pool ([`DynamicChannelPoolConfig`])
     /// starting with 4 channels and scaling up to 256 channels based on RPC concurrency and error feedback.
     /// When connecting to the Spanner emulator, the client defaults to a static pool with 1 channel.
+    ///
+    /// Note that the `SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL` and `SPANNER_NUM_CHANNELS`
+    /// environment variables take higher precedence than this method.
     fn with_channel_pool(self, pool_config: impl Into<ChannelPoolConfig>) -> Self;
 
     /// Sets the target [`InstanceType`] (`Cloud` vs `Omni`) for the Spanner client.
@@ -474,41 +477,41 @@ fn is_truthy(val: &str) -> bool {
     )
 }
 
+fn extract_programmatic_pool_config(config: &mut ClientConfig) -> Option<ChannelPoolConfig> {
+    if let Some(pool_config) = config.extensions.remove::<ChannelPoolConfig>() {
+        return Some(Arc::unwrap_or_clone(pool_config));
+    }
+    if let Some(arc_config) = config.extensions.remove::<Arc<ChannelPoolConfig>>() {
+        return Some(Arc::unwrap_or_clone(Arc::unwrap_or_clone(arc_config)));
+    }
+    if let Some(static_config) = config.extensions.remove::<StaticChannelPoolConfig>() {
+        return Some(ChannelPoolConfig::Static(Arc::unwrap_or_clone(
+            static_config,
+        )));
+    }
+    if let Some(dynamic_config) = config.extensions.remove::<DynamicChannelPoolConfig>() {
+        return Some(ChannelPoolConfig::Dynamic(Arc::unwrap_or_clone(
+            dynamic_config,
+        )));
+    }
+    None
+}
+
 fn resolve_pool_config_with(
     config: &mut ClientConfig,
     is_emulator: bool,
     num_channels_lookup: impl FnOnce() -> Option<String>,
     dynamic_pool_lookup: impl FnOnce() -> Option<String>,
 ) -> ClientBuilderResult<ChannelPoolConfig> {
-    if let Some(pool_config) = config.extensions.remove::<ChannelPoolConfig>() {
-        let pool_config = Arc::unwrap_or_clone(pool_config);
-        pool_config.validate().map_err(BuilderError::transport)?;
-        return Ok(pool_config);
-    }
-    if let Some(arc_config) = config.extensions.remove::<Arc<ChannelPoolConfig>>() {
-        let arc_config = Arc::unwrap_or_clone(arc_config);
-        let pool_config = Arc::unwrap_or_clone(arc_config);
-        pool_config.validate().map_err(BuilderError::transport)?;
-        return Ok(pool_config);
-    }
-    if let Some(static_config) = config.extensions.remove::<StaticChannelPoolConfig>() {
-        let static_config = Arc::unwrap_or_clone(static_config);
-        static_config.validate().map_err(BuilderError::transport)?;
-        return Ok(ChannelPoolConfig::Static(static_config));
-    }
-    if let Some(dynamic_config) = config.extensions.remove::<DynamicChannelPoolConfig>() {
-        let dynamic_config = Arc::unwrap_or_clone(dynamic_config);
-        dynamic_config.validate().map_err(BuilderError::transport)?;
-        return Ok(ChannelPoolConfig::Dynamic(dynamic_config));
-    }
-    let enable_dynamic = dynamic_pool_lookup()
+    let programmatic = extract_programmatic_pool_config(config);
+
+    let env_dynamic = dynamic_pool_lookup()
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .map(is_truthy)
-        .unwrap_or(!is_emulator);
+        .map(is_truthy);
 
-    let num_channels = match num_channels_lookup() {
+    let env_num_channels = match num_channels_lookup() {
         Some(value) => {
             let trimmed = value.trim();
             if trimmed.is_empty() {
@@ -520,26 +523,50 @@ fn resolve_pool_config_with(
         None => None,
     };
 
-    if enable_dynamic {
-        let mut dynamic_config = DynamicChannelPoolConfig::default();
-        if let Some(channels) = num_channels {
-            dynamic_config = dynamic_config
-                .with_initial_channels(channels)
-                .with_min_channels(channels);
+    let mut pool_config = match (env_dynamic, programmatic) {
+        (Some(true), Some(ChannelPoolConfig::Dynamic(dynamic_config))) => {
+            ChannelPoolConfig::Dynamic(dynamic_config)
         }
-        dynamic_config.validate().map_err(BuilderError::transport)?;
-        return Ok(ChannelPoolConfig::Dynamic(dynamic_config));
+        (Some(true), _) => ChannelPoolConfig::Dynamic(DynamicChannelPoolConfig::default()),
+        (Some(false), Some(ChannelPoolConfig::Static(static_config))) => {
+            ChannelPoolConfig::Static(static_config)
+        }
+        (Some(false), _) => {
+            if is_emulator {
+                ChannelPoolConfig::Static(StaticChannelPoolConfig::new(1))
+            } else {
+                ChannelPoolConfig::Static(StaticChannelPoolConfig::default())
+            }
+        }
+        (None, Some(programmatic_config)) => programmatic_config,
+        (None, None) => {
+            if is_emulator {
+                ChannelPoolConfig::Static(StaticChannelPoolConfig::new(1))
+            } else {
+                ChannelPoolConfig::Dynamic(DynamicChannelPoolConfig::default())
+            }
+        }
+    };
+
+    if let Some(channels) = env_num_channels {
+        match &mut pool_config {
+            ChannelPoolConfig::Static(static_config) => {
+                static_config.num_channels = channels;
+            }
+            ChannelPoolConfig::Dynamic(dynamic_config) => {
+                dynamic_config.initial_channels = channels;
+                dynamic_config.min_channels = channels;
+                if channels <= crate::channel_pool::MAX_SUPPORTED_CHANNELS
+                    && dynamic_config.max_channels < channels
+                {
+                    dynamic_config.max_channels = channels;
+                }
+            }
+        }
     }
 
-    if let Some(channels) = num_channels {
-        let static_config = StaticChannelPoolConfig::new(channels);
-        static_config.validate().map_err(BuilderError::transport)?;
-        return Ok(ChannelPoolConfig::Static(static_config));
-    }
-    if is_emulator {
-        return Ok(ChannelPoolConfig::Static(StaticChannelPoolConfig::new(1)));
-    }
-    Ok(ChannelPoolConfig::Static(StaticChannelPoolConfig::default()))
+    pool_config.validate().map_err(BuilderError::transport)?;
+    Ok(pool_config)
 }
 
 async fn create_channel_pool(
@@ -4125,7 +4152,7 @@ mod tests {
             "error should indicate num_channels must be at least 1: {debug_error}"
         );
 
-        // Case 6: Extension override takes precedence over SPANNER_NUM_CHANNELS
+        // Case 6: SPANNER_NUM_CHANNELS overrides programmatic Static ChannelPoolConfig extension
         let mut config = ClientConfig::default();
         config
             .extensions
@@ -4134,14 +4161,14 @@ mod tests {
             }));
         let pool_config =
             resolve_pool_config_with(&mut config, false, || Some("2".to_string()), || None)
-                .expect("extension override should resolve");
+                .expect("SPANNER_NUM_CHANNELS override should resolve");
         assert_eq!(
             pool_config,
-            ChannelPoolConfig::Static(StaticChannelPoolConfig { num_channels: 10 }),
-            "extension override takes precedence over env var"
+            ChannelPoolConfig::Static(StaticChannelPoolConfig { num_channels: 2 }),
+            "SPANNER_NUM_CHANNELS takes precedence over programmatic static extension"
         );
 
-        // Case 7: Extension override takes precedence even if emulator is true
+        // Case 7: SPANNER_NUM_CHANNELS overrides programmatic extension even on emulator
         let mut config = ClientConfig::default();
         config
             .extensions
@@ -4150,11 +4177,26 @@ mod tests {
             }));
         let pool_config =
             resolve_pool_config_with(&mut config, true, || Some("2".to_string()), || None)
-                .expect("extension override should resolve even on emulator");
+                .expect("SPANNER_NUM_CHANNELS override should resolve even on emulator");
+        assert_eq!(
+            pool_config,
+            ChannelPoolConfig::Static(StaticChannelPoolConfig { num_channels: 2 }),
+            "SPANNER_NUM_CHANNELS takes precedence over programmatic extension on emulator"
+        );
+
+        // Case 7b: Programmatic extension takes precedence over emulator 1-channel default when env vars are unset
+        let mut config = ClientConfig::default();
+        config
+            .extensions
+            .insert(ChannelPoolConfig::Static(StaticChannelPoolConfig {
+                num_channels: 8,
+            }));
+        let pool_config = resolve_pool_config_with(&mut config, true, || None, || None)
+            .expect("programmatic extension should resolve on emulator when env vars unset");
         assert_eq!(
             pool_config,
             ChannelPoolConfig::Static(StaticChannelPoolConfig { num_channels: 8 }),
-            "extension override takes precedence over emulator default"
+            "programmatic extension takes precedence over emulator default when env vars are unset"
         );
 
         // Case 8: SPANNER_NUM_CHANNELS empty or whitespace string falls back to default
@@ -4190,7 +4232,7 @@ mod tests {
             "SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=true must enable dynamic pool even on emulator"
         );
 
-        // Case 9: Extension override with dynamic channel pool configuration
+        // Case 9: SPANNER_NUM_CHANNELS overrides programmatic Dynamic ChannelPoolConfig extension
         let mut config = ClientConfig::default();
         let dynamic_config = DynamicChannelPoolConfig::default();
         config
@@ -4198,52 +4240,56 @@ mod tests {
             .insert(ChannelPoolConfig::Dynamic(dynamic_config.clone()));
         let pool_config =
             resolve_pool_config_with(&mut config, false, || Some("2".to_string()), || None)
-                .expect("dynamic extension override should resolve");
+                .expect("SPANNER_NUM_CHANNELS override should resolve for dynamic extension");
         assert_eq!(
             pool_config,
-            ChannelPoolConfig::Dynamic(dynamic_config),
-            "dynamic extension override takes precedence over env var"
+            ChannelPoolConfig::Dynamic(
+                dynamic_config.with_initial_channels(2).with_min_channels(2)
+            ),
+            "SPANNER_NUM_CHANNELS takes precedence over dynamic extension"
         );
 
-        // Case 10: Extension override with StaticChannelPoolConfig directly
+        // Case 10: SPANNER_NUM_CHANNELS overrides StaticChannelPoolConfig struct extension
         let mut config = ClientConfig::default();
         config
             .extensions
             .insert(StaticChannelPoolConfig { num_channels: 6 });
         let pool_config =
             resolve_pool_config_with(&mut config, false, || Some("2".to_string()), || None)
-                .expect("static struct extension override should resolve");
+                .expect("SPANNER_NUM_CHANNELS override should resolve for static struct");
         assert_eq!(
             pool_config,
-            ChannelPoolConfig::Static(StaticChannelPoolConfig { num_channels: 6 }),
-            "static struct extension override takes precedence over env var"
+            ChannelPoolConfig::Static(StaticChannelPoolConfig { num_channels: 2 }),
+            "SPANNER_NUM_CHANNELS takes precedence over static struct extension"
         );
 
-        // Case 11: Extension override with DynamicChannelPoolConfig directly
+        // Case 11: SPANNER_NUM_CHANNELS overrides DynamicChannelPoolConfig struct extension
         let mut config = ClientConfig::default();
         let dynamic_config = DynamicChannelPoolConfig::default();
         config.extensions.insert(dynamic_config.clone());
         let pool_config =
             resolve_pool_config_with(&mut config, false, || Some("2".to_string()), || None)
-                .expect("dynamic struct extension override should resolve");
+                .expect("SPANNER_NUM_CHANNELS override should resolve for dynamic struct");
         assert_eq!(
             pool_config,
-            ChannelPoolConfig::Dynamic(dynamic_config),
-            "dynamic struct extension override takes precedence over env var"
+            ChannelPoolConfig::Dynamic(
+                dynamic_config.with_initial_channels(2).with_min_channels(2)
+            ),
+            "SPANNER_NUM_CHANNELS takes precedence over dynamic struct extension"
         );
 
-        // Case 12: Extension override with Arc<ChannelPoolConfig>
+        // Case 12: SPANNER_NUM_CHANNELS overrides Arc<ChannelPoolConfig> extension
         let mut config = ClientConfig::default();
         config.extensions.insert(Arc::new(ChannelPoolConfig::Static(
             StaticChannelPoolConfig { num_channels: 7 },
         )));
         let pool_config =
             resolve_pool_config_with(&mut config, false, || Some("2".to_string()), || None)
-                .expect("Arc<ChannelPoolConfig> extension override should resolve");
+                .expect("SPANNER_NUM_CHANNELS override should resolve for Arc<ChannelPoolConfig>");
         assert_eq!(
             pool_config,
-            ChannelPoolConfig::Static(StaticChannelPoolConfig { num_channels: 7 }),
-            "Arc<ChannelPoolConfig> extension override takes precedence over env var"
+            ChannelPoolConfig::Static(StaticChannelPoolConfig { num_channels: 2 }),
+            "SPANNER_NUM_CHANNELS takes precedence over Arc<ChannelPoolConfig> extension"
         );
 
         // Case 13: Invalid StaticChannelPoolConfig in extensions fails validation
@@ -4322,29 +4368,29 @@ mod tests {
             "SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=false should fall back to static pool"
         );
 
-        // Case 19: Programmatic static configuration takes precedence over SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=true
+        // Case 19: SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=true overrides programmatic static configuration
         let mut config = ClientConfig::default();
         config.extensions.insert(StaticChannelPoolConfig::new(2));
         let pool_config =
             resolve_pool_config_with(&mut config, false, || None, || Some("true".to_string()))
-                .expect("programmatic override should resolve");
+                .expect("env override should resolve");
         assert_eq!(
             pool_config,
-            ChannelPoolConfig::Static(StaticChannelPoolConfig { num_channels: 2 }),
-            "programmatic static config takes precedence over SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL"
+            ChannelPoolConfig::Dynamic(DynamicChannelPoolConfig::default()),
+            "SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=true takes precedence over programmatic static config"
         );
 
-        // Case 20: Programmatic dynamic configuration takes precedence over SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=false
+        // Case 20: SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=false overrides programmatic dynamic configuration
         let mut config = ClientConfig::default();
         let custom_dynamic = DynamicChannelPoolConfig::new().with_min_channels(2);
-        config.extensions.insert(custom_dynamic.clone());
+        config.extensions.insert(custom_dynamic);
         let pool_config =
             resolve_pool_config_with(&mut config, false, || None, || Some("false".to_string()))
-                .expect("programmatic dynamic override should resolve");
+                .expect("env override should resolve");
         assert_eq!(
             pool_config,
-            ChannelPoolConfig::Dynamic(custom_dynamic),
-            "programmatic dynamic config takes precedence over SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL"
+            ChannelPoolConfig::Static(StaticChannelPoolConfig::default()),
+            "SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=false takes precedence over programmatic dynamic config"
         );
 
         // Case 21: SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=true with SPANNER_NUM_CHANNELS=8
@@ -4425,6 +4471,58 @@ mod tests {
         assert!(
             debug_error.contains("min_channels must be at least 1"),
             "error should indicate invalid channels for dynamic pool: {debug_error}"
+        );
+
+        // Case 26: SPANNER_NUM_CHANNELS raises max_channels on programmatic dynamic config when within MAX_SUPPORTED_CHANNELS
+        let mut config = ClientConfig::default();
+        let custom_dynamic = DynamicChannelPoolConfig::new()
+            .with_initial_channels(2)
+            .with_min_channels(2)
+            .with_max_channels(4);
+        config.extensions.insert(custom_dynamic);
+        let pool_config =
+            resolve_pool_config_with(&mut config, false, || Some("8".to_string()), || None)
+                .expect("SPANNER_NUM_CHANNELS=8 should adjust dynamic max_channels");
+        assert_eq!(
+            pool_config,
+            ChannelPoolConfig::Dynamic(
+                DynamicChannelPoolConfig::new()
+                    .with_initial_channels(8)
+                    .with_min_channels(8)
+                    .with_max_channels(8)
+            ),
+            "SPANNER_NUM_CHANNELS=8 must raise dynamic max_channels when programmatic max_channels was lower"
+        );
+
+        // Case 27: Invalid SPANNER_NUM_CHANNELS fails fast even when programmatic config is present
+        let mut config = ClientConfig::default();
+        config.extensions.insert(StaticChannelPoolConfig::new(2));
+        let error = resolve_pool_config_with(
+            &mut config,
+            false,
+            || Some("not_a_number".to_string()),
+            || None,
+        )
+        .expect_err("invalid SPANNER_NUM_CHANNELS must fail fast despite programmatic config");
+        assert!(
+            format!("{error:?}").contains("InvalidDigit"),
+            "error should indicate invalid integer: {error:?}"
+        );
+
+        // Case 28: SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=true preserves programmatic dynamic tuning
+        let mut config = ClientConfig::default();
+        let custom_dynamic = DynamicChannelPoolConfig::new()
+            .with_initial_channels(3)
+            .with_min_channels(3)
+            .with_max_channels(10);
+        config.extensions.insert(custom_dynamic.clone());
+        let pool_config =
+            resolve_pool_config_with(&mut config, false, || None, || Some("true".to_string()))
+                .expect("matching dynamic env + programmatic dynamic config should resolve");
+        assert_eq!(
+            pool_config,
+            ChannelPoolConfig::Dynamic(custom_dynamic),
+            "programmatic dynamic config tuning should be preserved when env selects dynamic"
         );
     }
 
