@@ -74,7 +74,8 @@ channel instead of a dynamic pool.
 By default, the client uses a dynamic channel pool starting with 4 channels and
 scaling up to 256 channels based on RPC concurrency and error feedback. You can
 customize the dynamic channel pool or configure a static pool using
-`with_channel_pool`:
+`with_channel_pool` (the `SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL` and
+`SPANNER_NUM_CHANNELS` environment variables take higher precedence if set):
 
 ```rust
 use google_cloud_spanner::client::{Spanner, SpannerBuilderExt};
