@@ -18,6 +18,7 @@ use crate::{
         Builder as SubjectTokenBuilder, SubjectToken, SubjectTokenProvider,
     },
     errors,
+    http_client::mds_client,
 };
 use google_cloud_gax::error::CredentialsError;
 use hmac::{Hmac, KeyInit, Mac};
@@ -116,7 +117,7 @@ impl SubjectTokenProvider for AwsSourcedCredentials {
     type Error = CredentialsError;
 
     async fn subject_token(&self) -> Result<SubjectToken> {
-        let client = Client::new();
+        let client = mds_client().map_err(|e| errors::from_http_error(e, MSG))?;
 
         let imdsv2_token = self.resolve_imdsv2_token(&client).await?;
 
@@ -790,5 +791,46 @@ mod tests {
             hash_sha256("hello"),
             "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
         );
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn imds_does_not_follow_redirects() -> TestResult {
+        let trap = Server::run();
+        trap.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("PUT", "/token"))
+                .times(1)
+                .respond_with(status_code(200).body("secret-imds-token")),
+        );
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path("GET", "/zone"),
+                request::headers(contains((IMDSV2_TOKEN_HEADER, "secret-imds-token"))),
+            ])
+            .times(1)
+            .respond_with(
+                status_code(302).insert_header("Location", trap.url("/steal").to_string()),
+            ),
+        );
+
+        let creds = AwsSourcedCredentials::new(
+            Some(server.url("/zone").to_string()),
+            Some(server.url("/role").to_string()),
+            Some("sts.{region}.amazonaws.com".into()),
+            Some(server.url("/token").to_string()),
+            "audience".into(),
+        );
+
+        let err = creds.subject_token().await.unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(err.to_string().contains("302"), "{err}");
+        Ok(())
     }
 }
