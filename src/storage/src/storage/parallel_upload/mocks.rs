@@ -20,7 +20,7 @@ use crate::google::storage::v2::{
 use crate::model_ext::{
     AbortSessionRequest, AbortSessionResponse, FinalizeSessionRequest, Segment, WriteSegmentRequest,
 };
-use crate::parallel_upload_session::SegmentPayload;
+use crate::parallel_upload_session::{ParallelUploadSession, SegmentPayload};
 use crate::request_options::RequestOptions;
 use gaxi::grpc::tonic::{Extensions, Response as TonicResponse, Result as TonicResult};
 use mockall::mock;
@@ -192,5 +192,18 @@ mock! {
             req: AbortSessionRequest,
             options: RequestOptions,
         ) -> crate::Result<AbortSessionResponse>;
+    }
+}
+
+mock! {
+    #[derive(Debug)]
+    pub(crate) StorageStub {}
+
+    impl crate::stub::Storage for StorageStub {
+        async fn create_object_write_session(
+            &self,
+            request: crate::model_ext::CreateObjectWriteSessionRequest,
+            options: RequestOptions,
+        ) -> crate::Result<ParallelUploadSession>;
     }
 }
