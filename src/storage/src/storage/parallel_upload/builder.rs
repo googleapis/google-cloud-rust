@@ -234,7 +234,7 @@ where
     pub async fn create_session(self) -> Result<ParallelUploadSession> {
         // `max_concurrency` only applies to whole-object uploads;
         // TODO: plumb `enable_hedging` via `RequestOptions` once hedging is implemented.
-        let _ = (self.max_concurrency, self.enable_hedging);
+        let _ = self.enable_hedging;
         let session = self
             .stub
             .create_object_write_session(self.request, self.options.clone())
@@ -463,18 +463,6 @@ mod tests {
 
     #[tokio::test]
     async fn create_session_forwards_request_and_options() -> anyhow::Result<()> {
-        mockall::mock! {
-            #[derive(Debug)]
-            StorageStub {}
-            impl crate::stub::Storage for StorageStub {
-                async fn create_object_write_session(
-                    &self,
-                    request: CreateObjectWriteSessionRequest,
-                    options: RequestOptions,
-                ) -> Result<ParallelUploadSession>;
-            }
-        }
-
         let mut session_mock = super::super::mocks::MockSession::new();
         session_mock
             .expect_name()
@@ -510,7 +498,7 @@ mod tests {
             .set_preferred_segment_size_bytes(64 * 1024 * 1024)
             .set_resource(want_test_object(custom_time, retain_until));
 
-        let mut mock = MockStorageStub::new();
+        let mut mock = super::super::mocks::MockStorageStub::new();
         mock.expect_create_object_write_session()
             .times(1)
             .return_once(move |got_request, got_options| {
