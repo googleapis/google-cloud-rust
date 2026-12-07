@@ -52,55 +52,17 @@ pub(crate) fn multi_stream_threshold() -> u64 {
 }
 
 #[derive(Debug)]
-pub(crate) enum ReaderState {
-    Unopened,
-    SingleStream(SingleStreamReader),
-    MultiStream(MultiStreamReader),
-    Completed,
-}
-
-/// Reads query results via the BigQuery Storage Read API.
-///
-/// Uses the query job's `_default` stream by default and upgrades to a
-/// `ReadSession` against the job's destination table when `total_rows` exceeds
-/// `multi_stream_threshold`.
-#[derive(Debug)]
-pub(crate) struct StorageReader {
+struct Unopened {
     read_client: Arc<ReadClient>,
     job_service: Arc<JobService>,
     job_ref: JobReference,
     options: RequestOptions,
     total_rows: Option<u64>,
     multi_stream_threshold: u64,
-    state: ReaderState,
 }
 
-impl StorageReader {
-    pub(crate) fn new(
-        read_client: Arc<ReadClient>,
-        job_service: Arc<JobService>,
-        job_ref: JobReference,
-        options: RequestOptions,
-        total_rows: Option<u64>,
-    ) -> Self {
-        Self {
-            read_client,
-            job_service,
-            job_ref,
-            options,
-            total_rows,
-            multi_stream_threshold: multi_stream_threshold(),
-            state: ReaderState::Unopened,
-        }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn with_multi_stream_threshold(mut self, threshold: u64) -> Self {
-        self.multi_stream_threshold = threshold;
-        self
-    }
-
-    async fn open(&mut self) -> Result<ReaderState, RowError> {
+impl Unopened {
+    async fn open(self) -> Result<ReaderState, RowError> {
         if self
             .total_rows
             .is_some_and(|r| r > self.multi_stream_threshold)
@@ -112,14 +74,14 @@ impl StorageReader {
             )
             .await?
         {
-            return Self::open_session(&self.read_client, session, self.options.clone()).await;
+            return Self::open_session(self.read_client, session, self.options).await;
         }
 
-        Self::open_default_stream(&self.read_client, &self.job_ref, self.options.clone()).await
+        Self::open_default_stream(&self.read_client, &self.job_ref, self.options).await
     }
 
     async fn open_session(
-        read_client: &Arc<ReadClient>,
+        read_client: Arc<ReadClient>,
         mut session: ReadSessionInfo,
         options: RequestOptions,
     ) -> Result<ReaderState, RowError> {
@@ -131,7 +93,7 @@ impl StorageReader {
             && let Some(stream_name) = session.streams.pop()
         {
             let reader = SingleStreamReader::open(
-                read_client,
+                &read_client,
                 stream_name,
                 session.arrow_schema.as_ref(),
                 options,
@@ -141,7 +103,7 @@ impl StorageReader {
         }
 
         Ok(ReaderState::MultiStream(MultiStreamReader::open(
-            Arc::clone(read_client),
+            read_client,
             session,
             options,
         )))
@@ -162,40 +124,80 @@ impl StorageReader {
     }
 }
 
+#[derive(Debug)]
+enum ReaderState {
+    Unopened(Unopened),
+    SingleStream(SingleStreamReader),
+    MultiStream(MultiStreamReader),
+    Completed,
+}
+
+/// Reads query results via the BigQuery Storage Read API.
+///
+/// Uses the query job's `_default` stream by default and upgrades to a
+/// `ReadSession` against the job's destination table when `total_rows` exceeds
+/// `multi_stream_threshold`.
+#[derive(Debug)]
+pub(crate) struct StorageReader {
+    state: ReaderState,
+}
+
+impl StorageReader {
+    pub(crate) fn new(
+        read_client: Arc<ReadClient>,
+        job_service: Arc<JobService>,
+        job_ref: JobReference,
+        options: RequestOptions,
+        total_rows: Option<u64>,
+    ) -> Self {
+        Self {
+            state: ReaderState::Unopened(Unopened {
+                read_client,
+                job_service,
+                job_ref,
+                options,
+                total_rows,
+                multi_stream_threshold: multi_stream_threshold(),
+            }),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_multi_stream_threshold(mut self, threshold: u64) -> Self {
+        if let ReaderState::Unopened(unopened) = &mut self.state {
+            unopened.multi_stream_threshold = threshold;
+        }
+        self
+    }
+}
+
 impl RecordBatchSource for StorageReader {
     async fn next_record_batch(&mut self) -> Result<Option<RecordBatch>, RowError> {
         loop {
-            match &mut self.state {
+            let next = match &mut self.state {
                 ReaderState::Completed => return Ok(None),
-                ReaderState::Unopened => match self.open().await {
-                    Ok(state) => self.state = state,
-                    Err(err) => {
-                        self.state = ReaderState::Completed;
-                        return Err(err);
+                ReaderState::Unopened(_) => {
+                    if let ReaderState::Unopened(unopened) =
+                        std::mem::replace(&mut self.state, ReaderState::Completed)
+                    {
+                        self.state = unopened.open().await?;
                     }
-                },
-                ReaderState::SingleStream(reader) => match reader.next_record_batch().await {
-                    Ok(Some(batch)) => return Ok(Some(batch)),
-                    Ok(None) => {
-                        self.state = ReaderState::Completed;
-                        return Ok(None);
-                    }
-                    Err(err) => {
-                        self.state = ReaderState::Completed;
-                        return Err(err);
-                    }
-                },
-                ReaderState::MultiStream(reader) => match reader.next_record_batch().await {
-                    Ok(Some(batch)) => return Ok(Some(batch)),
-                    Ok(None) => {
-                        self.state = ReaderState::Completed;
-                        return Ok(None);
-                    }
-                    Err(err) => {
-                        self.state = ReaderState::Completed;
-                        return Err(err);
-                    }
-                },
+                    continue;
+                }
+                ReaderState::SingleStream(reader) => reader.next_record_batch().await,
+                ReaderState::MultiStream(reader) => reader.next_record_batch().await,
+            };
+
+            match next {
+                Ok(Some(batch)) => return Ok(Some(batch)),
+                Ok(None) => {
+                    self.state = ReaderState::Completed;
+                    return Ok(None);
+                }
+                Err(err) => {
+                    self.state = ReaderState::Completed;
+                    return Err(err);
+                }
             }
         }
     }

@@ -136,13 +136,13 @@ impl RowIterator {
             .is_none_or(|r| r > crate::query::storage_reader::rest_row_threshold());
 
         (has_remaining_rows && exceeds_rest_threshold).then(|| {
-            ArrowReader::Storage(Box::new(crate::query::storage_reader::StorageReader::new(
+            ArrowReader::Storage(crate::query::storage_reader::StorageReader::new(
                 read_client.clone(),
                 q.job_service.clone(),
                 job_ref.clone(),
                 q.options.clone(),
                 q.metadata.total_rows,
-            )))
+            ))
         })
     }
 
