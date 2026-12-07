@@ -545,11 +545,25 @@ fn resolve_pool_config(
     )
 }
 
-fn is_truthy(val: &str) -> bool {
-    matches!(
-        val.trim().to_ascii_lowercase().as_str(),
-        "true" | "1" | "yes" | "on" | "t"
-    )
+fn parse_bool_env(val: &str) -> Option<bool> {
+    let trimmed = val.trim();
+    if trimmed.eq_ignore_ascii_case("true")
+        || trimmed == "1"
+        || trimmed.eq_ignore_ascii_case("yes")
+        || trimmed.eq_ignore_ascii_case("on")
+        || trimmed.eq_ignore_ascii_case("t")
+    {
+        return Some(true);
+    }
+    if trimmed.eq_ignore_ascii_case("false")
+        || trimmed == "0"
+        || trimmed.eq_ignore_ascii_case("no")
+        || trimmed.eq_ignore_ascii_case("off")
+        || trimmed.eq_ignore_ascii_case("f")
+    {
+        return Some(false);
+    }
+    None
 }
 
 fn extract_programmatic_pool_config(config: &mut ClientConfig) -> Option<ChannelPoolConfig> {
@@ -580,11 +594,7 @@ fn resolve_pool_config_with(
 ) -> ClientBuilderResult<ChannelPoolConfig> {
     let programmatic = extract_programmatic_pool_config(config);
 
-    let env_dynamic = dynamic_pool_lookup()
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(is_truthy);
+    let env_dynamic = dynamic_pool_lookup().as_deref().and_then(parse_bool_env);
 
     let env_num_channels = match num_channels_lookup() {
         Some(value) => {
@@ -4701,6 +4711,95 @@ mod tests {
             pool_config,
             ChannelPoolConfig::Dynamic(custom_dynamic),
             "programmatic dynamic config tuning should be preserved when env selects dynamic"
+        );
+
+        // Case 29: SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL accepts explicit falsy values ("0", "no", "off", "f", "FALSE", "No ")
+        for falsy in ["0", "no", "off", "f", "FALSE", "No "] {
+            let mut config = ClientConfig::default();
+            config
+                .extensions
+                .insert(DynamicChannelPoolConfig::new().with_min_channels(2));
+            let pool_config =
+                resolve_pool_config_with(&mut config, false, || None, || Some(falsy.to_string()))
+                    .expect("explicit falsy value should resolve");
+            assert_eq!(
+                pool_config,
+                ChannelPoolConfig::Static(StaticChannelPoolConfig::default()),
+                "'{falsy}' must override programmatic dynamic pool with static pool"
+            );
+        }
+
+        // Case 30: Unrecognized SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL values are ignored
+        for unrecognized in ["enabled", "maybe", "not_a_bool"] {
+            let mut config = ClientConfig::default();
+            let custom_dynamic = DynamicChannelPoolConfig::new()
+                .with_min_channels(2)
+                .with_max_channels(10);
+            config.extensions.insert(custom_dynamic.clone());
+            let pool_config = resolve_pool_config_with(
+                &mut config,
+                false,
+                || None,
+                || Some(unrecognized.to_string()),
+            )
+            .expect("unrecognized value should fall back to programmatic dynamic config");
+            assert_eq!(
+                pool_config,
+                ChannelPoolConfig::Dynamic(custom_dynamic),
+                "unrecognized '{unrecognized}' must preserve programmatic dynamic pool"
+            );
+
+            let mut config = ClientConfig::default();
+            config.extensions.insert(StaticChannelPoolConfig::new(2));
+            let pool_config = resolve_pool_config_with(
+                &mut config,
+                false,
+                || None,
+                || Some(unrecognized.to_string()),
+            )
+            .expect("unrecognized value should fall back to programmatic static config");
+            assert_eq!(
+                pool_config,
+                ChannelPoolConfig::Static(StaticChannelPoolConfig::new(2)),
+                "unrecognized '{unrecognized}' must preserve programmatic static pool"
+            );
+
+            let mut config = ClientConfig::default();
+            let pool_config = resolve_pool_config_with(
+                &mut config,
+                false,
+                || None,
+                || Some(unrecognized.to_string()),
+            )
+            .expect("unrecognized value should fall back to default dynamic pool");
+            assert_eq!(
+                pool_config,
+                ChannelPoolConfig::Dynamic(DynamicChannelPoolConfig::default()),
+                "unrecognized '{unrecognized}' must preserve default dynamic pool"
+            );
+        }
+
+        // Case 31: SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=false preserves programmatic static config
+        let mut config = ClientConfig::default();
+        config.extensions.insert(StaticChannelPoolConfig::new(6));
+        let pool_config =
+            resolve_pool_config_with(&mut config, false, || None, || Some("false".to_string()))
+                .expect("matching static env + programmatic static config should resolve");
+        assert_eq!(
+            pool_config,
+            ChannelPoolConfig::Static(StaticChannelPoolConfig::new(6)),
+            "programmatic static channel count must be preserved when env selects static"
+        );
+
+        // Case 32: SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=false on emulator defaults to 1-channel static pool
+        let mut config = ClientConfig::default();
+        let pool_config =
+            resolve_pool_config_with(&mut config, true, || None, || Some("false".to_string()))
+                .expect("SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=false on emulator should resolve");
+        assert_eq!(
+            pool_config,
+            ChannelPoolConfig::Static(StaticChannelPoolConfig::new(1)),
+            "SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=false on emulator must keep 1-channel static pool"
         );
     }
 
