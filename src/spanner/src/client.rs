@@ -336,7 +336,7 @@ pub trait SpannerBuilderExt: sealed::SpannerBuilderExt {
     ///
     /// - **Cloud Spanner**: Defaults to `true`. Export to Google Cloud Monitoring can also
     ///   be controlled by setting the `SPANNER_DISABLE_BUILTIN_METRICS` environment variable
-    ///   (`true`/`1` to disable, `false`/`0` to enable). When set,
+    ///   (e.g., `true`/`1` to disable, `false`/`0` to enable). When set,
     ///   `SPANNER_DISABLE_BUILTIN_METRICS` takes higher precedence than this method, except
     ///   where Cloud Monitoring export is automatically disabled below.
     ///
