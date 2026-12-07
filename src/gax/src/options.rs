@@ -254,8 +254,7 @@ pub trait RequestOptionsBuilder: internal::RequestBuilder {
     /// * `x-goog-user-project`: Use [`with_quota_project`](Self::with_quota_project).
     /// * `authorization` and `x-goog-api-key`: Configure globally via
     ///   `ClientBuilder::with_credentials`.
-    /// * `host`: Use [`with_endpoint`](Self::with_endpoint), from which the
-    ///   host is derived.
+    /// * `host`: Configure globally via `ClientBuilder::with_endpoint`.
     ///
     /// ### Repeated Headers
     ///
