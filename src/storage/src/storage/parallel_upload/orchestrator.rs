@@ -162,13 +162,12 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::super::mocks::MockSession;
+    use super::super::mocks::{MockSession, MockStorageStub};
     use super::super::tests::permanent_error;
     use super::*;
     use crate::client::Storage;
     use crate::model_ext::{
-        AbortSessionRequest, AbortSessionResponse, CreateObjectWriteSessionRequest,
-        FinalizeSessionRequest, WriteSegmentRequest,
+        AbortSessionRequest, AbortSessionResponse, FinalizeSessionRequest, WriteSegmentRequest,
     };
     use crate::parallel_upload_session::SegmentPayload;
     use crate::request_options::RequestOptions;
@@ -188,18 +187,6 @@ mod tests {
 
     const BUCKET: &str = "projects/_/buckets/test-bucket";
     const OBJECT: &str = "test-object";
-
-    mockall::mock! {
-        #[derive(Debug)]
-        StorageStub {}
-        impl crate::stub::Storage for StorageStub {
-            async fn create_object_write_session(
-                &self,
-                request: CreateObjectWriteSessionRequest,
-                options: RequestOptions,
-            ) -> Result<ParallelUploadSession>;
-        }
-    }
 
     type WriteFut = Pin<Box<dyn Future<Output = Result<Segment>> + Send>>;
     type WriteHandler =
@@ -723,12 +710,17 @@ mod tests {
         let dropped_clone = Arc::clone(&seg2_dropped);
         let calls_clone = Arc::clone(&write_calls);
 
+        let dropped_in_abort = Arc::clone(&seg2_dropped);
         let mut mock = MockSession::new();
         mock.expect_segment_size_bytes().return_const(4_u64);
         mock.expect_finalize().times(0);
-        mock.expect_abort()
-            .times(1)
-            .returning(|_, _| Ok(AbortSessionResponse::new()));
+        mock.expect_abort().times(1).returning(move |_, _| {
+            assert!(
+                dropped_in_abort.load(Ordering::SeqCst),
+                "in-flight segment task was not cancelled before abort"
+            );
+            Ok(AbortSessionResponse::new())
+        });
 
         let session = AsyncTestSession::new(mock, move |_, req, _| {
             calls_clone.fetch_add(1, Ordering::SeqCst);
@@ -784,12 +776,17 @@ mod tests {
         let dropped_clone = Arc::clone(&sibling_dropped);
         let calls_clone = Arc::clone(&write_calls);
 
+        let dropped_in_abort = Arc::clone(&sibling_dropped);
         let mut mock = MockSession::new();
         mock.expect_segment_size_bytes().return_const(4_u64);
         mock.expect_finalize().times(0);
-        mock.expect_abort()
-            .times(1)
-            .returning(|_, _| Err(Error::io("abort rpc failed")));
+        mock.expect_abort().times(1).returning(move |_, _| {
+            assert!(
+                dropped_in_abort.load(Ordering::SeqCst),
+                "in-flight segment task was not cancelled before abort"
+            );
+            Err(Error::io("abort rpc failed"))
+        });
 
         let session = AsyncTestSession::new(mock, move |_, req, _| {
             calls_clone.fetch_add(1, Ordering::SeqCst);
@@ -918,5 +915,56 @@ mod tests {
 
         // Assert.
         assert!(err.is_io(), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn send_drop_cancels_in_flight_without_abort() -> anyhow::Result<()> {
+        // Arrange: park segment 1 inside `write_segment` while holding a oneshot sender whose
+        // drop signals task cancellation deterministically.
+        let started = Arc::new(Notify::new());
+        let (drop_tx, drop_rx) = tokio::sync::oneshot::channel::<()>();
+        let drop_tx = Mutex::new(Some(drop_tx));
+        let write_calls = Arc::new(AtomicUsize::new(0));
+        let started_clone = Arc::clone(&started);
+        let calls_clone = Arc::clone(&write_calls);
+
+        let mut mock = MockSession::new();
+        mock.expect_segment_size_bytes().return_const(4_u64);
+        mock.expect_finalize().times(0);
+        mock.expect_abort().times(0);
+
+        let session = AsyncTestSession::new(mock, move |_, _, _| {
+            calls_clone.fetch_add(1, Ordering::SeqCst);
+            let started = Arc::clone(&started_clone);
+            let guard = drop_tx.lock().expect("never poisoned").take();
+            Box::pin(async move {
+                let _guard = guard;
+                started.notify_one();
+                std::future::pending::<Result<Segment>>().await
+            })
+        });
+        let client = storage_returning_session(session);
+
+        // Act: poll `send` until segment 1 is in flight, then drop the upload future.
+        let mut fut = Box::pin(
+            client
+                .parallel_upload(BUCKET, OBJECT)
+                .with_max_concurrency(1)
+                .send(b"01234567"),
+        );
+        tokio::select! {
+            _ = &mut fut => panic!("send completed while segment 1 was parked"),
+            _ = started.notified() => {}
+        }
+        drop(fut);
+
+        // Assert: dropping `fut` cancels the spawned segment task without calling `abort`.
+        assert!(
+            tokio::time::timeout(Duration::from_secs(5), drop_rx)
+                .await?
+                .is_err()
+        );
+        assert_eq!(write_calls.load(Ordering::SeqCst), 1);
+        Ok(())
     }
 }
