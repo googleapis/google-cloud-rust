@@ -43,24 +43,6 @@ pub(crate) struct FileParallelUploadSource {
     total_size: u64,
 }
 
-impl FileParallelUploadSource {
-    /// Creates a source from an existing [`File`] or [`Arc<File>`][Arc].
-    ///
-    /// `file` must be opened for reading. Positioned reads ignore any prior
-    /// seek position on `file` and read from byte `0` of the file. On Windows,
-    /// positioned reads update the handle's OS cursor.
-    pub(crate) fn from_file(
-        file: impl Into<Arc<File>>,
-    ) -> impl Future<Output = IoResult<Self>> + Send + 'static {
-        let file = file.into();
-        async move {
-            spawn_blocking(move || from_std_file_sync(file))
-                .await
-                .map_err(IoError::other)?
-        }
-    }
-}
-
 fn check_regular_file(metadata: &Metadata) -> IoResult<()> {
     if !metadata.is_file() {
         return Err(IoError::new(
@@ -81,6 +63,12 @@ pub(super) async fn open_path_buf(path: PathBuf) -> IoResult<FileParallelUploadS
     })
     .await
     .map_err(IoError::other)?
+}
+
+pub(super) async fn from_file(file: Arc<File>) -> IoResult<FileParallelUploadSource> {
+    spawn_blocking(move || from_std_file_sync(file))
+        .await
+        .map_err(IoError::other)?
 }
 
 fn from_std_file_sync(file: Arc<File>) -> IoResult<FileParallelUploadSource> {
@@ -310,7 +298,6 @@ mod tests {
         let tmp = write_temp_file(b"hello")?;
         let path_buf = tmp.path().to_path_buf();
         let file = tmp.reopen()?;
-        let direct_file = tmp.reopen()?;
         let arc_file = Arc::new(tmp.reopen()?);
         let source = from_std_file_sync(Arc::clone(&arc_file))?;
         let mut segment = source.slice(0, 5)?;
@@ -332,15 +319,10 @@ mod tests {
             drop(resolve_fut);
         }
 
-        let from_std_file_fut = FileParallelUploadSource::from_file(direct_file);
-        assert_send(&from_std_file_fut);
-        assert_static(&from_std_file_fut);
-        drop(from_std_file_fut);
-
-        let from_arc_file_fut = FileParallelUploadSource::from_file(arc_file);
-        assert_send(&from_arc_file_fut);
-        assert_static(&from_arc_file_fut);
-        drop(from_arc_file_fut);
+        let from_file_fut = from_file(arc_file);
+        assert_send(&from_file_fut);
+        assert_static(&from_file_fut);
+        drop(from_file_fut);
 
         let hint_fut = segment.size_hint();
         assert_send(&hint_fut);
