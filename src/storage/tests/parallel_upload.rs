@@ -185,16 +185,19 @@ async fn public_send_end_to_end() -> anyhow::Result<()> {
     let obj = client
         .parallel_upload("projects/_/buckets/b", "uploaded-object")
         .with_max_concurrency(2)
-        .send(b"hello world")
+        .send(b"0123456789a")
         .await?;
 
     // Assert.
     assert_eq!(obj.name, "uploaded-object");
     assert_eq!(obj.size, 11);
-    let got = segments.lock().expect("never poisoned");
-    assert_eq!(got.get(&1).map(Vec::as_slice), Some(b"hello".as_slice()));
-    assert_eq!(got.get(&2).map(Vec::as_slice), Some(b" worl".as_slice()));
-    assert_eq!(got.get(&3).map(Vec::as_slice), Some(b"d".as_slice()));
+    {
+        let got = segments.lock().expect("never poisoned");
+        assert_eq!(got.len(), 3);
+        assert_eq!(got.get(&1).map(Vec::as_slice), Some(b"01234".as_slice()));
+        assert_eq!(got.get(&2).map(Vec::as_slice), Some(b"56789".as_slice()));
+        assert_eq!(got.get(&3).map(Vec::as_slice), Some(b"a".as_slice()));
+    }
 
     #[cfg(any(unix, windows))]
     {
@@ -221,6 +224,7 @@ async fn public_send_end_to_end() -> anyhow::Result<()> {
         // Assert.
         assert_eq!(file_obj.size, 7);
         let got_file = file_segments.lock().expect("never poisoned");
+        assert_eq!(got_file.len(), 3);
         assert_eq!(got_file.get(&1).map(Vec::as_slice), Some(b"abc".as_slice()));
         assert_eq!(got_file.get(&2).map(Vec::as_slice), Some(b"def".as_slice()));
         assert_eq!(got_file.get(&3).map(Vec::as_slice), Some(b"g".as_slice()));
