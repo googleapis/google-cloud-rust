@@ -497,7 +497,8 @@ impl Observability {
         universe_domain_env: Option<&str>,
     ) -> CloudMonitoringDecision {
         let disable_builtin_metrics = disable_builtin_metrics_env
-            .is_some_and(|value| value.eq_ignore_ascii_case("true") || value == "1");
+            .and_then(crate::env::parse_bool_env)
+            .unwrap_or(false);
         let allowed =
             export_builtin_metrics_to_cloud_monitoring.unwrap_or(!disable_builtin_metrics);
 
@@ -821,7 +822,9 @@ pub(crate) const AFE_SERVER_TIMING_HEADER: &str = "x-goog-spanner-enable-afe-ser
 #[cfg(feature = "_internal-metrics")]
 static AFE_SERVER_TIMING_ENABLED: LazyLock<bool> = LazyLock::new(|| {
     !env::var("SPANNER_DISABLE_AFE_SERVER_TIMING")
-        .map(|val| val.eq_ignore_ascii_case("true") || val == "1")
+        .ok()
+        .as_deref()
+        .and_then(crate::env::parse_bool_env)
         .unwrap_or(false)
 });
 
