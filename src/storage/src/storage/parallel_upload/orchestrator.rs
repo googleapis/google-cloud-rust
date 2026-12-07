@@ -21,10 +21,10 @@ use crate::{Error, Result};
 use std::future::Future;
 use tokio::task::{JoinError, JoinSet};
 
-/// Base and cap for default segment upload concurrency (`min(4 + cpus / 2, 16)`).
-///
-/// Balances multi-core throughput against per-stream memory bounds when the
-/// caller does not set [`ParallelUpload::with_max_concurrency`].
+// Base and cap for default segment upload concurrency (`min(4 + cpus / 2, 16)`).
+//
+// Balances multi-core throughput against per-stream memory bounds when the
+// caller does not set `ParallelUpload::with_max_concurrency`.
 const DEFAULT_CONCURRENCY_BASE: usize = 4;
 const DEFAULT_CONCURRENCY_MAX: usize = 16;
 
@@ -66,6 +66,8 @@ where
     /// finalizes the session once all segments complete. If slicing or
     /// uploading a segment fails, in-flight segment tasks are cancelled and a
     /// best-effort abort is issued before returning the original error.
+    /// Dropping the returned future cancels in-flight segment tasks without
+    /// aborting the session.
     ///
     /// # Errors
     ///
@@ -113,7 +115,10 @@ where
             Ok(n) => n as u32,
             Err(err) => {
                 let _ = session.abort().send().await;
-                return Err(Error::binding(err));
+                return Err(Error::binding(format!(
+                    "payload requires {total_segments_u64} segments, exceeding {}: {err}",
+                    i32::MAX
+                )));
             }
         };
 
@@ -172,11 +177,14 @@ mod tests {
     use bytes::Bytes;
     use std::collections::BTreeMap;
     use std::error::Error as _;
+    use std::fmt;
     use std::io::{Error as IoError, ErrorKind};
     use std::pin::Pin;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
+    use std::time::Duration;
     use test_case::test_case;
+    use tokio::sync::{Barrier, Notify};
 
     const BUCKET: &str = "projects/_/buckets/test-bucket";
     const OBJECT: &str = "test-object";
@@ -219,8 +227,8 @@ mod tests {
         }
     }
 
-    impl std::fmt::Debug for AsyncTestSession {
-        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    impl fmt::Debug for AsyncTestSession {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
             f.debug_struct("AsyncTestSession")
                 .field("mock", &self.mock)
                 .finish_non_exhaustive()
@@ -228,10 +236,6 @@ mod tests {
     }
 
     impl crate::stub::ParallelUploadSession for AsyncTestSession {
-        fn name(&self) -> &str {
-            self.mock.name()
-        }
-
         fn segment_size_bytes(&self) -> u64 {
             self.mock.segment_size_bytes()
         }
@@ -373,13 +377,11 @@ mod tests {
             let num = req.segment_number;
             Box::pin(async move {
                 let bytes = collect_mut(&mut payload).await.expect("collect segment");
-                captured
-                    .lock()
-                    .expect("never poisoned")
-                    .insert(num, bytes.clone());
+                let len = bytes.len() as i64;
+                captured.lock().expect("never poisoned").insert(num, bytes);
                 Ok(Segment::new()
                     .set_name(format!("seg-{num}"))
-                    .set_size_bytes(bytes.len() as i64))
+                    .set_size_bytes(len))
             })
         });
 
@@ -450,21 +452,29 @@ mod tests {
         // Assert.
         assert_eq!(obj.name, OBJECT);
         let got = captured.lock().expect("never poisoned");
+        assert_eq!(got.len(), 3);
         assert_eq!(got.get(&1).map(Vec::as_slice), Some(b"0123".as_slice()));
         assert_eq!(got.get(&2).map(Vec::as_slice), Some(b"4567".as_slice()));
         assert_eq!(got.get(&3).map(Vec::as_slice), Some(b"89".as_slice()));
         Ok(())
     }
 
-    #[test_case(0, 1 ; "zero clamped to one")]
-    #[test_case(2, 2 ; "explicit bound two")]
-    #[test_case(usize::MAX, 6 ; "usize max handles all segments")]
-    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-    async fn send_enforces_max_concurrency(
-        configured: usize,
-        expected_cap: usize,
-    ) -> anyhow::Result<()> {
-        // Arrange: 6 segments with an atomic active counter to observe peak concurrency.
+    #[test]
+    fn default_concurrency_within_bounds() {
+        let got = default_concurrency();
+        let cpus = std::thread::available_parallelism()
+            .ok()
+            .map(|n| n.get())
+            .unwrap_or(1);
+        let expected = (DEFAULT_CONCURRENCY_BASE + cpus / 2).min(DEFAULT_CONCURRENCY_MAX);
+        assert_eq!(got, expected);
+        assert!((DEFAULT_CONCURRENCY_BASE..=DEFAULT_CONCURRENCY_MAX).contains(&got));
+    }
+
+    #[tokio::test]
+    async fn send_max_concurrency_zero_clamps_to_one() -> anyhow::Result<()> {
+        // Arrange: 6 segments on a single-threaded runtime; yielding while `active` is held
+        // detects any second concurrent task immediately.
         let active = Arc::new(AtomicUsize::new(0));
         let peak = Arc::new(AtomicUsize::new(0));
         let calls = Arc::new(AtomicUsize::new(0));
@@ -489,7 +499,7 @@ mod tests {
                 let cur = active.fetch_add(1, Ordering::SeqCst) + 1;
                 peak.fetch_max(cur, Ordering::SeqCst);
                 let _ = collect_mut(&mut payload).await.expect("collect segment");
-                tokio::time::sleep(std::time::Duration::from_millis(15)).await;
+                tokio::task::yield_now().await;
                 active.fetch_sub(1, Ordering::SeqCst);
                 Ok(Segment::new().set_name(format!("seg-{num}")))
             })
@@ -500,7 +510,7 @@ mod tests {
         // Act.
         let obj = client
             .parallel_upload(BUCKET, OBJECT)
-            .with_max_concurrency(configured)
+            .with_max_concurrency(0)
             .send(b"0123456789ab")
             .await?;
 
@@ -508,11 +518,69 @@ mod tests {
         assert_eq!(obj.name, OBJECT);
         assert_eq!(calls.load(Ordering::SeqCst), 6);
         assert_eq!(active.load(Ordering::SeqCst), 0);
-        let observed_peak = peak.load(Ordering::SeqCst);
-        assert!(
-            observed_peak >= 1 && observed_peak <= expected_cap,
-            "observed peak {observed_peak} exceeded cap {expected_cap}"
-        );
+        assert_eq!(peak.load(Ordering::SeqCst), 1);
+        Ok(())
+    }
+
+    #[test_case(2, 2 ; "explicit bound two")]
+    #[test_case(usize::MAX, 6 ; "usize max handles all segments")]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn send_enforces_max_concurrency(
+        configured: usize,
+        expected_cap: usize,
+    ) -> anyhow::Result<()> {
+        // Arrange: 6 segments synchronized by a `Barrier` of size `expected_cap` (dividing 6 into
+        // exact waves of `expected_cap`) to prove exact concurrent execution without sleeps.
+        let active = Arc::new(AtomicUsize::new(0));
+        let peak = Arc::new(AtomicUsize::new(0));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let barrier = Arc::new(Barrier::new(expected_cap));
+        let active_clone = Arc::clone(&active);
+        let peak_clone = Arc::clone(&peak);
+        let calls_clone = Arc::clone(&calls);
+        let barrier_clone = Arc::clone(&barrier);
+
+        let mut mock = MockSession::new();
+        mock.expect_segment_size_bytes().return_const(2_u64);
+        mock.expect_finalize()
+            .times(1)
+            .returning(|_, _| Ok(Object::new().set_name(OBJECT)));
+        mock.expect_abort().times(0);
+
+        let session = AsyncTestSession::new(mock, move |mut payload, req, _| {
+            let active = Arc::clone(&active_clone);
+            let peak = Arc::clone(&peak_clone);
+            let calls = Arc::clone(&calls_clone);
+            let barrier = Arc::clone(&barrier_clone);
+            let num = req.segment_number;
+            Box::pin(async move {
+                calls.fetch_add(1, Ordering::SeqCst);
+                let cur = active.fetch_add(1, Ordering::SeqCst) + 1;
+                peak.fetch_max(cur, Ordering::SeqCst);
+                let _ = collect_mut(&mut payload).await.expect("collect segment");
+                barrier.wait().await;
+                active.fetch_sub(1, Ordering::SeqCst);
+                Ok(Segment::new().set_name(format!("seg-{num}")))
+            })
+        });
+
+        let client = storage_returning_session(session);
+
+        // Act: wrap in a timeout so a concurrency regression fails fast instead of hanging.
+        let obj = tokio::time::timeout(
+            Duration::from_secs(5),
+            client
+                .parallel_upload(BUCKET, OBJECT)
+                .with_max_concurrency(configured)
+                .send(b"0123456789ab"),
+        )
+        .await??;
+
+        // Assert.
+        assert_eq!(obj.name, OBJECT);
+        assert_eq!(calls.load(Ordering::SeqCst), 6);
+        assert_eq!(active.load(Ordering::SeqCst), 0);
+        assert_eq!(peak.load(Ordering::SeqCst), expected_cap);
         Ok(())
     }
 
@@ -648,7 +716,7 @@ mod tests {
             }
         }
 
-        let seg2_started = Arc::new(tokio::sync::Notify::new());
+        let seg2_started = Arc::new(Notify::new());
         let seg2_dropped = Arc::new(AtomicBool::new(false));
         let write_calls = Arc::new(AtomicUsize::new(0));
         let started_clone = Arc::clone(&seg2_started);
@@ -709,7 +777,7 @@ mod tests {
         // Arrange: segment 1 notifies when in-flight and then blocks forever while segment 2 waits
         // for segment 1 to start and fails. `abort()` also fails to verify the original error is
         // preserved.
-        let sibling_started = Arc::new(tokio::sync::Notify::new());
+        let sibling_started = Arc::new(Notify::new());
         let sibling_dropped = Arc::new(AtomicBool::new(false));
         let write_calls = Arc::new(AtomicUsize::new(0));
         let started_clone = Arc::clone(&sibling_started);
@@ -757,6 +825,47 @@ mod tests {
             sibling_dropped.load(Ordering::SeqCst),
             "in-flight segment task was not cancelled during shutdown"
         );
+    }
+
+    #[tokio::test]
+    async fn send_drains_sibling_failure_before_next_spawn() {
+        // Arrange: 4 segments with `max_concurrency = 2`. Segment 1 succeeds and segment 2 fails
+        // immediately so both complete before `seg_num = 3`; after `join_next().await` pops
+        // segment 1, `try_join_next()` must drain segment 2's failure before spawning segment 3.
+        let write_calls = Arc::new(AtomicUsize::new(0));
+        let calls_clone = Arc::clone(&write_calls);
+
+        let mut mock = MockSession::new();
+        mock.expect_segment_size_bytes().return_const(4_u64);
+        mock.expect_finalize().times(0);
+        mock.expect_abort()
+            .times(1)
+            .returning(|_, _| Ok(AbortSessionResponse::new()));
+
+        let session = AsyncTestSession::new(mock, move |_, req, _| {
+            calls_clone.fetch_add(1, Ordering::SeqCst);
+            let num = req.segment_number;
+            Box::pin(async move {
+                if num == 1 {
+                    Ok(Segment::new().set_name("seg-1"))
+                } else {
+                    Err(permanent_error())
+                }
+            })
+        });
+        let client = storage_returning_session(session);
+
+        // Act.
+        let err = client
+            .parallel_upload(BUCKET, OBJECT)
+            .with_max_concurrency(2)
+            .send(b"0123456789abcdef")
+            .await
+            .unwrap_err();
+
+        // Assert.
+        assert_eq!(write_calls.load(Ordering::SeqCst), 2);
+        assert_eq!(err.status(), permanent_error().status());
     }
 
     #[tokio::test]
