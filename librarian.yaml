@@ -511,18 +511,23 @@ libraries:
   - name: google-cloud-beyondcorp-appconnections-v1
     version: 1.16.0
     copyright_year: "2025"
+    skip_generate: true
   - name: google-cloud-beyondcorp-appconnectors-v1
     version: 1.16.0
     copyright_year: "2025"
+    skip_generate: true
   - name: google-cloud-beyondcorp-appgateways-v1
     version: 1.16.0
     copyright_year: "2025"
+    skip_generate: true
   - name: google-cloud-beyondcorp-clientconnectorservices-v1
     version: 1.15.0
     copyright_year: "2025"
+    skip_generate: true
   - name: google-cloud-beyondcorp-clientgateways-v1
     version: 1.15.0
     copyright_year: "2025"
+    skip_generate: true
   - name: google-cloud-biglake-hive-v1
     version: 1.2.0
     copyright_year: "2026"
