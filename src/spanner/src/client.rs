@@ -545,27 +545,6 @@ fn resolve_pool_config(
     )
 }
 
-fn parse_bool_env(val: &str) -> Option<bool> {
-    let trimmed = val.trim();
-    if trimmed.eq_ignore_ascii_case("true")
-        || trimmed == "1"
-        || trimmed.eq_ignore_ascii_case("yes")
-        || trimmed.eq_ignore_ascii_case("on")
-        || trimmed.eq_ignore_ascii_case("t")
-    {
-        return Some(true);
-    }
-    if trimmed.eq_ignore_ascii_case("false")
-        || trimmed == "0"
-        || trimmed.eq_ignore_ascii_case("no")
-        || trimmed.eq_ignore_ascii_case("off")
-        || trimmed.eq_ignore_ascii_case("f")
-    {
-        return Some(false);
-    }
-    None
-}
-
 fn extract_programmatic_pool_config(config: &mut ClientConfig) -> Option<ChannelPoolConfig> {
     if let Some(pool_config) = config.extensions.remove::<ChannelPoolConfig>() {
         return Some(Arc::unwrap_or_clone(pool_config));
@@ -594,7 +573,9 @@ fn resolve_pool_config_with(
 ) -> ClientBuilderResult<ChannelPoolConfig> {
     let programmatic = extract_programmatic_pool_config(config);
 
-    let env_dynamic = dynamic_pool_lookup().as_deref().and_then(parse_bool_env);
+    let env_dynamic = dynamic_pool_lookup()
+        .as_deref()
+        .and_then(crate::env::parse_bool_env);
 
     let env_num_channels = match num_channels_lookup() {
         Some(value) => {
