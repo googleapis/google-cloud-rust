@@ -180,8 +180,10 @@ impl<S> ParallelUpload<S> {
     }
 
     /// Sets the maximum number of concurrent segment uploads.
+    ///
+    /// Values of `0` are clamped to `1`.
     pub fn with_max_concurrency(mut self, max_concurrency: usize) -> Self {
-        self.max_concurrency = Some(max_concurrency);
+        self.max_concurrency = Some(max_concurrency.max(1));
         self
     }
 
@@ -449,6 +451,10 @@ mod tests {
         let builder = apply_test_options(default_builder);
 
         assert_eq!(builder.max_concurrency, Some(8));
+        assert_eq!(
+            builder.clone().with_max_concurrency(0).max_concurrency,
+            Some(1)
+        );
         assert!(builder.enable_hedging);
         assert_test_options(&builder.options);
 

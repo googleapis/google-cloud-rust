@@ -15,10 +15,21 @@
 #![cfg(google_cloud_unstable_storage_parallel_upload)]
 
 use bytes::Bytes;
+use google_cloud_storage::Result;
+use google_cloud_storage::client::Storage;
+use google_cloud_storage::model::Object;
+use google_cloud_storage::model_ext::{
+    CreateObjectWriteSessionRequest, FinalizeSessionRequest, Segment, WriteSegmentRequest,
+};
 use google_cloud_storage::parallel_upload::Payload;
+use google_cloud_storage::parallel_upload_session::{ParallelUploadSession, SegmentPayload};
+use google_cloud_storage::request_options::RequestOptions;
+use google_cloud_storage::streaming_source::StreamingSource;
 use static_assertions::{assert_impl_all, assert_not_impl_any};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::panic::{RefUnwindSafe, UnwindSafe};
+use std::sync::{Arc, Mutex};
 
 fn assert_static<T: 'static>(_: &T) {}
 
@@ -62,7 +73,6 @@ fn public_payload_surface() {
 #[test]
 fn public_file_payload_surface() -> anyhow::Result<()> {
     use std::fs::File;
-    use std::sync::Arc;
     use tempfile::tempdir;
 
     // Arrange: use a distinctive filename to verify `Debug` hides paths and file handles.
@@ -90,6 +100,130 @@ fn public_file_payload_surface() -> anyhow::Result<()> {
         assert!(!debug.contains("secret-file-name"), "{debug}");
         assert!(!debug.contains("sensitive-file-content"), "{debug}");
         assert!(!debug.contains("file:"), "{debug}");
+    }
+    Ok(())
+}
+
+#[derive(Debug)]
+struct RecordingSession {
+    seg_size: u64,
+    segments: Arc<Mutex<BTreeMap<u32, Vec<u8>>>>,
+}
+
+impl google_cloud_storage::stub::ParallelUploadSession for RecordingSession {
+    fn segment_size_bytes(&self) -> u64 {
+        self.seg_size
+    }
+
+    async fn write_segment(
+        &self,
+        mut payload: SegmentPayload,
+        req: WriteSegmentRequest,
+        _options: RequestOptions,
+    ) -> Result<Segment> {
+        let mut buf = Vec::new();
+        while let Some(chunk) = payload.next().await.transpose()? {
+            buf.extend_from_slice(&chunk);
+        }
+        let len = buf.len() as i64;
+        self.segments
+            .lock()
+            .expect("never poisoned")
+            .insert(req.segment_number, buf);
+        Ok(Segment::new()
+            .set_name(format!("seg-{}", req.segment_number))
+            .set_size_bytes(len))
+    }
+
+    async fn finalize(
+        &self,
+        _req: FinalizeSessionRequest,
+        _options: RequestOptions,
+    ) -> Result<Object> {
+        let total: usize = self
+            .segments
+            .lock()
+            .expect("never poisoned")
+            .values()
+            .map(Vec::len)
+            .sum();
+        Ok(Object::new()
+            .set_name("uploaded-object")
+            .set_size(total as i64))
+    }
+}
+
+#[derive(Debug)]
+struct FakeStorage {
+    seg_size: u64,
+    segments: Arc<Mutex<BTreeMap<u32, Vec<u8>>>>,
+}
+
+impl google_cloud_storage::stub::Storage for FakeStorage {
+    async fn create_object_write_session(
+        &self,
+        _request: CreateObjectWriteSessionRequest,
+        _options: RequestOptions,
+    ) -> Result<ParallelUploadSession> {
+        Ok(ParallelUploadSession::new(RecordingSession {
+            seg_size: self.seg_size,
+            segments: Arc::clone(&self.segments),
+        }))
+    }
+}
+
+#[tokio::test]
+async fn public_send_end_to_end() -> anyhow::Result<()> {
+    // Arrange.
+    let segments = Arc::new(Mutex::new(BTreeMap::new()));
+    let client = Storage::from_stub(FakeStorage {
+        seg_size: 5,
+        segments: Arc::clone(&segments),
+    });
+
+    // Act: send in-memory bytes via the public `ParallelUpload::send` API.
+    let obj = client
+        .parallel_upload("projects/_/buckets/b", "uploaded-object")
+        .with_max_concurrency(2)
+        .send(b"hello world")
+        .await?;
+
+    // Assert.
+    assert_eq!(obj.name, "uploaded-object");
+    assert_eq!(obj.size, 11);
+    let got = segments.lock().expect("never poisoned");
+    assert_eq!(got.get(&1).map(Vec::as_slice), Some(b"hello".as_slice()));
+    assert_eq!(got.get(&2).map(Vec::as_slice), Some(b" worl".as_slice()));
+    assert_eq!(got.get(&3).map(Vec::as_slice), Some(b"d".as_slice()));
+
+    #[cfg(any(unix, windows))]
+    {
+        use std::io::Write as _;
+
+        // Act: spawn `builder.send(local_path.as_path())` after dropping `local_path`.
+        let mut tmp = tempfile::NamedTempFile::new()?;
+        tmp.write_all(b"abcdefg")?;
+        tmp.flush()?;
+
+        let file_segments = Arc::new(Mutex::new(BTreeMap::new()));
+        let file_client = Storage::from_stub(FakeStorage {
+            seg_size: 3,
+            segments: Arc::clone(&file_segments),
+        });
+        let fut = {
+            let local_path = tmp.path().to_path_buf();
+            file_client
+                .parallel_upload("projects/_/buckets/b", "uploaded-object")
+                .send(local_path.as_path())
+        };
+        let file_obj = tokio::spawn(fut).await??;
+
+        // Assert.
+        assert_eq!(file_obj.size, 7);
+        let got_file = file_segments.lock().expect("never poisoned");
+        assert_eq!(got_file.get(&1).map(Vec::as_slice), Some(b"abc".as_slice()));
+        assert_eq!(got_file.get(&2).map(Vec::as_slice), Some(b"def".as_slice()));
+        assert_eq!(got_file.get(&3).map(Vec::as_slice), Some(b"g".as_slice()));
     }
     Ok(())
 }

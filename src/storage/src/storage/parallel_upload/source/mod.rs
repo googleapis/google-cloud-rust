@@ -22,7 +22,6 @@ use std::io::{Error as IoError, ErrorKind};
 use std::marker::PhantomData;
 
 #[cfg(any(unix, windows))]
-#[cfg_attr(not(test), allow(dead_code))]
 mod file;
 
 #[cfg(any(unix, windows))]
@@ -41,6 +40,11 @@ use std::sync::Arc;
 /// `Vec<u8>`, and static byte slices. On Unix and Windows, also supports local
 /// files via `PathBuf`, `&Path`, `&PathBuf`, `std::fs::File`, and
 /// `Arc<std::fs::File>`.
+///
+/// Local-file payloads must be regular files and must not be modified during
+/// upload. `std::fs::File` handles must be opened for reading and are read from
+/// byte `0`, ignoring any prior seek position. On Windows, reads update the
+/// handle's OS cursor.
 #[cfg_attr(docsrs, doc(cfg(google_cloud_unstable_storage_parallel_upload)))]
 pub struct Payload {
     inner: PayloadKind,
@@ -57,7 +61,6 @@ enum PayloadKind {
     File(Arc<File>),
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) enum ResolvedSource {
     Bytes(BytesParallelUploadSource),
     #[cfg(any(unix, windows))]
@@ -72,7 +75,6 @@ impl Payload {
         }
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) async fn resolve(self) -> Result<ResolvedSource, IoError> {
         match self.inner {
             PayloadKind::Bytes(contents) => Ok(ResolvedSource::Bytes(
@@ -81,9 +83,7 @@ impl Payload {
             #[cfg(any(unix, windows))]
             PayloadKind::Path(path) => Ok(ResolvedSource::File(file::open_path_buf(path).await?)),
             #[cfg(any(unix, windows))]
-            PayloadKind::File(file) => Ok(ResolvedSource::File(
-                FileParallelUploadSource::from_file(file).await?,
-            )),
+            PayloadKind::File(file) => Ok(ResolvedSource::File(file::from_file(file).await?)),
         }
     }
 }
@@ -184,7 +184,6 @@ impl From<Arc<File>> for Payload {
 
 /// A data source of known size that can be sliced into independent, rewindable
 /// segment readers for concurrent parallel uploads.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) trait ParallelUploadSource: Send + Sync + 'static {
     /// The segment reader returned by [`slice`][Self::slice].
     ///
@@ -209,13 +208,11 @@ pub(crate) trait ParallelUploadSource: Send + Sync + 'static {
 }
 
 /// An in-memory [`ParallelUploadSource`] backed by [`Bytes`].
-#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Clone)]
 pub(crate) struct BytesParallelUploadSource {
     contents: Bytes,
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 impl BytesParallelUploadSource {
     /// Creates a new in-memory source from any value convertible to [`Bytes`].
     pub(crate) fn new(contents: impl Into<Bytes>) -> Self {
