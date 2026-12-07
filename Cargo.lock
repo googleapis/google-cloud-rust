@@ -7592,6 +7592,7 @@ dependencies = [
  "prost-types",
  "rand 0.10.4",
  "reqwest 0.13.5",
+ "scoped-env",
  "serde_json",
  "serial_test",
  "spanner-grpc-mock",
