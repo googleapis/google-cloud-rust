@@ -108,7 +108,7 @@ mod tests {
             .set_mode(Mode::Repeated)]);
         let proto = table_schema_to_descriptor(&schema)?;
         let root = build_message_descriptor(proto)?;
-        let map = ColumnMap::new(&root, &schema.fields);
+        let map = ColumnMap::new(root, &schema.fields);
         let col = map.get("col").context("column present")?;
         let mut de = serde_json::Deserializer::from_str(json);
         Ok(RepeatedEncoder::new(col)
