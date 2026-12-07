@@ -27,7 +27,7 @@ mod value;
 
 use crate::model::TableFieldSchema;
 use crate::model::table_field_schema::Type;
-use prost_reflect::{FieldDescriptor, Kind, MessageDescriptor};
+use prost_reflect::{FieldDescriptor, MessageDescriptor};
 use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
 use std::collections::HashMap;
 use std::fmt;
@@ -95,9 +95,11 @@ impl ColumnMap {
                 Some(prefix) => format!("{prefix}.{}", field.name),
             };
             let nested = if field.r#type == Type::Struct {
-                let Kind::Message(nested_descriptor) = proto.kind() else {
-                    unreachable!("STRUCT field built from schema has a message descriptor");
-                };
+                let nested_descriptor = proto
+                    .kind()
+                    .as_message()
+                    .expect("STRUCT field built from schema has a message descriptor")
+                    .clone();
                 Some(Box::new(Self::with_prefix(
                     nested_descriptor,
                     &field.fields,
@@ -246,6 +248,7 @@ mod tests {
     use crate::model::table_field_schema::{FieldElementType, Mode};
     use crate::write::schema::{build_message_descriptor, table_schema_to_descriptor};
     use anyhow::Context;
+    use prost_reflect::Kind;
     use static_assertions::assert_impl_all;
 
     assert_impl_all!(ColumnMap: std::fmt::Debug, Send, Sync);
