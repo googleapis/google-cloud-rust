@@ -36,10 +36,7 @@ use crate::request_id_interceptor::{REQUEST_ID_HEADER, SpannerRequestIdIntercept
 use crate::server_streaming::builder;
 use gaxi::attempt_interceptor::AttemptInterceptor;
 use gaxi::options::{ClientConfig, Credentials};
-use google_cloud_auth::credentials::{
-    CacheableResource, CredentialsProvider, EntityTag, anonymous,
-};
-use google_cloud_auth::errors::CredentialsError;
+use google_cloud_auth::credentials::anonymous;
 use google_cloud_gax::client_builder::ClientBuilder as GaxClientBuilder;
 use google_cloud_gax::client_builder::Error as BuilderError;
 use google_cloud_gax::client_builder::internal::new_builder;
@@ -397,40 +394,6 @@ impl SpannerBuilderExt for ClientBuilder {
     }
 }
 
-#[derive(Debug)]
-// TODO: Replace with `google_cloud_auth::credentials::anonymous::Builder` once
-// `AnonymousCredentials::try_universe_domain()` returns `Ok(None)`.
-struct EmulatorCredentials {
-    entity_tag: EntityTag,
-}
-
-impl EmulatorCredentials {
-    fn build() -> Credentials {
-        Credentials::from(Self {
-            entity_tag: EntityTag::new(),
-        })
-    }
-}
-
-impl CredentialsProvider for EmulatorCredentials {
-    async fn headers(
-        &self,
-        extensions: http::Extensions,
-    ) -> std::result::Result<CacheableResource<HeaderMap>, CredentialsError> {
-        match extensions.get::<EntityTag>() {
-            Some(tag) if self.entity_tag.eq(tag) => Ok(CacheableResource::NotModified),
-            _ => Ok(CacheableResource::New {
-                data: HeaderMap::new(),
-                entity_tag: self.entity_tag.clone(),
-            }),
-        }
-    }
-
-    async fn try_universe_domain(&self) -> std::result::Result<Option<String>, CredentialsError> {
-        Ok(None)
-    }
-}
-
 fn parse_emulator_host(raw: &str) -> ClientBuilderResult<String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -558,7 +521,7 @@ fn detect_and_configure_emulator_from_host(
     config.endpoint = Some(emulator_endpoint);
     // Unconditionally use anonymous credentials with no universe-domain affinity
     // so real tokens are never sent over plaintext HTTP and non-GDU environments work.
-    config.cred = Some(EmulatorCredentials::build());
+    config.cred = Some(anonymous::Builder::new().build());
     config.universe_domain = None;
     config.extensions.remove::<TlsConfig>();
     config
