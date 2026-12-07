@@ -42,7 +42,7 @@ impl<T> super::stub::Read for Read<T>
 where
     T: super::stub::Read + std::fmt::Debug + Send + Sync,
 {
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_bigquery::tracing", level = tracing::Level::DEBUG, ret)]
     async fn create_read_session(
         &self,
         req: crate::write::generated::gapic_storage::model::CreateReadSessionRequest,
@@ -68,7 +68,7 @@ where
         self.inner.read_rows(req, options).await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_bigquery::tracing", level = tracing::Level::DEBUG, ret)]
     async fn split_read_stream(
         &self,
         req: crate::write::generated::gapic_storage::model::SplitReadStreamRequest,
@@ -112,7 +112,7 @@ impl<T> super::stub::BigQueryWrite for BigQueryWrite<T>
 where
     T: super::stub::BigQueryWrite + std::fmt::Debug + Send + Sync,
 {
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_bigquery::tracing", level = tracing::Level::DEBUG, ret)]
     async fn create_write_stream(
         &self,
         req: crate::write::generated::gapic_storage::model::CreateWriteStreamRequest,
@@ -140,7 +140,7 @@ where
         self.inner.append_rows(options)
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_bigquery::tracing", level = tracing::Level::DEBUG, ret)]
     async fn get_write_stream(
         &self,
         req: crate::write::generated::gapic_storage::model::GetWriteStreamRequest,
@@ -154,7 +154,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_bigquery::tracing", level = tracing::Level::DEBUG, ret)]
     async fn finalize_write_stream(
         &self,
         req: crate::write::generated::gapic_storage::model::FinalizeWriteStreamRequest,
@@ -170,7 +170,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_bigquery::tracing", level = tracing::Level::DEBUG, ret)]
     async fn batch_commit_write_streams(
         &self,
         req: crate::write::generated::gapic_storage::model::BatchCommitWriteStreamsRequest,
@@ -188,7 +188,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_bigquery::tracing", level = tracing::Level::DEBUG, ret)]
     async fn flush_rows(
         &self,
         req: crate::write::generated::gapic_storage::model::FlushRowsRequest,

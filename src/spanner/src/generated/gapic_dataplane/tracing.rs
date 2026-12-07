@@ -42,7 +42,7 @@ impl<T> super::stub::Spanner for Spanner<T>
 where
     T: super::stub::Spanner + std::fmt::Debug + Send + Sync,
 {
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_spanner::tracing", level = tracing::Level::DEBUG, ret)]
     async fn create_session(
         &self,
         req: crate::model::CreateSessionRequest,
@@ -56,7 +56,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_spanner::tracing", level = tracing::Level::DEBUG, ret)]
     async fn batch_create_sessions(
         &self,
         req: crate::model::BatchCreateSessionsRequest,
@@ -70,7 +70,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_spanner::tracing", level = tracing::Level::DEBUG, ret)]
     async fn get_session(
         &self,
         req: crate::model::GetSessionRequest,
@@ -84,7 +84,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_spanner::tracing", level = tracing::Level::DEBUG, ret)]
     async fn list_sessions(
         &self,
         req: crate::model::ListSessionsRequest,
@@ -98,7 +98,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_spanner::tracing", level = tracing::Level::DEBUG, ret)]
     async fn delete_session(
         &self,
         req: crate::model::DeleteSessionRequest,
@@ -112,7 +112,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_spanner::tracing", level = tracing::Level::DEBUG, ret)]
     async fn execute_sql(
         &self,
         req: crate::model::ExecuteSqlRequest,
@@ -134,7 +134,7 @@ where
         self.inner.execute_streaming_sql(req, options).await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_spanner::tracing", level = tracing::Level::DEBUG, ret)]
     async fn execute_batch_dml(
         &self,
         req: crate::model::ExecuteBatchDmlRequest,
@@ -148,7 +148,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_spanner::tracing", level = tracing::Level::DEBUG, ret)]
     async fn read(
         &self,
         req: crate::model::ReadRequest,
@@ -170,7 +170,7 @@ where
         self.inner.streaming_read(req, options).await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_spanner::tracing", level = tracing::Level::DEBUG, ret)]
     async fn begin_transaction(
         &self,
         req: crate::model::BeginTransactionRequest,
@@ -184,7 +184,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_spanner::tracing", level = tracing::Level::DEBUG, ret)]
     async fn commit(
         &self,
         req: crate::model::CommitRequest,
@@ -198,7 +198,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_spanner::tracing", level = tracing::Level::DEBUG, ret)]
     async fn rollback(
         &self,
         req: crate::model::RollbackRequest,
@@ -212,7 +212,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_spanner::tracing", level = tracing::Level::DEBUG, ret)]
     async fn partition_query(
         &self,
         req: crate::model::PartitionQueryRequest,
@@ -226,7 +226,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_spanner::tracing", level = tracing::Level::DEBUG, ret)]
     async fn partition_read(
         &self,
         req: crate::model::PartitionReadRequest,
