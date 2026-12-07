@@ -545,7 +545,7 @@ impl Reader {
     async fn http_request_builder(&self) -> Result<HttpRequestBuilder> {
         // Collect the required bucket and object parameters.
         let bucket_id = encoded_bucket_id(&self.request.bucket)?;
-        let object = &self.request.object;
+        let object = encoded_object_name(&self.request.object)?;
 
         // Build the request.
         let builder = self
@@ -553,7 +553,7 @@ impl Reader {
             .client
             .http_builder(
                 Method::GET,
-                &format!("/storage/v1/b/{bucket_id}/o/{}", enc(object)),
+                &format!("/storage/v1/b/{bucket_id}/o/{object}"),
             )
             .query("alt", "media")
             .header(
@@ -1355,6 +1355,51 @@ mod tests {
         Ok(())
     }
 
+    #[test_case(""; "empty object name")]
+    #[test_case("."; "dot segment")]
+    #[test_case(".."; "dot-dot segment")]
+    #[tokio::test]
+    async fn read_object_bad_object(object: &str) -> Result {
+        let inner = test_inner_client(test_builder()).await;
+        let stub = crate::storage::transport::Storage::new_test(inner.clone());
+        let builder = ReadObject::new(
+            stub,
+            "projects/_/buckets/bucket",
+            object,
+            inner.options.clone(),
+        );
+        let err = http_request_builder(inner, builder)
+            .await
+            .expect_err("malformed object name should error");
+        assert!(err.is_binding(), "object={object:?}, err={err:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn read_object_bad_object_sends_no_http_requests() -> Result {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+        let client = Storage::builder()
+            .with_endpoint(format!("http://{}", server.addr()))
+            .with_credentials(Anonymous::new().build())
+            .build()
+            .await?;
+
+        for object in ["", ".", ".."] {
+            let err = client
+                .read_object("projects/_/buckets/bucket", object)
+                .send()
+                .await
+                .expect_err("read_object with malformed object name should fail locally");
+            assert!(err.is_binding(), "object={object:?}, err={err:?}");
+        }
+        Ok(())
+    }
+
     #[tokio::test]
     async fn read_object_query_params() -> Result {
         let inner = test_inner_client(test_builder()).await;
@@ -1564,6 +1609,8 @@ mod tests {
     }
 
     #[test_case("projects/p", "projects%2Fp")]
+    #[test_case("../foo", "..%2Ffoo"; "dot-dot slash prefix")]
+    #[test_case("a/..", "a%2F.."; "trailing slash dot-dot")]
     #[test_case("kebab-case", "kebab-case")]
     #[test_case("dot.name", "dot.name")]
     #[test_case("under_score", "under_score")]
@@ -1575,6 +1622,7 @@ mod tests {
     #[test_case("foo%2Fbar", "foo%252Fbar")]
     #[test_case(".%2e", ".%252e")]
     #[test_case("%2e%2e", "%252e%252e")]
+    #[test_case(".\t.", ".%09."; "tab between dots")]
     #[test_case("double\"quote", "double%22quote")]
     #[test_case("less<than", "less%3Cthan")]
     #[test_case("greater>than", "greater%3Ethan")]
@@ -1613,6 +1661,8 @@ mod tests {
             request.url().path(),
             format!("/storage/v1/b/bucket/o/{want}")
         );
+        assert_eq!(request.url().query(), Some("alt=media"));
+        assert_eq!(request.url().fragment(), None);
         Ok(())
     }
 
