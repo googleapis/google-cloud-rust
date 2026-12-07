@@ -91,9 +91,7 @@ impl ReqwestClient {
         if config.disable_automatic_decompression {
             builder = builder.no_gzip().no_brotli().no_deflate().no_zstd();
         }
-        if config.disable_follow_redirects {
-            builder = builder.redirect(::reqwest::redirect::Policy::none());
-        }
+        builder = builder.redirect(::reqwest::redirect::Policy::none());
         if let Some(timeout) = config.connect_timeout {
             builder = builder.connect_timeout(timeout);
         }
@@ -1069,13 +1067,29 @@ mod tests {
     async fn host_from_endpoint_with_universe_domain_mismatch_fails() -> TestResult {
         let mut config = ClientConfig::default();
         config.universe_domain = Some("custom.com".to_string());
-        config.cred = Some(Anonymous::new().build());
+        let mut cred = MockCredentials::new();
+        cred.expect_universe_domain()
+            .returning(|| Some("googleapis.com".to_string()));
+        config.cred = Some(cred.into());
 
         let err = ReqwestClient::new(config, "https://language.googleapis.com")
             .await
             .unwrap_err();
 
         assert!(err.is_universe_domain_mismatch(), "{err:?}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn host_from_endpoint_with_anonymous_custom_universe_domain() -> TestResult {
+        let mut config = ClientConfig::default();
+        config.universe_domain = Some("custom.com".to_string());
+        config.cred = Some(Anonymous::new().build());
+
+        let client = ReqwestClient::new(config, "https://language.googleapis.com").await?;
+        assert_eq!(client.universe_domain, "custom.com");
+        assert_eq!(client.host, "language.custom.com");
 
         Ok(())
     }
@@ -1167,7 +1181,6 @@ mod tests {
         );
 
         let mut config = ClientConfig::default();
-        config.disable_follow_redirects = true;
         config.cred = Some(Anonymous::new().build());
         let client = ReqwestClient::new(config, &server.url_str("/")).await?;
 
@@ -1362,6 +1375,161 @@ mod tests {
         assert_eq!(body.content_type, "text/plain");
         assert_eq!(body.data, bytes::Bytes::from_static(b"raw output"));
 
+        Ok(())
+    }
+
+    fn sensitive_test_credentials() -> Credentials {
+        use google_cloud_auth::credentials::EntityTag;
+
+        let mut cred = MockCredentials::new();
+        cred.expect_universe_domain().returning(|| None);
+        cred.expect_headers().returning(|_| {
+            let mut headers = HeaderMap::new();
+            let mut api_key = HeaderValue::from_static("secret-api-key");
+            api_key.set_sensitive(true);
+            headers.insert("x-goog-api-key", api_key);
+            headers.insert(
+                "x-allowed-locations",
+                HeaderValue::from_static("0x12345678"),
+            );
+            headers.insert(
+                http::header::AUTHORIZATION,
+                HeaderValue::from_static("Bearer secret-token"),
+            );
+            Ok(CacheableResource::New {
+                data: headers,
+                entity_tag: EntityTag::default(),
+            })
+        });
+        cred.into()
+    }
+
+    #[test_case(301, Method::POST; "301 POST")]
+    #[test_case(302, Method::POST; "302 POST")]
+    #[test_case(307, Method::POST; "307 POST")]
+    #[test_case(308, Method::POST; "308 POST")]
+    #[test_case(301, Method::PUT; "301 PUT")]
+    #[test_case(302, Method::PUT; "302 PUT")]
+    #[test_case(307, Method::PUT; "307 PUT")]
+    #[test_case(308, Method::PUT; "308 PUT")]
+    #[tokio::test]
+    async fn does_not_follow_cross_origin_redirects(
+        status: u16,
+        method: Method,
+    ) -> anyhow::Result<()> {
+        let origin = Server::run();
+        let trap = Server::run();
+        let trap_url = trap.url_str("/steal");
+        trap.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200).body("{}")),
+        );
+        origin.expect(
+            Expectation::matching(all_of![
+                request::method_path(method.as_str().to_string(), "/v1/resource"),
+                request::headers(contains(("x-goog-api-key", "secret-api-key"))),
+                request::headers(contains(("x-goog-user-project", "quota-proj"))),
+                request::headers(contains(("x-goog-request-params", "name=projects/p"))),
+                request::headers(contains(("x-allowed-locations", "0x12345678"))),
+                request::headers(contains(key("host"))),
+                request::body(json_decoded(eq(serde_json::json!({"secret": "payload"})))),
+            ])
+            .times(1)
+            .respond_with(status_code(status).append_header("Location", trap_url.as_str())),
+        );
+
+        let mut config = ClientConfig::default();
+        config.cred = Some(sensitive_test_credentials());
+        let client = ReqwestClient::new(config, &origin.url_str("/")).await?;
+
+        let builder = client
+            .builder(method, "v1/resource".to_string())
+            .header("x-goog-request-params", "name=projects/p");
+        let mut options = RequestOptions::default();
+        options.set_quota_project("quota-proj");
+        let body = serde_json::json!({"secret": "payload"});
+
+        let err = client
+            .execute::<serde_json::Value, wkt::Empty>(builder, Some(body), options)
+            .await
+            .expect_err("redirect response should not be followed");
+        assert_eq!(err.http_status_code(), Some(status), "{err:?}");
+        assert_eq!(
+            err.http_headers().and_then(|h| h.get("location")),
+            Some(&HeaderValue::from_str(&trap_url)?),
+            "{err:?}"
+        );
+        Ok(())
+    }
+
+    #[test_case(true; "config disables redirects")]
+    #[test_case(false; "config requests redirects")]
+    #[tokio::test]
+    #[allow(deprecated)]
+    async fn does_not_follow_same_origin_redirects(
+        disable_follow_redirects: bool,
+    ) -> anyhow::Result<()> {
+        let origin = Server::run();
+        origin.expect(
+            Expectation::matching(request::method_path("GET", "/start"))
+                .times(1)
+                .respond_with(status_code(302).append_header("Location", "/final")),
+        );
+        origin.expect(
+            Expectation::matching(request::method_path("GET", "/final"))
+                .times(0)
+                .respond_with(status_code(200).body("{}")),
+        );
+
+        let mut config = ClientConfig::default();
+        config.disable_follow_redirects = disable_follow_redirects;
+        config.cred = Some(sensitive_test_credentials());
+        let client = ReqwestClient::new(config, &origin.url_str("/")).await?;
+
+        let builder = client.builder(Method::GET, "start".to_string());
+        let err = client
+            .execute::<NoBody, wkt::Empty>(builder, None, RequestOptions::default())
+            .await
+            .expect_err("same-origin redirect should not be followed");
+        assert_eq!(err.http_status_code(), Some(302), "{err:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn does_not_follow_http_builder_with_url_redirects() -> anyhow::Result<()> {
+        let origin = Server::run();
+        let trap = Server::run();
+        let trap_url = trap.url_str("/steal");
+        trap.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200).body("{}")),
+        );
+        origin.expect(
+            Expectation::matching(request::method_path("PUT", "/upload"))
+                .times(1)
+                .respond_with(status_code(307).append_header("Location", trap_url.as_str())),
+        );
+
+        let mut config = ClientConfig::default();
+        config.cred = Some(sensitive_test_credentials());
+        let client = ReqwestClient::new(config, &origin.url_str("/")).await?;
+
+        let response = client
+            .http_builder_with_url(
+                Method::PUT,
+                &origin.url_str("/upload"),
+                &origin.url_str("/"),
+            )?
+            .body("upload-payload")
+            .send(RequestOptions::default(), AttemptInfo::new(0))
+            .await?;
+        assert_eq!(response.status(), reqwest::StatusCode::TEMPORARY_REDIRECT);
+        assert_eq!(
+            response.headers().get("location"),
+            Some(&HeaderValue::from_str(&trap_url)?)
+        );
         Ok(())
     }
 }

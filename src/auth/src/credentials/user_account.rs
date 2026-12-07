@@ -530,9 +530,9 @@ where
             .build()
     }
 
-    async fn universe_domain(&self) -> Option<String> {
+    async fn try_universe_domain(&self) -> Result<Option<String>> {
         // User account credentials only support the default universe domain (`googleapis.com`).
-        Some(DEFAULT_UNIVERSE_DOMAIN.to_string())
+        Ok(Some(DEFAULT_UNIVERSE_DOMAIN.to_string()))
     }
 }
 
@@ -563,7 +563,7 @@ pub(crate) struct AuthorizedUser {
 }
 
 fn validate_universe_domain(universe_domain: Option<&str>) -> BuildResult<()> {
-    if !crate::universe_domain::is_default_universe_domain(universe_domain) {
+    if universe_domain.is_some_and(|ud| !crate::universe_domain::is_default_universe_domain(ud)) {
         return Err(BuilderError::not_supported(
             "User Account Credentials are not supported in universes other than googleapis.com",
         ));
@@ -808,7 +808,10 @@ mod tests {
             token_provider: mock,
             quota_project_id: None,
         };
-        assert_eq!(uc.universe_domain().await.unwrap(), DEFAULT_UNIVERSE_DOMAIN);
+        assert_eq!(
+            uc.try_universe_domain().await.unwrap().as_deref(),
+            Some(DEFAULT_UNIVERSE_DOMAIN)
+        );
     }
 
     #[test_case(None, None, true; "neither set")]

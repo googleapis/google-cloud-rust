@@ -425,10 +425,6 @@ where
             .build()
     }
 
-    async fn universe_domain(&self) -> Option<String> {
-        self.try_universe_domain().await.ok().flatten()
-    }
-
     async fn try_universe_domain(&self) -> Result<Option<String>> {
         if let Some(ud) = &self.universe_domain_override {
             return Ok(Some(ud.clone()));
@@ -1204,11 +1200,6 @@ mod tests {
             universe_domain.as_deref(),
             Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN)
         );
-        let universe_domain = creds.universe_domain().await;
-        assert_eq!(
-            universe_domain.as_deref(),
-            Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN)
-        );
         Ok(())
     }
 
@@ -1249,7 +1240,7 @@ mod tests {
             retry_throttler: Arc::new(std::sync::Mutex::new(get_mock_retry_throttler())),
             retry_policy: Arc::new(get_mock_auth_retry_policy(1)),
         };
-        let universe_domain = creds.universe_domain().await;
+        let universe_domain = creds.try_universe_domain().await?;
         assert_eq!(universe_domain.as_deref(), Some("my-universe-domain.com"));
         Ok(())
     }
@@ -1284,7 +1275,7 @@ mod tests {
             retry_policy: Arc::new(get_mock_auth_retry_policy(3)),
         };
 
-        let universe_domain = creds.universe_domain().await;
+        let universe_domain = creds.try_universe_domain().await?;
         assert_eq!(universe_domain.as_deref(), Some("my-universe-domain.com"));
 
         Ok(())
@@ -1319,13 +1310,12 @@ mod tests {
             retry_policy: Arc::new(get_mock_auth_retry_policy(1)),
         };
 
-        let universe_domain = creds.universe_domain().await;
-        assert_eq!(universe_domain, None);
+        assert!(creds.try_universe_domain().await.is_err());
 
-        let universe_domain = creds.universe_domain().await;
+        let universe_domain = creds.try_universe_domain().await?;
         assert_eq!(universe_domain.as_deref(), Some("my-universe-domain.com"));
 
-        let universe_domain = creds.universe_domain().await;
+        let universe_domain = creds.try_universe_domain().await?;
         assert_eq!(universe_domain.as_deref(), Some("my-universe-domain.com"));
 
         Ok(())
@@ -1357,13 +1347,13 @@ mod tests {
             retry_policy: Arc::new(get_mock_auth_retry_policy(1)),
         };
 
-        let universe_domain = creds.universe_domain().await;
+        let universe_domain = creds.try_universe_domain().await?;
         assert_eq!(
             universe_domain.as_deref(),
             Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN)
         );
 
-        let universe_domain = creds.universe_domain().await;
+        let universe_domain = creds.try_universe_domain().await?;
         assert_eq!(
             universe_domain.as_deref(),
             Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN)
@@ -1503,7 +1493,7 @@ mod tests {
         server.expect(
             Expectation::matching(request::path(MDS_UNIVERSE_DOMAIN_URI))
                 .times(1)
-                .respond_with(status_code(503).body("unavailable")),
+                .respond_with(status_code(403).body("forbidden")),
         );
 
         let signer = Builder::default()
