@@ -1564,6 +1564,7 @@ mod tests {
     async fn e2e_access_boundary() -> TestResult {
         use crate::credentials::tests::get_access_boundary_from_headers;
         use crate::mds::MDS_UNIVERSE_DOMAIN_URI;
+        use httptest::matchers::{key, not};
 
         let server = Server::run();
         server.expect(
@@ -1589,6 +1590,7 @@ mod tests {
                     "/v1/projects/-/serviceAccounts/test-client-email/allowedLocations"
                 ),
                 request::headers(contains(("authorization", "Bearer test-access-token"))),
+                request::headers(not(contains(key(QUOTA_PROJECT_KEY)))),
             ])
             .respond_with(json_encoded(json!({
                 "locations": ["us-central1", "us-east1"],
@@ -1604,6 +1606,7 @@ mod tests {
 
         let creds = Builder::default()
             .with_endpoint(&endpoint)
+            .with_quota_project_id("test-quota-project")
             .maybe_iam_endpoint_override(Some(endpoint))
             .build_credentials()?;
 
@@ -1612,8 +1615,13 @@ mod tests {
 
         let headers = creds.headers(Extensions::new()).await?;
         let token = get_token_from_headers(headers.clone());
-        let access_boundary = get_access_boundary_from_headers(headers);
+        let access_boundary = get_access_boundary_from_headers(headers.clone());
+        let raw_headers = get_headers_from_cache(headers)?;
         assert!(token.is_some(), "should have some token: {token:?}");
+        assert_eq!(
+            raw_headers.get(QUOTA_PROJECT_KEY),
+            Some(&HeaderValue::from_static("test-quota-project"))
+        );
         assert_eq!(
             access_boundary.as_deref(),
             Some("0x1234"),
