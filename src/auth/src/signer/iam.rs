@@ -215,6 +215,7 @@ mod tests {
     use super::*;
     use crate::credentials::tests::MockCredentials;
     use crate::credentials::{Credentials, EntityTag};
+    use crate::mds::test_helpers::mds_json;
     use base64::{Engine, prelude::BASE64_STANDARD};
     use http::HeaderMap;
     use http::header::{HeaderName, HeaderValue};
@@ -446,7 +447,7 @@ mod tests {
                 crate::mds::MDS_DEFAULT_URI
             )))
             .times(..)
-            .respond_with(json_encoded(json!({
+            .respond_with(mds_json(json!({
                 "access_token": "custom-ud-token",
                 "expires_in": 3600,
                 "token_type": "Bearer",

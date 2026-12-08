@@ -382,6 +382,7 @@ mod tests {
     use crate::credentials::tests::{
         get_mock_auth_retry_policy, get_mock_backoff_policy, get_mock_retry_throttler,
     };
+    use crate::mds::test_helpers::{mds_json, mds_ok};
     use crate::mds::{MDS_DEFAULT_URI, MDS_UNIVERSE_DOMAIN_URI};
     use httptest::{Expectation, Server, matchers::*, responders::*};
     use scoped_env::ScopedEnv;
@@ -410,11 +411,7 @@ mod tests {
                     "scope1,scope2".to_string()
                 )))),
             ])
-            .respond_with(
-                status_code(200)
-                    .insert_header("Content-Type", "application/json")
-                    .body(serde_json::to_string(&response)?),
-            ),
+            .respond_with(mds_json(&response)),
         );
 
         let token = client
@@ -461,7 +458,7 @@ mod tests {
                 request::query(url_decoded(contains(("format", "full".to_string())))),
                 request::query(url_decoded(contains(("licenses", "TRUE".to_string())))),
             ])
-            .respond_with(status_code(200).body("test-id-token")),
+            .respond_with(mds_ok().body("test-id-token")),
         );
 
         let token = client
@@ -511,7 +508,7 @@ mod tests {
                 request::method("GET"),
                 request::path(format!("{}/email", MDS_DEFAULT_URI)),
             ])
-            .respond_with(status_code(200).body("  test@example.com\n")),
+            .respond_with(mds_ok().body("  test@example.com\n")),
         );
 
         let email = client.email().send().await?;
@@ -549,7 +546,7 @@ mod tests {
                 request::method("GET"),
                 request::path(MDS_UNIVERSE_DOMAIN_URI),
             ])
-            .respond_with(status_code(200).body("my-universe-domain.com")),
+            .respond_with(mds_ok().body("my-universe-domain.com")),
         );
 
         let domain = client.universe_domain().send().await?;
@@ -595,7 +592,14 @@ mod tests {
                     request::method("GET"),
                     request::path(MDS_UNIVERSE_DOMAIN_URI),
                 ])
-                .respond_with(status_code(status).body(body)),
+                .respond_with(
+                    if status == 200 {
+                        mds_ok()
+                    } else {
+                        status_code(status)
+                    }
+                    .body(body),
+                ),
             );
 
             let err = client.universe_domain().send().await.unwrap_err();
@@ -651,7 +655,7 @@ mod tests {
         // First request fails, second succeeds
         let responses: Vec<Box<dyn Responder>> = vec![
             Box::new(status_code(500)),
-            Box::new(status_code(200).body("my-universe-domain.com")),
+            Box::new(mds_ok().body("my-universe-domain.com")),
         ];
         server.expect(
             Expectation::matching(all_of![

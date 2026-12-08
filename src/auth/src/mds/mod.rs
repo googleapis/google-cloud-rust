@@ -20,3 +20,21 @@ pub(crate) const METADATA_FLAVOR_VALUE: &str = "Google";
 pub(crate) const METADATA_FLAVOR: &str = "metadata-flavor";
 pub(crate) const METADATA_ROOT: &str = "http://metadata.google.internal";
 pub(crate) const GCE_METADATA_HOST_ENV_VAR: &str = "GCE_METADATA_HOST";
+
+#[cfg(test)]
+pub(crate) mod test_helpers {
+    use super::{METADATA_FLAVOR, METADATA_FLAVOR_VALUE};
+    use httptest::responders::{ResponseBuilder, json_encoded, status_code};
+
+    /// Returns an HTTP 200 OK response with `Metadata-Flavor: Google`.
+    ///
+    /// GKE and Serverless metadata servers only include this header on 200 OK
+    /// responses (not on 4xx/5xx error responses).
+    pub(crate) fn mds_ok() -> ResponseBuilder<&'static str> {
+        status_code(200).insert_header(METADATA_FLAVOR, METADATA_FLAVOR_VALUE)
+    }
+
+    pub(crate) fn mds_json<T: serde::Serialize>(body: T) -> ResponseBuilder<String> {
+        json_encoded(body).insert_header(METADATA_FLAVOR, METADATA_FLAVOR_VALUE)
+    }
+}
