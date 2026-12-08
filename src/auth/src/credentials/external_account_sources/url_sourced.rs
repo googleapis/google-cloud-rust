@@ -99,12 +99,19 @@ impl SubjectTokenProvider for UrlSourcedCredentials {
                     Some(Value::String(token)) => {
                         Ok(SubjectTokenBuilder::new(token.clone()).build())
                     }
-                    None | Some(_) => {
+                    None => {
                         let msg = format!(
-                            "failed to read subject token field `{}` as string, body=<{}>",
-                            self.subject_token_field_name, json_response,
+                            "failed to read subject token field `{}`: field not found",
+                            self.subject_token_field_name,
                         );
-                        Err(CredentialsError::from_msg(false, msg.as_str()))
+                        Err(CredentialsError::from_msg(false, msg))
+                    }
+                    Some(_) => {
+                        let msg = format!(
+                            "failed to read subject token field `{}` as string",
+                            self.subject_token_field_name,
+                        );
+                        Err(CredentialsError::from_msg(false, msg))
                     }
                 }
             }
@@ -119,6 +126,7 @@ mod tests {
     use httptest::{Expectation, Server, matchers::*, responders::*};
     use serde_json::json;
     use std::{collections::HashMap, error::Error};
+    use test_case::test_case;
 
     type TestResult = std::result::Result<(), Box<dyn std::error::Error>>;
 
@@ -176,20 +184,20 @@ mod tests {
         Ok(())
     }
 
+    #[test_case(json!({"wrong_field": "an_example_token"}), "field not found"; "missing field")]
+    #[test_case(json!({"access_token": 42, "wrong_field": "an_example_token"}), "as string"; "non-string field")]
     #[tokio::test]
-    async fn get_json_token_missing_field() -> TestResult {
-        let response_body = json!({
-            "wrong_field":"an_example_token",
-        })
-        .to_string();
-
+    async fn get_json_token_invalid_field(
+        response_body: serde_json::Value,
+        expected_reason: &str,
+    ) -> TestResult {
         let server = Server::run();
         server.expect(
             Expectation::matching(all_of![
                 request::method_path("GET", "/token"),
                 request::headers(contains(("metadata", "True"))),
             ])
-            .respond_with(status_code(200).body(response_body)),
+            .respond_with(status_code(200).body(response_body.to_string())),
         );
 
         let url = server.url("/token").to_string();
@@ -209,11 +217,9 @@ mod tests {
         assert!(err.source().is_none(), "{:?}", err.source());
 
         assert!(err.to_string().contains("`access_token`"), "{err:?}");
-        assert!(
-            err.to_string()
-                .contains("{\"wrong_field\":\"an_example_token\"}"),
-            "{err:?}"
-        );
+        assert!(err.to_string().contains(expected_reason), "{err:?}");
+        assert!(!err.to_string().contains("an_example_token"), "{err:?}");
+        assert!(!format!("{err:?}").contains("an_example_token"), "{err:?}");
 
         Ok(())
     }
