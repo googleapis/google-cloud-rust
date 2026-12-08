@@ -1364,20 +1364,22 @@ mod tests {
     #[tokio::test]
     #[parallel]
     async fn try_universe_domain_errors_are_not_cached() -> TestResult {
-        for (status, body) in [(503, "transient error"), (403, "forbidden"), (200, "")] {
+        for (status, with_flavor, body) in [
+            (503, false, "transient error"),
+            (403, false, "forbidden"),
+            (200, true, ""),
+            (200, false, "fake-universe.com"),
+        ] {
             let server = Server::run();
+            let first = if with_flavor {
+                mds_ok().body(body)
+            } else {
+                status_code(status).body(body)
+            };
             server.expect(
                 Expectation::matching(all_of![request::path(MDS_UNIVERSE_DOMAIN_URI),])
                     .times(2)
-                    .respond_with(cycle![
-                        if status == 200 {
-                            mds_ok()
-                        } else {
-                            status_code(status)
-                        }
-                        .body(body),
-                        mds_ok().body("my-universe-domain.com"),
-                    ]),
+                    .respond_with(cycle![first, mds_ok().body("my-universe-domain.com"),]),
             );
 
             let mut mock = MockTokenProvider::new();
