@@ -382,7 +382,7 @@ mod tests {
     use crate::credentials::tests::{
         get_mock_auth_retry_policy, get_mock_backoff_policy, get_mock_retry_throttler,
     };
-    use crate::mds::test_helpers::{mds_json, mds_status};
+    use crate::mds::test_helpers::{mds_json, mds_ok};
     use crate::mds::{MDS_DEFAULT_URI, MDS_UNIVERSE_DOMAIN_URI};
     use httptest::{Expectation, Server, matchers::*, responders::*};
     use scoped_env::ScopedEnv;
@@ -436,7 +436,7 @@ mod tests {
                 request::path(format!("{}/token", MDS_DEFAULT_URI)),
                 request::headers(contains(("metadata-flavor", "Google"))),
             ])
-            .respond_with(mds_status(404).body("Not Found")),
+            .respond_with(status_code(404).body("Not Found")),
         );
 
         let err = client.access_token(None).send().await.unwrap_err();
@@ -458,7 +458,7 @@ mod tests {
                 request::query(url_decoded(contains(("format", "full".to_string())))),
                 request::query(url_decoded(contains(("licenses", "TRUE".to_string())))),
             ])
-            .respond_with(mds_status(200).body("test-id-token")),
+            .respond_with(mds_ok().body("test-id-token")),
         );
 
         let token = client
@@ -486,7 +486,7 @@ mod tests {
                 request::method("GET"),
                 request::path(format!("{}/identity", MDS_DEFAULT_URI)),
             ])
-            .respond_with(mds_status(404).body("Not Found")),
+            .respond_with(status_code(404).body("Not Found")),
         );
 
         let err = client
@@ -508,7 +508,7 @@ mod tests {
                 request::method("GET"),
                 request::path(format!("{}/email", MDS_DEFAULT_URI)),
             ])
-            .respond_with(mds_status(200).body("  test@example.com\n")),
+            .respond_with(mds_ok().body("  test@example.com\n")),
         );
 
         let email = client.email().send().await?;
@@ -528,7 +528,7 @@ mod tests {
                 request::method("GET"),
                 request::path(format!("{}/email", MDS_DEFAULT_URI)),
             ])
-            .respond_with(mds_status(404).body("Not Found")),
+            .respond_with(status_code(404).body("Not Found")),
         );
 
         let err = client.email().send().await.unwrap_err();
@@ -546,7 +546,7 @@ mod tests {
                 request::method("GET"),
                 request::path(MDS_UNIVERSE_DOMAIN_URI),
             ])
-            .respond_with(mds_status(200).body("my-universe-domain.com")),
+            .respond_with(mds_ok().body("my-universe-domain.com")),
         );
 
         let domain = client.universe_domain().send().await?;
@@ -566,7 +566,7 @@ mod tests {
                 request::method("GET"),
                 request::path(MDS_UNIVERSE_DOMAIN_URI),
             ])
-            .respond_with(mds_status(404).body("Not Found")),
+            .respond_with(status_code(404).body("Not Found")),
         );
 
         let domain = client.universe_domain().send().await?;
@@ -592,7 +592,14 @@ mod tests {
                     request::method("GET"),
                     request::path(MDS_UNIVERSE_DOMAIN_URI),
                 ])
-                .respond_with(mds_status(status).body(body)),
+                .respond_with(
+                    if status == 200 {
+                        mds_ok()
+                    } else {
+                        status_code(status)
+                    }
+                    .body(body),
+                ),
             );
 
             let err = client.universe_domain().send().await.unwrap_err();
@@ -648,7 +655,7 @@ mod tests {
         // First request fails, second succeeds
         let responses: Vec<Box<dyn Responder>> = vec![
             Box::new(status_code(500)),
-            Box::new(mds_status(200).body("my-universe-domain.com")),
+            Box::new(mds_ok().body("my-universe-domain.com")),
         ];
         server.expect(
             Expectation::matching(all_of![

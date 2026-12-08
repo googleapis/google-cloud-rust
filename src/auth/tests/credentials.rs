@@ -587,7 +587,7 @@ mod tests {
                 "/computeMetadata/v1/universe/universe-domain",
             ))
             .times(0..)
-            .respond_with(status_code(404).insert_header("Metadata-Flavor", "Google")),
+            .respond_with(status_code(404)),
         ); // The access boundary background task might query the MDS for its universe domain.
 
         let test_quota_project = "test-quota-project";

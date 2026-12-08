@@ -548,7 +548,7 @@ mod tests {
     use crate::errors;
     use crate::errors::CredentialsError;
     use crate::mds::client::MDSTokenResponse;
-    use crate::mds::test_helpers::{mds_json, mds_status};
+    use crate::mds::test_helpers::{mds_json, mds_ok};
     use crate::mds::{
         GCE_METADATA_HOST_ENV_VAR, MDS_DEFAULT_URI, MDS_UNIVERSE_DOMAIN_URI, METADATA_ROOT,
     };
@@ -1175,7 +1175,7 @@ mod tests {
         let server = Server::run();
         server.expect(
             Expectation::matching(all_of![request::path(MDS_UNIVERSE_DOMAIN_URI),])
-                .respond_with(mds_status(404)),
+                .respond_with(status_code(404)),
         );
 
         let mut mock = MockTokenProvider::new();
@@ -1221,7 +1221,7 @@ mod tests {
         let server = Server::run();
         server.expect(
             Expectation::matching(all_of![request::path(MDS_UNIVERSE_DOMAIN_URI),])
-                .respond_with(mds_status(200).body("my-universe-domain.com")),
+                .respond_with(mds_ok().body("my-universe-domain.com")),
         );
 
         let mut mock = MockTokenProvider::new();
@@ -1254,7 +1254,7 @@ mod tests {
                 .respond_with(cycle![
                     status_code(503).body("transient error"),
                     status_code(503).body("transient error"),
-                    mds_status(200).body("my-universe-domain.com"),
+                    mds_ok().body("my-universe-domain.com"),
                 ]),
         );
 
@@ -1289,7 +1289,7 @@ mod tests {
                 .times(2)
                 .respond_with(cycle![
                     status_code(503).body("transient error"),
-                    mds_status(200).body("my-universe-domain.com"),
+                    mds_ok().body("my-universe-domain.com"),
                 ]),
         );
 
@@ -1327,7 +1327,7 @@ mod tests {
         server.expect(
             Expectation::matching(all_of![request::path(MDS_UNIVERSE_DOMAIN_URI),])
                 .times(1)
-                .respond_with(mds_status(404).body("permanent error")),
+                .respond_with(status_code(404).body("permanent error")),
         );
 
         let mut mock = MockTokenProvider::new();
@@ -1370,8 +1370,13 @@ mod tests {
                 Expectation::matching(all_of![request::path(MDS_UNIVERSE_DOMAIN_URI),])
                     .times(2)
                     .respond_with(cycle![
-                        mds_status(status).body(body),
-                        mds_status(200).body("my-universe-domain.com"),
+                        if status == 200 {
+                            mds_ok()
+                        } else {
+                            status_code(status)
+                        }
+                        .body(body),
+                        mds_ok().body("my-universe-domain.com"),
                     ]),
             );
 
@@ -1421,7 +1426,7 @@ mod tests {
                 .respond_with(cycle![
                     status_code(503).body("unavailable"),
                     status_code(503).body("unavailable"),
-                    mds_status(200).body("my-universe-domain.com"),
+                    mds_ok().body("my-universe-domain.com"),
                 ]),
         );
 
@@ -1487,12 +1492,12 @@ mod tests {
         server.expect(
             Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/email")))
                 .times(1)
-                .respond_with(mds_status(200).body("test-client-email")),
+                .respond_with(mds_ok().body("test-client-email")),
         );
         server.expect(
             Expectation::matching(request::path(MDS_UNIVERSE_DOMAIN_URI))
                 .times(1)
-                .respond_with(mds_status(403).body("forbidden")),
+                .respond_with(status_code(403).body("forbidden")),
         );
 
         let signer = Builder::default()
@@ -1521,7 +1526,7 @@ mod tests {
         );
         server.expect(
             Expectation::matching(all_of![request::path(format!("{MDS_DEFAULT_URI}/email")),])
-                .respond_with(mds_status(200).body("test-client-email")),
+                .respond_with(mds_ok().body("test-client-email")),
         );
         server.expect(
             Expectation::matching(all_of![
@@ -1576,11 +1581,11 @@ mod tests {
         );
         server.expect(
             Expectation::matching(all_of![request::path(format!("{MDS_DEFAULT_URI}/email")),])
-                .respond_with(mds_status(200).body("test-sa@project.iam.gserviceaccount.com\n")),
+                .respond_with(mds_ok().body("test-sa@project.iam.gserviceaccount.com\n")),
         );
         server.expect(
             Expectation::matching(all_of![request::path(MDS_UNIVERSE_DOMAIN_URI),])
-                .respond_with(mds_status(404)),
+                .respond_with(status_code(404)),
         );
         server.expect(
             Expectation::matching(all_of![

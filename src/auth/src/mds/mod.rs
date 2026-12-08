@@ -26,8 +26,12 @@ pub(crate) mod test_helpers {
     use super::{METADATA_FLAVOR, METADATA_FLAVOR_VALUE};
     use httptest::responders::{ResponseBuilder, json_encoded, status_code};
 
-    pub(crate) fn mds_status(code: u16) -> ResponseBuilder<&'static str> {
-        status_code(code).insert_header(METADATA_FLAVOR, METADATA_FLAVOR_VALUE)
+    /// Returns an HTTP 200 OK response with `Metadata-Flavor: Google`.
+    ///
+    /// GKE and Serverless metadata servers only include this header on 200 OK
+    /// responses (not on 4xx/5xx error responses).
+    pub(crate) fn mds_ok() -> ResponseBuilder<&'static str> {
+        status_code(200).insert_header(METADATA_FLAVOR, METADATA_FLAVOR_VALUE)
     }
 
     pub(crate) fn mds_json<T: serde::Serialize>(body: T) -> ResponseBuilder<String> {
