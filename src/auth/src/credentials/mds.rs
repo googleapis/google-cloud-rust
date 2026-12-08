@@ -1577,7 +1577,7 @@ mod tests {
         );
         server.expect(
             Expectation::matching(all_of![request::path(format!("{MDS_DEFAULT_URI}/email")),])
-                .respond_with(status_code(200).body("test-client-email")),
+                .respond_with(status_code(200).body("test-sa@project.iam.gserviceaccount.com\n")),
         );
         server.expect(
             Expectation::matching(all_of![request::path(MDS_UNIVERSE_DOMAIN_URI),])
@@ -1587,7 +1587,7 @@ mod tests {
             Expectation::matching(all_of![
                 request::method_path(
                     "GET",
-                    "/v1/projects/-/serviceAccounts/test-client-email/allowedLocations"
+                    "/v1/projects/-/serviceAccounts/test-sa@project.iam.gserviceaccount.com/allowedLocations"
                 ),
                 request::headers(contains(("authorization", "Bearer test-access-token"))),
                 request::headers(not(contains(key(QUOTA_PROJECT_KEY)))),
