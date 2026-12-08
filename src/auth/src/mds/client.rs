@@ -310,7 +310,7 @@ impl EmailRequest {
             .await
             .map_err(|e| CredentialsError::from_source(!e.is_decode(), e))?;
 
-        Ok(email)
+        Ok(email.trim().to_string())
     }
 }
 
@@ -511,7 +511,7 @@ mod tests {
                 request::method("GET"),
                 request::path(format!("{}/email", MDS_DEFAULT_URI)),
             ])
-            .respond_with(status_code(200).body("test@example.com")),
+            .respond_with(status_code(200).body("  test@example.com\n")),
         );
 
         let email = client.email().send().await?;

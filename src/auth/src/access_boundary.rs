@@ -396,6 +396,11 @@ where
 // which causes issues with tokio::time::advance and tokio::task::yield_now
 #[async_trait::async_trait]
 pub(crate) trait AccessBoundaryProvider: std::fmt::Debug + Send + Sync {
+    /// Fetches the current encoded allowed locations for this credential.
+    ///
+    /// Returns `Ok(None)` when access boundaries are permanently disabled for
+    /// this credential (e.g. non-default universe domain, no lookup URL,
+    /// non-service-account MDS principal, or dropped credentials).
     async fn fetch_access_boundary(&self) -> Result<Option<String>>;
 }
 
@@ -416,7 +421,7 @@ where
 {
     async fn fetch_access_boundary(&self) -> Result<Option<String>> {
         let Some(credentials) = self.credentials.upgrade() else {
-            return Err(errors::non_retryable_from_str("credentials dropped"));
+            return Ok(None);
         };
         let universe_domain = credentials.try_universe_domain().await?;
         if !universe_domain
@@ -429,7 +434,7 @@ where
             return Ok(None); // No URL means no access boundary
         };
         let client = AccessBoundaryClient::new(credentials, url.clone());
-        client.fetch().await
+        client.fetch().await.map(Some)
     }
 }
 
@@ -442,7 +447,7 @@ where
     credentials: Weak<T>,
     mds_client: MDSClient,
     iam_endpoint_override: Option<String>,
-    url: OnceLock<String>,
+    url: OnceLock<Option<String>>,
 }
 
 #[async_trait::async_trait]
@@ -452,7 +457,7 @@ where
 {
     async fn fetch_access_boundary(&self) -> Result<Option<String>> {
         let Some(credentials) = self.credentials.upgrade() else {
-            return Err(errors::non_retryable_from_str("credentials dropped"));
+            return Ok(None);
         };
         let universe_domain = credentials.try_universe_domain().await?;
         if !universe_domain
@@ -462,18 +467,25 @@ where
             return Ok(None);
         }
 
-        if self.url.get().is_none() {
-            let email = self.mds_client.email().send().await?;
+        let url = match self.url.get() {
+            Some(url) => url.clone(),
+            None => {
+                let email = self.mds_client.email().send().await?;
+                let url = is_service_account_email(&email).then(|| {
+                    service_account_lookup_url(&email, self.iam_endpoint_override.as_deref())
+                });
+                // Ignore error if another task already initialized the lookup URL.
+                let _ = self.url.set(url.clone());
+                url
+            }
+        };
 
-            // Ignore error if we can't set the client email.
-            // Might be due to multiple tasks trying to set value
-            let url = service_account_lookup_url(&email, self.iam_endpoint_override.as_deref());
-            let _ = self.url.set(url);
-        }
+        let Some(url) = url else {
+            return Ok(None);
+        };
 
-        let url = self.url.get().unwrap().to_string();
         let client = AccessBoundaryClient::new(credentials, url);
-        client.fetch().await
+        client.fetch().await.map(Some)
     }
 }
 
@@ -515,17 +527,19 @@ impl<T> AccessBoundaryClient<T>
 where
     T: dynamic::AccessTokenCredentialsProvider + Send + Sync + 'static,
 {
-    async fn fetch(self) -> Result<Option<String>> {
+    async fn fetch(self) -> Result<String> {
         let resp = self
             .fetch_with_retry()
             .await
             .map_err(|e| crate::errors::from_gax_error(e, "failed to fetch access boundary"))?;
 
-        if !resp.encoded_locations.is_empty() {
-            return Ok(Some(resp.encoded_locations));
+        if resp.encoded_locations.is_empty() {
+            return Err(errors::non_retryable_from_str(
+                "failed to fetch access boundary: encodedLocations is empty",
+            ));
         }
 
-        Ok(None)
+        Ok(resp.encoded_locations)
     }
 
     async fn fetch_with_retry(self) -> GaxResult<AllowedLocationsResponse> {
@@ -601,15 +615,38 @@ where
             return;
         }
         match provider.fetch_access_boundary().await {
-            Ok(val) => {
-                let _ = tx_header.send((Some(BoundaryValue::new(val)), EntityTag::new()));
+            Ok(Some(val)) => {
+                let _ = tx_header.send((Some(BoundaryValue::new(Some(val))), EntityTag::new()));
                 sleep(DEFAULT_TTL - REFRESH_SLACK).await
+            }
+            Ok(None) => {
+                return;
             }
             Err(_e) => {
                 sleep(COOLDOWN_INTERVAL).await;
             }
         }
     }
+}
+
+fn is_service_account_email(email: &str) -> bool {
+    const SA_DOMAIN_SUFFIX: &str = ".gserviceaccount.com";
+    let Some((local, domain)) = email.split_once('@') else {
+        return false;
+    };
+    if local.is_empty()
+        || domain.contains('@')
+        || domain.starts_with('.')
+        || email
+            .chars()
+            .any(|c| c.is_whitespace() || matches!(c, '/' | '?' | '#'))
+    {
+        return false;
+    }
+    domain.len() > SA_DOMAIN_SUFFIX.len()
+        && domain
+            .get(domain.len() - SA_DOMAIN_SUFFIX.len()..)
+            .is_some_and(|suffix| suffix.eq_ignore_ascii_case(SA_DOMAIN_SUFFIX))
 }
 
 pub(crate) fn service_account_lookup_url(
@@ -815,7 +852,7 @@ pub(crate) mod tests {
             Expectation::matching(all_of![
                 request::method_path(
                     "GET",
-                    "/v1/projects/-/serviceAccounts/some-client-email/allowedLocations",
+                    "/v1/projects/-/serviceAccounts/test-sa@project.iam.gserviceaccount.com/allowedLocations",
                 ),
                 request::headers(contains(("authorization", "Bearer test-token"))),
                 request::headers(not(contains(key(QUOTA_PROJECT_KEY)))),
@@ -829,7 +866,7 @@ pub(crate) mod tests {
         );
         server.expect(
             Expectation::matching(all_of![request::path(format!("{MDS_DEFAULT_URI}/email")),])
-                .respond_with(status_code(200).body("some-client-email")),
+                .respond_with(status_code(200).body("  test-sa@project.iam.gserviceaccount.com\n")),
         );
 
         let mut mock = MockCredentials::new();
@@ -904,7 +941,7 @@ pub(crate) mod tests {
         let url = server.url("/allowedLocations").to_string();
         let client = AccessBoundaryClient::new(Arc::new(mock), url);
         let val = client.fetch().await?;
-        assert_eq!(val.as_deref(), Some("0x123"));
+        assert_eq!(val, "0x123");
 
         Ok(())
     }
@@ -926,15 +963,15 @@ pub(crate) mod tests {
 
     #[tokio::test]
     #[parallel]
-    async fn test_fetch_access_boundary_empty() -> TestResult {
+    async fn test_fetch_access_boundary_empty() {
         let server = Server::run();
         server.expect(
-            Expectation::matching(request::method_path("GET", "/allowedLocations")).respond_with(
-                json_encoded(json!({
+            Expectation::matching(request::method_path("GET", "/allowedLocations"))
+                .times(1)
+                .respond_with(json_encoded(json!({
                     "encodedLocations": "",
                     "locations": []
-                })),
-            ),
+                }))),
         );
 
         let mut mock = MockCredentials::new();
@@ -945,10 +982,8 @@ pub(crate) mod tests {
         });
         let url = server.url("/allowedLocations").to_string();
         let client = AccessBoundaryClient::new(Arc::new(mock), url);
-        let val = client.fetch().await?;
-        assert!(val.is_none(), "{val:?}");
-
-        Ok(())
+        let err = client.fetch().await.unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
     }
 
     #[tokio::test]
@@ -1334,7 +1369,7 @@ pub(crate) mod tests {
         let mut client = AccessBoundaryClient::new(Arc::new(mock), url);
         client.backoff_policy = Arc::new(test_backoff_policy());
         let val = client.fetch().await?;
-        assert_eq!(val.as_deref(), Some("0x123"));
+        assert_eq!(val, "0x123");
 
         Ok(())
     }
@@ -1486,7 +1521,7 @@ pub(crate) mod tests {
     #[test_case(false; "iam")]
     #[test_case(true; "mds")]
     #[tokio::test]
-    async fn provider_returns_error_when_credentials_dropped(use_mds: bool) {
+    async fn provider_returns_none_when_credentials_dropped(use_mds: bool) -> TestResult {
         let creds = Arc::new(MockCredentials::new());
         let weak_creds = Arc::downgrade(&creds);
         drop(creds);
@@ -1498,17 +1533,20 @@ pub(crate) mod tests {
                 iam_endpoint_override: None,
                 url: OnceLock::new(),
             };
-            provider.fetch_access_boundary().await
+            provider.fetch_access_boundary().await?
         } else {
             let provider = IAMAccessBoundaryProvider {
                 credentials: weak_creds,
                 url: Some("http://localhost".to_string()),
             };
-            provider.fetch_access_boundary().await
+            provider.fetch_access_boundary().await?
         };
 
-        let err = result.expect_err("expected error when credentials have been dropped");
-        assert!(!err.is_transient(), "{err:?}");
+        assert!(
+            result.is_none(),
+            "expected None when credentials have been dropped: {result:?}"
+        );
+        Ok(())
     }
 
     #[test_case(false; "iam")]
@@ -1525,9 +1563,9 @@ pub(crate) mod tests {
             server.expect(
                 Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/email")))
                     .times(1)
-                    .respond_with(status_code(200).body("some-client-email")),
+                    .respond_with(status_code(200).body("test-sa@project.iam.gserviceaccount.com")),
             );
-            "/v1/projects/-/serviceAccounts/some-client-email/allowedLocations"
+            "/v1/projects/-/serviceAccounts/test-sa@project.iam.gserviceaccount.com/allowedLocations"
         } else {
             "/allowedLocations"
         };
@@ -1576,6 +1614,93 @@ pub(crate) mod tests {
         );
 
         Ok(())
+    }
+
+    #[test_case("sa@project.iam.gserviceaccount.com", true; "standard_sa")]
+    #[test_case("123456-compute@developer.gserviceaccount.com", true; "compute_default_sa")]
+    #[test_case("my-app@appspot.gserviceaccount.com", true; "appspot_sa")]
+    #[test_case("sa@project.iam.GSERVICEACCOUNT.COM", true; "uppercase_suffix")]
+    #[test_case("user@example.com", false; "cloud_shell_user_email")]
+    #[test_case("83315f7f9|user@domain.com", false; "cloud_shell_prefixed_user_email")]
+    #[test_case("principal://iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/pool/subject/sub", false; "gke_wif_principal")]
+    #[test_case("default", false; "placeholder")]
+    #[test_case("", false; "empty")]
+    #[test_case("@project.iam.gserviceaccount.com", false; "missing_local")]
+    #[test_case("sa@gserviceaccount.com", false; "missing_subdomain")]
+    #[test_case("sa@.gserviceaccount.com", false; "empty_subdomain")]
+    #[test_case("sa@.iam.gserviceaccount.com", false; "leading_dot_subdomain")]
+    #[test_case("a@b@project.iam.gserviceaccount.com", false; "multiple_at")]
+    #[test_case("sa@project.iam.gserviceaccount.com/extra", false; "path_separator")]
+    #[test_case("sa@project.iam.gserviceaccount.com?foo=bar", false; "query_separator")]
+    #[test_case("sa@project.iam.gserviceaccount.com#frag", false; "fragment_separator")]
+    #[test_case("sa@project.iam.gserviceaccount.com\n", false; "trailing_newline")]
+    #[parallel]
+    fn test_is_service_account_email(email: &str, expected: bool) {
+        assert_eq!(is_service_account_email(email), expected, "email={email:?}");
+    }
+
+    #[test_case("user@example.com"; "cloud_shell_user")]
+    #[test_case("principal://iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/pool/subject/sub"; "gke_wif")]
+    #[test_case("  \n"; "whitespace_only")]
+    #[tokio::test]
+    #[parallel]
+    async fn test_mds_provider_non_sa_email_disables_permanently(mds_email: &str) -> TestResult {
+        use crate::mds::MDS_DEFAULT_URI;
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/email")))
+                .times(1)
+                .respond_with(status_code(200).body(mds_email.to_string())),
+        );
+
+        let mut mock = MockCredentials::new();
+        mock.expect_universe_domain()
+            .returning(|| Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN.to_string()));
+        mock.expect_access_token().never();
+        let mock = Arc::new(mock);
+
+        let endpoint = server
+            .url("/")
+            .to_string()
+            .trim_end_matches('/')
+            .to_string();
+        let provider = MDSAccessBoundaryProvider {
+            credentials: Arc::downgrade(&mock),
+            mds_client: MDSClient::new(Some(endpoint.clone())),
+            iam_endpoint_override: Some(endpoint),
+            url: OnceLock::new(),
+        };
+
+        assert!(provider.fetch_access_boundary().await?.is_none());
+        // Calling a second time must not re-query MDS /email or IAM.
+        assert!(provider.fetch_access_boundary().await?.is_none());
+
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    #[parallel]
+    async fn test_refresh_task_stops_on_permanent_disable() {
+        let mut mock_provider = MockAccessBoundaryProvider::new();
+        mock_provider
+            .expect_fetch_access_boundary()
+            .times(1)
+            .return_once(|| Ok(None));
+
+        let (tx, mut rx) = watch::channel((None, EntityTag::new()));
+
+        let handle = tokio::spawn(async move {
+            refresh_task(mock_provider, tx).await;
+        });
+
+        // Sender closes as soon as refresh_task returns on Ok(None).
+        assert!(rx.changed().await.is_err());
+        handle.await.unwrap();
+
+        // Advancing time past cooldown and TTL must not trigger any further fetches.
+        tokio::time::advance(2 * DEFAULT_TTL).await;
+        tokio::task::yield_now().await;
     }
 
     /// Makes the tests go faster.
