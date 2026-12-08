@@ -1630,4 +1630,12 @@ mod tests {
 
         Ok(())
     }
+
+    #[tokio::test]
+    #[parallel]
+    async fn requires_transport_security_is_true() -> TestResult {
+        let credentials = Builder::default().without_access_boundary().build()?;
+        assert!(credentials.requires_transport_security());
+        Ok(())
+    }
 }

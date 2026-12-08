@@ -1176,4 +1176,11 @@ mod tests {
 
         Ok(())
     }
+
+    #[tokio::test]
+    async fn requires_transport_security_is_true() -> TestResult {
+        let credentials = Builder::new(get_mock_service_key()).build()?;
+        assert!(credentials.requires_transport_security());
+        Ok(())
+    }
 }

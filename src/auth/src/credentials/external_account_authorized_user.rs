@@ -923,4 +923,14 @@ mod tests {
         assert_eq!(access_boundary.as_deref(), Some("0x1234"));
         Ok(())
     }
+
+    #[tokio::test]
+    async fn requires_transport_security_is_true() -> TestResult {
+        let credentials = Builder::new(authorized_user_json(
+            "https://sts.googleapis.com/v1/oauthtoken".to_string(),
+        ))
+        .build()?;
+        assert!(credentials.requires_transport_security());
+        Ok(())
+    }
 }
