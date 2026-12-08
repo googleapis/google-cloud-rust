@@ -17,7 +17,7 @@
 use super::repeated::RepeatedEncoder;
 use super::value::ValueEncoder;
 use super::{ColumnMap, JsonVisitor, deserialize_json};
-use prost_reflect::{DynamicMessage, MessageDescriptor};
+use prost_reflect::DynamicMessage;
 use serde::de::{self, DeserializeSeed, Deserializer, MapAccess};
 use std::borrow::Cow;
 use std::collections::HashSet;
@@ -30,7 +30,6 @@ struct ObjectKey<'a>(#[serde(borrow)] Cow<'a, str>);
 /// Encodes a single JSON row object into a [`DynamicMessage`].
 #[derive(Debug)]
 pub(super) struct RowEncoder<'a> {
-    pub(super) descriptor: &'a MessageDescriptor,
     pub(super) columns: &'a ColumnMap,
 }
 
@@ -50,7 +49,7 @@ impl<'de> JsonVisitor<'de> for RowEncoder<'_> {
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-        let mut message = DynamicMessage::new(self.descriptor.clone());
+        let mut message = DynamicMessage::new(self.columns.descriptor.clone());
         // Track seen fields separately because `null` and `[]` leave fields unset on `message`.
         let mut seen_fields = HashSet::new();
         while let Some(ObjectKey(key)) = map.next_key()? {
@@ -104,14 +103,11 @@ mod tests {
         let schema = TableSchema::new().set_fields(fields.to_vec());
         let proto = table_schema_to_descriptor(&schema)?;
         let descriptor = build_message_descriptor(proto)?;
-        let columns = ColumnMap::new(&descriptor, &schema.fields);
+        let columns = ColumnMap::new(descriptor, &schema.fields);
         let mut de = serde_json::Deserializer::from_str(row);
-        Ok(RowEncoder {
-            descriptor: &descriptor,
-            columns: &columns,
-        }
-        .deserialize(&mut de)
-        .and_then(|msg| de.end().map(|()| msg)))
+        Ok(RowEncoder { columns: &columns }
+            .deserialize(&mut de)
+            .and_then(|msg| de.end().map(|()| msg)))
     }
 
     #[test]
