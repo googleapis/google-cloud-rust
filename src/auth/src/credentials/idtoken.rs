@@ -350,8 +350,7 @@ pub(crate) mod tests {
     use mds::Format;
     use p256::ecdsa::signature::Signer;
     use p256::ecdsa::{Signature, SigningKey};
-    use rsa::Pkcs1v15Sign;
-    use rsa::sha2::{Digest, Sha256};
+    use rsa::sha2::Sha256;
     use serde_json::json;
     use serial_test::parallel;
     use std::collections::HashMap;
@@ -404,9 +403,8 @@ pub(crate) mod tests {
         let encoded_claims = URL_SAFE_NO_PAD.encode(serde_json::to_string(&claims).unwrap());
 
         let to_sign = format!("{}.{}", encoded_header, encoded_claims);
-        let digest = Sha256::digest(to_sign.as_bytes());
         let sig = key
-            .sign(Pkcs1v15Sign::new::<Sha256>(), &digest)
+            .pkcs1v15_sign::<Sha256>(to_sign.as_bytes())
             .expect("Failed to sign");
         let encoded_sig = URL_SAFE_NO_PAD.encode(sig);
 
