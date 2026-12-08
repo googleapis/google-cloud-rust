@@ -149,11 +149,11 @@ pub(crate) mod tests {
         serde_json::json!({
             "keys": [
                 {
-                    "e": base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(pub_cert.e().to_bytes_be()),
+                    "e": base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(pub_cert.e_bytes()),
                     "kid": TEST_KEY_ID,
                     "use": "sig",
                     "kty": "RSA",
-                    "n": base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(pub_cert.n().to_bytes_be()),
+                    "n": base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(pub_cert.n_bytes()),
                     "alg": "RS256"
                 }
             ]
