@@ -39,12 +39,14 @@ mod tests {
     use httptest::{Expectation, Server, matchers::*, responders::*};
     use test_case::test_case;
 
+    type TestResult = anyhow::Result<()>;
+
     #[test_case(301; "moved permanently")]
     #[test_case(302; "found")]
     #[test_case(307; "temporary redirect")]
     #[test_case(308; "permanent redirect")]
     #[tokio::test]
-    async fn mds_client_does_not_follow_redirects(code: u16) {
+    async fn mds_client_does_not_follow_redirects(code: u16) -> TestResult {
         let trap = Server::run();
         trap.expect(
             Expectation::matching(any())
@@ -61,13 +63,13 @@ mod tests {
                 ),
         );
 
-        let http = mds_client().expect("client build should succeed");
+        let http = mds_client()?;
         let resp = http
             .post(origin.url("/token").to_string())
             .body("secret=payload")
             .send()
-            .await
-            .expect("request should return 3xx response without following redirect");
+            .await?;
         assert_eq!(resp.status().as_u16(), code);
+        Ok(())
     }
 }
