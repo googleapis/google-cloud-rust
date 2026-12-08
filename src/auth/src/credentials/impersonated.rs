@@ -101,6 +101,7 @@ use crate::errors::{self, CredentialsError};
 use crate::headers_util::{
     self, ACCESS_TOKEN_REQUEST_TYPE, AuthHeadersBuilder, metrics_header_value,
 };
+use crate::http_client::client;
 use crate::retry::{Builder as RetryTokenProviderBuilder, TokenProviderWithRetry};
 use crate::token::{CachedTokenProvider, Token, TokenProvider};
 use crate::token_cache::TokenCache;
@@ -1024,7 +1025,7 @@ impl GenerateAccessTokenClient {
     }
 
     async fn fetch(self) -> Result<Token> {
-        let client = Client::new();
+        let client = client().map_err(|e| errors::from_http_error(e, MSG))?;
         let body = GenerateAccessTokenRequest {
             delegates: self.delegates,
             scope: self.scopes,
@@ -1243,6 +1244,42 @@ mod tests {
 
         let err = client.fetch().await.unwrap_err();
         assert!(err.is_transient(), "{err:?}");
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn generate_access_token_does_not_follow_redirects() -> TestResult {
+        let trap = Server::run();
+        trap.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+
+        let server = Server::run();
+        let impersonation_path =
+            "/v1/projects/-/serviceAccounts/test-principal:generateAccessToken";
+        server.expect(
+            Expectation::matching(request::method_path("POST", impersonation_path))
+                .times(1)
+                .respond_with(
+                    status_code(307).insert_header("Location", trap.url("/steal").to_string()),
+                ),
+        );
+
+        let mut headers = HeaderMap::new();
+        headers.insert("authorization", "Bearer source-secret".parse()?);
+        let client = GenerateAccessTokenClient::new(
+            headers,
+            None,
+            vec!["scope1".to_string()],
+            Duration::from_secs(3600),
+            server.url(impersonation_path).to_string(),
+        );
+
+        let err = client.fetch().await.unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
+        Ok(())
     }
 
     #[tokio::test]

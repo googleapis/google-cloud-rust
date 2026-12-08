@@ -14,6 +14,7 @@
 
 use crate::Result;
 use crate::errors::CredentialsError;
+use crate::http_client::client_builder;
 use google_cloud_gax::Result as GaxResult;
 use google_cloud_gax::backoff_policy::BackoffPolicy;
 use google_cloud_gax::error::Error as GaxError;
@@ -129,10 +130,9 @@ impl JwkClient {
     async fn http_client(&self) -> Result<&reqwest::Client> {
         self.http_client
             .get_or_try_init(|| async {
-                reqwest::Client::builder()
+                client_builder()
                     .connect_timeout(self.connect_timeout)
                     .timeout(self.request_timeout)
-                    .redirect(reqwest::redirect::Policy::none())
                     .build()
                     .map_err(|e| crate::errors::from_http_error(e, "failed to build HTTP client"))
             })

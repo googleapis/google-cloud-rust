@@ -68,13 +68,14 @@ use crate::credentials::CacheableResource;
 use crate::credentials::idtoken::dynamic::IDTokenCredentialsProvider;
 use crate::credentials::idtoken::parse_id_token_from_str;
 use crate::credentials::service_account::{ServiceAccountKey, ServiceAccountTokenGenerator};
+use crate::errors::from_http_error;
+use crate::http_client::client;
 use crate::token::{CachedTokenProvider, Token, TokenProvider};
 use crate::token_cache::TokenCache;
 use crate::{BuildResult, credentials::idtoken::IDTokenCredentials};
 use async_trait::async_trait;
 use google_cloud_gax::error::CredentialsError;
 use http::Extensions;
-use reqwest::Client;
 use serde_json::Value;
 use std::sync::Arc;
 
@@ -128,7 +129,7 @@ impl TokenProvider for ServiceAccountTokenProvider {
         );
         let assertion = tg.generate()?;
 
-        let client = Client::new();
+        let client = client().map_err(|e| from_http_error(e, "failed to exchange id token"))?;
         let request = client.post(&self.token_server_url).form(&[
             ("grant_type", JWT_BEARER_GRANT_TYPE.to_string()),
             ("assertion", assertion),
