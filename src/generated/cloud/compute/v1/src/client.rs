@@ -4603,8 +4603,8 @@ impl Images {
     }
 
     /// Patches the specified image with the data included in the request.
-    /// Only the following fields can be modified: family, description,
-    /// deprecation status.
+    /// Only the following fields can be modified: family, description, and
+    /// architecture.
     pub fn patch(&self) -> super::builder::images::Patch {
         super::builder::images::Patch::new(self.inner.clone())
     }
@@ -5898,7 +5898,9 @@ impl Instances {
         super::builder::instances::DeleteNetworkInterface::new(self.inner.clone())
     }
 
-    /// Detaches a disk from an instance.
+    /// Detaches a disk from an instance. To prevent issues on subsequent reboots
+    /// of the instance, you must remove or comment out the disk's entry from
+    /// the `/etc/fstab` file, if one exists, after detaching the disk.
     pub fn detach_disk(&self) -> super::builder::instances::DetachDisk {
         super::builder::instances::DetachDisk::new(self.inner.clone())
     }

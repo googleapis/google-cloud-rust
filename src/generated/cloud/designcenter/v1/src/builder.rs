@@ -4858,6 +4858,77 @@ pub mod design_center {
         }
     }
 
+    /// The request builder for [DesignCenter::fetch_shared_template_revision_assessment_report][crate::client::DesignCenter::fetch_shared_template_revision_assessment_report] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_designcenter_v1::builder::design_center::FetchSharedTemplateRevisionAssessmentReport;
+    /// # async fn sample() -> google_cloud_designcenter_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> FetchSharedTemplateRevisionAssessmentReport {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct FetchSharedTemplateRevisionAssessmentReport(
+        RequestBuilder<crate::model::FetchSharedTemplateRevisionAssessmentReportRequest>,
+    );
+
+    impl FetchSharedTemplateRevisionAssessmentReport {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::DesignCenter>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::FetchSharedTemplateRevisionAssessmentReportRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::FetchSharedTemplateRevisionAssessmentReportResponse> {
+            (*self.0.stub)
+                .fetch_shared_template_revision_assessment_report(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::FetchSharedTemplateRevisionAssessmentReportRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for FetchSharedTemplateRevisionAssessmentReport {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
     /// The request builder for [DesignCenter::create_catalog_template_revision][crate::client::DesignCenter::create_catalog_template_revision] calls.
     ///
     /// # Example
@@ -5203,6 +5274,77 @@ pub mod design_center {
 
     #[doc(hidden)]
     impl crate::RequestBuilder for ListCatalogTemplateRevisions {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [DesignCenter::fetch_catalog_template_revision_assessment_report][crate::client::DesignCenter::fetch_catalog_template_revision_assessment_report] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_designcenter_v1::builder::design_center::FetchCatalogTemplateRevisionAssessmentReport;
+    /// # async fn sample() -> google_cloud_designcenter_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> FetchCatalogTemplateRevisionAssessmentReport {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct FetchCatalogTemplateRevisionAssessmentReport(
+        RequestBuilder<crate::model::FetchCatalogTemplateRevisionAssessmentReportRequest>,
+    );
+
+    impl FetchCatalogTemplateRevisionAssessmentReport {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::DesignCenter>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::FetchCatalogTemplateRevisionAssessmentReportRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::FetchCatalogTemplateRevisionAssessmentReportResponse> {
+            (*self.0.stub)
+                .fetch_catalog_template_revision_assessment_report(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::FetchCatalogTemplateRevisionAssessmentReportRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for FetchCatalogTemplateRevisionAssessmentReport {
         fn request_options(&mut self) -> &mut crate::RequestOptions {
             &mut self.0.options
         }

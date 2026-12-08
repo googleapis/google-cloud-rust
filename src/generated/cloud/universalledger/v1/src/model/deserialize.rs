@@ -1841,6 +1841,7 @@ impl<'de> serde::de::Deserialize<'de> for super::AccountManagerDetails {
         enum __FieldTag {
             __num_accounts,
             __token_manager_id,
+            __currency_operator_id,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -1865,6 +1866,8 @@ impl<'de> serde::de::Deserialize<'de> for super::AccountManagerDetails {
                             "num_accounts" => Ok(__FieldTag::__num_accounts),
                             "tokenManagerId" => Ok(__FieldTag::__token_manager_id),
                             "token_manager_id" => Ok(__FieldTag::__token_manager_id),
+                            "currencyOperatorId" => Ok(__FieldTag::__currency_operator_id),
+                            "currency_operator_id" => Ok(__FieldTag::__currency_operator_id),
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -1919,6 +1922,16 @@ impl<'de> serde::de::Deserialize<'de> for super::AccountManagerDetails {
                                 .next_value::<std::option::Option<std::string::String>>()?
                                 .unwrap_or_default();
                         }
+                        __FieldTag::__currency_operator_id => {
+                            if !fields.insert(__FieldTag::__currency_operator_id) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for currency_operator_id",
+                                ));
+                            }
+                            result.currency_operator_id = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
                         __FieldTag::Unknown(key) => {
                             let value = map.next_value::<serde_json::Value>()?;
                             result._unknown_fields.insert(key, value);
@@ -1944,6 +1957,8 @@ impl<'de> serde::de::Deserialize<'de> for super::TokenManagerDetails {
         enum __FieldTag {
             __issuance_limit,
             __issued_tokens,
+            __currency_operator_id,
+            __clearinghouse_id,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -1968,6 +1983,10 @@ impl<'de> serde::de::Deserialize<'de> for super::TokenManagerDetails {
                             "issuance_limit" => Ok(__FieldTag::__issuance_limit),
                             "issuedTokens" => Ok(__FieldTag::__issued_tokens),
                             "issued_tokens" => Ok(__FieldTag::__issued_tokens),
+                            "currencyOperatorId" => Ok(__FieldTag::__currency_operator_id),
+                            "currency_operator_id" => Ok(__FieldTag::__currency_operator_id),
+                            "clearinghouseId" => Ok(__FieldTag::__clearinghouse_id),
+                            "clearinghouse_id" => Ok(__FieldTag::__clearinghouse_id),
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -2010,6 +2029,26 @@ impl<'de> serde::de::Deserialize<'de> for super::TokenManagerDetails {
                             }
                             result.issued_tokens = map
                                 .next_value::<std::option::Option<crate::model::CurrencyValue>>()?;
+                        }
+                        __FieldTag::__currency_operator_id => {
+                            if !fields.insert(__FieldTag::__currency_operator_id) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for currency_operator_id",
+                                ));
+                            }
+                            result.currency_operator_id = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__clearinghouse_id => {
+                            if !fields.insert(__FieldTag::__clearinghouse_id) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for clearinghouse_id",
+                                ));
+                            }
+                            result.clearinghouse_id = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
                         }
                         __FieldTag::Unknown(key) => {
                             let value = map.next_value::<serde_json::Value>()?;
@@ -2555,6 +2594,7 @@ impl<'de> serde::de::Deserialize<'de> for super::ClearingHouseDetails {
             __account_status,
             __balances,
             __settlement_mode,
+            __currency_operator_id,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -2580,6 +2620,8 @@ impl<'de> serde::de::Deserialize<'de> for super::ClearingHouseDetails {
                             "balances" => Ok(__FieldTag::__balances),
                             "settlementMode" => Ok(__FieldTag::__settlement_mode),
                             "settlement_mode" => Ok(__FieldTag::__settlement_mode),
+                            "currencyOperatorId" => Ok(__FieldTag::__currency_operator_id),
+                            "currency_operator_id" => Ok(__FieldTag::__currency_operator_id),
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -2635,6 +2677,16 @@ impl<'de> serde::de::Deserialize<'de> for super::ClearingHouseDetails {
                             }
                             result.settlement_mode = map
                                 .next_value::<std::option::Option<crate::model::SettlementMode>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__currency_operator_id => {
+                            if !fields.insert(__FieldTag::__currency_operator_id) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for currency_operator_id",
+                                ));
+                            }
+                            result.currency_operator_id = map
+                                .next_value::<std::option::Option<std::string::String>>()?
                                 .unwrap_or_default();
                         }
                         __FieldTag::Unknown(key) => {

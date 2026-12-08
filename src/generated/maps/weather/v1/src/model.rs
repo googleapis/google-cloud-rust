@@ -10586,15 +10586,6 @@ impl google_cloud_gax::paginator::internal::PageableResponse for LookupForecastM
 pub struct LookupMapTileRequest {
     /// Required. The type of the weather map. Defines the weather event that the
     /// map will graphically represent.
-    ///
-    /// Allowed values:
-    ///
-    /// - `US_PRECIPITATION` - US precipitation map.
-    /// - `EU_PRECIPITATION` - EU precipitation map.
-    /// - `US_PRECIPITATION_CURRENT` - Deprecated: Use `US_PRECIPITATION`
-    ///   instead.
-    /// - `EU_PRECIPITATION_CURRENT` - Deprecated: Use `EU_PRECIPITATION`
-    ///   instead.
     pub map_type: crate::model::MapType,
 
     /// Required. The map's zoom level. Defines how large or small the contents
@@ -10640,6 +10631,7 @@ impl LookupMapTileRequest {
     /// use google_maps_weather_v1::model::MapType;
     /// let x0 = LookupMapTileRequest::new().set_map_type(MapType::UsPrecipitation);
     /// let x1 = LookupMapTileRequest::new().set_map_type(MapType::EuPrecipitation);
+    /// let x2 = LookupMapTileRequest::new().set_map_type(MapType::GlobalPrecipitation);
     /// ```
     pub fn set_map_type<T: std::convert::Into<crate::model::MapType>>(mut self, v: T) -> Self {
         self.map_type = v.into();
@@ -11406,6 +11398,8 @@ pub enum MapType {
     /// Deprecated: Use `EU_PRECIPITATION` instead.
     #[deprecated]
     EuPrecipitationCurrent,
+    /// Represents a global precipitation map.
+    GlobalPrecipitation,
     /// If set, the enum was initialized with an unknown value.
     ///
     /// Applications can examine the value using [MapType::value] or
@@ -11433,6 +11427,7 @@ impl MapType {
             Self::EuPrecipitation => std::option::Option::Some(3),
             Self::UsPrecipitationCurrent => std::option::Option::Some(2),
             Self::EuPrecipitationCurrent => std::option::Option::Some(3),
+            Self::GlobalPrecipitation => std::option::Option::Some(4),
             Self::UnknownValue(u) => u.0.value(),
         }
     }
@@ -11448,6 +11443,7 @@ impl MapType {
             Self::EuPrecipitation => std::option::Option::Some("EU_PRECIPITATION"),
             Self::UsPrecipitationCurrent => std::option::Option::Some("US_PRECIPITATION_CURRENT"),
             Self::EuPrecipitationCurrent => std::option::Option::Some("EU_PRECIPITATION_CURRENT"),
+            Self::GlobalPrecipitation => std::option::Option::Some("GLOBAL_PRECIPITATION"),
             Self::UnknownValue(u) => u.0.name(),
         }
     }
@@ -11472,6 +11468,7 @@ impl std::convert::From<i32> for MapType {
             0 => Self::Unspecified,
             2 => Self::UsPrecipitation,
             3 => Self::EuPrecipitation,
+            4 => Self::GlobalPrecipitation,
             _ => Self::UnknownValue(map_type::UnknownValue(
                 wkt::internal::UnknownEnumValue::Integer(value),
             )),
@@ -11488,6 +11485,7 @@ impl std::convert::From<&str> for MapType {
             "EU_PRECIPITATION" => Self::EuPrecipitation,
             "US_PRECIPITATION_CURRENT" => Self::UsPrecipitationCurrent,
             "EU_PRECIPITATION_CURRENT" => Self::EuPrecipitationCurrent,
+            "GLOBAL_PRECIPITATION" => Self::GlobalPrecipitation,
             _ => Self::UnknownValue(map_type::UnknownValue(
                 wkt::internal::UnknownEnumValue::String(value.to_string()),
             )),
@@ -11506,6 +11504,7 @@ impl serde::ser::Serialize for MapType {
             Self::EuPrecipitation => serializer.serialize_i32(3),
             Self::UsPrecipitationCurrent => serializer.serialize_i32(2),
             Self::EuPrecipitationCurrent => serializer.serialize_i32(3),
+            Self::GlobalPrecipitation => serializer.serialize_i32(4),
             Self::UnknownValue(u) => u.0.serialize(serializer),
         }
     }

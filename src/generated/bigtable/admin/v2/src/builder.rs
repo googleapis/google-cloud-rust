@@ -6824,6 +6824,42 @@ pub mod bigtable_table_admin {
             self
         }
 
+        /// Sets the value of [table][crate::model::RestoreTableRequest::table].
+        pub fn set_table<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<crate::model::Table>,
+        {
+            self.0.request.table = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [table][crate::model::RestoreTableRequest::table].
+        pub fn set_or_clear_table<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<crate::model::Table>,
+        {
+            self.0.request.table = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [update_mask][crate::model::RestoreTableRequest::update_mask].
+        pub fn set_update_mask<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.update_mask = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [update_mask][crate::model::RestoreTableRequest::update_mask].
+        pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.update_mask = v.map(|x| x.into());
+            self
+        }
+
         /// Sets the value of [source][crate::model::RestoreTableRequest::source].
         ///
         /// Note that all the setters affecting `source` are
