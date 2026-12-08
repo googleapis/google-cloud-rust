@@ -16,6 +16,7 @@
 
 use crate::Result;
 use crate::credentials::{CacheableResource, EntityTag};
+use crate::errors;
 use crate::token::{CachedTokenProvider, Token, TokenProvider};
 use http::Extensions;
 use std::sync::{Arc, OnceLock};
@@ -134,7 +135,10 @@ impl CachedTokenProvider for TokenCache {
 async fn wait_for_next_token(
     mut rx_token: watch::Receiver<TokenState>,
 ) -> Result<(Token, EntityTag)> {
-    rx_token.changed().await.unwrap();
+    rx_token
+        .changed()
+        .await
+        .map_err(|_| errors::non_retryable_from_str("token refresh task terminated"))?;
     let token_result = rx_token.borrow().clone();
 
     token_result.expect("There should always be a token or error in the channel after changed()")
@@ -237,7 +241,6 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors;
     use crate::token::tests::MockTokenProvider;
     use google_cloud_gax::error::CredentialsError;
     use std::ops::{Add, Sub};
@@ -1098,5 +1101,72 @@ mod tests {
             !debug_output.contains("super-secret-value"),
             "Debug output must not leak TokenProvider fields: {debug_output}"
         );
+    }
+
+    #[tokio::test]
+    async fn refresh_task_panic_returns_non_retryable_error() {
+        let mut mock = MockTokenProvider::new();
+        mock.expect_token()
+            .times(1)
+            .returning(|| panic!("provider panic"));
+
+        let cache = TokenCache::new(mock);
+
+        // Initial caller awaits the refresh task, which panics and drops the sender.
+        let err = cache.token(Extensions::new()).await.unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(
+            err.to_string().contains("token refresh task terminated"),
+            "{err}"
+        );
+
+        // Subsequent callers observe the closed channel and receive an error without panicking.
+        let err = cache.token(Extensions::new()).await.unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(
+            err.to_string().contains("token refresh task terminated"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn runtime_drop_and_reuse_returns_non_retryable_error() -> TestResult {
+        let rt1 = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .start_paused(true)
+            .build()?;
+        let now = rt1.block_on(async { Instant::now() });
+
+        let token = Token {
+            token: "initial-token".to_string(),
+            token_type: "Bearer".to_string(),
+            expires_at: Some(now + TOKEN_VALID_DURATION),
+            metadata: None,
+        };
+        let token_clone = token.clone();
+
+        let mut mock = MockTokenProvider::new();
+        mock.expect_token().times(1).return_once(|| Ok(token_clone));
+
+        let cache = TokenCache::new(mock);
+
+        let actual = get_cached_token(rt1.block_on(cache.token(Extensions::new()))?)?;
+        assert_eq!(actual, token);
+        drop(rt1);
+
+        let rt2 = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .start_paused(true)
+            .build()?;
+        let err = rt2.block_on(async {
+            tokio::time::advance(TOKEN_VALID_DURATION + Duration::from_secs(1)).await;
+            cache.token(Extensions::new()).await.unwrap_err()
+        });
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(
+            err.to_string().contains("token refresh task terminated"),
+            "{err}"
+        );
+        Ok(())
     }
 }
