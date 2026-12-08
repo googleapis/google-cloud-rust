@@ -381,6 +381,10 @@ where
     async fn try_universe_domain(&self) -> Result<Option<String>> {
         self.credentials.try_universe_domain().await
     }
+
+    fn requires_transport_security(&self) -> bool {
+        self.credentials.requires_transport_security()
+    }
 }
 
 impl<T> AccessTokenCredentialsProvider for CredentialsWithAccessBoundary<T>
@@ -1576,6 +1580,38 @@ pub(crate) mod tests {
         );
 
         Ok(())
+    }
+
+    #[test]
+    #[parallel]
+    fn requires_transport_security_delegates_to_inner_credentials() {
+        #[derive(Debug)]
+        struct ConfigurableCredentials(bool);
+
+        impl CredentialsProvider for ConfigurableCredentials {
+            async fn headers(
+                &self,
+                _extensions: Extensions,
+            ) -> Result<CacheableResource<HeaderMap>> {
+                unreachable!()
+            }
+
+            fn requires_transport_security(&self) -> bool {
+                self.0
+            }
+        }
+
+        impl AccessTokenCredentialsProvider for ConfigurableCredentials {
+            async fn access_token(&self) -> Result<AccessToken> {
+                unreachable!()
+            }
+        }
+
+        let secure = CredentialsWithAccessBoundary::new_no_op(ConfigurableCredentials(true));
+        assert!(secure.requires_transport_security());
+
+        let insecure = CredentialsWithAccessBoundary::new_no_op(ConfigurableCredentials(false));
+        assert!(!insecure.requires_transport_security());
     }
 
     /// Makes the tests go faster.

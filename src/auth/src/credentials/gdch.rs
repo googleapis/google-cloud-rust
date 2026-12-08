@@ -783,4 +783,11 @@ mod tests {
         assert_eq!(creds.try_universe_domain().await?, None);
         Ok(())
     }
+
+    #[test]
+    fn requires_transport_security_is_true() -> TestResult {
+        let credentials = Builder::new("test-audience", get_mock_key_json()).build()?;
+        assert!(credentials.requires_transport_security());
+        Ok(())
+    }
 }
