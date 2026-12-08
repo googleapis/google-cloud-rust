@@ -641,10 +641,6 @@ impl Builder {
     /// The returned [crate::signer::Signer] uses the [IAM signBlob API] to sign content. This API
     /// requires a network request for each signing operation.
     ///
-    /// Note that if the source credentials are a service account, the signer
-    /// might perform signing locally. For more details on local signing, see
-    /// [crate::credentials::service_account::Builder::build_signer].
-    ///
     /// # Example
     ///
     /// ```
@@ -672,11 +668,6 @@ impl Builder {
         let iam_endpoint = self.iam_endpoint_override.clone();
         let impersonation_url = self.resolve_impersonation_url()?;
         let client_email = impersonation_url.client_email()?;
-        if let BuilderSource::FromJson(json) = &self.source
-            && let Some(signer) = build_signer_from_json(json.clone(), client_email.clone())?
-        {
-            return Ok(signer);
-        }
         let creds = self.build()?;
         let signer = crate::signer::iam::IamSigner::new(client_email, creds, iam_endpoint);
         Ok(crate::signer::Signer {
@@ -821,35 +812,6 @@ pub(crate) fn build_components_from_json(
         scopes: config.scopes,
         universe_domain: config.universe_domain,
     })
-}
-
-// Check if the source credentials is a service account and if so, build a signer from it.
-// Service account signers can do signing locally, which is more efficient than using the
-// remote/API based signer.
-fn build_signer_from_json(
-    json: Value,
-    client_email: String,
-) -> BuildResult<Option<crate::signer::Signer>> {
-    use crate::credentials::service_account::ServiceAccountKey;
-    use crate::signer::service_account::ServiceAccountSigner;
-
-    let config = config_from_json(json)?;
-
-    let source_credential_type = extract_credential_type(&config.source_credentials)?;
-    if source_credential_type == "service_account" {
-        let service_account_key =
-            serde_json::from_value::<ServiceAccountKey>(config.source_credentials)
-                .map_err(BuilderError::parsing)?;
-        let signing_provider = ServiceAccountSigner::from_impersonated_service_account(
-            service_account_key,
-            client_email,
-        );
-        let signer = crate::signer::Signer {
-            inner: Arc::new(signing_provider),
-        };
-        return Ok(Some(signer));
-    }
-    Ok(None)
 }
 
 fn extract_client_email(service_account_impersonation_url: &str) -> BuildResult<String> {
@@ -1162,7 +1124,6 @@ struct GenerateAccessTokenResponse {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::credentials::service_account::ServiceAccountKey;
     use crate::credentials::tests::MockCredentials;
     use crate::credentials::tests::PKCS8_PK;
     use crate::credentials::tests::{
@@ -2867,6 +2828,54 @@ mod tests {
     #[tokio::test]
     #[parallel]
     async fn test_impersonated_sa_signer() -> TestResult {
+        let server = Server::run();
+        let expire_time = (OffsetDateTime::now_utc() + time::Duration::hours(1))
+            .format(&time::format_description::well_known::Rfc3339)
+            .unwrap();
+        let payload = BASE64_STANDARD.encode("test");
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path(
+                    "POST",
+                    "/v1/projects/-/serviceAccounts/test-principal:generateAccessToken"
+                ),
+                request::headers(contains((
+                    "authorization",
+                    matches(r"^Bearer [^\.]+\.[^\.]+\.[^\.]+$")
+                ))),
+                request::body(json_decoded(eq(json!({
+                    "scope": [DEFAULT_SCOPE],
+                    "lifetime": "3600s"
+                })))),
+            ])
+            .times(1)
+            .respond_with(json_encoded(json!({
+                "accessToken": "test-impersonated-token",
+                "expireTime": expire_time
+            }))),
+        );
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path(
+                    "POST",
+                    "/v1/projects/-/serviceAccounts/test-principal:signBlob"
+                ),
+                request::headers(contains((
+                    "authorization",
+                    "Bearer test-impersonated-token"
+                ))),
+                request::body(json_decoded(eq(json!({
+                    "payload": payload,
+                })))),
+            ])
+            .times(1)
+            .respond_with(json_encoded(json!({
+                "signedBlob": BASE64_STANDARD.encode("signed_blob"),
+            }))),
+        );
+
+        let endpoint = server.url("/").to_string();
+        let endpoint = endpoint.trim_end_matches('/').to_string();
         let service_account = json!({
             "type": "service_account",
             "client_email": "test-client-email",
@@ -2876,21 +2885,22 @@ mod tests {
         });
         let impersonated_credential = json!({
             "type": "impersonated_service_account",
-            "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/test-principal:generateAccessToken",
-            "source_credentials": service_account.clone(),
+            "service_account_impersonation_url": server
+                .url("/v1/projects/-/serviceAccounts/test-principal:generateAccessToken")
+                .to_string(),
+            "source_credentials": service_account,
         });
 
-        let signer = Builder::new(impersonated_credential).build_signer()?;
+        let signer = Builder::new(impersonated_credential)
+            .maybe_iam_endpoint_override(Some(endpoint))
+            .without_access_boundary()
+            .build_signer()?;
 
         let client_email = signer.client_email().await?;
         assert_eq!(client_email, "test-principal");
 
         let result = signer.sign(b"test").await?;
-
-        let service_account_key = serde_json::from_value::<ServiceAccountKey>(service_account)?;
-        let inner_signer = service_account_key.signer().unwrap();
-        let inner_result = inner_signer.sign(b"test")?;
-        assert_eq!(result.as_ref(), inner_result);
+        assert_eq!(result.as_ref(), b"signed_blob");
 
         Ok(())
     }
@@ -3353,6 +3363,54 @@ mod tests {
     #[tokio::test]
     #[parallel]
     async fn from_json_with_target_principal_sa_signer() -> TestResult {
+        let server = Server::run();
+        let expire_time = (OffsetDateTime::now_utc() + time::Duration::hours(1))
+            .format(&time::format_description::well_known::Rfc3339)
+            .unwrap();
+        let payload = BASE64_STANDARD.encode("test");
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path(
+                    "POST",
+                    "/v1/projects/-/serviceAccounts/override@example.com:generateAccessToken"
+                ),
+                request::headers(contains((
+                    "authorization",
+                    matches(r"^Bearer [^\.]+\.[^\.]+\.[^\.]+$")
+                ))),
+                request::body(json_decoded(eq(json!({
+                    "scope": [DEFAULT_SCOPE],
+                    "lifetime": "3600s"
+                })))),
+            ])
+            .times(1)
+            .respond_with(json_encoded(json!({
+                "accessToken": "test-impersonated-token",
+                "expireTime": expire_time
+            }))),
+        );
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path(
+                    "POST",
+                    "/v1/projects/-/serviceAccounts/override@example.com:signBlob"
+                ),
+                request::headers(contains((
+                    "authorization",
+                    "Bearer test-impersonated-token"
+                ))),
+                request::body(json_decoded(eq(json!({
+                    "payload": payload,
+                })))),
+            ])
+            .times(1)
+            .respond_with(json_encoded(json!({
+                "signedBlob": BASE64_STANDARD.encode("signed_blob"),
+            }))),
+        );
+
+        let endpoint = server.url("/").to_string();
+        let endpoint = endpoint.trim_end_matches('/');
         let service_account = json!({
             "type": "service_account",
             "client_email": "test-client-email",
@@ -3362,22 +3420,24 @@ mod tests {
         });
         let impersonated_credential = json!({
             "type": "impersonated_service_account",
-            "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/original@example.com:generateAccessToken",
-            "source_credentials": service_account.clone(),
+            "service_account_impersonation_url": server
+                .url("/v1/projects/-/serviceAccounts/original@example.com:generateAccessToken")
+                .to_string(),
+            "source_credentials": service_account,
         });
 
         let signer = Builder::new(impersonated_credential)
             .with_target_principal("override@example.com")
+            .with_impersonation_endpoint(endpoint)
+            .maybe_iam_endpoint_override(Some(endpoint.to_string()))
+            .without_access_boundary()
             .build_signer()?;
 
         let client_email = signer.client_email().await?;
         assert_eq!(client_email, "override@example.com");
 
         let result = signer.sign(b"test").await?;
-        let service_account_key = serde_json::from_value::<ServiceAccountKey>(service_account)?;
-        let inner_signer = service_account_key.signer().unwrap();
-        let inner_result = inner_signer.sign(b"test")?;
-        assert_eq!(result.as_ref(), inner_result);
+        assert_eq!(result.as_ref(), b"signed_blob");
 
         Ok(())
     }
