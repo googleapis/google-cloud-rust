@@ -69,6 +69,7 @@ impl crate::read_object::dynamic::ReadObjectResponse for NonResumableResponse {
 
 #[cfg(test)]
 mod tests {
+    use super::super::tests::StalledServer;
     use super::*;
     use crate::{
         client::Storage, model_ext::ObjectHighlights, read_object::dynamic::ReadObjectResponse,
@@ -76,7 +77,9 @@ mod tests {
     use bytes::Bytes;
     use gaxi::http::reqwest::Body;
     use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
+    use google_cloud_gax::retry_policy::RetryPolicyExt;
     use httptest::{Expectation, Server, matchers::*, responders::status_code};
+    use std::time::Duration;
 
     type Result = anyhow::Result<()>;
 
@@ -157,6 +160,49 @@ mod tests {
         assert!(matches!(&chunk, Some(Err(_))), "{chunk:?}");
         let chunk = response.next().await;
         assert!(&chunk.is_none(), "{chunk:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn gunzipped_read_timeout_preserves_timeout_kind() -> Result {
+        // Arrange: send 5 of 10 bytes and hold the socket open so the next
+        // chunk stalls past `read_timeout` without resuming.
+        let response = concat!(
+            "HTTP/1.1 200 OK\r\n",
+            "warning: 214 UploadServer gunzipped\r\n",
+            "x-goog-generation: 123456\r\n",
+            "content-length: 10\r\n",
+            "\r\n",
+            "hello",
+        );
+        let server = StalledServer::start([response]).await?;
+
+        let client = Storage::builder()
+            .with_endpoint(server.endpoint())
+            .with_credentials(Anonymous::new().build())
+            .with_retry_policy(crate::retry_policy::RetryableErrors.with_attempt_limit(3))
+            .with_read_timeout(Duration::from_millis(100))
+            .build()
+            .await?;
+
+        // Act
+        let mut reader = client
+            .read_object("projects/_/buckets/test-bucket", "test-object")
+            .send()
+            .await?;
+        let first = reader.next().await.transpose()?;
+        let second = reader.next().await;
+        let after_err = reader.next().await;
+
+        // Assert
+        let requests = server.finish().await?;
+        assert_eq!(requests.len(), 1);
+        assert_eq!(first, Some(Bytes::from_static(b"hello")));
+        let err = second
+            .expect("stream should yield timeout error")
+            .expect_err("second chunk should time out");
+        assert!(err.is_timeout(), "{err:?}");
+        assert!(after_err.is_none(), "{after_err:?}");
         Ok(())
     }
 }
