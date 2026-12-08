@@ -48,6 +48,7 @@
 //! policies in the request, the policies set in the client are used for the
 //! retry loop.
 
+use super::tests::StalledServer;
 use crate::error::ReadError;
 use crate::model_ext::ReadRange;
 use crate::{
@@ -934,5 +935,115 @@ async fn reject_invalid_content_range(content_range: &'static str) -> Result {
         "{source:?}"
     );
     assert!(source.source().is_some(), "{source:?}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn stalled_body_read_timeout_resumes() -> Result {
+    // Arrange: Attempt 1 sends 5 of 10 bytes and stalls past `read_timeout`;
+    // Attempt 2 serves the remaining 5 bytes once the client resumes.
+    let resp1 = concat!(
+        "HTTP/1.1 200 OK\r\n",
+        "x-goog-generation: 123456\r\n",
+        "content-length: 10\r\n",
+        "\r\n",
+        "hello",
+    );
+    let resp2 = concat!(
+        "HTTP/1.1 206 Partial Content\r\n",
+        "x-goog-generation: 123456\r\n",
+        "content-range: bytes 5-9/10\r\n",
+        "content-length: 5\r\n",
+        "\r\n",
+        "world",
+    );
+    let server = StalledServer::start([resp1, resp2]).await?;
+
+    let client = test_builder()
+        .with_endpoint(server.endpoint())
+        .with_credentials(Anonymous::new().build())
+        .with_retry_policy(crate::retry_policy::RetryableErrors.with_attempt_limit(3))
+        .with_read_timeout(Duration::from_millis(100))
+        .build()
+        .await?;
+
+    // Act
+    let mut reader = client
+        .read_object("projects/_/buckets/test-bucket", "test-object")
+        .send()
+        .await?;
+    let mut got = Vec::new();
+    while let Some(chunk) = reader.next().await.transpose()? {
+        got.extend_from_slice(&chunk);
+    }
+
+    // Assert
+    assert_eq!(bytes::Bytes::from_owner(got), "helloworld");
+    let requests = server.finish().await?;
+    assert_eq!(requests.len(), 2);
+    let resume_head = requests[1].to_ascii_lowercase();
+    assert!(
+        resume_head.contains("range: bytes=5-9\r\n"),
+        "{resume_head}"
+    );
+    assert!(resume_head.contains("generation=123456"), "{resume_head}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn stalled_body_read_timeout_exhausted_preserves_error_kind() -> Result {
+    // Arrange: Attempt 1 sends 5 of 10 bytes and stalls past `read_timeout`.
+    // Attempt 2 of 2 sends headers and stalls again so `with_attempt_limit(2)`
+    // exhausts with the timeout error.
+    let resp1 = concat!(
+        "HTTP/1.1 200 OK\r\n",
+        "x-goog-generation: 123456\r\n",
+        "content-length: 10\r\n",
+        "\r\n",
+        "hello",
+    );
+    let resp2 = concat!(
+        "HTTP/1.1 206 Partial Content\r\n",
+        "x-goog-generation: 123456\r\n",
+        "content-range: bytes 5-9/10\r\n",
+        "content-length: 5\r\n",
+        "\r\n",
+    );
+    let server = StalledServer::start([resp1, resp2]).await?;
+
+    let client = test_builder()
+        .with_endpoint(server.endpoint())
+        .with_credentials(Anonymous::new().build())
+        .with_retry_policy(crate::retry_policy::RetryableErrors.with_attempt_limit(3))
+        .with_read_timeout(Duration::from_millis(100))
+        .build()
+        .await?;
+
+    // Act
+    let mut reader = client
+        .read_object("projects/_/buckets/test-bucket", "test-object")
+        .with_read_resume_policy(Recommended.with_attempt_limit(2))
+        .send()
+        .await?;
+    let first = reader.next().await.transpose()?;
+    let second = reader.next().await;
+    let after_err = reader.next().await;
+
+    // Assert
+    let requests = server.finish().await?;
+    assert_eq!(requests.len(), 2);
+    let resume_head = requests[1].to_ascii_lowercase();
+    assert!(
+        resume_head.contains("range: bytes=5-9\r\n"),
+        "{resume_head}"
+    );
+    assert!(resume_head.contains("generation=123456"), "{resume_head}");
+
+    assert_eq!(first, Some(bytes::Bytes::from_static(b"hello")));
+    let err = second
+        .expect("stream should yield timeout error once resumes are exhausted")
+        .expect_err("second read should time out");
+    assert!(err.is_timeout(), "{err:?}");
+    assert!(after_err.is_none(), "{after_err:?}");
     Ok(())
 }
