@@ -1071,16 +1071,31 @@ impl GenerateAccessTokenClient {
         )
         .map_err(errors::non_retryable)?;
 
-        let remaining_duration = parsed_dt - OffsetDateTime::now_utc();
-        let expires_at = Instant::now() + remaining_duration.try_into().unwrap();
+        let expires_at =
+            instant_from_expire_time(parsed_dt, OffsetDateTime::now_utc(), Instant::now());
 
         let token = Token {
             token: token_response.access_token,
             token_type: "Bearer".to_string(),
-            expires_at: Some(expires_at),
+            expires_at,
             metadata: None,
         };
         Ok(token)
+    }
+}
+
+fn instant_from_expire_time(
+    expire_time: OffsetDateTime,
+    now_utc: OffsetDateTime,
+    now: Instant,
+) -> Option<Instant> {
+    let remaining = expire_time - now_utc;
+    match Duration::try_from(remaining) {
+        Ok(remaining) => now.checked_add(remaining),
+        // The token is already expired. Place the expiration in the past so
+        // the token is not treated as valid, falling back to `now` if
+        // subtracting would underflow `Instant`.
+        Err(_) => Some(now.checked_sub(remaining.unsigned_abs()).unwrap_or(now)),
     }
 }
 
@@ -1265,6 +1280,108 @@ mod tests {
         .await?;
 
         assert_eq!(token.token, "test-impersonated-token");
+        Ok(())
+    }
+
+    #[test_case((OffsetDateTime::now_utc() - time::Duration::seconds(60)).format(&time::format_description::well_known::Rfc3339).unwrap(); "recently_expired")]
+    #[test_case("1970-01-01T00:00:00Z".to_string(); "unix_epoch")]
+    #[parallel]
+    #[tokio::test]
+    async fn test_generate_access_token_past_expire_time(expire_time: String) -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path(
+                    "POST",
+                    "/v1/projects/-/serviceAccounts/test-principal:generateAccessToken"
+                ),
+                request::headers(contains(("authorization", "Bearer test-token"))),
+            ])
+            .respond_with(json_encoded(json!({
+                "accessToken": "test-impersonated-token",
+                "expireTime": expire_time
+            }))),
+        );
+
+        let mut headers = HeaderMap::new();
+        headers.insert("authorization", "Bearer test-token".parse().unwrap());
+        let token = generate_access_token(
+            headers,
+            None,
+            vec!["scope".to_string()],
+            DEFAULT_LIFETIME,
+            &server
+                .url("/v1/projects/-/serviceAccounts/test-principal:generateAccessToken")
+                .to_string(),
+        )
+        .await?;
+
+        assert_eq!(token.token, "test-impersonated-token");
+        let expires_at = token.expires_at.expect("expireTime should set expires_at");
+        assert!(expires_at <= Instant::now(), "{token:?}");
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    #[parallel]
+    async fn test_instant_from_expire_time_future() {
+        let now_utc = OffsetDateTime::now_utc();
+        let now = Instant::now();
+        let expire_time = now_utc + time::Duration::hours(1);
+
+        let got = instant_from_expire_time(expire_time, now_utc, now);
+        assert_eq!(got, Some(now + Duration::from_secs(3600)));
+    }
+
+    #[tokio::test(start_paused = true)]
+    #[parallel]
+    async fn test_instant_from_expire_time_equal_to_now() {
+        let now_utc = OffsetDateTime::now_utc();
+        let now = Instant::now();
+
+        let got = instant_from_expire_time(now_utc, now_utc, now);
+        assert_eq!(got, Some(now));
+    }
+
+    #[test_case(time::Duration::milliseconds(500); "subsecond_past")]
+    #[test_case(time::Duration::seconds(60); "sixty_seconds_past")]
+    #[parallel]
+    #[tokio::test(start_paused = true)]
+    async fn test_instant_from_expire_time_past(elapsed: time::Duration) {
+        // Advance paused time so `now.checked_sub(elapsed)` cannot underflow
+        // regardless of host uptime.
+        tokio::time::advance(Duration::from_secs(120)).await;
+        let now_utc = OffsetDateTime::now_utc();
+        let now = Instant::now();
+        let expire_time = now_utc - elapsed;
+
+        let got = instant_from_expire_time(expire_time, now_utc, now);
+        assert_eq!(got, Some(now - elapsed.unsigned_abs()));
+    }
+
+    #[tokio::test(start_paused = true)]
+    #[parallel]
+    async fn test_instant_from_expire_time_far_past() {
+        let now_utc = OffsetDateTime::now_utc();
+        let now = Instant::now();
+
+        let got = instant_from_expire_time(OffsetDateTime::UNIX_EPOCH, now_utc, now)
+            .expect("past expireTime should set expires_at");
+        assert!(got <= now, "expected past instant <= {now:?}, got {got:?}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    #[parallel]
+    async fn test_instant_from_expire_time_far_future() -> TestResult {
+        let now_utc = OffsetDateTime::now_utc();
+        let now = Instant::now();
+        let far_future = OffsetDateTime::parse(
+            "9999-12-31T23:59:59Z",
+            &time::format_description::well_known::Rfc3339,
+        )?;
+
+        let got = instant_from_expire_time(far_future, now_utc, now);
+        assert_eq!(got, now.checked_add((far_future - now_utc).unsigned_abs()));
         Ok(())
     }
 
