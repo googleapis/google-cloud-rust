@@ -325,8 +325,8 @@ impl Seek for IterSource {
                     0
                 }
                 (o, n) if o >= n => o - n,
-                (o, n) => {
-                    current.push_back(b.clone().split_off(n - o));
+                (o, _) => {
+                    current.push_back(b.slice(o..));
                     0
                 }
             }
@@ -558,11 +558,8 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn iter_source_full() -> Result {
         const N: usize = 32;
-        let mut buf = Vec::new();
-        buf.extend_from_slice(&[1_u8; N]);
-        buf.extend_from_slice(&[2_u8; N]);
-        buf.extend_from_slice(&[3_u8; N]);
-        let b = bytes::Bytes::from_owner(buf);
+        // Use distinct values so any misplaced byte is detected.
+        let b = bytes::Bytes::from_iter(0..(3 * N) as u8);
 
         let mut stream =
             IterSource::new(vec![b.slice(0..N), b.slice(N..(2 * N)), b.slice((2 * N)..)]);
@@ -570,7 +567,7 @@ pub(crate) mod tests {
 
         // test_case() is not appropriate here: we want to verify seek() works
         // multiple times over the *same* stream.
-        for offset in [0, N / 2, 0, N, 0, 2 * N + N / 2] {
+        for offset in 0..=(3 * N) {
             stream.seek(offset as u64).await?;
             let got = collect_mut(&mut stream).await?;
             assert_eq!(got[..], b[offset..(3 * N)]);
