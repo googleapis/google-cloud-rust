@@ -88,18 +88,15 @@ pub(crate) fn from_http_error(err: reqwest::Error, msg: &str) -> CredentialsErro
 pub(crate) async fn from_http_response(response: reqwest::Response, msg: &str) -> CredentialsError {
     let status = response.status();
     let err = response.error_for_status_ref().err();
-    let body = response.text().await;
-    if let Some(err) = err {
-        let transient = is_retryable(&err);
-        return match body {
-            Err(e) => CredentialsError::new(transient, msg, e),
-            Ok(b) => CredentialsError::new(transient, format!("{msg}, body=<{b}>"), err),
-        };
-    }
-    // This is for 3xx redirects (not treated as errors by `reqwest`).
-    match body {
-        Err(e) => CredentialsError::new(false, format!("{msg}, status={status}"), e),
-        Ok(b) => CredentialsError::from_msg(false, format!("{msg}, status={status}, body=<{b}>")),
+    let transient = err.as_ref().is_some_and(is_retryable);
+    let body = match response.text().await {
+        Ok(b) => b,
+        Err(e) => return CredentialsError::new(transient, format!("{msg}, status={status}"), e),
+    };
+    match err {
+        Some(err) => CredentialsError::new(transient, format!("{msg}, body=<{body}>"), err),
+        // This is for 3xx redirects (not treated as errors by `reqwest`).
+        None => CredentialsError::from_msg(false, format!("{msg}, status={status}, body=<{body}>")),
     }
 }
 
