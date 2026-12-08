@@ -381,7 +381,17 @@ impl wkt::message::Message for ContractValue {
     }
 }
 
-/// Indices map key to value. For example, `keys[0]` key maps to `values[0]`.
+/// Represents a dictionary value as parallel lists of keys and values.
+///
+/// The `keys` and `values` lists must have the same length. Matching indices
+/// pair each key with its value; that is, `keys[i]` maps to `values[i]`.
+///
+/// Dictionary entries preserve insertion order:
+///
+/// - When passed as a contract constructor or method argument, entries are
+///   inserted in the order they appear in `keys` and `values`.
+/// - When returned in ledger state queries, entries appear in the dictionary's
+///   insertion order.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct DictValue {
@@ -2029,6 +2039,10 @@ pub struct AccountManagerDetails {
     /// this account manager.
     pub token_manager_id: std::string::String,
 
+    /// Output only. The ID of the active currency operator for this account
+    /// manager's currency.
+    pub currency_operator_id: std::string::String,
+
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
@@ -2064,6 +2078,21 @@ impl AccountManagerDetails {
         self.token_manager_id = v.into();
         self
     }
+
+    /// Sets the value of [currency_operator_id][crate::model::AccountManagerDetails::currency_operator_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_universalledger_v1::model::AccountManagerDetails;
+    /// let x = AccountManagerDetails::new().set_currency_operator_id("example");
+    /// ```
+    pub fn set_currency_operator_id<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.currency_operator_id = v.into();
+        self
+    }
 }
 
 impl wkt::message::Message for AccountManagerDetails {
@@ -2082,6 +2111,13 @@ pub struct TokenManagerDetails {
     /// Output only. The amount of tokens minted by this token manager.
     /// This number will increase when minting and decrease when burning.
     pub issued_tokens: std::option::Option<crate::model::CurrencyValue>,
+
+    /// Output only. The ID of the active currency operator for this token
+    /// manager's currency.
+    pub currency_operator_id: std::string::String,
+
+    /// Output only. The ID of the clearinghouse for this token manager's currency.
+    pub clearinghouse_id: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
@@ -2155,6 +2191,36 @@ impl TokenManagerDetails {
         T: std::convert::Into<crate::model::CurrencyValue>,
     {
         self.issued_tokens = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [currency_operator_id][crate::model::TokenManagerDetails::currency_operator_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_universalledger_v1::model::TokenManagerDetails;
+    /// let x = TokenManagerDetails::new().set_currency_operator_id("example");
+    /// ```
+    pub fn set_currency_operator_id<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.currency_operator_id = v.into();
+        self
+    }
+
+    /// Sets the value of [clearinghouse_id][crate::model::TokenManagerDetails::clearinghouse_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_universalledger_v1::model::TokenManagerDetails;
+    /// let x = TokenManagerDetails::new().set_clearinghouse_id("example");
+    /// ```
+    pub fn set_clearinghouse_id<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.clearinghouse_id = v.into();
         self
     }
 }
@@ -2677,6 +2743,10 @@ pub struct ClearingHouseDetails {
     /// Output only. The settlement mode of this clearinghouse.
     pub settlement_mode: crate::model::SettlementMode,
 
+    /// Output only. The ID of the active currency operator for this
+    /// clearinghouse's currency.
+    pub currency_operator_id: std::string::String,
+
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
@@ -2739,6 +2809,21 @@ impl ClearingHouseDetails {
         v: T,
     ) -> Self {
         self.settlement_mode = v.into();
+        self
+    }
+
+    /// Sets the value of [currency_operator_id][crate::model::ClearingHouseDetails::currency_operator_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_universalledger_v1::model::ClearingHouseDetails;
+    /// let x = ClearingHouseDetails::new().set_currency_operator_id("example");
+    /// ```
+    pub fn set_currency_operator_id<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.currency_operator_id = v.into();
         self
     }
 }

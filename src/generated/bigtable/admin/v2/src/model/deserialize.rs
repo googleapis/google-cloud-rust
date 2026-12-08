@@ -4794,6 +4794,8 @@ impl<'de> serde::de::Deserialize<'de> for super::RestoreTableRequest {
             __parent,
             __table_id,
             __backup,
+            __table,
+            __update_mask,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -4818,6 +4820,9 @@ impl<'de> serde::de::Deserialize<'de> for super::RestoreTableRequest {
                             "tableId" => Ok(__FieldTag::__table_id),
                             "table_id" => Ok(__FieldTag::__table_id),
                             "backup" => Ok(__FieldTag::__backup),
+                            "table" => Ok(__FieldTag::__table),
+                            "updateMask" => Ok(__FieldTag::__update_mask),
+                            "update_mask" => Ok(__FieldTag::__update_mask),
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -4880,6 +4885,24 @@ impl<'de> serde::de::Deserialize<'de> for super::RestoreTableRequest {
                                         .unwrap_or_default(),
                                 ),
                             );
+                        }
+                        __FieldTag::__table => {
+                            if !fields.insert(__FieldTag::__table) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for table",
+                                ));
+                            }
+                            result.table =
+                                map.next_value::<std::option::Option<crate::model::Table>>()?;
+                        }
+                        __FieldTag::__update_mask => {
+                            if !fields.insert(__FieldTag::__update_mask) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for update_mask",
+                                ));
+                            }
+                            result.update_mask =
+                                map.next_value::<std::option::Option<wkt::FieldMask>>()?;
                         }
                         __FieldTag::Unknown(key) => {
                             let value = map.next_value::<serde_json::Value>()?;

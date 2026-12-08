@@ -61301,6 +61301,7 @@ impl wkt::message::Message for UpdateFeatureGroupOperationMetadata {
     feature = "reasoning-engine-execution-service",
     feature = "reasoning-engine-service",
     feature = "schedule-service",
+    feature = "semantic-governance-policy-service",
     feature = "session-service",
     feature = "specialist-pool-service",
     feature = "tensorboard-service",
@@ -61347,6 +61348,7 @@ pub struct CreateRegistryFeatureOperationMetadata {
     feature = "reasoning-engine-execution-service",
     feature = "reasoning-engine-service",
     feature = "schedule-service",
+    feature = "semantic-governance-policy-service",
     feature = "session-service",
     feature = "specialist-pool-service",
     feature = "tensorboard-service",
@@ -61424,6 +61426,7 @@ impl CreateRegistryFeatureOperationMetadata {
     feature = "reasoning-engine-execution-service",
     feature = "reasoning-engine-service",
     feature = "schedule-service",
+    feature = "semantic-governance-policy-service",
     feature = "session-service",
     feature = "specialist-pool-service",
     feature = "tensorboard-service",
@@ -114574,6 +114577,7 @@ impl wkt::message::Message for Schema {
     feature = "reasoning-engine-execution-service",
     feature = "reasoning-engine-service",
     feature = "schedule-service",
+    feature = "semantic-governance-policy-service",
     feature = "session-service",
     feature = "specialist-pool-service",
     feature = "tensorboard-service",
@@ -114623,6 +114627,7 @@ pub struct GenericOperationMetadata {
     feature = "reasoning-engine-execution-service",
     feature = "reasoning-engine-service",
     feature = "schedule-service",
+    feature = "semantic-governance-policy-service",
     feature = "session-service",
     feature = "specialist-pool-service",
     feature = "tensorboard-service",
@@ -114747,6 +114752,7 @@ impl GenericOperationMetadata {
     feature = "reasoning-engine-execution-service",
     feature = "reasoning-engine-service",
     feature = "schedule-service",
+    feature = "semantic-governance-policy-service",
     feature = "session-service",
     feature = "specialist-pool-service",
     feature = "tensorboard-service",
@@ -132523,6 +132529,1054 @@ impl UpdateScheduleRequest {
 impl wkt::message::Message for UpdateScheduleRequest {
     fn typename() -> &'static str {
         "type.googleapis.com/google.cloud.aiplatform.v1.UpdateScheduleRequest"
+    }
+}
+
+/// Represents a governance policy applied to a specific Agent and optionally
+/// a specific Tool within that Agent.
+#[cfg(feature = "semantic-governance-policy-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SemanticGovernancePolicy {
+    /// Identifier. Resource name of the SemanticGovernancePolicy.
+    pub name: std::string::String,
+
+    /// Output only. Timestamp when this SemanticGovernancePolicy was created.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. Timestamp when this SemanticGovernancePolicy was last updated.
+    pub update_time: std::option::Option<wkt::Timestamp>,
+
+    /// Optional. Used to perform consistent read-modify-write transactions.
+    /// If provided, the request will only succeed if the etag matches the current
+    /// value. Otherwise, an ABORTED error will be returned.
+    pub etag: std::string::String,
+
+    /// Optional. The user-defined name of the SemanticGovernancePolicy.
+    pub display_name: std::string::String,
+
+    /// Optional. The description of the SemanticGovernancePolicy.
+    pub description: std::string::String,
+
+    /// Required. The natural language constraint of the SemanticGovernancePolicy.
+    pub natural_language_constraint: std::string::String,
+
+    /// Required. The name of the agent in Agent Registry that is affected by this
+    /// policy. Format: `projects/{project}/locations/{location}/agents/{agent}`
+    pub agent: std::string::String,
+
+    /// Optional. The McpTools that are affected by this policy.
+    pub mcp_tools: std::vec::Vec<crate::model::semantic_governance_policy::McpTool>,
+
+    /// Output only. Represents the principal of the agent, used by the Policy
+    /// Decision Point (PDP) for governance checks. For more information, see
+    /// <https://docs.cloud.google.com/agent-builder/agent-engine/agent-identity>
+    ///
+    /// Format:
+    /// `principal://TRUST_DOMAIN/NAMESPACE/AGENT_NAME`
+    ///
+    /// Example:
+    /// `principal://agents.global.org-ORGANIZATION_ID.system.id.goog/resources/aiplatform/projects/PROJECT_NUMBER/locations/LOCATION/reasoningEngines/AGENT_ENGINE_ID`
+    pub agent_identity: std::string::String,
+
+    /// Optional. Settings for customizing the agent's response to end users when
+    /// this policy is evaluated, such as messages displayed when the policy
+    /// denies a request.
+    pub agent_response_customization: std::option::Option<crate::model::AgentResponseCustomization>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl SemanticGovernancePolicy {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SemanticGovernancePolicy::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let semantic_governance_policy_id = "semantic_governance_policy_id";
+    /// let x = SemanticGovernancePolicy::new().set_name(format!("projects/{project_id}/locations/{location_id}/semanticGovernancePolicies/{semantic_governance_policy_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::SemanticGovernancePolicy::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// use wkt::Timestamp;
+    /// let x = SemanticGovernancePolicy::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::SemanticGovernancePolicy::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// use wkt::Timestamp;
+    /// let x = SemanticGovernancePolicy::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = SemanticGovernancePolicy::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_time][crate::model::SemanticGovernancePolicy::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// use wkt::Timestamp;
+    /// let x = SemanticGovernancePolicy::new().set_update_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_update_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_time][crate::model::SemanticGovernancePolicy::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// use wkt::Timestamp;
+    /// let x = SemanticGovernancePolicy::new().set_or_clear_update_time(Some(Timestamp::default()/* use setters */));
+    /// let x = SemanticGovernancePolicy::new().set_or_clear_update_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_update_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [etag][crate::model::SemanticGovernancePolicy::etag].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// let x = SemanticGovernancePolicy::new().set_etag("example");
+    /// ```
+    pub fn set_etag<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.etag = v.into();
+        self
+    }
+
+    /// Sets the value of [display_name][crate::model::SemanticGovernancePolicy::display_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// let x = SemanticGovernancePolicy::new().set_display_name("example");
+    /// ```
+    pub fn set_display_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.display_name = v.into();
+        self
+    }
+
+    /// Sets the value of [description][crate::model::SemanticGovernancePolicy::description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// let x = SemanticGovernancePolicy::new().set_description("example");
+    /// ```
+    pub fn set_description<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.description = v.into();
+        self
+    }
+
+    /// Sets the value of [natural_language_constraint][crate::model::SemanticGovernancePolicy::natural_language_constraint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// let x = SemanticGovernancePolicy::new().set_natural_language_constraint("example");
+    /// ```
+    pub fn set_natural_language_constraint<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.natural_language_constraint = v.into();
+        self
+    }
+
+    /// Sets the value of [agent][crate::model::SemanticGovernancePolicy::agent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// let x = SemanticGovernancePolicy::new().set_agent("example");
+    /// ```
+    pub fn set_agent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.agent = v.into();
+        self
+    }
+
+    /// Sets the value of [mcp_tools][crate::model::SemanticGovernancePolicy::mcp_tools].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// use google_cloud_aiplatform_v1::model::semantic_governance_policy::McpTool;
+    /// let x = SemanticGovernancePolicy::new()
+    ///     .set_mcp_tools([
+    ///         McpTool::default()/* use setters */,
+    ///         McpTool::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_mcp_tools<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::semantic_governance_policy::McpTool>,
+    {
+        use std::iter::Iterator;
+        self.mcp_tools = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [agent_identity][crate::model::SemanticGovernancePolicy::agent_identity].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// let x = SemanticGovernancePolicy::new().set_agent_identity("example");
+    /// ```
+    pub fn set_agent_identity<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.agent_identity = v.into();
+        self
+    }
+
+    /// Sets the value of [agent_response_customization][crate::model::SemanticGovernancePolicy::agent_response_customization].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// use google_cloud_aiplatform_v1::model::AgentResponseCustomization;
+    /// let x = SemanticGovernancePolicy::new().set_agent_response_customization(AgentResponseCustomization::default()/* use setters */);
+    /// ```
+    pub fn set_agent_response_customization<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::AgentResponseCustomization>,
+    {
+        self.agent_response_customization = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [agent_response_customization][crate::model::SemanticGovernancePolicy::agent_response_customization].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// use google_cloud_aiplatform_v1::model::AgentResponseCustomization;
+    /// let x = SemanticGovernancePolicy::new().set_or_clear_agent_response_customization(Some(AgentResponseCustomization::default()/* use setters */));
+    /// let x = SemanticGovernancePolicy::new().set_or_clear_agent_response_customization(None::<AgentResponseCustomization>);
+    /// ```
+    pub fn set_or_clear_agent_response_customization<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::AgentResponseCustomization>,
+    {
+        self.agent_response_customization = v.map(|x| x.into());
+        self
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl wkt::message::Message for SemanticGovernancePolicy {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.SemanticGovernancePolicy"
+    }
+}
+
+/// Defines additional types related to [SemanticGovernancePolicy].
+#[cfg(feature = "semantic-governance-policy-service")]
+pub mod semantic_governance_policy {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Represents a governance policy applied to MCP tools used by an Agent.
+    #[cfg(feature = "semantic-governance-policy-service")]
+    #[derive(Clone, Default, PartialEq)]
+    #[non_exhaustive]
+    pub struct McpTool {
+        /// Required. The resource name of the McpServer in Agent Registry that is
+        /// affected by this policy. Format:
+        /// `projects/{project}/locations/{location}/mcpServers/{mcp_server}`
+        pub mcp_server: std::string::String,
+
+        /// Required. The resource names of the tools used by the Agent that is
+        /// affected by this policy. Currently, exactly one tool must be specified.
+        pub tools: std::vec::Vec<std::string::String>,
+
+        pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+    }
+
+    #[cfg(feature = "semantic-governance-policy-service")]
+    impl McpTool {
+        /// Creates a new default instance.
+        pub fn new() -> Self {
+            std::default::Default::default()
+        }
+
+        /// Sets the value of [mcp_server][crate::model::semantic_governance_policy::McpTool::mcp_server].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::semantic_governance_policy::McpTool;
+        /// let x = McpTool::new().set_mcp_server("example");
+        /// ```
+        pub fn set_mcp_server<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+            self.mcp_server = v.into();
+            self
+        }
+
+        /// Sets the value of [tools][crate::model::semantic_governance_policy::McpTool::tools].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_aiplatform_v1::model::semantic_governance_policy::McpTool;
+        /// let x = McpTool::new().set_tools(["a", "b", "c"]);
+        /// ```
+        pub fn set_tools<T, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = V>,
+            V: std::convert::Into<std::string::String>,
+        {
+            use std::iter::Iterator;
+            self.tools = v.into_iter().map(|i| i.into()).collect();
+            self
+        }
+    }
+
+    #[cfg(feature = "semantic-governance-policy-service")]
+    impl wkt::message::Message for McpTool {
+        fn typename() -> &'static str {
+            "type.googleapis.com/google.cloud.aiplatform.v1.SemanticGovernancePolicy.McpTool"
+        }
+    }
+}
+
+/// Request message for
+/// SemanticGovernancePolicyService.CreateSemanticGovernancePolicy.
+#[cfg(feature = "semantic-governance-policy-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct CreateSemanticGovernancePolicyRequest {
+    /// Required. The resource name of the Location into which to create the
+    /// SemanticGovernancePolicy. Format: `projects/{project}/locations/{location}`
+    pub parent: std::string::String,
+
+    /// Required. The SemanticGovernancePolicy to create.
+    pub semantic_governance_policy: std::option::Option<crate::model::SemanticGovernancePolicy>,
+
+    /// Required. The ID to use for the SemanticGovernancePolicy, which will become
+    /// the final component of the SemanticGovernancePolicy's resource name.
+    ///
+    /// This value may be up to 63 characters, and valid characters are
+    /// `[a-z0-9-]`. The first character cannot be a number or hyphen. The last
+    /// character must be a letter or a number.
+    pub semantic_governance_policy_id: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl CreateSemanticGovernancePolicyRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::CreateSemanticGovernancePolicyRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::CreateSemanticGovernancePolicyRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// let x = CreateSemanticGovernancePolicyRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [semantic_governance_policy][crate::model::CreateSemanticGovernancePolicyRequest::semantic_governance_policy].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::CreateSemanticGovernancePolicyRequest;
+    /// use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// let x = CreateSemanticGovernancePolicyRequest::new().set_semantic_governance_policy(SemanticGovernancePolicy::default()/* use setters */);
+    /// ```
+    pub fn set_semantic_governance_policy<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::SemanticGovernancePolicy>,
+    {
+        self.semantic_governance_policy = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [semantic_governance_policy][crate::model::CreateSemanticGovernancePolicyRequest::semantic_governance_policy].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::CreateSemanticGovernancePolicyRequest;
+    /// use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// let x = CreateSemanticGovernancePolicyRequest::new().set_or_clear_semantic_governance_policy(Some(SemanticGovernancePolicy::default()/* use setters */));
+    /// let x = CreateSemanticGovernancePolicyRequest::new().set_or_clear_semantic_governance_policy(None::<SemanticGovernancePolicy>);
+    /// ```
+    pub fn set_or_clear_semantic_governance_policy<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::SemanticGovernancePolicy>,
+    {
+        self.semantic_governance_policy = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [semantic_governance_policy_id][crate::model::CreateSemanticGovernancePolicyRequest::semantic_governance_policy_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::CreateSemanticGovernancePolicyRequest;
+    /// let x = CreateSemanticGovernancePolicyRequest::new().set_semantic_governance_policy_id("example");
+    /// ```
+    pub fn set_semantic_governance_policy_id<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.semantic_governance_policy_id = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl wkt::message::Message for CreateSemanticGovernancePolicyRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.CreateSemanticGovernancePolicyRequest"
+    }
+}
+
+/// Request message for
+/// SemanticGovernancePolicyService.GetSemanticGovernancePolicy.
+#[cfg(feature = "semantic-governance-policy-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetSemanticGovernancePolicyRequest {
+    /// Required. The name of the SemanticGovernancePolicy resource.
+    /// Format:
+    /// `projects/{project}/locations/{location}/semanticGovernancePolicies/{semantic_governance_policy}`
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl GetSemanticGovernancePolicyRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetSemanticGovernancePolicyRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::GetSemanticGovernancePolicyRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let semantic_governance_policy_id = "semantic_governance_policy_id";
+    /// let x = GetSemanticGovernancePolicyRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/semanticGovernancePolicies/{semantic_governance_policy_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl wkt::message::Message for GetSemanticGovernancePolicyRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.GetSemanticGovernancePolicyRequest"
+    }
+}
+
+/// Request message for
+/// SemanticGovernancePolicyService.ListSemanticGovernancePolicies.
+#[cfg(feature = "semantic-governance-policy-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListSemanticGovernancePoliciesRequest {
+    /// Required. The resource name of the Location from which to list the
+    /// SemanticGovernancePolicies. Format:
+    /// `projects/{project}/locations/{location}`
+    pub parent: std::string::String,
+
+    /// Optional. The list page size. If zero, a default page size of 10 is used.
+    pub page_size: i32,
+
+    /// Optional. The standard list page token.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl ListSemanticGovernancePoliciesRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListSemanticGovernancePoliciesRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListSemanticGovernancePoliciesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// let x = ListSemanticGovernancePoliciesRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListSemanticGovernancePoliciesRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListSemanticGovernancePoliciesRequest;
+    /// let x = ListSemanticGovernancePoliciesRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListSemanticGovernancePoliciesRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListSemanticGovernancePoliciesRequest;
+    /// let x = ListSemanticGovernancePoliciesRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl wkt::message::Message for ListSemanticGovernancePoliciesRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.ListSemanticGovernancePoliciesRequest"
+    }
+}
+
+/// Response message for
+/// SemanticGovernancePolicyService.ListSemanticGovernancePolicies.
+#[cfg(feature = "semantic-governance-policy-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListSemanticGovernancePoliciesResponse {
+    /// The list of SemanticGovernancePolicies.
+    pub semantic_governance_policies: std::vec::Vec<crate::model::SemanticGovernancePolicy>,
+
+    /// A token to retrieve the next page of results.
+    /// Pass to
+    /// [ListSemanticGovernancePoliciesRequest.page_token][google.cloud.aiplatform.v1.ListSemanticGovernancePoliciesRequest.page_token]
+    /// to obtain that page.
+    ///
+    /// [google.cloud.aiplatform.v1.ListSemanticGovernancePoliciesRequest.page_token]: crate::model::ListSemanticGovernancePoliciesRequest::page_token
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl ListSemanticGovernancePoliciesResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [semantic_governance_policies][crate::model::ListSemanticGovernancePoliciesResponse::semantic_governance_policies].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListSemanticGovernancePoliciesResponse;
+    /// use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// let x = ListSemanticGovernancePoliciesResponse::new()
+    ///     .set_semantic_governance_policies([
+    ///         SemanticGovernancePolicy::default()/* use setters */,
+    ///         SemanticGovernancePolicy::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_semantic_governance_policies<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::SemanticGovernancePolicy>,
+    {
+        use std::iter::Iterator;
+        self.semantic_governance_policies = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListSemanticGovernancePoliciesResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::ListSemanticGovernancePoliciesResponse;
+    /// let x = ListSemanticGovernancePoliciesResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl wkt::message::Message for ListSemanticGovernancePoliciesResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.ListSemanticGovernancePoliciesResponse"
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for ListSemanticGovernancePoliciesResponse
+{
+    type PageItem = crate::model::SemanticGovernancePolicy;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.semantic_governance_policies
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Request message for
+/// SemanticGovernancePolicyService.UpdateSemanticGovernancePolicy.
+#[cfg(feature = "semantic-governance-policy-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct UpdateSemanticGovernancePolicyRequest {
+    /// Required. The SemanticGovernancePolicy to update.
+    ///
+    /// The SemanticGovernancePolicy's `name` field is used to identify the
+    /// SemanticGovernancePolicy to update. Format:
+    /// `projects/{project}/locations/{location}/semanticGovernancePolicies/{semantic_governance_policy}`
+    pub semantic_governance_policy: std::option::Option<crate::model::SemanticGovernancePolicy>,
+
+    /// Optional. `update_mask` is used to specify the fields to be overwritten in
+    /// the SemanticGovernancePolicy resource by the update. The fields specified
+    /// in the `update_mask` are relative to the resource, not the full request. A
+    /// field will be overwritten if it is in the mask. If the mask is not present,
+    /// then all fields that are populated in the request message will be
+    /// overwritten. Set the `update_mask` to `*` to override all fields.
+    pub update_mask: std::option::Option<wkt::FieldMask>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl UpdateSemanticGovernancePolicyRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [semantic_governance_policy][crate::model::UpdateSemanticGovernancePolicyRequest::semantic_governance_policy].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::UpdateSemanticGovernancePolicyRequest;
+    /// use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// let x = UpdateSemanticGovernancePolicyRequest::new().set_semantic_governance_policy(SemanticGovernancePolicy::default()/* use setters */);
+    /// ```
+    pub fn set_semantic_governance_policy<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::SemanticGovernancePolicy>,
+    {
+        self.semantic_governance_policy = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [semantic_governance_policy][crate::model::UpdateSemanticGovernancePolicyRequest::semantic_governance_policy].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::UpdateSemanticGovernancePolicyRequest;
+    /// use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// let x = UpdateSemanticGovernancePolicyRequest::new().set_or_clear_semantic_governance_policy(Some(SemanticGovernancePolicy::default()/* use setters */));
+    /// let x = UpdateSemanticGovernancePolicyRequest::new().set_or_clear_semantic_governance_policy(None::<SemanticGovernancePolicy>);
+    /// ```
+    pub fn set_or_clear_semantic_governance_policy<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::SemanticGovernancePolicy>,
+    {
+        self.semantic_governance_policy = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_mask][crate::model::UpdateSemanticGovernancePolicyRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::UpdateSemanticGovernancePolicyRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateSemanticGovernancePolicyRequest::new().set_update_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_update_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_mask][crate::model::UpdateSemanticGovernancePolicyRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::UpdateSemanticGovernancePolicyRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateSemanticGovernancePolicyRequest::new().set_or_clear_update_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = UpdateSemanticGovernancePolicyRequest::new().set_or_clear_update_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = v.map(|x| x.into());
+        self
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl wkt::message::Message for UpdateSemanticGovernancePolicyRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.UpdateSemanticGovernancePolicyRequest"
+    }
+}
+
+/// Request message for
+/// SemanticGovernancePolicyService.DeleteSemanticGovernancePolicy.
+#[cfg(feature = "semantic-governance-policy-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DeleteSemanticGovernancePolicyRequest {
+    /// Required. The name of the SemanticGovernancePolicy resource to be deleted.
+    /// Format:
+    /// `projects/{project}/locations/{location}/semanticGovernancePolicies/{semantic_governance_policy}`
+    pub name: std::string::String,
+
+    /// Optional. The etag of the SemanticGovernancePolicy.
+    /// If an etag is provided and does not match the current etag of the
+    /// SemanticGovernancePolicy, deletion will be blocked and an ABORTED error
+    /// will be returned.
+    pub etag: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl DeleteSemanticGovernancePolicyRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::DeleteSemanticGovernancePolicyRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::DeleteSemanticGovernancePolicyRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let semantic_governance_policy_id = "semantic_governance_policy_id";
+    /// let x = DeleteSemanticGovernancePolicyRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/semanticGovernancePolicies/{semantic_governance_policy_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [etag][crate::model::DeleteSemanticGovernancePolicyRequest::etag].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::DeleteSemanticGovernancePolicyRequest;
+    /// let x = DeleteSemanticGovernancePolicyRequest::new().set_etag("example");
+    /// ```
+    pub fn set_etag<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.etag = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl wkt::message::Message for DeleteSemanticGovernancePolicyRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.DeleteSemanticGovernancePolicyRequest"
+    }
+}
+
+/// Customizes the agent's response to the end user when a
+/// `SemanticGovernancePolicy` is evaluated (for example, with a custom message
+/// shown on denial).
+#[cfg(feature = "semantic-governance-policy-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AgentResponseCustomization {
+    /// Optional. Custom message shown to the end user when the policy check
+    /// results in a denial. Use this to explain the rationale to the user.
+    /// Max 1000 characters.
+    pub denial_message: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl AgentResponseCustomization {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [denial_message][crate::model::AgentResponseCustomization::denial_message].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::AgentResponseCustomization;
+    /// let x = AgentResponseCustomization::new().set_denial_message("example");
+    /// ```
+    pub fn set_denial_message<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.denial_message = v.into();
+        self
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl wkt::message::Message for AgentResponseCustomization {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.AgentResponseCustomization"
+    }
+}
+
+/// Runtime operation metadata for
+/// [SemanticGovernancePolicyService.CreateSemanticGovernancePolicy][google.cloud.aiplatform.v1.SemanticGovernancePolicyService.CreateSemanticGovernancePolicy].
+///
+/// [google.cloud.aiplatform.v1.SemanticGovernancePolicyService.CreateSemanticGovernancePolicy]: crate::client::SemanticGovernancePolicyService::create_semantic_governance_policy
+#[cfg(feature = "semantic-governance-policy-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct CreateSemanticGovernancePolicyOperationMetadata {
+    /// The common part of the operation metadata.
+    pub generic_metadata: std::option::Option<crate::model::GenericOperationMetadata>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl CreateSemanticGovernancePolicyOperationMetadata {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [generic_metadata][crate::model::CreateSemanticGovernancePolicyOperationMetadata::generic_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::CreateSemanticGovernancePolicyOperationMetadata;
+    /// use google_cloud_aiplatform_v1::model::GenericOperationMetadata;
+    /// let x = CreateSemanticGovernancePolicyOperationMetadata::new().set_generic_metadata(GenericOperationMetadata::default()/* use setters */);
+    /// ```
+    pub fn set_generic_metadata<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::GenericOperationMetadata>,
+    {
+        self.generic_metadata = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [generic_metadata][crate::model::CreateSemanticGovernancePolicyOperationMetadata::generic_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::CreateSemanticGovernancePolicyOperationMetadata;
+    /// use google_cloud_aiplatform_v1::model::GenericOperationMetadata;
+    /// let x = CreateSemanticGovernancePolicyOperationMetadata::new().set_or_clear_generic_metadata(Some(GenericOperationMetadata::default()/* use setters */));
+    /// let x = CreateSemanticGovernancePolicyOperationMetadata::new().set_or_clear_generic_metadata(None::<GenericOperationMetadata>);
+    /// ```
+    pub fn set_or_clear_generic_metadata<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::GenericOperationMetadata>,
+    {
+        self.generic_metadata = v.map(|x| x.into());
+        self
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl wkt::message::Message for CreateSemanticGovernancePolicyOperationMetadata {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.CreateSemanticGovernancePolicyOperationMetadata"
+    }
+}
+
+/// Runtime operation metadata for
+/// [SemanticGovernancePolicyService.UpdateSemanticGovernancePolicy][google.cloud.aiplatform.v1.SemanticGovernancePolicyService.UpdateSemanticGovernancePolicy].
+///
+/// [google.cloud.aiplatform.v1.SemanticGovernancePolicyService.UpdateSemanticGovernancePolicy]: crate::client::SemanticGovernancePolicyService::update_semantic_governance_policy
+#[cfg(feature = "semantic-governance-policy-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct UpdateSemanticGovernancePolicyOperationMetadata {
+    /// The common part of the operation metadata.
+    pub generic_metadata: std::option::Option<crate::model::GenericOperationMetadata>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl UpdateSemanticGovernancePolicyOperationMetadata {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [generic_metadata][crate::model::UpdateSemanticGovernancePolicyOperationMetadata::generic_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::UpdateSemanticGovernancePolicyOperationMetadata;
+    /// use google_cloud_aiplatform_v1::model::GenericOperationMetadata;
+    /// let x = UpdateSemanticGovernancePolicyOperationMetadata::new().set_generic_metadata(GenericOperationMetadata::default()/* use setters */);
+    /// ```
+    pub fn set_generic_metadata<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::GenericOperationMetadata>,
+    {
+        self.generic_metadata = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [generic_metadata][crate::model::UpdateSemanticGovernancePolicyOperationMetadata::generic_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::UpdateSemanticGovernancePolicyOperationMetadata;
+    /// use google_cloud_aiplatform_v1::model::GenericOperationMetadata;
+    /// let x = UpdateSemanticGovernancePolicyOperationMetadata::new().set_or_clear_generic_metadata(Some(GenericOperationMetadata::default()/* use setters */));
+    /// let x = UpdateSemanticGovernancePolicyOperationMetadata::new().set_or_clear_generic_metadata(None::<GenericOperationMetadata>);
+    /// ```
+    pub fn set_or_clear_generic_metadata<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::GenericOperationMetadata>,
+    {
+        self.generic_metadata = v.map(|x| x.into());
+        self
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl wkt::message::Message for UpdateSemanticGovernancePolicyOperationMetadata {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.UpdateSemanticGovernancePolicyOperationMetadata"
+    }
+}
+
+/// Runtime operation metadata for
+/// [SemanticGovernancePolicyService.DeleteSemanticGovernancePolicy][google.cloud.aiplatform.v1.SemanticGovernancePolicyService.DeleteSemanticGovernancePolicy].
+///
+/// [google.cloud.aiplatform.v1.SemanticGovernancePolicyService.DeleteSemanticGovernancePolicy]: crate::client::SemanticGovernancePolicyService::delete_semantic_governance_policy
+#[cfg(feature = "semantic-governance-policy-service")]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DeleteSemanticGovernancePolicyOperationMetadata {
+    /// The common part of the operation metadata.
+    pub generic_metadata: std::option::Option<crate::model::GenericOperationMetadata>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl DeleteSemanticGovernancePolicyOperationMetadata {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [generic_metadata][crate::model::DeleteSemanticGovernancePolicyOperationMetadata::generic_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::DeleteSemanticGovernancePolicyOperationMetadata;
+    /// use google_cloud_aiplatform_v1::model::GenericOperationMetadata;
+    /// let x = DeleteSemanticGovernancePolicyOperationMetadata::new().set_generic_metadata(GenericOperationMetadata::default()/* use setters */);
+    /// ```
+    pub fn set_generic_metadata<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::GenericOperationMetadata>,
+    {
+        self.generic_metadata = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [generic_metadata][crate::model::DeleteSemanticGovernancePolicyOperationMetadata::generic_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_aiplatform_v1::model::DeleteSemanticGovernancePolicyOperationMetadata;
+    /// use google_cloud_aiplatform_v1::model::GenericOperationMetadata;
+    /// let x = DeleteSemanticGovernancePolicyOperationMetadata::new().set_or_clear_generic_metadata(Some(GenericOperationMetadata::default()/* use setters */));
+    /// let x = DeleteSemanticGovernancePolicyOperationMetadata::new().set_or_clear_generic_metadata(None::<GenericOperationMetadata>);
+    /// ```
+    pub fn set_or_clear_generic_metadata<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::GenericOperationMetadata>,
+    {
+        self.generic_metadata = v.map(|x| x.into());
+        self
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl wkt::message::Message for DeleteSemanticGovernancePolicyOperationMetadata {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.aiplatform.v1.DeleteSemanticGovernancePolicyOperationMetadata"
     }
 }
 

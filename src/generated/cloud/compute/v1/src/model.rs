@@ -3440,14 +3440,15 @@ pub struct AccessConfig {
     /// Use one of the following formats to specify a PDP when allocating an
     /// external IPv4 address using BYOIP.
     ///
-    /// - Full resource URL, as in<https://www.googleapis.com/compute/v1/projects/projectId/regions/region/publicDelegatedPrefixes/pdp-name>
+    /// - Full resource URL, as in
+    ///   `<https://www.googleapis.com/compute/v1/projects/{projectId}/regions/{region}/publicDelegatedPrefixes/{pdp-name}>`
     ///
     /// - Partial URL, as in
     ///
     ///
     /// ```norust
-    ///  - projects/projectId/regions/region/publicDelegatedPrefixes/pdp-name
-    ///  - regions/region/publicDelegatedPrefixes/pdp-name
+    ///  - `projects/{projectId}/regions/{region}/publicDelegatedPrefixes/{pdp-name}`
+    ///  - `regions/{region}/publicDelegatedPrefixes/{pdp-name}`
     /// ```
     pub ip_collection: std::option::Option<std::string::String>,
 
@@ -4291,7 +4292,7 @@ pub struct Address {
 
     /// Optional. The URL of the network attachment that this address comes from in the
     /// following format:
-    /// projects/{project}/regions/{region_name}/networkAttachments/{network_attachment_name}.
+    /// `projects/{project}/regions/{region_name}/networkAttachments/{network_attachment_name}`.
     pub network_attachment: std::option::Option<std::string::String>,
 
     /// This signifies the networking tier used for configuring this address and
@@ -4349,8 +4350,8 @@ pub struct Address {
     pub self_link: std::option::Option<std::string::String>,
 
     /// Optional. Producer Service's Service class ID for the region of this address. Can
-    /// only be used with network_attachment. It is not possible to use on its own;
-    /// however, network_attachment can be used without service_class_id.
+    /// only be used with `network_attachment`. It is not possible to use on its
+    /// own; however, `network_attachment` can be used without `service_class_id`.
     pub service_class_id: std::option::Option<std::string::String>,
 
     /// Output only. [Output Only] The status of the address, which can be one ofRESERVING, RESERVED, or IN_USE.
@@ -14864,7 +14865,6 @@ pub struct AutoscalerAggregatedList {
     pub self_link: std::option::Option<std::string::String>,
 
     /// Output only. [Output Only] Unreachable resources.
-    /// end_interface: MixerListResponseWithEtagBuilder
     pub unreachables: std::vec::Vec<std::string::String>,
 
     /// [Output Only] Informational warning message.
@@ -45505,7 +45505,7 @@ pub struct Commitment {
     /// resource types.
     ///
     /// The type must be one of the following:ACCELERATOR_OPTIMIZED, ACCELERATOR_OPTIMIZED_A3,ACCELERATOR_OPTIMIZED_A3_MEGA,COMPUTE_OPTIMIZED, COMPUTE_OPTIMIZED_C2D,
-    /// COMPUTE_OPTIMIZED_C3, COMPUTE_OPTIMIZED_C3D,COMPUTE_OPTIMIZED_H3, GENERAL_PURPOSE,GENERAL_PURPOSE_C4, GENERAL_PURPOSE_E2,GENERAL_PURPOSE_N2, GENERAL_PURPOSE_N2D,GENERAL_PURPOSE_N4, GENERAL_PURPOSE_T2D,GRAPHICS_OPTIMIZED, GRAPHICS_OPTIMIZED_G4,GRAPHICS_OPTIMIZED_G4_VGPU,MEMORY_OPTIMIZED, MEMORY_OPTIMIZED_M3,MEMORY_OPTIMIZED_X4, STORAGE_OPTIMIZED_Z3,STORAGE_OPTIMIZED_Z4DS, STORAGE_OPTIMIZED_Z4DH,STORAGE_OPTIMIZED_Z4D4T,STORAGE_OPTIMIZED_Z4M. For
+    /// COMPUTE_OPTIMIZED_C3, COMPUTE_OPTIMIZED_C3D,COMPUTE_OPTIMIZED_H3, GENERAL_PURPOSE,GENERAL_PURPOSE_C4, GENERAL_PURPOSE_E2,GENERAL_PURPOSE_E4A, GENERAL_PURPOSE_N2,GENERAL_PURPOSE_N2D, GENERAL_PURPOSE_N4,GENERAL_PURPOSE_T2D, GRAPHICS_OPTIMIZED,GRAPHICS_OPTIMIZED_G4,GRAPHICS_OPTIMIZED_G4_VGPU,MEMORY_OPTIMIZED, MEMORY_OPTIMIZED_M3,MEMORY_OPTIMIZED_X4, STORAGE_OPTIMIZED_Z3,STORAGE_OPTIMIZED_Z4DS, STORAGE_OPTIMIZED_Z4DH,STORAGE_OPTIMIZED_Z4D4T,STORAGE_OPTIMIZED_Z4M. For
     /// example, type MEMORY_OPTIMIZED specifies a commitment that
     /// applies only to eligible resources of memory optimized M1 and M2 machine
     /// series. Type GENERAL_PURPOSE specifies a commitment that
@@ -46638,6 +46638,8 @@ pub mod commitment {
         GeneralPurposeC4D,
         #[allow(missing_docs)]
         GeneralPurposeE2,
+        /// CUD bucket for General Purpose E4A machines.
+        GeneralPurposeE4A,
         #[allow(missing_docs)]
         GeneralPurposeN2,
         #[allow(missing_docs)]
@@ -46765,6 +46767,7 @@ pub mod commitment {
                 Self::GeneralPurposeC4A => std::option::Option::Some("GENERAL_PURPOSE_C4A"),
                 Self::GeneralPurposeC4D => std::option::Option::Some("GENERAL_PURPOSE_C4D"),
                 Self::GeneralPurposeE2 => std::option::Option::Some("GENERAL_PURPOSE_E2"),
+                Self::GeneralPurposeE4A => std::option::Option::Some("GENERAL_PURPOSE_E4A"),
                 Self::GeneralPurposeN2 => std::option::Option::Some("GENERAL_PURPOSE_N2"),
                 Self::GeneralPurposeN2D => std::option::Option::Some("GENERAL_PURPOSE_N2D"),
                 Self::GeneralPurposeN4 => std::option::Option::Some("GENERAL_PURPOSE_N4"),
@@ -46870,6 +46873,7 @@ pub mod commitment {
                 "GENERAL_PURPOSE_C4A" => Self::GeneralPurposeC4A,
                 "GENERAL_PURPOSE_C4D" => Self::GeneralPurposeC4D,
                 "GENERAL_PURPOSE_E2" => Self::GeneralPurposeE2,
+                "GENERAL_PURPOSE_E4A" => Self::GeneralPurposeE4A,
                 "GENERAL_PURPOSE_N2" => Self::GeneralPurposeN2,
                 "GENERAL_PURPOSE_N2D" => Self::GeneralPurposeN2D,
                 "GENERAL_PURPOSE_N4" => Self::GeneralPurposeN4,
@@ -46950,6 +46954,7 @@ pub mod commitment {
                 Self::GeneralPurposeC4A => serializer.serialize_str("GENERAL_PURPOSE_C4A"),
                 Self::GeneralPurposeC4D => serializer.serialize_str("GENERAL_PURPOSE_C4D"),
                 Self::GeneralPurposeE2 => serializer.serialize_str("GENERAL_PURPOSE_E2"),
+                Self::GeneralPurposeE4A => serializer.serialize_str("GENERAL_PURPOSE_E4A"),
                 Self::GeneralPurposeN2 => serializer.serialize_str("GENERAL_PURPOSE_N2"),
                 Self::GeneralPurposeN2D => serializer.serialize_str("GENERAL_PURPOSE_N2D"),
                 Self::GeneralPurposeN4 => serializer.serialize_str("GENERAL_PURPOSE_N4"),
@@ -54267,7 +54272,6 @@ pub struct CrossSiteNetworkList {
     pub self_link: std::option::Option<std::string::String>,
 
     /// Output only. [Output Only] Unreachable resources.
-    /// end_interface: MixerListResponseWithEtagBuilder
     pub unreachables: std::vec::Vec<std::string::String>,
 
     /// [Output Only] Informational warning message.
@@ -57030,11 +57034,10 @@ pub struct Disk {
     /// values:
     ///
     /// ```norust
-    ///  - https://www.googleapis.com/compute/v1/projects/project/global/machineImages/machineImage
+    ///  - `https://www.googleapis.com/compute/v1/projects/{project}/global/machineImages/{machineImage}`
+    ///  - `projects/{project}/global/machineImages/{machineImage}`
+    ///  - `global/machineImages/{machineImage}`
     /// ```
-    ///
-    /// - projects/project/global/machineImages/machineImage
-    ///   - global/machineImages/machineImage
     pub source_machine_image: std::option::Option<std::string::String>,
 
     /// The device name of a disk within a given machine image. The
@@ -120162,7 +120165,6 @@ pub struct HostsListResponse {
     pub self_link: std::option::Option<std::string::String>,
 
     /// Unreachable resources.
-    /// end_interface: MixerListResponseWithEtagBuilder
     pub unreachables: std::vec::Vec<std::string::String>,
 
     /// An informational warning message.
@@ -123996,7 +123998,7 @@ pub struct HttpRouteAction {
     /// Image optimization policy for this URL Map's route. Available only for
     /// Global EXTERNAL_MANAGED load balancer schemes.
     /// Either Cloud CDN must be enabled on the backend service or backend bucket
-    /// serving the route, or cache policy must be configured on the same route
+    /// serving the route, or cache policy must be configured on the same route.
     pub image_optimization_policy: std::option::Option<crate::model::ImageOptimizationPolicy>,
 
     /// Specifies the maximum duration (timeout) for streams on the selected route.
@@ -175174,8 +175176,6 @@ pub struct InterconnectAttachmentGroupsListResponse {
     pub self_link: std::option::Option<std::string::String>,
 
     /// Output only. [Output Only] Unreachable resources.
-    /// end_interface:
-    /// MixerListResponseWithEtagBuilder
     pub unreachables: std::vec::Vec<std::string::String>,
 
     /// [Output Only] Informational warning message.
@@ -183430,7 +183430,6 @@ pub struct InterconnectGroupsListResponse {
     pub self_link: std::option::Option<std::string::String>,
 
     /// Output only. [Output Only] Unreachable resources.
-    /// end_interface: MixerListResponseWithEtagBuilder
     pub unreachables: std::vec::Vec<std::string::String>,
 
     /// [Output Only] Informational warning message.
@@ -191790,7 +191789,7 @@ impl wkt::message::Message for InterconnectsGetDiagnosticsResponse {
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct InterconnectsGetMacsecConfigResponse {
-    /// end_interface: MixerGetResponseWithEtagBuilder
+    #[allow(missing_docs)]
     pub etag: std::option::Option<std::string::String>,
 
     #[allow(missing_docs)]
@@ -194784,7 +194783,6 @@ pub struct ListInstantSnapshotGroups {
     pub self_link: std::option::Option<std::string::String>,
 
     /// Output only. [Output Only] Unreachable resources.
-    /// end_interface: MixerListResponseWithEtagBuilder
     pub unreachables: std::vec::Vec<std::string::String>,
 
     /// [Output Only] Informational warning message.
@@ -230363,7 +230361,6 @@ pub struct NetworkProfilesListResponse {
     pub self_link: std::option::Option<std::string::String>,
 
     /// Output only. [Output Only] Unreachable resources.
-    /// end_interface: MixerListResponseWithEtagBuilder
     pub unreachables: std::vec::Vec<std::string::String>,
 
     /// [Output Only] Informational warning message.
@@ -238258,7 +238255,7 @@ pub struct NodeTemplate {
     /// - *[Default]* RESTART_NODE_ON_ANY_SERVER:
     ///   Restarts VMs on any available
     ///   physical server
-    /// - RESTART_NODE_ON_MINIMAL_SERVER: Restarts VMs on the same
+    /// - RESTART_NODE_ON_MINIMAL_SERVERS: Restarts VMs on the same
     ///   physical server whenever possible
     ///
     /// See Sole-tenant
@@ -263706,7 +263703,6 @@ pub struct PreviewFeatureList {
     pub self_link: std::option::Option<std::string::String>,
 
     /// Output only. [Output Only] Unreachable resources.
-    /// end_interface: MixerListResponseWithEtagBuilder
     pub unreachables: std::vec::Vec<std::string::String>,
 
     /// [Output Only] Informational warning message.
@@ -281949,7 +281945,6 @@ pub struct RegionInstanceGroupManagerResizeRequestsListResponse {
     pub self_link: std::option::Option<std::string::String>,
 
     /// Output only. Unreachable resources.
-    /// end_interface: MixerListResponseWithEtagBuilder
     pub unreachables: std::vec::Vec<std::string::String>,
 
     /// Output only. Informational warning message.
@@ -288081,7 +288076,6 @@ pub struct ReliabilityRisksListResponse {
     pub self_link: std::option::Option<std::string::String>,
 
     /// Output only. [Output Only] Unreachable resources.
-    /// end_interface: MixerListResponseWithEtagBuilder
     pub unreachables: std::vec::Vec<std::string::String>,
 
     /// [Output Only] Informational warning message.
@@ -311573,7 +311567,6 @@ pub struct RolloutPlansListResponse {
     pub self_link: std::option::Option<std::string::String>,
 
     /// Output only. [Output Only] Unreachable resources.
-    /// end_interface: MixerListResponseWithEtagBuilder
     pub unreachables: std::vec::Vec<std::string::String>,
 
     /// [Output Only] Informational warning message.
@@ -313158,7 +313151,6 @@ pub struct RolloutsListResponse {
     pub self_link: std::option::Option<std::string::String>,
 
     /// Output only. [Output Only] Unreachable resources.
-    /// end_interface: MixerListResponseWithEtagBuilder
     pub unreachables: std::vec::Vec<std::string::String>,
 
     /// [Output Only] Informational warning message.
@@ -326548,7 +326540,7 @@ impl wkt::message::Message for RouterStatusResponse {
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct RoutersGetNamedSetResponse {
-    /// end_interface: MixerGetResponseWithEtagBuilder
+    #[allow(missing_docs)]
     pub etag: std::option::Option<std::string::String>,
 
     #[allow(missing_docs)]
@@ -344404,17 +344396,16 @@ pub struct ServiceAttachment {
     #[deprecated]
     pub producer_forwarding_rule: std::option::Option<std::string::String>,
 
-    /// The number of consumer spokes that connected Private Service Connect
-    /// endpoints can be propagated to through Network Connectivity Center. This
-    /// limit lets the service producer limit how many propagated Private Service
-    /// Connect connections can be established to this service attachment from a
-    /// single consumer.
+    /// The maximum number of propagated Private Service Connect connections that
+    /// can be established to this service attachment from the following resources:
     ///
-    /// If the connection preference of the service attachment is ACCEPT_MANUAL,
-    /// the limit applies to each project or network that is listed in the consumer
-    /// accept list. If the connection preference of the service attachment is
-    /// ACCEPT_AUTOMATIC, the limit applies to each project that contains a
-    /// connected endpoint.
+    /// ```norust
+    /// - If the connection preference is ACCEPT_MANUAL, the limit
+    /// applies to each project, network, or endpoint that is listed in the
+    /// consumer accept list.
+    /// - If the connection preference is ACCEPT_AUTOMATIC, the
+    /// limit applies to each project that contains a connected endpoint.
+    /// ```
     ///
     /// If unspecified, the default propagated connection limit is 250.
     pub propagated_connection_limit: std::option::Option<u32>,
@@ -366722,7 +366713,6 @@ pub struct StoragePoolList {
     pub self_link: std::option::Option<std::string::String>,
 
     /// Output only. [Output Only] Unreachable resources.
-    /// end_interface: MixerListResponseWithEtagBuilder
     pub unreachables: std::vec::Vec<std::string::String>,
 
     /// [Output Only] Informational warning message.
@@ -367597,7 +367587,6 @@ pub struct StoragePoolListDisks {
     pub self_link: std::option::Option<std::string::String>,
 
     /// Output only. [Output Only] Unreachable resources.
-    /// end_interface: MixerListResponseWithEtagBuilder
     pub unreachables: std::vec::Vec<std::string::String>,
 
     /// Output only. [Output Only] Informational warning message.
@@ -384533,8 +384522,8 @@ pub struct TargetHttpsProxy {
     ///
     /// Certificate Manager Certificates accepted formats are:
     ///
-    /// - //certificatemanager.googleapis.com/projects/{project}/locations/{location}/certificates/{resourceName}.
-    /// - https://certificatemanager.{universeDomain}/v1alpha1/projects/{project}/locations/{location}/certificates/{resourceName}.
+    /// - `//certificatemanager.googleapis.com/projects/{project}/locations/{location}/certificates/{resourceName}`.
+    /// - `https://certificatemanager.{universeDomain}/v1alpha1/projects/{project}/locations/{location}/certificates/{resourceName}`.
     pub ssl_certificates: std::vec::Vec<std::string::String>,
 
     /// URL of SslPolicy resource that will be associated with the TargetHttpsProxy
@@ -422985,7 +422974,6 @@ pub struct WireGroupList {
     pub self_link: std::option::Option<std::string::String>,
 
     /// Output only. [Output Only] Unreachable resources.
-    /// end_interface: MixerListResponseWithEtagBuilder
     pub unreachables: std::vec::Vec<std::string::String>,
 
     /// [Output Only] Informational warning message.
@@ -427628,6 +427616,9 @@ pub mod accelerator_types {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -427655,8 +427646,14 @@ pub mod accelerator_types {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -428015,6 +428012,9 @@ pub mod accelerator_types {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -428033,8 +428033,14 @@ pub mod accelerator_types {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -428285,6 +428291,9 @@ pub mod addresses {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -428312,8 +428321,14 @@ pub mod addresses {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -428910,6 +428925,9 @@ pub mod addresses {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -428928,8 +428946,14 @@ pub mod addresses {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -429842,6 +429866,9 @@ pub mod autoscalers {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -429869,8 +429896,14 @@ pub mod autoscalers {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -430467,6 +430500,9 @@ pub mod autoscalers {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -430485,8 +430521,14 @@ pub mod autoscalers {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -431306,6 +431348,9 @@ pub mod backend_buckets {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -431333,8 +431378,14 @@ pub mod backend_buckets {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -432090,6 +432141,9 @@ pub mod backend_buckets {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -432108,8 +432162,14 @@ pub mod backend_buckets {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -432336,6 +432396,9 @@ pub mod backend_buckets {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -432354,8 +432417,14 @@ pub mod backend_buckets {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -433305,6 +433374,9 @@ pub mod backend_services {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -433332,8 +433404,14 @@ pub mod backend_services {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -434229,6 +434307,9 @@ pub mod backend_services {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -434247,8 +434328,14 @@ pub mod backend_services {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -434475,6 +434562,9 @@ pub mod backend_services {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -434493,8 +434583,14 @@ pub mod backend_services {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -435401,7 +435497,6 @@ pub mod cross_site_networks {
         /// The request ID must be
         /// a valid UUID with the exception that zero UUID is not supported
         /// (00000000-0000-0000-0000-000000000000).
-        /// end_interface: MixerMutationRequestBuilder
         pub request_id: std::option::Option<std::string::String>,
 
         pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -435547,7 +435642,6 @@ pub mod cross_site_networks {
         /// The request ID must be
         /// a valid UUID with the exception that zero UUID is not supported
         /// (00000000-0000-0000-0000-000000000000).
-        /// end_interface: MixerMutationRequestBuilder
         pub request_id: std::option::Option<std::string::String>,
 
         /// [Input Only] Validate the new configuration, but don't create it.
@@ -435745,6 +435839,9 @@ pub mod cross_site_networks {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -435763,8 +435860,14 @@ pub mod cross_site_networks {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -435948,7 +436051,6 @@ pub mod cross_site_networks {
         /// The request ID must be
         /// a valid UUID with the exception that zero UUID is not supported
         /// (00000000-0000-0000-0000-000000000000).
-        /// end_interface: MixerMutationRequestBuilder
         pub request_id: std::option::Option<std::string::String>,
 
         /// update_mask indicates fields to be updated as part of this request.
@@ -436206,6 +436308,9 @@ pub mod disk_types {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -436233,8 +436338,14 @@ pub mod disk_types {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -436590,6 +436701,9 @@ pub mod disk_types {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -436608,8 +436722,14 @@ pub mod disk_types {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -437007,6 +437127,9 @@ pub mod disks {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -437034,8 +437157,14 @@ pub mod disks {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -438246,6 +438375,9 @@ pub mod disks {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -438264,8 +438396,14 @@ pub mod disks {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -440177,6 +440315,9 @@ pub mod external_vpn_gateways {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -440195,8 +440336,14 @@ pub mod external_vpn_gateways {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -441465,6 +441612,9 @@ pub mod firewall_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -441483,8 +441633,14 @@ pub mod firewall_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -442858,6 +443014,9 @@ pub mod firewalls {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -442876,8 +443035,14 @@ pub mod firewalls {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -443463,6 +443628,9 @@ pub mod forwarding_rules {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -443490,8 +443658,14 @@ pub mod forwarding_rules {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -444239,6 +444413,9 @@ pub mod forwarding_rules {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -444257,8 +444434,14 @@ pub mod forwarding_rules {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -444956,6 +445139,9 @@ pub mod future_reservations {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -444983,8 +445169,14 @@ pub mod future_reservations {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -445699,6 +445891,9 @@ pub mod future_reservations {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -445717,8 +445912,14 @@ pub mod future_reservations {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -446414,6 +446615,9 @@ pub mod global_addresses {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -446432,8 +446636,14 @@ pub mod global_addresses {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -447383,6 +447593,9 @@ pub mod global_forwarding_rules {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -447401,8 +447614,14 @@ pub mod global_forwarding_rules {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -448717,6 +448936,9 @@ pub mod global_network_endpoint_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -448735,8 +448957,14 @@ pub mod global_network_endpoint_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -448963,6 +449191,9 @@ pub mod global_network_endpoint_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -448985,8 +449216,14 @@ pub mod global_network_endpoint_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -449279,6 +449516,9 @@ pub mod global_operations {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -449306,8 +449546,14 @@ pub mod global_operations {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -449782,6 +450028,9 @@ pub mod global_operations {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -449800,8 +450049,14 @@ pub mod global_operations {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -450234,6 +450489,9 @@ pub mod global_organization_operations {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -450252,8 +450510,14 @@ pub mod global_organization_operations {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -450773,6 +451037,9 @@ pub mod global_public_delegated_prefixes {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -450791,8 +451058,14 @@ pub mod global_public_delegated_prefixes {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -451163,6 +451436,9 @@ pub mod global_vm_extension_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -451190,8 +451466,14 @@ pub mod global_vm_extension_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -451792,6 +452074,9 @@ pub mod global_vm_extension_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -451810,8 +452095,14 @@ pub mod global_vm_extension_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -452182,6 +452473,9 @@ pub mod health_checks {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -452209,8 +452503,14 @@ pub mod health_checks {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -452768,6 +453068,9 @@ pub mod health_checks {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -452786,8 +453089,14 @@ pub mod health_checks {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -453624,6 +453933,9 @@ pub mod hosts {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -453642,8 +453954,14 @@ pub mod hosts {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -454171,6 +454489,9 @@ pub mod http_health_checks {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -454189,8 +454510,14 @@ pub mod http_health_checks {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -455047,6 +455374,9 @@ pub mod https_health_checks {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -455065,8 +455395,14 @@ pub mod https_health_checks {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -455793,6 +456129,9 @@ pub mod image_views {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -455811,8 +456150,14 @@ pub mod image_views {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -456622,6 +456967,9 @@ pub mod images {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -456640,8 +456988,14 @@ pub mod images {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -457774,6 +458128,9 @@ pub mod instance_group_manager_resize_requests {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The name of the managed instance group. The name should conform to RFC1035.
@@ -457795,8 +458152,14 @@ pub mod instance_group_manager_resize_requests {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -458214,6 +458577,9 @@ pub mod instance_group_managers {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -458241,8 +458607,14 @@ pub mod instance_group_managers {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -459435,6 +459807,9 @@ pub mod instance_group_managers {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -459453,8 +459828,14 @@ pub mod instance_group_managers {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -459697,6 +460078,9 @@ pub mod instance_group_managers {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The name of the managed instance group.
@@ -459721,8 +460105,14 @@ pub mod instance_group_managers {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -459981,6 +460371,9 @@ pub mod instance_group_managers {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The name of the managed instance group.
@@ -460002,8 +460395,14 @@ pub mod instance_group_managers {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -460261,6 +460660,9 @@ pub mod instance_group_managers {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The name of the managed instance group. It should conform to RFC1035.
@@ -460282,8 +460684,14 @@ pub mod instance_group_managers {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -462419,6 +462827,9 @@ pub mod instance_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -462446,8 +462857,14 @@ pub mod instance_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -463053,6 +463470,9 @@ pub mod instance_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -463071,8 +463491,14 @@ pub mod instance_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -463315,6 +463741,9 @@ pub mod instance_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The name of the instance group from which you want to generate a list
@@ -463337,8 +463766,14 @@ pub mod instance_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -464272,6 +464707,9 @@ pub mod instance_templates {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -464299,8 +464737,14 @@ pub mod instance_templates {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -464943,6 +465387,9 @@ pub mod instance_templates {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -464961,8 +465408,14 @@ pub mod instance_templates {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -465830,6 +466283,9 @@ pub mod instances {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -465857,8 +466313,14 @@ pub mod instances {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -467873,6 +468335,9 @@ pub mod instances {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -467891,8 +468356,14 @@ pub mod instances {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -468134,6 +468605,9 @@ pub mod instances {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Name of the target instance scoping this request, or '-' if the
@@ -468156,8 +468630,14 @@ pub mod instances {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -473306,7 +473786,7 @@ pub mod instant_snapshot_groups {
         /// (00000000-0000-0000-0000-000000000000).
         pub request_id: std::option::Option<std::string::String>,
 
-        /// begin_interface: MixerMutationRequestBuilder
+        #[allow(missing_docs)]
         pub source_consistency_group: std::option::Option<std::string::String>,
 
         /// Name of the zone for this request.
@@ -473516,6 +473996,9 @@ pub mod instant_snapshot_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -473534,8 +474017,14 @@ pub mod instant_snapshot_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -473988,6 +474477,9 @@ pub mod instant_snapshots {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -474015,8 +474507,14 @@ pub mod instant_snapshots {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -474719,6 +475217,9 @@ pub mod instant_snapshots {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -474737,8 +475238,14 @@ pub mod instant_snapshots {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -475295,7 +475802,6 @@ pub mod interconnect_attachment_groups {
         /// The request ID must be
         /// a valid UUID with the exception that zero UUID is not supported
         /// (00000000-0000-0000-0000-000000000000).
-        /// end_interface: MixerMutationRequestBuilder
         pub request_id: std::option::Option<std::string::String>,
 
         pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -475577,7 +476083,6 @@ pub mod interconnect_attachment_groups {
         /// The request ID must be
         /// a valid UUID with the exception that zero UUID is not supported
         /// (00000000-0000-0000-0000-000000000000).
-        /// end_interface: MixerMutationRequestBuilder
         pub request_id: std::option::Option<std::string::String>,
 
         /// Synthetic request body field for the [insert()][google.cloud.compute.v1.interconnectAttachmentGroups.insert] method.
@@ -475741,6 +476246,9 @@ pub mod interconnect_attachment_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -475759,8 +476267,14 @@ pub mod interconnect_attachment_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -475944,7 +476458,6 @@ pub mod interconnect_attachment_groups {
         /// The request ID must be
         /// a valid UUID with the exception that zero UUID is not supported
         /// (00000000-0000-0000-0000-000000000000).
-        /// end_interface: MixerMutationRequestBuilder
         pub request_id: std::option::Option<std::string::String>,
 
         /// The list of fields to update.
@@ -476340,6 +476853,9 @@ pub mod interconnect_attachments {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -476367,8 +476883,14 @@ pub mod interconnect_attachments {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -477005,6 +477527,9 @@ pub mod interconnect_attachments {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -477023,8 +477548,14 @@ pub mod interconnect_attachments {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -477618,7 +478149,6 @@ pub mod interconnect_groups {
         /// The request ID must be
         /// a valid UUID with the exception that zero UUID is not supported
         /// (00000000-0000-0000-0000-000000000000).
-        /// end_interface: MixerMutationRequestBuilder
         pub request_id: std::option::Option<std::string::String>,
 
         pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -477900,7 +478430,6 @@ pub mod interconnect_groups {
         /// The request ID must be
         /// a valid UUID with the exception that zero UUID is not supported
         /// (00000000-0000-0000-0000-000000000000).
-        /// end_interface: MixerMutationRequestBuilder
         pub request_id: std::option::Option<std::string::String>,
 
         /// Synthetic request body field for the [insert()][google.cloud.compute.v1.interconnectGroups.insert] method.
@@ -478064,6 +478593,9 @@ pub mod interconnect_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -478082,8 +478614,14 @@ pub mod interconnect_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -478267,7 +478805,6 @@ pub mod interconnect_groups {
         /// The request ID must be
         /// a valid UUID with the exception that zero UUID is not supported
         /// (00000000-0000-0000-0000-000000000000).
-        /// end_interface: MixerMutationRequestBuilder
         pub request_id: std::option::Option<std::string::String>,
 
         /// The list of fields to update.
@@ -478714,6 +479251,9 @@ pub mod interconnect_locations {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -478732,8 +479272,14 @@ pub mod interconnect_locations {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -479020,6 +479566,9 @@ pub mod interconnect_remote_locations {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -479038,8 +479587,14 @@ pub mod interconnect_remote_locations {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -479642,6 +480197,9 @@ pub mod interconnects {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -479660,8 +480218,14 @@ pub mod interconnects {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -480914,6 +481478,9 @@ pub mod licenses {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -480932,8 +481499,14 @@ pub mod licenses {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -481893,6 +482466,9 @@ pub mod machine_images {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -481911,8 +482487,14 @@ pub mod machine_images {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -482406,6 +482988,9 @@ pub mod machine_types {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -482433,8 +483018,14 @@ pub mod machine_types {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -482793,6 +483384,9 @@ pub mod machine_types {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -482811,8 +483405,14 @@ pub mod machine_types {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -483114,6 +483714,9 @@ pub mod managed_rulesets {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -483132,8 +483735,14 @@ pub mod managed_rulesets {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -483369,6 +483978,9 @@ pub mod network_attachments {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -483396,8 +484008,14 @@ pub mod network_attachments {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -483650,7 +484268,6 @@ pub mod network_attachments {
         /// The request ID must be
         /// a valid UUID with the exception that zero UUID is not supported
         /// (00000000-0000-0000-0000-000000000000).
-        /// end_interface: MixerMutationRequestBuilder
         pub request_id: std::option::Option<std::string::String>,
 
         pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -483926,7 +484543,6 @@ pub mod network_attachments {
         /// The request ID must be
         /// a valid UUID with the exception that zero UUID is not supported
         /// (00000000-0000-0000-0000-000000000000).
-        /// end_interface: MixerMutationRequestBuilder
         pub request_id: std::option::Option<std::string::String>,
 
         /// Synthetic request body field for the [insert()][google.cloud.compute.v1.networkAttachments.insert] method.
@@ -484102,6 +484718,9 @@ pub mod network_attachments {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -484120,8 +484739,14 @@ pub mod network_attachments {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -484323,7 +484948,6 @@ pub mod network_attachments {
         /// The request ID must be
         /// a valid UUID with the exception that zero UUID is not supported
         /// (00000000-0000-0000-0000-000000000000).
-        /// end_interface: MixerMutationRequestBuilder
         pub request_id: std::option::Option<std::string::String>,
 
         /// Synthetic request body field for the [patch()][google.cloud.compute.v1.networkAttachments.patch] method.
@@ -484725,6 +485349,9 @@ pub mod network_edge_security_services {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -484752,8 +485379,14 @@ pub mod network_edge_security_services {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -485619,6 +486252,9 @@ pub mod network_endpoint_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -485646,8 +486282,14 @@ pub mod network_endpoint_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -486559,6 +487201,9 @@ pub mod network_endpoint_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -486577,8 +487222,14 @@ pub mod network_endpoint_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -486821,6 +487472,9 @@ pub mod network_endpoint_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -486843,8 +487497,14 @@ pub mod network_endpoint_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -487834,6 +488494,9 @@ pub mod network_firewall_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -487861,8 +488524,14 @@ pub mod network_firewall_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -488891,6 +489560,9 @@ pub mod network_firewall_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -488909,8 +489581,14 @@ pub mod network_firewall_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -490235,6 +490913,9 @@ pub mod network_profiles {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -490253,8 +490934,14 @@ pub mod network_profiles {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -491061,6 +491748,9 @@ pub mod networks {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -491079,8 +491769,14 @@ pub mod networks {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -491311,6 +492007,9 @@ pub mod networks {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -491332,8 +492031,14 @@ pub mod networks {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -492561,6 +493266,9 @@ pub mod node_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -492588,8 +493296,14 @@ pub mod node_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -493448,6 +494162,9 @@ pub mod node_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -493466,8 +494183,14 @@ pub mod node_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -493709,6 +494432,9 @@ pub mod node_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -493730,8 +494456,14 @@ pub mod node_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -494785,6 +495517,9 @@ pub mod node_templates {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -494812,8 +495547,14 @@ pub mod node_templates {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -495516,6 +496257,9 @@ pub mod node_templates {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -495534,8 +496278,14 @@ pub mod node_templates {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -495988,6 +496738,9 @@ pub mod node_types {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -496015,8 +496768,14 @@ pub mod node_types {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -496372,6 +497131,9 @@ pub mod node_types {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -496390,8 +497152,14 @@ pub mod node_types {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -497433,6 +498201,9 @@ pub mod organization_security_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -497451,8 +498222,14 @@ pub mod organization_security_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -497751,6 +498528,9 @@ pub mod organization_security_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -497769,8 +498549,14 @@ pub mod organization_security_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -498647,6 +499433,9 @@ pub mod packet_mirrorings {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -498674,8 +499463,14 @@ pub mod packet_mirrorings {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -499278,6 +500073,9 @@ pub mod packet_mirrorings {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -499296,8 +500094,14 @@ pub mod packet_mirrorings {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -499850,6 +500654,9 @@ pub mod preview_features {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -499868,8 +500675,14 @@ pub mod preview_features {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -500755,6 +501568,9 @@ pub mod projects {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -500773,8 +501589,14 @@ pub mod projects {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -501001,6 +501823,9 @@ pub mod projects {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -501019,8 +501844,14 @@ pub mod projects {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -502360,6 +503191,9 @@ pub mod public_advertised_prefixes {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -502378,8 +503212,14 @@ pub mod public_advertised_prefixes {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -502847,6 +503687,9 @@ pub mod public_delegated_prefixes {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -502874,8 +503717,14 @@ pub mod public_delegated_prefixes {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -503591,6 +504440,9 @@ pub mod public_delegated_prefixes {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -503609,8 +504461,14 @@ pub mod public_delegated_prefixes {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -504428,6 +505286,9 @@ pub mod region_autoscalers {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -504446,8 +505307,14 @@ pub mod region_autoscalers {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -505091,7 +505958,6 @@ pub mod region_backend_buckets {
         /// The request ID must be
         /// a valid UUID with the exception that zero UUID is not supported
         /// (00000000-0000-0000-0000-000000000000).
-        /// end_interface: MixerMutationRequestBuilder
         pub request_id: std::option::Option<std::string::String>,
 
         pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -505542,6 +506408,9 @@ pub mod region_backend_buckets {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -505560,8 +506429,14 @@ pub mod region_backend_buckets {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -505803,6 +506678,9 @@ pub mod region_backend_buckets {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -505821,8 +506699,14 @@ pub mod region_backend_buckets {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -506025,7 +506909,6 @@ pub mod region_backend_buckets {
         /// The request ID must be
         /// a valid UUID with the exception that zero UUID is not supported
         /// (00000000-0000-0000-0000-000000000000).
-        /// end_interface: MixerMutationRequestBuilder
         pub request_id: std::option::Option<std::string::String>,
 
         /// Synthetic request body field for the [patch()][google.cloud.compute.v1.regionBackendBuckets.patch] method.
@@ -506941,6 +507824,9 @@ pub mod region_backend_services {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -506959,8 +507845,14 @@ pub mod region_backend_services {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -507202,6 +508094,9 @@ pub mod region_backend_services {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -507220,8 +508115,14 @@ pub mod region_backend_services {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -508126,6 +509027,9 @@ pub mod region_commitments {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -508153,8 +509057,14 @@ pub mod region_commitments {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -508642,6 +509552,9 @@ pub mod region_commitments {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -508660,8 +509573,14 @@ pub mod region_commitments {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -509129,6 +510048,9 @@ pub mod region_composite_health_checks {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -509156,8 +510078,14 @@ pub mod region_composite_health_checks {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -509826,6 +510754,9 @@ pub mod region_composite_health_checks {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -509844,8 +510775,14 @@ pub mod region_composite_health_checks {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -510411,6 +511348,9 @@ pub mod region_disk_types {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -510429,8 +511369,14 @@ pub mod region_disk_types {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -511545,6 +512491,9 @@ pub mod region_disks {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -511563,8 +512512,14 @@ pub mod region_disks {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -513211,6 +514166,9 @@ pub mod region_health_aggregation_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -513238,8 +514196,14 @@ pub mod region_health_aggregation_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -513842,6 +514806,9 @@ pub mod region_health_aggregation_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -513860,8 +514827,14 @@ pub mod region_health_aggregation_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -514364,6 +515337,9 @@ pub mod region_health_check_services {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -514391,8 +515367,14 @@ pub mod region_health_check_services {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -514997,6 +515979,9 @@ pub mod region_health_check_services {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -515015,8 +516000,14 @@ pub mod region_health_check_services {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -515829,6 +516820,9 @@ pub mod region_health_checks {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -515847,8 +516841,14 @@ pub mod region_health_checks {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -516500,6 +517500,9 @@ pub mod region_health_sources {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -516527,8 +517530,14 @@ pub mod region_health_sources {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -517197,6 +518206,9 @@ pub mod region_health_sources {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -517215,8 +518227,14 @@ pub mod region_health_sources {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -518224,6 +519242,9 @@ pub mod region_instance_group_manager_resize_requests {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The name of the managed instance group. The name should conform to RFC1035.
@@ -518245,8 +519266,14 @@ pub mod region_instance_group_manager_resize_requests {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -519557,6 +520584,9 @@ pub mod region_instance_group_managers {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -519575,8 +520605,14 @@ pub mod region_instance_group_managers {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -519818,6 +520854,9 @@ pub mod region_instance_group_managers {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The name of the managed instance group.
@@ -519842,8 +520881,14 @@ pub mod region_instance_group_managers {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -520101,6 +521146,9 @@ pub mod region_instance_group_managers {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The name of the managed instance group.
@@ -520122,8 +521170,14 @@ pub mod region_instance_group_managers {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -520380,6 +521434,9 @@ pub mod region_instance_group_managers {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The name of the managed instance group. It should conform to RFC1035.
@@ -520401,8 +521458,14 @@ pub mod region_instance_group_managers {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -522441,6 +523504,9 @@ pub mod region_instance_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -522459,8 +523525,14 @@ pub mod region_instance_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -522702,6 +523774,9 @@ pub mod region_instance_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Name of the regional instance group for which we want to list the
@@ -522724,8 +523799,14 @@ pub mod region_instance_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -523590,6 +524671,9 @@ pub mod region_instance_templates {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -523608,8 +524692,14 @@ pub mod region_instance_templates {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -524238,7 +525328,7 @@ pub mod region_instant_snapshot_groups {
         /// (00000000-0000-0000-0000-000000000000).
         pub request_id: std::option::Option<std::string::String>,
 
-        /// begin_interface: MixerMutationRequestBuilder
+        #[allow(missing_docs)]
         pub source_consistency_group: std::option::Option<std::string::String>,
 
         /// Synthetic request body field for the [insert()][google.cloud.compute.v1.regionInstantSnapshotGroups.insert] method.
@@ -524445,6 +525535,9 @@ pub mod region_instant_snapshot_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -524463,8 +525556,14 @@ pub mod region_instant_snapshot_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -525327,6 +526426,9 @@ pub mod region_instant_snapshots {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -525345,8 +526447,14 @@ pub mod region_instant_snapshots {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -526177,7 +527285,6 @@ pub mod region_network_endpoint_groups {
         /// The request ID must be
         /// a valid UUID with the exception that zero UUID is not supported
         /// (00000000-0000-0000-0000-000000000000).
-        /// end_interface: MixerMutationRequestBuilder
         pub request_id: std::option::Option<std::string::String>,
 
         /// Synthetic request body field for the [detachNetworkEndpoints()][google.cloud.compute.v1.regionNetworkEndpointGroups.detachNetworkEndpoints] method.
@@ -526570,6 +527677,9 @@ pub mod region_network_endpoint_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -526588,8 +527698,14 @@ pub mod region_network_endpoint_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -526832,6 +527948,9 @@ pub mod region_network_endpoint_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -526854,8 +527973,14 @@ pub mod region_network_endpoint_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -528389,6 +529514,9 @@ pub mod region_network_firewall_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -528407,8 +529535,14 @@ pub mod region_network_firewall_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -529637,6 +530771,9 @@ pub mod region_notification_endpoints {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -529664,8 +530801,14 @@ pub mod region_notification_endpoints {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -530268,6 +531411,9 @@ pub mod region_notification_endpoints {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -530286,8 +531432,14 @@ pub mod region_notification_endpoints {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -530908,6 +532060,9 @@ pub mod region_operations {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -530926,8 +532081,14 @@ pub mod region_operations {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -531824,6 +532985,9 @@ pub mod region_security_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -531842,8 +533006,14 @@ pub mod region_security_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -533364,6 +534534,9 @@ pub mod region_snapshots {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -533382,8 +534555,14 @@ pub mod region_snapshots {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -534440,6 +535619,9 @@ pub mod region_ssl_certificates {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -534458,8 +535640,14 @@ pub mod region_ssl_certificates {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -535116,6 +536304,9 @@ pub mod region_ssl_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -535134,8 +536325,14 @@ pub mod region_ssl_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -535377,6 +536574,9 @@ pub mod region_ssl_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -535395,8 +536595,14 @@ pub mod region_ssl_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -536307,6 +537513,9 @@ pub mod region_target_http_proxies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -536325,8 +537534,14 @@ pub mod region_target_http_proxies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -537037,6 +538252,9 @@ pub mod region_target_https_proxies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -537055,8 +538273,14 @@ pub mod region_target_https_proxies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -538069,6 +539293,9 @@ pub mod region_target_tcp_proxies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -538087,8 +539314,14 @@ pub mod region_target_tcp_proxies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -538283,7 +539516,6 @@ pub mod region_url_maps {
         /// Name of the region scoping this request.
         pub region: std::string::String,
 
-        /// begin_interface: MixerMutationRequestBuilder
         /// Request ID to support idempotency.
         pub request_id: std::option::Option<std::string::String>,
 
@@ -538444,7 +539676,6 @@ pub mod region_url_maps {
         /// Name of the region scoping this request.
         pub region: std::string::String,
 
-        /// begin_interface: MixerMutationRequestBuilder
         /// Request ID to support idempotency.
         pub request_id: std::option::Option<std::string::String>,
 
@@ -538621,6 +539852,9 @@ pub mod region_url_maps {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -538639,8 +539873,14 @@ pub mod region_url_maps {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -538826,7 +540066,6 @@ pub mod region_url_maps {
         /// Name of the region scoping this request.
         pub region: std::string::String,
 
-        /// begin_interface: MixerMutationRequestBuilder
         /// Request ID to support idempotency.
         pub request_id: std::option::Option<std::string::String>,
 
@@ -538962,7 +540201,6 @@ pub mod region_url_maps {
         /// Name of the region scoping this request.
         pub region: std::string::String,
 
-        /// begin_interface: MixerMutationRequestBuilder
         /// Request ID to support idempotency.
         pub request_id: std::option::Option<std::string::String>,
 
@@ -539264,6 +540502,9 @@ pub mod region_zones {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -539282,8 +540523,14 @@ pub mod region_zones {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -539582,6 +540829,9 @@ pub mod regions {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -539600,8 +540850,14 @@ pub mod regions {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -539888,6 +541144,9 @@ pub mod reliability_risks {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -539906,8 +541165,14 @@ pub mod reliability_risks {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -540500,6 +541765,9 @@ pub mod reservation_blocks {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -540518,8 +541786,14 @@ pub mod reservation_blocks {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -541559,6 +542833,9 @@ pub mod reservation_slots {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -541577,8 +542854,14 @@ pub mod reservation_slots {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -542524,6 +543807,9 @@ pub mod reservation_sub_blocks {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -542542,8 +543828,14 @@ pub mod reservation_sub_blocks {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -543344,6 +544636,9 @@ pub mod reservations {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -543371,8 +544666,14 @@ pub mod reservations {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -544069,6 +545370,9 @@ pub mod reservations {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -544087,8 +545391,14 @@ pub mod reservations {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -545053,6 +546363,9 @@ pub mod resource_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -545080,8 +546393,14 @@ pub mod resource_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -545784,6 +547103,9 @@ pub mod resource_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -545802,8 +547124,14 @@ pub mod resource_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -546707,6 +548035,9 @@ pub mod rollout_plans {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -546725,8 +548056,14 @@ pub mod rollout_plans {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -547363,6 +548700,9 @@ pub mod rollouts {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -547381,8 +548721,14 @@ pub mod rollouts {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -547878,6 +549224,9 @@ pub mod routers {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -547905,8 +549254,14 @@ pub mod routers {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -548855,6 +550210,9 @@ pub mod routers {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -548878,8 +550236,14 @@ pub mod routers {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -549461,6 +550825,9 @@ pub mod routers {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -549479,8 +550846,14 @@ pub mod routers {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -549729,6 +551102,9 @@ pub mod routers {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -549747,8 +551123,14 @@ pub mod routers {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -550413,6 +551795,9 @@ pub mod routers {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -550431,8 +551816,14 @@ pub mod routers {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -550690,6 +552081,9 @@ pub mod routers {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -550708,8 +552102,14 @@ pub mod routers {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -552218,6 +553618,9 @@ pub mod routes {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -552236,8 +553639,14 @@ pub mod routes {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -552682,6 +554091,9 @@ pub mod security_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -552709,8 +554121,14 @@ pub mod security_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -553387,6 +554805,9 @@ pub mod security_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -553405,8 +554826,14 @@ pub mod security_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -553633,6 +555060,9 @@ pub mod security_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -553651,8 +555081,14 @@ pub mod security_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -554423,6 +555859,9 @@ pub mod service_attachments {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -554450,8 +555889,14 @@ pub mod service_attachments {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -555188,6 +556633,9 @@ pub mod service_attachments {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -555206,8 +556654,14 @@ pub mod service_attachments {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -556350,6 +557804,9 @@ pub mod snapshots {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -556368,8 +557825,14 @@ pub mod snapshots {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -556995,6 +558458,9 @@ pub mod ssl_certificates {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -557022,8 +558488,14 @@ pub mod ssl_certificates {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -557581,6 +559053,9 @@ pub mod ssl_certificates {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -557599,8 +559074,14 @@ pub mod ssl_certificates {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -557836,6 +559317,9 @@ pub mod ssl_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -557863,8 +559347,14 @@ pub mod ssl_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -558503,6 +559993,9 @@ pub mod ssl_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -558521,8 +560014,14 @@ pub mod ssl_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -558749,6 +560248,9 @@ pub mod ssl_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -558767,8 +560269,14 @@ pub mod ssl_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -559309,6 +560817,9 @@ pub mod storage_pool_types {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -559336,8 +560847,14 @@ pub mod storage_pool_types {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -559696,6 +561213,9 @@ pub mod storage_pool_types {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -559714,8 +561234,14 @@ pub mod storage_pool_types {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -559966,6 +561492,9 @@ pub mod storage_pools {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -559993,8 +561522,14 @@ pub mod storage_pools {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -560697,6 +562232,9 @@ pub mod storage_pools {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -560715,8 +562253,14 @@ pub mod storage_pools {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -560958,6 +562502,9 @@ pub mod storage_pools {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -560976,8 +562523,14 @@ pub mod storage_pools {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -561634,6 +563187,9 @@ pub mod subnetworks {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -561661,8 +563217,14 @@ pub mod subnetworks {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -562804,6 +564366,9 @@ pub mod subnetworks {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -562822,8 +564387,14 @@ pub mod subnetworks {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -563214,6 +564785,9 @@ pub mod subnetworks {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -563232,8 +564806,14 @@ pub mod subnetworks {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -564309,6 +565889,9 @@ pub mod target_grpc_proxies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -564327,8 +565910,14 @@ pub mod target_grpc_proxies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -564699,6 +566288,9 @@ pub mod target_http_proxies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -564726,8 +566318,14 @@ pub mod target_http_proxies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -565285,6 +566883,9 @@ pub mod target_http_proxies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -565303,8 +566904,14 @@ pub mod target_http_proxies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -565810,6 +567417,9 @@ pub mod target_https_proxies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -565837,8 +567447,14 @@ pub mod target_https_proxies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -566396,6 +568012,9 @@ pub mod target_https_proxies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -566414,8 +568033,14 @@ pub mod target_https_proxies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -567466,6 +569091,9 @@ pub mod target_instances {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -567493,8 +569121,14 @@ pub mod target_instances {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -568097,6 +569731,9 @@ pub mod target_instances {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -568115,8 +569752,14 @@ pub mod target_instances {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -568913,6 +570556,9 @@ pub mod target_pools {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -568940,8 +570586,14 @@ pub mod target_pools {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -569639,6 +571291,9 @@ pub mod target_pools {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -569657,8 +571312,14 @@ pub mod target_pools {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -570898,6 +572559,9 @@ pub mod target_ssl_proxies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -570916,8 +572580,14 @@ pub mod target_ssl_proxies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -571918,6 +573588,9 @@ pub mod target_tcp_proxies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -571945,8 +573618,14 @@ pub mod target_tcp_proxies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -572504,6 +574183,9 @@ pub mod target_tcp_proxies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -572522,8 +574204,14 @@ pub mod target_tcp_proxies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -573116,6 +574804,9 @@ pub mod target_vpn_gateways {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -573143,8 +574834,14 @@ pub mod target_vpn_gateways {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -573747,6 +575444,9 @@ pub mod target_vpn_gateways {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -573765,8 +575465,14 @@ pub mod target_vpn_gateways {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -574164,6 +575870,9 @@ pub mod url_maps {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -574191,8 +575900,14 @@ pub mod url_maps {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -574876,6 +576591,9 @@ pub mod url_maps {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -574894,8 +576612,14 @@ pub mod url_maps {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -575567,6 +577291,9 @@ pub mod vpn_gateways {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -575594,8 +577321,14 @@ pub mod vpn_gateways {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -576255,6 +577988,9 @@ pub mod vpn_gateways {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -576273,8 +578009,14 @@ pub mod vpn_gateways {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -576773,6 +578515,9 @@ pub mod vpn_tunnels {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// Indicates whether every visible scope for each scope type (zone, region,
@@ -576800,8 +578545,14 @@ pub mod vpn_tunnels {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -577398,6 +579149,9 @@ pub mod vpn_tunnels {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -577416,8 +579170,14 @@ pub mod vpn_tunnels {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -577772,7 +579532,6 @@ pub mod wire_groups {
         /// The request ID must be
         /// a valid UUID with the exception that zero UUID is not supported
         /// (00000000-0000-0000-0000-000000000000).
-        /// end_interface: MixerMutationRequestBuilder
         pub request_id: std::option::Option<std::string::String>,
 
         /// Name of the wire group resource to delete.
@@ -577951,7 +579710,6 @@ pub mod wire_groups {
         /// The request ID must be
         /// a valid UUID with the exception that zero UUID is not supported
         /// (00000000-0000-0000-0000-000000000000).
-        /// end_interface: MixerMutationRequestBuilder
         pub request_id: std::option::Option<std::string::String>,
 
         /// [Input Only] Validate the new configuration, but don't create it.
@@ -578167,6 +579925,9 @@ pub mod wire_groups {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -578185,8 +579946,14 @@ pub mod wire_groups {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -578385,7 +580152,6 @@ pub mod wire_groups {
         /// The request ID must be
         /// a valid UUID with the exception that zero UUID is not supported
         /// (00000000-0000-0000-0000-000000000000).
-        /// end_interface: MixerMutationRequestBuilder
         pub request_id: std::option::Option<std::string::String>,
 
         /// update_mask indicates fields to be updated as part of this request.
@@ -578852,6 +580618,9 @@ pub mod zone_operations {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -578870,8 +580639,14 @@ pub mod zone_operations {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -579496,6 +581271,9 @@ pub mod zone_vm_extension_policies {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -579514,8 +581292,14 @@ pub mod zone_vm_extension_policies {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the
@@ -579964,6 +581748,9 @@ pub mod zones {
         ///
         /// You cannot combine constraints on multiple fields using regular
         /// expressions.
+        ///
+        /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+        /// combined in the same request.
         pub filter: std::option::Option<std::string::String>,
 
         /// The maximum number of results per page that should be returned.
@@ -579982,8 +581769,14 @@ pub mod zones {
         /// reverse chronological order (newest result first). Use this to sort
         /// resources like operations so that the newest operation is returned first.
         ///
-        /// Currently, only sorting by `name` or
-        /// `creationTimestamp desc` is supported.
+        /// Currently, only sorting by `name` (or `name asc`) and
+        /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+        /// `creationTimestamp` (which defaults to ascending order) is not supported.
+        ///
+        /// For `aggregatedList` requests, `orderBy` sorts resources within each
+        /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+        /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+        /// be combined with `filter` in the same request.
         pub order_by: std::option::Option<std::string::String>,
 
         /// Specifies a page token to use. Set `pageToken` to the

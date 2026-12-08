@@ -4361,6 +4361,25 @@ pub struct RestoreTableRequest {
     /// `projects/<project>/instances/<instance>/tables/<table_id>`.
     pub table_id: std::string::String,
 
+    /// Optional. Properties of the table to be restored. Only the fields specified
+    /// in update_mask will be used to set the restored table's properties.
+    pub table: std::option::Option<crate::model::Table>,
+
+    /// Optional. The list of fields to set on the new table.
+    /// A mask specifying which fields (e.g. `deletion_protection`) in the `table`
+    /// field should be set. This mask is relative to the `table` field, not
+    /// to the request message. The wildcard (*) path is currently not supported.
+    /// Currently RestoreTable only supports the following fields for modification:
+    ///
+    /// * `deletion_protection`: Defaults to `false` if not set.
+    /// * `automated_backup_policy`: Defaults to no automated backup policy if not
+    ///   set.
+    ///
+    /// Output-only fields in the mask will be ignored. If any other field not
+    /// listed above is included in `update_mask`, it will result in an
+    /// INVALID_ARGUMENT error.
+    pub update_mask: std::option::Option<wkt::FieldMask>,
+
     /// Required. The source from which to restore.
     pub source: std::option::Option<crate::model::restore_table_request::Source>,
 
@@ -4396,6 +4415,72 @@ impl RestoreTableRequest {
     /// ```
     pub fn set_table_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
         self.table_id = v.into();
+        self
+    }
+
+    /// Sets the value of [table][crate::model::RestoreTableRequest::table].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigtable_admin_v2::model::RestoreTableRequest;
+    /// use google_cloud_bigtable_admin_v2::model::Table;
+    /// let x = RestoreTableRequest::new().set_table(Table::default()/* use setters */);
+    /// ```
+    pub fn set_table<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Table>,
+    {
+        self.table = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [table][crate::model::RestoreTableRequest::table].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigtable_admin_v2::model::RestoreTableRequest;
+    /// use google_cloud_bigtable_admin_v2::model::Table;
+    /// let x = RestoreTableRequest::new().set_or_clear_table(Some(Table::default()/* use setters */));
+    /// let x = RestoreTableRequest::new().set_or_clear_table(None::<Table>);
+    /// ```
+    pub fn set_or_clear_table<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Table>,
+    {
+        self.table = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_mask][crate::model::RestoreTableRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigtable_admin_v2::model::RestoreTableRequest;
+    /// use wkt::FieldMask;
+    /// let x = RestoreTableRequest::new().set_update_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_update_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_mask][crate::model::RestoreTableRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigtable_admin_v2::model::RestoreTableRequest;
+    /// use wkt::FieldMask;
+    /// let x = RestoreTableRequest::new().set_or_clear_update_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = RestoreTableRequest::new().set_or_clear_update_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = v.map(|x| x.into());
         self
     }
 

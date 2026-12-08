@@ -332,51 +332,6 @@
       "Product": "Bare Metal Solution API"
     }
   ],
-  "google-cloud-beyondcorp-appconnections-v1": [
-    {
-      "PkgName": "google-cloud-beyondcorp-appconnections-v1",
-      "Language": "Rust",
-      "DocsURL": "https://docs.rs/google-cloud-beyondcorp-appconnections-v1/latest",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp AppConnections API"
-    }
-  ],
-  "google-cloud-beyondcorp-appconnectors-v1": [
-    {
-      "PkgName": "google-cloud-beyondcorp-appconnectors-v1",
-      "Language": "Rust",
-      "DocsURL": "https://docs.rs/google-cloud-beyondcorp-appconnectors-v1/latest",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp AppConnectors API"
-    }
-  ],
-  "google-cloud-beyondcorp-appgateways-v1": [
-    {
-      "PkgName": "google-cloud-beyondcorp-appgateways-v1",
-      "Language": "Rust",
-      "DocsURL": "https://docs.rs/google-cloud-beyondcorp-appgateways-v1/latest",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp AppGateways API"
-    }
-  ],
-  "google-cloud-beyondcorp-clientconnectorservices-v1": [
-    {
-      "PkgName": "google-cloud-beyondcorp-clientconnectorservices-v1",
-      "Language": "Rust",
-      "DocsURL": "https://docs.rs/google-cloud-beyondcorp-clientconnectorservices-v1/latest",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp ClientConnectorServices API"
-    }
-  ],
-  "google-cloud-beyondcorp-clientgateways-v1": [
-    {
-      "PkgName": "google-cloud-beyondcorp-clientgateways-v1",
-      "Language": "Rust",
-      "DocsURL": "https://docs.rs/google-cloud-beyondcorp-clientgateways-v1/latest",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp ClientGateways API"
-    }
-  ],
   "google-cloud-biglake-hive-v1": [
     {
       "PkgName": "google-cloud-biglake-hive-v1",

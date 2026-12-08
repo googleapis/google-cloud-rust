@@ -363,6 +363,12 @@ impl serde::ser::Serialize for super::Dataset {
                 &self.default_encryption_configuration,
             )?;
         }
+        if !self.replicas.is_empty() {
+            state.serialize_entry("replicas", &self.replicas)?;
+        }
+        if self.failover_reservation_id.is_some() {
+            state.serialize_entry("failoverReservationId", &self.failover_reservation_id)?;
+        }
         if self.satisfies_pzs.is_some() {
             state.serialize_entry("satisfiesPzs", &self.satisfies_pzs)?;
         }
@@ -471,6 +477,77 @@ impl serde::ser::Serialize for super::LinkedDatasetSource {
         let mut state = serializer.serialize_map(std::option::Option::None)?;
         if self.source_dataset.is_some() {
             state.serialize_entry("sourceDataset", &self.source_dataset)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::Replica {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if self.id.is_some() {
+            state.serialize_entry("id", &self.id)?;
+        }
+        if self.location.is_some() {
+            state.serialize_entry("location", &self.location)?;
+        }
+        if self.primary_assignment_time.is_some() {
+            state.serialize_entry("primaryAssignmentTime", &self.primary_assignment_time)?;
+        }
+        if self.primary_assignment_completion_time.is_some() {
+            state.serialize_entry(
+                "primaryAssignmentCompletionTime",
+                &self.primary_assignment_completion_time,
+            )?;
+        }
+        if self.replica_state.is_some() {
+            state.serialize_entry("replicaState", &self.replica_state)?;
+        }
+        if self.creation_time.is_some() {
+            state.serialize_entry("creationTime", &self.creation_time)?;
+        }
+        if self.backfill_completion_time.is_some() {
+            state.serialize_entry("backfillCompletionTime", &self.backfill_completion_time)?;
+        }
+        if self.failover_reservation_uri.is_some() {
+            state.serialize_entry("failoverReservationUri", &self.failover_reservation_uri)?;
+        }
+        if self.replica_options.is_some() {
+            state.serialize_entry("replicaOptions", &self.replica_options)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::replica::ReplicaOptions {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if self.default_kms_key_name.is_some() {
+            state.serialize_entry("defaultKmsKeyName", &self.default_kms_key_name)?;
         }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
