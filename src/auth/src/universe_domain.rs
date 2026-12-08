@@ -102,10 +102,10 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test]
     #[test_case("my-custom-universe.com", "my-custom-universe.com"; "already normalized")]
     #[test_case("  MY-CUSTOM-UNIVERSE.COM.  ", "my-custom-universe.com"; "trimmed lowercased and dot stripped")]
     #[test_case("\tMY-UNIVERSE.1A\r\n", "my-universe.1a"; "tab crlf and alphanumeric final label")]
+    #[tokio::test]
     async fn test_resolve_custom(input: &str, expected: &str) -> anyhow::Result<()> {
         let mut mock = crate::credentials::tests::MockCredentials::new();
         let input = input.to_string();
@@ -116,9 +116,9 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test]
     #[test_case(""; "empty")]
     #[test_case("example.com/path"; "invalid syntax")]
+    #[tokio::test]
     async fn test_resolve_invalid(input: &str) {
         use std::error::Error as _;
 
