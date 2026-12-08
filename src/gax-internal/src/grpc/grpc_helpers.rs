@@ -491,6 +491,10 @@ mod tests {
         let mut custom_headers = HeaderMap::new();
         // Try to override system headers with conflicting custom values
         custom_headers.insert(
+            http::header::HOST,
+            HeaderValue::from_static("custom.example.com"),
+        );
+        custom_headers.insert(
             http::header::USER_AGENT,
             HeaderValue::from_static("custom-agent"),
         );
@@ -523,6 +527,10 @@ mod tests {
     fn test_global_custom_headers() -> HeaderMap {
         let mut custom_headers = HeaderMap::new();
         // Try to override system headers with conflicting global values
+        custom_headers.insert(
+            http::header::HOST,
+            HeaderValue::from_static("global.example.com"),
+        );
         custom_headers.insert(
             http::header::USER_AGENT,
             HeaderValue::from_static("global-agent"),

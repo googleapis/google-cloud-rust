@@ -27,6 +27,7 @@ pub(crate) const X_ALLOWED_LOCATIONS: HeaderName = HeaderName::from_static("x-al
 /// sanitization behavior covered by transport test suites on both sides.
 pub(crate) fn sanitize_custom_headers(headers: &mut HeaderMap) {
     for key in [
+        http::header::HOST,
         http::header::USER_AGENT,
         http::header::AUTHORIZATION,
         X_GOOG_API_KEY,

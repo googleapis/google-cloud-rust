@@ -1247,16 +1247,7 @@ fn resolve_location_aware_routing_enabled(
     env_value: Option<&str>,
 ) -> bool {
     env_value
-        .map(str::trim)
-        .and_then(|v| {
-            if v.eq_ignore_ascii_case("true") {
-                return Some(true);
-            }
-            if v.eq_ignore_ascii_case("false") {
-                return Some(false);
-            }
-            None
-        })
+        .and_then(crate::env::parse_bool_env)
         .or(configured)
         .unwrap_or(false)
 }

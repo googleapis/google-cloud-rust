@@ -496,10 +496,12 @@ impl Observability {
         disable_builtin_metrics_env: Option<&str>,
         universe_domain_env: Option<&str>,
     ) -> CloudMonitoringDecision {
-        let disable_builtin_metrics = disable_builtin_metrics_env
-            .is_some_and(|value| value.eq_ignore_ascii_case("true") || value == "1");
-        let allowed =
-            export_builtin_metrics_to_cloud_monitoring.unwrap_or(!disable_builtin_metrics);
+        let env_allowed = disable_builtin_metrics_env
+            .and_then(crate::env::parse_bool_env)
+            .map(|disabled| !disabled);
+        let allowed = env_allowed
+            .or(export_builtin_metrics_to_cloud_monitoring)
+            .unwrap_or(true);
 
         if !allowed || instance_type == InstanceType::Omni || is_emulator || is_stub {
             return CloudMonitoringDecision::Disabled;
@@ -821,7 +823,9 @@ pub(crate) const AFE_SERVER_TIMING_HEADER: &str = "x-goog-spanner-enable-afe-ser
 #[cfg(feature = "_internal-metrics")]
 static AFE_SERVER_TIMING_ENABLED: LazyLock<bool> = LazyLock::new(|| {
     !env::var("SPANNER_DISABLE_AFE_SERVER_TIMING")
-        .map(|val| val.eq_ignore_ascii_case("true") || val == "1")
+        .ok()
+        .as_deref()
+        .and_then(crate::env::parse_bool_env)
         .unwrap_or(false)
 });
 
@@ -3082,11 +3086,119 @@ mod tests {
                 expected: CloudMonitoringDecision::Disabled,
             },
             Case {
-                name: "explicit opt-in overrides SPANNER_DISABLE_BUILTIN_METRICS on standard endpoint",
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=true overrides explicit opt-in on standard endpoint",
                 endpoint: None,
                 config_universe_domain: None,
                 env_universe_domain: None,
                 disable_builtin_metrics_env: Some("true"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(true),
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=1 overrides explicit opt-in on standard endpoint",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("1"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(true),
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=false overrides explicit opt-out on standard endpoint",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("false"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(false),
+                expected: CloudMonitoringDecision::Enabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=false does not override emulator automatic disable",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("false"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: true,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=false does not override omni automatic disable",
+                endpoint: Some("https://spanner.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("false"),
+                instance_type: InstanceType::Omni,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=0 overrides explicit opt-out on standard endpoint",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("0"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(false),
+                expected: CloudMonitoringDecision::Enabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=yes overrides explicit opt-in on standard endpoint",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("yes"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(true),
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=no overrides explicit opt-out on standard endpoint",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("no"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(false),
+                expected: CloudMonitoringDecision::Enabled,
+            },
+            Case {
+                name: "unrecognized SPANNER_DISABLE_BUILTIN_METRICS falls back to explicit opt-out",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("enabled"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(false),
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "unrecognized SPANNER_DISABLE_BUILTIN_METRICS falls back to explicit opt-in",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("enabled"),
                 instance_type: InstanceType::Cloud,
                 is_emulator: false,
                 is_stub: false,
