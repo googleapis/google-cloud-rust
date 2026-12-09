@@ -36,8 +36,6 @@ use std::sync::{Arc, OnceLock, Weak};
 use tokio::sync::{Mutex, watch};
 use tokio::time::{Duration, Instant, sleep};
 
-const NO_OP_ENCODED_LOCATIONS: &str = "0x0";
-
 // TTL: 6 hours
 const DEFAULT_TTL: Duration = Duration::from_secs(6 * 60 * 60);
 // Refresh slack: an hour before the TTL expires
@@ -65,16 +63,12 @@ impl Drop for AccessBoundary {
 
 #[derive(Debug, Clone)]
 struct BoundaryValue {
-    /// This is an `Option` because the IAM service can signal that the
-    /// given credential has no access boundary. In that case, we save it as `None`
-    /// (along with the TTL in `expires_at`) so we don't repeatedly
-    /// fetch a non-existent boundary.
-    value: Option<String>,
+    value: String,
     expires_at: Instant,
 }
 
 impl BoundaryValue {
-    fn new(value: Option<String>) -> Self {
+    fn new(value: String) -> Self {
         Self {
             value,
             expires_at: Instant::now() + DEFAULT_TTL,
@@ -127,8 +121,7 @@ impl AccessBoundary {
         let (val, tag) = self.rx_header.borrow().clone();
         let val = val
             .filter(|b| b.expires_at >= Instant::now()) // fail open if expired
-            .and_then(|b| b.value)
-            .filter(|v| v != NO_OP_ENCODED_LOCATIONS);
+            .map(|b| b.value);
         (val, tag)
     }
 }
@@ -489,12 +482,10 @@ where
     }
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(serde::Deserialize)]
 struct AllowedLocationsResponse {
-    #[allow(dead_code)]
-    locations: Vec<String>,
-    #[serde(rename = "encodedLocations")]
-    encoded_locations: String,
+    #[serde(default, rename = "encodedLocations")]
+    encoded_locations: Option<String>,
 }
 
 /// Makes the `fetch()` function easier to test.
@@ -533,13 +524,13 @@ where
             .await
             .map_err(|e| crate::errors::from_gax_error(e, "failed to fetch access boundary"))?;
 
-        if resp.encoded_locations.is_empty() {
+        let Some(encoded_locations) = resp.encoded_locations.filter(|v| !v.is_empty()) else {
             return Err(errors::non_retryable_from_str(
                 "failed to fetch access boundary: encodedLocations is empty",
             ));
-        }
+        };
 
-        Ok(resp.encoded_locations)
+        Ok(encoded_locations)
     }
 
     async fn fetch_with_retry(self) -> GaxResult<AllowedLocationsResponse> {
@@ -603,7 +594,8 @@ async fn fetch_access_boundary_call(
         return Err(GaxError::http(status.as_u16(), err_headers, err_payload));
     }
 
-    resp.json().await.map_err(GaxError::io)
+    let body = resp.bytes().await.map_err(GaxError::io)?;
+    serde_json::from_slice(&body).map_err(GaxError::deser)
 }
 
 async fn refresh_task<T>(provider: T, tx_header: watch::Sender<(Option<BoundaryValue>, EntityTag)>)
@@ -616,7 +608,7 @@ where
         }
         match provider.fetch_access_boundary().await {
             Ok(Some(val)) => {
-                let _ = tx_header.send((Some(BoundaryValue::new(Some(val))), EntityTag::new()));
+                let _ = tx_header.send((Some(BoundaryValue::new(val)), EntityTag::new()));
                 sleep(DEFAULT_TTL - REFRESH_SLACK).await
             }
             Ok(None) => {
@@ -962,27 +954,63 @@ pub(crate) mod tests {
         assert!(!err.is_transient(), "{err:?}");
     }
 
+    #[test_case(json!({"encodedLocations": "0x123", "locations": ["us-east1"]}), "0x123"; "with_locations")]
+    #[test_case(json!({"encodedLocations": "0x123"}), "0x123"; "omitted_locations")]
+    #[test_case(json!({"encodedLocations": "0x0"}), "0x0"; "zero_encoded_omitted_locations")]
+    #[test_case(json!({"encodedLocations": "0x0", "locations": []}), "0x0"; "zero_encoded_empty_locations")]
     #[tokio::test]
-    #[parallel]
-    async fn test_fetch_access_boundary_empty() {
+    async fn test_fetch_access_boundary_proto3_json(
+        payload: serde_json::Value,
+        expected: &str,
+    ) -> TestResult {
         let server = Server::run();
         server.expect(
             Expectation::matching(request::method_path("GET", "/allowedLocations"))
                 .times(1)
-                .respond_with(json_encoded(json!({
-                    "encodedLocations": "",
-                    "locations": []
-                }))),
+                .respond_with(json_encoded(payload)),
         );
 
         let mut mock = MockCredentials::new();
-        mock.expect_access_token().return_once(|| {
+        mock.expect_access_token().times(1).return_once(|| {
             Ok(AccessToken {
                 token: "test-token".to_string(),
             })
         });
         let url = server.url("/allowedLocations").to_string();
         let client = AccessBoundaryClient::new(Arc::new(mock), url);
+        let val = client.fetch().await?;
+        assert_eq!(val, expected);
+        Ok(())
+    }
+
+    #[test_case(r#"{"encodedLocations": "", "locations": []}"#; "empty_encoded_locations")]
+    #[test_case(r#"{}"#; "empty_object")]
+    #[test_case(r#"{"locations": ["us-east1"]}"#; "missing_encoded_locations")]
+    #[test_case(r#"{"encodedLocations": null}"#; "null_encoded_locations")]
+    #[test_case("not valid json"; "malformed_json")]
+    #[tokio::test]
+    async fn test_fetch_access_boundary_invalid_response_is_non_retryable(body: &str) {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/allowedLocations"))
+                .times(1)
+                .respond_with(
+                    status_code(200)
+                        .append_header("content-type", "application/json")
+                        .body(body.to_string()),
+                ),
+        );
+
+        let mut mock = MockCredentials::new();
+        mock.expect_access_token().times(1).return_once(|| {
+            Ok(AccessToken {
+                token: "test-token".to_string(),
+            })
+        });
+        let url = server.url("/allowedLocations").to_string();
+        let mut client = AccessBoundaryClient::new(Arc::new(mock), url);
+        client.retry_policy = Arc::new(Aip194Strict.with_attempt_limit(3));
+        client.backoff_policy = Arc::new(test_backoff_policy());
         let err = client.fetch().await.unwrap_err();
         assert!(!err.is_transient(), "{err:?}");
     }
@@ -1057,7 +1085,7 @@ pub(crate) mod tests {
 
     #[tokio::test]
     #[parallel]
-    async fn test_access_boundary_header_value_no_op() {
+    async fn test_access_boundary_header_value() {
         let (tx, rx_header) = watch::channel((None, EntityTag::new()));
         let access_boundary = AccessBoundary {
             rx_header,
@@ -1065,19 +1093,16 @@ pub(crate) mod tests {
         };
 
         let _ = tx.send((
-            Some(BoundaryValue::new(Some("0x123".to_string()))),
+            Some(BoundaryValue::new("0x123".to_string())),
             EntityTag::new(),
         ));
         assert_eq!(access_boundary.header_value().as_deref(), Some("0x123"));
 
         let _ = tx.send((
-            Some(BoundaryValue::new(Some(
-                NO_OP_ENCODED_LOCATIONS.to_string(),
-            ))),
+            Some(BoundaryValue::new("0x0".to_string())),
             EntityTag::new(),
         ));
-        let val = access_boundary.header_value();
-        assert!(val.is_none(), "{val:?}");
+        assert_eq!(access_boundary.header_value().as_deref(), Some("0x0"));
 
         let _ = tx.send((None, EntityTag::new()));
         let val = access_boundary.header_value();
@@ -1126,7 +1151,7 @@ pub(crate) mod tests {
         tokio::task::yield_now().await;
 
         let (val, _) = rx.borrow().clone();
-        let val = val.as_ref().and_then(|v| v.value.as_deref());
+        let val = val.as_ref().map(|v| v.value.as_str());
         assert_eq!(val, Some("0x123"), "{val:?}");
     }
 
@@ -1143,7 +1168,7 @@ pub(crate) mod tests {
         let expires_at = Instant::now() + ttl;
         let _ = tx.send((
             Some(BoundaryValue {
-                value: Some("old-value".to_string()),
+                value: "old-value".to_string(),
                 expires_at,
             }),
             EntityTag::new(),
@@ -1162,7 +1187,7 @@ pub(crate) mod tests {
 
         // update with new value
         let _ = tx.send((
-            Some(BoundaryValue::new(Some("new-value".to_string()))),
+            Some(BoundaryValue::new("new-value".to_string())),
             EntityTag::new(),
         ));
 
