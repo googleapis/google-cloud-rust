@@ -531,7 +531,7 @@ where
             ));
         };
 
-        HeaderValue::from_str(&encoded_locations).map_err(errors::non_retryable)
+        HeaderValue::try_from(encoded_locations).map_err(errors::non_retryable)
     }
 
     async fn fetch_with_retry(self) -> GaxResult<AllowedLocationsResponse> {
