@@ -385,25 +385,12 @@ mod tests {
 
     #[tokio::test]
     async fn test_signer_universe_domain_default() -> TestResult {
-        #[derive(Debug)]
-        struct DefaultUniverseSigner;
-
-        impl SigningProvider for DefaultUniverseSigner {
-            async fn client_email(&self) -> Result<String> {
-                Ok("test@example.com".to_string())
-            }
-
-            async fn sign(&self, _content: &[u8]) -> Result<bytes::Bytes> {
-                Ok(bytes::Bytes::from_static(b"sig"))
-            }
-        }
-
         fn assert_send<T: Send>(_value: T) {}
-        fn assert_provider_send<T: SigningProvider + Send + Sync>(provider: &T) {
+        fn assert_provider_send<T: SigningProvider>(provider: &T) {
             assert_send(provider.universe_domain());
         }
 
-        let provider = DefaultUniverseSigner;
+        let provider = MockSigner::new();
         assert_provider_send(&provider);
 
         let signer = Signer::from(provider);
@@ -441,6 +428,8 @@ mod tests {
             custom.universe_domain().await?.as_deref(),
             Some("my-universe.com")
         );
+        assert_eq!(custom.client_email().await?, "test@example.com");
+        assert_eq!(custom.sign(b"test").await?.as_ref(), b"sig");
 
         let none = Signer::from(CustomUniverseSigner(Ok(None)));
         assert_eq!(none.universe_domain().await?, None);

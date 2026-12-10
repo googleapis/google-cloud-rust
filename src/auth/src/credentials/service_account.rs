@@ -1136,6 +1136,7 @@ mod tests {
     #[test_case(Some("key-universe.com"), None, "key-universe.com"; "from key json")]
     #[test_case(None, Some("override-universe.com"), "override-universe.com"; "from builder override")]
     #[test_case(Some("key-universe.com"), Some("override-universe.com"), "override-universe.com"; "builder overrides key json")]
+    #[parallel]
     #[tokio::test]
     async fn service_account_signer_universe_domain(
         json_universe: Option<&str>,

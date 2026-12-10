@@ -955,6 +955,10 @@ mod tests {
         let signer = google_cloud_auth::credentials::Builder::default().build_signer()?;
         let fmt = format!("{signer:?}");
         assert!(fmt.contains("ServiceAccountSigner"));
+        assert_eq!(
+            signer.universe_domain().await?.as_deref(),
+            Some("test-universe-domain")
+        );
 
         Ok(())
     }

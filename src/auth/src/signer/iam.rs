@@ -220,6 +220,7 @@ async fn sign_blob_call(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::constants::DEFAULT_UNIVERSE_DOMAIN;
     use crate::credentials::tests::MockCredentials;
     use crate::credentials::{Credentials, EntityTag};
     use crate::mds::test_helpers::mds_json;
@@ -500,12 +501,14 @@ mod tests {
         Ok(())
     }
 
-    #[test_case(None, None, "googleapis.com"; "default universe domain")]
-    #[test_case(Some("outer-universe.com"), None, "outer-universe.com"; "from impersonated json")]
-    #[test_case(Some("outer-universe.com"), Some("override-universe.com"), "override-universe.com"; "builder overrides json")]
+    #[test_case(None, None, None, DEFAULT_UNIVERSE_DOMAIN; "default universe domain")]
+    #[test_case(None, Some("source-universe.com"), None, "source-universe.com"; "from source credentials json")]
+    #[test_case(Some("outer-universe.com"), None, None, "outer-universe.com"; "from impersonated json")]
+    #[test_case(Some("outer-universe.com"), None, Some("override-universe.com"), "override-universe.com"; "builder overrides json")]
     #[tokio::test]
     async fn test_impersonated_signer_universe_domain(
         json_universe: Option<&str>,
+        source_universe: Option<&str>,
         builder_universe: Option<&str>,
         expected: &str,
     ) -> TestResult {
@@ -524,6 +527,9 @@ mod tests {
         });
         if let Some(ud) = json_universe {
             impersonated_credential["universe_domain"] = json!(ud);
+        }
+        if let Some(ud) = source_universe {
+            impersonated_credential["source_credentials"]["universe_domain"] = json!(ud);
         }
 
         let mut builder = crate::credentials::impersonated::Builder::new(impersonated_credential);
@@ -558,6 +564,9 @@ mod tests {
         let signer = IamSigner::new("test@example.com".to_string(), creds, None);
         let err = signer.universe_domain().await.unwrap_err();
         assert!(err.is_transport(), "{err:?}");
+        let source = std::error::Error::source(&err)
+            .and_then(|e| e.downcast_ref::<crate::errors::CredentialsError>());
+        assert!(source.is_some(), "{err:?}");
         Ok(())
     }
 
