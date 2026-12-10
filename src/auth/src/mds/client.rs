@@ -381,11 +381,10 @@ impl UniverseDomainRequest {
 }
 
 fn has_google_metadata_flavor(headers: &http::HeaderMap) -> bool {
-    let mut values = headers.get_all(super::METADATA_FLAVOR).iter();
-    values
-        .next()
-        .is_some_and(|v| v == super::METADATA_FLAVOR_VALUE)
-        && values.all(|v| v == super::METADATA_FLAVOR_VALUE)
+    headers
+        .get_all(super::METADATA_FLAVOR)
+        .iter()
+        .eq([super::METADATA_FLAVOR_VALUE])
 }
 
 fn is_not_found(err: &CredentialsError) -> bool {
@@ -787,26 +786,5 @@ mod tests {
                 "headers={headers:?}: {err}"
             );
         }
-    }
-
-    #[tokio::test]
-    #[parallel]
-    async fn metadata_flavor_duplicate_google_accepted() -> TestResult {
-        let server = Server::run();
-        let client = Client::new(Some(format!("http://{}", server.addr())));
-        server.expect(
-            Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/email")))
-                .times(1)
-                .respond_with(
-                    status_code(200)
-                        .append_header("metadata-flavor", "Google")
-                        .append_header("Metadata-Flavor", "Google")
-                        .body("test@example.com"),
-                ),
-        );
-
-        let email = client.email().send().await?;
-        assert_eq!(email, "test@example.com");
-        Ok(())
     }
 }
