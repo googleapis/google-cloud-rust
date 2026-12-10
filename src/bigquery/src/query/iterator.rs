@@ -261,15 +261,18 @@ impl RowIterator {
             PaginationState::Done => return Ok(()),
         };
 
-        let job_ref = self.job_ref.clone().expect(
+        let job_ref = self.job_ref.as_ref().expect(
             "only queries with a job reference should have page tokens and can fetch more pages",
         );
-        let job_service = self.job_service.clone();
-        let options = self.options.clone();
-        let page_size = self.page_size;
 
-        let (fetched_rows, next_token) =
-            Self::fetch_page(&job_service, &options, &job_ref, page_size, token).await?;
+        let (fetched_rows, next_token) = Self::fetch_page(
+            &self.job_service,
+            &self.options,
+            job_ref,
+            self.page_size,
+            token,
+        )
+        .await?;
         self.pagination = match next_token {
             Some(next) if !(fetched_rows.is_empty() && Some(next.as_str()) == token) => {
                 PaginationState::PageToken(next)
