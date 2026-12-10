@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::errors::CredentialsError;
+use crate::errors::{CredentialsError, from_gax_error};
 use crate::http_client::mds_client;
 use crate::token::Token;
 use google_cloud_gax::backoff_policy::BackoffPolicyArg;
@@ -45,6 +45,9 @@ pub(crate) struct MDSTokenResponse {
     pub(crate) expires_in: Option<u64>,
     pub(crate) token_type: String,
 }
+
+const INVALID_METADATA_FLAVOR_MSG: &str =
+    "response missing or invalid Metadata-Flavor: Google header";
 
 impl Client {
     /// Creates a new client for the Metadata Service.
@@ -133,7 +136,7 @@ impl Client {
         let sleep = async |d| tokio::time::sleep(d).await;
 
         let error_message_str = error_message.to_string().clone();
-        retry_loop(
+        let response = retry_loop(
             async move |_| {
                 let req = request
                     .try_clone()
@@ -152,7 +155,18 @@ impl Client {
             self.retry_config.backoff_policy.into(),
         )
         .await
-        .map_err(|e| crate::errors::from_gax_error(e, error_message))
+        .map_err(|e| from_gax_error(e, error_message))?;
+
+        // Verify the header on 2xx responses only; GKE and Serverless metadata
+        // servers do not include `Metadata-Flavor: Google` on 4xx/5xx responses.
+        if !has_google_metadata_flavor(response.headers()) {
+            return Err(CredentialsError::from_msg(
+                false,
+                format!("{error_message}: {INVALID_METADATA_FLAVOR_MSG}"),
+            ));
+        }
+
+        Ok(response)
     }
 
     async fn check_response_status(
@@ -364,6 +378,13 @@ impl UniverseDomainRequest {
 
         Ok(universe_domain.to_string())
     }
+}
+
+fn has_google_metadata_flavor(headers: &http::HeaderMap) -> bool {
+    headers
+        .get_all(super::METADATA_FLAVOR)
+        .iter()
+        .eq([super::METADATA_FLAVOR_VALUE])
 }
 
 fn is_not_found(err: &CredentialsError) -> bool {
@@ -605,6 +626,12 @@ mod tests {
                 err.to_string().contains("failed to fetch universe domain"),
                 "status={status}, body={body:?}: {err:?}"
             );
+            if status == 200 {
+                assert!(
+                    err.to_string().contains("empty response"),
+                    "status={status}, body={body:?}: {err:?}"
+                );
+            }
             assert_eq!(
                 err.is_transient(),
                 expected_transient,
@@ -725,5 +752,39 @@ mod tests {
 
         let err = client.access_token(None).send().await.unwrap_err();
         assert!(err.to_string().contains("failed to fetch access token"));
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn invalid_metadata_flavor_rejected() {
+        let cases: &[&[(&str, &str)]] = &[
+            &[],
+            &[("Metadata-Flavor", "NotGoogle")],
+            &[("Metadata-Flavor", "google")],
+            &[
+                ("Metadata-Flavor", "Google"),
+                ("Metadata-Flavor", "NotGoogle"),
+            ],
+        ];
+        for headers in cases {
+            let server = Server::run();
+            let client = Client::new(Some(format!("http://{}", server.addr())));
+            let mut responder = status_code(200).body("test@example.com");
+            for &(k, v) in *headers {
+                responder = responder.append_header(k, v);
+            }
+            server.expect(
+                Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/email")))
+                    .times(1)
+                    .respond_with(responder),
+            );
+
+            let err = client.email().send().await.unwrap_err();
+            assert!(!err.is_transient(), "headers={headers:?}: {err:?}");
+            assert!(
+                err.to_string().contains("Metadata-Flavor: Google"),
+                "headers={headers:?}: {err}"
+            );
+        }
     }
 }
