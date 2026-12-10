@@ -56,7 +56,7 @@ pub struct RowIterator {
     job_service: Arc<JobService>,
     job_ref: Option<JobReference>,
     schema: Arc<Schema>,
-    page_token: Option<String>,
+    pagination: PaginationState,
     current_batch: Option<Arc<RecordBatch>>,
     row_index: usize,
     rows: VecDeque<wkt::Struct>,
@@ -65,19 +65,41 @@ pub struct RowIterator {
     arrow_reader: Option<ArrowReader>,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum PaginationState {
+    /// No rows were cached from the initial response, so the first page must
+    /// be fetched without a page token.
+    Initial,
+    /// Fetch the next page starting at this token.
+    PageToken(String),
+    /// All pages have been fetched.
+    Done,
+}
+
 impl RowIterator {
     pub(crate) fn new(q: CompleteQuery) -> Self {
-        let (rows, schema, page_token, arrow_reader) = match Self::make_storage_reader(&q) {
+        let (rows, schema, pagination, arrow_reader) = match Self::make_storage_reader(&q) {
             Some(reader) => (
                 VecDeque::new(),
                 Self::extract_schema(&q),
-                None,
+                PaginationState::Done,
                 Some(reader),
             ),
             None => {
                 let schema = Self::extract_schema(&q);
+                let has_cached = Self::has_cached_data(&q);
+                let pagination = match q.page_token {
+                    Some(token) => PaginationState::PageToken(token),
+                    None if !has_cached
+                        && q.job_ref.is_some()
+                        && q.metadata.total_rows.unwrap_or(0) > 0 =>
+                    {
+                        PaginationState::Initial
+                    }
+                    None => PaginationState::Done,
+                };
                 match q.cached_data {
-                    CachedData::Rows(rows) => (rows, schema, q.page_token, None),
+                    CachedData::Rows(rows) => (rows, schema, pagination, None),
                     CachedData::Arrow {
                         serialized_record_batch,
                         serialized_schema,
@@ -86,7 +108,7 @@ impl RowIterator {
                             serialized_schema,
                             serialized_record_batch,
                         ));
-                        (VecDeque::new(), schema, q.page_token, Some(reader))
+                        (VecDeque::new(), schema, pagination, Some(reader))
                     }
                 }
             }
@@ -96,13 +118,23 @@ impl RowIterator {
             job_service: q.job_service,
             job_ref: q.job_ref,
             schema,
-            page_token,
+            pagination,
             current_batch: None,
             row_index: 0,
             rows,
             page_size: q.page_size,
             options: q.options,
             arrow_reader,
+        }
+    }
+
+    fn has_cached_data(q: &CompleteQuery) -> bool {
+        match &q.cached_data {
+            CachedData::Rows(rows) => !rows.is_empty(),
+            CachedData::Arrow {
+                serialized_record_batch,
+                ..
+            } => !serialized_record_batch.is_empty(),
         }
     }
 
@@ -121,15 +153,8 @@ impl RowIterator {
     fn make_storage_reader(q: &CompleteQuery) -> Option<ArrowReader> {
         let (read_client, job_ref) = q.read_client.as_ref().zip(q.job_ref.as_ref())?;
 
-        let has_cached = match &q.cached_data {
-            CachedData::Rows(rows) => !rows.is_empty(),
-            CachedData::Arrow {
-                serialized_record_batch,
-                ..
-            } => !serialized_record_batch.is_empty(),
-        };
-        let has_remaining_rows =
-            q.page_token.is_some() || (!has_cached && q.metadata.total_rows.unwrap_or(0) > 0);
+        let has_remaining_rows = q.page_token.is_some()
+            || (!Self::has_cached_data(q) && q.metadata.total_rows.unwrap_or(0) > 0);
         let exceeds_rest_threshold = q
             .metadata
             .total_rows
@@ -223,32 +248,38 @@ impl RowIterator {
                 return Some(Err(e));
             }
 
-            if self.rows.is_empty() && self.page_token.is_none() {
+            if self.rows.is_empty() && self.pagination == PaginationState::Done {
                 return None;
             }
         }
     }
 
     async fn try_fetch_page(&mut self) -> Result<()> {
-        let Some(token) = self.page_token.as_deref() else {
-            return Ok(());
+        let token = match &self.pagination {
+            PaginationState::Initial => None,
+            PaginationState::PageToken(token) => Some(token.as_str()),
+            PaginationState::Done => return Ok(()),
         };
 
-        let job_ref = self.job_ref.clone().expect(
+        let job_ref = self.job_ref.as_ref().expect(
             "only queries with a job reference should have page tokens and can fetch more pages",
         );
-        let job_service = self.job_service.clone();
-        let options = self.options.clone();
-        let page_size = self.page_size;
 
-        let (fetched_rows, next_token) =
-            Self::fetch_page(&job_service, &options, &job_ref, page_size, token).await?;
-        if fetched_rows.is_empty() && next_token.as_deref() == Some(token) {
-            self.page_token = None;
-        } else {
-            self.page_token = next_token;
-            self.rows.extend(fetched_rows);
-        }
+        let (fetched_rows, next_token) = Self::fetch_page(
+            &self.job_service,
+            &self.options,
+            job_ref,
+            self.page_size,
+            token,
+        )
+        .await?;
+        self.pagination = match next_token {
+            Some(next) if !(fetched_rows.is_empty() && Some(next.as_str()) == token) => {
+                PaginationState::PageToken(next)
+            }
+            _ => PaginationState::Done,
+        };
+        self.rows.extend(fetched_rows);
         Ok(())
     }
 
@@ -258,17 +289,19 @@ impl RowIterator {
         options: &RequestOptions,
         job_ref: &JobReference,
         page_size: Option<u32>,
-        token: &str,
+        token: Option<&str>,
     ) -> Result<(Vec<wkt::Struct>, Option<String>)> {
         let mut req = GetQueryResultsRequest::new()
             .set_project_id(job_ref.project_id.clone())
             .set_or_clear_max_results(page_size)
             .set_job_id(job_ref.job_id.clone())
-            .set_page_token(token)
             .set_format_options(
                 google_cloud_bigquery_v2::model::DataFormatOptions::new()
                     .set_use_int64_timestamp(true),
             );
+        if let Some(token) = token {
+            req = req.set_page_token(token);
+        }
         if let Some(location) = job_ref.location.clone() {
             req = req.set_location(location);
         }
@@ -345,10 +378,19 @@ mod tests {
         CompleteQuery::from_query_response(job_service, res, None)
     }
 
+    #[test_case::test_case(Some(create_test_job_ref()), None; "no total_rows")]
+    #[test_case::test_case(Some(create_test_job_ref()), Some(0); "zero total_rows")]
+    #[test_case::test_case(None, Some(5); "no job_ref")]
     #[tokio::test]
-    async fn test_row_iterator_empty_no_token() -> TestResult {
-        let job_service = create_job_service(MockJobService::new());
-        let q = create_test_complete_query(job_service, Some(create_test_job_ref()), vec![], None);
+    async fn test_row_iterator_empty_no_token(
+        job_ref: Option<JobReference>,
+        total_rows: Option<u64>,
+    ) -> TestResult {
+        let mut mock = MockJobService::new();
+        mock.expect_get_query_results().never();
+        let job_service = create_job_service(mock);
+        let mut q = create_test_complete_query(job_service, job_ref, vec![], None);
+        q.metadata.total_rows = total_rows;
         let mut iter = q.read();
         assert!(iter.next().await.is_none(), "{iter:?}");
         Ok(())
@@ -536,17 +578,23 @@ mod tests {
         Ok(())
     }
 
+    #[test_case::test_case(Some("token_1"), None; "with initial token")]
+    #[test_case::test_case(None, Some(1); "without initial token")]
     #[tokio::test]
-    async fn test_row_iterator_empty_page_handling() -> TestResult {
+    async fn test_row_iterator_empty_page_handling(
+        initial_token: Option<&'static str>,
+        total_rows: Option<u64>,
+    ) -> TestResult {
         let mut mock = MockJobService::new();
         let mut seq = mockall::Sequence::new();
+        let expected_first_token = initial_token.unwrap_or("");
 
         // empty page with a new token: should continue fetching
         mock.expect_get_query_results()
             .times(1)
             .in_sequence(&mut seq)
-            .returning(|req, _| {
-                assert_eq!(req.page_token, "token_1");
+            .returning(move |req, _| {
+                assert_eq!(req.page_token, expected_first_token);
                 let res = GetQueryResultsResponse::new()
                     .set_rows(Vec::<wkt::Struct>::new())
                     .set_page_token("token_2");
@@ -578,12 +626,13 @@ mod tests {
             });
 
         let job_service = create_job_service(mock);
-        let q = create_test_complete_query(
+        let mut q = create_test_complete_query(
             job_service,
             Some(create_test_job_ref()),
             vec![],
-            Some("token_1".to_string()),
+            initial_token.map(str::to_string),
         );
+        q.metadata.total_rows = total_rows;
         let mut iter = q.read();
 
         let row = iter.next().await.expect("should have row")?;
@@ -781,13 +830,19 @@ mod tests {
         Ok(())
     }
 
+    #[test_case::test_case(Some("token_page_1"), None; "with page token")]
+    #[test_case::test_case(None, Some(1); "missing page token with total_rows")]
     #[tokio::test]
-    async fn test_row_iterator_cached_arrow_empty_batch_then_json_pagination() -> TestResult {
+    async fn test_row_iterator_cached_arrow_empty_batch_then_json_pagination(
+        page_token: Option<&'static str>,
+        total_rows: Option<u64>,
+    ) -> TestResult {
         let mut mock = MockJobService::new();
+        let expected_token = page_token.unwrap_or("");
         mock.expect_get_query_results()
             .times(1)
-            .returning(|req, _| {
-                assert_eq!(req.page_token, "token_page_1");
+            .returning(move |req, _| {
+                assert_eq!(req.page_token, expected_token);
                 let res = GetQueryResultsResponse::new()
                     .set_rows(vec![create_test_row("from_json_page")])
                     .set_page_token("");
@@ -795,6 +850,8 @@ mod tests {
             });
 
         let job_service = create_job_service(mock);
+        let metadata =
+            crate::generated::CompleteQueryMetadata::new().set_or_clear_total_rows(total_rows);
         let q = CompleteQuery {
             job_service,
             read_client: None,
@@ -803,8 +860,8 @@ mod tests {
                 serialized_schema: create_test_arrow_schema_bytes(),
                 serialized_record_batch: bytes::Bytes::new(),
             },
-            page_token: Some("token_page_1".to_string()),
-            metadata: Default::default(),
+            page_token: page_token.map(str::to_string),
+            metadata,
             page_size: None,
             options: Default::default(),
         };
@@ -1055,16 +1112,22 @@ mod tests {
         Ok(())
     }
 
+    #[test_case::test_case(Some("cached_rest_row"), Some("rest_token_1"); "with cached row and token")]
+    #[test_case::test_case(None, None; "missing page token")]
     #[tokio::test]
-    async fn test_row_iterator_storage_read_under_threshold_uses_rest() -> TestResult {
+    async fn test_row_iterator_storage_read_under_threshold_uses_rest(
+        cached_row: Option<&'static str>,
+        page_token: Option<&'static str>,
+    ) -> TestResult {
         use crate::query::tests::MockRead;
 
         let mut mock_job = MockJobService::new();
+        let expected_token = page_token.unwrap_or("");
         mock_job
             .expect_get_query_results()
             .times(1)
-            .returning(|req, _| {
-                assert_eq!(req.page_token, "rest_token_1");
+            .returning(move |req, _| {
+                assert_eq!(req.page_token, expected_token);
                 let res = GetQueryResultsResponse::new()
                     .set_rows(vec![create_test_row("from_json_rest")])
                     .set_page_token("");
@@ -1077,20 +1140,23 @@ mod tests {
         let job_service = create_job_service(mock_job);
         let read_client = Arc::new(crate::client::Read::from_stub(mock_read));
 
+        let cached_rows = cached_row.into_iter().map(create_test_row).collect();
         let mut q = create_test_complete_query(
             job_service,
             Some(create_test_job_ref()),
-            vec![create_test_row("cached_rest_row")],
-            Some("rest_token_1".to_string()),
+            cached_rows,
+            page_token.map(str::to_string),
         );
         q.read_client = Some(read_client);
         q.metadata.total_rows = Some(5_000); // under 10,000 threshold
 
         let mut iter = q.read();
-        let row1 = iter.next().await.expect("row 1")?;
-        assert_eq!(row1.get::<String>("col")?, "cached_rest_row");
-        let row2 = iter.next().await.expect("row 2")?;
-        assert_eq!(row2.get::<String>("col")?, "from_json_rest");
+        if let Some(expected) = cached_row {
+            let row = iter.next().await.expect("cached row")?;
+            assert_eq!(row.get::<String>("col")?, expected);
+        }
+        let row = iter.next().await.expect("fetched row")?;
+        assert_eq!(row.get::<String>("col")?, "from_json_rest");
         assert!(iter.next().await.is_none(), "{iter:?}");
 
         Ok(())
@@ -1166,6 +1232,70 @@ mod tests {
         }
         got.sort_unstable();
         assert_eq!(got, vec![10, 20, 30, 40]);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_row_iterator_initial_fetch_when_missing_page_token() -> TestResult {
+        let mut mock = MockJobService::new();
+        let mut seq = mockall::Sequence::new();
+
+        mock.expect_get_query_results()
+            .in_sequence(&mut seq)
+            .times(1)
+            .returning(|req, _| {
+                assert_eq!(req.page_token, "");
+                assert_eq!(req.max_results, Some(50));
+                let res = GetQueryResultsResponse::new()
+                    .set_rows(vec![create_test_row("page_1_row")])
+                    .set_page_token("token_page_2");
+                Ok(Response::from(res))
+            });
+
+        mock.expect_get_query_results()
+            .in_sequence(&mut seq)
+            .times(1)
+            .returning(|req, _| {
+                assert_eq!(req.page_token, "token_page_2");
+                assert_eq!(req.max_results, Some(50));
+                let res = GetQueryResultsResponse::new()
+                    .set_rows(vec![create_test_row("page_2_row")])
+                    .set_page_token("");
+                Ok(Response::from(res))
+            });
+
+        let job_service = create_job_service(mock);
+        let mut q =
+            create_test_complete_query(job_service, Some(create_test_job_ref()), vec![], None);
+        q.metadata.total_rows = Some(2);
+
+        let mut iter = q.read().set_page_size(50);
+        let row1 = iter.next().await.expect("row 1")?;
+        assert_eq!(row1.get::<String>("col")?, "page_1_row");
+        let row2 = iter.next().await.expect("row 2")?;
+        assert_eq!(row2.get::<String>("col")?, "page_2_row");
+        assert!(iter.next().await.is_none(), "{iter:?}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_row_iterator_initial_fetch_empty_response_terminates() -> TestResult {
+        let mut mock = MockJobService::new();
+        mock.expect_get_query_results()
+            .times(1)
+            .returning(|req, _| {
+                assert_eq!(req.page_token, "");
+                Ok(Response::from(GetQueryResultsResponse::new()))
+            });
+
+        let job_service = create_job_service(mock);
+        let mut q =
+            create_test_complete_query(job_service, Some(create_test_job_ref()), vec![], None);
+        q.metadata.total_rows = Some(10);
+
+        let mut iter = q.read();
+        assert!(iter.next().await.is_none(), "{iter:?}");
         Ok(())
     }
 }

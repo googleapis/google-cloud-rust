@@ -1669,4 +1669,62 @@ mod tests {
         assert_eq!(job.user_email, "test@example.com");
         Ok(())
     }
+
+    #[tokio::test]
+    async fn test_query_until_done_polls_without_page_token_then_reads_rows() -> TestResult {
+        let schema = TableSchema::new().set_fields([TableFieldSchema::new()
+            .set_name("name")
+            .set_type("STRING")
+            .set_mode("NULLABLE")]);
+
+        let mut mock = MockJobService::new();
+        let mut seq = mockall::Sequence::new();
+        mock.expect_get_query_results()
+            .in_sequence(&mut seq)
+            .times(1)
+            .returning(move |req, _| {
+                assert_eq!(req.max_results, Some(0));
+                Ok(Response::from(
+                    GetQueryResultsResponse::new()
+                        .set_job_complete(true)
+                        .set_job_reference(JobReference::new().set_job_id(req.job_id))
+                        .set_schema(schema.clone())
+                        .set_total_rows(1u64),
+                ))
+            });
+        mock.expect_get_query_results()
+            .in_sequence(&mut seq)
+            .times(1)
+            .returning(|req, _| {
+                assert_eq!(req.max_results, None);
+                assert_eq!(req.page_token, "");
+                let row = serde_json::Map::from_iter([(
+                    "f".to_string(),
+                    serde_json::json!([{ "v": "alice" }]),
+                )]);
+                Ok(Response::from(
+                    GetQueryResultsResponse::new().set_rows(vec![row]),
+                ))
+            });
+
+        let job_ref = JobReference::new()
+            .set_project_id("some_project")
+            .set_job_id("some_job_id");
+        let query = Query::from_query_response(
+            create_job_service(mock),
+            QueryResponse::new()
+                .set_job_complete(false)
+                .set_job_reference(job_ref),
+            None,
+            None,
+            None,
+            RequestOptions::default(),
+        );
+
+        let mut iter = query.until_done().await?.read();
+        let row = iter.next().await.expect("row 1")?;
+        assert_eq!(row.get::<String>("name")?, "alice");
+        assert!(iter.next().await.is_none(), "{iter:?}");
+        Ok(())
+    }
 }

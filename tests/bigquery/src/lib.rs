@@ -25,7 +25,7 @@ pub use job::{
 pub use query::{
     QUERY_FORMATS, QueryResultsFormat, query_client, query_client_collation,
     query_client_datatypes, query_client_job, query_client_metadata, query_client_multi_page,
-    query_client_nested_types, query_client_numeric_limits,
+    query_client_nested_types, query_client_numeric_limits, query_client_polled_large_result,
 };
 pub use reads::read_rows;
 pub use reads::run_reads;
