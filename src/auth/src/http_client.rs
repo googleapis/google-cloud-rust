@@ -19,7 +19,17 @@
 //! subject tokens, signed assertions) across origins or downgrade HTTPS
 //! requests to plaintext HTTP.
 
-use reqwest::{Client, redirect::Policy};
+use reqwest::{Client, ClientBuilder, redirect::Policy};
+
+/// Returns a [`ClientBuilder`] with automatic HTTP redirect following disabled.
+pub(crate) fn client_builder() -> ClientBuilder {
+    Client::builder().redirect(Policy::none())
+}
+
+/// Builds a [`Client`] with automatic HTTP redirect following disabled.
+pub(crate) fn client() -> std::result::Result<Client, reqwest::Error> {
+    client_builder().build()
+}
 
 /// Builds a [`Client`] for link-local metadata servers (such as GCE MDS and
 /// AWS IMDS).
@@ -27,10 +37,7 @@ use reqwest::{Client, redirect::Policy};
 /// Configured to bypass environment proxies (so link-local metadata traffic is
 /// never routed through `HTTP_PROXY`/`ALL_PROXY`) and disable HTTP redirects.
 pub(crate) fn mds_client() -> std::result::Result<Client, reqwest::Error> {
-    Client::builder()
-        .redirect(Policy::none())
-        .no_proxy()
-        .build()
+    client_builder().no_proxy().build()
 }
 
 #[cfg(test)]
@@ -46,7 +53,7 @@ mod tests {
     #[test_case(307; "temporary redirect")]
     #[test_case(308; "permanent redirect")]
     #[tokio::test]
-    async fn mds_client_does_not_follow_redirects(code: u16) -> TestResult {
+    async fn client_does_not_follow_redirects(code: u16) -> TestResult {
         let trap = Server::run();
         trap.expect(
             Expectation::matching(any())
@@ -57,19 +64,21 @@ mod tests {
         let origin = Server::run();
         origin.expect(
             Expectation::matching(request::method_path("POST", "/token"))
-                .times(1)
+                .times(2)
                 .respond_with(
                     status_code(code).insert_header("Location", trap.url("/steal").to_string()),
                 ),
         );
 
-        let http = mds_client()?;
-        let resp = http
-            .post(origin.url("/token").to_string())
-            .body("secret=payload")
-            .send()
-            .await?;
-        assert_eq!(resp.status().as_u16(), code);
+        let clients = [client()?, mds_client()?];
+        for http in clients {
+            let resp = http
+                .post(origin.url("/token").to_string())
+                .body("secret=payload")
+                .send()
+                .await?;
+            assert_eq!(resp.status().as_u16(), code);
+        }
         Ok(())
     }
 }

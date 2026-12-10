@@ -13,6 +13,7 @@
 // limitations under the License.
 
 use crate::credentials::{CacheableResource, Credentials};
+use crate::http_client::client;
 use crate::signer::{Result, SigningError, dynamic::SigningProvider};
 use google_cloud_gax::backoff_policy::BackoffPolicy;
 use google_cloud_gax::exponential_backoff::ExponentialBackoff;
@@ -63,7 +64,7 @@ impl IamSigner {
             client_email,
             inner,
             iam_endpoint_override,
-            client: Client::new(),
+            client: client().expect("statically configured HTTP client builder should not fail"),
             retry_policy: Arc::new(retry_policy),
             backoff_policy: Arc::new(backoff_policy),
         }

@@ -13,7 +13,6 @@
 // limitations under the License.
 
 use google_cloud_gax::error::CredentialsError;
-use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{collections::HashMap, time::Duration};
@@ -25,6 +24,7 @@ use crate::{
         Builder as SubjectTokenBuilder, SubjectToken, SubjectTokenProvider,
     },
     errors,
+    http_client::client_builder,
 };
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -64,10 +64,10 @@ const JSON_FORMAT_TYPE: &str = "json";
 impl SubjectTokenProvider for UrlSourcedCredentials {
     type Error = CredentialsError;
     async fn subject_token(&self) -> Result<SubjectToken> {
-        let client = Client::builder()
+        let client = client_builder()
             .timeout(Duration::from_secs(10))
             .build()
-            .unwrap();
+            .map_err(|e| errors::from_http_error(e, MSG))?;
 
         let request = client.get(self.url.clone());
         let request = self
