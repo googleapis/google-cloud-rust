@@ -125,6 +125,22 @@ impl Signer {
     {
         self.inner.sign(content.as_ref()).await
     }
+
+    /// Retrieves the universe domain associated with this signer, if any.
+    ///
+    /// A "universe" is an isolated Google Cloud environment, such as the public
+    /// cloud or a sovereign/air-gapped deployment.
+    ///
+    /// Returns:
+    /// * `Ok(Some(domain))` when the signer is associated with a specific
+    ///   universe domain (for example, `"googleapis.com"` for the default Google
+    ///   Cloud universe, or a custom universe domain).
+    /// * `Ok(None)` when the signer is not associated with any universe domain.
+    /// * `Err(...)` if the universe domain could not be retrieved (for example,
+    ///   if the metadata server is unreachable or returns an unexpected response).
+    pub async fn universe_domain(&self) -> Result<Option<String>> {
+        self.inner.universe_domain().await
+    }
 }
 
 /// A trait for types that can sign content.
@@ -140,6 +156,20 @@ pub trait SigningProvider: std::fmt::Debug {
     ///
     /// Returns the signature.
     fn sign(&self, content: &[u8]) -> impl Future<Output = Result<bytes::Bytes>> + Send;
+
+    /// Retrieves the universe domain associated with this signer, if any.
+    ///
+    /// Returns:
+    /// * `Ok(Some(domain))` when the signer is associated with a specific
+    ///   universe domain (for example, `"googleapis.com"` or a custom universe
+    ///   domain).
+    /// * `Ok(None)` when the signer is not associated with any universe domain.
+    /// * `Err(...)` if the universe domain could not be retrieved.
+    ///
+    /// The default implementation returns `Ok(None)`.
+    fn universe_domain(&self) -> impl Future<Output = Result<Option<String>>> + Send {
+        async { Ok(None) }
+    }
 }
 
 pub(crate) mod dynamic {
@@ -150,6 +180,7 @@ pub(crate) mod dynamic {
     pub trait SigningProvider: Send + Sync + std::fmt::Debug {
         async fn client_email(&self) -> Result<String>;
         async fn sign(&self, content: &[u8]) -> Result<bytes::Bytes>;
+        async fn universe_domain(&self) -> Result<Option<String>>;
     }
 
     /// The public CredentialsProvider implements the dyn-compatible CredentialsProvider.
@@ -164,6 +195,10 @@ pub(crate) mod dynamic {
 
         async fn sign(&self, content: &[u8]) -> Result<bytes::Bytes> {
             T::sign(self, content).await
+        }
+
+        async fn universe_domain(&self) -> Result<Option<String>> {
+            T::universe_domain(self).await
         }
     }
 }
@@ -330,6 +365,77 @@ mod tests {
         let result = signer.sign("test").await;
         assert!(result.is_err(), "{result:?}");
         assert!(result.unwrap_err().is_sign());
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_signer_universe_domain_default() -> TestResult {
+        #[derive(Debug)]
+        struct DefaultUniverseSigner;
+
+        impl SigningProvider for DefaultUniverseSigner {
+            async fn client_email(&self) -> Result<String> {
+                Ok("test@example.com".to_string())
+            }
+
+            async fn sign(&self, _content: &[u8]) -> Result<bytes::Bytes> {
+                Ok(bytes::Bytes::from_static(b"sig"))
+            }
+        }
+
+        fn assert_send<T: Send>(_value: T) {}
+        fn assert_provider_send<T: SigningProvider + Send + Sync>(provider: &T) {
+            assert_send(provider.universe_domain());
+        }
+
+        let provider = DefaultUniverseSigner;
+        assert_provider_send(&provider);
+
+        let signer = Signer::from(provider);
+        assert_send(signer.universe_domain());
+
+        let result = signer.universe_domain().await?;
+        assert_eq!(result, None);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_signer_universe_domain_override_and_error() -> TestResult {
+        #[derive(Debug)]
+        struct CustomUniverseSigner(std::result::Result<Option<String>, &'static str>);
+
+        impl SigningProvider for CustomUniverseSigner {
+            async fn client_email(&self) -> Result<String> {
+                Ok("test@example.com".to_string())
+            }
+
+            async fn sign(&self, _content: &[u8]) -> Result<bytes::Bytes> {
+                Ok(bytes::Bytes::from_static(b"sig"))
+            }
+
+            async fn universe_domain(&self) -> Result<Option<String>> {
+                self.0.clone().map_err(SigningError::transport)
+            }
+        }
+
+        let custom = Signer::from(CustomUniverseSigner(Ok(Some(
+            "my-universe.com".to_string(),
+        ))));
+        assert_eq!(
+            custom.universe_domain().await?.as_deref(),
+            Some("my-universe.com")
+        );
+
+        let none = Signer::from(CustomUniverseSigner(Ok(None)));
+        assert_eq!(none.universe_domain().await?, None);
+
+        let err = Signer::from(CustomUniverseSigner(Err("mds unavailable")))
+            .universe_domain()
+            .await
+            .unwrap_err();
+        assert!(err.is_transport(), "{err:?}");
 
         Ok(())
     }

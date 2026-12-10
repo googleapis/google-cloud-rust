@@ -424,8 +424,13 @@ impl Builder {
         let service_account_key =
             serde_json::from_value::<ServiceAccountKey>(self.service_account_key.clone())
                 .map_err(BuilderError::parsing)?;
-        let signing_provider =
-            crate::signer::service_account::ServiceAccountSigner::new(service_account_key);
+        let universe_domain = self
+            .universe_domain
+            .or(service_account_key.universe_domain.clone());
+        let signing_provider = crate::signer::service_account::ServiceAccountSigner::new(
+            service_account_key,
+            universe_domain,
+        );
         Ok(crate::signer::Signer {
             inner: Arc::new(signing_provider),
         })
@@ -646,6 +651,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::constants::DEFAULT_UNIVERSE_DOMAIN;
     use crate::credentials::QUOTA_PROJECT_KEY;
     use crate::credentials::tests::{
         PKCS8_PK, b64_decode_to_json, get_headers_from_cache, get_token_from_headers,
@@ -660,6 +666,7 @@ mod tests {
     use serial_test::parallel;
     use std::error::Error as _;
     use std::time::Duration;
+    use test_case::test_case;
 
     type TestResult = std::result::Result<(), Box<dyn std::error::Error>>;
 
@@ -1122,6 +1129,33 @@ mod tests {
 
         let _bytes = signer.sign(b"test").await?;
 
+        Ok(())
+    }
+
+    #[test_case(None, None, DEFAULT_UNIVERSE_DOMAIN; "default universe domain")]
+    #[test_case(Some("key-universe.com"), None, "key-universe.com"; "from key json")]
+    #[test_case(None, Some("override-universe.com"), "override-universe.com"; "from builder override")]
+    #[test_case(Some("key-universe.com"), Some("override-universe.com"), "override-universe.com"; "builder overrides key json")]
+    #[tokio::test]
+    async fn service_account_signer_universe_domain(
+        json_universe: Option<&str>,
+        builder_universe: Option<&str>,
+        expected: &str,
+    ) -> TestResult {
+        let mut service_account_key = get_mock_service_key();
+        service_account_key["private_key"] = Value::from(PKCS8_PK.clone());
+        if let Some(ud) = json_universe {
+            service_account_key["universe_domain"] = Value::from(ud);
+        }
+
+        let mut builder = Builder::new(service_account_key);
+        if let Some(ud) = builder_universe {
+            builder = builder.with_universe_domain(ud);
+        }
+        let signer = builder.build_signer()?;
+
+        let got = signer.universe_domain().await?;
+        assert_eq!(got.as_deref(), Some(expected));
         Ok(())
     }
 
