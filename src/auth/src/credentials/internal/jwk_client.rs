@@ -173,20 +173,12 @@ async fn fetch_certs_once(client: &reqwest::Client, jwks_url: &str) -> GaxResult
     let status = response.status();
     if !status.is_success() {
         let err_headers = response.headers().clone();
-        let err_payload = response
-            .bytes()
-            .await
-            .map_err(|e| GaxError::transport(err_headers.clone(), e))?;
+        let err_payload = response.bytes().await.map_err(GaxError::io)?;
         return Err(GaxError::http(status.as_u16(), err_headers, err_payload));
     }
 
-    response.json::<JwkSet>().await.map_err(|e| {
-        if e.is_decode() {
-            GaxError::deser(e)
-        } else {
-            GaxError::io(e)
-        }
-    })
+    let bytes = response.bytes().await.map_err(GaxError::io)?;
+    serde_json::from_slice::<JwkSet>(&bytes).map_err(GaxError::deser)
 }
 
 #[cfg(test)]
