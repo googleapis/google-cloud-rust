@@ -426,7 +426,7 @@ impl Builder {
                 .map_err(BuilderError::parsing)?;
         let universe_domain = self
             .universe_domain
-            .or(service_account_key.universe_domain.clone());
+            .or_else(|| service_account_key.universe_domain.clone());
         let signing_provider = crate::signer::service_account::ServiceAccountSigner::new(
             service_account_key,
             universe_domain,

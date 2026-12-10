@@ -309,7 +309,7 @@ impl SigningError {
 
 #[derive(thiserror::Error, Debug)]
 enum SigningErrorKind {
-    #[error("failed to generate signature via IAM API: {0}")]
+    #[error("transport error during signer operation: {0}")]
     Transport(#[source] BoxError),
     #[error("failed to parse private key: {0}")]
     Parsing(#[source] BoxError),
