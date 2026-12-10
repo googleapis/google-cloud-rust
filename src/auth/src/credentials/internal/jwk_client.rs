@@ -55,8 +55,8 @@ pub struct JwkClient {
     retry_throttler: SharedRetryThrottler,
 }
 
-impl JwkClient {
-    pub fn new() -> Self {
+impl Default for JwkClient {
+    fn default() -> Self {
         let retry_policy = Aip194Strict
             .continue_on_too_many_requests()
             .continue_on_client_timeout()
@@ -73,7 +73,9 @@ impl JwkClient {
             retry_throttler: Arc::new(Mutex::new(AdaptiveThrottler::default())),
         }
     }
+}
 
+impl JwkClient {
     pub async fn get_or_load_cert(
         &self,
         key_id: String,
@@ -206,7 +208,10 @@ pub(crate) mod tests {
 
     impl JwkClient {
         fn with_ttl(ttl: Duration) -> Self {
-            Self { ttl, ..Self::new() }
+            Self {
+                ttl,
+                ..Self::default()
+            }
         }
 
         fn with_request_timeout(mut self, timeout: Duration) -> Self {
@@ -273,7 +278,7 @@ pub(crate) mod tests {
                 .respond_with(json_encoded(response.clone())),
         );
 
-        let client = JwkClient::new();
+        let client = JwkClient::default();
         let jwks_url = format!("http://{}/certs", server.addr());
 
         // First call, should fetch from URL
@@ -309,7 +314,7 @@ pub(crate) mod tests {
                 )),
         );
 
-        let client = JwkClient::new();
+        let client = JwkClient::default();
         let jwks_url = format!("http://{}/certs", server.addr());
 
         let (first, second) = tokio::join!(
@@ -337,7 +342,7 @@ pub(crate) mod tests {
                 .respond_with(json_encoded(response.clone())),
         );
 
-        let client = JwkClient::new();
+        let client = JwkClient::default();
         let jwks_url = format!("http://{}/certs", server.addr());
 
         let result = client
@@ -364,7 +369,7 @@ pub(crate) mod tests {
                 .respond_with(httptest::responders::status_code(500)),
         );
 
-        let client = JwkClient::new();
+        let client = JwkClient::default();
         let jwks_url = format!("http://{}/certs", server.addr());
 
         let result = client
@@ -381,7 +386,7 @@ pub(crate) mod tests {
     #[test]
     #[parallel]
     fn test_resolve_jwks_url() -> TestResult {
-        let client = JwkClient::new();
+        let client = JwkClient::default();
 
         // Custom URL
         let url = "https://example.com/jwks".to_string();
@@ -473,7 +478,7 @@ pub(crate) mod tests {
                 .respond_with(json_encoded(response.clone())),
         );
 
-        let client = JwkClient::new();
+        let client = JwkClient::default();
         let jwks_url = format!("http://{}/certs", server.addr());
 
         // First call, should fetch from URL
@@ -542,7 +547,7 @@ pub(crate) mod tests {
                 ),
         );
 
-        let client = JwkClient::new().with_fast_backoff();
+        let client = JwkClient::default().with_fast_backoff();
         let jwks_url = format!("http://{}/certs", server.addr());
 
         let err = client
@@ -568,7 +573,7 @@ pub(crate) mod tests {
                 )),
         );
 
-        let client = JwkClient::new()
+        let client = JwkClient::default()
             .with_request_timeout(Duration::from_millis(50))
             .with_fast_backoff();
         let jwks_url = format!("http://{}/certs", server.addr());
@@ -601,7 +606,7 @@ pub(crate) mod tests {
                 ]),
         );
 
-        let client = JwkClient::new().with_fast_backoff();
+        let client = JwkClient::default().with_fast_backoff();
         let jwks_url = format!("http://{}/certs", server.addr());
 
         let _key = client
@@ -621,7 +626,7 @@ pub(crate) mod tests {
                 .respond_with(status_code(503)),
         );
 
-        let client = JwkClient::new().with_fast_backoff();
+        let client = JwkClient::default().with_fast_backoff();
         let jwks_url = format!("http://{}/certs", server.addr());
 
         let err = client
@@ -646,7 +651,7 @@ pub(crate) mod tests {
                 .respond_with(status_code(code)),
         );
 
-        let client = JwkClient::new().with_fast_backoff();
+        let client = JwkClient::default().with_fast_backoff();
         let jwks_url = format!("http://{}/certs", server.addr());
 
         let err = client
@@ -668,7 +673,7 @@ pub(crate) mod tests {
                 .respond_with(status_code(200).body("not valid json")),
         );
 
-        let client = JwkClient::new().with_fast_backoff();
+        let client = JwkClient::default().with_fast_backoff();
         let jwks_url = format!("http://{}/certs", server.addr());
 
         let err = client

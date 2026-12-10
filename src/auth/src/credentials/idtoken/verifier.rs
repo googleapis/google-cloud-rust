@@ -146,7 +146,7 @@ impl Builder {
     /// Returns a [Verifier] instance with the configured settings.
     pub fn build(self) -> Verifier {
         Verifier {
-            jwk_client: JwkClient::new(),
+            jwk_client: JwkClient::default(),
             audiences: self.audiences.clone(),
             email: self.email.clone(),
             jwks_url: self.jwks_url.clone(),
