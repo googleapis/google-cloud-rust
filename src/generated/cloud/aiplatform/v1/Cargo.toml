@@ -71,6 +71,8 @@ default = [
 # cryptography (such as exclusively using the [ring] crate) should disable this
 # default and call `rustls::crypto::CryptoProvider::install_default()`.
 default-rustls-provider = ["gaxi/_default-rustls-provider"]
+# Enables `client::AgentAnomalyDetectionService` and all the types it depends on.
+agent-anomaly-detection-service = []
 # Enables `client::DataFoundryService` and all the types it depends on.
 data-foundry-service = []
 # Enables `client::DatasetService` and all the types it depends on.
@@ -127,6 +129,8 @@ reasoning-engine-execution-service = []
 reasoning-engine-service = []
 # Enables `client::ScheduleService` and all the types it depends on.
 schedule-service = []
+# Enables `client::SemanticGovernancePolicyService` and all the types it depends on.
+semantic-governance-policy-service = []
 # Enables `client::SessionService` and all the types it depends on.
 session-service = []
 # Enables `client::SpecialistPoolService` and all the types it depends on.

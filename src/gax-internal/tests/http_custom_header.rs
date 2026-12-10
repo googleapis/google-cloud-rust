@@ -24,6 +24,7 @@ mod tests {
     use serde_json::json;
 
     const X_GOOG_USER_PROJECT: &str = "x-goog-user-project";
+    const X_ALLOWED_LOCATIONS: &str = "x-allowed-locations";
 
     fn with_custom_header(
         options: RequestOptions,
@@ -92,6 +93,10 @@ mod tests {
     #[tokio::test]
     async fn system_headers_overwrite_custom_headers() -> anyhow::Result<()> {
         let (endpoint, _server) = echo_server::start().await?;
+        let expected_host = http::Uri::try_from(endpoint.as_str())?
+            .host()
+            .expect("endpoint has host")
+            .to_string();
 
         let mut mock = MockCredentials::new();
         mock.expect_headers().returning(|_exts| {
@@ -99,6 +104,10 @@ mod tests {
             map.insert(
                 http::header::AUTHORIZATION,
                 HeaderValue::from_static("Bearer valid-token"),
+            );
+            map.insert(
+                HeaderName::from_static(X_ALLOWED_LOCATIONS),
+                HeaderValue::from_static("0x1234"),
             );
             Ok(CacheableResource::New {
                 data: map,
@@ -108,6 +117,10 @@ mod tests {
         mock.expect_universe_domain().returning(|| None);
 
         let mut global_headers = HeaderMap::new();
+        global_headers.insert(
+            http::header::HOST,
+            HeaderValue::from_static("global-fake.example.com"),
+        );
         global_headers.insert(
             http::header::AUTHORIZATION,
             HeaderValue::from_static("Bearer global-fake"),
@@ -124,6 +137,10 @@ mod tests {
             HeaderName::from_static(X_GOOG_USER_PROJECT),
             HeaderValue::from_static("global-project"),
         );
+        global_headers.insert(
+            HeaderName::from_static(X_ALLOWED_LOCATIONS),
+            HeaderValue::from_static("0xglobal"),
+        );
 
         let client = echo_server::builder(endpoint)
             .with_credentials(Credentials::from(mock))
@@ -133,10 +150,12 @@ mod tests {
 
         let builder = client.builder(reqwest::Method::GET, "/echo".into());
         let mut options = RequestOptions::default();
+        options = with_custom_header(options, "host", "fake.example.com");
         options = with_custom_header(options, "authorization", "Bearer fake-token");
         options = with_custom_header(options, "x-goog-api-key", "fake-api-key");
         options = with_custom_header(options, "user-agent", "fake-agent");
         options = with_custom_header(options, X_GOOG_USER_PROJECT, "fake-project");
+        options = with_custom_header(options, X_ALLOWED_LOCATIONS, "");
 
         options.set_user_agent("real-sdk-agent");
         options.set_quota_project("real-project");
@@ -147,8 +166,18 @@ mod tests {
             .into_body();
 
         assert_eq!(
+            get_header_value(&response, "host").as_deref(),
+            Some(expected_host.as_str()),
+            "{response:?}"
+        );
+        assert_eq!(
             get_header_value(&response, "authorization").as_deref(),
             Some("Bearer valid-token"),
+            "{response:?}"
+        );
+        assert_eq!(
+            get_header_value(&response, X_ALLOWED_LOCATIONS).as_deref(),
+            Some("0x1234"),
             "{response:?}"
         );
         assert!(
@@ -171,8 +200,16 @@ mod tests {
     #[tokio::test]
     async fn system_headers_unset_strip_custom_headers() -> anyhow::Result<()> {
         let (endpoint, _server) = echo_server::start().await?;
+        let expected_host = http::Uri::try_from(endpoint.as_str())?
+            .host()
+            .expect("endpoint has host")
+            .to_string();
 
         let mut global_headers = HeaderMap::new();
+        global_headers.insert(
+            http::header::HOST,
+            HeaderValue::from_static("global-fake.example.com"),
+        );
         global_headers.insert(
             http::header::AUTHORIZATION,
             HeaderValue::from_static("Bearer global-fake"),
@@ -189,6 +226,10 @@ mod tests {
             HeaderName::from_static(X_GOOG_USER_PROJECT),
             HeaderValue::from_static("global-project"),
         );
+        global_headers.insert(
+            HeaderName::from_static(X_ALLOWED_LOCATIONS),
+            HeaderValue::from_static("0xglobal"),
+        );
 
         let client = echo_server::builder(endpoint)
             .with_credentials(Credentials::from(mock_credentials()))
@@ -198,16 +239,23 @@ mod tests {
 
         let builder = client.builder(reqwest::Method::GET, "/echo".into());
         let mut options = RequestOptions::default();
+        options = with_custom_header(options, "host", "fake.example.com");
         options = with_custom_header(options, "user-agent", "fake-agent");
         options = with_custom_header(options, X_GOOG_USER_PROJECT, "fake-project");
         options = with_custom_header(options, "authorization", "Bearer fake-token");
         options = with_custom_header(options, "x-goog-api-key", "fake-api-key");
+        options = with_custom_header(options, X_ALLOWED_LOCATIONS, "");
 
         let response: serde_json::Value = client
             .execute(builder, Some(json!({})), options)
             .await?
             .into_body();
 
+        assert_eq!(
+            get_header_value(&response, "host").as_deref(),
+            Some(expected_host.as_str()),
+            "custom host should be stripped: {response:?}"
+        );
         assert!(
             get_header_value(&response, "user-agent").is_none(),
             "user-agent should be stripped when unset on options: {response:?}"
@@ -223,6 +271,10 @@ mod tests {
         assert!(
             get_header_value(&response, "x-goog-api-key").is_none(),
             "x-goog-api-key should be stripped when unset on options: {response:?}"
+        );
+        assert!(
+            get_header_value(&response, X_ALLOWED_LOCATIONS).is_none(),
+            "x-allowed-locations should be stripped when unset on credentials: {response:?}"
         );
         Ok(())
     }

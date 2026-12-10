@@ -66,6 +66,7 @@ use crate::credentials::dynamic::{AccessTokenCredentialsProvider, CredentialsPro
 use crate::credentials::{AccessToken, AccessTokenCredentials, CacheableResource, Credentials};
 use crate::errors::{self, CredentialsError};
 use crate::headers_util::AuthHeadersBuilder;
+use crate::http_client::client;
 use crate::retry::Builder as RetryTokenProviderBuilder;
 use crate::token::{CachedTokenProvider, Token, TokenProvider};
 use crate::token_cache::TokenCache;
@@ -331,7 +332,7 @@ impl Builder {
         });
 
         let token_provider = ExternalAccountAuthorizedUserTokenProvider {
-            client: Client::new(),
+            client: client().expect("statically configured HTTP client builder should not fail"),
             client_id: authorized_user.client_id,
             client_secret: authorized_user.client_secret,
             refresh_token: Mutex::new(authorized_user.refresh_token),
@@ -474,8 +475,13 @@ where
             .build()
     }
 
-    async fn universe_domain(&self) -> Option<String> {
-        self.universe_domain.clone()
+    async fn try_universe_domain(&self) -> Result<Option<String>> {
+        Ok(Some(
+            self.universe_domain
+                .as_deref()
+                .unwrap_or(crate::constants::DEFAULT_UNIVERSE_DOMAIN)
+                .to_string(),
+        ))
     }
 }
 
@@ -613,10 +619,14 @@ mod tests {
     }
 
     #[tokio::test]
+    #[allow(deprecated)]
     async fn universe_domain() -> TestResult {
         let json = authorized_user_json("test-token-url".to_string());
         let creds = Builder::new(json.clone()).build()?;
-        assert_eq!(creds.universe_domain().await, None);
+        assert_eq!(
+            creds.universe_domain().await.as_deref(),
+            Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN)
+        );
 
         let mut json = json;
         json["universe_domain"] = "my-universe.com".into();

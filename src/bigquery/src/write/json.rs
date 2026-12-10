@@ -16,39 +16,73 @@
 //!
 //! [`BatchEncoder`][batch::BatchEncoder] encodes a batch of rows,
 //! [`RowEncoder`][row::RowEncoder] decodes one JSON object using [`ColumnMap`],
+//! [`RepeatedEncoder`][repeated::RepeatedEncoder] decodes `REPEATED` arrays,
 //! and [`ValueEncoder`][value::ValueEncoder] converts individual column values.
 
 mod batch;
+mod repeated;
 mod row;
+mod timestamp;
 mod value;
 
 use crate::model::TableFieldSchema;
 use crate::model::table_field_schema::Type;
 use prost_reflect::{FieldDescriptor, MessageDescriptor};
+use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
 use std::collections::HashMap;
+use std::fmt;
 
-/// Pairs a column's protobuf [`FieldDescriptor`] with its BigQuery SQL [`Type`].
+/// Schema metadata for a column or nested `STRUCT` field.
 #[derive(Debug)]
 struct Column {
+    /// Dotted BigQuery path used in error messages (for example, `"user.address.city"`).
+    path: String,
     proto: FieldDescriptor,
     r#type: Type,
+    /// Nested fields for `STRUCT` columns (`None` for other types).
+    /// Boxed so non-`STRUCT` columns stay small instead of reserving space for a [`ColumnMap`].
+    fields: Option<Box<ColumnMap>>,
 }
 
-/// Case-insensitive lookup map from JSON object keys to BigQuery columns.
+impl Column {
+    /// Returns the BigQuery SQL name of this column's type for error messages
+    /// (the element type inside `ARRAY<...>` for `REPEATED` columns).
+    fn sql_type_name(&self) -> &str {
+        match self.r#type {
+            // The Storage Write proto enum calls SQL `FLOAT64` `DOUBLE`.
+            Type::Double => "FLOAT64",
+            _ => self.r#type.name().unwrap_or("UNKNOWN"),
+        }
+    }
+}
+
+/// Case-insensitive lookup map from JSON object keys to BigQuery columns for a
+/// row or nested `STRUCT`.
 ///
 /// Stores each [`Column`] once in `columns`, with `by_exact` handling keys that
 /// match the table schema's exact casing and `by_lower` handling case-insensitive
 /// fallback lookups.
 #[derive(Debug)]
 struct ColumnMap {
+    /// Protobuf message descriptor for constructing rows or nested `STRUCT`s.
+    descriptor: MessageDescriptor,
     columns: Vec<Column>,
     by_exact: HashMap<String, usize>,
     by_lower: HashMap<String, usize>,
 }
 
 impl ColumnMap {
-    /// Builds a [`ColumnMap`] from a record `descriptor` and its validated `fields`.
-    fn new(descriptor: &MessageDescriptor, fields: &[TableFieldSchema]) -> Self {
+    /// Builds a [`ColumnMap`] from a validated schema's `fields` and the
+    /// protobuf `descriptor` generated from them.
+    fn new(descriptor: MessageDescriptor, fields: &[TableFieldSchema]) -> Self {
+        Self::with_prefix(descriptor, fields, None)
+    }
+
+    fn with_prefix(
+        descriptor: MessageDescriptor,
+        fields: &[TableFieldSchema],
+        prefix: Option<&str>,
+    ) -> Self {
         let mut columns = Vec::with_capacity(fields.len());
         let mut by_exact = HashMap::with_capacity(fields.len());
         let mut by_lower = HashMap::with_capacity(fields.len());
@@ -56,14 +90,35 @@ impl ColumnMap {
             let proto = descriptor
                 .get_field_by_name(&field.name)
                 .expect("descriptor built from schema contains every field");
+            let path = match prefix {
+                None => field.name.clone(),
+                Some(prefix) => format!("{prefix}.{}", field.name),
+            };
+            let nested = if field.r#type == Type::Struct {
+                let nested_descriptor = proto
+                    .kind()
+                    .as_message()
+                    .expect("STRUCT field built from schema has a message descriptor")
+                    .clone();
+                Some(Box::new(Self::with_prefix(
+                    nested_descriptor,
+                    &field.fields,
+                    Some(&path),
+                )))
+            } else {
+                None
+            };
             by_exact.insert(field.name.clone(), index);
             by_lower.insert(field.name.to_ascii_lowercase(), index);
             columns.push(Column {
+                path,
                 proto,
                 r#type: field.r#type.clone(),
+                fields: nested,
             });
         }
         Self {
+            descriptor,
             columns,
             by_exact,
             by_lower,
@@ -84,20 +139,126 @@ impl ColumnMap {
     }
 }
 
+/// Safe `serde_json` token visitor that never quotes customer values on type
+/// mismatches and drains rejected containers so malformed JSON still surfaces
+/// as a syntax/EOF error.
+trait JsonVisitor<'de>: Sized {
+    type Value;
+
+    /// Error returned when a JSON token kind is not accepted by this visitor.
+    fn unexpected<E: de::Error>(self) -> E;
+
+    fn visit_null<E: de::Error>(self) -> Result<Self::Value, E> {
+        Err(self.unexpected())
+    }
+
+    fn visit_bool<E: de::Error>(self, _: bool) -> Result<Self::Value, E> {
+        Err(self.unexpected())
+    }
+
+    fn visit_i64<E: de::Error>(self, _: i64) -> Result<Self::Value, E> {
+        Err(self.unexpected())
+    }
+
+    fn visit_u64<E: de::Error>(self, _: u64) -> Result<Self::Value, E> {
+        Err(self.unexpected())
+    }
+
+    fn visit_f64<E: de::Error>(self, _: f64) -> Result<Self::Value, E> {
+        Err(self.unexpected())
+    }
+
+    fn visit_str<E: de::Error>(self, _: &str) -> Result<Self::Value, E> {
+        Err(self.unexpected())
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        while seq.next_element::<de::IgnoredAny>()?.is_some() {}
+        Err(self.unexpected())
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        while map
+            .next_entry::<de::IgnoredAny, de::IgnoredAny>()?
+            .is_some()
+        {}
+        Err(self.unexpected())
+    }
+}
+
+/// Deserializes a JSON value with [`JsonVisitor`], overriding every
+/// `serde_json::Deserializer::deserialize_any` callback so `serde`'s default
+/// error messages never quote customer input values.
+fn deserialize_json<'de, D, V>(deserializer: D, visitor: V) -> Result<V::Value, D::Error>
+where
+    D: Deserializer<'de>,
+    V: JsonVisitor<'de>,
+{
+    struct Adapter<V>(V);
+
+    impl<'de, V: JsonVisitor<'de>> Visitor<'de> for Adapter<V> {
+        type Value = V::Value;
+
+        // Unreachable for `serde_json::Deserializer::deserialize_any` because
+        // every callback is overridden below.
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("a JSON value")
+        }
+
+        fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+            self.0.visit_null()
+        }
+
+        fn visit_bool<E: de::Error>(self, v: bool) -> Result<Self::Value, E> {
+            self.0.visit_bool(v)
+        }
+
+        fn visit_i64<E: de::Error>(self, v: i64) -> Result<Self::Value, E> {
+            self.0.visit_i64(v)
+        }
+
+        fn visit_u64<E: de::Error>(self, v: u64) -> Result<Self::Value, E> {
+            self.0.visit_u64(v)
+        }
+
+        fn visit_f64<E: de::Error>(self, v: f64) -> Result<Self::Value, E> {
+            self.0.visit_f64(v)
+        }
+
+        fn visit_str<E: de::Error>(self, v: &str) -> Result<Self::Value, E> {
+            self.0.visit_str(v)
+        }
+
+        fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+            self.0.visit_seq(seq)
+        }
+
+        fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+            self.0.visit_map(map)
+        }
+    }
+
+    deserializer.deserialize_any(Adapter(visitor))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::model::TableSchema;
+    use crate::model::table_field_schema::{FieldElementType, Mode};
     use crate::write::schema::{build_message_descriptor, table_schema_to_descriptor};
+    use anyhow::Context;
     use prost_reflect::Kind;
     use static_assertions::assert_impl_all;
 
     assert_impl_all!(ColumnMap: std::fmt::Debug, Send, Sync);
 
+    fn col(name: &str, r#type: Type) -> TableFieldSchema {
+        TableFieldSchema::new().set_name(name).set_type(r#type)
+    }
+
     #[test]
     fn column_map_matches_keys_ignoring_ascii_case() {
-        let col =
-            |name: &str, r#type: Type| TableFieldSchema::new().set_name(name).set_type(r#type);
         let schema = TableSchema::new().set_fields([
             col("user_id", Type::String),
             col("UserId", Type::Int64),
@@ -105,7 +266,7 @@ mod tests {
         ]);
         let proto = table_schema_to_descriptor(&schema).expect("valid schema");
         let root = build_message_descriptor(proto).expect("valid descriptor");
-        let map = ColumnMap::new(&root, &schema.fields);
+        let map = ColumnMap::new(root, &schema.fields);
 
         let want_user_id = (1, "user_id", Kind::String, &Type::String);
         let want_userid = (2, "UserId", Kind::Int64, &Type::Int64);
@@ -125,6 +286,8 @@ mod tests {
                 &(c.proto.number(), c.proto.name(), c.proto.kind(), &c.r#type),
                 want
             );
+            assert_eq!(c.path, c.proto.name());
+            assert!(c.fields.is_none());
         }
 
         for key in ["", "missing", "CAFÉ", "user_\u{0130}d", "\u{212A}"] {
@@ -133,11 +296,124 @@ mod tests {
     }
 
     #[test]
+    fn column_map_builds_nested_struct_paths() -> anyhow::Result<()> {
+        let schema = TableSchema::new().set_fields([
+            col("User", Type::Struct).set_fields([
+                col("Address", Type::Struct).set_fields([col("City", Type::String)]),
+                col("Window", Type::Range)
+                    .set_range_element_type(FieldElementType::new().set_type(Type::Date)),
+            ]),
+            col("Items", Type::Struct)
+                .set_mode(Mode::Repeated)
+                .set_fields([col("Id", Type::Int64)]),
+            col("Raw", Type::Struct).set_fields([col("V", Type::Int64)]),
+            col("Ts", Type::Struct).set_fields([col("V", Type::Timestamp)]),
+        ]);
+        let proto = table_schema_to_descriptor(&schema)?;
+        let root = build_message_descriptor(proto)?;
+        let map = ColumnMap::new(root, &schema.fields);
+
+        let user = map.get("user").context("User")?;
+        let user_fields = user.fields.as_deref().context("User fields")?;
+        assert_eq!(user.path, "User");
+        assert_eq!(
+            user.proto.kind().as_message(),
+            Some(&user_fields.descriptor)
+        );
+        assert!(user_fields.get("Items").is_none());
+
+        let city = user_fields
+            .get("address")
+            .and_then(|c| c.fields.as_deref())
+            .and_then(|m| m.get("CITY"))
+            .context("User.Address.City")?;
+        assert_eq!(city.path, "User.Address.City");
+        assert!(city.fields.is_none());
+
+        // `RANGE` is a message field, not a `STRUCT`, so `fields` stays `None`.
+        let window = user_fields.get("window").context("User.Window")?;
+        assert_eq!(window.path, "User.Window");
+        assert!(window.fields.is_none());
+
+        let item_id = map
+            .get("items")
+            .and_then(|c| c.fields.as_deref())
+            .and_then(|m| m.get("id"))
+            .context("Items.Id")?;
+        assert_eq!(item_id.path, "Items.Id");
+
+        // Two `STRUCT` columns sharing a deduplicated descriptor still keep
+        // separate SQL types and paths.
+        let raw_fields = map
+            .get("Raw")
+            .and_then(|c| c.fields.as_deref())
+            .context("Raw fields")?;
+        let ts_fields = map
+            .get("Ts")
+            .and_then(|c| c.fields.as_deref())
+            .context("Ts fields")?;
+        assert_eq!(raw_fields.descriptor, ts_fields.descriptor);
+        let raw_v = raw_fields.get("V").context("Raw.V")?;
+        let ts_v = ts_fields.get("v").context("Ts.V")?;
+        assert_eq!(raw_v.proto, ts_v.proto);
+        assert_eq!(
+            (raw_v.path.as_str(), &raw_v.r#type),
+            ("Raw.V", &Type::Int64)
+        );
+        assert_eq!(
+            (ts_v.path.as_str(), &ts_v.r#type),
+            ("Ts.V", &Type::Timestamp)
+        );
+        Ok(())
+    }
+
+    #[test]
     fn empty_schema() {
         let proto = table_schema_to_descriptor(&TableSchema::new()).expect("empty schema");
         let root = build_message_descriptor(proto).expect("valid descriptor");
-        let map = ColumnMap::new(&root, &[]);
+        let map = ColumnMap::new(root, &[]);
         assert!(map.get("").is_none());
         assert!(map.get("id").is_none());
+    }
+
+    #[test]
+    fn json_visitor_rejects_tokens_without_leaking_values() {
+        struct RejectAll;
+
+        impl<'de> JsonVisitor<'de> for RejectAll {
+            type Value = ();
+
+            fn unexpected<E: de::Error>(self) -> E {
+                de::Error::custom("rejected")
+            }
+        }
+
+        for json in [
+            "null",
+            "true",
+            "false",
+            "12345",
+            "-12345",
+            "123.45",
+            r#""secret_pii""#,
+            r#"["secret_pii"]"#,
+            r#"{"k": "secret_pii"}"#,
+        ] {
+            let mut de = serde_json::Deserializer::from_str(json);
+            let err = deserialize_json(&mut de, RejectAll).expect_err(json);
+            assert!(err.is_data(), "{json}: {err}");
+            let msg = err.to_string();
+            assert!(msg.starts_with("rejected"), "{json}: {msg}");
+            for forbidden in ["secret_pii", "12345", "123.45", "true", "false"] {
+                assert!(!msg.contains(forbidden), "{json}: {msg}");
+            }
+        }
+
+        for bad_json in [r#"["secret_pii","#, r#"{"secret_pii": [1,"#] {
+            let mut de = serde_json::Deserializer::from_str(bad_json);
+            let err = deserialize_json(&mut de, RejectAll).expect_err(bad_json);
+            assert!(!err.is_data(), "{bad_json}: {err}");
+            assert!(!err.to_string().contains("secret_pii"), "{bad_json}: {err}");
+        }
     }
 }

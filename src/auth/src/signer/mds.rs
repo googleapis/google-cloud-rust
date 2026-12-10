@@ -87,11 +87,12 @@ mod tests {
     use crate::credentials::tests::MockCredentials;
     use crate::credentials::{CacheableResource, Credentials, EntityTag};
     use crate::mds::MDS_DEFAULT_URI;
+    use crate::mds::test_helpers::mds_ok;
     use base64::{Engine, prelude::BASE64_STANDARD};
     use http::HeaderMap;
     use http::header::{HeaderName, HeaderValue};
     use httptest::matchers::{all_of, contains, request};
-    use httptest::responders::{json_encoded, status_code};
+    use httptest::responders::json_encoded;
     use httptest::{Expectation, Server};
     use serde_json::json;
     use serial_test::serial;
@@ -105,7 +106,7 @@ mod tests {
         server.expect(
             Expectation::matching(all_of![request::path(format!("{MDS_DEFAULT_URI}/email")),])
                 .times(1)
-                .respond_with(status_code(200).body("test-client-email")),
+                .respond_with(mds_ok().body("test-client-email")),
         );
         let mock = MockCredentials::new();
         let creds = Credentials::from(mock);
@@ -128,7 +129,7 @@ mod tests {
         server.expect(
             Expectation::matching(all_of![request::path(format!("{MDS_DEFAULT_URI}/email")),])
                 .times(1)
-                .respond_with(status_code(200).body("test-client-email")),
+                .respond_with(mds_ok().body("test-client-email")),
         );
         server.expect(
             Expectation::matching(all_of![

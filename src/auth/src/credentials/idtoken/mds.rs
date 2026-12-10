@@ -344,6 +344,7 @@ mod tests {
         find_source_error, get_mock_auth_retry_policy, get_mock_backoff_policy,
         get_mock_retry_throttler,
     };
+    use crate::mds::test_helpers::mds_ok;
     use crate::mds::{GCE_METADATA_HOST_ENV_VAR, MDS_DEFAULT_URI};
     use httptest::cycle;
     use httptest::matchers::{all_of, contains, request, url_decoded};
@@ -403,7 +404,7 @@ mod tests {
             .respond_with(cycle![
                 status_code(503).body("try-again"),
                 status_code(503).body("try-again"),
-                status_code(200).body(token_string.clone()),
+                mds_ok().body(token_string.clone()),
             ]),
         );
 
@@ -437,7 +438,7 @@ mod tests {
                 request::query(url_decoded(contains(("format", format_str)))),
                 request::query(url_decoded(contains(("licenses", "TRUE"))))
             ])
-            .respond_with(status_code(200).body(token_string.clone())),
+            .respond_with(mds_ok().body(token_string.clone())),
         );
 
         let creds = Builder::new(audience)
@@ -462,7 +463,7 @@ mod tests {
                 request::path(format!("{MDS_DEFAULT_URI}/identity")),
                 request::query(url_decoded(contains(("audience", audience))))
             ])
-            .respond_with(status_code(200).body(token_string.clone())),
+            .respond_with(mds_ok().body(token_string.clone())),
         );
 
         let addr = server.addr().to_string();
@@ -515,7 +516,7 @@ mod tests {
                 request::query(url_decoded(contains(("audience", audience))))
             ])
             .times(1)
-            .respond_with(status_code(200).body(token_string.clone())),
+            .respond_with(mds_ok().body(token_string.clone())),
         );
 
         let creds = Builder::new(audience)

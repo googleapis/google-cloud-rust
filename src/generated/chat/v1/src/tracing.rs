@@ -532,6 +532,20 @@ where
     }
 
     #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn update_thread_read_state(
+        &self,
+        req: crate::model::UpdateThreadReadStateRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::ThreadReadState>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::ChatService::update_thread_read_state",
+            self.inner.update_thread_read_state(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
     async fn get_thread_read_state(
         &self,
         req: crate::model::GetThreadReadStateRequest,

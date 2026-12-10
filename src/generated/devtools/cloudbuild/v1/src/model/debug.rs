@@ -147,6 +147,19 @@ impl std::fmt::Debug for super::Source {
     }
 }
 
+impl std::fmt::Debug for super::DeveloperConnectConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("DeveloperConnectConfig");
+        debug_struct.field("git_repository_link", &self.git_repository_link);
+        debug_struct.field("dir", &self.dir);
+        debug_struct.field("revision", &self.revision);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
 impl std::fmt::Debug for super::BuiltImage {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("BuiltImage");
@@ -154,6 +167,7 @@ impl std::fmt::Debug for super::BuiltImage {
         debug_struct.field("digest", &self.digest);
         debug_struct.field("push_timing", &self.push_timing);
         debug_struct.field("artifact_registry_package", &self.artifact_registry_package);
+        debug_struct.field("oci_media_type", &self.oci_media_type);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -217,6 +231,21 @@ impl std::fmt::Debug for super::UploadedNpmPackage {
     }
 }
 
+impl std::fmt::Debug for super::UploadedGenericArtifact {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("UploadedGenericArtifact");
+        debug_struct.field("uri", &self.uri);
+        debug_struct.field("artifact_fingerprint", &self.artifact_fingerprint);
+        debug_struct.field("file_hashes", &self.file_hashes);
+        debug_struct.field("push_timing", &self.push_timing);
+        debug_struct.field("artifact_registry_package", &self.artifact_registry_package);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
 impl std::fmt::Debug for super::BuildStep {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("BuildStep");
@@ -238,6 +267,20 @@ impl std::fmt::Debug for super::BuildStep {
         debug_struct.field("allow_exit_codes", &self.allow_exit_codes);
         debug_struct.field("script", &self.script);
         debug_struct.field("automap_substitutions", &self.automap_substitutions);
+        debug_struct.field("results", &self.results);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::StepResult {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("StepResult");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("attestation_content", &self.attestation_content);
+        debug_struct.field("attestation_type", &self.attestation_type);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -265,11 +308,43 @@ impl std::fmt::Debug for super::Results {
         debug_struct.field("artifact_manifest", &self.artifact_manifest);
         debug_struct.field("num_artifacts", &self.num_artifacts);
         debug_struct.field("build_step_outputs", &self.build_step_outputs);
+        debug_struct.field("build_step_results", &self.build_step_results);
         debug_struct.field("artifact_timing", &self.artifact_timing);
         debug_struct.field("python_packages", &self.python_packages);
         debug_struct.field("maven_artifacts", &self.maven_artifacts);
         debug_struct.field("go_modules", &self.go_modules);
         debug_struct.field("npm_packages", &self.npm_packages);
+        debug_struct.field("generic_artifacts", &self.generic_artifacts);
+        debug_struct.field("resource_usage", &self.resource_usage);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::BuildResourceUsage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("BuildResourceUsage");
+        debug_struct.field("total_cpu_duration", &self.total_cpu_duration);
+        debug_struct.field("average_cpu_utilization", &self.average_cpu_utilization);
+        debug_struct.field("peak_cpu_utilization", &self.peak_cpu_utilization);
+        debug_struct.field(
+            "average_memory_utilization",
+            &self.average_memory_utilization,
+        );
+        debug_struct.field("peak_memory_utilization", &self.peak_memory_utilization);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::BuildStepResults {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("BuildStepResults");
+        debug_struct.field("results", &self.results);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -365,6 +440,18 @@ impl std::fmt::Debug for super::Dependency {
     }
 }
 
+impl std::fmt::Debug for super::dependency::GenericArtifactDependency {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("GenericArtifactDependency");
+        debug_struct.field("resource", &self.resource);
+        debug_struct.field("dest_path", &self.dest_path);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
 impl std::fmt::Debug for super::dependency::GitSourceDependency {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("GitSourceDependency");
@@ -423,6 +510,8 @@ impl std::fmt::Debug for super::Artifacts {
         debug_struct.field("go_modules", &self.go_modules);
         debug_struct.field("python_packages", &self.python_packages);
         debug_struct.field("npm_packages", &self.npm_packages);
+        debug_struct.field("oci", &self.oci);
+        debug_struct.field("generic_artifacts", &self.generic_artifacts);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -451,6 +540,7 @@ impl std::fmt::Debug for super::artifacts::MavenArtifact {
         debug_struct.field("artifact_id", &self.artifact_id);
         debug_struct.field("group_id", &self.group_id);
         debug_struct.field("version", &self.version);
+        debug_struct.field("deploy_folder", &self.deploy_folder);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -491,6 +581,31 @@ impl std::fmt::Debug for super::artifacts::NpmPackage {
         let mut debug_struct = f.debug_struct("NpmPackage");
         debug_struct.field("repository", &self.repository);
         debug_struct.field("package_path", &self.package_path);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::artifacts::Oci {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("Oci");
+        debug_struct.field("file", &self.file);
+        debug_struct.field("registry_path", &self.registry_path);
+        debug_struct.field("tags", &self.tags);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::artifacts::GenericArtifact {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("GenericArtifact");
+        debug_struct.field("registry_path", &self.registry_path);
+        debug_struct.field("folder", &self.folder);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -774,16 +889,26 @@ impl std::fmt::Debug for super::BuildTrigger {
         debug_struct.field("github", &self.github);
         debug_struct.field("pubsub_config", &self.pubsub_config);
         debug_struct.field("webhook_config", &self.webhook_config);
+        debug_struct.field(
+            "bitbucket_server_trigger_config",
+            &self.bitbucket_server_trigger_config,
+        );
         debug_struct.field("create_time", &self.create_time);
         debug_struct.field("disabled", &self.disabled);
         debug_struct.field("substitutions", &self.substitutions);
         debug_struct.field("ignored_files", &self.ignored_files);
         debug_struct.field("included_files", &self.included_files);
-        debug_struct.field("filter", &self.filter);
         debug_struct.field("source_to_build", &self.source_to_build);
         debug_struct.field("approval_config", &self.approval_config);
+        debug_struct.field("filter", &self.filter);
         debug_struct.field("service_account", &self.service_account);
+        debug_struct.field("event_type", &self.event_type);
+        debug_struct.field("include_build_logs", &self.include_build_logs);
         debug_struct.field("repository_event_config", &self.repository_event_config);
+        debug_struct.field(
+            "developer_connect_event_config",
+            &self.developer_connect_event_config,
+        );
         debug_struct.field("build_template", &self.build_template);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
@@ -805,12 +930,29 @@ impl std::fmt::Debug for super::RepositoryEventConfig {
     }
 }
 
+impl std::fmt::Debug for super::DeveloperConnectEventConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("DeveloperConnectEventConfig");
+        debug_struct.field("git_repository_link", &self.git_repository_link);
+        debug_struct.field("git_repository_link_type", &self.git_repository_link_type);
+        debug_struct.field("filter", &self.filter);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
 impl std::fmt::Debug for super::GitHubEventsConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("GitHubEventsConfig");
         debug_struct.field("installation_id", &self.installation_id);
         debug_struct.field("owner", &self.owner);
         debug_struct.field("name", &self.name);
+        debug_struct.field(
+            "enterprise_config_resource_name",
+            &self.enterprise_config_resource_name,
+        );
         debug_struct.field("event", &self.event);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
@@ -838,6 +980,24 @@ impl std::fmt::Debug for super::WebhookConfig {
         let mut debug_struct = f.debug_struct("WebhookConfig");
         debug_struct.field("state", &self.state);
         debug_struct.field("auth_method", &self.auth_method);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::BitbucketServerTriggerConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("BitbucketServerTriggerConfig");
+        debug_struct.field("repo_slug", &self.repo_slug);
+        debug_struct.field("project_key", &self.project_key);
+        debug_struct.field(
+            "bitbucket_server_config_resource",
+            &self.bitbucket_server_config_resource,
+        );
+        debug_struct.field("bitbucket_server_config", &self.bitbucket_server_config);
+        debug_struct.field("event", &self.event);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -971,8 +1131,10 @@ impl std::fmt::Debug for super::BuildOptions {
             &self.default_logs_bucket_behavior,
         );
         debug_struct.field("enable_structured_logging", &self.enable_structured_logging);
+        debug_struct.field("pubsub_topic", &self.pubsub_topic);
         debug_struct.field("worker_release", &self.worker_release);
         debug_struct.field("resolved_worker_release", &self.resolved_worker_release);
+        debug_struct.field("ranked_machine_series", &self.ranked_machine_series);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -986,6 +1148,31 @@ impl std::fmt::Debug for super::build_options::PoolOption {
         debug_struct.field("name", &self.name);
         debug_struct.field("worker_release", &self.worker_release);
         debug_struct.field("resolved_worker_release", &self.resolved_worker_release);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::WebhookRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("WebhookRequest");
+        debug_struct.field("body", &self.body);
+        debug_struct.field("webhook_key", &self.webhook_key);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::RegionalWebhookRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("RegionalWebhookRequest");
+        debug_struct.field("location", &self.location);
+        debug_struct.field("body", &self.body);
+        debug_struct.field("webhook_key", &self.webhook_key);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -1018,6 +1205,262 @@ impl std::fmt::Debug for super::ReceiveTriggerWebhookResponse {
     }
 }
 
+impl std::fmt::Debug for super::BitbucketServerConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("BitbucketServerConfig");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("host_uri", &self.host_uri);
+        debug_struct.field("secrets", &self.secrets);
+        debug_struct.field("create_time", &self.create_time);
+        debug_struct.field("username", &self.username);
+        debug_struct.field("webhook_key", &self.webhook_key);
+        debug_struct.field("api_key", &self.api_key);
+        debug_struct.field("connected_repositories", &self.connected_repositories);
+        debug_struct.field("peered_network", &self.peered_network);
+        debug_struct.field("ssl_ca", &self.ssl_ca);
+        debug_struct.field("peered_network_ip_range", &self.peered_network_ip_range);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::BitbucketServerSecrets {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("BitbucketServerSecrets");
+        debug_struct.field(
+            "admin_access_token_version_name",
+            &self.admin_access_token_version_name,
+        );
+        debug_struct.field(
+            "read_access_token_version_name",
+            &self.read_access_token_version_name,
+        );
+        debug_struct.field(
+            "webhook_secret_version_name",
+            &self.webhook_secret_version_name,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::CreateBitbucketServerConfigRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("CreateBitbucketServerConfigRequest");
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("bitbucket_server_config", &self.bitbucket_server_config);
+        debug_struct.field(
+            "bitbucket_server_config_id",
+            &self.bitbucket_server_config_id,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::UpdateBitbucketServerConfigRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("UpdateBitbucketServerConfigRequest");
+        debug_struct.field("bitbucket_server_config", &self.bitbucket_server_config);
+        debug_struct.field("update_mask", &self.update_mask);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::GetBitbucketServerConfigRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("GetBitbucketServerConfigRequest");
+        debug_struct.field("name", &self.name);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ListBitbucketServerConfigsRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListBitbucketServerConfigsRequest");
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ListBitbucketServerConfigsResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListBitbucketServerConfigsResponse");
+        debug_struct.field("bitbucket_server_configs", &self.bitbucket_server_configs);
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::RemoveBitbucketServerConnectedRepositoryRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("RemoveBitbucketServerConnectedRepositoryRequest");
+        debug_struct.field("config", &self.config);
+        debug_struct.field("connected_repository", &self.connected_repository);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::DeleteBitbucketServerConfigRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("DeleteBitbucketServerConfigRequest");
+        debug_struct.field("name", &self.name);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::BatchCreateBitbucketServerConnectedRepositoriesRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("BatchCreateBitbucketServerConnectedRepositoriesRequest");
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("requests", &self.requests);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::CreateBitbucketServerConnectedRepositoryRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("CreateBitbucketServerConnectedRepositoryRequest");
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field(
+            "bitbucket_server_connected_repository",
+            &self.bitbucket_server_connected_repository,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::BatchCreateBitbucketServerConnectedRepositoriesResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("BatchCreateBitbucketServerConnectedRepositoriesResponse");
+        debug_struct.field(
+            "bitbucket_server_connected_repositories",
+            &self.bitbucket_server_connected_repositories,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::BitbucketServerConnectedRepository {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("BitbucketServerConnectedRepository");
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("repo", &self.repo);
+        debug_struct.field("status", &self.status);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata");
+        debug_struct.field("config", &self.config);
+        debug_struct.field("create_time", &self.create_time);
+        debug_struct.field("complete_time", &self.complete_time);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::BitbucketServerRepositoryId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("BitbucketServerRepositoryId");
+        debug_struct.field("project_key", &self.project_key);
+        debug_struct.field("repo_slug", &self.repo_slug);
+        debug_struct.field("webhook_id", &self.webhook_id);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::BitbucketServerRepository {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("BitbucketServerRepository");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("display_name", &self.display_name);
+        debug_struct.field("description", &self.description);
+        debug_struct.field("browse_uri", &self.browse_uri);
+        debug_struct.field("repo_id", &self.repo_id);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ListBitbucketServerRepositoriesRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListBitbucketServerRepositoriesRequest");
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ListBitbucketServerRepositoriesResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListBitbucketServerRepositoriesResponse");
+        debug_struct.field(
+            "bitbucket_server_repositories",
+            &self.bitbucket_server_repositories,
+        );
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
 impl std::fmt::Debug for super::GitHubEnterpriseConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("GitHubEnterpriseConfig");
@@ -1040,6 +1483,10 @@ impl std::fmt::Debug for super::GitHubEnterpriseConfig {
 impl std::fmt::Debug for super::GitHubEnterpriseSecrets {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("GitHubEnterpriseSecrets");
+        debug_struct.field("private_key_name", &self.private_key_name);
+        debug_struct.field("webhook_secret_name", &self.webhook_secret_name);
+        debug_struct.field("oauth_secret_name", &self.oauth_secret_name);
+        debug_struct.field("oauth_client_id_name", &self.oauth_client_id_name);
         debug_struct.field("private_key_version_name", &self.private_key_version_name);
         debug_struct.field(
             "webhook_secret_version_name",
@@ -1050,6 +1497,81 @@ impl std::fmt::Debug for super::GitHubEnterpriseSecrets {
             "oauth_client_id_version_name",
             &self.oauth_client_id_version_name,
         );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::CreateGitHubEnterpriseConfigRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("CreateGitHubEnterpriseConfigRequest");
+        debug_struct.field("project_id", &self.project_id);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("config", &self.config);
+        debug_struct.field("ghe_config_id", &self.ghe_config_id);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::UpdateGitHubEnterpriseConfigRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("UpdateGitHubEnterpriseConfigRequest");
+        debug_struct.field("github_enterprise_config", &self.github_enterprise_config);
+        debug_struct.field("update_mask", &self.update_mask);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::GetGitHubEnterpriseConfigRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("GetGitHubEnterpriseConfigRequest");
+        debug_struct.field("project_id", &self.project_id);
+        debug_struct.field("config_id", &self.config_id);
+        debug_struct.field("name", &self.name);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ListGithubEnterpriseConfigsRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListGithubEnterpriseConfigsRequest");
+        debug_struct.field("project_id", &self.project_id);
+        debug_struct.field("parent", &self.parent);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ListGithubEnterpriseConfigsResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListGithubEnterpriseConfigsResponse");
+        debug_struct.field("configs", &self.configs);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::DeleteGitHubEnterpriseConfigRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("DeleteGitHubEnterpriseConfigRequest");
+        debug_struct.field("project_id", &self.project_id);
+        debug_struct.field("config_id", &self.config_id);
+        debug_struct.field("name", &self.name);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -1094,6 +1616,7 @@ impl std::fmt::Debug for super::private_pool_v_1_config::WorkerConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("WorkerConfig");
         debug_struct.field("machine_type", &self.machine_type);
+        debug_struct.field("ranked_machine_series", &self.ranked_machine_series);
         debug_struct.field("disk_size_gb", &self.disk_size_gb);
         debug_struct.field(
             "enable_nested_virtualization",
@@ -1243,6 +1766,97 @@ impl std::fmt::Debug for super::DeleteWorkerPoolOperationMetadata {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("DeleteWorkerPoolOperationMetadata");
         debug_struct.field("worker_pool", &self.worker_pool);
+        debug_struct.field("create_time", &self.create_time);
+        debug_struct.field("complete_time", &self.complete_time);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::CreateGitHubEnterpriseConfigOperationMetadata {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("CreateGitHubEnterpriseConfigOperationMetadata");
+        debug_struct.field("github_enterprise_config", &self.github_enterprise_config);
+        debug_struct.field("create_time", &self.create_time);
+        debug_struct.field("complete_time", &self.complete_time);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::UpdateGitHubEnterpriseConfigOperationMetadata {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("UpdateGitHubEnterpriseConfigOperationMetadata");
+        debug_struct.field("github_enterprise_config", &self.github_enterprise_config);
+        debug_struct.field("create_time", &self.create_time);
+        debug_struct.field("complete_time", &self.complete_time);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::DeleteGitHubEnterpriseConfigOperationMetadata {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("DeleteGitHubEnterpriseConfigOperationMetadata");
+        debug_struct.field("github_enterprise_config", &self.github_enterprise_config);
+        debug_struct.field("create_time", &self.create_time);
+        debug_struct.field("complete_time", &self.complete_time);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ProcessAppManifestCallbackOperationMetadata {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ProcessAppManifestCallbackOperationMetadata");
+        debug_struct.field("github_enterprise_config", &self.github_enterprise_config);
+        debug_struct.field("create_time", &self.create_time);
+        debug_struct.field("complete_time", &self.complete_time);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::CreateBitbucketServerConfigOperationMetadata {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("CreateBitbucketServerConfigOperationMetadata");
+        debug_struct.field("bitbucket_server_config", &self.bitbucket_server_config);
+        debug_struct.field("create_time", &self.create_time);
+        debug_struct.field("complete_time", &self.complete_time);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::UpdateBitbucketServerConfigOperationMetadata {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("UpdateBitbucketServerConfigOperationMetadata");
+        debug_struct.field("bitbucket_server_config", &self.bitbucket_server_config);
+        debug_struct.field("create_time", &self.create_time);
+        debug_struct.field("complete_time", &self.complete_time);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::DeleteBitbucketServerConfigOperationMetadata {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("DeleteBitbucketServerConfigOperationMetadata");
+        debug_struct.field("bitbucket_server_config", &self.bitbucket_server_config);
         debug_struct.field("create_time", &self.create_time);
         debug_struct.field("complete_time", &self.complete_time);
         if !self._unknown_fields.is_empty() {

@@ -74,7 +74,6 @@ mod spanner {
             .await?;
             integration_tests_spanner::query::multi_use_read_only_transaction_interleaved(db_client)
                 .await?;
-            integration_tests_spanner::query::inline_begin_fallback(db_client).await?;
             integration_tests_spanner::query::query_with_options(db_client).await?;
             integration_tests_spanner::query::query_plan(db_client).await?;
             integration_tests_spanner::query::query_profile(db_client).await?;
@@ -240,11 +239,6 @@ mod spanner {
                 .await?;
             integration_tests_spanner::batch_read_only_transaction::parallel_partition_execution(db_client)
                 .await?;
-            Ok(())
-        }
-
-        async fn run_read_only_transaction_concurrent_queries_tests(_db_client: &DatabaseClient) -> anyhow::Result<()> {
-            integration_tests_spanner::read_only_transaction_concurrent_queries::test_concurrent_explicit_begin_with_snapshot_consistency().await?;
             Ok(())
         }
 

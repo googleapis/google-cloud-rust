@@ -1242,6 +1242,16 @@ fn is_read_write_begin(selector: Option<&TransactionSelector>) -> bool {
     }
 }
 
+fn resolve_location_aware_routing_enabled(
+    configured: Option<bool>,
+    env_value: Option<&str>,
+) -> bool {
+    env_value
+        .and_then(crate::env::parse_bool_env)
+        .or(configured)
+        .unwrap_or(false)
+}
+
 /// A builder for [DatabaseClient].
 #[derive(Clone, Debug)]
 pub struct DatabaseClientBuilder {
@@ -1366,6 +1376,7 @@ impl DatabaseClientBuilder {
                 self.spanner.instance_type(),
                 &database_name,
                 self.spanner.is_emulator(),
+                self.spanner.is_stub(),
                 self.spanner.export_builtin_metrics_to_cloud_monitoring(),
                 self.spanner.export_builtin_metrics_to_custom_provider(),
                 self.spanner.meter_provider(),
@@ -1379,18 +1390,17 @@ impl DatabaseClientBuilder {
                 self.spanner.instance_type(),
                 &database_name,
                 self.spanner.is_emulator(),
+                self.spanner.is_stub(),
             )
             .await,
         );
         // TODO: Enable location-aware routing by default for Omni instances once fully stabilized.
-        let location_aware_routing_enabled = self
-            .location_aware_routing_enabled
-            .or_else(|| {
-                env::var("GOOGLE_SPANNER_EXPERIMENTAL_LOCATION_API")
-                    .ok()
-                    .and_then(|v| v.parse::<bool>().ok())
-            })
-            .unwrap_or(false);
+        let location_aware_routing_enabled = resolve_location_aware_routing_enabled(
+            self.location_aware_routing_enabled,
+            env::var("GOOGLE_SPANNER_EXPERIMENTAL_LOCATION_API")
+                .ok()
+                .as_deref(),
+        );
 
         // Used to create, and every 7 days rotate, the multiplexed session.
         let session_options = DatabaseClient::attach_resource_prefix_header(
@@ -6384,5 +6394,41 @@ mod tests {
         // 3. No-op when transaction ID is None or empty
         database_client.post_route_commit(None, None, &success_commit);
         database_client.post_route_commit(Some(Bytes::new()), None, &success_commit);
+    }
+
+    #[test]
+    fn resolve_location_aware_routing_enabled_precedence() {
+        assert!(!resolve_location_aware_routing_enabled(None, None));
+        assert!(resolve_location_aware_routing_enabled(Some(true), None));
+        assert!(!resolve_location_aware_routing_enabled(Some(false), None));
+
+        assert!(
+            resolve_location_aware_routing_enabled(Some(false), Some("true")),
+            "env var true must override programmatic false"
+        );
+        assert!(
+            resolve_location_aware_routing_enabled(Some(false), Some("TRUE")),
+            "uppercase env var TRUE must override programmatic false"
+        );
+        assert!(
+            resolve_location_aware_routing_enabled(Some(false), Some(" true ")),
+            "whitespace-padded env var true must override programmatic false"
+        );
+        assert!(
+            !resolve_location_aware_routing_enabled(Some(true), Some("false")),
+            "env var false must override programmatic true"
+        );
+        assert!(
+            !resolve_location_aware_routing_enabled(Some(true), Some("False")),
+            "mixed-case env var False must override programmatic true"
+        );
+        assert!(
+            resolve_location_aware_routing_enabled(Some(true), Some("")),
+            "empty env var must fall back to programmatic setting"
+        );
+        assert!(
+            resolve_location_aware_routing_enabled(Some(true), Some("invalid")),
+            "unparsable env var must fall back to programmatic setting"
+        );
     }
 }

@@ -117,6 +117,11 @@ where
         let cached_token = self.token_provider.token(extensions).await?;
         AuthHeadersBuilder::for_api_key(&cached_token).build()
     }
+
+    async fn try_universe_domain(&self) -> Result<Option<String>> {
+        // API keys are not tied to a specific universe domain.
+        Ok(None)
+    }
 }
 
 #[cfg(test)]
@@ -195,6 +200,14 @@ mod tests {
             CacheableResource::NotModified => CacheableResource::<HeaderMap>::NotModified,
         };
 
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn universe_domain() -> TestResult {
+        let creds = Builder::new("test-api-key").build();
+        assert_eq!(creds.try_universe_domain().await?, None);
         Ok(())
     }
 }

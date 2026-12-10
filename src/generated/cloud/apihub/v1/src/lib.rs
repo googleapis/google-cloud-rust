@@ -27,6 +27,7 @@
 //!
 //! # Available Clients
 //!
+//! * [ApiHubAddon](client/struct.ApiHubAddon.html)
 //! * [ApiHub](client/struct.ApiHub.html)
 //! * [ApiHubDependencies](client/struct.ApiHubDependencies.html)
 //! * [ApiHubCollect](client/struct.ApiHubCollect.html)
@@ -64,14 +65,14 @@ pub mod stub;
 ///
 /// # Example
 /// ```
-/// # use google_cloud_apihub_v1::client::ApiHub;
+/// # use google_cloud_apihub_v1::client::ApiHubAddon;
 /// use google_cloud_gax::paginator::ItemPaginator as _;
 /// async fn sample(
 ///    project_id: &str,
 ///    location_id: &str,
 /// ) -> anyhow::Result<()> {
-///     let client = ApiHub::builder().build().await?;
-///     let mut list = client.list_apis()
+///     let client = ApiHubAddon::builder().build().await?;
+///     let mut list = client.list_addons()
 ///         .set_parent(format!("projects/{project_id}/locations/{location_id}"))
 ///         .by_item();
 ///     while let Some(item) = list.next().await.transpose()? {

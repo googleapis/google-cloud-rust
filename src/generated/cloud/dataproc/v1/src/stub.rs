@@ -222,6 +222,282 @@ pub trait BatchController: std::fmt::Debug + Send + Sync {
         gaxi::unimplemented::unimplemented_stub()
     }
 
+    /// Implements [super::client::BatchController::search_spark_applications].
+    fn search_spark_applications(
+        &self,
+        _req: crate::model::SearchSparkApplicationsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::SearchSparkApplicationsResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::access_spark_application].
+    fn access_spark_application(
+        &self,
+        _req: crate::model::AccessSparkApplicationRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::AccessSparkApplicationResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::search_spark_application_jobs].
+    fn search_spark_application_jobs(
+        &self,
+        _req: crate::model::SearchSparkApplicationJobsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::SearchSparkApplicationJobsResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::access_spark_application_job].
+    fn access_spark_application_job(
+        &self,
+        _req: crate::model::AccessSparkApplicationJobRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::AccessSparkApplicationJobResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::search_spark_application_stages].
+    fn search_spark_application_stages(
+        &self,
+        _req: crate::model::SearchSparkApplicationStagesRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::SearchSparkApplicationStagesResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::search_spark_application_stage_attempts].
+    fn search_spark_application_stage_attempts(
+        &self,
+        _req: crate::model::SearchSparkApplicationStageAttemptsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SearchSparkApplicationStageAttemptsResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::access_spark_application_stage_attempt].
+    fn access_spark_application_stage_attempt(
+        &self,
+        _req: crate::model::AccessSparkApplicationStageAttemptRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::AccessSparkApplicationStageAttemptResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::search_spark_application_stage_attempt_tasks].
+    fn search_spark_application_stage_attempt_tasks(
+        &self,
+        _req: crate::model::SearchSparkApplicationStageAttemptTasksRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SearchSparkApplicationStageAttemptTasksResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::search_spark_application_executors].
+    fn search_spark_application_executors(
+        &self,
+        _req: crate::model::SearchSparkApplicationExecutorsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SearchSparkApplicationExecutorsResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::search_spark_application_executor_stage_summary].
+    fn search_spark_application_executor_stage_summary(
+        &self,
+        _req: crate::model::SearchSparkApplicationExecutorStageSummaryRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SearchSparkApplicationExecutorStageSummaryResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::search_spark_application_sql_queries].
+    fn search_spark_application_sql_queries(
+        &self,
+        _req: crate::model::SearchSparkApplicationSqlQueriesRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SearchSparkApplicationSqlQueriesResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::access_spark_application_sql_query].
+    fn access_spark_application_sql_query(
+        &self,
+        _req: crate::model::AccessSparkApplicationSqlQueryRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::AccessSparkApplicationSqlQueryResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::access_spark_application_sql_spark_plan_graph].
+    fn access_spark_application_sql_spark_plan_graph(
+        &self,
+        _req: crate::model::AccessSparkApplicationSqlSparkPlanGraphRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::AccessSparkApplicationSqlSparkPlanGraphResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::access_spark_application_stage_rdd_operation_graph].
+    fn access_spark_application_stage_rdd_operation_graph(
+        &self,
+        _req: crate::model::AccessSparkApplicationStageRddOperationGraphRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::AccessSparkApplicationStageRddOperationGraphResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::access_spark_application_environment_info].
+    fn access_spark_application_environment_info(
+        &self,
+        _req: crate::model::AccessSparkApplicationEnvironmentInfoRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::AccessSparkApplicationEnvironmentInfoResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::summarize_spark_application_jobs].
+    fn summarize_spark_application_jobs(
+        &self,
+        _req: crate::model::SummarizeSparkApplicationJobsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SummarizeSparkApplicationJobsResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::summarize_spark_application_stages].
+    fn summarize_spark_application_stages(
+        &self,
+        _req: crate::model::SummarizeSparkApplicationStagesRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SummarizeSparkApplicationStagesResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::summarize_spark_application_stage_attempt_tasks].
+    fn summarize_spark_application_stage_attempt_tasks(
+        &self,
+        _req: crate::model::SummarizeSparkApplicationStageAttemptTasksRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SummarizeSparkApplicationStageAttemptTasksResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::summarize_spark_application_executors].
+    fn summarize_spark_application_executors(
+        &self,
+        _req: crate::model::SummarizeSparkApplicationExecutorsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SummarizeSparkApplicationExecutorsResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::search_spark_application_native_sql_queries].
+    fn search_spark_application_native_sql_queries(
+        &self,
+        _req: crate::model::SearchSparkApplicationNativeSqlQueriesRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SearchSparkApplicationNativeSqlQueriesResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::access_spark_application_native_sql_query].
+    fn access_spark_application_native_sql_query(
+        &self,
+        _req: crate::model::AccessSparkApplicationNativeSqlQueryRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::AccessSparkApplicationNativeSqlQueryResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::BatchController::access_spark_application_native_build_info].
+    fn access_spark_application_native_build_info(
+        &self,
+        _req: crate::model::AccessSparkApplicationNativeBuildInfoRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::AccessSparkApplicationNativeBuildInfoResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
     /// Implements [super::client::BatchController::set_iam_policy].
     fn set_iam_policy(
         &self,
@@ -1101,6 +1377,298 @@ pub trait SessionController: std::fmt::Debug + Send + Sync {
         _options: crate::RequestOptions,
     ) -> impl std::future::Future<
         Output = crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::search_session_spark_applications].
+    fn search_session_spark_applications(
+        &self,
+        _req: crate::model::SearchSessionSparkApplicationsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SearchSessionSparkApplicationsResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::access_session_spark_application].
+    fn access_session_spark_application(
+        &self,
+        _req: crate::model::AccessSessionSparkApplicationRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::AccessSessionSparkApplicationResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::search_session_spark_application_jobs].
+    fn search_session_spark_application_jobs(
+        &self,
+        _req: crate::model::SearchSessionSparkApplicationJobsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SearchSessionSparkApplicationJobsResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::access_session_spark_application_job].
+    fn access_session_spark_application_job(
+        &self,
+        _req: crate::model::AccessSessionSparkApplicationJobRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::AccessSessionSparkApplicationJobResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::search_session_spark_application_stages].
+    fn search_session_spark_application_stages(
+        &self,
+        _req: crate::model::SearchSessionSparkApplicationStagesRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SearchSessionSparkApplicationStagesResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::search_session_spark_application_stage_attempts].
+    fn search_session_spark_application_stage_attempts(
+        &self,
+        _req: crate::model::SearchSessionSparkApplicationStageAttemptsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SearchSessionSparkApplicationStageAttemptsResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::access_session_spark_application_stage_attempt].
+    fn access_session_spark_application_stage_attempt(
+        &self,
+        _req: crate::model::AccessSessionSparkApplicationStageAttemptRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::AccessSessionSparkApplicationStageAttemptResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::search_session_spark_application_stage_attempt_tasks].
+    fn search_session_spark_application_stage_attempt_tasks(
+        &self,
+        _req: crate::model::SearchSessionSparkApplicationStageAttemptTasksRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SearchSessionSparkApplicationStageAttemptTasksResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::search_session_spark_application_executors].
+    fn search_session_spark_application_executors(
+        &self,
+        _req: crate::model::SearchSessionSparkApplicationExecutorsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SearchSessionSparkApplicationExecutorsResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::search_session_spark_application_executor_stage_summary].
+    fn search_session_spark_application_executor_stage_summary(
+        &self,
+        _req: crate::model::SearchSessionSparkApplicationExecutorStageSummaryRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<
+                crate::model::SearchSessionSparkApplicationExecutorStageSummaryResponse,
+            >,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::search_session_spark_application_sql_queries].
+    fn search_session_spark_application_sql_queries(
+        &self,
+        _req: crate::model::SearchSessionSparkApplicationSqlQueriesRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SearchSessionSparkApplicationSqlQueriesResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::access_session_spark_application_sql_query].
+    fn access_session_spark_application_sql_query(
+        &self,
+        _req: crate::model::AccessSessionSparkApplicationSqlQueryRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::AccessSessionSparkApplicationSqlQueryResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::access_session_spark_application_sql_spark_plan_graph].
+    fn access_session_spark_application_sql_spark_plan_graph(
+        &self,
+        _req: crate::model::AccessSessionSparkApplicationSqlSparkPlanGraphRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::AccessSessionSparkApplicationSqlSparkPlanGraphResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::access_session_spark_application_stage_rdd_operation_graph].
+    fn access_session_spark_application_stage_rdd_operation_graph(
+        &self,
+        _req: crate::model::AccessSessionSparkApplicationStageRddOperationGraphRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<
+                crate::model::AccessSessionSparkApplicationStageRddOperationGraphResponse,
+            >,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::access_session_spark_application_environment_info].
+    fn access_session_spark_application_environment_info(
+        &self,
+        _req: crate::model::AccessSessionSparkApplicationEnvironmentInfoRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::AccessSessionSparkApplicationEnvironmentInfoResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::summarize_session_spark_application_jobs].
+    fn summarize_session_spark_application_jobs(
+        &self,
+        _req: crate::model::SummarizeSessionSparkApplicationJobsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SummarizeSessionSparkApplicationJobsResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::summarize_session_spark_application_stages].
+    fn summarize_session_spark_application_stages(
+        &self,
+        _req: crate::model::SummarizeSessionSparkApplicationStagesRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SummarizeSessionSparkApplicationStagesResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::summarize_session_spark_application_stage_attempt_tasks].
+    fn summarize_session_spark_application_stage_attempt_tasks(
+        &self,
+        _req: crate::model::SummarizeSessionSparkApplicationStageAttemptTasksRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<
+                crate::model::SummarizeSessionSparkApplicationStageAttemptTasksResponse,
+            >,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::summarize_session_spark_application_executors].
+    fn summarize_session_spark_application_executors(
+        &self,
+        _req: crate::model::SummarizeSessionSparkApplicationExecutorsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SummarizeSessionSparkApplicationExecutorsResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::search_session_spark_application_native_sql_queries].
+    fn search_session_spark_application_native_sql_queries(
+        &self,
+        _req: crate::model::SearchSessionSparkApplicationNativeSqlQueriesRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::SearchSessionSparkApplicationNativeSqlQueriesResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::access_session_spark_application_native_sql_query].
+    fn access_session_spark_application_native_sql_query(
+        &self,
+        _req: crate::model::AccessSessionSparkApplicationNativeSqlQueryRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::AccessSessionSparkApplicationNativeSqlQueryResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::SessionController::access_session_spark_application_native_build_info].
+    fn access_session_spark_application_native_build_info(
+        &self,
+        _req: crate::model::AccessSessionSparkApplicationNativeBuildInfoRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::AccessSessionSparkApplicationNativeBuildInfoResponse>,
+        >,
     > + Send {
         gaxi::unimplemented::unimplemented_stub()
     }

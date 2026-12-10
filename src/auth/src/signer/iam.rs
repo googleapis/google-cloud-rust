@@ -13,6 +13,7 @@
 // limitations under the License.
 
 use crate::credentials::{CacheableResource, Credentials};
+use crate::http_client::client;
 use crate::signer::{Result, SigningError, dynamic::SigningProvider};
 use google_cloud_gax::backoff_policy::BackoffPolicy;
 use google_cloud_gax::exponential_backoff::ExponentialBackoff;
@@ -63,25 +64,32 @@ impl IamSigner {
             client_email,
             inner,
             iam_endpoint_override,
-            client: Client::new(),
+            client: client().expect("statically configured HTTP client builder should not fail"),
             retry_policy: Arc::new(retry_policy),
             backoff_policy: Arc::new(backoff_policy),
         }
     }
+}
 
-    async fn sign_blob_url(&self) -> String {
-        let endpoint = match self.iam_endpoint_override.as_ref() {
-            Some(endpoint) => endpoint.clone(),
-            None => {
-                let universe_domain = crate::universe_domain::resolve(&self.inner).await;
-                format!("https://iamcredentials.{universe_domain}")
-            }
-        };
-        format!(
-            "{}/v1/projects/-/serviceAccounts/{}:signBlob",
-            endpoint, self.client_email
-        )
-    }
+async fn sign_blob_url(
+    credentials: &Credentials,
+    client_email: &str,
+    iam_endpoint_override: Option<&str>,
+) -> google_cloud_gax::Result<String> {
+    let url = match iam_endpoint_override {
+        Some(endpoint) => {
+            format!("{endpoint}/v1/projects/-/serviceAccounts/{client_email}:signBlob")
+        }
+        None => {
+            let universe_domain = crate::universe_domain::resolve(credentials)
+                .await
+                .map_err(google_cloud_gax::error::Error::authentication)?;
+            format!(
+                "https://iamcredentials.{universe_domain}/v1/projects/-/serviceAccounts/{client_email}:signBlob"
+            )
+        }
+    };
+    Ok(url)
 }
 
 #[async_trait::async_trait]
@@ -96,11 +104,11 @@ impl SigningProvider for IamSigner {
         let payload = BASE64_STANDARD.encode(content);
         let body = SignBlobRequest { payload };
 
-        let url = self.sign_blob_url().await;
         let response = sign_blob_call_with_retry(
             self.inner.clone(),
             self.client.clone(),
-            url,
+            self.client_email.clone(),
+            self.iam_endpoint_override.clone(),
             body,
             self.retry_policy.clone(),
             self.backoff_policy.clone(),
@@ -128,7 +136,8 @@ impl SigningProvider for IamSigner {
 async fn sign_blob_call_with_retry(
     credentials: Credentials,
     client: Client,
-    url: String,
+    client_email: String,
+    iam_endpoint_override: Option<String>,
     body: SignBlobRequest,
     retry_policy: Arc<dyn RetryPolicy>,
     backoff_policy: Arc<dyn BackoffPolicy>,
@@ -140,6 +149,12 @@ async fn sign_blob_call_with_retry(
 
     retry_loop(
         async move |_| {
+            let url = sign_blob_url(
+                &credentials,
+                &client_email,
+                iam_endpoint_override.as_deref(),
+            )
+            .await?;
             let source_headers = credentials
                 .headers(Extensions::new())
                 .await
@@ -201,6 +216,7 @@ mod tests {
     use super::*;
     use crate::credentials::tests::MockCredentials;
     use crate::credentials::{Credentials, EntityTag};
+    use crate::mds::test_helpers::mds_json;
     use base64::{Engine, prelude::BASE64_STANDARD};
     use http::HeaderMap;
     use http::header::{HeaderName, HeaderValue};
@@ -361,12 +377,7 @@ mod tests {
         mock.expect_universe_domain()
             .returning(move || universe_domain.clone());
         let creds = Credentials::from(mock);
-        let signer = IamSigner::new(
-            "test@example.com".to_string(),
-            creds,
-            Some("http://example.com".to_string()),
-        );
-        let url = signer.sign_blob_url().await;
+        let url = sign_blob_url(&creds, "test@example.com", Some("http://example.com")).await?;
         assert_eq!(
             url,
             "http://example.com/v1/projects/-/serviceAccounts/test@example.com:signBlob"
@@ -379,8 +390,7 @@ mod tests {
         let mut mock = MockCredentials::new();
         mock.expect_universe_domain().returning(|| None);
         let creds = Credentials::from(mock);
-        let signer = IamSigner::new("test@example.com".to_string(), creds, None);
-        let url = signer.sign_blob_url().await;
+        let url = sign_blob_url(&creds, "test@example.com", None).await?;
         assert_eq!(
             url,
             "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/test@example.com:signBlob"
@@ -394,8 +404,7 @@ mod tests {
         mock.expect_universe_domain()
             .returning(|| Some("my-custom-universe.com".to_string()));
         let creds = Credentials::from(mock);
-        let signer = IamSigner::new("test@example.com".to_string(), creds, None);
-        let url = signer.sign_blob_url().await;
+        let url = sign_blob_url(&creds, "test@example.com", None).await?;
         assert_eq!(
             url,
             "https://iamcredentials.my-custom-universe.com/v1/projects/-/serviceAccounts/test@example.com:signBlob"
@@ -421,12 +430,49 @@ mod tests {
         });
         let creds =
             crate::credentials::impersonated::Builder::new(impersonated_credential).build()?;
-        let signer = IamSigner::new("test-principal".to_string(), creds, None);
-        let url = signer.sign_blob_url().await;
+        let url = sign_blob_url(&creds, "test-principal", None).await?;
         assert_eq!(
             url,
             "https://iamcredentials.outer-universe.com/v1/projects/-/serviceAccounts/test-principal:signBlob"
         );
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[serial_test::parallel]
+    async fn test_sign_fails_closed_on_mds_universe_domain_error() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::path(format!(
+                "{}/token",
+                crate::mds::MDS_DEFAULT_URI
+            )))
+            .times(..)
+            .respond_with(mds_json(json!({
+                "access_token": "custom-ud-token",
+                "expires_in": 3600,
+                "token_type": "Bearer",
+            }))),
+        );
+        server.expect(
+            Expectation::matching(request::path(crate::mds::MDS_UNIVERSE_DOMAIN_URI))
+                .times(3)
+                .respond_with(status_code(503).body("unavailable")),
+        );
+
+        let creds = crate::credentials::mds::Builder::default()
+            .with_endpoint(format!("http://{}", server.addr()))
+            .with_retry_policy(crate::credentials::tests::get_mock_auth_retry_policy(1))
+            .with_backoff_policy(crate::credentials::tests::get_mock_backoff_policy())
+            .with_retry_throttler(crate::credentials::tests::get_mock_retry_throttler())
+            .without_access_boundary()
+            .build()?;
+
+        let mut signer = IamSigner::new("test@example.com".to_string(), creds, None);
+        signer.retry_policy = Arc::new(Aip194Strict.with_attempt_limit(3));
+        signer.backoff_policy = Arc::new(test_backoff_policy());
+        let err = signer.sign(b"test").await.unwrap_err();
+        assert!(err.is_transport(), "{err:?}");
         Ok(())
     }
 

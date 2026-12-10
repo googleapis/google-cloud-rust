@@ -37,6 +37,1232 @@ mod debug;
 mod deserialize;
 mod serialize;
 
+/// Addon resource.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct Addon {
+    /// Identifier. The name of the addon to enable.
+    /// Format: `projects/{project}/locations/{location}/addons/{addon}`.
+    pub name: std::string::String,
+
+    /// Required. The display name of the addon.
+    pub display_name: std::string::String,
+
+    /// Optional. The description of the addon.
+    pub description: std::string::String,
+
+    /// Required. The data source on which the addon operates. This determines
+    /// which field in the `config` oneof is used.
+    pub data_source: crate::model::DataSource,
+
+    /// Output only. The time at which the addon was created.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. The time at which the addon was last updated.
+    pub update_time: std::option::Option<wkt::Timestamp>,
+
+    /// Required. The configuration of the addon.
+    pub config: std::option::Option<crate::model::AddonConfig>,
+
+    /// Output only. The state of the addon.
+    pub state: crate::model::AddonState,
+
+    /// Output only. The Vertex AI region where the BoostSpec Gemini model calls
+    /// run for this API Hub instance. Populated only for the SpecGen addon
+    /// (`system-spec-generation`); other addons leave this field empty.
+    ///
+    /// `gemini-2.5-flash` is not available in every API Hub region, so the
+    /// effective region may differ from the API Hub instance's own region.
+    /// The value follows these semantics:
+    ///
+    /// - `""`: BoostSpec is disabled in this region (the addon is not
+    ///   SpecGen, or the API Hub instance region has no configured
+    ///   Gemini endpoint or fallback).
+    /// - Equal to the API Hub instance region: BoostSpec calls run
+    ///   in-region.
+    /// - Differs from the API Hub instance region: BoostSpec calls run
+    ///   in the specified fallback region.
+    ///
+    /// Callers rendering this field can derive the three display states
+    /// from this single field combined with the API Hub instance region.
+    pub boost_spec_gemini_region_id: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl Addon {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::Addon::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::Addon;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let addon_id = "addon_id";
+    /// let x = Addon::new().set_name(format!("projects/{project_id}/locations/{location_id}/addons/{addon_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [display_name][crate::model::Addon::display_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::Addon;
+    /// let x = Addon::new().set_display_name("example");
+    /// ```
+    pub fn set_display_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.display_name = v.into();
+        self
+    }
+
+    /// Sets the value of [description][crate::model::Addon::description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::Addon;
+    /// let x = Addon::new().set_description("example");
+    /// ```
+    pub fn set_description<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.description = v.into();
+        self
+    }
+
+    /// Sets the value of [data_source][crate::model::Addon::data_source].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::Addon;
+    /// use google_cloud_apihub_v1::model::DataSource;
+    /// let x0 = Addon::new().set_data_source(DataSource::PluginInstance);
+    /// let x1 = Addon::new().set_data_source(DataSource::AllData);
+    /// ```
+    pub fn set_data_source<T: std::convert::Into<crate::model::DataSource>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.data_source = v.into();
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::Addon::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::Addon;
+    /// use wkt::Timestamp;
+    /// let x = Addon::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::Addon::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::Addon;
+    /// use wkt::Timestamp;
+    /// let x = Addon::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = Addon::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_time][crate::model::Addon::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::Addon;
+    /// use wkt::Timestamp;
+    /// let x = Addon::new().set_update_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_update_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_time][crate::model::Addon::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::Addon;
+    /// use wkt::Timestamp;
+    /// let x = Addon::new().set_or_clear_update_time(Some(Timestamp::default()/* use setters */));
+    /// let x = Addon::new().set_or_clear_update_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_update_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [config][crate::model::Addon::config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::Addon;
+    /// use google_cloud_apihub_v1::model::AddonConfig;
+    /// let x = Addon::new().set_config(AddonConfig::default()/* use setters */);
+    /// ```
+    pub fn set_config<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::AddonConfig>,
+    {
+        self.config = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [config][crate::model::Addon::config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::Addon;
+    /// use google_cloud_apihub_v1::model::AddonConfig;
+    /// let x = Addon::new().set_or_clear_config(Some(AddonConfig::default()/* use setters */));
+    /// let x = Addon::new().set_or_clear_config(None::<AddonConfig>);
+    /// ```
+    pub fn set_or_clear_config<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::AddonConfig>,
+    {
+        self.config = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [state][crate::model::Addon::state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::Addon;
+    /// use google_cloud_apihub_v1::model::AddonState;
+    /// let x0 = Addon::new().set_state(AddonState::Active);
+    /// let x1 = Addon::new().set_state(AddonState::Updating);
+    /// let x2 = Addon::new().set_state(AddonState::Error);
+    /// ```
+    pub fn set_state<T: std::convert::Into<crate::model::AddonState>>(mut self, v: T) -> Self {
+        self.state = v.into();
+        self
+    }
+
+    /// Sets the value of [boost_spec_gemini_region_id][crate::model::Addon::boost_spec_gemini_region_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::Addon;
+    /// let x = Addon::new().set_boost_spec_gemini_region_id("example");
+    /// ```
+    pub fn set_boost_spec_gemini_region_id<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.boost_spec_gemini_region_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for Addon {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.Addon"
+    }
+}
+
+/// Filter for environments.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct EnvironmentFilter {
+    /// Optional. Indicates if this filter should match all environments or only
+    /// a subset of environments.
+    /// If set to true, all environments are matched.
+    pub all_environments: bool,
+
+    /// Optional. If provided, only environments in this list are matched. This
+    /// field is ignored if `all_environments` is true.
+    pub environments: std::vec::Vec<std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl EnvironmentFilter {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [all_environments][crate::model::EnvironmentFilter::all_environments].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::EnvironmentFilter;
+    /// let x = EnvironmentFilter::new().set_all_environments(true);
+    /// ```
+    pub fn set_all_environments<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.all_environments = v.into();
+        self
+    }
+
+    /// Sets the value of [environments][crate::model::EnvironmentFilter::environments].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::EnvironmentFilter;
+    /// let x = EnvironmentFilter::new().set_environments(["a", "b", "c"]);
+    /// ```
+    pub fn set_environments<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.environments = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for EnvironmentFilter {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.EnvironmentFilter"
+    }
+}
+
+/// Configuration for a gateway plugin.
+/// This is used to specify configs for different gateways.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GatewayPluginConfig {
+    /// Required. The name of the gateway plugin instance for which the config is
+    /// to be specified. Format:
+    /// projects/{project}/locations/{location}/plugins/{plugin}/instances/{instance}
+    pub plugin_instance: std::string::String,
+
+    /// The config of the gateway plugin.
+    pub config: std::option::Option<crate::model::gateway_plugin_config::Config>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GatewayPluginConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [plugin_instance][crate::model::GatewayPluginConfig::plugin_instance].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::GatewayPluginConfig;
+    /// let x = GatewayPluginConfig::new().set_plugin_instance("example");
+    /// ```
+    pub fn set_plugin_instance<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.plugin_instance = v.into();
+        self
+    }
+
+    /// Sets the value of [config][crate::model::GatewayPluginConfig::config].
+    ///
+    /// Note that all the setters affecting `config` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::GatewayPluginConfig;
+    /// use google_cloud_apihub_v1::model::ApigeeXHybridConfig;
+    /// let x = GatewayPluginConfig::new().set_config(Some(
+    ///     google_cloud_apihub_v1::model::gateway_plugin_config::Config::ApigeeXHybridConfig(ApigeeXHybridConfig::default().into())));
+    /// ```
+    pub fn set_config<
+        T: std::convert::Into<std::option::Option<crate::model::gateway_plugin_config::Config>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.config = v.into();
+        self
+    }
+
+    /// The value of [config][crate::model::GatewayPluginConfig::config]
+    /// if it holds a `ApigeeXHybridConfig`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn apigee_x_hybrid_config(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::ApigeeXHybridConfig>> {
+        #[allow(unreachable_patterns)]
+        self.config.as_ref().and_then(|v| match v {
+            crate::model::gateway_plugin_config::Config::ApigeeXHybridConfig(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [config][crate::model::GatewayPluginConfig::config]
+    /// to hold a `ApigeeXHybridConfig`.
+    ///
+    /// Note that all the setters affecting `config` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::GatewayPluginConfig;
+    /// use google_cloud_apihub_v1::model::ApigeeXHybridConfig;
+    /// let x = GatewayPluginConfig::new().set_apigee_x_hybrid_config(ApigeeXHybridConfig::default()/* use setters */);
+    /// assert!(x.apigee_x_hybrid_config().is_some());
+    /// assert!(x.apigee_edge_config().is_none());
+    /// assert!(x.apigee_opdk_config().is_none());
+    /// ```
+    pub fn set_apigee_x_hybrid_config<
+        T: std::convert::Into<std::boxed::Box<crate::model::ApigeeXHybridConfig>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.config = std::option::Option::Some(
+            crate::model::gateway_plugin_config::Config::ApigeeXHybridConfig(v.into()),
+        );
+        self
+    }
+
+    /// The value of [config][crate::model::GatewayPluginConfig::config]
+    /// if it holds a `ApigeeEdgeConfig`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn apigee_edge_config(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::ApigeeEdgeConfig>> {
+        #[allow(unreachable_patterns)]
+        self.config.as_ref().and_then(|v| match v {
+            crate::model::gateway_plugin_config::Config::ApigeeEdgeConfig(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [config][crate::model::GatewayPluginConfig::config]
+    /// to hold a `ApigeeEdgeConfig`.
+    ///
+    /// Note that all the setters affecting `config` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::GatewayPluginConfig;
+    /// use google_cloud_apihub_v1::model::ApigeeEdgeConfig;
+    /// let x = GatewayPluginConfig::new().set_apigee_edge_config(ApigeeEdgeConfig::default()/* use setters */);
+    /// assert!(x.apigee_edge_config().is_some());
+    /// assert!(x.apigee_x_hybrid_config().is_none());
+    /// assert!(x.apigee_opdk_config().is_none());
+    /// ```
+    pub fn set_apigee_edge_config<
+        T: std::convert::Into<std::boxed::Box<crate::model::ApigeeEdgeConfig>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.config = std::option::Option::Some(
+            crate::model::gateway_plugin_config::Config::ApigeeEdgeConfig(v.into()),
+        );
+        self
+    }
+
+    /// The value of [config][crate::model::GatewayPluginConfig::config]
+    /// if it holds a `ApigeeOpdkConfig`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn apigee_opdk_config(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::ApigeeOPDKConfig>> {
+        #[allow(unreachable_patterns)]
+        self.config.as_ref().and_then(|v| match v {
+            crate::model::gateway_plugin_config::Config::ApigeeOpdkConfig(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [config][crate::model::GatewayPluginConfig::config]
+    /// to hold a `ApigeeOpdkConfig`.
+    ///
+    /// Note that all the setters affecting `config` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::GatewayPluginConfig;
+    /// use google_cloud_apihub_v1::model::ApigeeOPDKConfig;
+    /// let x = GatewayPluginConfig::new().set_apigee_opdk_config(ApigeeOPDKConfig::default()/* use setters */);
+    /// assert!(x.apigee_opdk_config().is_some());
+    /// assert!(x.apigee_x_hybrid_config().is_none());
+    /// assert!(x.apigee_edge_config().is_none());
+    /// ```
+    pub fn set_apigee_opdk_config<
+        T: std::convert::Into<std::boxed::Box<crate::model::ApigeeOPDKConfig>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.config = std::option::Option::Some(
+            crate::model::gateway_plugin_config::Config::ApigeeOpdkConfig(v.into()),
+        );
+        self
+    }
+}
+
+impl wkt::message::Message for GatewayPluginConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.GatewayPluginConfig"
+    }
+}
+
+/// Defines additional types related to [GatewayPluginConfig].
+pub mod gateway_plugin_config {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// The config of the gateway plugin.
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Config {
+        /// Configuration for Apigee X and Apigee Hybrid gateways.
+        ApigeeXHybridConfig(std::boxed::Box<crate::model::ApigeeXHybridConfig>),
+        /// Configuration for Apigee Edge gateways.
+        ApigeeEdgeConfig(std::boxed::Box<crate::model::ApigeeEdgeConfig>),
+        /// Configuration for Apigee OPDK gateways.
+        ApigeeOpdkConfig(std::boxed::Box<crate::model::ApigeeOPDKConfig>),
+    }
+}
+
+/// Configuration for Apigee X and Apigee Hybrid gateways. Applicability of a
+/// filter is determined by the filter being provided. If none of the filters are
+/// provided the addon will be enabled for all data brought in by the gateway
+/// plugin instance.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ApigeeXHybridConfig {
+    /// Optional. The filter to apply on the resources managed by the gateway
+    /// plugin instance. If provided this filter applies environment specific
+    /// filtering.
+    pub environment_filter: std::option::Option<crate::model::EnvironmentFilter>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ApigeeXHybridConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [environment_filter][crate::model::ApigeeXHybridConfig::environment_filter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ApigeeXHybridConfig;
+    /// use google_cloud_apihub_v1::model::EnvironmentFilter;
+    /// let x = ApigeeXHybridConfig::new().set_environment_filter(EnvironmentFilter::default()/* use setters */);
+    /// ```
+    pub fn set_environment_filter<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::EnvironmentFilter>,
+    {
+        self.environment_filter = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [environment_filter][crate::model::ApigeeXHybridConfig::environment_filter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ApigeeXHybridConfig;
+    /// use google_cloud_apihub_v1::model::EnvironmentFilter;
+    /// let x = ApigeeXHybridConfig::new().set_or_clear_environment_filter(Some(EnvironmentFilter::default()/* use setters */));
+    /// let x = ApigeeXHybridConfig::new().set_or_clear_environment_filter(None::<EnvironmentFilter>);
+    /// ```
+    pub fn set_or_clear_environment_filter<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::EnvironmentFilter>,
+    {
+        self.environment_filter = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for ApigeeXHybridConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.ApigeeXHybridConfig"
+    }
+}
+
+/// Configuration for Apigee Edge gateways. Applicability of a
+/// filter is determined by the filter being provided. If none of the filters are
+/// provided the addon will be enabled for all data brought in by the gateway
+/// plugin instance.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ApigeeEdgeConfig {
+    /// Optional. The filter to apply on the resources managed by the gateway
+    /// plugin instance. If provided this filter applies environment specific
+    /// filtering.
+    pub environment_filter: std::option::Option<crate::model::EnvironmentFilter>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ApigeeEdgeConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [environment_filter][crate::model::ApigeeEdgeConfig::environment_filter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ApigeeEdgeConfig;
+    /// use google_cloud_apihub_v1::model::EnvironmentFilter;
+    /// let x = ApigeeEdgeConfig::new().set_environment_filter(EnvironmentFilter::default()/* use setters */);
+    /// ```
+    pub fn set_environment_filter<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::EnvironmentFilter>,
+    {
+        self.environment_filter = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [environment_filter][crate::model::ApigeeEdgeConfig::environment_filter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ApigeeEdgeConfig;
+    /// use google_cloud_apihub_v1::model::EnvironmentFilter;
+    /// let x = ApigeeEdgeConfig::new().set_or_clear_environment_filter(Some(EnvironmentFilter::default()/* use setters */));
+    /// let x = ApigeeEdgeConfig::new().set_or_clear_environment_filter(None::<EnvironmentFilter>);
+    /// ```
+    pub fn set_or_clear_environment_filter<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::EnvironmentFilter>,
+    {
+        self.environment_filter = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for ApigeeEdgeConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.ApigeeEdgeConfig"
+    }
+}
+
+/// Configuration for Apigee OPDK gateways. Applicability of a
+/// filter is determined by the filter being provided. If none of the filters are
+/// provided the addon will be enabled for all data brought in by the gateway
+/// plugin instance.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ApigeeOPDKConfig {
+    /// Optional. The filter to apply on the resources managed by the gateway
+    /// plugin instance. If provided this filter applies environment specific
+    /// filtering.
+    pub environment_filter: std::option::Option<crate::model::EnvironmentFilter>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ApigeeOPDKConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [environment_filter][crate::model::ApigeeOPDKConfig::environment_filter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ApigeeOPDKConfig;
+    /// use google_cloud_apihub_v1::model::EnvironmentFilter;
+    /// let x = ApigeeOPDKConfig::new().set_environment_filter(EnvironmentFilter::default()/* use setters */);
+    /// ```
+    pub fn set_environment_filter<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::EnvironmentFilter>,
+    {
+        self.environment_filter = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [environment_filter][crate::model::ApigeeOPDKConfig::environment_filter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ApigeeOPDKConfig;
+    /// use google_cloud_apihub_v1::model::EnvironmentFilter;
+    /// let x = ApigeeOPDKConfig::new().set_or_clear_environment_filter(Some(EnvironmentFilter::default()/* use setters */));
+    /// let x = ApigeeOPDKConfig::new().set_or_clear_environment_filter(None::<EnvironmentFilter>);
+    /// ```
+    pub fn set_or_clear_environment_filter<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::EnvironmentFilter>,
+    {
+        self.environment_filter = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for ApigeeOPDKConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.ApigeeOPDKConfig"
+    }
+}
+
+/// Configuration for gateway plugin addons.
+/// This is used to specify the list of gateway plugin configs for which the
+/// addon is enabled.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GatewayPluginAddonConfig {
+    /// Required. The list of gateway plugin configs for which the addon is
+    /// enabled. Each gateway plugin config should have a unique plugin instance.
+    pub gateway_plugin_configs: std::vec::Vec<crate::model::GatewayPluginConfig>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GatewayPluginAddonConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [gateway_plugin_configs][crate::model::GatewayPluginAddonConfig::gateway_plugin_configs].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::GatewayPluginAddonConfig;
+    /// use google_cloud_apihub_v1::model::GatewayPluginConfig;
+    /// let x = GatewayPluginAddonConfig::new()
+    ///     .set_gateway_plugin_configs([
+    ///         GatewayPluginConfig::default()/* use setters */,
+    ///         GatewayPluginConfig::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_gateway_plugin_configs<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::GatewayPluginConfig>,
+    {
+        use std::iter::Iterator;
+        self.gateway_plugin_configs = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for GatewayPluginAddonConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.GatewayPluginAddonConfig"
+    }
+}
+
+/// Configuration for addons which act on all data in the API hub.
+/// This is used to specify if the addon is enabled for all data in the API hub.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AllDataAddonConfig {
+    /// Required. If true, the addon is enabled for all data in the API hub.
+    pub enabled: bool,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AllDataAddonConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [enabled][crate::model::AllDataAddonConfig::enabled].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::AllDataAddonConfig;
+    /// let x = AllDataAddonConfig::new().set_enabled(true);
+    /// ```
+    pub fn set_enabled<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.enabled = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for AllDataAddonConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.AllDataAddonConfig"
+    }
+}
+
+/// Configuration for the addon.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AddonConfig {
+    /// Addon configuration, which varies based on the data_source. Keeping this as
+    /// a oneof in case we want to add configuration for other data sources in the
+    /// future.
+    pub config: std::option::Option<crate::model::addon_config::Config>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AddonConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [config][crate::model::AddonConfig::config].
+    ///
+    /// Note that all the setters affecting `config` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::AddonConfig;
+    /// use google_cloud_apihub_v1::model::GatewayPluginAddonConfig;
+    /// let x = AddonConfig::new().set_config(Some(
+    ///     google_cloud_apihub_v1::model::addon_config::Config::GatewayPluginAddonConfig(GatewayPluginAddonConfig::default().into())));
+    /// ```
+    pub fn set_config<
+        T: std::convert::Into<std::option::Option<crate::model::addon_config::Config>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.config = v.into();
+        self
+    }
+
+    /// The value of [config][crate::model::AddonConfig::config]
+    /// if it holds a `GatewayPluginAddonConfig`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn gateway_plugin_addon_config(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::GatewayPluginAddonConfig>> {
+        #[allow(unreachable_patterns)]
+        self.config.as_ref().and_then(|v| match v {
+            crate::model::addon_config::Config::GatewayPluginAddonConfig(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [config][crate::model::AddonConfig::config]
+    /// to hold a `GatewayPluginAddonConfig`.
+    ///
+    /// Note that all the setters affecting `config` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::AddonConfig;
+    /// use google_cloud_apihub_v1::model::GatewayPluginAddonConfig;
+    /// let x = AddonConfig::new().set_gateway_plugin_addon_config(GatewayPluginAddonConfig::default()/* use setters */);
+    /// assert!(x.gateway_plugin_addon_config().is_some());
+    /// assert!(x.all_data_addon_config().is_none());
+    /// ```
+    pub fn set_gateway_plugin_addon_config<
+        T: std::convert::Into<std::boxed::Box<crate::model::GatewayPluginAddonConfig>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.config = std::option::Option::Some(
+            crate::model::addon_config::Config::GatewayPluginAddonConfig(v.into()),
+        );
+        self
+    }
+
+    /// The value of [config][crate::model::AddonConfig::config]
+    /// if it holds a `AllDataAddonConfig`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn all_data_addon_config(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::AllDataAddonConfig>> {
+        #[allow(unreachable_patterns)]
+        self.config.as_ref().and_then(|v| match v {
+            crate::model::addon_config::Config::AllDataAddonConfig(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [config][crate::model::AddonConfig::config]
+    /// to hold a `AllDataAddonConfig`.
+    ///
+    /// Note that all the setters affecting `config` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::AddonConfig;
+    /// use google_cloud_apihub_v1::model::AllDataAddonConfig;
+    /// let x = AddonConfig::new().set_all_data_addon_config(AllDataAddonConfig::default()/* use setters */);
+    /// assert!(x.all_data_addon_config().is_some());
+    /// assert!(x.gateway_plugin_addon_config().is_none());
+    /// ```
+    pub fn set_all_data_addon_config<
+        T: std::convert::Into<std::boxed::Box<crate::model::AllDataAddonConfig>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.config = std::option::Option::Some(
+            crate::model::addon_config::Config::AllDataAddonConfig(v.into()),
+        );
+        self
+    }
+}
+
+impl wkt::message::Message for AddonConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.AddonConfig"
+    }
+}
+
+/// Defines additional types related to [AddonConfig].
+pub mod addon_config {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Addon configuration, which varies based on the data_source. Keeping this as
+    /// a oneof in case we want to add configuration for other data sources in the
+    /// future.
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Config {
+        /// Configuration for gateway plugin addons.
+        GatewayPluginAddonConfig(std::boxed::Box<crate::model::GatewayPluginAddonConfig>),
+        /// Configuration for addons which act on all data in the API hub.
+        AllDataAddonConfig(std::boxed::Box<crate::model::AllDataAddonConfig>),
+    }
+}
+
+/// The [GetAddon][google.cloud.apihub.v1.ApiHubAddon.GetAddon] method's request.
+///
+/// [google.cloud.apihub.v1.ApiHubAddon.GetAddon]: crate::client::ApiHubAddon::get_addon
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetAddonRequest {
+    /// Required. The name of the addon to get.
+    /// Format: `projects/{project}/locations/{location}/addons/{addon}`.
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GetAddonRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetAddonRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::GetAddonRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let addon_id = "addon_id";
+    /// let x = GetAddonRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/addons/{addon_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for GetAddonRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.GetAddonRequest"
+    }
+}
+
+/// The [ManageAddonConfig][google.cloud.apihub.v1.ApiHubAddon.ManageAddonConfig]
+/// method's request.
+///
+/// [google.cloud.apihub.v1.ApiHubAddon.ManageAddonConfig]: crate::client::ApiHubAddon::manage_addon_config
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ManageAddonConfigRequest {
+    /// Required. The name of the addon for which the config is to be managed.
+    /// Format: `projects/{project}/locations/{location}/addons/{addon}`.
+    pub name: std::string::String,
+
+    /// Required. The config of the addon to be managed. This config will replace
+    /// the config present in the addon. The type of the config should match the
+    /// config type already present in the addon.
+    pub config: std::option::Option<crate::model::AddonConfig>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ManageAddonConfigRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::ManageAddonConfigRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ManageAddonConfigRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let addon_id = "addon_id";
+    /// let x = ManageAddonConfigRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/addons/{addon_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [config][crate::model::ManageAddonConfigRequest::config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ManageAddonConfigRequest;
+    /// use google_cloud_apihub_v1::model::AddonConfig;
+    /// let x = ManageAddonConfigRequest::new().set_config(AddonConfig::default()/* use setters */);
+    /// ```
+    pub fn set_config<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::AddonConfig>,
+    {
+        self.config = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [config][crate::model::ManageAddonConfigRequest::config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ManageAddonConfigRequest;
+    /// use google_cloud_apihub_v1::model::AddonConfig;
+    /// let x = ManageAddonConfigRequest::new().set_or_clear_config(Some(AddonConfig::default()/* use setters */));
+    /// let x = ManageAddonConfigRequest::new().set_or_clear_config(None::<AddonConfig>);
+    /// ```
+    pub fn set_or_clear_config<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::AddonConfig>,
+    {
+        self.config = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for ManageAddonConfigRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.ManageAddonConfigRequest"
+    }
+}
+
+/// The [ListAddons][google.cloud.apihub.v1.ApiHubAddon.ListAddons] method's
+/// request.
+///
+/// [google.cloud.apihub.v1.ApiHubAddon.ListAddons]: crate::client::ApiHubAddon::list_addons
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListAddonsRequest {
+    /// Required. The parent resource where this addon will be created.
+    /// Format: `projects/{project}/locations/{location}`.
+    pub parent: std::string::String,
+
+    /// Optional. An expression that filters the list of addons.
+    /// The only supported filter is `plugin_instance_name`. It can be used to
+    /// filter addons that are enabled for a given plugin instance.
+    /// The format of the filter is `plugin_instance_name =
+    /// "projects/{project}/locations/{location}/plugins/{plugin}/instances/{instance}"`.
+    pub filter: std::string::String,
+
+    /// Optional. The maximum number of hub addons to return. The service may
+    /// return fewer than this value. If unspecified, at most 50 hub addons will be
+    /// returned. The maximum value is 1000; values above 1000 will be coerced to
+    /// 1000.
+    pub page_size: i32,
+
+    /// Optional. A page token, received from a previous `ListAddons` call.
+    /// Provide this to retrieve the subsequent page.
+    ///
+    /// When paginating, all other parameters (except page_size) provided to
+    /// `ListAddons` must match the call that provided the page token.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListAddonsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListAddonsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ListAddonsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// let x = ListAddonsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [filter][crate::model::ListAddonsRequest::filter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ListAddonsRequest;
+    /// let x = ListAddonsRequest::new().set_filter("example");
+    /// ```
+    pub fn set_filter<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.filter = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListAddonsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ListAddonsRequest;
+    /// let x = ListAddonsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListAddonsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ListAddonsRequest;
+    /// let x = ListAddonsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListAddonsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.ListAddonsRequest"
+    }
+}
+
+/// The [ListAddons][google.cloud.apihub.v1.ApiHubAddon.ListAddons] method's
+/// response.
+///
+/// [google.cloud.apihub.v1.ApiHubAddon.ListAddons]: crate::client::ApiHubAddon::list_addons
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListAddonsResponse {
+    /// The list of addons.
+    pub addons: std::vec::Vec<crate::model::Addon>,
+
+    /// A token to retrieve the next page of results, or empty if there are no
+    /// more results in the list.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListAddonsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [addons][crate::model::ListAddonsResponse::addons].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ListAddonsResponse;
+    /// use google_cloud_apihub_v1::model::Addon;
+    /// let x = ListAddonsResponse::new()
+    ///     .set_addons([
+    ///         Addon::default()/* use setters */,
+    ///         Addon::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_addons<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::Addon>,
+    {
+        use std::iter::Iterator;
+        self.addons = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListAddonsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ListAddonsResponse;
+    /// let x = ListAddonsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListAddonsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.ListAddonsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse for ListAddonsResponse {
+    type PageItem = crate::model::Addon;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.addons
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
 /// The [CreateApi][google.cloud.apihub.v1.ApiHub.CreateApi] method's request.
 ///
 /// [google.cloud.apihub.v1.ApiHub.CreateApi]: crate::client::ApiHub::create_api
@@ -421,6 +1647,12 @@ pub struct ListApisRequest {
     /// `name = \"projects/test-project-id/locations/test-location-id/apis/api-1\"`
     /// provided the parent is
     /// `projects/test-project-id/locations/test-location-id`.
+    ///
+    /// Another supported filter function is `plugins(source_metadata)`. This
+    /// function filters for resources that are associated with a specific plugin.
+    /// For example, `plugins(source_metadata) :
+    /// "projects/test-project-id/locations/test-location-id/plugins/test-plugin-id"`
+    /// will return resources sourced from the given plugin.
     ///
     /// Expressions are combined with either `AND` logic operator or `OR` logical
     /// operator but not both of them together i.e. only one of the `AND` or `OR`
@@ -1776,6 +3008,132 @@ impl wkt::message::Message for GetSpecContentsRequest {
     }
 }
 
+/// The
+/// [FetchAdditionalSpecContent][google.cloud.apihub.v1.ApiHub.FetchAdditionalSpecContent]
+/// method's request.
+///
+/// [google.cloud.apihub.v1.ApiHub.FetchAdditionalSpecContent]: crate::client::ApiHub::fetch_additional_spec_content
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct FetchAdditionalSpecContentRequest {
+    /// Required. The name of the spec whose contents need to be retrieved.
+    /// Format:
+    /// `projects/{project}/locations/{location}/apis/{api}/versions/{version}/specs/{spec}`
+    pub name: std::string::String,
+
+    /// Optional. The type of the spec contents to be retrieved.
+    pub spec_content_type: crate::model::SpecContentType,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl FetchAdditionalSpecContentRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::FetchAdditionalSpecContentRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::FetchAdditionalSpecContentRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let api_id = "api_id";
+    /// # let version_id = "version_id";
+    /// # let spec_id = "spec_id";
+    /// let x = FetchAdditionalSpecContentRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/apis/{api_id}/versions/{version_id}/specs/{spec_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [spec_content_type][crate::model::FetchAdditionalSpecContentRequest::spec_content_type].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::FetchAdditionalSpecContentRequest;
+    /// use google_cloud_apihub_v1::model::SpecContentType;
+    /// let x0 = FetchAdditionalSpecContentRequest::new().set_spec_content_type(SpecContentType::BoostedSpecContent);
+    /// let x1 = FetchAdditionalSpecContentRequest::new().set_spec_content_type(SpecContentType::GatewayOpenApiSpec);
+    /// ```
+    pub fn set_spec_content_type<T: std::convert::Into<crate::model::SpecContentType>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.spec_content_type = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for FetchAdditionalSpecContentRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.FetchAdditionalSpecContentRequest"
+    }
+}
+
+/// The
+/// [FetchAdditionalSpecContent][google.cloud.apihub.v1.ApiHub.FetchAdditionalSpecContent]
+/// method's response.
+///
+/// [google.cloud.apihub.v1.ApiHub.FetchAdditionalSpecContent]: crate::client::ApiHub::fetch_additional_spec_content
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct FetchAdditionalSpecContentResponse {
+    /// The additional spec content.
+    pub additional_spec_content: std::option::Option<crate::model::AdditionalSpecContent>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl FetchAdditionalSpecContentResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [additional_spec_content][crate::model::FetchAdditionalSpecContentResponse::additional_spec_content].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::FetchAdditionalSpecContentResponse;
+    /// use google_cloud_apihub_v1::model::AdditionalSpecContent;
+    /// let x = FetchAdditionalSpecContentResponse::new().set_additional_spec_content(AdditionalSpecContent::default()/* use setters */);
+    /// ```
+    pub fn set_additional_spec_content<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::AdditionalSpecContent>,
+    {
+        self.additional_spec_content = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [additional_spec_content][crate::model::FetchAdditionalSpecContentResponse::additional_spec_content].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::FetchAdditionalSpecContentResponse;
+    /// use google_cloud_apihub_v1::model::AdditionalSpecContent;
+    /// let x = FetchAdditionalSpecContentResponse::new().set_or_clear_additional_spec_content(Some(AdditionalSpecContent::default()/* use setters */));
+    /// let x = FetchAdditionalSpecContentResponse::new().set_or_clear_additional_spec_content(None::<AdditionalSpecContent>);
+    /// ```
+    pub fn set_or_clear_additional_spec_content<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::AdditionalSpecContent>,
+    {
+        self.additional_spec_content = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for FetchAdditionalSpecContentResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.FetchAdditionalSpecContentResponse"
+    }
+}
+
 /// The [CreateApiOperation][google.cloud.apihub.v1.ApiHub.CreateApiOperation]
 /// method's request.
 ///
@@ -1799,7 +3157,7 @@ pub struct CreateApiOperationRequest {
     /// This value should be 4-500 characters, overall resource name which
     /// will be of format
     /// `projects/{project}/locations/{location}/apis/{api}/versions/{version}/operations/{operation}`,
-    /// its length is limited to 700 characters, and valid characters are
+    /// its length is limited to 1000 characters, and valid characters are
     /// /[a-z][A-Z][0-9]-_/.
     pub api_operation_id: std::string::String,
 
@@ -4939,6 +6297,1584 @@ impl google_cloud_gax::paginator::internal::PageableResponse for ListExternalApi
     }
 }
 
+/// The
+/// [RetrieveApiViews][google.cloud.apihub.v1.ApiHub.RetrieveApiViews]
+/// method's request.
+///
+/// [google.cloud.apihub.v1.ApiHub.RetrieveApiViews]: crate::client::ApiHub::retrieve_api_views
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct RetrieveApiViewsRequest {
+    /// Required. The parent resource name.
+    /// Format: `projects/{project}/locations/{location}`.
+    pub parent: std::string::String,
+
+    /// Optional. The filter expression.
+    pub filter: std::string::String,
+
+    /// Optional. The maximum number of results to return. Default to 100.
+    pub page_size: i32,
+
+    /// Optional. A page token, received from a previous `RetrieveApiViews`
+    /// call. Provide this to retrieve the subsequent page.
+    pub page_token: std::string::String,
+
+    /// Required. The view type to return.
+    pub view: crate::model::ApiViewType,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl RetrieveApiViewsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::RetrieveApiViewsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::RetrieveApiViewsRequest;
+    /// let x = RetrieveApiViewsRequest::new().set_parent("example");
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [filter][crate::model::RetrieveApiViewsRequest::filter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::RetrieveApiViewsRequest;
+    /// let x = RetrieveApiViewsRequest::new().set_filter("example");
+    /// ```
+    pub fn set_filter<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.filter = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::RetrieveApiViewsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::RetrieveApiViewsRequest;
+    /// let x = RetrieveApiViewsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::RetrieveApiViewsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::RetrieveApiViewsRequest;
+    /// let x = RetrieveApiViewsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [view][crate::model::RetrieveApiViewsRequest::view].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::RetrieveApiViewsRequest;
+    /// use google_cloud_apihub_v1::model::ApiViewType;
+    /// let x0 = RetrieveApiViewsRequest::new().set_view(ApiViewType::McpServer);
+    /// let x1 = RetrieveApiViewsRequest::new().set_view(ApiViewType::McpTool);
+    /// ```
+    pub fn set_view<T: std::convert::Into<crate::model::ApiViewType>>(mut self, v: T) -> Self {
+        self.view = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for RetrieveApiViewsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.RetrieveApiViewsRequest"
+    }
+}
+
+/// The view of an API.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ApiView {
+    /// API view.
+    pub view: std::option::Option<crate::model::api_view::View>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ApiView {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [view][crate::model::ApiView::view].
+    ///
+    /// Note that all the setters affecting `view` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ApiView;
+    /// use google_cloud_apihub_v1::model::FlattenedApiVersionDeploymentView;
+    /// let x = ApiView::new().set_view(Some(
+    ///     google_cloud_apihub_v1::model::api_view::View::McpServerView(FlattenedApiVersionDeploymentView::default().into())));
+    /// ```
+    pub fn set_view<T: std::convert::Into<std::option::Option<crate::model::api_view::View>>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.view = v.into();
+        self
+    }
+
+    /// The value of [view][crate::model::ApiView::view]
+    /// if it holds a `McpServerView`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn mcp_server_view(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::FlattenedApiVersionDeploymentView>>
+    {
+        #[allow(unreachable_patterns)]
+        self.view.as_ref().and_then(|v| match v {
+            crate::model::api_view::View::McpServerView(v) => std::option::Option::Some(v),
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [view][crate::model::ApiView::view]
+    /// to hold a `McpServerView`.
+    ///
+    /// Note that all the setters affecting `view` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ApiView;
+    /// use google_cloud_apihub_v1::model::FlattenedApiVersionDeploymentView;
+    /// let x = ApiView::new().set_mcp_server_view(FlattenedApiVersionDeploymentView::default()/* use setters */);
+    /// assert!(x.mcp_server_view().is_some());
+    /// assert!(x.mcp_tool_view().is_none());
+    /// ```
+    pub fn set_mcp_server_view<
+        T: std::convert::Into<std::boxed::Box<crate::model::FlattenedApiVersionDeploymentView>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.view =
+            std::option::Option::Some(crate::model::api_view::View::McpServerView(v.into()));
+        self
+    }
+
+    /// The value of [view][crate::model::ApiView::view]
+    /// if it holds a `McpToolView`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn mcp_tool_view(
+        &self,
+    ) -> std::option::Option<
+        &std::boxed::Box<crate::model::FlattenedApiVersionOperationDeploymentView>,
+    > {
+        #[allow(unreachable_patterns)]
+        self.view.as_ref().and_then(|v| match v {
+            crate::model::api_view::View::McpToolView(v) => std::option::Option::Some(v),
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [view][crate::model::ApiView::view]
+    /// to hold a `McpToolView`.
+    ///
+    /// Note that all the setters affecting `view` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ApiView;
+    /// use google_cloud_apihub_v1::model::FlattenedApiVersionOperationDeploymentView;
+    /// let x = ApiView::new().set_mcp_tool_view(FlattenedApiVersionOperationDeploymentView::default()/* use setters */);
+    /// assert!(x.mcp_tool_view().is_some());
+    /// assert!(x.mcp_server_view().is_none());
+    /// ```
+    pub fn set_mcp_tool_view<
+        T: std::convert::Into<
+                std::boxed::Box<crate::model::FlattenedApiVersionOperationDeploymentView>,
+            >,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.view = std::option::Option::Some(crate::model::api_view::View::McpToolView(v.into()));
+        self
+    }
+}
+
+impl wkt::message::Message for ApiView {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.ApiView"
+    }
+}
+
+/// Defines additional types related to [ApiView].
+pub mod api_view {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// API view.
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum View {
+        /// MCP server view.
+        McpServerView(std::boxed::Box<crate::model::FlattenedApiVersionDeploymentView>),
+        /// MCP tools view.
+        McpToolView(std::boxed::Box<crate::model::FlattenedApiVersionOperationDeploymentView>),
+    }
+}
+
+/// A flattened view of an API, its version and one of the linked deployments.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct FlattenedApiVersionDeploymentView {
+    /// Optional. The API.
+    pub api: std::option::Option<crate::model::Api>,
+
+    /// Optional. The version.
+    pub version: std::option::Option<crate::model::Version>,
+
+    /// Optional. The deployment.
+    pub deployment: std::option::Option<crate::model::Deployment>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl FlattenedApiVersionDeploymentView {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [api][crate::model::FlattenedApiVersionDeploymentView::api].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::FlattenedApiVersionDeploymentView;
+    /// use google_cloud_apihub_v1::model::Api;
+    /// let x = FlattenedApiVersionDeploymentView::new().set_api(Api::default()/* use setters */);
+    /// ```
+    pub fn set_api<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Api>,
+    {
+        self.api = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [api][crate::model::FlattenedApiVersionDeploymentView::api].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::FlattenedApiVersionDeploymentView;
+    /// use google_cloud_apihub_v1::model::Api;
+    /// let x = FlattenedApiVersionDeploymentView::new().set_or_clear_api(Some(Api::default()/* use setters */));
+    /// let x = FlattenedApiVersionDeploymentView::new().set_or_clear_api(None::<Api>);
+    /// ```
+    pub fn set_or_clear_api<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Api>,
+    {
+        self.api = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [version][crate::model::FlattenedApiVersionDeploymentView::version].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::FlattenedApiVersionDeploymentView;
+    /// use google_cloud_apihub_v1::model::Version;
+    /// let x = FlattenedApiVersionDeploymentView::new().set_version(Version::default()/* use setters */);
+    /// ```
+    pub fn set_version<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Version>,
+    {
+        self.version = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [version][crate::model::FlattenedApiVersionDeploymentView::version].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::FlattenedApiVersionDeploymentView;
+    /// use google_cloud_apihub_v1::model::Version;
+    /// let x = FlattenedApiVersionDeploymentView::new().set_or_clear_version(Some(Version::default()/* use setters */));
+    /// let x = FlattenedApiVersionDeploymentView::new().set_or_clear_version(None::<Version>);
+    /// ```
+    pub fn set_or_clear_version<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Version>,
+    {
+        self.version = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [deployment][crate::model::FlattenedApiVersionDeploymentView::deployment].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::FlattenedApiVersionDeploymentView;
+    /// use google_cloud_apihub_v1::model::Deployment;
+    /// let x = FlattenedApiVersionDeploymentView::new().set_deployment(Deployment::default()/* use setters */);
+    /// ```
+    pub fn set_deployment<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Deployment>,
+    {
+        self.deployment = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [deployment][crate::model::FlattenedApiVersionDeploymentView::deployment].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::FlattenedApiVersionDeploymentView;
+    /// use google_cloud_apihub_v1::model::Deployment;
+    /// let x = FlattenedApiVersionDeploymentView::new().set_or_clear_deployment(Some(Deployment::default()/* use setters */));
+    /// let x = FlattenedApiVersionDeploymentView::new().set_or_clear_deployment(None::<Deployment>);
+    /// ```
+    pub fn set_or_clear_deployment<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Deployment>,
+    {
+        self.deployment = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for FlattenedApiVersionDeploymentView {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.FlattenedApiVersionDeploymentView"
+    }
+}
+
+/// A flattened view of an API, its version, one of its operations and one of the
+/// linked deployments. If there are no deployments linked to the operation then
+/// the result will be empty.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct FlattenedApiVersionOperationDeploymentView {
+    /// Optional. The API.
+    pub api: std::option::Option<crate::model::Api>,
+
+    /// Optional. The version.
+    pub version: std::option::Option<crate::model::Version>,
+
+    /// Optional. The API operation.
+    pub api_operation: std::option::Option<crate::model::ApiOperation>,
+
+    /// Optional. The deployment.
+    pub deployment: std::option::Option<crate::model::Deployment>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl FlattenedApiVersionOperationDeploymentView {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [api][crate::model::FlattenedApiVersionOperationDeploymentView::api].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::FlattenedApiVersionOperationDeploymentView;
+    /// use google_cloud_apihub_v1::model::Api;
+    /// let x = FlattenedApiVersionOperationDeploymentView::new().set_api(Api::default()/* use setters */);
+    /// ```
+    pub fn set_api<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Api>,
+    {
+        self.api = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [api][crate::model::FlattenedApiVersionOperationDeploymentView::api].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::FlattenedApiVersionOperationDeploymentView;
+    /// use google_cloud_apihub_v1::model::Api;
+    /// let x = FlattenedApiVersionOperationDeploymentView::new().set_or_clear_api(Some(Api::default()/* use setters */));
+    /// let x = FlattenedApiVersionOperationDeploymentView::new().set_or_clear_api(None::<Api>);
+    /// ```
+    pub fn set_or_clear_api<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Api>,
+    {
+        self.api = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [version][crate::model::FlattenedApiVersionOperationDeploymentView::version].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::FlattenedApiVersionOperationDeploymentView;
+    /// use google_cloud_apihub_v1::model::Version;
+    /// let x = FlattenedApiVersionOperationDeploymentView::new().set_version(Version::default()/* use setters */);
+    /// ```
+    pub fn set_version<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Version>,
+    {
+        self.version = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [version][crate::model::FlattenedApiVersionOperationDeploymentView::version].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::FlattenedApiVersionOperationDeploymentView;
+    /// use google_cloud_apihub_v1::model::Version;
+    /// let x = FlattenedApiVersionOperationDeploymentView::new().set_or_clear_version(Some(Version::default()/* use setters */));
+    /// let x = FlattenedApiVersionOperationDeploymentView::new().set_or_clear_version(None::<Version>);
+    /// ```
+    pub fn set_or_clear_version<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Version>,
+    {
+        self.version = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [api_operation][crate::model::FlattenedApiVersionOperationDeploymentView::api_operation].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::FlattenedApiVersionOperationDeploymentView;
+    /// use google_cloud_apihub_v1::model::ApiOperation;
+    /// let x = FlattenedApiVersionOperationDeploymentView::new().set_api_operation(ApiOperation::default()/* use setters */);
+    /// ```
+    pub fn set_api_operation<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ApiOperation>,
+    {
+        self.api_operation = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [api_operation][crate::model::FlattenedApiVersionOperationDeploymentView::api_operation].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::FlattenedApiVersionOperationDeploymentView;
+    /// use google_cloud_apihub_v1::model::ApiOperation;
+    /// let x = FlattenedApiVersionOperationDeploymentView::new().set_or_clear_api_operation(Some(ApiOperation::default()/* use setters */));
+    /// let x = FlattenedApiVersionOperationDeploymentView::new().set_or_clear_api_operation(None::<ApiOperation>);
+    /// ```
+    pub fn set_or_clear_api_operation<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ApiOperation>,
+    {
+        self.api_operation = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [deployment][crate::model::FlattenedApiVersionOperationDeploymentView::deployment].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::FlattenedApiVersionOperationDeploymentView;
+    /// use google_cloud_apihub_v1::model::Deployment;
+    /// let x = FlattenedApiVersionOperationDeploymentView::new().set_deployment(Deployment::default()/* use setters */);
+    /// ```
+    pub fn set_deployment<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Deployment>,
+    {
+        self.deployment = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [deployment][crate::model::FlattenedApiVersionOperationDeploymentView::deployment].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::FlattenedApiVersionOperationDeploymentView;
+    /// use google_cloud_apihub_v1::model::Deployment;
+    /// let x = FlattenedApiVersionOperationDeploymentView::new().set_or_clear_deployment(Some(Deployment::default()/* use setters */));
+    /// let x = FlattenedApiVersionOperationDeploymentView::new().set_or_clear_deployment(None::<Deployment>);
+    /// ```
+    pub fn set_or_clear_deployment<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Deployment>,
+    {
+        self.deployment = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for FlattenedApiVersionOperationDeploymentView {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.FlattenedApiVersionOperationDeploymentView"
+    }
+}
+
+/// The
+/// [RetrieveApiViews][google.cloud.apihub.v1.ApiHub.RetrieveApiViews]
+/// method's response.
+///
+/// [google.cloud.apihub.v1.ApiHub.RetrieveApiViews]: crate::client::ApiHub::retrieve_api_views
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct RetrieveApiViewsResponse {
+    /// Output only. The list of API views.
+    pub api_views: std::vec::Vec<crate::model::ApiView>,
+
+    /// Next page token.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl RetrieveApiViewsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [api_views][crate::model::RetrieveApiViewsResponse::api_views].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::RetrieveApiViewsResponse;
+    /// use google_cloud_apihub_v1::model::ApiView;
+    /// let x = RetrieveApiViewsResponse::new()
+    ///     .set_api_views([
+    ///         ApiView::default()/* use setters */,
+    ///         ApiView::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_api_views<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::ApiView>,
+    {
+        use std::iter::Iterator;
+        self.api_views = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::RetrieveApiViewsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::RetrieveApiViewsResponse;
+    /// let x = RetrieveApiViewsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for RetrieveApiViewsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.RetrieveApiViewsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse for RetrieveApiViewsResponse {
+    type PageItem = crate::model::ApiView;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.api_views
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Request message for
+/// [ApiHub.ConfigureAndDeployServer][google.cloud.apihub.v1.ApiHub.ConfigureAndDeployServer].
+///
+/// [google.cloud.apihub.v1.ApiHub.ConfigureAndDeployServer]: crate::client::ApiHub::configure_and_deploy_server
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ConfigureAndDeployServerRequest {
+    /// Required. Format: `projects/{project}/locations/{location}`
+    pub parent: std::string::String,
+
+    /// Protocol-specific server configuration.
+    pub server_config:
+        std::option::Option<crate::model::configure_and_deploy_server_request::ServerConfig>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ConfigureAndDeployServerRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ConfigureAndDeployServerRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ConfigureAndDeployServerRequest;
+    /// let x = ConfigureAndDeployServerRequest::new().set_parent("example");
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [server_config][crate::model::ConfigureAndDeployServerRequest::server_config].
+    ///
+    /// Note that all the setters affecting `server_config` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ConfigureAndDeployServerRequest;
+    /// use google_cloud_apihub_v1::model::McpServerConfig;
+    /// let x = ConfigureAndDeployServerRequest::new().set_server_config(Some(
+    ///     google_cloud_apihub_v1::model::configure_and_deploy_server_request::ServerConfig::McpServerConfig(McpServerConfig::default().into())));
+    /// ```
+    pub fn set_server_config<
+        T: std::convert::Into<
+                std::option::Option<
+                    crate::model::configure_and_deploy_server_request::ServerConfig,
+                >,
+            >,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.server_config = v.into();
+        self
+    }
+
+    /// The value of [server_config][crate::model::ConfigureAndDeployServerRequest::server_config]
+    /// if it holds a `McpServerConfig`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn mcp_server_config(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::McpServerConfig>> {
+        #[allow(unreachable_patterns)]
+        self.server_config.as_ref().and_then(|v| match v {
+            crate::model::configure_and_deploy_server_request::ServerConfig::McpServerConfig(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [server_config][crate::model::ConfigureAndDeployServerRequest::server_config]
+    /// to hold a `McpServerConfig`.
+    ///
+    /// Note that all the setters affecting `server_config` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ConfigureAndDeployServerRequest;
+    /// use google_cloud_apihub_v1::model::McpServerConfig;
+    /// let x = ConfigureAndDeployServerRequest::new().set_mcp_server_config(McpServerConfig::default()/* use setters */);
+    /// assert!(x.mcp_server_config().is_some());
+    /// ```
+    pub fn set_mcp_server_config<
+        T: std::convert::Into<std::boxed::Box<crate::model::McpServerConfig>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.server_config = std::option::Option::Some(
+            crate::model::configure_and_deploy_server_request::ServerConfig::McpServerConfig(
+                v.into(),
+            ),
+        );
+        self
+    }
+}
+
+impl wkt::message::Message for ConfigureAndDeployServerRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.ConfigureAndDeployServerRequest"
+    }
+}
+
+/// Defines additional types related to [ConfigureAndDeployServerRequest].
+pub mod configure_and_deploy_server_request {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Protocol-specific server configuration.
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum ServerConfig {
+        /// MCP (Model Context Protocol) server configuration.
+        McpServerConfig(std::boxed::Box<crate::model::McpServerConfig>),
+    }
+}
+
+/// MCP-specific server configuration.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct McpServerConfig {
+    /// Required. The tools to expose on the MCP server.
+    pub tools: std::vec::Vec<crate::model::mcp_server_config::McpToolConfig>,
+
+    /// The target runtime where the MCP server will be deployed.
+    /// Currently only Apigee X is supported.
+    pub target: std::option::Option<crate::model::mcp_server_config::Target>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl McpServerConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [tools][crate::model::McpServerConfig::tools].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::McpServerConfig;
+    /// use google_cloud_apihub_v1::model::mcp_server_config::McpToolConfig;
+    /// let x = McpServerConfig::new()
+    ///     .set_tools([
+    ///         McpToolConfig::default()/* use setters */,
+    ///         McpToolConfig::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_tools<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::mcp_server_config::McpToolConfig>,
+    {
+        use std::iter::Iterator;
+        self.tools = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [target][crate::model::McpServerConfig::target].
+    ///
+    /// Note that all the setters affecting `target` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::McpServerConfig;
+    /// use google_cloud_apihub_v1::model::ApigeeXTargetDetails;
+    /// let x = McpServerConfig::new().set_target(Some(
+    ///     google_cloud_apihub_v1::model::mcp_server_config::Target::ApigeeXTargetDetails(ApigeeXTargetDetails::default().into())));
+    /// ```
+    pub fn set_target<
+        T: std::convert::Into<std::option::Option<crate::model::mcp_server_config::Target>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.target = v.into();
+        self
+    }
+
+    /// The value of [target][crate::model::McpServerConfig::target]
+    /// if it holds a `ApigeeXTargetDetails`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn apigee_x_target_details(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::ApigeeXTargetDetails>> {
+        #[allow(unreachable_patterns)]
+        self.target.as_ref().and_then(|v| match v {
+            crate::model::mcp_server_config::Target::ApigeeXTargetDetails(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [target][crate::model::McpServerConfig::target]
+    /// to hold a `ApigeeXTargetDetails`.
+    ///
+    /// Note that all the setters affecting `target` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::McpServerConfig;
+    /// use google_cloud_apihub_v1::model::ApigeeXTargetDetails;
+    /// let x = McpServerConfig::new().set_apigee_x_target_details(ApigeeXTargetDetails::default()/* use setters */);
+    /// assert!(x.apigee_x_target_details().is_some());
+    /// ```
+    pub fn set_apigee_x_target_details<
+        T: std::convert::Into<std::boxed::Box<crate::model::ApigeeXTargetDetails>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.target = std::option::Option::Some(
+            crate::model::mcp_server_config::Target::ApigeeXTargetDetails(v.into()),
+        );
+        self
+    }
+}
+
+impl wkt::message::Message for McpServerConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.McpServerConfig"
+    }
+}
+
+/// Defines additional types related to [McpServerConfig].
+pub mod mcp_server_config {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// A tool exposed by the MCP server. Each tool wraps exactly one API
+    /// Hub operation under a caller-supplied identifier.
+    #[derive(Clone, Default, PartialEq)]
+    #[non_exhaustive]
+    pub struct McpToolConfig {
+        /// Required. Caller-supplied identifier for the tool; each tool must have a
+        /// unique identifier. This will be by used by agents to invoke the tool.
+        /// Tool ID must be unique across all tools in the given MCP server
+        /// configuration.
+        pub tool_id: std::string::String,
+
+        /// Required. Description of what the tool does and how it is used.
+        /// Description serves as key reference for the agent to know about the tool
+        /// capabilities.
+        pub description: std::string::String,
+
+        /// Required. The API Hub operation this tool exposes. Each tool
+        /// wraps exactly one operation; callers that want to expose multiple
+        /// operations should declare multiple tools.
+        pub operation: std::option::Option<crate::model::OperationConfig>,
+
+        pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+    }
+
+    impl McpToolConfig {
+        /// Creates a new default instance.
+        pub fn new() -> Self {
+            std::default::Default::default()
+        }
+
+        /// Sets the value of [tool_id][crate::model::mcp_server_config::McpToolConfig::tool_id].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_apihub_v1::model::mcp_server_config::McpToolConfig;
+        /// let x = McpToolConfig::new().set_tool_id("example");
+        /// ```
+        pub fn set_tool_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+            self.tool_id = v.into();
+            self
+        }
+
+        /// Sets the value of [description][crate::model::mcp_server_config::McpToolConfig::description].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_apihub_v1::model::mcp_server_config::McpToolConfig;
+        /// let x = McpToolConfig::new().set_description("example");
+        /// ```
+        pub fn set_description<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+            self.description = v.into();
+            self
+        }
+
+        /// Sets the value of [operation][crate::model::mcp_server_config::McpToolConfig::operation].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_apihub_v1::model::mcp_server_config::McpToolConfig;
+        /// use google_cloud_apihub_v1::model::OperationConfig;
+        /// let x = McpToolConfig::new().set_operation(OperationConfig::default()/* use setters */);
+        /// ```
+        pub fn set_operation<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<crate::model::OperationConfig>,
+        {
+            self.operation = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [operation][crate::model::mcp_server_config::McpToolConfig::operation].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_apihub_v1::model::mcp_server_config::McpToolConfig;
+        /// use google_cloud_apihub_v1::model::OperationConfig;
+        /// let x = McpToolConfig::new().set_or_clear_operation(Some(OperationConfig::default()/* use setters */));
+        /// let x = McpToolConfig::new().set_or_clear_operation(None::<OperationConfig>);
+        /// ```
+        pub fn set_or_clear_operation<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<crate::model::OperationConfig>,
+        {
+            self.operation = v.map(|x| x.into());
+            self
+        }
+    }
+
+    impl wkt::message::Message for McpToolConfig {
+        fn typename() -> &'static str {
+            "type.googleapis.com/google.cloud.apihub.v1.McpServerConfig.McpToolConfig"
+        }
+    }
+
+    /// The target runtime where the MCP server will be deployed.
+    /// Currently only Apigee X is supported.
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Target {
+        /// Optional. The target Apigee X configuration.
+        ApigeeXTargetDetails(std::boxed::Box<crate::model::ApigeeXTargetDetails>),
+    }
+}
+
+/// The target configuration for Apigee X.
+/// Note: If this API is called while an earlier deployment is still in
+/// progress, the earlier deployment will be aborted and a new deployment will
+/// be triggered.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ApigeeXTargetDetails {
+    /// Required. The specific Apigee environment where the server will be
+    /// deployed.
+    pub environment: std::string::String,
+
+    /// Required. This name identifies the proxy resource in Apigee. It typically
+    /// follows a standard alphanumeric format (e.g., "mcp-discovery-server").
+    pub proxy: std::string::String,
+
+    /// Required. The runtime project that hosts the Apigee X organization. This
+    /// must be one of the runtime projects attached to the API Hub host project.
+    pub target_project: std::string::String,
+
+    /// Optional. Metadata for the proxy configuration in Apigee X.
+    pub metadata: std::option::Option<crate::model::apigee_x_target_details::MetaData>,
+
+    /// Output only. The revision number of the Apigee proxy that was deployed.
+    pub deployed_revision: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ApigeeXTargetDetails {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [environment][crate::model::ApigeeXTargetDetails::environment].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ApigeeXTargetDetails;
+    /// let x = ApigeeXTargetDetails::new().set_environment("example");
+    /// ```
+    pub fn set_environment<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.environment = v.into();
+        self
+    }
+
+    /// Sets the value of [proxy][crate::model::ApigeeXTargetDetails::proxy].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ApigeeXTargetDetails;
+    /// let x = ApigeeXTargetDetails::new().set_proxy("example");
+    /// ```
+    pub fn set_proxy<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.proxy = v.into();
+        self
+    }
+
+    /// Sets the value of [target_project][crate::model::ApigeeXTargetDetails::target_project].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ApigeeXTargetDetails;
+    /// let x = ApigeeXTargetDetails::new().set_target_project("example");
+    /// ```
+    pub fn set_target_project<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.target_project = v.into();
+        self
+    }
+
+    /// Sets the value of [metadata][crate::model::ApigeeXTargetDetails::metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ApigeeXTargetDetails;
+    /// use google_cloud_apihub_v1::model::apigee_x_target_details::MetaData;
+    /// let x = ApigeeXTargetDetails::new().set_metadata(MetaData::default()/* use setters */);
+    /// ```
+    pub fn set_metadata<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::apigee_x_target_details::MetaData>,
+    {
+        self.metadata = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [metadata][crate::model::ApigeeXTargetDetails::metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ApigeeXTargetDetails;
+    /// use google_cloud_apihub_v1::model::apigee_x_target_details::MetaData;
+    /// let x = ApigeeXTargetDetails::new().set_or_clear_metadata(Some(MetaData::default()/* use setters */));
+    /// let x = ApigeeXTargetDetails::new().set_or_clear_metadata(None::<MetaData>);
+    /// ```
+    pub fn set_or_clear_metadata<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::apigee_x_target_details::MetaData>,
+    {
+        self.metadata = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [deployed_revision][crate::model::ApigeeXTargetDetails::deployed_revision].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ApigeeXTargetDetails;
+    /// let x = ApigeeXTargetDetails::new().set_deployed_revision("example");
+    /// ```
+    pub fn set_deployed_revision<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.deployed_revision = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ApigeeXTargetDetails {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.ApigeeXTargetDetails"
+    }
+}
+
+/// Defines additional types related to [ApigeeXTargetDetails].
+pub mod apigee_x_target_details {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Metadata for the server configuration in Apigee X.
+    #[derive(Clone, Default, PartialEq)]
+    #[non_exhaustive]
+    pub struct MetaData {
+        /// Optional. Display name for the server. For apigee target, this will be
+        /// used as revision display name.
+        pub display_name: std::string::String,
+
+        /// Optional. Description for the server. For apigee target, this will be
+        /// used as revision description.
+        pub description: std::string::String,
+
+        pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+    }
+
+    impl MetaData {
+        /// Creates a new default instance.
+        pub fn new() -> Self {
+            std::default::Default::default()
+        }
+
+        /// Sets the value of [display_name][crate::model::apigee_x_target_details::MetaData::display_name].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_apihub_v1::model::apigee_x_target_details::MetaData;
+        /// let x = MetaData::new().set_display_name("example");
+        /// ```
+        pub fn set_display_name<T: std::convert::Into<std::string::String>>(
+            mut self,
+            v: T,
+        ) -> Self {
+            self.display_name = v.into();
+            self
+        }
+
+        /// Sets the value of [description][crate::model::apigee_x_target_details::MetaData::description].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_apihub_v1::model::apigee_x_target_details::MetaData;
+        /// let x = MetaData::new().set_description("example");
+        /// ```
+        pub fn set_description<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+            self.description = v.into();
+            self
+        }
+    }
+
+    impl wkt::message::Message for MetaData {
+        fn typename() -> &'static str {
+            "type.googleapis.com/google.cloud.apihub.v1.ApigeeXTargetDetails.MetaData"
+        }
+    }
+}
+
+/// API hub Operation config.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct OperationConfig {
+    /// The operation identifier.
+    pub identifier: std::option::Option<crate::model::operation_config::Identifier>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl OperationConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [identifier][crate::model::OperationConfig::identifier].
+    ///
+    /// Note that all the setters affecting `identifier` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::OperationConfig;
+    /// use google_cloud_apihub_v1::model::operation_config::Identifier;
+    /// let x = OperationConfig::new().set_identifier(Some(Identifier::Operation("example".to_string())));
+    /// ```
+    pub fn set_identifier<
+        T: std::convert::Into<std::option::Option<crate::model::operation_config::Identifier>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.identifier = v.into();
+        self
+    }
+
+    /// The value of [identifier][crate::model::OperationConfig::identifier]
+    /// if it holds a `Operation`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn operation(&self) -> std::option::Option<&std::string::String> {
+        #[allow(unreachable_patterns)]
+        self.identifier.as_ref().and_then(|v| match v {
+            crate::model::operation_config::Identifier::Operation(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [identifier][crate::model::OperationConfig::identifier]
+    /// to hold a `Operation`.
+    ///
+    /// Note that all the setters affecting `identifier` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::OperationConfig;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let api_id = "api_id";
+    /// # let version_id = "version_id";
+    /// # let operation_id = "operation_id";
+    /// let x = OperationConfig::new().set_operation(format!("projects/{project_id}/locations/{location_id}/apis/{api_id}/versions/{version_id}/operations/{operation_id}"));
+    /// assert!(x.operation().is_some());
+    /// assert!(x.http_operation().is_none());
+    /// ```
+    pub fn set_operation<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.identifier = std::option::Option::Some(
+            crate::model::operation_config::Identifier::Operation(v.into()),
+        );
+        self
+    }
+
+    /// The value of [identifier][crate::model::OperationConfig::identifier]
+    /// if it holds a `HttpOperation`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn http_operation(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::operation_config::HttpOperationConfig>>
+    {
+        #[allow(unreachable_patterns)]
+        self.identifier.as_ref().and_then(|v| match v {
+            crate::model::operation_config::Identifier::HttpOperation(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [identifier][crate::model::OperationConfig::identifier]
+    /// to hold a `HttpOperation`.
+    ///
+    /// Note that all the setters affecting `identifier` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::OperationConfig;
+    /// use google_cloud_apihub_v1::model::operation_config::HttpOperationConfig;
+    /// let x = OperationConfig::new().set_http_operation(HttpOperationConfig::default()/* use setters */);
+    /// assert!(x.http_operation().is_some());
+    /// assert!(x.operation().is_none());
+    /// ```
+    pub fn set_http_operation<
+        T: std::convert::Into<std::boxed::Box<crate::model::operation_config::HttpOperationConfig>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.identifier = std::option::Option::Some(
+            crate::model::operation_config::Identifier::HttpOperation(v.into()),
+        );
+        self
+    }
+}
+
+impl wkt::message::Message for OperationConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.OperationConfig"
+    }
+}
+
+/// Defines additional types related to [OperationConfig].
+pub mod operation_config {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Identifies a single API Hub operation by spec resource name + HTTP
+    /// path + HTTP method.
+    #[derive(Clone, Default, PartialEq)]
+    #[non_exhaustive]
+    pub struct HttpOperationConfig {
+        /// Required. Spec resource name:
+        /// `projects/{project}/locations/{location}/apis/{api}/versions/{version}/specs/{spec}`
+        pub spec: std::string::String,
+
+        /// Required. HTTP path of the operation within the referenced spec.
+        /// Match is exact (no template substitution): the path here must
+        /// appear verbatim on an APIOperationRevision belonging to the spec.
+        pub path: std::string::String,
+
+        /// Required. HTTP method of the operation within the referenced spec.
+        /// (GET / PUT / POST / DELETE / OPTIONS / HEAD / PATCH / TRACE).
+        pub method: crate::model::http_operation::Method,
+
+        pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+    }
+
+    impl HttpOperationConfig {
+        /// Creates a new default instance.
+        pub fn new() -> Self {
+            std::default::Default::default()
+        }
+
+        /// Sets the value of [spec][crate::model::operation_config::HttpOperationConfig::spec].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_apihub_v1::model::operation_config::HttpOperationConfig;
+        /// # let project_id = "project_id";
+        /// # let location_id = "location_id";
+        /// # let api_id = "api_id";
+        /// # let version_id = "version_id";
+        /// # let spec_id = "spec_id";
+        /// let x = HttpOperationConfig::new().set_spec(format!("projects/{project_id}/locations/{location_id}/apis/{api_id}/versions/{version_id}/specs/{spec_id}"));
+        /// ```
+        pub fn set_spec<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+            self.spec = v.into();
+            self
+        }
+
+        /// Sets the value of [path][crate::model::operation_config::HttpOperationConfig::path].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_apihub_v1::model::operation_config::HttpOperationConfig;
+        /// let x = HttpOperationConfig::new().set_path("example");
+        /// ```
+        pub fn set_path<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+            self.path = v.into();
+            self
+        }
+
+        /// Sets the value of [method][crate::model::operation_config::HttpOperationConfig::method].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_apihub_v1::model::operation_config::HttpOperationConfig;
+        /// use google_cloud_apihub_v1::model::http_operation::Method;
+        /// let x0 = HttpOperationConfig::new().set_method(Method::Get);
+        /// let x1 = HttpOperationConfig::new().set_method(Method::Put);
+        /// let x2 = HttpOperationConfig::new().set_method(Method::Post);
+        /// ```
+        pub fn set_method<T: std::convert::Into<crate::model::http_operation::Method>>(
+            mut self,
+            v: T,
+        ) -> Self {
+            self.method = v.into();
+            self
+        }
+    }
+
+    impl wkt::message::Message for HttpOperationConfig {
+        fn typename() -> &'static str {
+            "type.googleapis.com/google.cloud.apihub.v1.OperationConfig.HttpOperationConfig"
+        }
+    }
+
+    /// The operation identifier.
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Identifier {
+        /// Full API Hub operation resource name:
+        /// `projects/{project}/locations/{location}/apis/{api}/versions/{version}/operations/{operation}`
+        Operation(std::string::String),
+        /// The HTTP operation config.
+        HttpOperation(std::boxed::Box<crate::model::operation_config::HttpOperationConfig>),
+    }
+}
+
+/// Response message for
+/// [ApiHub.ConfigureAndDeployServer][google.cloud.apihub.v1.ApiHub.ConfigureAndDeployServer].
+///
+/// [google.cloud.apihub.v1.ApiHub.ConfigureAndDeployServer]: crate::client::ApiHub::configure_and_deploy_server
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ConfigureAndDeployServerResponse {
+    /// The result of the server configuration and deployment.
+    pub server_details:
+        std::option::Option<crate::model::configure_and_deploy_server_response::ServerDetails>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ConfigureAndDeployServerResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [server_details][crate::model::ConfigureAndDeployServerResponse::server_details].
+    ///
+    /// Note that all the setters affecting `server_details` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ConfigureAndDeployServerResponse;
+    /// use google_cloud_apihub_v1::model::McpServerDetails;
+    /// let x = ConfigureAndDeployServerResponse::new().set_server_details(Some(
+    ///     google_cloud_apihub_v1::model::configure_and_deploy_server_response::ServerDetails::McpServerDetails(McpServerDetails::default().into())));
+    /// ```
+    pub fn set_server_details<
+        T: std::convert::Into<
+                std::option::Option<
+                    crate::model::configure_and_deploy_server_response::ServerDetails,
+                >,
+            >,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.server_details = v.into();
+        self
+    }
+
+    /// The value of [server_details][crate::model::ConfigureAndDeployServerResponse::server_details]
+    /// if it holds a `McpServerDetails`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn mcp_server_details(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::McpServerDetails>> {
+        #[allow(unreachable_patterns)]
+        self.server_details.as_ref().and_then(|v| match v {
+            crate::model::configure_and_deploy_server_response::ServerDetails::McpServerDetails(
+                v,
+            ) => std::option::Option::Some(v),
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [server_details][crate::model::ConfigureAndDeployServerResponse::server_details]
+    /// to hold a `McpServerDetails`.
+    ///
+    /// Note that all the setters affecting `server_details` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ConfigureAndDeployServerResponse;
+    /// use google_cloud_apihub_v1::model::McpServerDetails;
+    /// let x = ConfigureAndDeployServerResponse::new().set_mcp_server_details(McpServerDetails::default()/* use setters */);
+    /// assert!(x.mcp_server_details().is_some());
+    /// ```
+    pub fn set_mcp_server_details<
+        T: std::convert::Into<std::boxed::Box<crate::model::McpServerDetails>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.server_details = std::option::Option::Some(
+            crate::model::configure_and_deploy_server_response::ServerDetails::McpServerDetails(
+                v.into(),
+            ),
+        );
+        self
+    }
+}
+
+impl wkt::message::Message for ConfigureAndDeployServerResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.ConfigureAndDeployServerResponse"
+    }
+}
+
+/// Defines additional types related to [ConfigureAndDeployServerResponse].
+pub mod configure_and_deploy_server_response {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// The result of the server configuration and deployment.
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum ServerDetails {
+        /// MCP server result.
+        McpServerDetails(std::boxed::Box<crate::model::McpServerDetails>),
+    }
+}
+
+/// Result of the
+/// [ApiHub.ConfigureAndDeployServer][google.cloud.apihub.v1.ApiHub.ConfigureAndDeployServer]
+/// method for MCP servers.
+///
+/// [google.cloud.apihub.v1.ApiHub.ConfigureAndDeployServer]: crate::client::ApiHub::configure_and_deploy_server
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct McpServerDetails {
+    /// Runtime-deployment details.
+    pub details: std::option::Option<crate::model::mcp_server_details::Details>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl McpServerDetails {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [details][crate::model::McpServerDetails::details].
+    ///
+    /// Note that all the setters affecting `details` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::McpServerDetails;
+    /// use google_cloud_apihub_v1::model::ApigeeXTargetDetails;
+    /// let x = McpServerDetails::new().set_details(Some(
+    ///     google_cloud_apihub_v1::model::mcp_server_details::Details::ApigeeXDetails(ApigeeXTargetDetails::default().into())));
+    /// ```
+    pub fn set_details<
+        T: std::convert::Into<std::option::Option<crate::model::mcp_server_details::Details>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.details = v.into();
+        self
+    }
+
+    /// The value of [details][crate::model::McpServerDetails::details]
+    /// if it holds a `ApigeeXDetails`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn apigee_x_details(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::ApigeeXTargetDetails>> {
+        #[allow(unreachable_patterns)]
+        self.details.as_ref().and_then(|v| match v {
+            crate::model::mcp_server_details::Details::ApigeeXDetails(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [details][crate::model::McpServerDetails::details]
+    /// to hold a `ApigeeXDetails`.
+    ///
+    /// Note that all the setters affecting `details` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::McpServerDetails;
+    /// use google_cloud_apihub_v1::model::ApigeeXTargetDetails;
+    /// let x = McpServerDetails::new().set_apigee_x_details(ApigeeXTargetDetails::default()/* use setters */);
+    /// assert!(x.apigee_x_details().is_some());
+    /// ```
+    pub fn set_apigee_x_details<
+        T: std::convert::Into<std::boxed::Box<crate::model::ApigeeXTargetDetails>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.details = std::option::Option::Some(
+            crate::model::mcp_server_details::Details::ApigeeXDetails(v.into()),
+        );
+        self
+    }
+}
+
+impl wkt::message::Message for McpServerDetails {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.McpServerDetails"
+    }
+}
+
+/// Defines additional types related to [McpServerDetails].
+pub mod mcp_server_details {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Runtime-deployment details.
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Details {
+        /// Details of the Apigee X deployment.
+        ApigeeXDetails(std::boxed::Box<crate::model::ApigeeXTargetDetails>),
+    }
+}
+
 /// The CollectApiData method's request.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
@@ -5600,6 +8536,14 @@ pub struct SpecMetadata {
     /// source.
     pub original_update_time: std::option::Option<wkt::Timestamp>,
 
+    /// Optional. The gateway-side URIs of deployments that serve this spec. If
+    /// provided, the API Hub service creates links between this spec and the
+    /// deployments identified by these URIs. URIs that don't match any known
+    /// deployment are ignored; a subsequent ingestion cycle that includes the
+    /// missing deployment will re-establish the link. The maximum number of URIs
+    /// allowed is 100.
+    pub deployment_resource_uris: std::vec::Vec<std::string::String>,
+
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
@@ -5717,6 +8661,23 @@ impl SpecMetadata {
         T: std::convert::Into<wkt::Timestamp>,
     {
         self.original_update_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [deployment_resource_uris][crate::model::SpecMetadata::deployment_resource_uris].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::SpecMetadata;
+    /// let x = SpecMetadata::new().set_deployment_resource_uris(["a", "b", "c"]);
+    /// ```
+    pub fn set_deployment_resource_uris<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.deployment_resource_uris = v.into_iter().map(|i| i.into()).collect();
         self
     }
 }
@@ -5991,7 +8952,7 @@ pub struct Api {
     pub selected_version: std::string::String,
 
     /// Optional. The api requirement doc associated with the API resource.
-    /// Carinality is 1 for this attribute. This maps to the following system
+    /// Cardinality is 1 for this attribute. This maps to the following system
     /// defined attribute:
     /// `projects/{project}/locations/{location}/attributes/system-api-requirements`
     /// attribute. The value of the attribute should be a proper URI, and in case
@@ -5999,7 +8960,9 @@ pub struct Api {
     /// not a directory.
     pub api_requirements: std::option::Option<crate::model::AttributeValues>,
 
-    /// Optional. Fingerprint of the API resource.
+    /// Optional. Fingerprint of the API resource. This must be unique for each API
+    /// resource. It can neither be unset nor be updated to an existing fingerprint
+    /// of another API resource.
     pub fingerprint: std::string::String,
 
     /// Output only. The list of sources and metadata from the sources of the API
@@ -6007,7 +8970,7 @@ pub struct Api {
     pub source_metadata: std::vec::Vec<crate::model::SourceMetadata>,
 
     /// Optional. The api functional requirements associated with the API resource.
-    /// Carinality is 1 for this attribute.
+    /// Cardinality is 1 for this attribute.
     /// This maps to the following system defined attribute:
     /// `projects/{project}/locations/{location}/attributes/system-api-functional-requirements`
     /// attribute. The value of the attribute should be a proper URI, and in case
@@ -6016,13 +8979,21 @@ pub struct Api {
     pub api_functional_requirements: std::option::Option<crate::model::AttributeValues>,
 
     /// Optional. The api technical requirements associated with the API resource.
-    /// Carinality is 1 for this attribute. This maps to the following system
+    /// Cardinality is 1 for this attribute. This maps to the following system
     /// defined attribute:
     /// `projects/{project}/locations/{location}/attributes/system-api-technical-requirements`
     /// attribute. The value of the attribute should be a proper URI, and in case
     /// of Cloud Storage URI, it should point to a Cloud Storage object,
     /// not a directory.
     pub api_technical_requirements: std::option::Option<crate::model::AttributeValues>,
+
+    /// Optional. The type of the service.
+    /// This maps to the following system defined attribute:
+    /// `projects/{project}/locations/{location}/attributes/system-service-type`
+    /// attribute.
+    /// The cardinality of this attribute is 1. All values should be from the list
+    /// of allowed values defined for the attribute.
+    pub service_type: std::option::Option<crate::model::AttributeValues>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
@@ -6559,6 +9530,39 @@ impl Api {
         self.api_technical_requirements = v.map(|x| x.into());
         self
     }
+
+    /// Sets the value of [service_type][crate::model::Api::service_type].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::Api;
+    /// use google_cloud_apihub_v1::model::AttributeValues;
+    /// let x = Api::new().set_service_type(AttributeValues::default()/* use setters */);
+    /// ```
+    pub fn set_service_type<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::AttributeValues>,
+    {
+        self.service_type = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [service_type][crate::model::Api::service_type].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::Api;
+    /// use google_cloud_apihub_v1::model::AttributeValues;
+    /// let x = Api::new().set_or_clear_service_type(Some(AttributeValues::default()/* use setters */));
+    /// let x = Api::new().set_or_clear_service_type(None::<AttributeValues>);
+    /// ```
+    pub fn set_or_clear_service_type<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::AttributeValues>,
+    {
+        self.service_type = v.map(|x| x.into());
+        self
+    }
 }
 
 impl wkt::message::Message for Api {
@@ -6605,10 +9609,11 @@ pub struct Version {
     /// `projects/{project}/locations/{location}/apis/{api}/versions/{version}/definitions/{definition}`
     pub definitions: std::vec::Vec<std::string::String>,
 
-    /// Optional. The deployments linked to this API version.
-    /// Note: A particular API version could be deployed to multiple deployments
-    /// (for dev deployment, UAT deployment, etc)
-    /// Format is
+    /// Optional. The deployments linked directly to this API version. Only
+    /// directly-linked deployments are returned; deployments linked to this
+    /// version's specs or operations are not included. Note: A particular API
+    /// version could be deployed to multiple deployments (for dev deployment, UAT
+    /// deployment, etc) Format is
     /// `projects/{project}/locations/{location}/deployments/{deployment}`
     pub deployments: std::vec::Vec<std::string::String>,
 
@@ -7113,6 +10118,14 @@ pub struct Spec {
     /// Output only. The list of sources and metadata from the sources of the spec.
     pub source_metadata: std::vec::Vec<crate::model::SourceMetadata>,
 
+    /// Output only. The additional spec contents for the spec.
+    pub additional_spec_contents: std::vec::Vec<crate::model::AdditionalSpecContent>,
+
+    /// Optional. The deployments linked directly to this spec.
+    /// Format is
+    /// `projects/{project}/locations/{location}/deployments/{deployment}`
+    pub deployments: std::vec::Vec<std::string::String>,
+
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
@@ -7454,6 +10467,45 @@ impl Spec {
         self.source_metadata = v.into_iter().map(|i| i.into()).collect();
         self
     }
+
+    /// Sets the value of [additional_spec_contents][crate::model::Spec::additional_spec_contents].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::Spec;
+    /// use google_cloud_apihub_v1::model::AdditionalSpecContent;
+    /// let x = Spec::new()
+    ///     .set_additional_spec_contents([
+    ///         AdditionalSpecContent::default()/* use setters */,
+    ///         AdditionalSpecContent::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_additional_spec_contents<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::AdditionalSpecContent>,
+    {
+        use std::iter::Iterator;
+        self.additional_spec_contents = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [deployments][crate::model::Spec::deployments].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::Spec;
+    /// let x = Spec::new().set_deployments(["a", "b", "c"]);
+    /// ```
+    pub fn set_deployments<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.deployments = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
 }
 
 impl wkt::message::Message for Spec {
@@ -7609,6 +10661,180 @@ pub mod spec {
     }
 }
 
+/// The additional spec content for the spec.
+/// This contains the metadata and the last update time for the additional spec
+/// content.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AdditionalSpecContent {
+    /// Required. The type of the spec content.
+    pub spec_content_type: crate::model::SpecContentType,
+
+    /// Optional. The additional spec contents.
+    pub spec_contents: std::option::Option<crate::model::SpecContents>,
+
+    /// Output only. The time at which the spec content was created.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. The time at which the spec content was last updated.
+    pub update_time: std::option::Option<wkt::Timestamp>,
+
+    /// Optional. The labels of the spec content e.g. specboost addon version.
+    pub labels: std::collections::HashMap<std::string::String, std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AdditionalSpecContent {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spec_content_type][crate::model::AdditionalSpecContent::spec_content_type].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::AdditionalSpecContent;
+    /// use google_cloud_apihub_v1::model::SpecContentType;
+    /// let x0 = AdditionalSpecContent::new().set_spec_content_type(SpecContentType::BoostedSpecContent);
+    /// let x1 = AdditionalSpecContent::new().set_spec_content_type(SpecContentType::GatewayOpenApiSpec);
+    /// ```
+    pub fn set_spec_content_type<T: std::convert::Into<crate::model::SpecContentType>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.spec_content_type = v.into();
+        self
+    }
+
+    /// Sets the value of [spec_contents][crate::model::AdditionalSpecContent::spec_contents].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::AdditionalSpecContent;
+    /// use google_cloud_apihub_v1::model::SpecContents;
+    /// let x = AdditionalSpecContent::new().set_spec_contents(SpecContents::default()/* use setters */);
+    /// ```
+    pub fn set_spec_contents<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::SpecContents>,
+    {
+        self.spec_contents = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [spec_contents][crate::model::AdditionalSpecContent::spec_contents].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::AdditionalSpecContent;
+    /// use google_cloud_apihub_v1::model::SpecContents;
+    /// let x = AdditionalSpecContent::new().set_or_clear_spec_contents(Some(SpecContents::default()/* use setters */));
+    /// let x = AdditionalSpecContent::new().set_or_clear_spec_contents(None::<SpecContents>);
+    /// ```
+    pub fn set_or_clear_spec_contents<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::SpecContents>,
+    {
+        self.spec_contents = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::AdditionalSpecContent::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::AdditionalSpecContent;
+    /// use wkt::Timestamp;
+    /// let x = AdditionalSpecContent::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::AdditionalSpecContent::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::AdditionalSpecContent;
+    /// use wkt::Timestamp;
+    /// let x = AdditionalSpecContent::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = AdditionalSpecContent::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_time][crate::model::AdditionalSpecContent::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::AdditionalSpecContent;
+    /// use wkt::Timestamp;
+    /// let x = AdditionalSpecContent::new().set_update_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_update_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_time][crate::model::AdditionalSpecContent::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::AdditionalSpecContent;
+    /// use wkt::Timestamp;
+    /// let x = AdditionalSpecContent::new().set_or_clear_update_time(Some(Timestamp::default()/* use setters */));
+    /// let x = AdditionalSpecContent::new().set_or_clear_update_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_update_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [labels][crate::model::AdditionalSpecContent::labels].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::AdditionalSpecContent;
+    /// let x = AdditionalSpecContent::new().set_labels([
+    ///     ("key0", "abc"),
+    ///     ("key1", "xyz"),
+    /// ]);
+    /// ```
+    pub fn set_labels<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.labels = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for AdditionalSpecContent {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.AdditionalSpecContent"
+    }
+}
+
 /// Details of the deployment where APIs are hosted.
 /// A deployment could represent an Apigee proxy, API gateway, other Google Cloud
 /// services or non-Google Cloud services as well. A deployment entity is a root
@@ -7715,13 +10941,27 @@ pub struct Deployment {
     pub source_uri: std::option::Option<crate::model::AttributeValues>,
 
     /// Optional. The project to which the deployment belongs.
-    /// For GCP gateways, this will refer to the project identifier.
+    /// For Google Cloud gateways, this will refer to the project identifier.
     /// For others like Edge/OPDK, this will refer to the org identifier.
     pub source_project: std::string::String,
 
     /// Optional. The environment at source for the deployment.
     /// For example: prod, dev, staging, etc.
     pub source_environment: std::string::String,
+
+    /// Output only. The specs linked directly to this deployment.
+    /// Note: a deployment could serve multiple specs (e.g., across different
+    /// revisions of the same underlying gateway configuration).
+    pub specs: std::vec::Vec<std::string::String>,
+
+    /// Output only. The API operations linked directly to this deployment.
+    pub api_operations: std::vec::Vec<std::string::String>,
+
+    /// Optional. A revision identifier for the underlying gateway configuration
+    /// that this deployment serves. For Apigee gateway variants, this is typically
+    /// the proxy revision number populated automatically when the deployment is
+    /// discovered.
+    pub source_revision: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
@@ -8151,6 +11391,52 @@ impl Deployment {
         self.source_environment = v.into();
         self
     }
+
+    /// Sets the value of [specs][crate::model::Deployment::specs].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::Deployment;
+    /// let x = Deployment::new().set_specs(["a", "b", "c"]);
+    /// ```
+    pub fn set_specs<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.specs = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [api_operations][crate::model::Deployment::api_operations].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::Deployment;
+    /// let x = Deployment::new().set_api_operations(["a", "b", "c"]);
+    /// ```
+    pub fn set_api_operations<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.api_operations = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [source_revision][crate::model::Deployment::source_revision].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::Deployment;
+    /// let x = Deployment::new().set_source_revision("example");
+    /// ```
+    pub fn set_source_revision<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.source_revision = v.into();
+        self
+    }
 }
 
 impl wkt::message::Message for Deployment {
@@ -8208,6 +11494,13 @@ pub struct ApiOperation {
     /// Output only. The list of sources and metadata from the sources of the API
     /// operation.
     pub source_metadata: std::vec::Vec<crate::model::SourceMetadata>,
+
+    /// Optional. The deployments linked directly to this API operation. For
+    /// operations parsed from a spec, `UpdateApiOperation` returns
+    /// `FAILED_PRECONDITION`; link the parent spec to the deployment via
+    /// `Spec.deployments` instead. Format is
+    /// `projects/{project}/locations/{location}/deployments/{deployment}`
+    pub deployments: std::vec::Vec<std::string::String>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
@@ -8392,6 +11685,23 @@ impl ApiOperation {
     {
         use std::iter::Iterator;
         self.source_metadata = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [deployments][crate::model::ApiOperation::deployments].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ApiOperation;
+    /// let x = ApiOperation::new().set_deployments(["a", "b", "c"]);
+    /// ```
+    pub fn set_deployments<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.deployments = v.into_iter().map(|i| i.into()).collect();
         self
     }
 }
@@ -9076,8 +12386,8 @@ pub mod attribute {
         ///   will be used. In this case, the service will handle conflict resolution
         ///   by adding a system generated suffix in case of duplicates.
         ///
-        /// This value should be 4-63 characters, and valid characters
-        /// are /[a-z][0-9]-/.
+        /// This value should be 3-500 characters, and valid characters
+        /// are /[a-z][A-Z][0-9]-_/.
         pub id: std::string::String,
 
         /// Required. The display name of the allowed value.
@@ -9623,7 +12933,8 @@ pub mod attribute {
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct SpecContents {
-    /// Required. The contents of the spec.
+    /// Required. The contents of the spec. The contents should be base64 encoded
+    /// when calling methods such as CreateSpec, UpdateSpec and CollectApiData.
     pub contents: ::bytes::Bytes,
 
     /// Required. The mime type of the content for example application/json,
@@ -10169,6 +13480,7 @@ impl OperationDetails {
     /// use google_cloud_apihub_v1::model::HttpOperation;
     /// let x = OperationDetails::new().set_http_operation(HttpOperation::default()/* use setters */);
     /// assert!(x.http_operation().is_some());
+    /// assert!(x.mcp_tool().is_none());
     /// ```
     pub fn set_http_operation<
         T: std::convert::Into<std::boxed::Box<crate::model::HttpOperation>>,
@@ -10178,6 +13490,41 @@ impl OperationDetails {
     ) -> Self {
         self.operation = std::option::Option::Some(
             crate::model::operation_details::Operation::HttpOperation(v.into()),
+        );
+        self
+    }
+
+    /// The value of [operation][crate::model::OperationDetails::operation]
+    /// if it holds a `McpTool`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn mcp_tool(&self) -> std::option::Option<&std::boxed::Box<crate::model::McpTool>> {
+        #[allow(unreachable_patterns)]
+        self.operation.as_ref().and_then(|v| match v {
+            crate::model::operation_details::Operation::McpTool(v) => std::option::Option::Some(v),
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [operation][crate::model::OperationDetails::operation]
+    /// to hold a `McpTool`.
+    ///
+    /// Note that all the setters affecting `operation` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::OperationDetails;
+    /// use google_cloud_apihub_v1::model::McpTool;
+    /// let x = OperationDetails::new().set_mcp_tool(McpTool::default()/* use setters */);
+    /// assert!(x.mcp_tool().is_some());
+    /// assert!(x.http_operation().is_none());
+    /// ```
+    pub fn set_mcp_tool<T: std::convert::Into<std::boxed::Box<crate::model::McpTool>>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.operation = std::option::Option::Some(
+            crate::model::operation_details::Operation::McpTool(v.into()),
         );
         self
     }
@@ -10200,6 +13547,474 @@ pub mod operation_details {
     pub enum Operation {
         /// The HTTP Operation.
         HttpOperation(std::boxed::Box<crate::model::HttpOperation>),
+        /// The MCP Tool Operation.
+        McpTool(std::boxed::Box<crate::model::McpTool>),
+    }
+}
+
+/// The operation schema needed for an operation.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct OperationSchema {
+    /// The value of the schema.
+    pub value: std::option::Option<crate::model::operation_schema::Value>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl OperationSchema {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [value][crate::model::OperationSchema::value].
+    ///
+    /// Note that all the setters affecting `value` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::OperationSchema;
+    /// use wkt::Struct;
+    /// let x = OperationSchema::new().set_value(Some(
+    ///     google_cloud_apihub_v1::model::operation_schema::Value::JsonSchema(Struct::default().into())));
+    /// ```
+    pub fn set_value<
+        T: std::convert::Into<std::option::Option<crate::model::operation_schema::Value>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.value = v.into();
+        self
+    }
+
+    /// The value of [value][crate::model::OperationSchema::value]
+    /// if it holds a `JsonSchema`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn json_schema(&self) -> std::option::Option<&std::boxed::Box<wkt::Struct>> {
+        #[allow(unreachable_patterns)]
+        self.value.as_ref().and_then(|v| match v {
+            crate::model::operation_schema::Value::JsonSchema(v) => std::option::Option::Some(v),
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [value][crate::model::OperationSchema::value]
+    /// to hold a `JsonSchema`.
+    ///
+    /// Note that all the setters affecting `value` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::OperationSchema;
+    /// use wkt::Struct;
+    /// let x = OperationSchema::new().set_json_schema(Struct::default()/* use setters */);
+    /// assert!(x.json_schema().is_some());
+    /// ```
+    pub fn set_json_schema<T: std::convert::Into<std::boxed::Box<wkt::Struct>>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.value =
+            std::option::Option::Some(crate::model::operation_schema::Value::JsonSchema(v.into()));
+        self
+    }
+}
+
+impl wkt::message::Message for OperationSchema {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.OperationSchema"
+    }
+}
+
+/// Defines additional types related to [OperationSchema].
+pub mod operation_schema {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// The value of the schema.
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Value {
+        /// The JSON schema. Only valid JSON is accepted but semantic validation of
+        /// schema is not supported right now.
+        JsonSchema(std::boxed::Box<wkt::Struct>),
+    }
+}
+
+/// Details describing an MCP Tool.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct McpTool {
+    /// Required. The name of the tool, unique within its parent scope (version).
+    pub name: std::string::String,
+
+    /// Optional. Optional title for the tool.
+    pub title: std::string::String,
+
+    /// Optional. Description of what the tool does.
+    pub description: std::string::String,
+
+    /// Optional. Optional annotations for the tool.
+    pub annotations: std::option::Option<crate::model::ToolAnnotations>,
+
+    /// Optional. Input schema for the operation. This can be parsed only from MCP
+    /// schema type.
+    pub input_schema: std::option::Option<crate::model::OperationSchema>,
+
+    /// Optional. Output schema for the operation. This can be parsed only from MCP
+    /// schema type.
+    pub output_schema: std::option::Option<crate::model::OperationSchema>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl McpTool {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::McpTool::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::McpTool;
+    /// let x = McpTool::new().set_name("example");
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [title][crate::model::McpTool::title].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::McpTool;
+    /// let x = McpTool::new().set_title("example");
+    /// ```
+    pub fn set_title<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.title = v.into();
+        self
+    }
+
+    /// Sets the value of [description][crate::model::McpTool::description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::McpTool;
+    /// let x = McpTool::new().set_description("example");
+    /// ```
+    pub fn set_description<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.description = v.into();
+        self
+    }
+
+    /// Sets the value of [annotations][crate::model::McpTool::annotations].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::McpTool;
+    /// use google_cloud_apihub_v1::model::ToolAnnotations;
+    /// let x = McpTool::new().set_annotations(ToolAnnotations::default()/* use setters */);
+    /// ```
+    pub fn set_annotations<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ToolAnnotations>,
+    {
+        self.annotations = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [annotations][crate::model::McpTool::annotations].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::McpTool;
+    /// use google_cloud_apihub_v1::model::ToolAnnotations;
+    /// let x = McpTool::new().set_or_clear_annotations(Some(ToolAnnotations::default()/* use setters */));
+    /// let x = McpTool::new().set_or_clear_annotations(None::<ToolAnnotations>);
+    /// ```
+    pub fn set_or_clear_annotations<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ToolAnnotations>,
+    {
+        self.annotations = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [input_schema][crate::model::McpTool::input_schema].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::McpTool;
+    /// use google_cloud_apihub_v1::model::OperationSchema;
+    /// let x = McpTool::new().set_input_schema(OperationSchema::default()/* use setters */);
+    /// ```
+    pub fn set_input_schema<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::OperationSchema>,
+    {
+        self.input_schema = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [input_schema][crate::model::McpTool::input_schema].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::McpTool;
+    /// use google_cloud_apihub_v1::model::OperationSchema;
+    /// let x = McpTool::new().set_or_clear_input_schema(Some(OperationSchema::default()/* use setters */));
+    /// let x = McpTool::new().set_or_clear_input_schema(None::<OperationSchema>);
+    /// ```
+    pub fn set_or_clear_input_schema<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::OperationSchema>,
+    {
+        self.input_schema = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [output_schema][crate::model::McpTool::output_schema].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::McpTool;
+    /// use google_cloud_apihub_v1::model::OperationSchema;
+    /// let x = McpTool::new().set_output_schema(OperationSchema::default()/* use setters */);
+    /// ```
+    pub fn set_output_schema<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::OperationSchema>,
+    {
+        self.output_schema = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [output_schema][crate::model::McpTool::output_schema].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::McpTool;
+    /// use google_cloud_apihub_v1::model::OperationSchema;
+    /// let x = McpTool::new().set_or_clear_output_schema(Some(OperationSchema::default()/* use setters */));
+    /// let x = McpTool::new().set_or_clear_output_schema(None::<OperationSchema>);
+    /// ```
+    pub fn set_or_clear_output_schema<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::OperationSchema>,
+    {
+        self.output_schema = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for McpTool {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.McpTool"
+    }
+}
+
+/// Annotations for a Tool.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ToolAnnotations {
+    /// Optional. A human-readable title for the tool (if different from
+    /// Tool.title).
+    pub title: std::string::String,
+
+    /// Optional. Hint indicating if the tool is read-only.
+    pub read_only_hint: std::option::Option<bool>,
+
+    /// Optional. Hint indicating if the tool may have destructive side effects.
+    pub destructive_hint: std::option::Option<bool>,
+
+    /// Optional. Hint indicating if the tool is idempotent.
+    pub idempotent_hint: std::option::Option<bool>,
+
+    /// Optional. Hint indicating if the tool interacts with the open world (e.g.,
+    /// internet).
+    pub open_world_hint: std::option::Option<bool>,
+
+    /// Optional. Additional hints which may help tools and not covered in
+    /// defaults.
+    pub additional_hints: std::collections::HashMap<std::string::String, std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ToolAnnotations {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [title][crate::model::ToolAnnotations::title].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ToolAnnotations;
+    /// let x = ToolAnnotations::new().set_title("example");
+    /// ```
+    pub fn set_title<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.title = v.into();
+        self
+    }
+
+    /// Sets the value of [read_only_hint][crate::model::ToolAnnotations::read_only_hint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ToolAnnotations;
+    /// let x = ToolAnnotations::new().set_read_only_hint(true);
+    /// ```
+    pub fn set_read_only_hint<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<bool>,
+    {
+        self.read_only_hint = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [read_only_hint][crate::model::ToolAnnotations::read_only_hint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ToolAnnotations;
+    /// let x = ToolAnnotations::new().set_or_clear_read_only_hint(Some(false));
+    /// let x = ToolAnnotations::new().set_or_clear_read_only_hint(None::<bool>);
+    /// ```
+    pub fn set_or_clear_read_only_hint<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<bool>,
+    {
+        self.read_only_hint = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [destructive_hint][crate::model::ToolAnnotations::destructive_hint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ToolAnnotations;
+    /// let x = ToolAnnotations::new().set_destructive_hint(true);
+    /// ```
+    pub fn set_destructive_hint<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<bool>,
+    {
+        self.destructive_hint = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [destructive_hint][crate::model::ToolAnnotations::destructive_hint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ToolAnnotations;
+    /// let x = ToolAnnotations::new().set_or_clear_destructive_hint(Some(false));
+    /// let x = ToolAnnotations::new().set_or_clear_destructive_hint(None::<bool>);
+    /// ```
+    pub fn set_or_clear_destructive_hint<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<bool>,
+    {
+        self.destructive_hint = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [idempotent_hint][crate::model::ToolAnnotations::idempotent_hint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ToolAnnotations;
+    /// let x = ToolAnnotations::new().set_idempotent_hint(true);
+    /// ```
+    pub fn set_idempotent_hint<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<bool>,
+    {
+        self.idempotent_hint = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [idempotent_hint][crate::model::ToolAnnotations::idempotent_hint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ToolAnnotations;
+    /// let x = ToolAnnotations::new().set_or_clear_idempotent_hint(Some(false));
+    /// let x = ToolAnnotations::new().set_or_clear_idempotent_hint(None::<bool>);
+    /// ```
+    pub fn set_or_clear_idempotent_hint<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<bool>,
+    {
+        self.idempotent_hint = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [open_world_hint][crate::model::ToolAnnotations::open_world_hint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ToolAnnotations;
+    /// let x = ToolAnnotations::new().set_open_world_hint(true);
+    /// ```
+    pub fn set_open_world_hint<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<bool>,
+    {
+        self.open_world_hint = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [open_world_hint][crate::model::ToolAnnotations::open_world_hint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ToolAnnotations;
+    /// let x = ToolAnnotations::new().set_or_clear_open_world_hint(Some(false));
+    /// let x = ToolAnnotations::new().set_or_clear_open_world_hint(None::<bool>);
+    /// ```
+    pub fn set_or_clear_open_world_hint<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<bool>,
+    {
+        self.open_world_hint = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [additional_hints][crate::model::ToolAnnotations::additional_hints].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ToolAnnotations;
+    /// let x = ToolAnnotations::new().set_additional_hints([
+    ///     ("key0", "abc"),
+    ///     ("key1", "xyz"),
+    /// ]);
+    /// ```
+    pub fn set_additional_hints<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.additional_hints = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for ToolAnnotations {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.ToolAnnotations"
     }
 }
 
@@ -12861,6 +16676,11 @@ pub mod api_hub_instance {
         /// GMEK will be used.
         pub encryption_type: crate::model::api_hub_instance::config::EncryptionType,
 
+        /// Optional. The configuration for syncing MCP data in the API Hub instance
+        /// to the Agent Registry.
+        pub agent_registry_sync_config:
+            std::option::Option<crate::model::api_hub_instance::config::AgentRegistrySyncConfig>,
+
         pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
     }
 
@@ -12930,6 +16750,42 @@ pub mod api_hub_instance {
             self.encryption_type = v.into();
             self
         }
+
+        /// Sets the value of [agent_registry_sync_config][crate::model::api_hub_instance::Config::agent_registry_sync_config].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_apihub_v1::model::api_hub_instance::Config;
+        /// use google_cloud_apihub_v1::model::api_hub_instance::config::AgentRegistrySyncConfig;
+        /// let x = Config::new().set_agent_registry_sync_config(AgentRegistrySyncConfig::default()/* use setters */);
+        /// ```
+        pub fn set_agent_registry_sync_config<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<crate::model::api_hub_instance::config::AgentRegistrySyncConfig>,
+        {
+            self.agent_registry_sync_config = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [agent_registry_sync_config][crate::model::api_hub_instance::Config::agent_registry_sync_config].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_apihub_v1::model::api_hub_instance::Config;
+        /// use google_cloud_apihub_v1::model::api_hub_instance::config::AgentRegistrySyncConfig;
+        /// let x = Config::new().set_or_clear_agent_registry_sync_config(Some(AgentRegistrySyncConfig::default()/* use setters */));
+        /// let x = Config::new().set_or_clear_agent_registry_sync_config(None::<AgentRegistrySyncConfig>);
+        /// ```
+        pub fn set_or_clear_agent_registry_sync_config<T>(
+            mut self,
+            v: std::option::Option<T>,
+        ) -> Self
+        where
+            T: std::convert::Into<crate::model::api_hub_instance::config::AgentRegistrySyncConfig>,
+        {
+            self.agent_registry_sync_config = v.map(|x| x.into());
+            self
+        }
     }
 
     impl wkt::message::Message for Config {
@@ -12942,6 +16798,42 @@ pub mod api_hub_instance {
     pub mod config {
         #[allow(unused_imports)]
         use super::*;
+
+        /// The configuration for Agent Registry sync.
+        #[derive(Clone, Default, PartialEq)]
+        #[non_exhaustive]
+        pub struct AgentRegistrySyncConfig {
+            /// Optional. If true, the MCP data sync to the Agent Registry will be
+            /// disabled. The default value is false.
+            pub disabled: bool,
+
+            pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+        }
+
+        impl AgentRegistrySyncConfig {
+            /// Creates a new default instance.
+            pub fn new() -> Self {
+                std::default::Default::default()
+            }
+
+            /// Sets the value of [disabled][crate::model::api_hub_instance::config::AgentRegistrySyncConfig::disabled].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_apihub_v1::model::api_hub_instance::config::AgentRegistrySyncConfig;
+            /// let x = AgentRegistrySyncConfig::new().set_disabled(true);
+            /// ```
+            pub fn set_disabled<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+                self.disabled = v.into();
+                self
+            }
+        }
+
+        impl wkt::message::Message for AgentRegistrySyncConfig {
+            fn typename() -> &'static str {
+                "type.googleapis.com/google.cloud.apihub.v1.ApiHubInstance.Config.AgentRegistrySyncConfig"
+            }
+        }
 
         /// Types of data encryption.
         ///
@@ -13249,11 +17141,11 @@ pub struct ExternalApi {
     /// `projects/{project}/locations/{location}/externalApi/{externalApi}`.
     pub name: std::string::String,
 
-    /// Required. Display name of the external API. Max length is 63 characters
+    /// Required. Display name of the external API. Max length is 500 characters
     /// (Unicode Code Points).
     pub display_name: std::string::String,
 
-    /// Optional. Description of the external API. Max length is 2000 characters
+    /// Optional. Description of the external API. Max length is 500000 characters
     /// (Unicode Code Points).
     pub description: std::string::String,
 
@@ -15633,8 +19525,8 @@ pub struct DiscoveredApiObservation {
     /// Optional. The number of observed API Operations.
     pub api_operation_count: i64,
 
-    /// Optional. For an observation pushed from a gcp resource, this would be the
-    /// gcp project id.
+    /// Optional. For an observation pushed from a Google Cloud resource, this
+    /// would be the Google Cloud project id.
     pub origin: std::string::String,
 
     /// Optional. The type of the source from which the observation was collected.
@@ -16116,9 +20008,9 @@ pub mod discovered_api_observation {
     pub enum SourceType {
         /// Source type not specified.
         Unspecified,
-        /// GCP external load balancer.
+        /// Google Cloud external load balancer.
         GcpXlb,
-        /// GCP internal load balancer.
+        /// Google Cloud internal load balancer.
         GcpIlb,
         /// If set, the enum was initialized with an unknown value.
         ///
@@ -19882,7 +23774,7 @@ pub struct Plugin {
     /// Format: `projects/{project}/locations/{location}/plugins/{plugin}`
     pub name: std::string::String,
 
-    /// Required. The display name of the plugin. Max length is 50 characters
+    /// Required. The display name of the plugin. Max length is 500 characters
     /// (Unicode code points).
     pub display_name: std::string::String,
 
@@ -19897,7 +23789,7 @@ pub struct Plugin {
     /// Note this field is not required for plugins developed via plugin framework.
     pub r#type: std::option::Option<crate::model::AttributeValues>,
 
-    /// Optional. The plugin description. Max length is 2000 characters (Unicode
+    /// Optional. The plugin description. Max length is 500000 characters (Unicode
     /// code points).
     pub description: std::string::String,
 
@@ -21199,12 +25091,12 @@ pub struct PluginInstanceAction {
     pub schedule_time_zone: std::string::String,
 
     /// Optional. The service account used to publish data. Note, the service
-    /// account will only be accepted for non GCP plugins like OPDK.
+    /// account will only be accepted for non-Google Cloud plugins like OPDK.
     pub service_account: std::string::String,
 
     /// Output only. The configuration of resources created for a given plugin
-    /// instance action. Note these will be returned only in case of Non-GCP
-    /// plugins like OPDK.
+    /// instance action. Note these will be returned only in case of non-Google
+    /// Cloud plugins like OPDK.
     pub resource_config: std::option::Option<crate::model::plugin_instance_action::ResourceConfig>,
 
     /// The status of the plugin action.
@@ -21677,7 +25569,7 @@ pub struct PluginInstance {
     /// `projects/{project}/locations/{location}/plugins/{plugin}/instances/{instance}`
     pub name: std::string::String,
 
-    /// Required. The display name for this plugin instance. Max length is 255
+    /// Required. The display name for this plugin instance. Max length is 500
     /// characters.
     pub display_name: std::string::String,
 
@@ -21713,10 +25605,16 @@ pub struct PluginInstance {
     pub update_time: std::option::Option<wkt::Timestamp>,
 
     /// Optional. The source project id of the plugin instance. This will be the id
-    /// of runtime project in case of gcp based plugins and org id in case of non
-    /// gcp based plugins. This field will be a required field for Google provided
-    /// on-ramp plugins.
+    /// of runtime project in case of Google Cloud based plugins and org id in case
+    /// of non-Google Cloud based plugins. This field will be a required field for
+    /// Google provided on-ramp plugins.
     pub source_project_id: std::string::String,
+
+    /// Optional. The source environment's config present in the gateway instance
+    /// linked to the plugin instance. The key is the `source_environment` name
+    /// from the SourceEnvironment message.
+    pub source_environments_config:
+        std::collections::HashMap<std::string::String, crate::model::SourceEnvironment>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
@@ -21942,6 +25840,29 @@ impl PluginInstance {
         self.source_project_id = v.into();
         self
     }
+
+    /// Sets the value of [source_environments_config][crate::model::PluginInstance::source_environments_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::PluginInstance;
+    /// use google_cloud_apihub_v1::model::SourceEnvironment;
+    /// let x = PluginInstance::new().set_source_environments_config([
+    ///     ("key0", SourceEnvironment::default()/* use setters */),
+    ///     ("key1", SourceEnvironment::default()/* use (different) setters */),
+    /// ]);
+    /// ```
+    pub fn set_source_environments_config<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<crate::model::SourceEnvironment>,
+    {
+        use std::iter::Iterator;
+        self.source_environments_config =
+            v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
 }
 
 impl wkt::message::Message for PluginInstance {
@@ -22131,6 +26052,139 @@ pub mod plugin_instance {
                 ".google.cloud.apihub.v1.PluginInstance.State",
             ))
         }
+    }
+}
+
+/// Message representing the source environment details.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SourceEnvironment {
+    /// Required. The name of the environment at the source. This should map to
+    /// [Deployment][google.cloud.apihub.v1.SourceEnvironment.source_environment].
+    ///
+    /// [google.cloud.apihub.v1.SourceEnvironment.source_environment]: crate::model::SourceEnvironment::source_environment
+    pub source_environment: std::string::String,
+
+    /// The location where additional information about source environments can be
+    /// found. The location should be relative path of the environment manifest
+    /// with respect to a plugin instance.
+    pub source_environment_uri: std::string::String,
+
+    /// Optional. The time at which the environment was created at the source.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Optional. The time at which the environment was last updated at the source.
+    pub update_time: std::option::Option<wkt::Timestamp>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SourceEnvironment {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [source_environment][crate::model::SourceEnvironment::source_environment].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::SourceEnvironment;
+    /// let x = SourceEnvironment::new().set_source_environment("example");
+    /// ```
+    pub fn set_source_environment<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.source_environment = v.into();
+        self
+    }
+
+    /// Sets the value of [source_environment_uri][crate::model::SourceEnvironment::source_environment_uri].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::SourceEnvironment;
+    /// let x = SourceEnvironment::new().set_source_environment_uri("example");
+    /// ```
+    pub fn set_source_environment_uri<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.source_environment_uri = v.into();
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::SourceEnvironment::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::SourceEnvironment;
+    /// use wkt::Timestamp;
+    /// let x = SourceEnvironment::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::SourceEnvironment::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::SourceEnvironment;
+    /// use wkt::Timestamp;
+    /// let x = SourceEnvironment::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = SourceEnvironment::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_time][crate::model::SourceEnvironment::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::SourceEnvironment;
+    /// use wkt::Timestamp;
+    /// let x = SourceEnvironment::new().set_update_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_update_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_time][crate::model::SourceEnvironment::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::SourceEnvironment;
+    /// use wkt::Timestamp;
+    /// let x = SourceEnvironment::new().set_or_clear_update_time(Some(Timestamp::default()/* use setters */));
+    /// let x = SourceEnvironment::new().set_or_clear_update_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_update_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for SourceEnvironment {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.SourceEnvironment"
     }
 }
 
@@ -22390,6 +26444,11 @@ pub mod execution_status {
         /// Output only. The last execution end time of the plugin instance.
         pub end_time: std::option::Option<wkt::Timestamp>,
 
+        /// Output only. The result metadata of the last execution of the plugin
+        /// instance. This will be a string representation of a JSON object and will
+        /// be available on successful execution.
+        pub result_metadata: std::string::String,
+
         pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
     }
 
@@ -22496,6 +26555,21 @@ pub mod execution_status {
             T: std::convert::Into<wkt::Timestamp>,
         {
             self.end_time = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [result_metadata][crate::model::execution_status::LastExecution::result_metadata].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_apihub_v1::model::execution_status::LastExecution;
+        /// let x = LastExecution::new().set_result_metadata("example");
+        /// ```
+        pub fn set_result_metadata<T: std::convert::Into<std::string::String>>(
+            mut self,
+            v: T,
+        ) -> Self {
+            self.result_metadata = v.into();
             self
         }
     }
@@ -23435,6 +27509,8 @@ pub struct ListPluginInstancesRequest {
     ///
     /// * `state` - The state of the Plugin Instance. Allowed
     ///   comparison operators: `=`.
+    /// * `source_project_id` - The source project id of the Plugin Instance.
+    ///   Allowed comparison operators: `=`.
     ///
     /// A filter function is also supported in the filter string. The filter
     /// function is `id(name)`. The `id(name)` function returns the id of the
@@ -23925,6 +28001,436 @@ impl wkt::message::Message for DeletePluginInstanceRequest {
 }
 
 /// The
+/// [ManagePluginInstanceSourceData][google.cloud.apihub.v1.ApiHubPlugin.ManagePluginInstanceSourceData]
+/// method's request.
+///
+/// [google.cloud.apihub.v1.ApiHubPlugin.ManagePluginInstanceSourceData]: crate::client::ApiHubPlugin::manage_plugin_instance_source_data
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ManagePluginInstanceSourceDataRequest {
+    /// Required. The name of the plugin instance for which data needs to be
+    /// managed. Format:
+    /// `projects/{project}/locations/{location}/plugins/{plugin}/instances/{instance}`
+    pub name: std::string::String,
+
+    /// Required. Type of data to be managed.
+    pub data_type: crate::model::manage_plugin_instance_source_data_request::DataType,
+
+    /// Required. Action to be performed.
+    pub action: crate::model::manage_plugin_instance_source_data_request::Action,
+
+    /// Required. Relative path of data being managed for a given plugin instance.
+    pub relative_path: std::string::String,
+
+    /// Required. Data to be managed.
+    pub data: ::bytes::Bytes,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ManagePluginInstanceSourceDataRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::ManagePluginInstanceSourceDataRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ManagePluginInstanceSourceDataRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let plugin_id = "plugin_id";
+    /// # let instance_id = "instance_id";
+    /// let x = ManagePluginInstanceSourceDataRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/plugins/{plugin_id}/instances/{instance_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [data_type][crate::model::ManagePluginInstanceSourceDataRequest::data_type].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ManagePluginInstanceSourceDataRequest;
+    /// use google_cloud_apihub_v1::model::manage_plugin_instance_source_data_request::DataType;
+    /// let x0 = ManagePluginInstanceSourceDataRequest::new().set_data_type(DataType::ProxyDeploymentManifest);
+    /// let x1 = ManagePluginInstanceSourceDataRequest::new().set_data_type(DataType::EnvironmentManifest);
+    /// let x2 = ManagePluginInstanceSourceDataRequest::new().set_data_type(DataType::ProxyBundle);
+    /// ```
+    pub fn set_data_type<
+        T: std::convert::Into<crate::model::manage_plugin_instance_source_data_request::DataType>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.data_type = v.into();
+        self
+    }
+
+    /// Sets the value of [action][crate::model::ManagePluginInstanceSourceDataRequest::action].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ManagePluginInstanceSourceDataRequest;
+    /// use google_cloud_apihub_v1::model::manage_plugin_instance_source_data_request::Action;
+    /// let x0 = ManagePluginInstanceSourceDataRequest::new().set_action(Action::Upload);
+    /// let x1 = ManagePluginInstanceSourceDataRequest::new().set_action(Action::Delete);
+    /// ```
+    pub fn set_action<
+        T: std::convert::Into<crate::model::manage_plugin_instance_source_data_request::Action>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.action = v.into();
+        self
+    }
+
+    /// Sets the value of [relative_path][crate::model::ManagePluginInstanceSourceDataRequest::relative_path].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ManagePluginInstanceSourceDataRequest;
+    /// let x = ManagePluginInstanceSourceDataRequest::new().set_relative_path("example");
+    /// ```
+    pub fn set_relative_path<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.relative_path = v.into();
+        self
+    }
+
+    /// Sets the value of [data][crate::model::ManagePluginInstanceSourceDataRequest::data].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::ManagePluginInstanceSourceDataRequest;
+    /// let x = ManagePluginInstanceSourceDataRequest::new().set_data(bytes::Bytes::from_static(b"example"));
+    /// ```
+    pub fn set_data<T: std::convert::Into<::bytes::Bytes>>(mut self, v: T) -> Self {
+        self.data = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ManagePluginInstanceSourceDataRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.ManagePluginInstanceSourceDataRequest"
+    }
+}
+
+/// Defines additional types related to [ManagePluginInstanceSourceDataRequest].
+pub mod manage_plugin_instance_source_data_request {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Type of data to be managed.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum DataType {
+        /// Default unspecified type.
+        Unspecified,
+        /// Proxy deployment manifest.
+        ProxyDeploymentManifest,
+        /// Environment manifest.
+        EnvironmentManifest,
+        /// Proxy bundle.
+        ProxyBundle,
+        /// Shared flow bundle.
+        SharedFlowBundle,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [DataType::value] or
+        /// [DataType::name].
+        UnknownValue(data_type::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod data_type {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl DataType {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::ProxyDeploymentManifest => std::option::Option::Some(1),
+                Self::EnvironmentManifest => std::option::Option::Some(2),
+                Self::ProxyBundle => std::option::Option::Some(3),
+                Self::SharedFlowBundle => std::option::Option::Some(4),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("DATA_TYPE_UNSPECIFIED"),
+                Self::ProxyDeploymentManifest => {
+                    std::option::Option::Some("PROXY_DEPLOYMENT_MANIFEST")
+                }
+                Self::EnvironmentManifest => std::option::Option::Some("ENVIRONMENT_MANIFEST"),
+                Self::ProxyBundle => std::option::Option::Some("PROXY_BUNDLE"),
+                Self::SharedFlowBundle => std::option::Option::Some("SHARED_FLOW_BUNDLE"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for DataType {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for DataType {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for DataType {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::ProxyDeploymentManifest,
+                2 => Self::EnvironmentManifest,
+                3 => Self::ProxyBundle,
+                4 => Self::SharedFlowBundle,
+                _ => Self::UnknownValue(data_type::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for DataType {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "DATA_TYPE_UNSPECIFIED" => Self::Unspecified,
+                "PROXY_DEPLOYMENT_MANIFEST" => Self::ProxyDeploymentManifest,
+                "ENVIRONMENT_MANIFEST" => Self::EnvironmentManifest,
+                "PROXY_BUNDLE" => Self::ProxyBundle,
+                "SHARED_FLOW_BUNDLE" => Self::SharedFlowBundle,
+                _ => Self::UnknownValue(data_type::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for DataType {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::ProxyDeploymentManifest => serializer.serialize_i32(1),
+                Self::EnvironmentManifest => serializer.serialize_i32(2),
+                Self::ProxyBundle => serializer.serialize_i32(3),
+                Self::SharedFlowBundle => serializer.serialize_i32(4),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for DataType {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<DataType>::new(
+                ".google.cloud.apihub.v1.ManagePluginInstanceSourceDataRequest.DataType",
+            ))
+        }
+    }
+
+    /// Action to be performed.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Action {
+        /// Default unspecified action.
+        Unspecified,
+        /// Upload or upsert data.
+        Upload,
+        /// Delete data.
+        Delete,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [Action::value] or
+        /// [Action::name].
+        UnknownValue(action::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod action {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl Action {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Upload => std::option::Option::Some(1),
+                Self::Delete => std::option::Option::Some(2),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("ACTION_UNSPECIFIED"),
+                Self::Upload => std::option::Option::Some("UPLOAD"),
+                Self::Delete => std::option::Option::Some("DELETE"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for Action {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for Action {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for Action {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Upload,
+                2 => Self::Delete,
+                _ => Self::UnknownValue(action::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for Action {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "ACTION_UNSPECIFIED" => Self::Unspecified,
+                "UPLOAD" => Self::Upload,
+                "DELETE" => Self::Delete,
+                _ => Self::UnknownValue(action::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for Action {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Upload => serializer.serialize_i32(1),
+                Self::Delete => serializer.serialize_i32(2),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for Action {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<Action>::new(
+                ".google.cloud.apihub.v1.ManagePluginInstanceSourceDataRequest.Action",
+            ))
+        }
+    }
+}
+
+/// The
+/// [ManagePluginInstanceSourceData][google.cloud.apihub.v1.ApiHubPlugin.ManagePluginInstanceSourceData]
+/// method's response.
+///
+/// [google.cloud.apihub.v1.ApiHubPlugin.ManagePluginInstanceSourceData]: crate::client::ApiHubPlugin::manage_plugin_instance_source_data
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ManagePluginInstanceSourceDataResponse {
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ManagePluginInstanceSourceDataResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+}
+
+impl wkt::message::Message for ManagePluginInstanceSourceDataResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.ManagePluginInstanceSourceDataResponse"
+    }
+}
+
+/// The
 /// [CreateApiHubInstance][google.cloud.apihub.v1.Provisioning.CreateApiHubInstance]
 /// method's request.
 ///
@@ -24119,10 +28625,9 @@ impl wkt::message::Message for GetApiHubInstanceRequest {
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct LookupApiHubInstanceRequest {
-    /// Required. There will always be only one Api Hub instance for a GCP project
-    /// across all locations.
-    /// The parent resource for the Api Hub instance resource.
-    /// Format: `projects/{project}/locations/{location}`
+    /// Required. There will always be only one Api Hub instance for a Google Cloud
+    /// project across all locations. The parent resource for the Api Hub instance
+    /// resource. Format: `projects/{project}/locations/{location}`
     pub parent: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -24212,6 +28717,107 @@ impl LookupApiHubInstanceResponse {
 impl wkt::message::Message for LookupApiHubInstanceResponse {
     fn typename() -> &'static str {
         "type.googleapis.com/google.cloud.apihub.v1.LookupApiHubInstanceResponse"
+    }
+}
+
+/// The
+/// [UpdateApiHubInstance][google.cloud.apihub.v1.Provisioning.UpdateApiHubInstance]
+/// method's request.
+///
+/// [google.cloud.apihub.v1.Provisioning.UpdateApiHubInstance]: crate::client::Provisioning::update_api_hub_instance
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct UpdateApiHubInstanceRequest {
+    /// Required. The ApiHub instance to update.
+    ///
+    /// The ApiHub instance's `name` field is used to identify the ApiHub instance
+    /// to update.
+    /// Format:
+    /// `projects/{project}/locations/{location}/apiHubInstances/{apiHubInstance}`.
+    pub api_hub_instance: std::option::Option<crate::model::ApiHubInstance>,
+
+    /// Required. The list of fields to update.
+    pub update_mask: std::option::Option<wkt::FieldMask>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl UpdateApiHubInstanceRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [api_hub_instance][crate::model::UpdateApiHubInstanceRequest::api_hub_instance].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::UpdateApiHubInstanceRequest;
+    /// use google_cloud_apihub_v1::model::ApiHubInstance;
+    /// let x = UpdateApiHubInstanceRequest::new().set_api_hub_instance(ApiHubInstance::default()/* use setters */);
+    /// ```
+    pub fn set_api_hub_instance<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ApiHubInstance>,
+    {
+        self.api_hub_instance = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [api_hub_instance][crate::model::UpdateApiHubInstanceRequest::api_hub_instance].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::UpdateApiHubInstanceRequest;
+    /// use google_cloud_apihub_v1::model::ApiHubInstance;
+    /// let x = UpdateApiHubInstanceRequest::new().set_or_clear_api_hub_instance(Some(ApiHubInstance::default()/* use setters */));
+    /// let x = UpdateApiHubInstanceRequest::new().set_or_clear_api_hub_instance(None::<ApiHubInstance>);
+    /// ```
+    pub fn set_or_clear_api_hub_instance<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ApiHubInstance>,
+    {
+        self.api_hub_instance = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_mask][crate::model::UpdateApiHubInstanceRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::UpdateApiHubInstanceRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateApiHubInstanceRequest::new().set_update_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_update_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_mask][crate::model::UpdateApiHubInstanceRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_apihub_v1::model::UpdateApiHubInstanceRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateApiHubInstanceRequest::new().set_or_clear_update_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = UpdateApiHubInstanceRequest::new().set_or_clear_update_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for UpdateApiHubInstanceRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.apihub.v1.UpdateApiHubInstanceRequest"
     }
 }
 
@@ -24803,6 +29409,138 @@ impl RuntimeProjectAttachment {
 impl wkt::message::Message for RuntimeProjectAttachment {
     fn typename() -> &'static str {
         "type.googleapis.com/google.cloud.apihub.v1.RuntimeProjectAttachment"
+    }
+}
+
+/// The view type of API.
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum ApiViewType {
+    /// The default view type.
+    Unspecified,
+    /// The MCP server view in API hub.
+    McpServer,
+    /// The MCP tool view in API hub.
+    McpTool,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [ApiViewType::value] or
+    /// [ApiViewType::name].
+    UnknownValue(api_view_type::UnknownValue),
+}
+
+#[doc(hidden)]
+pub mod api_view_type {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+impl ApiViewType {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::McpServer => std::option::Option::Some(1),
+            Self::McpTool => std::option::Option::Some(2),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => std::option::Option::Some("API_VIEW_TYPE_UNSPECIFIED"),
+            Self::McpServer => std::option::Option::Some("MCP_SERVER"),
+            Self::McpTool => std::option::Option::Some("MCP_TOOL"),
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+impl std::default::Default for ApiViewType {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+impl std::fmt::Display for ApiViewType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+impl std::convert::From<i32> for ApiViewType {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::McpServer,
+            2 => Self::McpTool,
+            _ => Self::UnknownValue(api_view_type::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+impl std::convert::From<&str> for ApiViewType {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "API_VIEW_TYPE_UNSPECIFIED" => Self::Unspecified,
+            "MCP_SERVER" => Self::McpServer,
+            "MCP_TOOL" => Self::McpTool,
+            _ => Self::UnknownValue(api_view_type::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+impl serde::ser::Serialize for ApiViewType {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::McpServer => serializer.serialize_i32(1),
+            Self::McpTool => serializer.serialize_i32(2),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> serde::de::Deserialize<'de> for ApiViewType {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<ApiViewType>::new(
+            ".google.cloud.apihub.v1.ApiViewType",
+        ))
     }
 }
 
@@ -25503,6 +30241,284 @@ impl<'de> serde::de::Deserialize<'de> for AuthType {
     }
 }
 
+/// The data source on which the addon operates.
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum DataSource {
+    /// The data source of the addon is not specified.
+    Unspecified,
+    /// Addon operates on data collected from specific plugin instances.
+    PluginInstance,
+    /// Addon operates on all data in the API hub.
+    AllData,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [DataSource::value] or
+    /// [DataSource::name].
+    UnknownValue(data_source::UnknownValue),
+}
+
+#[doc(hidden)]
+pub mod data_source {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+impl DataSource {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::PluginInstance => std::option::Option::Some(1),
+            Self::AllData => std::option::Option::Some(2),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => std::option::Option::Some("DATA_SOURCE_UNSPECIFIED"),
+            Self::PluginInstance => std::option::Option::Some("PLUGIN_INSTANCE"),
+            Self::AllData => std::option::Option::Some("ALL_DATA"),
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+impl std::default::Default for DataSource {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+impl std::fmt::Display for DataSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+impl std::convert::From<i32> for DataSource {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::PluginInstance,
+            2 => Self::AllData,
+            _ => Self::UnknownValue(data_source::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+impl std::convert::From<&str> for DataSource {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "DATA_SOURCE_UNSPECIFIED" => Self::Unspecified,
+            "PLUGIN_INSTANCE" => Self::PluginInstance,
+            "ALL_DATA" => Self::AllData,
+            _ => Self::UnknownValue(data_source::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+impl serde::ser::Serialize for DataSource {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::PluginInstance => serializer.serialize_i32(1),
+            Self::AllData => serializer.serialize_i32(2),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> serde::de::Deserialize<'de> for DataSource {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<DataSource>::new(
+            ".google.cloud.apihub.v1.DataSource",
+        ))
+    }
+}
+
+/// The state of the addon.
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum AddonState {
+    /// The addon state is not specified.
+    Unspecified,
+    /// The addon is active.
+    Active,
+    /// The addon is being updated.
+    Updating,
+    /// The addon is in error state.
+    Error,
+    /// The addon is inactive.
+    Inactive,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [AddonState::value] or
+    /// [AddonState::name].
+    UnknownValue(addon_state::UnknownValue),
+}
+
+#[doc(hidden)]
+pub mod addon_state {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+impl AddonState {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::Active => std::option::Option::Some(1),
+            Self::Updating => std::option::Option::Some(2),
+            Self::Error => std::option::Option::Some(3),
+            Self::Inactive => std::option::Option::Some(4),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => std::option::Option::Some("ADDON_STATE_UNSPECIFIED"),
+            Self::Active => std::option::Option::Some("ACTIVE"),
+            Self::Updating => std::option::Option::Some("UPDATING"),
+            Self::Error => std::option::Option::Some("ERROR"),
+            Self::Inactive => std::option::Option::Some("INACTIVE"),
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+impl std::default::Default for AddonState {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+impl std::fmt::Display for AddonState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+impl std::convert::From<i32> for AddonState {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::Active,
+            2 => Self::Updating,
+            3 => Self::Error,
+            4 => Self::Inactive,
+            _ => Self::UnknownValue(addon_state::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+impl std::convert::From<&str> for AddonState {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "ADDON_STATE_UNSPECIFIED" => Self::Unspecified,
+            "ACTIVE" => Self::Active,
+            "UPDATING" => Self::Updating,
+            "ERROR" => Self::Error,
+            "INACTIVE" => Self::Inactive,
+            _ => Self::UnknownValue(addon_state::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+impl serde::ser::Serialize for AddonState {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::Active => serializer.serialize_i32(1),
+            Self::Updating => serializer.serialize_i32(2),
+            Self::Error => serializer.serialize_i32(3),
+            Self::Inactive => serializer.serialize_i32(4),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> serde::de::Deserialize<'de> for AddonState {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<AddonState>::new(
+            ".google.cloud.apihub.v1.AddonState",
+        ))
+    }
+}
+
 /// Enum for the plugin category.
 ///
 /// # Working with unknown values
@@ -25632,6 +30648,141 @@ impl<'de> serde::de::Deserialize<'de> for PluginCategory {
     {
         deserializer.deserialize_any(wkt::internal::EnumVisitor::<PluginCategory>::new(
             ".google.cloud.apihub.v1.PluginCategory",
+        ))
+    }
+}
+
+/// Enumerations of the spec content types.
+/// More values may be added in the future.
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum SpecContentType {
+    /// Unspecified spec content type.
+    /// Defaults to spec content uploaded by the user.
+    Unspecified,
+    /// The spec content type for boosted spec.
+    BoostedSpecContent,
+    /// The spec content type for OpenAPI spec. This enum is used for OpenAPI specs
+    /// ingested via APIGEE X Gateway.
+    GatewayOpenApiSpec,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [SpecContentType::value] or
+    /// [SpecContentType::name].
+    UnknownValue(spec_content_type::UnknownValue),
+}
+
+#[doc(hidden)]
+pub mod spec_content_type {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+impl SpecContentType {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::BoostedSpecContent => std::option::Option::Some(1),
+            Self::GatewayOpenApiSpec => std::option::Option::Some(2),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => std::option::Option::Some("SPEC_CONTENT_TYPE_UNSPECIFIED"),
+            Self::BoostedSpecContent => std::option::Option::Some("BOOSTED_SPEC_CONTENT"),
+            Self::GatewayOpenApiSpec => std::option::Option::Some("GATEWAY_OPEN_API_SPEC"),
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+impl std::default::Default for SpecContentType {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+impl std::fmt::Display for SpecContentType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+impl std::convert::From<i32> for SpecContentType {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::BoostedSpecContent,
+            2 => Self::GatewayOpenApiSpec,
+            _ => Self::UnknownValue(spec_content_type::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+impl std::convert::From<&str> for SpecContentType {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "SPEC_CONTENT_TYPE_UNSPECIFIED" => Self::Unspecified,
+            "BOOSTED_SPEC_CONTENT" => Self::BoostedSpecContent,
+            "GATEWAY_OPEN_API_SPEC" => Self::GatewayOpenApiSpec,
+            _ => Self::UnknownValue(spec_content_type::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+impl serde::ser::Serialize for SpecContentType {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::BoostedSpecContent => serializer.serialize_i32(1),
+            Self::GatewayOpenApiSpec => serializer.serialize_i32(2),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> serde::de::Deserialize<'de> for SpecContentType {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<SpecContentType>::new(
+            ".google.cloud.apihub.v1.SpecContentType",
         ))
     }
 }
@@ -25802,6 +30953,10 @@ pub enum GatewayType {
     ApiDiscovery,
     /// The gateway type for any other types of gateways.
     Others,
+    /// The gateway type is AWS API Gateway.
+    AwsApiGateway,
+    /// The gateway type is Azure API Management.
+    AzureApiManagement,
     /// If set, the enum was initialized with an unknown value.
     ///
     /// Applications can examine the value using [GatewayType::value] or
@@ -25832,6 +30987,8 @@ impl GatewayType {
             Self::CloudEndpoints => std::option::Option::Some(5),
             Self::ApiDiscovery => std::option::Option::Some(6),
             Self::Others => std::option::Option::Some(7),
+            Self::AwsApiGateway => std::option::Option::Some(8),
+            Self::AzureApiManagement => std::option::Option::Some(9),
             Self::UnknownValue(u) => u.0.value(),
         }
     }
@@ -25850,6 +31007,8 @@ impl GatewayType {
             Self::CloudEndpoints => std::option::Option::Some("CLOUD_ENDPOINTS"),
             Self::ApiDiscovery => std::option::Option::Some("API_DISCOVERY"),
             Self::Others => std::option::Option::Some("OTHERS"),
+            Self::AwsApiGateway => std::option::Option::Some("AWS_API_GATEWAY"),
+            Self::AzureApiManagement => std::option::Option::Some("AZURE_API_MANAGEMENT"),
             Self::UnknownValue(u) => u.0.name(),
         }
     }
@@ -25879,6 +31038,8 @@ impl std::convert::From<i32> for GatewayType {
             5 => Self::CloudEndpoints,
             6 => Self::ApiDiscovery,
             7 => Self::Others,
+            8 => Self::AwsApiGateway,
+            9 => Self::AzureApiManagement,
             _ => Self::UnknownValue(gateway_type::UnknownValue(
                 wkt::internal::UnknownEnumValue::Integer(value),
             )),
@@ -25898,6 +31059,8 @@ impl std::convert::From<&str> for GatewayType {
             "CLOUD_ENDPOINTS" => Self::CloudEndpoints,
             "API_DISCOVERY" => Self::ApiDiscovery,
             "OTHERS" => Self::Others,
+            "AWS_API_GATEWAY" => Self::AwsApiGateway,
+            "AZURE_API_MANAGEMENT" => Self::AzureApiManagement,
             _ => Self::UnknownValue(gateway_type::UnknownValue(
                 wkt::internal::UnknownEnumValue::String(value.to_string()),
             )),
@@ -25919,6 +31082,8 @@ impl serde::ser::Serialize for GatewayType {
             Self::CloudEndpoints => serializer.serialize_i32(5),
             Self::ApiDiscovery => serializer.serialize_i32(6),
             Self::Others => serializer.serialize_i32(7),
+            Self::AwsApiGateway => serializer.serialize_i32(8),
+            Self::AzureApiManagement => serializer.serialize_i32(9),
             Self::UnknownValue(u) => u.0.serialize(serializer),
         }
     }

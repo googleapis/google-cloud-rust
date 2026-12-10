@@ -1426,7 +1426,7 @@ impl std::fmt::Debug for super::DoubleList {
     }
 }
 
-#[cfg(feature = "acl-config-service")]
+#[cfg(any(feature = "acl-config-service", feature = "project-service",))]
 impl std::fmt::Debug for super::IdpConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("IdpConfig");
@@ -1439,7 +1439,7 @@ impl std::fmt::Debug for super::IdpConfig {
     }
 }
 
-#[cfg(feature = "acl-config-service")]
+#[cfg(any(feature = "acl-config-service", feature = "project-service",))]
 impl std::fmt::Debug for super::idp_config::ExternalIdpConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("ExternalIdpConfig");
@@ -5638,6 +5638,9 @@ impl std::fmt::Debug for super::ProvisionProjectRequest {
         debug_struct.field("accept_data_use_terms", &self.accept_data_use_terms);
         debug_struct.field("data_use_terms_version", &self.data_use_terms_version);
         debug_struct.field("saas_params", &self.saas_params);
+        debug_struct.field("provision_intent", &self.provision_intent);
+        debug_struct.field("idp_config", &self.idp_config);
+        debug_struct.field("pre_provision_mode", &self.pre_provision_mode);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }

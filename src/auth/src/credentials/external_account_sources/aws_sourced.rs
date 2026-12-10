@@ -18,6 +18,7 @@ use crate::{
         Builder as SubjectTokenBuilder, SubjectToken, SubjectTokenProvider,
     },
     errors,
+    http_client::mds_client,
 };
 use google_cloud_gax::error::CredentialsError;
 use hmac::{Hmac, KeyInit, Mac};
@@ -116,7 +117,7 @@ impl SubjectTokenProvider for AwsSourcedCredentials {
     type Error = CredentialsError;
 
     async fn subject_token(&self) -> Result<SubjectToken> {
-        let client = Client::new();
+        let client = mds_client().map_err(|e| errors::from_http_error(e, MSG))?;
 
         let imdsv2_token = self.resolve_imdsv2_token(&client).await?;
 
@@ -186,7 +187,8 @@ impl SubjectTokenProvider for AwsSourcedCredentials {
             &region,
             AWS_STS_SERVICE,
         )?;
-        let signature = hex::encode(hmac_sha256(&signing_key, &string_to_sign)?);
+        let signature =
+            base16ct::lower::encode_string(&hmac_sha256(&signing_key, &string_to_sign)?);
 
         let authorization_header = format!(
             "{} Credential={}/{}, SignedHeaders={}, Signature={}",
@@ -243,7 +245,7 @@ fn resolve_sts_url(template: Option<&str>, region: &str) -> Result<url::Url> {
 fn hash_sha256(data: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(data);
-    hex::encode(hasher.finalize())
+    base16ct::lower::encode_string(&hasher.finalize())
 }
 
 fn hmac_sha256(key: &[u8], data: &str) -> Result<Vec<u8>> {
@@ -711,6 +713,7 @@ mod tests {
                 .contains("ACCESS_KEY_ID_IMDS"),
             "{val:?}"
         );
+        assert_signature_is_lowercase_hex(auth)?;
 
         Ok(())
     }
@@ -754,7 +757,80 @@ mod tests {
             auth["value"].as_str().unwrap().contains("AN_ACCESS_KEY_ID"),
             "{auth:?}"
         );
+        assert_signature_is_lowercase_hex(auth)?;
 
+        Ok(())
+    }
+
+    // Check only the expected format because `subject_token` includes the current
+    // timestamp in the signature, so the exact value changes on each run.
+    fn assert_signature_is_lowercase_hex(auth: &serde_json::Value) -> TestResult {
+        let value = auth["value"]
+            .as_str()
+            .ok_or("Authorization header value should be a string")?;
+        let (_, signature) = value
+            .split_once(", Signature=")
+            .ok_or("missing Signature= in Authorization header")?;
+        assert_eq!(signature.len(), 64, "{value}");
+        assert!(
+            signature
+                .bytes()
+                .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')),
+            "expected lowercase hex signature, got {signature}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn test_hash_sha256() {
+        assert_eq!(
+            hash_sha256(""),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            hash_sha256("hello"),
+            "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+        );
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn imds_does_not_follow_redirects() -> TestResult {
+        let trap = Server::run();
+        trap.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("PUT", "/token"))
+                .times(1)
+                .respond_with(status_code(200).body("secret-imds-token")),
+        );
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path("GET", "/zone"),
+                request::headers(contains((IMDSV2_TOKEN_HEADER, "secret-imds-token"))),
+            ])
+            .times(1)
+            .respond_with(
+                status_code(302).insert_header("Location", trap.url("/steal").to_string()),
+            ),
+        );
+
+        let creds = AwsSourcedCredentials::new(
+            Some(server.url("/zone").to_string()),
+            Some(server.url("/role").to_string()),
+            Some("sts.{region}.amazonaws.com".into()),
+            Some(server.url("/token").to_string()),
+            "audience".into(),
+        );
+
+        let err = creds.subject_token().await.unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(err.to_string().contains("302"), "{err}");
         Ok(())
     }
 }

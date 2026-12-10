@@ -21281,6 +21281,124 @@ impl wkt::message::Message for GetThreadReadStateRequest {
     }
 }
 
+/// Request message for UpdateThreadReadState API.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct UpdateThreadReadStateRequest {
+    /// Required. The thread read state and fields to update.
+    ///
+    /// Only supports updating read state for the calling user.
+    ///
+    /// To refer to the calling user, set one of the following:
+    ///
+    /// - The `me` alias. For example,
+    ///   `users/me/spaces/{space}/threads/{thread}/threadReadState`.
+    ///
+    /// - Their Workspace email address. For example,
+    ///   `users/user@example.com/spaces/{space}/threads/{thread}/threadReadState`.
+    ///
+    /// - Their user id. For example,
+    ///   `users/123456789/spaces/{space}/threads/{thread}/threadReadState`.
+    ///
+    ///
+    /// Format: `users/{user}/spaces/{space}/threads/{thread}/threadReadState`
+    pub thread_read_state: std::option::Option<crate::model::ThreadReadState>,
+
+    /// Required. The field paths to update. Currently supported field paths:
+    ///
+    /// - `last_read_time`
+    ///
+    /// When `last_read_time` is before the latest message create time, the thread
+    /// appears as unread in the UI.
+    ///
+    /// To mark the thread as read, set `last_read_time` to a timestamp equal to or
+    /// later than the latest message create time. Future timestamps are coerced to
+    /// the current request time. Setting a negative timestamp (before
+    /// `1970-01-01T00:00:00Z`) returns an `INVALID_ARGUMENT` error.
+    pub update_mask: std::option::Option<wkt::FieldMask>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl UpdateThreadReadStateRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [thread_read_state][crate::model::UpdateThreadReadStateRequest::thread_read_state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::UpdateThreadReadStateRequest;
+    /// use google_chat_v1::model::ThreadReadState;
+    /// let x = UpdateThreadReadStateRequest::new().set_thread_read_state(ThreadReadState::default()/* use setters */);
+    /// ```
+    pub fn set_thread_read_state<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ThreadReadState>,
+    {
+        self.thread_read_state = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [thread_read_state][crate::model::UpdateThreadReadStateRequest::thread_read_state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::UpdateThreadReadStateRequest;
+    /// use google_chat_v1::model::ThreadReadState;
+    /// let x = UpdateThreadReadStateRequest::new().set_or_clear_thread_read_state(Some(ThreadReadState::default()/* use setters */));
+    /// let x = UpdateThreadReadStateRequest::new().set_or_clear_thread_read_state(None::<ThreadReadState>);
+    /// ```
+    pub fn set_or_clear_thread_read_state<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ThreadReadState>,
+    {
+        self.thread_read_state = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_mask][crate::model::UpdateThreadReadStateRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::UpdateThreadReadStateRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateThreadReadStateRequest::new().set_update_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_update_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_mask][crate::model::UpdateThreadReadStateRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::UpdateThreadReadStateRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateThreadReadStateRequest::new().set_or_clear_update_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = UpdateThreadReadStateRequest::new().set_or_clear_update_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for UpdateThreadReadStateRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.chat.v1.UpdateThreadReadStateRequest"
+    }
+}
+
 /// If your Chat app [authenticates as a
 /// user](https://developers.google.com/workspace/chat/authenticate-authorize-chat-user),
 /// the output for a `User` resource (such as in the Messages and Memberships

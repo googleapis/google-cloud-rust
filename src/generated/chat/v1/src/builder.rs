@@ -3185,6 +3185,107 @@ pub mod chat_service {
         }
     }
 
+    /// The request builder for [ChatService::update_thread_read_state][crate::client::ChatService::update_thread_read_state] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_chat_v1::builder::chat_service::UpdateThreadReadState;
+    /// # async fn sample() -> google_chat_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> UpdateThreadReadState {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct UpdateThreadReadState(RequestBuilder<crate::model::UpdateThreadReadStateRequest>);
+
+    impl UpdateThreadReadState {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::ChatService>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::UpdateThreadReadStateRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::ThreadReadState> {
+            (*self.0.stub)
+                .update_thread_read_state(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [thread_read_state][crate::model::UpdateThreadReadStateRequest::thread_read_state].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_thread_read_state<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<crate::model::ThreadReadState>,
+        {
+            self.0.request.thread_read_state = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [thread_read_state][crate::model::UpdateThreadReadStateRequest::thread_read_state].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_or_clear_thread_read_state<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<crate::model::ThreadReadState>,
+        {
+            self.0.request.thread_read_state = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [update_mask][crate::model::UpdateThreadReadStateRequest::update_mask].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_update_mask<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.update_mask = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [update_mask][crate::model::UpdateThreadReadStateRequest::update_mask].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.update_mask = v.map(|x| x.into());
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for UpdateThreadReadState {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
     /// The request builder for [ChatService::get_thread_read_state][crate::client::ChatService::get_thread_read_state] calls.
     ///
     /// # Example

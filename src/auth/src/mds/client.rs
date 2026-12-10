@@ -12,7 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::errors::CredentialsError;
+use crate::errors::{CredentialsError, from_gax_error};
+use crate::http_client::mds_client;
 use crate::token::Token;
 use google_cloud_gax::backoff_policy::BackoffPolicyArg;
 use google_cloud_gax::error::Error as GaxError;
@@ -45,6 +46,9 @@ pub(crate) struct MDSTokenResponse {
     pub(crate) token_type: String,
 }
 
+const INVALID_METADATA_FLAVOR_MSG: &str =
+    "response missing or invalid Metadata-Flavor: Google header";
+
 impl Client {
     /// Creates a new client for the Metadata Service.
     pub(crate) fn new(endpoint_override: Option<String>) -> Self {
@@ -52,11 +56,8 @@ impl Client {
         let endpoint = endpoint.trim_end_matches('/').to_string();
         // Reuse a single HTTP client configured to bypass environment proxies (so link-local
         // metadata traffic is never routed through HTTP_PROXY/ALL_PROXY) and disable redirects.
-        let http_client = ReqwestClient::builder()
-            .no_proxy()
-            .redirect(reqwest::redirect::Policy::none())
-            .build()
-            .expect("statically configured MDS HTTP client builder should not fail");
+        let http_client =
+            mds_client().expect("statically configured MDS HTTP client builder should not fail");
 
         Self {
             endpoint,
@@ -135,7 +136,7 @@ impl Client {
         let sleep = async |d| tokio::time::sleep(d).await;
 
         let error_message_str = error_message.to_string().clone();
-        retry_loop(
+        let response = retry_loop(
             async move |_| {
                 let req = request
                     .try_clone()
@@ -154,7 +155,18 @@ impl Client {
             self.retry_config.backoff_policy.into(),
         )
         .await
-        .map_err(|e| crate::errors::from_gax_error(e, error_message))
+        .map_err(|e| from_gax_error(e, error_message))?;
+
+        // Verify the header on 2xx responses only; GKE and Serverless metadata
+        // servers do not include `Metadata-Flavor: Google` on 4xx/5xx responses.
+        if !has_google_metadata_flavor(response.headers()) {
+            return Err(CredentialsError::from_msg(
+                false,
+                format!("{error_message}: {INVALID_METADATA_FLAVOR_MSG}"),
+            ));
+        }
+
+        Ok(response)
     }
 
     async fn check_response_status(
@@ -310,7 +322,7 @@ impl EmailRequest {
             .await
             .map_err(|e| CredentialsError::from_source(!e.is_decode(), e))?;
 
-        Ok(email)
+        Ok(email.trim().to_string())
     }
 }
 
@@ -343,15 +355,44 @@ impl UniverseDomainRequest {
         let request = self.client.get(path);
         let error_message = "failed to fetch universe domain";
 
-        let response = self.client.send(request, error_message).await?;
+        let response = match self.client.send(request, error_message).await {
+            Ok(response) => response,
+            Err(e) if is_not_found(&e) => {
+                return Ok(crate::constants::DEFAULT_UNIVERSE_DOMAIN.to_string());
+            }
+            Err(e) => return Err(e),
+        };
 
         let universe_domain = response
             .text()
             .await
             .map_err(|e| CredentialsError::from_source(!e.is_decode(), e))?;
 
-        Ok(universe_domain.trim().to_string())
+        let universe_domain = universe_domain.trim();
+        if universe_domain.is_empty() {
+            return Err(CredentialsError::from_msg(
+                false,
+                "failed to fetch universe domain: metadata server returned empty response",
+            ));
+        }
+
+        Ok(universe_domain.to_string())
     }
+}
+
+fn has_google_metadata_flavor(headers: &http::HeaderMap) -> bool {
+    headers
+        .get_all(super::METADATA_FLAVOR)
+        .iter()
+        .eq([super::METADATA_FLAVOR_VALUE])
+}
+
+fn is_not_found(err: &CredentialsError) -> bool {
+    use std::error::Error as _;
+    err.source()
+        .and_then(|s| s.downcast_ref::<GaxError>())
+        .and_then(|e| e.http_status_code())
+        == Some(reqwest::StatusCode::NOT_FOUND.as_u16())
 }
 
 #[cfg(test)]
@@ -360,6 +401,7 @@ mod tests {
     use crate::credentials::tests::{
         get_mock_auth_retry_policy, get_mock_backoff_policy, get_mock_retry_throttler,
     };
+    use crate::mds::test_helpers::{mds_json, mds_ok};
     use crate::mds::{MDS_DEFAULT_URI, MDS_UNIVERSE_DOMAIN_URI};
     use httptest::{Expectation, Server, matchers::*, responders::*};
     use scoped_env::ScopedEnv;
@@ -388,11 +430,7 @@ mod tests {
                     "scope1,scope2".to_string()
                 )))),
             ])
-            .respond_with(
-                status_code(200)
-                    .insert_header("Content-Type", "application/json")
-                    .body(serde_json::to_string(&response)?),
-            ),
+            .respond_with(mds_json(&response)),
         );
 
         let token = client
@@ -439,7 +477,7 @@ mod tests {
                 request::query(url_decoded(contains(("format", "full".to_string())))),
                 request::query(url_decoded(contains(("licenses", "TRUE".to_string())))),
             ])
-            .respond_with(status_code(200).body("test-id-token")),
+            .respond_with(mds_ok().body("test-id-token")),
         );
 
         let token = client
@@ -489,7 +527,7 @@ mod tests {
                 request::method("GET"),
                 request::path(format!("{}/email", MDS_DEFAULT_URI)),
             ])
-            .respond_with(status_code(200).body("test@example.com")),
+            .respond_with(mds_ok().body("  test@example.com\n")),
         );
 
         let email = client.email().send().await?;
@@ -527,7 +565,7 @@ mod tests {
                 request::method("GET"),
                 request::path(MDS_UNIVERSE_DOMAIN_URI),
             ])
-            .respond_with(status_code(200).body("my-universe-domain.com")),
+            .respond_with(mds_ok().body("my-universe-domain.com")),
         );
 
         let domain = client.universe_domain().send().await?;
@@ -538,7 +576,7 @@ mod tests {
 
     #[tokio::test]
     #[parallel]
-    async fn test_universe_domain_failure() {
+    async fn test_universe_domain_not_found() -> TestResult {
         let server = Server::run();
         let client = Client::new(Some(format!("http://{}", server.addr())));
 
@@ -550,8 +588,56 @@ mod tests {
             .respond_with(status_code(404).body("Not Found")),
         );
 
-        let err = client.universe_domain().send().await.unwrap_err();
-        assert!(err.to_string().contains("failed to fetch universe domain"));
+        let domain = client.universe_domain().send().await?;
+        assert_eq!(domain, crate::constants::DEFAULT_UNIVERSE_DOMAIN);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn test_universe_domain_failure() {
+        for (status, body, expected_transient) in [
+            (500, "Internal Server Error", true),
+            (403, "Forbidden", false),
+            (200, "", false),
+            (200, "   \n\t  ", false),
+        ] {
+            let server = Server::run();
+            let client = Client::new(Some(format!("http://{}", server.addr())));
+
+            server.expect(
+                Expectation::matching(all_of![
+                    request::method("GET"),
+                    request::path(MDS_UNIVERSE_DOMAIN_URI),
+                ])
+                .respond_with(
+                    if status == 200 {
+                        mds_ok()
+                    } else {
+                        status_code(status)
+                    }
+                    .body(body),
+                ),
+            );
+
+            let err = client.universe_domain().send().await.unwrap_err();
+            assert!(
+                err.to_string().contains("failed to fetch universe domain"),
+                "status={status}, body={body:?}: {err:?}"
+            );
+            if status == 200 {
+                assert!(
+                    err.to_string().contains("empty response"),
+                    "status={status}, body={body:?}: {err:?}"
+                );
+            }
+            assert_eq!(
+                err.is_transient(),
+                expected_transient,
+                "status={status}, body={body:?}: {err:?}"
+            );
+        }
     }
 
     #[test]
@@ -594,7 +680,7 @@ mod tests {
         // First request fails, second succeeds
         let responses: Vec<Box<dyn Responder>> = vec![
             Box::new(status_code(500)),
-            Box::new(status_code(200).body("my-universe-domain.com")),
+            Box::new(mds_ok().body("my-universe-domain.com")),
         ];
         server.expect(
             Expectation::matching(all_of![
@@ -666,5 +752,39 @@ mod tests {
 
         let err = client.access_token(None).send().await.unwrap_err();
         assert!(err.to_string().contains("failed to fetch access token"));
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn invalid_metadata_flavor_rejected() {
+        let cases: &[&[(&str, &str)]] = &[
+            &[],
+            &[("Metadata-Flavor", "NotGoogle")],
+            &[("Metadata-Flavor", "google")],
+            &[
+                ("Metadata-Flavor", "Google"),
+                ("Metadata-Flavor", "NotGoogle"),
+            ],
+        ];
+        for headers in cases {
+            let server = Server::run();
+            let client = Client::new(Some(format!("http://{}", server.addr())));
+            let mut responder = status_code(200).body("test@example.com");
+            for &(k, v) in *headers {
+                responder = responder.append_header(k, v);
+            }
+            server.expect(
+                Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/email")))
+                    .times(1)
+                    .respond_with(responder),
+            );
+
+            let err = client.email().send().await.unwrap_err();
+            assert!(!err.is_transient(), "headers={headers:?}: {err:?}");
+            assert!(
+                err.to_string().contains("Metadata-Flavor: Google"),
+                "headers={headers:?}: {err}"
+            );
+        }
     }
 }

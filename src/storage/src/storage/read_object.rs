@@ -544,16 +544,8 @@ impl Reader {
 
     async fn http_request_builder(&self) -> Result<HttpRequestBuilder> {
         // Collect the required bucket and object parameters.
-        let bucket = &self.request.bucket;
-        let bucket_id = bucket
-            .as_str()
-            .strip_prefix("projects/_/buckets/")
-            .ok_or_else(|| {
-                Error::binding(format!(
-                    "malformed bucket name, it must start with `projects/_/buckets/`: {bucket}"
-                ))
-            })?;
-        let object = &self.request.object;
+        let bucket_id = encoded_bucket_id(&self.request.bucket)?;
+        let object = encoded_object_name(&self.request.object)?;
 
         // Build the request.
         let builder = self
@@ -561,7 +553,7 @@ impl Reader {
             .client
             .http_builder(
                 Method::GET,
-                &format!("/storage/v1/b/{bucket_id}/o/{}", enc(object)),
+                &format!("/storage/v1/b/{bucket_id}/o/{object}"),
             )
             .query("alt", "media")
             .header(
@@ -631,7 +623,7 @@ impl Reader {
             (o, 0) => builder.header("range", format!("bytes={o}-")),
             // General case: non-negative offset and positive limit.
             // This covers cases like (0, 100) -> "bytes=0-99", (5, 100) -> "bytes=5-104"
-            (o, l) => builder.header("range", format!("bytes={o}-{}", o + l - 1)),
+            (o, l) => builder.header("range", format!("bytes={o}-{}", o.saturating_add(l - 1))),
         };
 
         Ok(builder)
@@ -1348,14 +1340,63 @@ mod tests {
         Ok(())
     }
 
+    #[test_case("malformed"; "missing prefix")]
+    #[test_case("projects/_/buckets/.."; "dot-dot segment")]
+    #[test_case("projects/_/buckets/a/b"; "slash in bucket ID")]
     #[tokio::test]
-    async fn read_object_bad_bucket() -> Result {
+    async fn read_object_bad_bucket(bucket: &str) -> Result {
         let inner = test_inner_client(test_builder()).await;
         let stub = crate::storage::transport::Storage::new_test(inner.clone());
-        let builder = ReadObject::new(stub, "malformed", "object", inner.options.clone());
-        let _ = http_request_builder(inner, builder)
+        let builder = ReadObject::new(stub, bucket, "object", inner.options.clone());
+        let err = http_request_builder(inner, builder)
             .await
             .expect_err("malformed bucket string should error");
+        assert!(err.is_binding(), "bucket={bucket}, err={err:?}");
+        Ok(())
+    }
+
+    #[test_case(""; "empty object name")]
+    #[test_case("."; "dot segment")]
+    #[test_case(".."; "dot-dot segment")]
+    #[tokio::test]
+    async fn read_object_bad_object(object: &str) -> Result {
+        let inner = test_inner_client(test_builder()).await;
+        let stub = crate::storage::transport::Storage::new_test(inner.clone());
+        let builder = ReadObject::new(
+            stub,
+            "projects/_/buckets/bucket",
+            object,
+            inner.options.clone(),
+        );
+        let err = http_request_builder(inner, builder)
+            .await
+            .expect_err("malformed object name should error");
+        assert!(err.is_binding(), "object={object:?}, err={err:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn read_object_bad_object_sends_no_http_requests() -> Result {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+        let client = Storage::builder()
+            .with_endpoint(format!("http://{}", server.addr()))
+            .with_credentials(Anonymous::new().build())
+            .build()
+            .await?;
+
+        for object in ["", ".", ".."] {
+            let err = client
+                .read_object("projects/_/buckets/bucket", object)
+                .send()
+                .await
+                .expect_err("read_object with malformed object name should fail locally");
+            assert!(err.is_binding(), "object={object:?}, err={err:?}");
+        }
         Ok(())
     }
 
@@ -1508,8 +1549,15 @@ mod tests {
     #[test_case(ReadRange::all(), None; "no headers needed")]
     #[test_case(ReadRange::offset(10), Some(&http::HeaderValue::from_static("bytes=10-")); "offset only")]
     #[test_case(ReadRange::tail(2000), Some(&http::HeaderValue::from_static("bytes=-2000")); "negative offset")]
+    #[test_case(ReadRange::segment(0, 1), Some(&http::HeaderValue::from_static("bytes=0-0")); "single byte")]
     #[test_case(ReadRange::segment(0, 100), Some(&http::HeaderValue::from_static("bytes=0-99")); "limit only")]
     #[test_case(ReadRange::segment(1000, 100), Some(&http::HeaderValue::from_static("bytes=1000-1099")); "offset and limit")]
+    #[test_case(ReadRange::segment(0, i64::MAX as u64), Some(&http::HeaderValue::from_static("bytes=0-9223372036854775806")); "zero offset i64::MAX limit")]
+    #[test_case(ReadRange::segment(0, u64::MAX), Some(&http::HeaderValue::from_static("bytes=0-9223372036854775806")); "zero offset u64::MAX limit")]
+    #[test_case(ReadRange::segment(1, i64::MAX as u64), Some(&http::HeaderValue::from_static("bytes=1-9223372036854775807")); "offset 1 i64::MAX limit")]
+    #[test_case(ReadRange::segment(100, u64::MAX), Some(&http::HeaderValue::from_static("bytes=100-9223372036854775807")); "offset 100 u64::MAX limit")]
+    #[test_case(ReadRange::segment(i64::MAX as u64, 1), Some(&http::HeaderValue::from_static("bytes=9223372036854775807-9223372036854775807")); "i64::MAX offset limit 1")]
+    #[test_case(ReadRange::segment(u64::MAX, u64::MAX), Some(&http::HeaderValue::from_static("bytes=9223372036854775807-9223372036854775807")); "u64::MAX offset and limit")]
     #[tokio::test]
     async fn range_header(input: ReadRange, want: Option<&http::HeaderValue>) -> Result {
         let inner = test_inner_client(test_builder()).await;
@@ -1536,7 +1584,33 @@ mod tests {
         Ok(())
     }
 
+    #[test_case(ReadRange::tail(5), Some(&http::HeaderValue::from_static("bytes=-5")); "segment then tail")]
+    #[test_case(ReadRange::offset(5), Some(&http::HeaderValue::from_static("bytes=5-")); "segment then offset")]
+    #[test_case(ReadRange::all(), None; "segment then all")]
+    #[tokio::test]
+    async fn range_header_overwrite(second: ReadRange, want: Option<&http::HeaderValue>) -> Result {
+        let inner = test_inner_client(test_builder()).await;
+        let stub = crate::storage::transport::Storage::new_test(inner.clone());
+        let builder = ReadObject::new(
+            stub,
+            "projects/_/buckets/bucket",
+            "object",
+            inner.options.clone(),
+        )
+        .set_read_range(ReadRange::segment(10, 20))
+        .set_read_range(second);
+        let request = http_request_builder(inner, builder)
+            .await?
+            .build_for_tests()
+            .await?;
+
+        assert_eq!(request.headers().get("range"), want);
+        Ok(())
+    }
+
     #[test_case("projects/p", "projects%2Fp")]
+    #[test_case("../foo", "..%2Ffoo"; "dot-dot slash prefix")]
+    #[test_case("a/..", "a%2F.."; "trailing slash dot-dot")]
     #[test_case("kebab-case", "kebab-case")]
     #[test_case("dot.name", "dot.name")]
     #[test_case("under_score", "under_score")]
@@ -1548,6 +1622,7 @@ mod tests {
     #[test_case("foo%2Fbar", "foo%252Fbar")]
     #[test_case(".%2e", ".%252e")]
     #[test_case("%2e%2e", "%252e%252e")]
+    #[test_case(".\t.", ".%09."; "tab between dots")]
     #[test_case("double\"quote", "double%22quote")]
     #[test_case("less<than", "less%3Cthan")]
     #[test_case("greater>than", "greater%3Ethan")]
@@ -1586,6 +1661,40 @@ mod tests {
             request.url().path(),
             format!("/storage/v1/b/bucket/o/{want}")
         );
+        assert_eq!(request.url().query(), Some("alt=media"));
+        assert_eq!(request.url().fragment(), None);
+        Ok(())
+    }
+
+    #[test_case("my-bucket", "my-bucket")]
+    #[test_case("my.bucket_1~a", "my.bucket_1~a")]
+    #[test_case("a..b", "a..b")]
+    #[test_case("a\\..\\b", "a%5C..%5Cb")]
+    #[test_case("a?b=c#d", "a%3Fb%3Dc%23d")]
+    #[test_case("%2e%2e", "%252e%252e")]
+    #[test_case("a%2Fb", "a%252Fb")]
+    #[test_case("bucket name", "bucket%20name")]
+    #[test_case("test-\u{e9}", "test-%C3%A9")]
+    #[tokio::test]
+    async fn test_percent_encoding_bucket_name(bucket_id: &str, want: &str) -> Result {
+        let inner = test_inner_client(test_builder()).await;
+        let stub = crate::storage::transport::Storage::new_test(inner.clone());
+        let builder = ReadObject::new(
+            stub,
+            format!("projects/_/buckets/{bucket_id}"),
+            "object",
+            inner.options.clone(),
+        );
+        let request = http_request_builder(inner, builder)
+            .await?
+            .build_for_tests()
+            .await?;
+        assert_eq!(
+            request.url().path(),
+            format!("/storage/v1/b/{want}/o/object")
+        );
+        assert_eq!(request.url().query(), Some("alt=media"));
+        assert_eq!(request.url().fragment(), None);
         Ok(())
     }
 

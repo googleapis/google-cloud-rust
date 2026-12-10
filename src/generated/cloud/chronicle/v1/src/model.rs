@@ -600,6 +600,381 @@ impl wkt::message::Message for ProvisionBigQueryExportRequest {
     }
 }
 
+/// Represents a rule authored by Chronicle's Google Cloud Threat Intelligence
+/// (GCTI).
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct CuratedRule {
+    /// Required. Full resource name for the curated rule.
+    /// Format:
+    /// projects/{project}/locations/{location}/instances/{instance}/curatedRules/{curatedRule}
+    pub name: std::string::String,
+
+    /// Output only. Unique display name of the curated rule.
+    pub display_name: std::string::String,
+
+    /// Output only. The severity of the curated rule.
+    pub severity: std::option::Option<crate::model::Severity>,
+
+    /// Output only. Additional unstructured metadata.
+    pub metadata: std::collections::HashMap<std::string::String, std::string::String>,
+
+    /// Output only. User-facing type of the curated rule.
+    pub r#type: crate::model::RuleType,
+
+    /// Output only. Precision level of the curated rule.
+    pub precision: crate::model::CuratedRulePrecision,
+
+    /// Output only. Mitre tactics covered by the curated rule.
+    pub tactics: std::vec::Vec<crate::model::MitreTactic>,
+
+    /// Output only. Mitre techniques covered by the curated rule.
+    pub techniques: std::vec::Vec<crate::model::MitreTechnique>,
+
+    /// Output only. The timestamp of when the curated rule was last updated.
+    pub update_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. The parent CuratedRuleSet that the rule is listed under.
+    /// Format:
+    /// projects/{project}/locations/{location}/instances/{instance}/curatedRuleSetCategories/{category}/curatedRuleSets/{rule_set}
+    pub curated_rule_set: std::string::String,
+
+    /// Output only. The description of the curated rule.
+    pub description: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl CuratedRule {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::CuratedRule::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::CuratedRule;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let instance_id = "instance_id";
+    /// # let curated_rule_id = "curated_rule_id";
+    /// let x = CuratedRule::new().set_name(format!("projects/{project_id}/locations/{location_id}/instances/{instance_id}/curatedRules/{curated_rule_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [display_name][crate::model::CuratedRule::display_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::CuratedRule;
+    /// let x = CuratedRule::new().set_display_name("example");
+    /// ```
+    pub fn set_display_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.display_name = v.into();
+        self
+    }
+
+    /// Sets the value of [severity][crate::model::CuratedRule::severity].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::CuratedRule;
+    /// use google_cloud_chronicle_v1::model::Severity;
+    /// let x = CuratedRule::new().set_severity(Severity::default()/* use setters */);
+    /// ```
+    pub fn set_severity<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Severity>,
+    {
+        self.severity = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [severity][crate::model::CuratedRule::severity].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::CuratedRule;
+    /// use google_cloud_chronicle_v1::model::Severity;
+    /// let x = CuratedRule::new().set_or_clear_severity(Some(Severity::default()/* use setters */));
+    /// let x = CuratedRule::new().set_or_clear_severity(None::<Severity>);
+    /// ```
+    pub fn set_or_clear_severity<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Severity>,
+    {
+        self.severity = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [metadata][crate::model::CuratedRule::metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::CuratedRule;
+    /// let x = CuratedRule::new().set_metadata([
+    ///     ("key0", "abc"),
+    ///     ("key1", "xyz"),
+    /// ]);
+    /// ```
+    pub fn set_metadata<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.metadata = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [r#type][crate::model::CuratedRule::type].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::CuratedRule;
+    /// use google_cloud_chronicle_v1::model::RuleType;
+    /// let x0 = CuratedRule::new().set_type(RuleType::SingleEvent);
+    /// let x1 = CuratedRule::new().set_type(RuleType::MultiEvent);
+    /// ```
+    pub fn set_type<T: std::convert::Into<crate::model::RuleType>>(mut self, v: T) -> Self {
+        self.r#type = v.into();
+        self
+    }
+
+    /// Sets the value of [precision][crate::model::CuratedRule::precision].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::CuratedRule;
+    /// use google_cloud_chronicle_v1::model::CuratedRulePrecision;
+    /// let x0 = CuratedRule::new().set_precision(CuratedRulePrecision::Precise);
+    /// let x1 = CuratedRule::new().set_precision(CuratedRulePrecision::Broad);
+    /// ```
+    pub fn set_precision<T: std::convert::Into<crate::model::CuratedRulePrecision>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.precision = v.into();
+        self
+    }
+
+    /// Sets the value of [tactics][crate::model::CuratedRule::tactics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::CuratedRule;
+    /// use google_cloud_chronicle_v1::model::MitreTactic;
+    /// let x = CuratedRule::new()
+    ///     .set_tactics([
+    ///         MitreTactic::default()/* use setters */,
+    ///         MitreTactic::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_tactics<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::MitreTactic>,
+    {
+        use std::iter::Iterator;
+        self.tactics = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [techniques][crate::model::CuratedRule::techniques].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::CuratedRule;
+    /// use google_cloud_chronicle_v1::model::MitreTechnique;
+    /// let x = CuratedRule::new()
+    ///     .set_techniques([
+    ///         MitreTechnique::default()/* use setters */,
+    ///         MitreTechnique::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_techniques<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::MitreTechnique>,
+    {
+        use std::iter::Iterator;
+        self.techniques = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [update_time][crate::model::CuratedRule::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::CuratedRule;
+    /// use wkt::Timestamp;
+    /// let x = CuratedRule::new().set_update_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_update_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_time][crate::model::CuratedRule::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::CuratedRule;
+    /// use wkt::Timestamp;
+    /// let x = CuratedRule::new().set_or_clear_update_time(Some(Timestamp::default()/* use setters */));
+    /// let x = CuratedRule::new().set_or_clear_update_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_update_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [curated_rule_set][crate::model::CuratedRule::curated_rule_set].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::CuratedRule;
+    /// let x = CuratedRule::new().set_curated_rule_set("example");
+    /// ```
+    pub fn set_curated_rule_set<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.curated_rule_set = v.into();
+        self
+    }
+
+    /// Sets the value of [description][crate::model::CuratedRule::description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::CuratedRule;
+    /// let x = CuratedRule::new().set_description("example");
+    /// ```
+    pub fn set_description<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.description = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for CuratedRule {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.chronicle.v1.CuratedRule"
+    }
+}
+
+/// MitreTactic represents a MITRE ATT&CK tactic.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct MitreTactic {
+    /// The ID of the tactic.
+    pub id: std::string::String,
+
+    /// The human-readable name of the tactic.
+    pub display_name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl MitreTactic {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [id][crate::model::MitreTactic::id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::MitreTactic;
+    /// let x = MitreTactic::new().set_id("example");
+    /// ```
+    pub fn set_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.id = v.into();
+        self
+    }
+
+    /// Sets the value of [display_name][crate::model::MitreTactic::display_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::MitreTactic;
+    /// let x = MitreTactic::new().set_display_name("example");
+    /// ```
+    pub fn set_display_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.display_name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for MitreTactic {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.chronicle.v1.MitreTactic"
+    }
+}
+
+/// MitreTechnique represents a MITRE ATT&CK technique.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct MitreTechnique {
+    /// The ID of the technique.
+    pub id: std::string::String,
+
+    /// The human-readable name of the technique.
+    pub display_name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl MitreTechnique {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [id][crate::model::MitreTechnique::id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::MitreTechnique;
+    /// let x = MitreTechnique::new().set_id("example");
+    /// ```
+    pub fn set_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.id = v.into();
+        self
+    }
+
+    /// Sets the value of [display_name][crate::model::MitreTechnique::display_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::MitreTechnique;
+    /// let x = MitreTechnique::new().set_display_name("example");
+    /// ```
+    pub fn set_display_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.display_name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for MitreTechnique {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.chronicle.v1.MitreTechnique"
+    }
+}
+
 /// DashboardChart resource.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
@@ -14647,6 +15022,767 @@ impl InstallFeaturedContentNativeDashboardResponse {
 impl wkt::message::Message for InstallFeaturedContentNativeDashboardResponse {
     fn typename() -> &'static str {
         "type.googleapis.com/google.cloud.chronicle.v1.InstallFeaturedContentNativeDashboardResponse"
+    }
+}
+
+/// FeaturedContentRule resource.
+/// Next ID: 16
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct FeaturedContentRule {
+    /// Identifier. Full resource name for the FeaturedContentRule.
+    /// Format:
+    /// projects/{project}/locations/{location}/instances/{instance}/contentHub/featuredContentRules/{featured_content_rule}
+    pub name: std::string::String,
+
+    /// Output only. Metadata for all teams.
+    pub content_metadata: std::option::Option<crate::model::FeaturedContentMetadata>,
+
+    /// Optional. The curated rule content.
+    pub curated_rule_content: std::option::Option<crate::model::CuratedRule>,
+
+    /// Output only. Rule text.
+    pub rule_text: std::string::String,
+
+    /// Indicates if the curated rule text is hidden because rule is private or
+    /// customer is missing entitlements.
+    pub rule_text_hidden: bool,
+
+    /// Output only. The assumption of the rule.
+    pub rule_assumption: std::string::String,
+
+    /// Output only. The severity of the rule.
+    pub severity: crate::model::featured_content_rule::RuleSeverity,
+
+    /// Alerting status for the curated rule.
+    pub alerting_status_enabled: bool,
+
+    /// Live status for the curated rule.
+    pub live_status_enabled: bool,
+
+    /// Indicates the entitlement of the curated rule.
+    pub rule_entitlement: crate::model::RuleEntitlement,
+
+    /// Output only. The category pack ID of the curated rule.
+    pub category_id: std::string::String,
+
+    /// Output only. The rule set information for the curated rule.
+    pub rule_set: std::option::Option<crate::model::RuleSet>,
+
+    /// Output only. Indicates if the curated rule is private.
+    /// If rule is marked as private, the rule text will be hidden.
+    pub private_rule: bool,
+
+    /// Output only. Indicates if the customer is missing entitlements.
+    /// If customer is missing entitlements, the rule text will be hidden.
+    pub missing_entitlements: bool,
+
+    /// Output only. Indicates if the rule is non-upgradable to Chronicle tiers.
+    /// If rule is non-upgradable, the rule text will be hidden.
+    pub non_upgradable: bool,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl FeaturedContentRule {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::FeaturedContentRule::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::FeaturedContentRule;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let instance_id = "instance_id";
+    /// # let featured_content_rule_id = "featured_content_rule_id";
+    /// let x = FeaturedContentRule::new().set_name(format!("projects/{project_id}/locations/{location_id}/instances/{instance_id}/contentHub/featuredContentRules/{featured_content_rule_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [content_metadata][crate::model::FeaturedContentRule::content_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::FeaturedContentRule;
+    /// use google_cloud_chronicle_v1::model::FeaturedContentMetadata;
+    /// let x = FeaturedContentRule::new().set_content_metadata(FeaturedContentMetadata::default()/* use setters */);
+    /// ```
+    pub fn set_content_metadata<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::FeaturedContentMetadata>,
+    {
+        self.content_metadata = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [content_metadata][crate::model::FeaturedContentRule::content_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::FeaturedContentRule;
+    /// use google_cloud_chronicle_v1::model::FeaturedContentMetadata;
+    /// let x = FeaturedContentRule::new().set_or_clear_content_metadata(Some(FeaturedContentMetadata::default()/* use setters */));
+    /// let x = FeaturedContentRule::new().set_or_clear_content_metadata(None::<FeaturedContentMetadata>);
+    /// ```
+    pub fn set_or_clear_content_metadata<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::FeaturedContentMetadata>,
+    {
+        self.content_metadata = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [curated_rule_content][crate::model::FeaturedContentRule::curated_rule_content].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::FeaturedContentRule;
+    /// use google_cloud_chronicle_v1::model::CuratedRule;
+    /// let x = FeaturedContentRule::new().set_curated_rule_content(CuratedRule::default()/* use setters */);
+    /// ```
+    pub fn set_curated_rule_content<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::CuratedRule>,
+    {
+        self.curated_rule_content = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [curated_rule_content][crate::model::FeaturedContentRule::curated_rule_content].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::FeaturedContentRule;
+    /// use google_cloud_chronicle_v1::model::CuratedRule;
+    /// let x = FeaturedContentRule::new().set_or_clear_curated_rule_content(Some(CuratedRule::default()/* use setters */));
+    /// let x = FeaturedContentRule::new().set_or_clear_curated_rule_content(None::<CuratedRule>);
+    /// ```
+    pub fn set_or_clear_curated_rule_content<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::CuratedRule>,
+    {
+        self.curated_rule_content = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [rule_text][crate::model::FeaturedContentRule::rule_text].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::FeaturedContentRule;
+    /// let x = FeaturedContentRule::new().set_rule_text("example");
+    /// ```
+    pub fn set_rule_text<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.rule_text = v.into();
+        self
+    }
+
+    /// Sets the value of [rule_text_hidden][crate::model::FeaturedContentRule::rule_text_hidden].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::FeaturedContentRule;
+    /// let x = FeaturedContentRule::new().set_rule_text_hidden(true);
+    /// ```
+    pub fn set_rule_text_hidden<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.rule_text_hidden = v.into();
+        self
+    }
+
+    /// Sets the value of [rule_assumption][crate::model::FeaturedContentRule::rule_assumption].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::FeaturedContentRule;
+    /// let x = FeaturedContentRule::new().set_rule_assumption("example");
+    /// ```
+    pub fn set_rule_assumption<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.rule_assumption = v.into();
+        self
+    }
+
+    /// Sets the value of [severity][crate::model::FeaturedContentRule::severity].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::FeaturedContentRule;
+    /// use google_cloud_chronicle_v1::model::featured_content_rule::RuleSeverity;
+    /// let x0 = FeaturedContentRule::new().set_severity(RuleSeverity::Low);
+    /// let x1 = FeaturedContentRule::new().set_severity(RuleSeverity::Medium);
+    /// let x2 = FeaturedContentRule::new().set_severity(RuleSeverity::High);
+    /// ```
+    pub fn set_severity<
+        T: std::convert::Into<crate::model::featured_content_rule::RuleSeverity>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.severity = v.into();
+        self
+    }
+
+    /// Sets the value of [alerting_status_enabled][crate::model::FeaturedContentRule::alerting_status_enabled].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::FeaturedContentRule;
+    /// let x = FeaturedContentRule::new().set_alerting_status_enabled(true);
+    /// ```
+    pub fn set_alerting_status_enabled<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.alerting_status_enabled = v.into();
+        self
+    }
+
+    /// Sets the value of [live_status_enabled][crate::model::FeaturedContentRule::live_status_enabled].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::FeaturedContentRule;
+    /// let x = FeaturedContentRule::new().set_live_status_enabled(true);
+    /// ```
+    pub fn set_live_status_enabled<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.live_status_enabled = v.into();
+        self
+    }
+
+    /// Sets the value of [rule_entitlement][crate::model::FeaturedContentRule::rule_entitlement].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::FeaturedContentRule;
+    /// use google_cloud_chronicle_v1::model::RuleEntitlement;
+    /// let x0 = FeaturedContentRule::new().set_rule_entitlement(RuleEntitlement::Enterprise);
+    /// let x1 = FeaturedContentRule::new().set_rule_entitlement(RuleEntitlement::EnterprisePlus);
+    /// ```
+    pub fn set_rule_entitlement<T: std::convert::Into<crate::model::RuleEntitlement>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.rule_entitlement = v.into();
+        self
+    }
+
+    /// Sets the value of [category_id][crate::model::FeaturedContentRule::category_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::FeaturedContentRule;
+    /// let x = FeaturedContentRule::new().set_category_id("example");
+    /// ```
+    pub fn set_category_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.category_id = v.into();
+        self
+    }
+
+    /// Sets the value of [rule_set][crate::model::FeaturedContentRule::rule_set].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::FeaturedContentRule;
+    /// use google_cloud_chronicle_v1::model::RuleSet;
+    /// let x = FeaturedContentRule::new().set_rule_set(RuleSet::default()/* use setters */);
+    /// ```
+    pub fn set_rule_set<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::RuleSet>,
+    {
+        self.rule_set = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [rule_set][crate::model::FeaturedContentRule::rule_set].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::FeaturedContentRule;
+    /// use google_cloud_chronicle_v1::model::RuleSet;
+    /// let x = FeaturedContentRule::new().set_or_clear_rule_set(Some(RuleSet::default()/* use setters */));
+    /// let x = FeaturedContentRule::new().set_or_clear_rule_set(None::<RuleSet>);
+    /// ```
+    pub fn set_or_clear_rule_set<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::RuleSet>,
+    {
+        self.rule_set = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [private_rule][crate::model::FeaturedContentRule::private_rule].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::FeaturedContentRule;
+    /// let x = FeaturedContentRule::new().set_private_rule(true);
+    /// ```
+    pub fn set_private_rule<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.private_rule = v.into();
+        self
+    }
+
+    /// Sets the value of [missing_entitlements][crate::model::FeaturedContentRule::missing_entitlements].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::FeaturedContentRule;
+    /// let x = FeaturedContentRule::new().set_missing_entitlements(true);
+    /// ```
+    pub fn set_missing_entitlements<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.missing_entitlements = v.into();
+        self
+    }
+
+    /// Sets the value of [non_upgradable][crate::model::FeaturedContentRule::non_upgradable].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::FeaturedContentRule;
+    /// let x = FeaturedContentRule::new().set_non_upgradable(true);
+    /// ```
+    pub fn set_non_upgradable<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.non_upgradable = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for FeaturedContentRule {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.chronicle.v1.FeaturedContentRule"
+    }
+}
+
+/// Defines additional types related to [FeaturedContentRule].
+pub mod featured_content_rule {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// RuleSeverity is an enum representing the severity of the rule.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum RuleSeverity {
+        /// Unspecified severity.
+        Unspecified,
+        /// Rule is set to low severity.
+        Low,
+        /// Rule is set to medium severity.
+        Medium,
+        /// Rule is set to high severity.
+        High,
+        /// Rule is set to critical severity.
+        Critical,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [RuleSeverity::value] or
+        /// [RuleSeverity::name].
+        UnknownValue(rule_severity::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod rule_severity {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl RuleSeverity {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Low => std::option::Option::Some(1),
+                Self::Medium => std::option::Option::Some(2),
+                Self::High => std::option::Option::Some(3),
+                Self::Critical => std::option::Option::Some(4),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("RULE_SEVERITY_UNSPECIFIED"),
+                Self::Low => std::option::Option::Some("LOW"),
+                Self::Medium => std::option::Option::Some("MEDIUM"),
+                Self::High => std::option::Option::Some("HIGH"),
+                Self::Critical => std::option::Option::Some("CRITICAL"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for RuleSeverity {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for RuleSeverity {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for RuleSeverity {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Low,
+                2 => Self::Medium,
+                3 => Self::High,
+                4 => Self::Critical,
+                _ => Self::UnknownValue(rule_severity::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for RuleSeverity {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "RULE_SEVERITY_UNSPECIFIED" => Self::Unspecified,
+                "LOW" => Self::Low,
+                "MEDIUM" => Self::Medium,
+                "HIGH" => Self::High,
+                "CRITICAL" => Self::Critical,
+                _ => Self::UnknownValue(rule_severity::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for RuleSeverity {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Low => serializer.serialize_i32(1),
+                Self::Medium => serializer.serialize_i32(2),
+                Self::High => serializer.serialize_i32(3),
+                Self::Critical => serializer.serialize_i32(4),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for RuleSeverity {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<RuleSeverity>::new(
+                ".google.cloud.chronicle.v1.FeaturedContentRule.RuleSeverity",
+            ))
+        }
+    }
+}
+
+/// Request message for ListFeaturedContentRules method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListFeaturedContentRulesRequest {
+    /// Required. The parent which owns this collection of FeaturedContentRules.
+    /// Format:
+    /// projects/{project}/locations/{location}/instances/{instance}/contentHub
+    pub parent: std::string::String,
+
+    /// Optional. The maximum number of featured contents to return. The service
+    /// may return fewer than this value. If unspecified, at most 100 featured
+    /// contents will be returned. The maximum value is 1000; values above 1000
+    /// will be coerced to 100.
+    pub page_size: i32,
+
+    /// Optional. A page token, received from a previous `ListFeaturedContentRules`
+    /// call. Provide this to retrieve the subsequent page.
+    pub page_token: std::string::String,
+
+    /// Optional. Only the following filters are allowed:
+    /// Under HAS operator: Filtering through category names:
+    ///
+    /// - Singular: `category_name:"<category_name>"`
+    /// - Multiple: `category_name:"<category_name1>" OR
+    ///   category_name:"<category_name2>"`
+    ///   -- You can only use OR operator between multiple category_name filters.
+    ///
+    /// Filtering through policy names:
+    ///
+    /// - Singular: `policy_name:"<policy_name>"`
+    /// - Multiple: `policy_name:"<policy_name1>" OR
+    ///   policy_name:"<policy_name2>"`
+    ///   -- You can only use OR operator between multiple policy_name filters.
+    ///
+    /// Filtering through rule IDs:
+    ///
+    /// - Singular: `rule_id:"ur_<id>"`
+    /// - Multiple: `rule_id:"ur_<rule_id1>" OR rule_id:"ur_<rule_id2>"`
+    ///   -- You can only use OR operator between multiple rule_id filters.
+    ///
+    /// Filtering through rule precision: `rule_precision:"<rule_precision>"`
+    /// -- Rule precision values can be "Precise" or "Broad". If something else
+    /// is passed, the rule precision will default to "Unknown". You can only
+    /// filter by one rule precision value.
+    ///
+    /// Under MATCHES_REGEXP operator: Search through rule name or description
+    /// (behaves like a string contains): This search is case-insensitive and
+    /// filters through the rule metadata, specifically the rule_name and
+    /// description keys. `search_rule_name_or_description=~"<rule_name> or
+    /// <rule_description>"`. You can only filter by one rule name or description
+    /// value.
+    ///
+    /// Multiple filters can also be used together:
+    /// Ex 1: `category_name:"<category_name>" AND policy_name:"<policy_name>"`
+    /// Ex 2: Since category_name and policy_name are repeated fields, we can also
+    /// use multiple values for each:
+    /// `(category_name:"<category_name1>" OR category_name:"<category_name2>")
+    /// AND policy_name:"<policy_name>"`
+    /// -- Note that the AND operator has higher precedence than the OR operator.
+    /// Additionally, parentheses must be used to create a valid filter.
+    ///
+    /// Requests using filter comparators other than HAS(:) or MATCHES_REGEXP(=~)
+    /// will result in an InvalidArgument error.
+    pub filter: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListFeaturedContentRulesRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListFeaturedContentRulesRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::ListFeaturedContentRulesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let instance_id = "instance_id";
+    /// let x = ListFeaturedContentRulesRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/instances/{instance_id}/contentHub"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListFeaturedContentRulesRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::ListFeaturedContentRulesRequest;
+    /// let x = ListFeaturedContentRulesRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListFeaturedContentRulesRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::ListFeaturedContentRulesRequest;
+    /// let x = ListFeaturedContentRulesRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [filter][crate::model::ListFeaturedContentRulesRequest::filter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::ListFeaturedContentRulesRequest;
+    /// let x = ListFeaturedContentRulesRequest::new().set_filter("example");
+    /// ```
+    pub fn set_filter<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.filter = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListFeaturedContentRulesRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.chronicle.v1.ListFeaturedContentRulesRequest"
+    }
+}
+
+/// Response message for ListFeaturedContentRules method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListFeaturedContentRulesResponse {
+    /// The list of FeaturedContentRules.
+    pub featured_content_rules: std::vec::Vec<crate::model::FeaturedContentRule>,
+
+    /// Optional. A token, which can be sent as `page_token` to retrieve the next
+    /// page. If this field is omitted, there are no subsequent pages.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListFeaturedContentRulesResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [featured_content_rules][crate::model::ListFeaturedContentRulesResponse::featured_content_rules].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::ListFeaturedContentRulesResponse;
+    /// use google_cloud_chronicle_v1::model::FeaturedContentRule;
+    /// let x = ListFeaturedContentRulesResponse::new()
+    ///     .set_featured_content_rules([
+    ///         FeaturedContentRule::default()/* use setters */,
+    ///         FeaturedContentRule::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_featured_content_rules<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::FeaturedContentRule>,
+    {
+        use std::iter::Iterator;
+        self.featured_content_rules = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListFeaturedContentRulesResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::ListFeaturedContentRulesResponse;
+    /// let x = ListFeaturedContentRulesResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListFeaturedContentRulesResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.chronicle.v1.ListFeaturedContentRulesResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse for ListFeaturedContentRulesResponse {
+    type PageItem = crate::model::FeaturedContentRule;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.featured_content_rules
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Represents the rule set information for a FeaturedContentRule.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct RuleSet {
+    /// Output only. The parent CuratedRuleSet that the rule set belongs to.
+    /// Format:
+    /// projects/{project}/locations/{location}/instances/{instance}/curatedRuleSetCategories/{category}/curatedRuleSets/{rule_set}
+    pub curated_rule_set: std::string::String,
+
+    /// The hash of the rule set.
+    pub id: std::string::String,
+
+    /// The human readable name of the rule set.
+    pub display_name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl RuleSet {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [curated_rule_set][crate::model::RuleSet::curated_rule_set].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::RuleSet;
+    /// let x = RuleSet::new().set_curated_rule_set("example");
+    /// ```
+    pub fn set_curated_rule_set<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.curated_rule_set = v.into();
+        self
+    }
+
+    /// Sets the value of [id][crate::model::RuleSet::id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::RuleSet;
+    /// let x = RuleSet::new().set_id("example");
+    /// ```
+    pub fn set_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.id = v.into();
+        self
+    }
+
+    /// Sets the value of [display_name][crate::model::RuleSet::display_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_chronicle_v1::model::RuleSet;
+    /// let x = RuleSet::new().set_display_name("example");
+    /// ```
+    pub fn set_display_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.display_name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for RuleSet {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.chronicle.v1.RuleSet"
     }
 }
 
@@ -39858,7 +40994,11 @@ pub mod detection_exclusion_activity {
         /// # Example
         /// ```ignore,no_run
         /// # use google_cloud_chronicle_v1::model::detection_exclusion_activity::DetectionExclusionDetectorActivity;
-        /// let x = DetectionExclusionDetectorActivity::new().set_curated_rule("example");
+        /// # let project_id = "project_id";
+        /// # let location_id = "location_id";
+        /// # let instance_id = "instance_id";
+        /// # let curated_rule_id = "curated_rule_id";
+        /// let x = DetectionExclusionDetectorActivity::new().set_curated_rule(format!("projects/{project_id}/locations/{location_id}/instances/{instance_id}/curatedRules/{curated_rule_id}"));
         /// assert!(x.curated_rule().is_some());
         /// assert!(x.curated_rule_set().is_none());
         /// assert!(x.rule().is_none());
@@ -48371,7 +49511,11 @@ impl RuleExecutionError {
     /// # Example
     /// ```ignore,no_run
     /// # use google_cloud_chronicle_v1::model::RuleExecutionError;
-    /// let x = RuleExecutionError::new().set_curated_rule("example");
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let instance_id = "instance_id";
+    /// # let curated_rule_id = "curated_rule_id";
+    /// let x = RuleExecutionError::new().set_curated_rule(format!("projects/{project_id}/locations/{location_id}/instances/{instance_id}/curatedRules/{curated_rule_id}"));
     /// assert!(x.curated_rule().is_some());
     /// assert!(x.rule().is_none());
     /// ```
@@ -52297,6 +53441,140 @@ impl<'de> serde::de::Deserialize<'de> for LatestExportJobState {
     }
 }
 
+/// CuratedRulePrecision is an enum representing the precision level of
+/// CuratedRules.
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum CuratedRulePrecision {
+    /// Unspecified precision.
+    Unspecified,
+    /// Precise rules tend to match relatively few events, but carry a higher
+    /// significance.
+    Precise,
+    /// Broad rules tend to match more events, but may be less significant.
+    Broad,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [CuratedRulePrecision::value] or
+    /// [CuratedRulePrecision::name].
+    UnknownValue(curated_rule_precision::UnknownValue),
+}
+
+#[doc(hidden)]
+pub mod curated_rule_precision {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+impl CuratedRulePrecision {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::Precise => std::option::Option::Some(1),
+            Self::Broad => std::option::Option::Some(2),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => std::option::Option::Some("CURATED_RULE_PRECISION_UNSPECIFIED"),
+            Self::Precise => std::option::Option::Some("PRECISE"),
+            Self::Broad => std::option::Option::Some("BROAD"),
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+impl std::default::Default for CuratedRulePrecision {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+impl std::fmt::Display for CuratedRulePrecision {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+impl std::convert::From<i32> for CuratedRulePrecision {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::Precise,
+            2 => Self::Broad,
+            _ => Self::UnknownValue(curated_rule_precision::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+impl std::convert::From<&str> for CuratedRulePrecision {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "CURATED_RULE_PRECISION_UNSPECIFIED" => Self::Unspecified,
+            "PRECISE" => Self::Precise,
+            "BROAD" => Self::Broad,
+            _ => Self::UnknownValue(curated_rule_precision::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+impl serde::ser::Serialize for CuratedRulePrecision {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::Precise => serializer.serialize_i32(1),
+            Self::Broad => serializer.serialize_i32(2),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> serde::de::Deserialize<'de> for CuratedRulePrecision {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<CuratedRulePrecision>::new(
+            ".google.cloud.chronicle.v1.CuratedRulePrecision",
+        ))
+    }
+}
+
 /// TileType indicates what type of chart tile it is i.e., visualization chart,
 /// button or text.
 ///
@@ -55304,6 +56582,138 @@ impl<'de> serde::de::Deserialize<'de> for DataTableUpdateSource {
     {
         deserializer.deserialize_any(wkt::internal::EnumVisitor::<DataTableUpdateSource>::new(
             ".google.cloud.chronicle.v1.DataTableUpdateSource",
+        ))
+    }
+}
+
+/// Represents the rule entitlement for FeaturedContentRule.
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum RuleEntitlement {
+    /// Unspecified entitlement.
+    Unspecified,
+    /// Enterprise entitlement.
+    Enterprise,
+    /// Enterprise Plus entitlement.
+    EnterprisePlus,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [RuleEntitlement::value] or
+    /// [RuleEntitlement::name].
+    UnknownValue(rule_entitlement::UnknownValue),
+}
+
+#[doc(hidden)]
+pub mod rule_entitlement {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+impl RuleEntitlement {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::Enterprise => std::option::Option::Some(1),
+            Self::EnterprisePlus => std::option::Option::Some(2),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => std::option::Option::Some("RULE_ENTITLEMENT_UNSPECIFIED"),
+            Self::Enterprise => std::option::Option::Some("ENTERPRISE"),
+            Self::EnterprisePlus => std::option::Option::Some("ENTERPRISE_PLUS"),
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+impl std::default::Default for RuleEntitlement {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+impl std::fmt::Display for RuleEntitlement {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+impl std::convert::From<i32> for RuleEntitlement {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::Enterprise,
+            2 => Self::EnterprisePlus,
+            _ => Self::UnknownValue(rule_entitlement::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+impl std::convert::From<&str> for RuleEntitlement {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "RULE_ENTITLEMENT_UNSPECIFIED" => Self::Unspecified,
+            "ENTERPRISE" => Self::Enterprise,
+            "ENTERPRISE_PLUS" => Self::EnterprisePlus,
+            _ => Self::UnknownValue(rule_entitlement::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+impl serde::ser::Serialize for RuleEntitlement {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::Enterprise => serializer.serialize_i32(1),
+            Self::EnterprisePlus => serializer.serialize_i32(2),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> serde::de::Deserialize<'de> for RuleEntitlement {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<RuleEntitlement>::new(
+            ".google.cloud.chronicle.v1.RuleEntitlement",
         ))
     }
 }

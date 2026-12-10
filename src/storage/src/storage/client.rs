@@ -288,12 +288,21 @@ where
     ///
     /// This method allows you to incrementally append data to a single object.
     ///
+    /// Opening a new appendable object without a
+    /// [`set_if_generation_match`][OpenAppendableObject::set_if_generation_match]
+    /// precondition is treated as non-idempotent, so transient errors during the
+    /// initial open handshake are not retried. Set `set_if_generation_match(0)`
+    /// when creating a brand-new object so the client can safely retry opening
+    /// the stream. Once opened, mid-stream reconnections target the created
+    /// object's generation and write handle and are retried automatically.
+    ///
     /// # Example
     /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
     /// let mut writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
+    ///     .set_if_generation_match(0)
     ///     .send()
     ///     .await?;
     ///
@@ -403,7 +412,6 @@ impl StorageInner {
     pub(self) async fn from_parts(builder: ClientBuilder) -> BuilderResult<Self> {
         let (mut config, options) = builder.into_parts()?;
         config.disable_automatic_decompression = true;
-        config.disable_follow_redirects = true;
 
         let client = gaxi::http::ReqwestClient::new(config.clone(), super::DEFAULT_HOST).await?;
         let client = if gaxi::options::tracing_enabled(&config) {
@@ -981,6 +989,45 @@ pub(crate) fn enc(value: &str) -> String {
     percent_encoding::utf8_percent_encode(value, &ENCODED_CHARS).to_string()
 }
 
+/// Extracts and percent-encodes the bucket ID from a `projects/_/buckets/{bucket}` resource name.
+///
+/// Returns a binding error if the name lacks the `projects/_/buckets/` prefix, or
+/// if the bucket ID is empty, `.`, `..`, or contains `/`. This is a path-building
+/// check rather than service-side bucket validation: URL parsers resolve `.` and
+/// `..` (including percent-encoded forms) as dot segments, and a bucket ID segment
+/// in `projects/_/buckets/{bucket}` cannot be empty or contain `/`. Remaining
+/// special characters are percent-encoded via [`enc`].
+pub(crate) fn encoded_bucket_id(bucket: &str) -> crate::Result<String> {
+    let bucket_id = bucket.strip_prefix("projects/_/buckets/").ok_or_else(|| {
+        crate::Error::binding(format!(
+            "malformed bucket name, it must start with `projects/_/buckets/`: {bucket}"
+        ))
+    })?;
+    if bucket_id.is_empty() || matches!(bucket_id, "." | "..") || bucket_id.contains('/') {
+        return Err(crate::Error::binding(format!(
+            "malformed bucket name, bucket ID must be non-empty, must not be `.` or `..`, and must not contain `/`: {bucket}"
+        )));
+    }
+    Ok(enc(bucket_id))
+}
+
+/// Percent-encodes an object name for use as a single URL path segment.
+///
+/// Returns a binding error if the object name is empty, `.`, or `..`. This is a
+/// path-building check rather than service-side object validation: URL parsers
+/// resolve `.` and `..` as dot segments, and an empty name leaves the path ending
+/// in `/o/`. Unlike bucket IDs, object names may contain `/` and other special
+/// characters, which are percent-encoded via [`enc`] so the encoded value remains
+/// a single path segment.
+pub(crate) fn encoded_object_name(object: &str) -> crate::Result<String> {
+    if matches!(object, "" | "." | "..") {
+        return Err(crate::Error::binding(format!(
+            "malformed object name, it must be non-empty and must not be `.` or `..`: {object:?}"
+        )));
+    }
+    Ok(enc(object))
+}
+
 pub(crate) fn apply_customer_supplied_encryption_headers(
     builder: HttpRequestBuilder,
     common_object_request_params: &Option<crate::model::CommonObjectRequestParams>,
@@ -1386,5 +1433,123 @@ pub(crate) mod tests {
         let got = enc(input);
         // Assert
         assert_eq!(got, "test-%C3%A9%20%F0%9F%98%80");
+    }
+
+    #[test_case("projects/_/buckets/my-bucket", "my-bucket")]
+    #[test_case("projects/_/buckets/my.bucket_1~a", "my.bucket_1~a")]
+    #[test_case("projects/_/buckets/a..b", "a..b")]
+    #[test_case("projects/_/buckets/...", "...")]
+    #[test_case("projects/_/buckets/a\\..\\b", "a%5C..%5Cb")]
+    #[test_case("projects/_/buckets/a?b=c#d", "a%3Fb%3Dc%23d")]
+    #[test_case("projects/_/buckets/%2e%2e", "%252e%252e")]
+    #[test_case("projects/_/buckets/a%2Fb", "a%252Fb")]
+    #[test_case("projects/_/buckets/bucket name", "bucket%20name")]
+    #[test_case("projects/_/buckets/test-\u{e9}", "test-%C3%A9")]
+    fn encoded_bucket_id_valid(bucket: &str, want: &str) -> anyhow::Result<()> {
+        let got = encoded_bucket_id(bucket)?;
+        assert_eq!(got, want);
+        Ok(())
+    }
+
+    #[test_case("malformed"; "missing prefix")]
+    #[test_case("projects/_/buckets/"; "empty bucket ID")]
+    #[test_case("projects/_/buckets/."; "dot segment")]
+    #[test_case("projects/_/buckets/.."; "dot-dot segment")]
+    #[test_case("projects/_/buckets/a/b"; "slash in bucket ID")]
+    #[test_case("projects/_/buckets/../other-bucket"; "dot-dot prefix with slash")]
+    #[test_case("projects/_/buckets/a/"; "trailing slash")]
+    fn encoded_bucket_id_invalid(bucket: &str) {
+        let err = encoded_bucket_id(bucket).expect_err("malformed bucket name should error");
+        assert!(err.is_binding(), "bucket={bucket}, err={err:?}");
+    }
+
+    #[test_case("my-object", "my-object"; "simple name")]
+    #[test_case("/", "%2F"; "single slash")]
+    #[test_case("./foo", ".%2Ffoo"; "dot slash prefix")]
+    #[test_case("../foo", "..%2Ffoo"; "dot-dot slash prefix")]
+    #[test_case("a/./b", "a%2F.%2Fb"; "inner dot segment")]
+    #[test_case("a/../b", "a%2F..%2Fb"; "inner dot-dot segment")]
+    #[test_case("a/.", "a%2F."; "trailing slash dot")]
+    #[test_case("a/..", "a%2F.."; "trailing slash dot-dot")]
+    #[test_case("...", "..."; "triple dot")]
+    #[test_case(".hidden", ".hidden"; "leading dot")]
+    #[test_case("a.", "a."; "trailing dot")]
+    #[test_case("..a", "..a"; "leading double dot")]
+    #[test_case("a..", "a.."; "trailing double dot")]
+    #[test_case("a..b", "a..b"; "inner double dot")]
+    #[test_case("%2e", "%252e"; "percent-encoded dot")]
+    #[test_case(".%2e", ".%252e"; "dot and percent-encoded dot")]
+    #[test_case("%2e%2e", "%252e%252e"; "percent-encoded double dot")]
+    #[test_case(".\t.", ".%09."; "tab between dots")]
+    #[test_case(".\n.", ".%0A."; "newline between dots")]
+    #[test_case("..\r", "..%0D"; "double dot with cr")]
+    fn encoded_object_name_valid(object: &str, want: &str) -> anyhow::Result<()> {
+        let got = encoded_object_name(object)?;
+        assert_eq!(got, want);
+        Ok(())
+    }
+
+    #[test_case(""; "empty object name")]
+    #[test_case("."; "dot segment")]
+    #[test_case(".."; "dot-dot segment")]
+    fn encoded_object_name_invalid(object: &str) {
+        let err = encoded_object_name(object).expect_err("malformed object name should error");
+        assert!(err.is_binding(), "object={object:?}, err={err:?}");
+    }
+
+    #[tokio::test]
+    async fn malformed_bucket_sends_no_http_requests() -> anyhow::Result<()> {
+        let server = httptest::Server::run();
+        server.expect(
+            httptest::Expectation::matching(httptest::matchers::any())
+                .times(0)
+                .respond_with(httptest::responders::status_code(200)),
+        );
+        let client = Storage::builder()
+            .with_endpoint(format!("http://{}", server.addr()))
+            .with_credentials(Anonymous::new().build())
+            .build()
+            .await?;
+
+        let bucket = "projects/_/buckets/../other-bucket";
+
+        let err = client
+            .read_object(bucket, "object")
+            .send()
+            .await
+            .expect_err("read_object with malformed bucket should fail locally");
+        assert!(err.is_binding(), "{err:?}");
+
+        let err = client
+            .write_object(bucket, "object", "hello")
+            .send_unbuffered()
+            .await
+            .expect_err("single-shot unbuffered upload with malformed bucket should fail locally");
+        assert!(err.is_binding(), "{err:?}");
+
+        let err = client
+            .write_object(bucket, "object", "hello")
+            .send_buffered()
+            .await
+            .expect_err("single-shot buffered upload with malformed bucket should fail locally");
+        assert!(err.is_binding(), "{err:?}");
+
+        let err = client
+            .write_object(bucket, "object", "hello")
+            .with_resumable_upload_threshold(0_usize)
+            .send_unbuffered()
+            .await
+            .expect_err("resumable unbuffered upload with malformed bucket should fail locally");
+        assert!(err.is_binding(), "{err:?}");
+
+        let err = client
+            .write_object(bucket, "object", "hello")
+            .with_resumable_upload_threshold(0_usize)
+            .send_buffered()
+            .await
+            .expect_err("resumable buffered upload with malformed bucket should fail locally");
+        assert!(err.is_binding(), "{err:?}");
+
+        Ok(())
     }
 }

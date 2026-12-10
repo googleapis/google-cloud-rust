@@ -89,11 +89,107 @@ pub trait CloudBuild: std::fmt::Debug + Send + Sync {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
 
+    async fn receive_git_hub_dot_com_webhook(
+        &self,
+        req: crate::model::WebhookRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<()>>;
+
+    async fn receive_regional_webhook(
+        &self,
+        req: crate::model::RegionalWebhookRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<()>>;
+
+    async fn receive_webhook(
+        &self,
+        req: crate::model::WebhookRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<()>>;
+
     async fn receive_trigger_webhook(
         &self,
         req: crate::model::ReceiveTriggerWebhookRequest,
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<crate::model::ReceiveTriggerWebhookResponse>>;
+
+    async fn create_bitbucket_server_config(
+        &self,
+        req: crate::model::CreateBitbucketServerConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
+
+    async fn update_bitbucket_server_config(
+        &self,
+        req: crate::model::UpdateBitbucketServerConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
+
+    async fn get_bitbucket_server_config(
+        &self,
+        req: crate::model::GetBitbucketServerConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::BitbucketServerConfig>>;
+
+    async fn list_bitbucket_server_configs(
+        &self,
+        req: crate::model::ListBitbucketServerConfigsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListBitbucketServerConfigsResponse>>;
+
+    async fn delete_bitbucket_server_config(
+        &self,
+        req: crate::model::DeleteBitbucketServerConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
+
+    async fn list_bitbucket_server_repositories(
+        &self,
+        req: crate::model::ListBitbucketServerRepositoriesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListBitbucketServerRepositoriesResponse>>;
+
+    async fn remove_bitbucket_server_connected_repository(
+        &self,
+        req: crate::model::RemoveBitbucketServerConnectedRepositoryRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<()>>;
+
+    async fn batch_create_bitbucket_server_connected_repositories(
+        &self,
+        req: crate::model::BatchCreateBitbucketServerConnectedRepositoriesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
+
+    async fn create_git_hub_enterprise_config(
+        &self,
+        req: crate::model::CreateGitHubEnterpriseConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
+
+    async fn update_git_hub_enterprise_config(
+        &self,
+        req: crate::model::UpdateGitHubEnterpriseConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
+
+    async fn get_git_hub_enterprise_config(
+        &self,
+        req: crate::model::GetGitHubEnterpriseConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::GitHubEnterpriseConfig>>;
+
+    async fn list_git_hub_enterprise_configs(
+        &self,
+        req: crate::model::ListGithubEnterpriseConfigsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListGithubEnterpriseConfigsResponse>>;
+
+    async fn delete_git_hub_enterprise_config(
+        &self,
+        req: crate::model::DeleteGitHubEnterpriseConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
 
     async fn create_worker_pool(
         &self,
@@ -271,12 +367,156 @@ impl<T: super::CloudBuild> CloudBuild for T {
     }
 
     /// Forwards the call to the implementation provided by `T`.
+    async fn receive_git_hub_dot_com_webhook(
+        &self,
+        req: crate::model::WebhookRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<()>> {
+        T::receive_git_hub_dot_com_webhook(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn receive_regional_webhook(
+        &self,
+        req: crate::model::RegionalWebhookRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<()>> {
+        T::receive_regional_webhook(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn receive_webhook(
+        &self,
+        req: crate::model::WebhookRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<()>> {
+        T::receive_webhook(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
     async fn receive_trigger_webhook(
         &self,
         req: crate::model::ReceiveTriggerWebhookRequest,
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<crate::model::ReceiveTriggerWebhookResponse>> {
         T::receive_trigger_webhook(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn create_bitbucket_server_config(
+        &self,
+        req: crate::model::CreateBitbucketServerConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        T::create_bitbucket_server_config(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn update_bitbucket_server_config(
+        &self,
+        req: crate::model::UpdateBitbucketServerConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        T::update_bitbucket_server_config(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn get_bitbucket_server_config(
+        &self,
+        req: crate::model::GetBitbucketServerConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::BitbucketServerConfig>> {
+        T::get_bitbucket_server_config(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn list_bitbucket_server_configs(
+        &self,
+        req: crate::model::ListBitbucketServerConfigsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListBitbucketServerConfigsResponse>> {
+        T::list_bitbucket_server_configs(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn delete_bitbucket_server_config(
+        &self,
+        req: crate::model::DeleteBitbucketServerConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        T::delete_bitbucket_server_config(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn list_bitbucket_server_repositories(
+        &self,
+        req: crate::model::ListBitbucketServerRepositoriesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListBitbucketServerRepositoriesResponse>> {
+        T::list_bitbucket_server_repositories(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn remove_bitbucket_server_connected_repository(
+        &self,
+        req: crate::model::RemoveBitbucketServerConnectedRepositoryRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<()>> {
+        T::remove_bitbucket_server_connected_repository(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn batch_create_bitbucket_server_connected_repositories(
+        &self,
+        req: crate::model::BatchCreateBitbucketServerConnectedRepositoriesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        T::batch_create_bitbucket_server_connected_repositories(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn create_git_hub_enterprise_config(
+        &self,
+        req: crate::model::CreateGitHubEnterpriseConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        T::create_git_hub_enterprise_config(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn update_git_hub_enterprise_config(
+        &self,
+        req: crate::model::UpdateGitHubEnterpriseConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        T::update_git_hub_enterprise_config(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn get_git_hub_enterprise_config(
+        &self,
+        req: crate::model::GetGitHubEnterpriseConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::GitHubEnterpriseConfig>> {
+        T::get_git_hub_enterprise_config(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn list_git_hub_enterprise_configs(
+        &self,
+        req: crate::model::ListGithubEnterpriseConfigsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListGithubEnterpriseConfigsResponse>> {
+        T::list_git_hub_enterprise_configs(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn delete_git_hub_enterprise_config(
+        &self,
+        req: crate::model::DeleteGitHubEnterpriseConfigRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        T::delete_git_hub_enterprise_config(self, req, options).await
     }
 
     /// Forwards the call to the implementation provided by `T`.

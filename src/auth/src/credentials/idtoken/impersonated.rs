@@ -77,6 +77,7 @@ use crate::{
     },
     errors,
     headers_util::{self, ID_TOKEN_REQUEST_TYPE, metrics_header_value},
+    http_client::client,
     retry::{Builder as RetryTokenProviderBuilder, TokenProviderWithRetry},
     token::{CachedTokenProvider, Token, TokenProvider},
     token_cache::TokenCache,
@@ -476,7 +477,7 @@ impl GenerateIdTokenClient {
     }
 
     async fn fetch(self) -> Result<Token> {
-        let client = Client::new();
+        let client = client().map_err(|e| errors::from_http_error(e, MSG))?;
         let body = GenerateIdTokenRequest {
             audience: self.audience,
             delegates: self.delegates,
@@ -523,14 +524,6 @@ impl GenerateIdTokenClient {
 #[async_trait]
 impl TokenProvider for ImpersonatedTokenProvider {
     async fn token(&self) -> Result<Token> {
-        let source_headers = self.source_credentials.headers(Extensions::new()).await?;
-        let source_headers = match source_headers {
-            CacheableResource::New { data, .. } => data,
-            CacheableResource::NotModified => {
-                unreachable!("requested source credentials without a caching etag")
-            }
-        };
-
         // We resolve the URL on every token call because fetching the universe domain
         // is async and must be done here rather than in the builder.
         // Since `token()` takes `&self`, we cannot mutate `self` to cache the URL
@@ -539,7 +532,15 @@ impl TokenProvider for ImpersonatedTokenProvider {
         let url = self
             .service_account_impersonation_url
             .id_token_url(&self.source_credentials)
-            .await;
+            .await?;
+
+        let source_headers = self.source_credentials.headers(Extensions::new()).await?;
+        let source_headers = match source_headers {
+            CacheableResource::New { data, .. } => data,
+            CacheableResource::NotModified => {
+                unreachable!("requested source credentials without a caching etag")
+            }
+        };
 
         generate_id_token(
             source_headers,
@@ -1011,7 +1012,7 @@ mod tests {
             .as_ref()
             .expect("url should be set from the with_target_principal call")
             .id_token_url(&source_credentials)
-            .await;
+            .await?;
 
         assert_eq!(
             url,
@@ -1049,15 +1050,13 @@ mod tests {
             "source_credentials": source_without_ud,
         });
         let token_provider = Builder::new("test-audience", valid_json).build_token_provider()?;
-        assert_eq!(
-            token_provider
-                .inner
-                .source_credentials
-                .universe_domain()
-                .await
-                .as_deref(),
-            Some("outer-universe.com")
-        );
+        #[allow(deprecated)]
+        let source_ud = token_provider
+            .inner
+            .source_credentials
+            .universe_domain()
+            .await;
+        assert_eq!(source_ud.as_deref(), Some("outer-universe.com"));
 
         let conflicting_json = json!({
             "type": "impersonated_service_account",

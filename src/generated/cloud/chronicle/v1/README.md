@@ -23,6 +23,7 @@ The main types to work with this crate are the clients:
 - [DataTableService]
 - [EntityService]
 - [FeaturedContentNativeDashboardService]
+- [FeaturedContentRuleService]
 - [FeedsService]
 - [FindingsRefinementService]
 - [InstanceService]
@@ -53,6 +54,7 @@ The main types to work with this crate are the clients:
 [DataTableService]: https://docs.rs/google-cloud-chronicle-v1/1.17.0/google_cloud_chronicle_v1/client/struct.DataTableService.html
 [EntityService]: https://docs.rs/google-cloud-chronicle-v1/1.17.0/google_cloud_chronicle_v1/client/struct.EntityService.html
 [FeaturedContentNativeDashboardService]: https://docs.rs/google-cloud-chronicle-v1/1.17.0/google_cloud_chronicle_v1/client/struct.FeaturedContentNativeDashboardService.html
+[FeaturedContentRuleService]: https://docs.rs/google-cloud-chronicle-v1/1.17.0/google_cloud_chronicle_v1/client/struct.FeaturedContentRuleService.html
 [FeedsService]: https://docs.rs/google-cloud-chronicle-v1/1.17.0/google_cloud_chronicle_v1/client/struct.FeedsService.html
 [FindingsRefinementService]: https://docs.rs/google-cloud-chronicle-v1/1.17.0/google_cloud_chronicle_v1/client/struct.FindingsRefinementService.html
 [InstanceService]: https://docs.rs/google-cloud-chronicle-v1/1.17.0/google_cloud_chronicle_v1/client/struct.InstanceService.html

@@ -58,6 +58,11 @@ impl CredentialsProvider for AnonymousCredentials {
             }),
         }
     }
+
+    async fn try_universe_domain(&self) -> Result<Option<String>> {
+        // Anonymous credentials are not tied to any universe domain.
+        Ok(None)
+    }
 }
 
 #[cfg(test)]
@@ -83,6 +88,13 @@ mod tests {
             CacheableResource::New { .. } => unreachable!("expecting cached headers"),
             CacheableResource::NotModified => {}
         }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn universe_domain() -> TestResult {
+        let creds = Builder::new().build();
+        assert_eq!(creds.try_universe_domain().await?, None);
         Ok(())
     }
 }

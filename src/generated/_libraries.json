@@ -80,6 +80,15 @@
       "Product": "Agent Registry API"
     }
   ],
+  "google-cloud-agentregistryendpoint-v1": [
+    {
+      "PkgName": "google-cloud-agentregistryendpoint-v1",
+      "Language": "Rust",
+      "DocsURL": "https://docs.rs/google-cloud-agentregistryendpoint-v1/latest",
+      "APIShortname": "agentregistryendpoint",
+      "Product": "Agent Registry Endpoint API"
+    }
+  ],
   "google-cloud-aiplatform-v1": [
     {
       "PkgName": "google-cloud-aiplatform-v1",
@@ -321,51 +330,6 @@
       "DocsURL": "https://docs.rs/google-cloud-baremetalsolution-v2/latest",
       "APIShortname": "baremetalsolution",
       "Product": "Bare Metal Solution API"
-    }
-  ],
-  "google-cloud-beyondcorp-appconnections-v1": [
-    {
-      "PkgName": "google-cloud-beyondcorp-appconnections-v1",
-      "Language": "Rust",
-      "DocsURL": "https://docs.rs/google-cloud-beyondcorp-appconnections-v1/latest",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp AppConnections API"
-    }
-  ],
-  "google-cloud-beyondcorp-appconnectors-v1": [
-    {
-      "PkgName": "google-cloud-beyondcorp-appconnectors-v1",
-      "Language": "Rust",
-      "DocsURL": "https://docs.rs/google-cloud-beyondcorp-appconnectors-v1/latest",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp AppConnectors API"
-    }
-  ],
-  "google-cloud-beyondcorp-appgateways-v1": [
-    {
-      "PkgName": "google-cloud-beyondcorp-appgateways-v1",
-      "Language": "Rust",
-      "DocsURL": "https://docs.rs/google-cloud-beyondcorp-appgateways-v1/latest",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp AppGateways API"
-    }
-  ],
-  "google-cloud-beyondcorp-clientconnectorservices-v1": [
-    {
-      "PkgName": "google-cloud-beyondcorp-clientconnectorservices-v1",
-      "Language": "Rust",
-      "DocsURL": "https://docs.rs/google-cloud-beyondcorp-clientconnectorservices-v1/latest",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp ClientConnectorServices API"
-    }
-  ],
-  "google-cloud-beyondcorp-clientgateways-v1": [
-    {
-      "PkgName": "google-cloud-beyondcorp-clientgateways-v1",
-      "Language": "Rust",
-      "DocsURL": "https://docs.rs/google-cloud-beyondcorp-clientgateways-v1/latest",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp ClientGateways API"
     }
   ],
   "google-cloud-biglake-hive-v1": [
@@ -1824,6 +1788,15 @@
       "DocsURL": "https://docs.rs/google-cloud-type/latest",
       "APIShortname": "type",
       "Product": "Common Types"
+    }
+  ],
+  "google-cloud-universalledger-v1": [
+    {
+      "PkgName": "google-cloud-universalledger-v1",
+      "Language": "Rust",
+      "DocsURL": "https://docs.rs/google-cloud-universalledger-v1/latest",
+      "APIShortname": "universalledger",
+      "Product": "Universal Ledger API"
     }
   ],
   "google-cloud-vectorsearch-v1": [

@@ -27,6 +27,7 @@
 //!
 //! # Available Clients
 //!
+//! * [AgentAnomalyDetectionService](client/struct.AgentAnomalyDetectionService.html)
 //! * [DataFoundryService](client/struct.DataFoundryService.html)
 //! * [DatasetService](client/struct.DatasetService.html)
 //! * [DeploymentResourcePoolService](client/struct.DeploymentResourcePoolService.html)
@@ -55,6 +56,7 @@
 //! * [ReasoningEngineExecutionService](client/struct.ReasoningEngineExecutionService.html)
 //! * [ReasoningEngineService](client/struct.ReasoningEngineService.html)
 //! * [ScheduleService](client/struct.ScheduleService.html)
+//! * [SemanticGovernancePolicyService](client/struct.SemanticGovernancePolicyService.html)
 //! * [SessionService](client/struct.SessionService.html)
 //! * [SpecialistPoolService](client/struct.SpecialistPoolService.html)
 //! * [TensorboardService](client/struct.TensorboardService.html)
@@ -147,6 +149,7 @@ pub(crate) mod convert;
 
 /// The default host used by the service.
 #[cfg(any(
+    feature = "agent-anomaly-detection-service",
     feature = "data-foundry-service",
     feature = "dataset-service",
     feature = "deployment-resource-pool-service",
@@ -175,6 +178,7 @@ pub(crate) mod convert;
     feature = "reasoning-engine-execution-service",
     feature = "reasoning-engine-service",
     feature = "schedule-service",
+    feature = "semantic-governance-policy-service",
     feature = "session-service",
     feature = "specialist-pool-service",
     feature = "tensorboard-service",
@@ -185,6 +189,7 @@ pub(crate) mod convert;
 const DEFAULT_HOST: &str = "https://aiplatform.googleapis.com/";
 
 #[cfg(any(
+    feature = "agent-anomaly-detection-service",
     feature = "data-foundry-service",
     feature = "dataset-service",
     feature = "deployment-resource-pool-service",
@@ -213,6 +218,7 @@ const DEFAULT_HOST: &str = "https://aiplatform.googleapis.com/";
     feature = "reasoning-engine-execution-service",
     feature = "reasoning-engine-service",
     feature = "schedule-service",
+    feature = "semantic-governance-policy-service",
     feature = "session-service",
     feature = "specialist-pool-service",
     feature = "tensorboard-service",
