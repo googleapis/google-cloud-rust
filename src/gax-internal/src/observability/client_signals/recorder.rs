@@ -371,8 +371,8 @@ impl ClientSnapshot {
     /// Returns the server port used in the last low-level request.
     ///
     /// If the URL has no explicit port, use the default port for its scheme:
-    /// 80 for `http`, and 443 otherwise. If no URL is known, use the port
-    /// implied by `info.default_host`.
+    /// 80 for `http`, and 443 otherwise. If no URL is known, use 443, as
+    /// Google Cloud services use HTTPS.
     ///
     /// Use with the "server.port" attribute after casting to `i64`.
     pub fn server_port(&self) -> u16 {
