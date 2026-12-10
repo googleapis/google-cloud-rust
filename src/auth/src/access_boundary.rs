@@ -50,7 +50,10 @@ struct AccessBoundary {
     /// - `None`: We haven't fetched anything yet (uninitialized).
     /// - `Some(...)`: We successfully talked to the IAM service or have a customer provided override.
     ///   These values come with a TTL so we know how long to keep them around.
-    rx_header: watch::Receiver<(Option<BoundaryValue>, EntityTag)>,
+    rx_header: watch::Receiver<Option<BoundaryValue>>,
+    /// Stable entity tag representing the absence of an active access boundary
+    /// (uninitialized, disabled, or expired).
+    no_boundary_tag: EntityTag,
     refresh_task: Option<tokio::task::AbortHandle>,
 }
 
@@ -65,13 +68,15 @@ impl Drop for AccessBoundary {
 #[derive(Debug, Clone)]
 struct BoundaryValue {
     value: HeaderValue,
+    tag: EntityTag,
     expires_at: Instant,
 }
 
 impl BoundaryValue {
-    fn new(value: HeaderValue) -> Self {
+    fn new(value: HeaderValue, tag: EntityTag) -> Self {
         Self {
             value,
+            tag,
             expires_at: Instant::now() + DEFAULT_TTL,
         }
     }
@@ -92,18 +97,20 @@ impl AccessBoundary {
     where
         T: AccessBoundaryProvider + 'static,
     {
-        let (tx_header, rx_header) = watch::channel((None, EntityTag::new()));
+        let (tx_header, rx_header) = watch::channel(None);
         let handle = tokio::spawn(refresh_task(provider, tx_header)).abort_handle();
         Self {
             rx_header,
+            no_boundary_tag: EntityTag::new(),
             refresh_task: Some(handle),
         }
     }
 
     pub(crate) fn new_no_op() -> Self {
-        let (_, rx_header) = watch::channel((None, EntityTag::new()));
+        let (_, rx_header) = watch::channel(None);
         Self {
             rx_header,
+            no_boundary_tag: EntityTag::new(),
             refresh_task: None,
         }
     }
@@ -119,11 +126,15 @@ impl AccessBoundary {
     }
 
     fn latest_header_value_and_entity_tag(&self) -> (Option<HeaderValue>, EntityTag) {
-        let (val, tag) = self.rx_header.borrow().clone();
-        let val = val
-            .filter(|b| b.expires_at >= Instant::now()) // fail open if expired
-            .map(|b| b.value);
-        (val, tag)
+        match self
+            .rx_header
+            .borrow()
+            .as_ref()
+            .filter(|b| b.expires_at > Instant::now()) // fail open if expired
+        {
+            Some(boundary) => (Some(boundary.value.clone()), boundary.tag.clone()),
+            None => (None, self.no_boundary_tag.clone()),
+        }
     }
 }
 
@@ -275,7 +286,7 @@ where
     #[cfg(all(test, google_cloud_unstable_trust_boundaries))]
     pub(crate) async fn wait_for_boundary(&self) {
         let mut rx = self.access_boundary.rx_header.clone();
-        if rx.borrow().0.is_some() {
+        if rx.borrow().is_some() {
             return;
         }
         let _ = rx.changed().await;
@@ -599,7 +610,7 @@ async fn fetch_access_boundary_call(
     serde_json::from_slice(&body).map_err(GaxError::deser)
 }
 
-async fn refresh_task<T>(provider: T, tx_header: watch::Sender<(Option<BoundaryValue>, EntityTag)>)
+async fn refresh_task<T>(provider: T, tx_header: watch::Sender<Option<BoundaryValue>>)
 where
     T: AccessBoundaryProvider,
 {
@@ -609,7 +620,12 @@ where
         }
         match provider.fetch_access_boundary().await {
             Ok(Some(val)) => {
-                let _ = tx_header.send((Some(BoundaryValue::new(val)), EntityTag::new()));
+                let tag = tx_header
+                    .borrow()
+                    .as_ref()
+                    .filter(|prev| prev.value == val)
+                    .map_or_else(EntityTag::new, |prev| prev.tag.clone());
+                let _ = tx_header.send(Some(BoundaryValue::new(val, tag)));
                 sleep(DEFAULT_TTL - REFRESH_SLACK).await
             }
             Ok(None) => {
@@ -708,6 +724,8 @@ pub(crate) mod tests {
     use http::header::HeaderValue;
     use http::{Extensions, HeaderMap};
     use httptest::{Expectation, Server, cycle, matchers::*, responders::*};
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    use mockall::Sequence;
     use serde_json::json;
     use serial_test::parallel;
     use test_case::test_case;
@@ -1088,31 +1106,32 @@ pub(crate) mod tests {
     #[tokio::test]
     #[parallel]
     async fn test_access_boundary_header_value() {
-        let (tx, rx_header) = watch::channel((None, EntityTag::new()));
+        let (tx, rx_header) = watch::channel(None);
         let access_boundary = AccessBoundary {
             rx_header,
+            no_boundary_tag: EntityTag::new(),
             refresh_task: None,
         };
 
-        let _ = tx.send((
-            Some(BoundaryValue::new(HeaderValue::from_static("0x123"))),
+        let _ = tx.send(Some(BoundaryValue::new(
+            HeaderValue::from_static("0x123"),
             EntityTag::new(),
-        ));
+        )));
         assert_eq!(
             access_boundary.header_value(),
             Some(HeaderValue::from_static("0x123"))
         );
 
-        let _ = tx.send((
-            Some(BoundaryValue::new(HeaderValue::from_static("0x0"))),
+        let _ = tx.send(Some(BoundaryValue::new(
+            HeaderValue::from_static("0x0"),
             EntityTag::new(),
-        ));
+        )));
         assert_eq!(
             access_boundary.header_value(),
             Some(HeaderValue::from_static("0x0"))
         );
 
-        let _ = tx.send((None, EntityTag::new()));
+        let _ = tx.send(None);
         let val = access_boundary.header_value();
         assert!(val.is_none(), "{val:?}");
     }
@@ -1131,7 +1150,7 @@ pub(crate) mod tests {
             .times(1)
             .return_once(|| Ok(Some(HeaderValue::from_static("0x123"))));
 
-        let (tx, rx) = watch::channel((None, EntityTag::new()));
+        let (tx, rx) = watch::channel(None);
 
         tokio::spawn(async move {
             refresh_task(mock_provider, tx).await;
@@ -1141,14 +1160,14 @@ pub(crate) mod tests {
         tokio::time::advance(Duration::from_secs(2)).await;
         tokio::task::yield_now().await;
 
-        let (val, _) = rx.borrow().clone();
+        let val = rx.borrow().clone();
         assert!(val.is_none(), "should be None on startup/error: {val:?}");
 
         // advance 15 minutes, next call fails
         tokio::time::advance(COOLDOWN_INTERVAL).await;
         tokio::task::yield_now().await;
 
-        let (val, _) = rx.borrow().clone();
+        let val = rx.borrow().clone();
         assert!(
             val.is_none(),
             "should still be None after second error: {val:?}"
@@ -1158,7 +1177,7 @@ pub(crate) mod tests {
         tokio::time::advance(COOLDOWN_INTERVAL).await;
         tokio::task::yield_now().await;
 
-        let (val, _) = rx.borrow().clone();
+        let val = rx.borrow().clone();
         let val = val.as_ref().map(|v| &v.value);
         assert_eq!(val, Some(&HeaderValue::from_static("0x123")), "{val:?}");
     }
@@ -1166,38 +1185,37 @@ pub(crate) mod tests {
     #[tokio::test(start_paused = true)]
     #[parallel]
     async fn expired_access_boundary_returns_none() {
-        let (tx, rx_header) = watch::channel((None, EntityTag::new()));
+        let (tx, rx_header) = watch::channel(None);
         let access_boundary = AccessBoundary {
             rx_header,
+            no_boundary_tag: EntityTag::new(),
             refresh_task: None,
         };
 
         let ttl = Duration::from_secs(10);
         let expires_at = Instant::now() + ttl;
-        let _ = tx.send((
-            Some(BoundaryValue {
-                value: HeaderValue::from_static("old-value"),
-                expires_at,
-            }),
-            EntityTag::new(),
-        ));
+        let _ = tx.send(Some(BoundaryValue {
+            value: HeaderValue::from_static("old-value"),
+            tag: EntityTag::new(),
+            expires_at,
+        }));
 
         // value is valid
         let val = access_boundary.header_value();
         assert_eq!(val, Some(HeaderValue::from_static("old-value")), "{val:?}");
 
-        // advance time plus some buffer to expire the value
-        tokio::time::advance(ttl + Duration::from_secs(1)).await;
+        // advance to the exact expiry instant (strict expiry: now >= expires_at)
+        tokio::time::advance(ttl).await;
 
         // value should return None if expired (non-blocking)
         let val = access_boundary.header_value();
         assert!(val.is_none(), "{val:?}");
 
         // update with new value
-        let _ = tx.send((
-            Some(BoundaryValue::new(HeaderValue::from_static("new-value"))),
+        let _ = tx.send(Some(BoundaryValue::new(
+            HeaderValue::from_static("new-value"),
             EntityTag::new(),
-        ));
+        )));
 
         let val = access_boundary.header_value();
         assert_eq!(val, Some(HeaderValue::from_static("new-value")), "{val:?}");
@@ -1727,7 +1745,7 @@ pub(crate) mod tests {
             .times(1)
             .return_once(|| Ok(None));
 
-        let (tx, mut rx) = watch::channel((None, EntityTag::new()));
+        let (tx, mut rx) = watch::channel(None);
 
         let handle = tokio::spawn(async move {
             refresh_task(mock_provider, tx).await;
@@ -1740,6 +1758,167 @@ pub(crate) mod tests {
         // Advancing time past cooldown and TTL must not trigger any further fetches.
         tokio::time::advance(2 * DEFAULT_TTL).await;
         tokio::task::yield_now().await;
+    }
+
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    fn ext_with_etag(tag: &EntityTag) -> Extensions {
+        let mut ext = Extensions::new();
+        ext.insert(tag.clone());
+        ext
+    }
+
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    #[track_caller]
+    fn expect_new_headers(res: CacheableResource<HeaderMap>) -> (EntityTag, HeaderMap) {
+        match res {
+            CacheableResource::New { entity_tag, data } => (entity_tag, data),
+            other => panic!("expected New: {other:?}"),
+        }
+    }
+
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    fn test_auth_headers() -> HeaderMap {
+        HeaderMap::from_iter([(AUTHORIZATION, HeaderValue::from_static("Bearer test-token"))])
+    }
+
+    #[tokio::test(start_paused = true)]
+    #[parallel]
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    async fn unchanged_boundary_refresh_preserves_etag() -> TestResult {
+        let token_tag = EntityTag::new();
+        let mut seq = Sequence::new();
+        let mut mock_creds = MockCredentials::new();
+        let initial_tag = token_tag.clone();
+        mock_creds
+            .expect_headers()
+            .times(1)
+            .in_sequence(&mut seq)
+            .withf(|ext| ext.get::<EntityTag>().is_none())
+            .returning(move |_| {
+                Ok(CacheableResource::New {
+                    entity_tag: initial_tag.clone(),
+                    data: test_auth_headers(),
+                })
+            });
+        let cached_tag = token_tag.clone();
+        mock_creds
+            .expect_headers()
+            .times(2)
+            .in_sequence(&mut seq)
+            .withf(move |ext| ext.get::<EntityTag>() == Some(&cached_tag))
+            .returning(|_| Ok(CacheableResource::NotModified));
+
+        let mut mock_boundary = MockAccessBoundaryProvider::new();
+        mock_boundary
+            .expect_fetch_access_boundary()
+            .times(2)
+            .returning(|| Ok(Some(HeaderValue::from_static("0x123"))));
+
+        let creds = CredentialsWithAccessBoundary {
+            credentials: Arc::new(mock_creds),
+            access_boundary: Arc::new(AccessBoundary::new_with_mock_provider(mock_boundary)),
+            cache: Arc::new(Mutex::new(EntityTagCache::new())),
+        };
+
+        creds.wait_for_boundary().await;
+        let (tag1, headers) = expect_new_headers(creds.headers(Extensions::new()).await?);
+        assert_eq!(
+            headers.get(TRUST_BOUNDARY_HEADER),
+            Some(&HeaderValue::from_static("0x123"))
+        );
+
+        // Background refresh with unchanged "0x123" extends TTL without rotating ETag.
+        tokio::time::advance(DEFAULT_TTL - REFRESH_SLACK).await;
+        tokio::task::yield_now().await;
+        assert!(matches!(
+            creds.headers(ext_with_etag(&tag1)).await?,
+            CacheableResource::NotModified
+        ));
+
+        // Still valid past the original DEFAULT_TTL.
+        tokio::time::advance(REFRESH_SLACK + Duration::from_secs(1)).await;
+        assert!(matches!(
+            creds.headers(ext_with_etag(&tag1)).await?,
+            CacheableResource::NotModified
+        ));
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    #[parallel]
+    #[cfg(google_cloud_unstable_trust_boundaries)]
+    async fn expired_boundary_clears_header_and_recovers() -> TestResult {
+        let token_tag = EntityTag::new();
+        let mut seq = Sequence::new();
+        let mut mock_creds = MockCredentials::new();
+        let initial_tag = token_tag.clone();
+        mock_creds
+            .expect_headers()
+            .times(1)
+            .in_sequence(&mut seq)
+            .withf(|ext| ext.get::<EntityTag>().is_none())
+            .returning(move |_| {
+                Ok(CacheableResource::New {
+                    entity_tag: initial_tag.clone(),
+                    data: test_auth_headers(),
+                })
+            });
+        let cached_tag = token_tag.clone();
+        mock_creds
+            .expect_headers()
+            .times(3)
+            .in_sequence(&mut seq)
+            .withf(move |ext| ext.get::<EntityTag>() == Some(&cached_tag))
+            .returning(|_| Ok(CacheableResource::NotModified));
+
+        let ttl = Duration::from_secs(10);
+        let boundary_tag = EntityTag::new();
+        let (tx, rx_header) = watch::channel(Some(BoundaryValue {
+            value: HeaderValue::from_static("0x123"),
+            tag: boundary_tag.clone(),
+            expires_at: Instant::now() + ttl,
+        }));
+        let access_boundary = AccessBoundary {
+            rx_header,
+            no_boundary_tag: EntityTag::new(),
+            refresh_task: None,
+        };
+        let creds = CredentialsWithAccessBoundary {
+            credentials: Arc::new(mock_creds),
+            access_boundary: Arc::new(access_boundary),
+            cache: Arc::new(Mutex::new(EntityTagCache::new())),
+        };
+
+        let (tag1, headers) = expect_new_headers(creds.headers(Extensions::new()).await?);
+        assert_eq!(
+            headers.get(TRUST_BOUNDARY_HEADER),
+            Some(&HeaderValue::from_static("0x123"))
+        );
+
+        // Expiring the boundary rotates ETag, clears x-allowed-locations, and keeps
+        // the expired ETag stable without churn.
+        tokio::time::advance(ttl).await;
+        let (tag2, headers) = expect_new_headers(creds.headers(ext_with_etag(&tag1)).await?);
+        assert_ne!(tag1, tag2);
+        assert!(headers.get(AUTHORIZATION).is_some());
+        assert!(headers.get(TRUST_BOUNDARY_HEADER).is_none());
+        assert!(matches!(
+            creds.headers(ext_with_etag(&tag2)).await?,
+            CacheableResource::NotModified
+        ));
+
+        // Recovering with the same value and tag re-emits the header.
+        let _ = tx.send(Some(BoundaryValue::new(
+            HeaderValue::from_static("0x123"),
+            boundary_tag,
+        )));
+        let (tag3, headers) = expect_new_headers(creds.headers(ext_with_etag(&tag2)).await?);
+        assert_ne!(tag2, tag3);
+        assert_eq!(
+            headers.get(TRUST_BOUNDARY_HEADER),
+            Some(&HeaderValue::from_static("0x123"))
+        );
+        Ok(())
     }
 
     /// Makes the tests go faster.
