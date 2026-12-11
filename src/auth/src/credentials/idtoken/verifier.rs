@@ -217,29 +217,26 @@ impl Verifier {
 
         let claims = token.claims;
         if let Some(email) = expected_email {
-            let email_verified = match claims.get("email_verified") {
-                None => {
-                    return Err(Error::invalid_field(
-                        "email_verified",
-                        "email_verified claim is missing",
-                    ));
-                }
-                Some(value) => value.as_bool().ok_or_else(|| {
+            let email_verified = claims
+                .get("email_verified")
+                .ok_or_else(|| {
+                    Error::invalid_field("email_verified", "email_verified claim is missing")
+                })?
+                .as_bool()
+                .ok_or_else(|| {
                     Error::invalid_field("email_verified", "email_verified claim is not a boolean")
-                })?,
-            };
+                })?;
             if !email_verified {
                 return Err(Error::invalid_field(
                     "email_verified",
                     "email_verified claim value is `false`",
                 ));
             }
-            let token_email = match claims.get("email") {
-                None => return Err(Error::invalid_field("email", "email claim is missing")),
-                Some(value) => value
-                    .as_str()
-                    .ok_or_else(|| Error::invalid_field("email", "email claim is not a string"))?,
-            };
+            let token_email = claims
+                .get("email")
+                .ok_or_else(|| Error::invalid_field("email", "email claim is missing"))?
+                .as_str()
+                .ok_or_else(|| Error::invalid_field("email", "email claim is not a string"))?;
             if !email.eq(token_email) {
                 let err_msg = format!("expected `{email}`, but found `{token_email}`");
                 return Err(Error::invalid_field("email", err_msg));
