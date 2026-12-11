@@ -2297,6 +2297,48 @@ mod tests {
         Ok(())
     }
 
+    #[test_case(service_account_builder_with_universe("my-custom-universe.com"); "service account as source")]
+    #[test_case(json_builder_with_universe("my-custom-universe.com"); "credentials from json")]
+    #[parallel]
+    #[tokio::test]
+    async fn signer_universe_domain_from_source(builder: Builder) -> TestResult {
+        let signer = builder.without_access_boundary().build_signer()?;
+        assert_eq!(
+            signer.universe_domain().await?.as_deref(),
+            Some("my-custom-universe.com")
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn impersonated_signer_propagates_mds_error() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::path(crate::mds::MDS_UNIVERSE_DOMAIN_URI))
+                .times(1)
+                .respond_with(status_code(503).body("unavailable")),
+        );
+        let source_credentials = crate::credentials::mds::Builder::default()
+            .with_endpoint(format!("http://{}", server.addr()))
+            .with_retry_policy(get_mock_auth_retry_policy(1))
+            .with_backoff_policy(get_mock_backoff_policy())
+            .with_retry_throttler(get_mock_retry_throttler())
+            .without_access_boundary()
+            .build()?;
+
+        let signer = Builder::from_source_credentials(source_credentials)
+            .with_target_principal("test@example.com")
+            .without_access_boundary()
+            .build_signer()?;
+        let err = signer.universe_domain().await.unwrap_err();
+        assert!(err.is_transport(), "{err:?}");
+        let source =
+            std::error::Error::source(&err).and_then(|e| e.downcast_ref::<CredentialsError>());
+        assert!(source.is_some(), "{err:?}");
+        Ok(())
+    }
+
     #[allow(deprecated)]
     #[tokio::test]
     #[parallel]
@@ -2391,6 +2433,14 @@ mod tests {
         }
         let creds = builder.build()?;
         assert_eq!(creds.universe_domain().await.as_deref(), expected);
+
+        let mut builder =
+            Builder::new(impersonated_json(outer_ud, source_ud)).without_access_boundary();
+        if let Some(ud) = builder_ud {
+            builder = builder.with_universe_domain(ud);
+        }
+        let signer = builder.build_signer()?;
+        assert_eq!(signer.universe_domain().await?.as_deref(), expected);
         Ok(())
     }
 

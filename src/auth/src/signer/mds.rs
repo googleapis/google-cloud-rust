@@ -69,6 +69,13 @@ impl SigningProvider for MDSSigner {
 
         signer.sign(content).await
     }
+
+    async fn universe_domain(&self) -> Result<Option<String>> {
+        self.inner
+            .try_universe_domain()
+            .await
+            .map_err(SigningError::transport)
+    }
 }
 
 impl MDSSigner {
@@ -84,18 +91,25 @@ impl MDSSigner {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::credentials::tests::MockCredentials;
+    use crate::constants::DEFAULT_UNIVERSE_DOMAIN;
+    use crate::credentials::mds::Builder;
+    use crate::credentials::tests::{
+        MockCredentials, get_mock_auth_retry_policy, get_mock_backoff_policy,
+        get_mock_retry_throttler,
+    };
     use crate::credentials::{CacheableResource, Credentials, EntityTag};
-    use crate::mds::MDS_DEFAULT_URI;
+    use crate::errors::CredentialsError;
     use crate::mds::test_helpers::mds_ok;
+    use crate::mds::{MDS_DEFAULT_URI, MDS_UNIVERSE_DOMAIN_URI};
     use base64::{Engine, prelude::BASE64_STANDARD};
     use http::HeaderMap;
     use http::header::{HeaderName, HeaderValue};
     use httptest::matchers::{all_of, contains, request};
-    use httptest::responders::json_encoded;
+    use httptest::responders::{ResponseBuilder, json_encoded, status_code};
     use httptest::{Expectation, Server};
     use serde_json::json;
     use serial_test::serial;
+    use test_case::test_case;
 
     type TestResult = anyhow::Result<()>;
 
@@ -171,6 +185,76 @@ mod tests {
         let signature = signer.sign(b"test").await?;
         assert_eq!(signature.as_ref(), b"signed_blob");
 
+        Ok(())
+    }
+
+    #[test_case(mds_ok().body("my-universe.com"), "my-universe.com"; "custom universe domain")]
+    #[test_case(status_code(404), DEFAULT_UNIVERSE_DOMAIN; "not found defaults")]
+    #[serial]
+    #[tokio::test]
+    async fn test_universe_domain_cached(
+        response: ResponseBuilder<&'static str>,
+        expected: &str,
+    ) -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::path(MDS_UNIVERSE_DOMAIN_URI))
+                .times(1)
+                .respond_with(response),
+        );
+
+        let signer = Builder::default()
+            .with_endpoint(format!("http://{}", server.addr()))
+            .without_access_boundary()
+            .build_signer()?;
+
+        assert_eq!(signer.universe_domain().await?.as_deref(), Some(expected));
+        assert_eq!(signer.universe_domain().await?.as_deref(), Some(expected));
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_universe_domain_propagates_mds_error() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::path(MDS_UNIVERSE_DOMAIN_URI))
+                .times(1)
+                .respond_with(status_code(503).body("unavailable")),
+        );
+
+        let signer = Builder::default()
+            .with_endpoint(format!("http://{}", server.addr()))
+            .with_retry_policy(get_mock_auth_retry_policy(1))
+            .with_backoff_policy(get_mock_backoff_policy())
+            .with_retry_throttler(get_mock_retry_throttler())
+            .without_access_boundary()
+            .build_signer()?;
+
+        let err = signer.universe_domain().await.unwrap_err();
+        assert!(err.is_transport(), "{err:?}");
+        let source =
+            std::error::Error::source(&err).and_then(|e| e.downcast_ref::<CredentialsError>());
+        assert!(source.is_some(), "{err:?}");
+        assert!(err.to_string().contains("transport error"), "{err}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_universe_domain_override_skips_mds() -> TestResult {
+        let server = Server::run();
+        // No MDS expectations: an override must not query MDS.
+        let signer = Builder::default()
+            .with_endpoint(format!("http://{}", server.addr()))
+            .with_universe_domain("override-universe.com")
+            .without_access_boundary()
+            .build_signer()?;
+
+        assert_eq!(
+            signer.universe_domain().await?.as_deref(),
+            Some("override-universe.com")
+        );
         Ok(())
     }
 }

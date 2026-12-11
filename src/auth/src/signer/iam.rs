@@ -131,6 +131,13 @@ impl SigningProvider for IamSigner {
 
         Ok(bytes::Bytes::from(signature))
     }
+
+    async fn universe_domain(&self) -> Result<Option<String>> {
+        self.inner
+            .try_universe_domain()
+            .await
+            .map_err(SigningError::transport)
+    }
 }
 
 async fn sign_blob_call_with_retry(
@@ -473,6 +480,24 @@ mod tests {
         signer.backoff_policy = Arc::new(test_backoff_policy());
         let err = signer.sign(b"test").await.unwrap_err();
         assert!(err.is_transport(), "{err:?}");
+        Ok(())
+    }
+
+    #[test_case(None, None; "no universe domain")]
+    #[test_case(Some("my-custom-universe.com"), Some("my-custom-universe.com"); "custom universe domain")]
+    #[tokio::test]
+    async fn test_iam_universe_domain(
+        cred_universe: Option<&str>,
+        expected: Option<&str>,
+    ) -> TestResult {
+        let mut mock = MockCredentials::new();
+        let ud = cred_universe.map(str::to_string);
+        mock.expect_universe_domain().return_once(move || ud);
+        let creds = Credentials::from(mock);
+
+        let signer = IamSigner::new("test@example.com".to_string(), creds, None);
+        let got = signer.universe_domain().await?;
+        assert_eq!(got.as_deref(), expected);
         Ok(())
     }
 
