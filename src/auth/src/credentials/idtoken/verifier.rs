@@ -18,6 +18,8 @@
 //! This includes verifying the token's signature against the appropriate
 //! JSON Web Key Set (JWKS), and validating its claims, such as audience and issuer.
 //!
+//! Use [iap::Verifier] to verify [Cloud Identity-Aware Proxy (IAP) signed headers].
+//!
 //! ## Example: Verifying an ID token
 //!
 //! ```
@@ -35,6 +37,9 @@
 //! }
 //! ```
 //! [OIDC ID Tokens]: https://cloud.google.com/docs/authentication/token-types#identity-tokens
+//! [Cloud Identity-Aware Proxy (IAP) signed headers]: https://cloud.google.com/iap/docs/signed-headers-howto
+
+pub mod iap;
 
 use crate::credentials::internal::jwk_client::JwkClient;
 use jsonwebtoken::{Algorithm, Validation};
@@ -42,15 +47,18 @@ use jsonwebtoken::{Algorithm, Validation};
 pub use serde_json::Map;
 /// Represents a claim value in an ID token.
 pub use serde_json::Value;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Asymmetric signing algorithm accepted in Google OIDC ID tokens.
 const ALLOWED_ALGORITHM: Algorithm = Algorithm::RS256;
 
+/// Default JWKS URL for Google OIDC ID tokens.
+const DEFAULT_JWKS_URL: &str = "https://www.googleapis.com/oauth2/v3/certs";
+
 /// Issuers accepted in Google OIDC ID tokens.
 const ID_TOKEN_ISSUERS: &[&str] = &["https://accounts.google.com", "accounts.google.com"];
 
-/// Builder is used construct a [Verifier] of id tokens.
+/// Builder for constructing an OIDC ID token [Verifier].
 pub struct Builder {
     audiences: Vec<String>,
     email: Option<String>,
@@ -137,16 +145,21 @@ impl Builder {
     /// Returns a [Verifier] instance with the configured settings.
     pub fn build(self) -> Verifier {
         Verifier {
-            jwk_client: JwkClient::default(),
-            audiences: self.audiences.clone(),
-            email: self.email.clone(),
-            jwks_url: self.jwks_url.clone(),
-            clock_skew: self.clock_skew.unwrap_or_else(|| Duration::from_secs(10)),
+            // TODO(#3591): Support TPC/REP that can have different issuers
+            inner: JwtVerifier::new(
+                ALLOWED_ALGORITHM,
+                ID_TOKEN_ISSUERS,
+                self.audiences,
+                self.jwks_url
+                    .unwrap_or_else(|| DEFAULT_JWKS_URL.to_string()),
+                self.clock_skew.unwrap_or_else(|| Duration::from_secs(10)),
+            ),
+            email: self.email,
         }
     }
 }
 
-/// Verifier is used to verify OIDC ID Tokens.
+/// Verifier is used to verify [OIDC ID Tokens].
 ///
 /// # Example
 ///
@@ -160,63 +173,19 @@ impl Builder {
 ///     println!("Verified claims: {:?}", claims);
 /// }
 /// ```
+///
+/// [OIDC ID Tokens]: https://cloud.google.com/docs/authentication/token-types#identity-tokens
 #[derive(Debug)]
 pub struct Verifier {
-    jwk_client: JwkClient,
-    audiences: Vec<String>,
+    inner: JwtVerifier,
     email: Option<String>,
-    jwks_url: Option<String>,
-    clock_skew: Duration,
 }
 
 impl Verifier {
     /// Verifies the ID token and returns the claims.
     pub async fn verify(&self, token: &str) -> std::result::Result<Map<String, Value>, Error> {
-        let header = jsonwebtoken::decode_header(token).map_err(Error::decode)?;
-
-        let alg = header.alg;
-        if alg != ALLOWED_ALGORITHM {
-            return Err(Error::invalid_field(
-                "alg",
-                format!(
-                    "unexpected signing algorithm: expected {ALLOWED_ALGORITHM:?}, found {alg:?}"
-                ),
-            ));
-        }
-
-        let key_id = header
-            .kid
-            .ok_or_else(|| Error::invalid_field("kid", "kid header is missing"))?;
-
-        let mut validation = Validation::new(ALLOWED_ALGORITHM);
-        validation.leeway = self.clock_skew.as_secs();
-        validation.set_required_spec_claims(&["exp", "iss", "aud"]);
-        validation.validate_nbf = true;
-        // TODO(#3591): Support TPC/REP that can have different issuers
-        validation.set_issuer(ID_TOKEN_ISSUERS);
-        validation.set_audience(&self.audiences);
-
-        let expected_email = self.email.clone();
-        let jwks_url = self.jwks_url.clone();
-
-        let cert = self
-            .jwk_client
-            .get_or_load_cert(key_id, ALLOWED_ALGORITHM, jwks_url)
-            .await
-            .map_err(Error::load_cert)?;
-
-        let token = jsonwebtoken::decode::<Map<String, Value>>(&token, &cert, &validation)
-            .map_err(|e| match e.clone().into_kind() {
-                jsonwebtoken::errors::ErrorKind::InvalidIssuer => Error::invalid_field("iss", e),
-                jsonwebtoken::errors::ErrorKind::InvalidAudience => Error::invalid_field("aud", e),
-                jsonwebtoken::errors::ErrorKind::MissingRequiredClaim(field) => {
-                    Error::invalid_field(field.as_str(), e)
-                }
-                _ => Error::invalid(e),
-            })?;
-
-        let claims = token.claims;
-        if let Some(email) = expected_email {
+        let claims = self.inner.verify(token).await?;
+        if let Some(email) = &self.email {
             let email_verified = claims
                 .get("email_verified")
                 .ok_or_else(|| {
@@ -247,9 +216,96 @@ impl Verifier {
     }
 }
 
+/// Shared JWT verification logic pinned to a single signing algorithm, issuer set, and JWKS URL.
+#[derive(Debug)]
+struct JwtVerifier {
+    jwk_client: JwkClient,
+    algorithm: Algorithm,
+    issuers: &'static [&'static str],
+    audiences: Vec<String>,
+    jwks_url: String,
+    clock_skew: Duration,
+}
+
+impl JwtVerifier {
+    fn new(
+        algorithm: Algorithm,
+        issuers: &'static [&'static str],
+        audiences: Vec<String>,
+        jwks_url: String,
+        clock_skew: Duration,
+    ) -> Self {
+        Self {
+            jwk_client: JwkClient::default(),
+            algorithm,
+            issuers,
+            audiences,
+            jwks_url,
+            clock_skew,
+        }
+    }
+
+    async fn verify(&self, token: &str) -> std::result::Result<Map<String, Value>, Error> {
+        let header = jsonwebtoken::decode_header(token).map_err(Error::decode)?;
+
+        let alg = header.alg;
+        if alg != self.algorithm {
+            return Err(Error::invalid_field(
+                "alg",
+                format!(
+                    "unexpected signing algorithm: expected {:?}, found {alg:?}",
+                    self.algorithm
+                ),
+            ));
+        }
+
+        let key_id = header
+            .kid
+            .filter(|k| !k.is_empty())
+            .ok_or_else(|| Error::invalid_field("kid", "kid header is missing"))?;
+
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        let mut validation = Validation::new(self.algorithm);
+        validation.leeway = self.clock_skew.as_secs().min(now / 2);
+        validation.set_required_spec_claims(&["exp", "iss", "aud"]);
+        validation.validate_nbf = true;
+        validation.set_issuer(self.issuers);
+        validation.set_audience(&self.audiences);
+
+        let cert = self
+            .jwk_client
+            .get_or_load_cert(key_id, self.algorithm, Some(self.jwks_url.clone()))
+            .await
+            .map_err(Error::load_cert)?;
+
+        let token =
+            jsonwebtoken::decode::<Map<String, Value>>(token, &cert, &validation).map_err(|e| {
+                match e.kind() {
+                    jsonwebtoken::errors::ErrorKind::InvalidIssuer => {
+                        Error::invalid_field("iss", e)
+                    }
+                    jsonwebtoken::errors::ErrorKind::InvalidAudience => {
+                        Error::invalid_field("aud", e)
+                    }
+                    jsonwebtoken::errors::ErrorKind::MissingRequiredClaim(field)
+                    | jsonwebtoken::errors::ErrorKind::InvalidClaimFormat(field) => {
+                        let field = field.clone();
+                        Error::invalid_field(field, e)
+                    }
+                    _ => Error::invalid(e),
+                }
+            })?;
+
+        Ok(token.claims)
+    }
+}
+
 type BoxError = Box<dyn std::error::Error + Send + Sync + 'static>;
 
-/// The error type for [Verifier] errors.
+/// The error type for [Verifier] and [iap::Verifier] errors.
 #[derive(thiserror::Error, Debug)]
 #[error(transparent)]
 pub struct Error(ErrorKind);
@@ -1015,6 +1071,18 @@ pub(crate) mod tests {
         }
 
         Ok(())
+    }
+
+    #[test]
+    fn test_build_default_jwks_url_pinned() {
+        let verifier = Builder::new(["https://example.com"]).build();
+        assert_eq!(verifier.inner.jwks_url, DEFAULT_JWKS_URL);
+
+        let custom = "https://example.com/jwks";
+        let verifier = Builder::new(["https://example.com"])
+            .with_jwks_url(custom)
+            .build();
+        assert_eq!(verifier.inner.jwks_url, custom);
     }
 
     #[test]
