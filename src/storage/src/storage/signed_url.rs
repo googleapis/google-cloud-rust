@@ -550,38 +550,16 @@ impl SignedUrlBuilder {
         self
     }
 
-    fn parse_endpoint_url(endpoint: &str) -> Result<SignedUrlEndpoint, SigningError> {
-        let url = url::Url::parse(endpoint)
-            .map_err(|e| SigningError::invalid_parameter("endpoint", e))?;
-        let host = url.host_str().ok_or_else(|| {
-            SigningError::invalid_parameter("endpoint", "Invalid endpoint, missing host.")
-        })?;
-
-        // Extract host and port exactly as they appear in the endpoint.
-        // We do this because the url crate omits default ports (80/443),
-        // but GCS requires them to be maintained if explicitly provided.
-        let path = url.path();
-        let scheme = format!("{}://", url.scheme());
-        let host_with_port = endpoint.trim_start_matches(&scheme).trim_end_matches(path);
-
-        Ok(SignedUrlEndpoint {
-            scheme: url.scheme().to_string(),
-            host_with_port: host_with_port.to_string(),
-            host: host.to_string(),
-        })
-    }
-
     async fn resolve_endpoint_url(
         &self,
         signer: &Signer,
-    ) -> Result<SignedUrlEndpoint, SigningError> {
-        let endpoint = resolve_endpoint(
+    ) -> Result<ResolvedEndpoint, SigningError> {
+        resolve_endpoint(
             self.endpoint.as_deref(),
             self.universe_domain.as_deref(),
             signer,
         )
-        .await?;
-        Self::parse_endpoint_url(&endpoint)
+        .await
     }
 
     fn canonicalize_header_value(value: &str) -> String {
@@ -734,6 +712,27 @@ fn normalize_endpoint(endpoint: &str) -> String {
     }
 }
 
+fn parse_endpoint_url(endpoint: &str) -> Result<ResolvedEndpoint, SigningError> {
+    let url =
+        url::Url::parse(endpoint).map_err(|e| SigningError::invalid_parameter("endpoint", e))?;
+    let host = url.host_str().ok_or_else(|| {
+        SigningError::invalid_parameter("endpoint", "Invalid endpoint, missing host.")
+    })?;
+
+    // Extract host and port exactly as they appear in the endpoint.
+    // We do this because the url crate omits default ports (80/443),
+    // but GCS requires them to be maintained if explicitly provided.
+    let path = url.path();
+    let scheme = format!("{}://", url.scheme());
+    let host_with_port = endpoint.trim_start_matches(&scheme).trim_end_matches(path);
+
+    Ok(ResolvedEndpoint {
+        scheme: url.scheme().to_string(),
+        host_with_port: host_with_port.to_string(),
+        host: host.to_string(),
+    })
+}
+
 async fn resolve_universe_domain(
     configured: Option<&str>,
     signer: &Signer,
@@ -755,36 +754,45 @@ async fn resolve_universe_domain(
         ));
     }
 
-    Ok(
-        signer_universe
-            .unwrap_or_else(|| configured.unwrap_or(DEFAULT_UNIVERSE_DOMAIN).to_string()),
-    )
+    let resolved = signer_universe
+        .unwrap_or_else(|| configured.unwrap_or(DEFAULT_UNIVERSE_DOMAIN).to_string());
+    if resolved.is_empty() {
+        return Err(SigningError::invalid_parameter(
+            "universe_domain",
+            "universe domain cannot be empty",
+        ));
+    }
+
+    Ok(resolved)
 }
 
 pub(crate) async fn resolve_endpoint(
     endpoint: Option<&str>,
     universe_domain: Option<&str>,
     signer: &Signer,
-) -> Result<String, SigningError> {
+) -> Result<ResolvedEndpoint, SigningError> {
     if let Some(endpoint) = endpoint {
+        let normalized = normalize_endpoint(endpoint);
+        let parsed = parse_endpoint_url(&normalized)?;
         if let Some(configured) = universe_domain {
             resolve_universe_domain(Some(configured), signer).await?;
         }
-        return Ok(normalize_endpoint(endpoint));
+        return Ok(parsed);
     }
 
     let universe_domain = resolve_universe_domain(universe_domain, signer).await?;
-    Ok(format!("https://storage.{universe_domain}"))
+    let derived = format!("https://storage.{universe_domain}");
+    parse_endpoint_url(&derived)
 }
 
-/// The resolved endpoint for a signed URL.
-struct SignedUrlEndpoint {
-    scheme: String,
+/// The resolved endpoint for a signed URL or signed POST policy.
+pub(crate) struct ResolvedEndpoint {
+    pub(crate) scheme: String,
     host: String,
-    host_with_port: String,
+    pub(crate) host_with_port: String,
 }
 
-impl SignedUrlEndpoint {
+impl ResolvedEndpoint {
     fn canonical_url(&self, bucket_id: &str, scope: &SigningScope, url_style: UrlStyle) -> String {
         scope.canonical_url(bucket_id, &self.scheme, &self.host_with_port, url_style)
     }
