@@ -15,12 +15,26 @@
 #[cfg(test)]
 mod tests {
     use google_cloud_auth::credentials::service_account::Builder as ServiceAccount;
-    use google_cloud_auth::signer::Signer;
+    use google_cloud_auth::signer::{Result as SignResult, Signer, SigningProvider};
     use google_cloud_storage::builder::storage::{PostPolicyV4Builder, SignedUrlBuilder};
     use scoped_env::ScopedEnv;
     use serial_test::serial;
 
     type TestResult = anyhow::Result<()>;
+
+    /// Custom signer inheriting the default `universe_domain() -> Ok(None)`.
+    #[derive(Debug)]
+    struct NoUniverseSigner;
+
+    impl SigningProvider for NoUniverseSigner {
+        async fn client_email(&self) -> SignResult<String> {
+            Ok("test@example.com".to_string())
+        }
+
+        async fn sign(&self, _content: &[u8]) -> SignResult<bytes::Bytes> {
+            Ok(bytes::Bytes::from_static(b"test-signature"))
+        }
+    }
 
     fn test_service_account_signer(universe_domain: Option<&str>) -> anyhow::Result<Signer> {
         let service_account_key: serde_json::Value = serde_json::from_slice(include_bytes!(
@@ -37,24 +51,37 @@ mod tests {
     #[serial]
     async fn signed_url_ignores_universe_domain_env_var() -> TestResult {
         let _env = ScopedEnv::set("GOOGLE_CLOUD_UNIVERSE_DOMAIN", "env-universe.com");
-        for (signer_universe, expected_prefix) in [
+        for (signer, builder_universe, expected_prefix) in [
             (
+                test_service_account_signer(None)?,
                 None,
                 "https://storage.googleapis.com/test-bucket/test-object?",
             ),
             (
+                test_service_account_signer(Some("my-universe.com"))?,
+                None,
+                "https://storage.my-universe.com/test-bucket/test-object?",
+            ),
+            (
+                Signer::from(NoUniverseSigner),
+                None,
+                "https://storage.googleapis.com/test-bucket/test-object?",
+            ),
+            (
+                Signer::from(NoUniverseSigner),
                 Some("my-universe.com"),
                 "https://storage.my-universe.com/test-bucket/test-object?",
             ),
         ] {
-            let signer = test_service_account_signer(signer_universe)?;
-            let signed_url =
-                SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object")
-                    .sign_with(&signer)
-                    .await?;
+            let mut builder =
+                SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object");
+            if let Some(domain) = builder_universe {
+                builder = builder.with_universe_domain(domain);
+            }
+            let signed_url = builder.sign_with(&signer).await?;
             assert!(
                 signed_url.starts_with(expected_prefix),
-                "signer_universe={signer_universe:?}, signed_url={signed_url}"
+                "builder_universe={builder_universe:?}, signed_url={signed_url}"
             );
         }
         Ok(())
@@ -64,21 +91,37 @@ mod tests {
     #[serial]
     async fn post_policy_v4_ignores_universe_domain_env_var() -> TestResult {
         let _env = ScopedEnv::set("GOOGLE_CLOUD_UNIVERSE_DOMAIN", "env-universe.com");
-        for (signer_universe, expected_url) in [
-            (None, "https://storage.googleapis.com/test-bucket/"),
+        for (signer, builder_universe, expected_url) in [
             (
+                test_service_account_signer(None)?,
+                None,
+                "https://storage.googleapis.com/test-bucket/",
+            ),
+            (
+                test_service_account_signer(Some("my-universe.com"))?,
+                None,
+                "https://storage.my-universe.com/test-bucket/",
+            ),
+            (
+                Signer::from(NoUniverseSigner),
+                None,
+                "https://storage.googleapis.com/test-bucket/",
+            ),
+            (
+                Signer::from(NoUniverseSigner),
                 Some("my-universe.com"),
                 "https://storage.my-universe.com/test-bucket/",
             ),
         ] {
-            let signer = test_service_account_signer(signer_universe)?;
-            let result =
-                PostPolicyV4Builder::for_object("projects/_/buckets/test-bucket", "test-object")
-                    .sign_with(&signer)
-                    .await?;
+            let mut builder =
+                PostPolicyV4Builder::for_object("projects/_/buckets/test-bucket", "test-object");
+            if let Some(domain) = builder_universe {
+                builder = builder.with_universe_domain(domain);
+            }
+            let result = builder.sign_with(&signer).await?;
             assert_eq!(
                 result.url, expected_url,
-                "signer_universe={signer_universe:?}"
+                "builder_universe={builder_universe:?}"
             );
         }
         Ok(())

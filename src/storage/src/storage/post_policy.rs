@@ -502,9 +502,9 @@ fn escape_non_ascii(s: &str) -> String {
 mod tests {
     use super::*;
     use crate::signed_url::UrlStyle;
-    use crate::storage::signed_url::tests::MockUniverseSigner;
+    use crate::storage::signed_url::tests::{MockUniverseSigner, conformance_signer};
     use google_cloud_auth::credentials::service_account::Builder as ServiceAccount;
-    use google_cloud_auth::signer::{Signer, SigningError as AuthSigningError};
+    use google_cloud_auth::signer::SigningError as AuthSigningError;
     use serde::Deserialize;
     use std::collections::HashMap;
 
@@ -594,13 +594,11 @@ mod tests {
                 _ => UrlStyle::PathStyle,
             };
 
-            let signer = match &test.policy_input.universe_domain {
-                Some(domain) => ServiceAccount::new(service_account_key.clone())
-                    .with_universe_domain(domain)
-                    .build_signer()
-                    .expect("failed to build signer"),
-                None => default_signer.clone(),
-            };
+            let signer = conformance_signer(
+                &service_account_key,
+                &default_signer,
+                test.policy_input.universe_domain.as_deref(),
+            );
 
             let mut builder = PostPolicyV4Builder::for_object(
                 format!("projects/_/buckets/{}", test.policy_input.bucket),
@@ -742,24 +740,25 @@ mod tests {
             Some("https://custom.endpoint:8080")
         );
 
-        let service_account_key = serde_json::from_slice(include_bytes!(
-            "conformance/test_service_account.not-a-test.json",
-        ))
-        .unwrap();
-        let signer = ServiceAccount::new(service_account_key)
-            .build_signer()
-            .expect("failed to build signer");
+        // `MockUniverseSigner::new()` has no expectations, so any call into the
+        // signer fails the test.
+        let signer = Signer::from(MockUniverseSigner::new());
 
-        // Test the mapping error in resolve_url
-        let bad_endpoint_builder =
-            PostPolicyV4Builder::for_object("projects/_/buckets/bucket", "object")
-                .with_endpoint("");
-        assert!(
-            bad_endpoint_builder
-                .resolve_url("bucket", &signer)
-                .await
-                .is_err()
-        );
+        // Test endpoint validation runs before any signer call.
+        for universe_domain in [None, Some("my-universe.com")] {
+            let mut bad_endpoint_builder =
+                PostPolicyV4Builder::for_object("projects/_/buckets/bucket", "object")
+                    .with_endpoint("");
+            if let Some(domain) = universe_domain {
+                bad_endpoint_builder = bad_endpoint_builder.with_universe_domain(domain);
+            }
+            let err = bad_endpoint_builder.sign_with(&signer).await.unwrap_err();
+            assert!(err.is_invalid_parameter(), "err={err:?}");
+            assert!(
+                err.to_string().contains("invalid `endpoint` parameter"),
+                "err={err:?}"
+            );
+        }
 
         // Test malformed bucket name validation
         for bucket in [
@@ -794,13 +793,18 @@ mod tests {
         let bad_expiration_builder =
             PostPolicyV4Builder::for_object("projects/_/buckets/bucket", "object")
                 .with_expiration(Duration::from_secs(604801)); // > 7 days
-        assert!(bad_expiration_builder.sign_with(&signer).await.is_err());
+        let err = bad_expiration_builder.sign_with(&signer).await.unwrap_err();
+        assert!(err.is_invalid_parameter(), "err={err:?}");
 
         // Test SigningError::invalid_parameter of content_length_range (min > max)
         let bad_content_length_builder =
             PostPolicyV4Builder::for_object("projects/_/buckets/bucket", "object")
                 .with_content_length_range(10, 5); // min > max
-        assert!(bad_content_length_builder.sign_with(&signer).await.is_err());
+        let err = bad_content_length_builder
+            .sign_with(&signer)
+            .await
+            .unwrap_err();
+        assert!(err.is_invalid_parameter(), "err={err:?}");
     }
 
     #[tokio::test]
@@ -1022,8 +1026,44 @@ mod tests {
         assert!(err.is_invalid_parameter(), "err={err:?}");
         let msg = err.to_string();
         assert!(msg.contains("universe_domain"), "msg={msg}");
-        assert!(msg.contains(builder_universe), "msg={msg}");
-        assert!(msg.contains(signer_universe), "msg={msg}");
+        assert!(
+            msg.contains(&format!("configured universe domain `{builder_universe}`")),
+            "msg={msg}"
+        );
+        assert!(
+            msg.contains(&format!("signer universe domain `{signer_universe}`")),
+            "msg={msg}"
+        );
+        Ok(())
+    }
+
+    #[test_case::test_case(None, Some(""); "empty builder universe with unconstrained signer")]
+    #[test_case::test_case(Some(""), None; "empty signer universe")]
+    #[tokio::test]
+    async fn post_policy_v4_empty_universe_domain(
+        signer_universe: Option<&str>,
+        builder_universe: Option<&str>,
+    ) -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        let signer_universe = signer_universe.map(str::to_string);
+        mock.expect_universe_domain()
+            .times(1)
+            .return_once(move || Ok(signer_universe));
+        mock.expect_client_email().never();
+        mock.expect_sign().never();
+
+        let signer = Signer::from(mock);
+        let mut builder =
+            PostPolicyV4Builder::for_object("projects/_/buckets/test-bucket", "test-object");
+        if let Some(domain) = builder_universe {
+            builder = builder.with_universe_domain(domain);
+        }
+
+        let err = builder.sign_with(&signer).await.unwrap_err();
+        assert!(err.is_invalid_parameter(), "err={err:?}");
+        let msg = err.to_string();
+        assert!(msg.contains("universe_domain"), "msg={msg}");
+        assert!(msg.contains("cannot be empty"), "msg={msg}");
         Ok(())
     }
 
@@ -1057,6 +1097,7 @@ mod tests {
 
         let err = builder.sign_with(&signer).await.unwrap_err();
         assert!(err.is_signing(), "err={err:?}");
+        assert!(std::error::Error::source(&err).is_some(), "err={err:?}");
         assert!(err.to_string().contains("mds unavailable"), "err={err:?}");
         Ok(())
     }
