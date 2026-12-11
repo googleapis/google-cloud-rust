@@ -13,9 +13,27 @@
 // limitations under the License.
 
 // [START spanner_postgresql_create_storing_index]
+use anyhow::Context;
 use google_cloud_lro::Poller;
 use google_cloud_spanner_admin_database_v1::client::DatabaseAdmin;
 
+/// Creates the `albumsbyalbumtitle2` storing index (`INCLUDE (MarketingBudget)`)
+/// on a PostgreSQL-dialect database and waits for the DDL operation to finish.
+///
+/// # Arguments
+/// * `database_name` - Full database resource name
+///   (`projects/{project}/instances/{instance}/databases/{database}`).
+///
+/// # Preconditions
+/// The PostgreSQL `albums` table must include `marketingbudget` (added by
+/// `pg_add_column`), and `albumsbyalbumtitle2` must not already exist.
+///
+/// # Errors
+/// Returns an error if the DDL LRO fails (downcast
+/// to `google_cloud_gax::error::Error` and inspect `.status()`):
+/// * `Code::NotFound` - Database does not exist; run `pg_create_database` first.
+/// * `Code::FailedPrecondition` / `Code::InvalidArgument` - `marketingbudget`
+///   column missing (`pg_add_column` not run) or index already exists.
 pub async fn sample(admin_client: &DatabaseAdmin, database_name: &str) -> anyhow::Result<()> {
     let statements =
         vec!["CREATE INDEX AlbumsByAlbumTitle2 ON Albums(AlbumTitle) INCLUDE (MarketingBudget)"];
@@ -26,7 +44,8 @@ pub async fn sample(admin_client: &DatabaseAdmin, database_name: &str) -> anyhow
         .set_statements(statements)
         .poller()
         .until_done()
-        .await?;
+        .await
+        .context("update_database_ddl (PostgreSQL create AlbumsByAlbumTitle2)")?;
 
     println!("Added AlbumsByAlbumTitle2 index");
     Ok(())

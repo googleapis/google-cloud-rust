@@ -13,9 +13,24 @@
 // limitations under the License.
 
 // [START spanner_postgresql_query_with_parameter]
+use anyhow::Context;
 use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::statement::Statement;
 
+/// Queries `Singers` where `LastName = $1` on a PostgreSQL-dialect database
+/// using a positional parameter (`$1` bound as `"p1"`) in a single-use
+/// read-only transaction.
+///
+/// # Preconditions
+/// The PostgreSQL `singers` table must exist (created by `pg_create_database`)
+/// with non-NULL `firstname` and `lastname` values (populated by `pg_dml_insert`).
+///
+/// # Errors
+/// Returns an error if the query fails (downcast to
+/// `google_cloud_gax::error::Error` and inspect `.status()`) or row decoding
+/// fails (inspect via `google_cloud_spanner::error::RowError::extract`):
+/// * `Code::NotFound` - Database does not exist; run `pg_create_database` first.
+/// * `Code::InvalidArgument` - Missing table/columns or unbound `$1`/`"p1"` parameter.
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let statement = Statement::builder(
         r#"SELECT singerid AS "SingerId", firstname as "FirstName", lastname as "LastName"
@@ -26,9 +41,17 @@ pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     .build();
 
     let transaction = client.single_use().build();
-    let mut result_set = transaction.execute_query(statement).await?;
+    let mut result_set = transaction
+        .execute_query(statement)
+        .await
+        .context("execute_query (pg_query_parameter)")?;
 
-    while let Some(row) = result_set.next().await.transpose()? {
+    while let Some(row) = result_set
+        .next()
+        .await
+        .transpose()
+        .context("result_set.next (pg_query_parameter)")?
+    {
         let singer_id: i64 = row.get("SingerId")?;
         let first_name: String = row.get("FirstName")?;
         let last_name: String = row.get("LastName")?;
