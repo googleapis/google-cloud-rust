@@ -81,7 +81,7 @@ unstable-stream = []
 # TLS and authentication. Applications with specific requirements for
 # cryptography (such as exclusively using the [ring] crate) should disable this
 # default and call `rustls::CryptoProvider::install_default()`.
-default-rustls-provider = ["google-cloud-auth/default-rustls-provider"]
+default-rustls-provider = ["gaxi/_default-rustls-provider"]
 
 [dev-dependencies]
 anyhow.workspace            = true
