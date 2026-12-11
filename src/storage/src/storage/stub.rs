@@ -133,7 +133,8 @@ pub trait Storage: std::fmt::Debug + Send + Sync {
     #[cfg(google_cloud_unstable_storage_parallel_upload)]
     #[cfg_attr(docsrs, doc(cfg(google_cloud_unstable_storage_parallel_upload)))]
     /// Implements [crate::client::Storage::parallel_upload] via
-    /// [ParallelUpload::create_session][crate::builder::storage::ParallelUpload::create_session].
+    /// [ParallelUpload::create_session][crate::builder::storage::ParallelUpload::create_session]
+    /// and [ParallelUpload::send][crate::builder::storage::ParallelUpload::send].
     fn create_object_write_session(
         &self,
         _request: CreateObjectWriteSessionRequest,
