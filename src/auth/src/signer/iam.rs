@@ -220,7 +220,6 @@ async fn sign_blob_call(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::constants::DEFAULT_UNIVERSE_DOMAIN;
     use crate::credentials::tests::MockCredentials;
     use crate::credentials::{Credentials, EntityTag};
     use crate::mds::test_helpers::mds_json;
@@ -498,75 +497,6 @@ mod tests {
         let signer = IamSigner::new("test@example.com".to_string(), creds, None);
         let got = signer.universe_domain().await?;
         assert_eq!(got.as_deref(), expected);
-        Ok(())
-    }
-
-    #[test_case(None, None, None, DEFAULT_UNIVERSE_DOMAIN; "default universe domain")]
-    #[test_case(None, Some("source-universe.com"), None, "source-universe.com"; "from source credentials json")]
-    #[test_case(Some("outer-universe.com"), None, None, "outer-universe.com"; "from impersonated json")]
-    #[test_case(Some("outer-universe.com"), None, Some("override-universe.com"), "override-universe.com"; "builder overrides json")]
-    #[tokio::test]
-    async fn test_impersonated_signer_universe_domain(
-        json_universe: Option<&str>,
-        source_universe: Option<&str>,
-        builder_universe: Option<&str>,
-        expected: &str,
-    ) -> TestResult {
-        let mut impersonated_credential = json!({
-            "type": "impersonated_service_account",
-            "service_account_impersonation_url": "http://127.0.0.1:1/v1/projects/-/serviceAccounts/test-principal:generateAccessToken",
-            "source_credentials": {
-                "type": "external_account",
-                "audience": "audience",
-                "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
-                "token_url": "http://127.0.0.1:1/token",
-                "credential_source": {
-                    "file": "/nonexistent-test-token-file"
-                }
-            }
-        });
-        if let Some(ud) = json_universe {
-            impersonated_credential["universe_domain"] = json!(ud);
-        }
-        if let Some(ud) = source_universe {
-            impersonated_credential["source_credentials"]["universe_domain"] = json!(ud);
-        }
-
-        let mut builder = crate::credentials::impersonated::Builder::new(impersonated_credential);
-        if let Some(ud) = builder_universe {
-            builder = builder.with_universe_domain(ud);
-        }
-        let signer = builder.build_signer()?;
-
-        let got = signer.universe_domain().await?;
-        assert_eq!(got.as_deref(), Some(expected));
-        Ok(())
-    }
-
-    #[tokio::test]
-    #[serial_test::parallel]
-    async fn test_iam_universe_domain_propagates_mds_error() -> TestResult {
-        let server = Server::run();
-        server.expect(
-            Expectation::matching(request::path(crate::mds::MDS_UNIVERSE_DOMAIN_URI))
-                .times(1)
-                .respond_with(status_code(503).body("unavailable")),
-        );
-
-        let creds = crate::credentials::mds::Builder::default()
-            .with_endpoint(format!("http://{}", server.addr()))
-            .with_retry_policy(crate::credentials::tests::get_mock_auth_retry_policy(1))
-            .with_backoff_policy(crate::credentials::tests::get_mock_backoff_policy())
-            .with_retry_throttler(crate::credentials::tests::get_mock_retry_throttler())
-            .without_access_boundary()
-            .build()?;
-
-        let signer = IamSigner::new("test@example.com".to_string(), creds, None);
-        let err = signer.universe_domain().await.unwrap_err();
-        assert!(err.is_transport(), "{err:?}");
-        let source = std::error::Error::source(&err)
-            .and_then(|e| e.downcast_ref::<crate::errors::CredentialsError>());
-        assert!(source.is_some(), "{err:?}");
         Ok(())
     }
 

@@ -960,6 +960,14 @@ mod tests {
             Some("test-universe-domain")
         );
 
+        let signer = google_cloud_auth::credentials::Builder::default()
+            .with_universe_domain("override-universe.com")
+            .build_signer()?;
+        assert_eq!(
+            signer.universe_domain().await?.as_deref(),
+            Some("override-universe.com")
+        );
+
         Ok(())
     }
 
@@ -984,6 +992,10 @@ mod tests {
         let signer = google_cloud_auth::credentials::Builder::default().build_signer()?;
         let fmt = format!("{signer:?}");
         assert!(fmt.contains("IamSigner"));
+        assert_eq!(
+            signer.universe_domain().await?.as_deref(),
+            Some("googleapis.com")
+        );
 
         Ok(())
     }

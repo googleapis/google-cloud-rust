@@ -1144,7 +1144,6 @@ mod tests {
         expected: &str,
     ) -> TestResult {
         let mut service_account_key = get_mock_service_key();
-        service_account_key["private_key"] = Value::from(PKCS8_PK.clone());
         if let Some(ud) = json_universe {
             service_account_key["universe_domain"] = Value::from(ud);
         }

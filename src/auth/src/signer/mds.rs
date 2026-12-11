@@ -93,7 +93,10 @@ mod tests {
     use super::*;
     use crate::constants::DEFAULT_UNIVERSE_DOMAIN;
     use crate::credentials::mds::Builder;
-    use crate::credentials::tests::MockCredentials;
+    use crate::credentials::tests::{
+        MockCredentials, get_mock_auth_retry_policy, get_mock_backoff_policy,
+        get_mock_retry_throttler,
+    };
     use crate::credentials::{CacheableResource, Credentials, EntityTag};
     use crate::errors::CredentialsError;
     use crate::mds::test_helpers::mds_ok;
@@ -102,10 +105,11 @@ mod tests {
     use http::HeaderMap;
     use http::header::{HeaderName, HeaderValue};
     use httptest::matchers::{all_of, contains, request};
-    use httptest::responders::{json_encoded, status_code};
+    use httptest::responders::{ResponseBuilder, json_encoded, status_code};
     use httptest::{Expectation, Server};
     use serde_json::json;
     use serial_test::serial;
+    use test_case::test_case;
 
     type TestResult = anyhow::Result<()>;
 
@@ -184,14 +188,19 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test]
+    #[test_case(mds_ok().body("my-universe.com"), "my-universe.com"; "custom universe domain")]
+    #[test_case(status_code(404), DEFAULT_UNIVERSE_DOMAIN; "not found defaults")]
     #[serial]
-    async fn test_universe_domain_custom_and_cached() -> TestResult {
+    #[tokio::test]
+    async fn test_universe_domain_cached(
+        response: ResponseBuilder<&'static str>,
+        expected: &str,
+    ) -> TestResult {
         let server = Server::run();
         server.expect(
             Expectation::matching(request::path(MDS_UNIVERSE_DOMAIN_URI))
                 .times(1)
-                .respond_with(mds_ok().body("my-universe.com")),
+                .respond_with(response),
         );
 
         let signer = Builder::default()
@@ -199,46 +208,14 @@ mod tests {
             .without_access_boundary()
             .build_signer()?;
 
-        assert_eq!(
-            signer.universe_domain().await?.as_deref(),
-            Some("my-universe.com")
-        );
-        assert_eq!(
-            signer.universe_domain().await?.as_deref(),
-            Some("my-universe.com")
-        );
+        assert_eq!(signer.universe_domain().await?.as_deref(), Some(expected));
+        assert_eq!(signer.universe_domain().await?.as_deref(), Some(expected));
         Ok(())
     }
 
     #[tokio::test]
     #[serial]
-    async fn test_universe_domain_404_defaults_and_caches() -> TestResult {
-        let server = Server::run();
-        server.expect(
-            Expectation::matching(request::path(MDS_UNIVERSE_DOMAIN_URI))
-                .times(1)
-                .respond_with(status_code(404)),
-        );
-
-        let signer = Builder::default()
-            .with_endpoint(format!("http://{}", server.addr()))
-            .without_access_boundary()
-            .build_signer()?;
-
-        assert_eq!(
-            signer.universe_domain().await?.as_deref(),
-            Some(DEFAULT_UNIVERSE_DOMAIN)
-        );
-        assert_eq!(
-            signer.universe_domain().await?.as_deref(),
-            Some(DEFAULT_UNIVERSE_DOMAIN)
-        );
-        Ok(())
-    }
-
-    #[tokio::test]
-    #[serial]
-    async fn test_universe_domain_mds_error_fails_closed() -> TestResult {
+    async fn test_universe_domain_propagates_mds_error() -> TestResult {
         let server = Server::run();
         server.expect(
             Expectation::matching(request::path(MDS_UNIVERSE_DOMAIN_URI))
@@ -248,9 +225,9 @@ mod tests {
 
         let signer = Builder::default()
             .with_endpoint(format!("http://{}", server.addr()))
-            .with_retry_policy(crate::credentials::tests::get_mock_auth_retry_policy(1))
-            .with_backoff_policy(crate::credentials::tests::get_mock_backoff_policy())
-            .with_retry_throttler(crate::credentials::tests::get_mock_retry_throttler())
+            .with_retry_policy(get_mock_auth_retry_policy(1))
+            .with_backoff_policy(get_mock_backoff_policy())
+            .with_retry_throttler(get_mock_retry_throttler())
             .without_access_boundary()
             .build_signer()?;
 
