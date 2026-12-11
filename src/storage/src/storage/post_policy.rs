@@ -199,12 +199,14 @@ impl PostPolicyV4Builder {
     /// The universe domain is the default service domain for a given cloud
     /// universe. If not set, [`sign_with`][Self::sign_with] uses the signer's
     /// universe domain from [`Signer::universe_domain`], defaulting to
-    /// `"googleapis.com"` if the signer is not associated with a universe domain.
+    /// `"googleapis.com"` if the signer is not associated with a universe domain,
+    /// unless [`with_endpoint`][Self::with_endpoint] is set.
     ///
     /// When set and the signer is associated with a universe domain,
     /// [`sign_with`][Self::sign_with] returns a [`SigningError`] if the two
     /// domains do not match. When the signer is not associated with a universe
-    /// domain, this value is used as the target universe domain. The
+    /// domain, this value is used as the target universe domain unless
+    /// [`with_endpoint`][Self::with_endpoint] is set. The
     /// `GOOGLE_CLOUD_UNIVERSE_DOMAIN` environment variable is ignored.
     ///
     /// # Example
@@ -222,9 +224,11 @@ impl PostPolicyV4Builder {
 
     /// Sets a custom endpoint.
     ///
-    /// If not set, the endpoint is derived from the universe domain as
-    /// `https://storage.<universe_domain>`. This overrides the host derived from
-    /// the signer or [`with_universe_domain`][Self::with_universe_domain].
+    /// Overrides the endpoint derived from the signer or
+    /// [`with_universe_domain`][Self::with_universe_domain], which is useful when
+    /// using a custom domain or testing with Cloud Storage emulators. If not set,
+    /// the endpoint is derived from the universe domain as
+    /// `https://storage.<universe_domain>`.
     ///
     /// If [`with_universe_domain`][Self::with_universe_domain] is not set,
     /// [`sign_with`][Self::sign_with] uses this endpoint without querying
@@ -339,9 +343,9 @@ impl PostPolicyV4Builder {
     /// * `expiration` exceeds 7 days (604,800 seconds) or overflows the
     ///   signing timestamp.
     /// * `content_length_range` has `min > max`.
-    /// * The configured universe domain does not match the signer's universe domain,
-    ///   when the signer is associated with one.
-    /// * The configured endpoint is not a valid URL or is missing a host.
+    /// * The configured universe domain is empty or does not match the signer's
+    ///   universe domain, when the signer is associated with one.
+    /// * The configured or derived endpoint is not a valid URL or is missing a host.
     /// * Policy serialization fails, or the `signer` fails to retrieve the
     ///   universe domain, retrieve the client email, or sign the policy.
     ///

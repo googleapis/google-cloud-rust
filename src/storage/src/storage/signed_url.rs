@@ -469,10 +469,11 @@ impl SignedUrlBuilder {
 
     /// Sets the endpoint for the signed URL.
     ///
-    /// If not set, the endpoint is derived from the universe domain as
-    /// `https://storage.<universe_domain>`. This overrides the host derived from
-    /// the signer or [`with_universe_domain`][Self::with_universe_domain] and is
-    /// useful when using a custom domain or testing with Cloud Storage emulators.
+    /// Overrides the endpoint derived from the signer or
+    /// [`with_universe_domain`][Self::with_universe_domain], which is useful when
+    /// using a custom domain or testing with Cloud Storage emulators. If not set,
+    /// the endpoint is derived from the universe domain as
+    /// `https://storage.<universe_domain>`.
     ///
     /// If [`with_universe_domain`][Self::with_universe_domain] is not set,
     /// [`sign_with`][Self::sign_with] uses this endpoint without querying
@@ -502,12 +503,14 @@ impl SignedUrlBuilder {
     /// The universe domain is the default service domain for a given cloud
     /// universe. If not set, [`sign_with`][Self::sign_with] uses the signer's
     /// universe domain from [`Signer::universe_domain`], defaulting to
-    /// `"googleapis.com"` if the signer is not associated with a universe domain.
+    /// `"googleapis.com"` if the signer is not associated with a universe domain,
+    /// unless [`with_endpoint`][Self::with_endpoint] is set.
     ///
     /// When set and the signer is associated with a universe domain,
     /// [`sign_with`][Self::sign_with] returns a [`SigningError`] if the two
     /// domains do not match. When the signer is not associated with a universe
-    /// domain, this value is used as the target universe domain. The
+    /// domain, this value is used as the target universe domain unless
+    /// [`with_endpoint`][Self::with_endpoint] is set. The
     /// `GOOGLE_CLOUD_UNIVERSE_DOMAIN` environment variable is ignored.
     ///
     /// # Example
@@ -691,9 +694,9 @@ impl SignedUrlBuilder {
     ///   contains a `bucket_id` incompatible with the configured [`UrlStyle`]
     ///   (for example, empty, `.` / `..`, unsupported characters, or uppercase /
     ///   empty DNS labels with [`UrlStyle::VirtualHostedStyle`]).
-    /// * The configured universe domain does not match the signer's universe domain,
-    ///   when the signer is associated with one.
-    /// * The configured endpoint is not a valid URL or is missing a host.
+    /// * The configured universe domain is empty or does not match the signer's
+    ///   universe domain, when the signer is associated with one.
+    /// * The configured or derived endpoint is not a valid URL or is missing a host.
     /// * The `signer` fails to retrieve the universe domain, retrieve the client
     ///   email, or sign the URL.
     pub async fn sign_with(self, signer: &Signer) -> std::result::Result<String, SigningError> {
@@ -766,6 +769,11 @@ async fn resolve_universe_domain(
     Ok(resolved)
 }
 
+/// Resolves and parses the target endpoint from builder options and signer.
+///
+/// When `endpoint` is set, it is normalized and parsed before validating an
+/// optional `universe_domain`. When `endpoint` is unset, the endpoint is
+/// derived from the resolved universe domain as `https://storage.<domain>`.
 pub(crate) async fn resolve_endpoint(
     endpoint: Option<&str>,
     universe_domain: Option<&str>,
