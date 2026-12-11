@@ -899,14 +899,20 @@ pub(crate) mod tests {
         // `MockUniverseSigner::new()` has no expectations, so any call into the
         // signer fails the test.
         let signer = Signer::from(MockUniverseSigner::new());
-        let err = SignedUrlBuilder::for_object("projects/_/buckets/b", "o")
-            .with_endpoint("invalid url")
-            .sign_with(&signer)
-            .await
-            .unwrap_err();
+        for universe_domain in [None, Some("my-universe.com")] {
+            let mut builder = SignedUrlBuilder::for_object("projects/_/buckets/b", "o")
+                .with_endpoint("invalid url");
+            if let Some(domain) = universe_domain {
+                builder = builder.with_universe_domain(domain);
+            }
+            let err = builder.sign_with(&signer).await.unwrap_err();
 
-        assert!(err.is_invalid_parameter());
-        assert!(err.to_string().contains("invalid `endpoint` parameter"));
+            assert!(err.is_invalid_parameter(), "err={err:?}");
+            assert!(
+                err.to_string().contains("invalid `endpoint` parameter"),
+                "err={err:?}"
+            );
+        }
 
         Ok(())
     }
@@ -1303,8 +1309,44 @@ pub(crate) mod tests {
         assert!(err.is_invalid_parameter(), "err={err:?}");
         let msg = err.to_string();
         assert!(msg.contains("universe_domain"), "msg={msg}");
-        assert!(msg.contains(builder_universe), "msg={msg}");
-        assert!(msg.contains(signer_universe), "msg={msg}");
+        assert!(
+            msg.contains(&format!("configured universe domain `{builder_universe}`")),
+            "msg={msg}"
+        );
+        assert!(
+            msg.contains(&format!("signer universe domain `{signer_universe}`")),
+            "msg={msg}"
+        );
+        Ok(())
+    }
+
+    #[test_case::test_case(None, Some(""); "empty builder universe with unconstrained signer")]
+    #[test_case::test_case(Some(""), None; "empty signer universe")]
+    #[tokio::test]
+    async fn test_signed_url_empty_universe_domain(
+        signer_universe: Option<&str>,
+        builder_universe: Option<&str>,
+    ) -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        let signer_universe = signer_universe.map(str::to_string);
+        mock.expect_universe_domain()
+            .times(1)
+            .return_once(move || Ok(signer_universe));
+        mock.expect_client_email().never();
+        mock.expect_sign().never();
+
+        let signer = Signer::from(mock);
+        let mut builder =
+            SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object");
+        if let Some(domain) = builder_universe {
+            builder = builder.with_universe_domain(domain);
+        }
+
+        let err = builder.sign_with(&signer).await.unwrap_err();
+        assert!(err.is_invalid_parameter(), "err={err:?}");
+        let msg = err.to_string();
+        assert!(msg.contains("universe_domain"), "msg={msg}");
+        assert!(msg.contains("cannot be empty"), "msg={msg}");
         Ok(())
     }
 
@@ -1338,6 +1380,7 @@ pub(crate) mod tests {
 
         let err = builder.sign_with(&signer).await.unwrap_err();
         assert!(err.is_signing(), "err={err:?}");
+        assert!(std::error::Error::source(&err).is_some(), "err={err:?}");
         assert!(err.to_string().contains("mds unavailable"), "err={err:?}");
         Ok(())
     }
@@ -1427,6 +1470,20 @@ pub(crate) mod tests {
         universe_domain: Option<String>,
     }
 
+    pub(crate) fn conformance_signer(
+        service_account_key: &serde_json::Value,
+        default_signer: &Signer,
+        universe_domain: Option<&str>,
+    ) -> Signer {
+        match universe_domain {
+            Some(domain) => ServiceAccount::new(service_account_key.clone())
+                .with_universe_domain(domain)
+                .build_signer()
+                .expect("failed to build signer"),
+            None => default_signer.clone(),
+        }
+    }
+
     #[tokio::test]
     async fn signed_url_conformance() -> anyhow::Result<()> {
         let service_account_key: serde_json::Value = serde_json::from_slice(include_bytes!(
@@ -1468,13 +1525,11 @@ pub(crate) mod tests {
                 continue;
             }
 
-            let signer = match &test.universe_domain {
-                Some(domain) => ServiceAccount::new(service_account_key.clone())
-                    .with_universe_domain(domain)
-                    .build_signer()
-                    .expect("failed to build signer"),
-                None => default_signer.clone(),
-            };
+            let signer = conformance_signer(
+                &service_account_key,
+                &default_signer,
+                test.universe_domain.as_deref(),
+            );
 
             let builder = builder
                 .with_method(method)
