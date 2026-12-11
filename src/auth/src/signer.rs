@@ -172,8 +172,6 @@ pub trait SigningProvider: std::fmt::Debug {
     ///
     /// The default implementation returns `Ok(None)`. Implementations that are
     /// associated with a specific universe domain should override this method.
-    /// Callers may treat `Ok(None)` as the default universe domain
-    /// (`googleapis.com`).
     ///
     /// # Errors
     ///
@@ -219,9 +217,9 @@ type BoxError = Box<dyn std::error::Error + Send + Sync + 'static>;
 /// Represents an error occurred during a signing operation.
 ///
 /// This error can occur when using a [Signer] to sign content or to retrieve
-/// its universe domain. It may represent a transport error when using a remote
-/// API (like the IAM signBlob API) or a parsing/signing error when performing
-/// local signing with a service account key.
+/// its client email or universe domain. It may represent a transport error
+/// when using a remote API (like the IAM signBlob API) or a parsing/signing
+/// error when performing local signing with a service account key.
 ///
 /// Applications rarely need to create instances of this error type. The
 /// exception might be when testing application code, where the application is
@@ -249,8 +247,8 @@ impl SigningError {
     ///
     /// This typically happens when using a remote signer (like the IAM signBlob API)
     /// and the network request fails or the service returns a transient error.
-    /// It can also happen when a remote lookup, such as retrieving the universe
-    /// domain, fails.
+    /// It can also happen when a remote lookup, such as retrieving the client
+    /// email or universe domain, fails.
     pub fn is_transport(&self) -> bool {
         matches!(self.0, SigningErrorKind::Transport(_))
     }
