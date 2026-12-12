@@ -217,7 +217,7 @@ pub(crate) struct AbortBackoffParams<'a> {
     pub(crate) attempts: u32,
     pub(crate) elapsed: Duration,
     pub(crate) policy: &'a dyn TransactionRetryPolicy,
-    pub(crate) backoff: &'a ExponentialBackoff,
+    pub(crate) backoff: &'a dyn BackoffPolicy,
     pub(crate) is_emulator: bool,
     pub(crate) deadline: Option<Instant>,
 }
@@ -237,14 +237,18 @@ pub(crate) async fn backoff_if_aborted(error: Error, params: AbortBackoffParams<
         RetryResult::Exhausted(err) | RetryResult::Permanent(err) => return Err(err),
     };
 
-    let sleep_duration = params
+    let server_delay = params
         .retry_delay
-        .or_else(|| extract_retry_delay(&aborted_error))
-        .unwrap_or_else(|| {
+        .or_else(|| extract_retry_delay(&aborted_error));
+    let (sleep_duration, delay_source) = match server_delay {
+        Some(delay) => (delay, "server_hint"),
+        None => (
             params
                 .backoff
-                .on_failure(&RetryState::new(true).set_attempt_count(params.attempts))
-        });
+                .on_failure(&RetryState::new(true).set_attempt_count(params.attempts)),
+            "fallback",
+        ),
+    };
 
     if let Some(deadline) = params.deadline {
         let now = Instant::now();
@@ -253,6 +257,13 @@ pub(crate) async fn backoff_if_aborted(error: Error, params: AbortBackoffParams<
         }
     }
 
+    tracing::debug!(
+        target: "google_cloud_spanner::transaction_retry",
+        attempt = params.attempts,
+        delay_ms = sleep_duration.as_secs_f64() * 1_000.0,
+        delay_source,
+        "retrying aborted Spanner transaction"
+    );
     sleep(sleep_duration).await;
     Ok(())
 }
