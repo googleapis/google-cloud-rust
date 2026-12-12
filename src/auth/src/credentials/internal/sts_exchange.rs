@@ -108,7 +108,7 @@ impl STSHandler {
         let mut client_builder = client_builder();
 
         if let Some(path) = self.ca_cert_path {
-            client_builder = add_root_cert(client_builder, path).await?;
+            client_builder = set_root_certs(client_builder, path).await?;
         }
 
         let client = client_builder
@@ -141,20 +141,26 @@ impl STSHandler {
     }
 }
 
-async fn add_root_cert(
+async fn set_root_certs(
     builder: reqwest::ClientBuilder,
     path: String,
 ) -> Result<reqwest::ClientBuilder> {
     let cert_bytes = tokio::fs::read(&path).await.map_err(|e| {
         CredentialsError::new(
             false,
-            format!("failed to read custom CA certificate from {}", path),
+            format!("failed to read custom CA certificate from {path}"),
             e,
         )
     })?;
-    let cert = reqwest::Certificate::from_pem(&cert_bytes)
+    let certs = reqwest::Certificate::from_pem_bundle(&cert_bytes)
         .map_err(|e| CredentialsError::new(false, "failed to parse custom CA certificate", e))?;
-    Ok(builder.add_root_certificate(cert))
+    if certs.is_empty() {
+        return Err(CredentialsError::from_msg(
+            false,
+            format!("no PEM certificates found in custom CA certificate file {path}"),
+        ));
+    }
+    Ok(builder.tls_certs_only(certs))
 }
 
 const MSG: &str = "failed to exchange token";
@@ -466,6 +472,47 @@ mod tests {
             .unwrap_err();
 
         assert!(!err.is_transient(), "{err:?}");
+        Ok(())
+    }
+
+    #[test_case("", "no PEM certificates found"; "empty file")]
+    #[test_case("not a valid PEM certificate", "no PEM certificates found"; "non-PEM content")]
+    #[test_case(
+        "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n",
+        "no PEM certificates found";
+        "non-certificate PEM block"
+    )]
+    #[test_case(
+        "-----BEGIN CERTIFICATE-----\n!!!invalid base64!!!\n-----END CERTIFICATE-----\n",
+        "failed to parse custom CA certificate";
+        "malformed base64 in certificate block"
+    )]
+    #[tokio::test]
+    async fn exchange_token_custom_ca_invalid_content(
+        contents: &str,
+        expected_msg: &str,
+    ) -> TestResult {
+        let file = tempfile::NamedTempFile::new()?;
+        std::fs::write(file.path(), contents)?;
+        let path = file.path().to_string_lossy().into_owned();
+
+        let token_req = ExchangeTokenRequest {
+            url: "https://localhost/sts".to_string(),
+            subject_token: "token".to_string(),
+            subject_token_type: JWT_TOKEN_TYPE.to_string(),
+            ..ExchangeTokenRequest::default()
+        };
+        let err = STSHandler::default()
+            .with_ca_cert_path(Some(path))
+            .exchange_token(token_req)
+            .await
+            .unwrap_err();
+
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(
+            err.to_string().contains(expected_msg),
+            "expected {expected_msg:?} in error message: {err}, debug={err:?}"
+        );
         Ok(())
     }
 }
