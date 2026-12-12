@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::storage::signed_url::validate_bucket_name;
+use crate::storage::signed_url::{resolve_endpoint, validate_bucket_name};
 use crate::{error::SigningError, signed_url::UrlStyle};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
@@ -194,7 +194,20 @@ impl PostPolicyV4Builder {
         self
     }
 
-    /// Sets the GCS universe domain (defaults to `googleapis.com`).
+    /// Configures the expected universe domain.
+    ///
+    /// The universe domain is the default service domain for a given cloud
+    /// universe. If not set, [`sign_with`][Self::sign_with] uses the signer's
+    /// universe domain from [`Signer::universe_domain`], defaulting to
+    /// `"googleapis.com"` if the signer is not associated with a universe domain,
+    /// unless [`with_endpoint`][Self::with_endpoint] is set.
+    ///
+    /// When set and the signer is associated with a universe domain,
+    /// [`sign_with`][Self::sign_with] returns a [`SigningError`] if the two
+    /// domains do not match. When the signer is not associated with a universe
+    /// domain, this value is used as the target universe domain unless
+    /// [`with_endpoint`][Self::with_endpoint] is set. The
+    /// `GOOGLE_CLOUD_UNIVERSE_DOMAIN` environment variable is ignored.
     ///
     /// # Example
     ///
@@ -210,6 +223,17 @@ impl PostPolicyV4Builder {
     }
 
     /// Sets a custom endpoint.
+    ///
+    /// Overrides the endpoint derived from the signer or
+    /// [`with_universe_domain`][Self::with_universe_domain], which is useful when
+    /// using a custom domain or testing with Cloud Storage emulators. If not set,
+    /// the endpoint is derived from the universe domain as
+    /// `https://storage.<universe_domain>`.
+    ///
+    /// If [`with_universe_domain`][Self::with_universe_domain] is not set,
+    /// [`sign_with`][Self::sign_with] uses this endpoint without querying
+    /// [`Signer::universe_domain`]. If both are set, universe domain validation
+    /// still runs before signing.
     ///
     /// # Example
     ///
@@ -278,46 +302,29 @@ impl PostPolicyV4Builder {
         self
     }
 
-    fn resolve_endpoint(&self) -> String {
-        match self.endpoint.as_ref() {
-            Some(e) if e.starts_with("http://") => e.clone(),
-            Some(e) if e.starts_with("https://") => e.clone(),
-            Some(e) => format!("https://{}", e),
-            None => {
-                let universe_domain = self.universe_domain.as_deref().unwrap_or("googleapis.com");
-                format!("https://storage.{universe_domain}")
-            }
-        }
-    }
-
-    fn resolve_url(&self, bucket_id: &str) -> Result<String, SigningError> {
-        let endpoint_url = self.resolve_endpoint();
-        let url = url::Url::parse(&endpoint_url)
-            .map_err(|err| SigningError::invalid_parameter("endpoint", err))?;
-
-        let scheme = url.scheme();
-        let _host = url
-            .host_str()
-            .ok_or_else(|| SigningError::invalid_parameter("endpoint", "Missing host"))?;
-
-        // Extract host and port exactly as they appear in the endpoint.
-        // We do this because the url crate omits default ports (80/443),
-        // but GCS requires them to be maintained if explicitly provided.
-        let path = url.path();
-        let scheme_prefix = format!("{}://", scheme);
-        let host_with_port = endpoint_url
-            .trim_start_matches(&scheme_prefix)
-            .trim_end_matches(path);
+    async fn resolve_url(&self, bucket_id: &str, signer: &Signer) -> Result<String, SigningError> {
+        let endpoint = resolve_endpoint(
+            self.endpoint.as_deref(),
+            self.universe_domain.as_deref(),
+            signer,
+        )
+        .await?;
 
         let url = match self.url_style {
             UrlStyle::PathStyle => {
-                format!("{}://{}/{}/", scheme, host_with_port, bucket_id)
+                format!(
+                    "{}://{}/{}/",
+                    endpoint.scheme, endpoint.host_with_port, bucket_id
+                )
             }
             UrlStyle::VirtualHostedStyle => {
-                format!("{}://{}.{}/", scheme, bucket_id, host_with_port)
+                format!(
+                    "{}://{}.{}/",
+                    endpoint.scheme, bucket_id, endpoint.host_with_port
+                )
             }
             UrlStyle::BucketBoundHostname => {
-                format!("{}://{}/", scheme, host_with_port)
+                format!("{}://{}/", endpoint.scheme, endpoint.host_with_port)
             }
         };
 
@@ -336,9 +343,11 @@ impl PostPolicyV4Builder {
     /// * `expiration` exceeds 7 days (604,800 seconds) or overflows the
     ///   signing timestamp.
     /// * `content_length_range` has `min > max`.
-    /// * The configured endpoint is not a valid URL or is missing a host.
+    /// * The configured universe domain is empty or does not match the signer's
+    ///   universe domain, when the signer is associated with one.
+    /// * The configured or derived endpoint is not a valid URL or is missing a host.
     /// * Policy serialization fails, or the `signer` fails to retrieve the
-    ///   client email or sign the policy.
+    ///   universe domain, retrieve the client email, or sign the policy.
     ///
     /// # Example
     ///
@@ -370,6 +379,9 @@ impl PostPolicyV4Builder {
                 "min must be less than or equal to max",
             ));
         }
+
+        // Resolve and validate endpoint and universe domain before signing.
+        let url = self.resolve_url(bucket_id, signer).await?;
 
         let now = self.timestamp.unwrap_or_else(Timestamp::now);
         let request_timestamp = now.strftime("%Y%m%dT%H%M%SZ").to_string();
@@ -447,9 +459,6 @@ impl PostPolicyV4Builder {
 
         let signature_hex = base16ct::lower::encode_string(&signature_bytes);
 
-        // Build target URL
-        let url = self.resolve_url(bucket_id)?;
-
         // Build output form fields
         let mut fields = BTreeMap::new();
 
@@ -493,9 +502,13 @@ fn escape_non_ascii(s: &str) -> String {
 mod tests {
     use super::*;
     use crate::signed_url::UrlStyle;
+    use crate::storage::signed_url::tests::{MockUniverseSigner, conformance_signer};
     use google_cloud_auth::credentials::service_account::Builder as ServiceAccount;
+    use google_cloud_auth::signer::SigningError as AuthSigningError;
     use serde::Deserialize;
     use std::collections::HashMap;
+
+    type TestResult = anyhow::Result<()>;
 
     impl PostPolicyV4Builder {
         /// Sets the creation timestamp for the policy signature. Only used in tests.
@@ -552,11 +565,11 @@ mod tests {
 
     #[tokio::test]
     async fn post_policy_v4_conformance() -> anyhow::Result<()> {
-        let service_account_key = serde_json::from_slice(include_bytes!(
+        let service_account_key: serde_json::Value = serde_json::from_slice(include_bytes!(
             "conformance/test_service_account.not-a-test.json"
         ))?;
 
-        let signer = ServiceAccount::new(service_account_key)
+        let default_signer = ServiceAccount::new(service_account_key.clone())
             .build_signer()
             .expect("failed to build signer");
 
@@ -580,6 +593,12 @@ mod tests {
                 Some("BUCKET_BOUND_HOSTNAME") => UrlStyle::BucketBoundHostname,
                 _ => UrlStyle::PathStyle,
             };
+
+            let signer = conformance_signer(
+                &service_account_key,
+                &default_signer,
+                test.policy_input.universe_domain.as_deref(),
+            );
 
             let mut builder = PostPolicyV4Builder::for_object(
                 format!("projects/_/buckets/{}", test.policy_input.bucket),
@@ -721,19 +740,25 @@ mod tests {
             Some("https://custom.endpoint:8080")
         );
 
-        // Test the mapping error in resolve_url
-        let bad_endpoint_builder =
-            PostPolicyV4Builder::for_object("projects/_/buckets/bucket", "object")
-                .with_endpoint("");
-        assert!(bad_endpoint_builder.resolve_url("bucket").is_err());
+        // `MockUniverseSigner::new()` has no expectations, so any call into the
+        // signer fails the test.
+        let signer = Signer::from(MockUniverseSigner::new());
 
-        let service_account_key = serde_json::from_slice(include_bytes!(
-            "conformance/test_service_account.not-a-test.json",
-        ))
-        .unwrap();
-        let signer = ServiceAccount::new(service_account_key)
-            .build_signer()
-            .expect("failed to build signer");
+        // Test endpoint validation runs before any signer call.
+        for universe_domain in [None, Some("my-universe.com")] {
+            let mut bad_endpoint_builder =
+                PostPolicyV4Builder::for_object("projects/_/buckets/bucket", "object")
+                    .with_endpoint("");
+            if let Some(domain) = universe_domain {
+                bad_endpoint_builder = bad_endpoint_builder.with_universe_domain(domain);
+            }
+            let err = bad_endpoint_builder.sign_with(&signer).await.unwrap_err();
+            assert!(err.is_invalid_parameter(), "err={err:?}");
+            assert!(
+                err.to_string().contains("invalid `endpoint` parameter"),
+                "err={err:?}"
+            );
+        }
 
         // Test malformed bucket name validation
         for bucket in [
@@ -768,13 +793,18 @@ mod tests {
         let bad_expiration_builder =
             PostPolicyV4Builder::for_object("projects/_/buckets/bucket", "object")
                 .with_expiration(Duration::from_secs(604801)); // > 7 days
-        assert!(bad_expiration_builder.sign_with(&signer).await.is_err());
+        let err = bad_expiration_builder.sign_with(&signer).await.unwrap_err();
+        assert!(err.is_invalid_parameter(), "err={err:?}");
 
         // Test SigningError::invalid_parameter of content_length_range (min > max)
         let bad_content_length_builder =
             PostPolicyV4Builder::for_object("projects/_/buckets/bucket", "object")
                 .with_content_length_range(10, 5); // min > max
-        assert!(bad_content_length_builder.sign_with(&signer).await.is_err());
+        let err = bad_content_length_builder
+            .sign_with(&signer)
+            .await
+            .unwrap_err();
+        assert!(err.is_invalid_parameter(), "err={err:?}");
     }
 
     #[tokio::test]
@@ -880,5 +910,255 @@ mod tests {
         );
 
         assert!(conditions.contains(&serde_json::json!({"key": "object"})));
+    }
+
+    #[test_case::test_case(
+        Some("my-universe.com"),
+        None,
+        UrlStyle::PathStyle,
+        "https://storage.my-universe.com/test-bucket/"
+    ; "signer custom universe path style")]
+    #[test_case::test_case(
+        Some("my-universe.com"),
+        None,
+        UrlStyle::VirtualHostedStyle,
+        "https://test-bucket.storage.my-universe.com/"
+    ; "signer custom universe virtual hosted style")]
+    #[test_case::test_case(
+        Some("my-universe.com"),
+        Some("my-universe.com"),
+        UrlStyle::PathStyle,
+        "https://storage.my-universe.com/test-bucket/"
+    ; "matching builder and signer universe")]
+    #[test_case::test_case(
+        Some("googleapis.com"),
+        None,
+        UrlStyle::PathStyle,
+        "https://storage.googleapis.com/test-bucket/"
+    ; "signer default universe")]
+    #[test_case::test_case(
+        None,
+        None,
+        UrlStyle::PathStyle,
+        "https://storage.googleapis.com/test-bucket/"
+    ; "custom signer without universe defaults to googleapis")]
+    #[test_case::test_case(
+        None,
+        Some("my-universe.com"),
+        UrlStyle::PathStyle,
+        "https://storage.my-universe.com/test-bucket/"
+    ; "custom signer without universe uses builder universe")]
+    #[tokio::test]
+    async fn post_policy_v4_universe_domain_resolution(
+        signer_universe: Option<&str>,
+        builder_universe: Option<&str>,
+        url_style: UrlStyle,
+        expected_url: &str,
+    ) -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        let signer_universe = signer_universe.map(str::to_string);
+        mock.expect_universe_domain()
+            .times(1)
+            .return_once(move || Ok(signer_universe));
+        mock.expect_client_email()
+            .times(1)
+            .return_once(|| Ok("test@example.com".to_string()));
+        mock.expect_sign()
+            .times(1)
+            .return_once(|_content| Ok(bytes::Bytes::from("test-signature")));
+
+        let signer = Signer::from(mock);
+        let mut builder =
+            PostPolicyV4Builder::for_object("projects/_/buckets/test-bucket", "test-object")
+                .with_url_style(url_style);
+        if let Some(domain) = builder_universe {
+            builder = builder.with_universe_domain(domain);
+        }
+
+        let result = builder.sign_with(&signer).await?;
+        assert_eq!(result.url, expected_url);
+        Ok(())
+    }
+
+    #[test_case::test_case(
+        "my-universe.com",
+        "googleapis.com",
+        None
+    ; "custom signer vs default builder")]
+    #[test_case::test_case(
+        "googleapis.com",
+        "my-universe.com",
+        None
+    ; "default signer vs custom builder")]
+    #[test_case::test_case(
+        "my-universe.com",
+        "other-universe.com",
+        None
+    ; "two different custom universes")]
+    #[test_case::test_case(
+        "my-universe.com",
+        "other-universe.com",
+        Some("https://custom.example.com")
+    ; "mismatch rejected even with custom endpoint")]
+    #[tokio::test]
+    async fn post_policy_v4_universe_domain_mismatch(
+        signer_universe: &str,
+        builder_universe: &str,
+        endpoint: Option<&str>,
+    ) -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        let signer_universe_owned = signer_universe.to_string();
+        mock.expect_universe_domain()
+            .times(1)
+            .return_once(move || Ok(Some(signer_universe_owned)));
+        mock.expect_client_email().never();
+        mock.expect_sign().never();
+
+        let signer = Signer::from(mock);
+        let mut builder =
+            PostPolicyV4Builder::for_object("projects/_/buckets/test-bucket", "test-object")
+                .with_universe_domain(builder_universe);
+        if let Some(endpoint) = endpoint {
+            builder = builder.with_endpoint(endpoint);
+        }
+
+        let err = builder.sign_with(&signer).await.unwrap_err();
+        assert!(err.is_invalid_parameter(), "err={err:?}");
+        let msg = err.to_string();
+        assert!(msg.contains("universe_domain"), "msg={msg}");
+        assert!(
+            msg.contains(&format!("configured universe domain `{builder_universe}`")),
+            "msg={msg}"
+        );
+        assert!(
+            msg.contains(&format!("signer universe domain `{signer_universe}`")),
+            "msg={msg}"
+        );
+        Ok(())
+    }
+
+    #[test_case::test_case(None, Some(""); "empty builder universe with unconstrained signer")]
+    #[test_case::test_case(Some(""), None; "empty signer universe")]
+    #[tokio::test]
+    async fn post_policy_v4_empty_universe_domain(
+        signer_universe: Option<&str>,
+        builder_universe: Option<&str>,
+    ) -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        let signer_universe = signer_universe.map(str::to_string);
+        mock.expect_universe_domain()
+            .times(1)
+            .return_once(move || Ok(signer_universe));
+        mock.expect_client_email().never();
+        mock.expect_sign().never();
+
+        let signer = Signer::from(mock);
+        let mut builder =
+            PostPolicyV4Builder::for_object("projects/_/buckets/test-bucket", "test-object");
+        if let Some(domain) = builder_universe {
+            builder = builder.with_universe_domain(domain);
+        }
+
+        let err = builder.sign_with(&signer).await.unwrap_err();
+        assert!(err.is_invalid_parameter(), "err={err:?}");
+        let msg = err.to_string();
+        assert!(msg.contains("universe_domain"), "msg={msg}");
+        assert!(msg.contains("cannot be empty"), "msg={msg}");
+        Ok(())
+    }
+
+    #[test_case::test_case(None, None; "no builder universe")]
+    #[test_case::test_case(Some("my-universe.com"), None; "with builder universe")]
+    #[test_case::test_case(
+        Some("my-universe.com"),
+        Some("https://custom.example.com")
+    ; "with builder universe and custom endpoint")]
+    #[tokio::test]
+    async fn post_policy_v4_universe_domain_signer_error(
+        builder_universe: Option<&str>,
+        endpoint: Option<&str>,
+    ) -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        mock.expect_universe_domain()
+            .times(1)
+            .return_once(|| Err(AuthSigningError::from_msg("mds unavailable")));
+        mock.expect_client_email().never();
+        mock.expect_sign().never();
+
+        let signer = Signer::from(mock);
+        let mut builder =
+            PostPolicyV4Builder::for_object("projects/_/buckets/test-bucket", "test-object");
+        if let Some(domain) = builder_universe {
+            builder = builder.with_universe_domain(domain);
+        }
+        if let Some(endpoint) = endpoint {
+            builder = builder.with_endpoint(endpoint);
+        }
+
+        let err = builder.sign_with(&signer).await.unwrap_err();
+        assert!(err.is_signing(), "err={err:?}");
+        assert!(std::error::Error::source(&err).is_some(), "err={err:?}");
+        assert!(err.to_string().contains("mds unavailable"), "err={err:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn post_policy_v4_endpoint_overrides_signer_universe_domain() -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        mock.expect_universe_domain().never();
+        mock.expect_client_email()
+            .times(1)
+            .return_once(|| Ok("test@example.com".to_string()));
+        mock.expect_sign()
+            .times(1)
+            .return_once(|_content| Ok(bytes::Bytes::from("test-signature")));
+
+        let signer = Signer::from(mock);
+        let result =
+            PostPolicyV4Builder::for_object("projects/_/buckets/test-bucket", "test-object")
+                .with_endpoint("https://custom.example.com")
+                .sign_with(&signer)
+                .await?;
+        assert_eq!(result.url, "https://custom.example.com/test-bucket/");
+        Ok(())
+    }
+
+    #[test_case::test_case(Some("my-universe.com"); "matching signer universe")]
+    #[test_case::test_case(None; "signer without universe")]
+    #[tokio::test]
+    async fn post_policy_v4_endpoint_with_valid_universe_domain(
+        signer_universe: Option<&str>,
+    ) -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        let signer_universe = signer_universe.map(str::to_string);
+        mock.expect_universe_domain()
+            .times(1)
+            .return_once(move || Ok(signer_universe));
+        mock.expect_client_email()
+            .times(1)
+            .return_once(|| Ok("test@example.com".to_string()));
+        mock.expect_sign()
+            .times(1)
+            .return_once(|_content| Ok(bytes::Bytes::from("test-signature")));
+
+        let signer = Signer::from(mock);
+        let result =
+            PostPolicyV4Builder::for_object("projects/_/buckets/test-bucket", "test-object")
+                .with_universe_domain("my-universe.com")
+                .with_endpoint("https://custom.example.com")
+                .sign_with(&signer)
+                .await?;
+        assert_eq!(result.url, "https://custom.example.com/test-bucket/");
+        Ok(())
+    }
+
+    #[test]
+    fn sign_with_is_send() {
+        fn assert_send<T: Send>(_t: &T) {}
+
+        let signer = Signer::from(MockUniverseSigner::new());
+        let fut = PostPolicyV4Builder::for_object("projects/_/buckets/b", "o").sign_with(&signer);
+
+        assert_send(&fut);
     }
 }

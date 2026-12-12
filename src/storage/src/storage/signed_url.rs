@@ -467,9 +467,18 @@ impl SignedUrlBuilder {
         self
     }
 
-    /// Sets the endpoint for the signed URL. The default is `"https://storage.googleapis.com"`.
+    /// Sets the endpoint for the signed URL.
     ///
-    /// This is useful when using a custom domain, or when testing with some Cloud Storage emulators.
+    /// Overrides the endpoint derived from the signer or
+    /// [`with_universe_domain`][Self::with_universe_domain], which is useful when
+    /// using a custom domain or testing with Cloud Storage emulators. If not set,
+    /// the endpoint is derived from the universe domain as
+    /// `https://storage.<universe_domain>`.
+    ///
+    /// If [`with_universe_domain`][Self::with_universe_domain] is not set,
+    /// [`sign_with`][Self::sign_with] uses this endpoint without querying
+    /// [`Signer::universe_domain`]. If both are set, universe domain validation
+    /// still runs before signing.
     ///
     /// # Example
     ///
@@ -489,10 +498,20 @@ impl SignedUrlBuilder {
         self
     }
 
-    /// Configure the universe domain.
+    /// Configures the expected universe domain.
     ///
-    /// The universe domain is the default service domain for a given cloud universe.
-    /// The default value is "googleapis.com".
+    /// The universe domain is the default service domain for a given cloud
+    /// universe. If not set, [`sign_with`][Self::sign_with] uses the signer's
+    /// universe domain from [`Signer::universe_domain`], defaulting to
+    /// `"googleapis.com"` if the signer is not associated with a universe domain,
+    /// unless [`with_endpoint`][Self::with_endpoint] is set.
+    ///
+    /// When set and the signer is associated with a universe domain,
+    /// [`sign_with`][Self::sign_with] returns a [`SigningError`] if the two
+    /// domains do not match. When the signer is not associated with a universe
+    /// domain, this value is used as the target universe domain unless
+    /// [`with_endpoint`][Self::with_endpoint] is set. The
+    /// `GOOGLE_CLOUD_UNIVERSE_DOMAIN` environment variable is ignored.
     ///
     /// # Example
     ///
@@ -534,38 +553,16 @@ impl SignedUrlBuilder {
         self
     }
 
-    fn resolve_endpoint_url(&self) -> Result<SignedUrlEndpoint, SigningError> {
-        let endpoint = self.resolve_endpoint();
-        let url = url::Url::parse(&endpoint)
-            .map_err(|e| SigningError::invalid_parameter("endpoint", e))?;
-        let host = url.host_str().ok_or_else(|| {
-            SigningError::invalid_parameter("endpoint", "Invalid endpoint, missing host.")
-        })?;
-
-        // Extract host and port exactly as they appear in the endpoint.
-        // We do this because the url crate omits default ports (80/443),
-        // but GCS requires them to be maintained if explicitly provided.
-        let path = url.path();
-        let scheme = format!("{}://", url.scheme());
-        let host_with_port = endpoint.trim_start_matches(&scheme).trim_end_matches(path);
-
-        Ok(SignedUrlEndpoint {
-            scheme: url.scheme().to_string(),
-            host_with_port: host_with_port.to_string(),
-            host: host.to_string(),
-        })
-    }
-
-    fn resolve_endpoint(&self) -> String {
-        match self.endpoint.as_ref() {
-            Some(e) if e.starts_with("http://") => e.clone(),
-            Some(e) if e.starts_with("https://") => e.clone(),
-            Some(e) => format!("https://{}", e),
-            None => {
-                let universe_domain = self.universe_domain.as_deref().unwrap_or("googleapis.com");
-                format!("https://storage.{universe_domain}")
-            }
-        }
+    async fn resolve_endpoint_url(
+        &self,
+        signer: &Signer,
+    ) -> Result<ResolvedEndpoint, SigningError> {
+        resolve_endpoint(
+            self.endpoint.as_deref(),
+            self.universe_domain.as_deref(),
+            signer,
+        )
+        .await
     }
 
     fn canonicalize_header_value(value: &str) -> String {
@@ -580,8 +577,9 @@ impl SignedUrlBuilder {
         self,
         signer: &Signer,
     ) -> std::result::Result<SigningComponents, SigningError> {
-        // Validate the bucket name.
+        // Validate the bucket name and resolve the endpoint before signing.
         let bucket_id = validate_bucket_name(self.scope.raw_bucket(), self.url_style)?;
+        let endpoint = self.resolve_endpoint_url(signer).await?;
 
         let now = self.timestamp;
         let request_timestamp = now.strftime("%Y%m%dT%H%M%SZ").to_string();
@@ -594,7 +592,6 @@ impl SignedUrlBuilder {
         };
         let credential = format!("{client_email}/{credential_scope}");
 
-        let endpoint = self.resolve_endpoint_url()?;
         let canonical_url = endpoint.canonical_url(bucket_id, &self.scope, self.url_style);
         let canonical_host = endpoint.canonical_host(bucket_id, self.url_style);
 
@@ -697,22 +694,113 @@ impl SignedUrlBuilder {
     ///   contains a `bucket_id` incompatible with the configured [`UrlStyle`]
     ///   (for example, empty, `.` / `..`, unsupported characters, or uppercase /
     ///   empty DNS labels with [`UrlStyle::VirtualHostedStyle`]).
-    /// * The configured endpoint is not a valid URL or is missing a host.
-    /// * The `signer` fails to retrieve the client email or sign the URL.
+    /// * The configured universe domain is empty or does not match the signer's
+    ///   universe domain, when the signer is associated with one.
+    /// * The configured or derived endpoint is not a valid URL or is missing a host.
+    /// * The `signer` fails to retrieve the universe domain, retrieve the client
+    ///   email, or sign the URL.
     pub async fn sign_with(self, signer: &Signer) -> std::result::Result<String, SigningError> {
         let components = self.sign_internal(signer).await?;
         Ok(components.signed_url)
     }
 }
 
-/// The resolved endpoint for a signed URL.
-struct SignedUrlEndpoint {
-    scheme: String,
-    host: String,
-    host_with_port: String,
+const DEFAULT_UNIVERSE_DOMAIN: &str = "googleapis.com";
+
+fn normalize_endpoint(endpoint: &str) -> String {
+    if endpoint.starts_with("http://") || endpoint.starts_with("https://") {
+        endpoint.to_string()
+    } else {
+        format!("https://{endpoint}")
+    }
 }
 
-impl SignedUrlEndpoint {
+fn parse_endpoint_url(endpoint: &str) -> Result<ResolvedEndpoint, SigningError> {
+    let url =
+        url::Url::parse(endpoint).map_err(|e| SigningError::invalid_parameter("endpoint", e))?;
+    let host = url.host_str().ok_or_else(|| {
+        SigningError::invalid_parameter("endpoint", "Invalid endpoint, missing host.")
+    })?;
+
+    // Extract host and port exactly as they appear in the endpoint.
+    // We do this because the url crate omits default ports (80/443),
+    // but GCS requires them to be maintained if explicitly provided.
+    let path = url.path();
+    let scheme = format!("{}://", url.scheme());
+    let host_with_port = endpoint.trim_start_matches(&scheme).trim_end_matches(path);
+
+    Ok(ResolvedEndpoint {
+        scheme: url.scheme().to_string(),
+        host_with_port: host_with_port.to_string(),
+        host: host.to_string(),
+    })
+}
+
+async fn resolve_universe_domain(
+    configured: Option<&str>,
+    signer: &Signer,
+) -> Result<String, SigningError> {
+    let signer_universe = signer
+        .universe_domain()
+        .await
+        .map_err(SigningError::signing)?;
+
+    if let (Some(configured), Some(signer_domain)) = (configured, signer_universe.as_deref())
+        && configured != signer_domain
+    {
+        return Err(SigningError::invalid_parameter(
+            "universe_domain",
+            format!(
+                "configured universe domain `{configured}` does not match signer universe domain \
+                 `{signer_domain}`"
+            ),
+        ));
+    }
+
+    let resolved = signer_universe
+        .unwrap_or_else(|| configured.unwrap_or(DEFAULT_UNIVERSE_DOMAIN).to_string());
+    if resolved.is_empty() {
+        return Err(SigningError::invalid_parameter(
+            "universe_domain",
+            "universe domain cannot be empty",
+        ));
+    }
+
+    Ok(resolved)
+}
+
+/// Resolves and parses the target endpoint from builder options and signer.
+///
+/// When `endpoint` is set, it is normalized and parsed before validating an
+/// optional `universe_domain`. When `endpoint` is unset, the endpoint is
+/// derived from the resolved universe domain as `https://storage.<domain>`.
+pub(crate) async fn resolve_endpoint(
+    endpoint: Option<&str>,
+    universe_domain: Option<&str>,
+    signer: &Signer,
+) -> Result<ResolvedEndpoint, SigningError> {
+    if let Some(endpoint) = endpoint {
+        let normalized = normalize_endpoint(endpoint);
+        let parsed = parse_endpoint_url(&normalized)?;
+        if let Some(configured) = universe_domain {
+            resolve_universe_domain(Some(configured), signer).await?;
+        }
+        return Ok(parsed);
+    }
+
+    let universe_domain = resolve_universe_domain(universe_domain, signer).await?;
+    let derived = format!("https://storage.{universe_domain}");
+    parse_endpoint_url(&derived)
+}
+
+/// The resolved endpoint for a signed URL or signed POST policy.
+pub(crate) struct ResolvedEndpoint {
+    pub(crate) scheme: String,
+    host: String,
+    pub(crate) host_with_port: String,
+}
+
+impl ResolvedEndpoint {
     fn canonical_url(&self, bucket_id: &str, scope: &SigningScope, url_style: UrlStyle) -> String {
         scope.canonical_url(bucket_id, &self.scheme, &self.host_with_port, url_style)
     }
@@ -723,7 +811,7 @@ impl SignedUrlEndpoint {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use google_cloud_auth::credentials::service_account::Builder as ServiceAccount;
     use google_cloud_auth::signer::{Result as SignResult, Signer, SigningError, SigningProvider};
@@ -742,6 +830,17 @@ mod tests {
         impl SigningProvider for Signer {
             async fn client_email(&self) -> SignResult<String>;
             async fn sign(&self, content: &[u8]) -> SignResult<bytes::Bytes>;
+        }
+    }
+
+    mockall::mock! {
+        #[derive(Debug)]
+        pub(crate) UniverseSigner {}
+
+        impl SigningProvider for UniverseSigner {
+            async fn client_email(&self) -> SignResult<String>;
+            async fn sign(&self, content: &[u8]) -> SignResult<bytes::Bytes>;
+            async fn universe_domain(&self) -> SignResult<Option<String>>;
         }
     }
 
@@ -797,29 +896,32 @@ mod tests {
 
     #[tokio::test]
     async fn test_signed_url_error_endpoint() -> TestResult {
-        let mut mock = MockSigner::new();
-        mock.expect_client_email()
-            .return_once(|| Ok("test@example.com".to_string()));
-        mock.expect_sign()
-            .return_once(|_content| Ok(bytes::Bytes::from("test-signature")));
+        // `MockUniverseSigner::new()` has no expectations, so any call into the
+        // signer fails the test.
+        let signer = Signer::from(MockUniverseSigner::new());
+        for universe_domain in [None, Some("my-universe.com")] {
+            let mut builder = SignedUrlBuilder::for_object("projects/_/buckets/b", "o")
+                .with_endpoint("invalid url");
+            if let Some(domain) = universe_domain {
+                builder = builder.with_universe_domain(domain);
+            }
+            let err = builder.sign_with(&signer).await.unwrap_err();
 
-        let signer = Signer::from(mock);
-        let err = SignedUrlBuilder::for_object("projects/_/buckets/b", "o")
-            .with_endpoint("invalid url")
-            .sign_with(&signer)
-            .await
-            .unwrap_err();
-
-        assert!(err.is_invalid_parameter());
-        assert!(err.to_string().contains("invalid `endpoint` parameter"));
+            assert!(err.is_invalid_parameter(), "err={err:?}");
+            assert!(
+                err.to_string().contains("invalid `endpoint` parameter"),
+                "err={err:?}"
+            );
+        }
 
         Ok(())
     }
 
     #[tokio::test]
     async fn test_signed_url_error_bucket() {
-        // `MockSigner::new()` has no expectations, so any call into the signer fails the test.
-        let signer = Signer::from(MockSigner::new());
+        // `MockUniverseSigner::new()` has no expectations, so any call into the
+        // signer fails the test.
+        let signer = Signer::from(MockUniverseSigner::new());
         for (bucket, style, want_err) in [
             ("invalid-bucket-name", UrlStyle::PathStyle, ERR_PREFIX),
             ("projects/_/buckets/", UrlStyle::PathStyle, ERR_EMPTY_OR_DOT),
@@ -1024,13 +1126,15 @@ mod tests {
         UrlStyle::PathStyle,
         "https://storage.googleapis.com/test-bucket/folder/AZaz09-._~"
     ; "keep unreserved")]
-    fn test_signed_url_canonical_url(
+    #[tokio::test]
+    async fn test_signed_url_canonical_url(
         object: Option<&str>,
         endpoint: Option<&str>,
         url_style: UrlStyle,
         expected_url: &str,
     ) -> TestResult {
         // Arrange
+        let signer = Signer::from(MockSigner::new());
         let builder = if let Some(object) = object {
             SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", object)
         } else {
@@ -1041,7 +1145,7 @@ mod tests {
             builder.with_endpoint(*endpoint)
         });
 
-        let endpoint = builder.resolve_endpoint_url()?;
+        let endpoint = builder.resolve_endpoint_url(&signer).await?;
         // Act
         let bucket_id = validate_bucket_name(builder.scope.raw_bucket(), builder.url_style)?;
         let url = endpoint.canonical_url(bucket_id, &builder.scope, builder.url_style);
@@ -1057,17 +1161,283 @@ mod tests {
     #[test_case::test_case(r#"folder/"<>\^`{|}"#; "special ascii")]
     #[test_case::test_case(r"tenant-a/uploads\..\..\tenant-b/secret"; "backslash dot segments")]
     #[test_case::test_case("tenant-a/uploads/.%2e/%2e%2e/tenant-b/secret"; "percent encoded dot segments")]
-    fn signed_url_path_survives_url_parsing(object: &str) -> TestResult {
+    #[tokio::test]
+    async fn signed_url_path_survives_url_parsing(object: &str) -> TestResult {
         // Arrange
+        let signer = Signer::from(MockSigner::new());
         let builder = SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", object);
         let bucket_id = validate_bucket_name(builder.scope.raw_bucket(), builder.url_style)?;
-        let endpoint = builder.resolve_endpoint_url()?;
+        let endpoint = builder.resolve_endpoint_url(&signer).await?;
         // Act
         let canonical_url = endpoint.canonical_url(bucket_id, &builder.scope, builder.url_style);
         let canonical_uri = builder.scope.canonical_uri(bucket_id, builder.url_style);
         // Assert
         let parsed = url::Url::parse(&canonical_url)?;
         assert_eq!(parsed.path(), canonical_uri);
+        Ok(())
+    }
+
+    #[test_case::test_case(
+        Some("my-universe.com"),
+        None,
+        UrlStyle::PathStyle,
+        "https://storage.my-universe.com/test-bucket/test-object",
+        "host:storage.my-universe.com\n"
+    ; "signer custom universe path style")]
+    #[test_case::test_case(
+        Some("my-universe.com"),
+        None,
+        UrlStyle::VirtualHostedStyle,
+        "https://test-bucket.storage.my-universe.com/test-object",
+        "host:test-bucket.storage.my-universe.com\n"
+    ; "signer custom universe virtual hosted style")]
+    #[test_case::test_case(
+        Some("my-universe.com"),
+        Some("my-universe.com"),
+        UrlStyle::PathStyle,
+        "https://storage.my-universe.com/test-bucket/test-object",
+        "host:storage.my-universe.com\n"
+    ; "matching builder and signer universe")]
+    #[test_case::test_case(
+        Some("googleapis.com"),
+        None,
+        UrlStyle::PathStyle,
+        "https://storage.googleapis.com/test-bucket/test-object",
+        "host:storage.googleapis.com\n"
+    ; "signer default universe")]
+    #[test_case::test_case(
+        None,
+        None,
+        UrlStyle::PathStyle,
+        "https://storage.googleapis.com/test-bucket/test-object",
+        "host:storage.googleapis.com\n"
+    ; "custom signer without universe defaults to googleapis")]
+    #[test_case::test_case(
+        None,
+        Some("my-universe.com"),
+        UrlStyle::PathStyle,
+        "https://storage.my-universe.com/test-bucket/test-object",
+        "host:storage.my-universe.com\n"
+    ; "custom signer without universe uses builder universe")]
+    #[tokio::test]
+    async fn test_signed_url_universe_domain_resolution(
+        signer_universe: Option<&str>,
+        builder_universe: Option<&str>,
+        url_style: UrlStyle,
+        expected_url_prefix: &str,
+        expected_host_header: &str,
+    ) -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        let signer_universe = signer_universe.map(str::to_string);
+        mock.expect_universe_domain()
+            .times(1)
+            .return_once(move || Ok(signer_universe));
+        mock.expect_client_email()
+            .times(1)
+            .return_once(|| Ok("test@example.com".to_string()));
+        mock.expect_sign()
+            .times(1)
+            .return_once(|_content| Ok(bytes::Bytes::from("test-signature")));
+
+        let signer = Signer::from(mock);
+        let mut builder =
+            SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object")
+                .with_url_style(url_style);
+        if let Some(domain) = builder_universe {
+            builder = builder.with_universe_domain(domain);
+        }
+
+        let components = builder.sign_internal(&signer).await?;
+        assert!(
+            components
+                .signed_url
+                .starts_with(&format!("{expected_url_prefix}?")),
+            "signed_url={}",
+            components.signed_url
+        );
+        assert!(
+            components.canonical_request.contains(expected_host_header),
+            "canonical_request={}",
+            components.canonical_request
+        );
+        Ok(())
+    }
+
+    #[test_case::test_case(
+        "my-universe.com",
+        "googleapis.com",
+        None
+    ; "custom signer vs default builder")]
+    #[test_case::test_case(
+        "googleapis.com",
+        "my-universe.com",
+        None
+    ; "default signer vs custom builder")]
+    #[test_case::test_case(
+        "my-universe.com",
+        "other-universe.com",
+        None
+    ; "two different custom universes")]
+    #[test_case::test_case(
+        "my-universe.com",
+        "other-universe.com",
+        Some("https://custom.example.com")
+    ; "mismatch rejected even with custom endpoint")]
+    #[tokio::test]
+    async fn test_signed_url_universe_domain_mismatch(
+        signer_universe: &str,
+        builder_universe: &str,
+        endpoint: Option<&str>,
+    ) -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        let signer_universe_owned = signer_universe.to_string();
+        mock.expect_universe_domain()
+            .times(1)
+            .return_once(move || Ok(Some(signer_universe_owned)));
+        mock.expect_client_email().never();
+        mock.expect_sign().never();
+
+        let signer = Signer::from(mock);
+        let mut builder =
+            SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object")
+                .with_universe_domain(builder_universe);
+        if let Some(endpoint) = endpoint {
+            builder = builder.with_endpoint(endpoint);
+        }
+
+        let err = builder.sign_with(&signer).await.unwrap_err();
+        assert!(err.is_invalid_parameter(), "err={err:?}");
+        let msg = err.to_string();
+        assert!(msg.contains("universe_domain"), "msg={msg}");
+        assert!(
+            msg.contains(&format!("configured universe domain `{builder_universe}`")),
+            "msg={msg}"
+        );
+        assert!(
+            msg.contains(&format!("signer universe domain `{signer_universe}`")),
+            "msg={msg}"
+        );
+        Ok(())
+    }
+
+    #[test_case::test_case(None, Some(""); "empty builder universe with unconstrained signer")]
+    #[test_case::test_case(Some(""), None; "empty signer universe")]
+    #[tokio::test]
+    async fn test_signed_url_empty_universe_domain(
+        signer_universe: Option<&str>,
+        builder_universe: Option<&str>,
+    ) -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        let signer_universe = signer_universe.map(str::to_string);
+        mock.expect_universe_domain()
+            .times(1)
+            .return_once(move || Ok(signer_universe));
+        mock.expect_client_email().never();
+        mock.expect_sign().never();
+
+        let signer = Signer::from(mock);
+        let mut builder =
+            SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object");
+        if let Some(domain) = builder_universe {
+            builder = builder.with_universe_domain(domain);
+        }
+
+        let err = builder.sign_with(&signer).await.unwrap_err();
+        assert!(err.is_invalid_parameter(), "err={err:?}");
+        let msg = err.to_string();
+        assert!(msg.contains("universe_domain"), "msg={msg}");
+        assert!(msg.contains("cannot be empty"), "msg={msg}");
+        Ok(())
+    }
+
+    #[test_case::test_case(None, None; "no builder universe")]
+    #[test_case::test_case(Some("my-universe.com"), None; "with builder universe")]
+    #[test_case::test_case(
+        Some("my-universe.com"),
+        Some("https://custom.example.com")
+    ; "with builder universe and custom endpoint")]
+    #[tokio::test]
+    async fn test_signed_url_universe_domain_signer_error(
+        builder_universe: Option<&str>,
+        endpoint: Option<&str>,
+    ) -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        mock.expect_universe_domain()
+            .times(1)
+            .return_once(|| Err(SigningError::from_msg("mds unavailable")));
+        mock.expect_client_email().never();
+        mock.expect_sign().never();
+
+        let signer = Signer::from(mock);
+        let mut builder =
+            SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object");
+        if let Some(domain) = builder_universe {
+            builder = builder.with_universe_domain(domain);
+        }
+        if let Some(endpoint) = endpoint {
+            builder = builder.with_endpoint(endpoint);
+        }
+
+        let err = builder.sign_with(&signer).await.unwrap_err();
+        assert!(err.is_signing(), "err={err:?}");
+        assert!(std::error::Error::source(&err).is_some(), "err={err:?}");
+        assert!(err.to_string().contains("mds unavailable"), "err={err:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_signed_url_endpoint_overrides_signer_universe_domain() -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        mock.expect_universe_domain().never();
+        mock.expect_client_email()
+            .times(1)
+            .return_once(|| Ok("test@example.com".to_string()));
+        mock.expect_sign()
+            .times(1)
+            .return_once(|_content| Ok(bytes::Bytes::from("test-signature")));
+
+        let signer = Signer::from(mock);
+        let signed_url =
+            SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object")
+                .with_endpoint("https://custom.example.com")
+                .sign_with(&signer)
+                .await?;
+        assert!(
+            signed_url.starts_with("https://custom.example.com/test-bucket/test-object?"),
+            "signed_url={signed_url}"
+        );
+        Ok(())
+    }
+
+    #[test_case::test_case(Some("my-universe.com"); "matching signer universe")]
+    #[test_case::test_case(None; "signer without universe")]
+    #[tokio::test]
+    async fn test_signed_url_endpoint_with_valid_universe_domain(
+        signer_universe: Option<&str>,
+    ) -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        let signer_universe = signer_universe.map(str::to_string);
+        mock.expect_universe_domain()
+            .times(1)
+            .return_once(move || Ok(signer_universe));
+        mock.expect_client_email()
+            .times(1)
+            .return_once(|| Ok("test@example.com".to_string()));
+        mock.expect_sign()
+            .times(1)
+            .return_once(|_content| Ok(bytes::Bytes::from("test-signature")));
+
+        let signer = Signer::from(mock);
+        let signed_url =
+            SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object")
+                .with_universe_domain("my-universe.com")
+                .with_endpoint("https://custom.example.com")
+                .sign_with(&signer)
+                .await?;
+        assert!(
+            signed_url.starts_with("https://custom.example.com/test-bucket/test-object?"),
+            "signed_url={signed_url}"
+        );
         Ok(())
     }
 
@@ -1100,13 +1470,27 @@ mod tests {
         universe_domain: Option<String>,
     }
 
+    pub(crate) fn conformance_signer(
+        service_account_key: &serde_json::Value,
+        default_signer: &Signer,
+        universe_domain: Option<&str>,
+    ) -> Signer {
+        match universe_domain {
+            Some(domain) => ServiceAccount::new(service_account_key.clone())
+                .with_universe_domain(domain)
+                .build_signer()
+                .expect("failed to build signer"),
+            None => default_signer.clone(),
+        }
+    }
+
     #[tokio::test]
     async fn signed_url_conformance() -> anyhow::Result<()> {
-        let service_account_key = serde_json::from_slice(include_bytes!(
+        let service_account_key: serde_json::Value = serde_json::from_slice(include_bytes!(
             "conformance/test_service_account.not-a-test.json"
         ))?;
 
-        let signer = ServiceAccount::new(service_account_key)
+        let default_signer = ServiceAccount::new(service_account_key.clone())
             .build_signer()
             .expect("failed to build signer");
 
@@ -1140,6 +1524,12 @@ mod tests {
                 skipped_tests.push(test.description);
                 continue;
             }
+
+            let signer = conformance_signer(
+                &service_account_key,
+                &default_signer,
+                test.universe_domain.as_deref(),
+            );
 
             let builder = builder
                 .with_method(method)
