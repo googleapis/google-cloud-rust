@@ -20,6 +20,7 @@ use crate::omni::TlsConfig;
 use crate::routing::server_connection::ServerConnection;
 use gaxi::grpc::tonic::transport::ClientTlsConfig;
 use gaxi::options::ClientConfig;
+use google_cloud_gax::client_builder::Error as BuilderError;
 use http::uri::Scheme;
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -200,7 +201,7 @@ impl ConnectionCache {
                     config,
                     self.default_connection.address(),
                     address,
-                );
+                )?;
                 let channel = Channel::create(endpoint_config, 0).await?;
                 Ok(ServerConnection::new(address.to_string(), channel))
             })
@@ -357,17 +358,21 @@ fn is_loopback_address(address: &str) -> bool {
 /// 1. The routed endpoint URI has an appropriate scheme (`https://` or `http://`), which Tonic requires.
 /// 2. Transport security is strictly inherited from the parent client: a routed endpoint cannot downgrade
 ///    a TLS-configured connection to plaintext HTTP (preventing token exfiltration over cleartext).
-/// 3. TLS certificate verification and SNI match the default service host when TLS is enabled, including
-///    pinning the domain name on any existing [`ClientTlsConfig`] or [`TlsConfig`] to ensure routed
-///    endpoints verify certificates against the default service authority.
+/// 3. TLS certificate verification (and SNI for DNS hostnames) stays pinned to an explicit
+///    [`TlsConfig::domain_name_override`] or to the default service host (including IP literals)
+///    when TLS is enabled. When only a raw [`ClientTlsConfig`] extension is configured without an
+///    active [`TlsConfig`], its `domain_name` is pinned to the default service host; configure
+///    [`TlsConfig::with_domain_name_override`] to specify an explicit server-name override.
 /// 4. Any parent TLS configuration is stripped only when dialing an explicitly plaintext parent client (e.g. emulator).
+///
+/// # Errors
+/// Returns a transport builder error when TLS is enabled and neither a non-empty
+/// [`TlsConfig::domain_name_override`] nor an extractable default endpoint host is available.
 pub(crate) fn prepare_routed_endpoint_config(
     config: &ClientConfig,
     default_address: &str,
     routed_address: &str,
-) -> ClientConfig {
-    let mut endpoint_config = config.clone();
-
+) -> ClientBuilderResult<ClientConfig> {
     // Determine whether this connection is plaintext or TLS.
     // Transport security is inherited from the parent client configuration:
     // a dynamic routed address cannot downgrade a TLS-secured client to plaintext HTTP.
@@ -391,50 +396,96 @@ pub(crate) fn prepare_routed_endpoint_config(
     let is_plaintext =
         parent_is_plaintext && endpoint_scheme(routed_address) != Some(Scheme::HTTPS);
 
-    endpoint_config.endpoint = Some(dial_endpoint(routed_address, is_plaintext));
-
     if is_plaintext {
+        let mut endpoint_config = config.clone();
+        endpoint_config.endpoint = Some(dial_endpoint(routed_address, true));
         // Strip any TLS configuration when dialing a plaintext endpoint to prevent GAX from
         // rejecting the connection with "cannot configure TLS on non-HTTPS endpoint".
         endpoint_config.extensions.remove::<TlsConfig>();
         endpoint_config.extensions.remove::<ClientTlsConfig>();
-        return endpoint_config;
+        return Ok(endpoint_config);
     }
 
-    let default_domain =
-        extract_host(default_address).filter(|host| host.parse::<IpAddr>().is_err());
+    let (updated_omni_tls, tonic_tls) = resolve_routed_tls(config, default_address)?;
 
-    let tonic_tls = if let Some(omni_tls) = config.extensions.get::<TlsConfig>() {
-        let mut omni_tls = omni_tls.clone();
-        if omni_tls.domain_name_override().is_none()
-            && let Some(domain) = default_domain.as_deref()
-        {
-            omni_tls = omni_tls.with_domain_name_override(domain);
-        }
-        let tonic_tls = omni_tls.to_tonic_client_tls_config();
+    let mut endpoint_config = config.clone();
+    endpoint_config.endpoint = Some(dial_endpoint(routed_address, false));
+    if let Some(omni_tls) = updated_omni_tls {
         endpoint_config.extensions.insert(omni_tls);
-        tonic_tls
-    } else if let Some(existing_tonic_tls) = config.extensions.get::<ClientTlsConfig>() {
-        let mut tls = existing_tonic_tls.clone();
-        if let Some(domain) = default_domain.as_deref() {
-            // Verify certificates against the default service authority for routed endpoints.
-            tls = tls.domain_name(domain);
-        }
-        Some(tls)
-    } else if let Some(domain) = default_domain {
-        let omni_tls = TlsConfig::new().with_domain_name_override(domain);
-        let tonic_tls = omni_tls.to_tonic_client_tls_config();
-        endpoint_config.extensions.insert(omni_tls);
-        tonic_tls
-    } else {
-        None
-    };
+    }
+    endpoint_config.extensions.insert(tonic_tls);
 
-    if let Some(tonic_tls) = tonic_tls {
-        endpoint_config.extensions.insert(tonic_tls);
+    Ok(endpoint_config)
+}
+
+/// Resolves the TLS configuration to attach to a routed endpoint.
+///
+/// Returns an optional updated [`TlsConfig`] (only when a new or newly pinned `TlsConfig`
+/// must be inserted into the routed endpoint's extensions) together with the [`ClientTlsConfig`]
+/// that enforces certificate verification against the pinned server identity.
+fn resolve_routed_tls(
+    config: &ClientConfig,
+    default_address: &str,
+) -> ClientBuilderResult<(Option<TlsConfig>, ClientTlsConfig)> {
+    // Active `TlsConfig` (custom certificates or explicit domain override) takes precedence,
+    // matching `Factory::build`.
+    if let Some(omni_tls) = config.extensions.get::<TlsConfig>()
+        && (omni_tls.has_custom_certificates() || omni_tls.domain_name_override().is_some())
+    {
+        return resolve_omni_routed_tls(omni_tls, default_address);
     }
 
-    endpoint_config
+    // Without an active `TlsConfig`, pin verification to the default endpoint host (DNS or IP).
+    let default_host =
+        extract_host(default_address).ok_or_else(missing_tls_server_identity_error)?;
+
+    // Preserve any pre-configured raw `ClientTlsConfig` (e.g. custom CA or client identity)
+    // while pinning its server verification name to `default_host`.
+    if let Some(existing_tonic_tls) = config.extensions.get::<ClientTlsConfig>() {
+        return Ok((None, existing_tonic_tls.clone().domain_name(default_host)));
+    }
+
+    // Default TLS path: create a `TlsConfig` pinned to `default_host` using enabled root CAs.
+    let omni_tls = TlsConfig::new().with_domain_name_override(default_host);
+    let tonic_tls = to_pinned_tonic_tls(&omni_tls);
+    Ok((Some(omni_tls), tonic_tls))
+}
+
+/// Resolves a routed [`ClientTlsConfig`] from an active [`TlsConfig`].
+///
+/// Keeps a valid explicit `domain_name_override` untouched (avoiding certificate clones),
+/// rejects an empty or whitespace-only override, and otherwise pins the config to the
+/// default endpoint host.
+fn resolve_omni_routed_tls(
+    omni_tls: &TlsConfig,
+    default_address: &str,
+) -> ClientBuilderResult<(Option<TlsConfig>, ClientTlsConfig)> {
+    if let Some(domain_override) = omni_tls.domain_name_override() {
+        if domain_override.trim().is_empty() {
+            return Err(missing_tls_server_identity_error());
+        }
+        return Ok((None, to_pinned_tonic_tls(omni_tls)));
+    }
+
+    let default_host =
+        extract_host(default_address).ok_or_else(missing_tls_server_identity_error)?;
+    let updated_omni_tls = omni_tls.clone().with_domain_name_override(default_host);
+    let tonic_tls = to_pinned_tonic_tls(&updated_omni_tls);
+    Ok((Some(updated_omni_tls), tonic_tls))
+}
+
+/// Converts a [`TlsConfig`] that already has `domain_name_override` set into a [`ClientTlsConfig`].
+fn to_pinned_tonic_tls(omni_tls: &TlsConfig) -> ClientTlsConfig {
+    omni_tls
+        .to_tonic_client_tls_config()
+        .expect("TlsConfig with domain_name_override always converts to ClientTlsConfig")
+}
+
+/// Returns the builder error emitted when TLS is enabled without a verifiable server identity.
+fn missing_tls_server_identity_error() -> BuilderError {
+    BuilderError::transport(
+        "cannot determine TLS server identity for routed endpoint: configure a default endpoint with a host or set a non-empty TLS domain name override",
+    )
 }
 
 #[cfg(test)]
@@ -462,14 +513,17 @@ mod tests {
     use super::*;
     use crate::omni::InstanceType;
     use crate::test::test_client_config;
+    use gaxi::grpc::tonic::transport::{Certificate, Identity};
     use http::HeaderMap;
     use http::header::{AUTHORIZATION, HeaderValue};
+    use std::error::Error as _;
     use std::fmt::Debug;
     use std::future::pending;
     use std::panic::{AssertUnwindSafe, catch_unwind};
     use std::sync::Barrier;
     use std::thread;
-    use tokio::sync::oneshot;
+    use tokio::spawn;
+    use tokio::sync::{Barrier as AsyncBarrier, oneshot};
 
     #[derive(Debug)]
     struct DummyStub;
@@ -483,6 +537,96 @@ mod tests {
     fn create_default_test_connection(address: &str) -> ServerConnection {
         let channel = Channel::new_for_test(DummyStub);
         ServerConnection::new_default(address.to_string(), channel)
+    }
+
+    fn assert_pinned_tonic_tls_domain(
+        endpoint_config: &ClientConfig,
+        expected_domain: &str,
+        context: &str,
+    ) {
+        let tonic_tls = endpoint_config
+            .extensions
+            .get::<ClientTlsConfig>()
+            .expect("ClientTlsConfig must be present in extensions");
+        let debug_output = format!("{tonic_tls:?}");
+        let expected_fragment = format!("domain: Some({expected_domain:?})");
+        assert!(
+            debug_output.contains(&expected_fragment),
+            "expected '{expected_fragment}' in ClientTlsConfig debug output for {context}, got: {debug_output}"
+        );
+    }
+
+    fn assert_missing_tls_identity_error<T: Debug>(result: ClientBuilderResult<T>, context: &str) {
+        let Err(error) = result else {
+            panic!("expected missing TLS server identity error for {context}, got: {result:?}");
+        };
+        assert!(
+            error.is_transport(),
+            "expected transport builder error for {context}, got: {error:?}"
+        );
+        let source_message = error
+            .source()
+            .expect("transport builder error must include source cause")
+            .to_string();
+        assert!(
+            source_message.contains("TLS server identity"),
+            "expected descriptive TLS server identity source error for {context}, got: {source_message}"
+        );
+    }
+
+    fn custom_tonic_tls_config() -> ClientTlsConfig {
+        ClientTlsConfig::new()
+            .ca_certificate(Certificate::from_pem(SAMPLE_CA_PEM))
+            .identity(Identity::from_pem(SAMPLE_CERT_PEM, SAMPLE_KEY_PEM))
+    }
+
+    fn assert_tonic_tls_credentials(
+        endpoint_config: &ClientConfig,
+        expect_custom_ca: bool,
+        expect_client_identity: bool,
+        context: &str,
+    ) {
+        let tonic_tls = endpoint_config
+            .extensions
+            .get::<ClientTlsConfig>()
+            .expect("ClientTlsConfig must be present in extensions");
+        let debug_output = format!("{tonic_tls:?}");
+        if expect_custom_ca {
+            assert!(
+                debug_output.contains("certs: [Certificate"),
+                "custom CA certificates must be configured for {context}, got: {debug_output}"
+            );
+            assert!(
+                !debug_output.contains("with_native_roots: true")
+                    && !debug_output.contains("with_webpki_roots: true"),
+                "custom CA trust store must not be widened to system/WebPKI roots for {context}, got: {debug_output}"
+            );
+        } else {
+            assert!(
+                debug_output.contains("certs: []"),
+                "no custom CA certificates should be present for {context}, got: {debug_output}"
+            );
+            assert!(
+                debug_output.contains("with_native_roots: true")
+                    || debug_output.contains("with_webpki_roots: true"),
+                "enabled root certificates must be configured when no custom CA is provided for {context}, got: {debug_output}"
+            );
+        }
+        if expect_client_identity {
+            assert!(
+                debug_output.contains("identity: Some("),
+                "client mTLS identity must be configured for {context}, got: {debug_output}"
+            );
+        } else {
+            assert!(
+                debug_output.contains("identity: None"),
+                "client mTLS identity must be absent for {context}, got: {debug_output}"
+            );
+        }
+    }
+
+    fn assert_custom_tonic_tls_preserved(endpoint_config: &ClientConfig, context: &str) {
+        assert_tonic_tls_credentials(endpoint_config, true, true, context);
     }
 
     #[test]
@@ -1086,7 +1230,8 @@ mod tests {
         let routed_address = "10.0.0.1:8443";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should succeed for hostname default");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
@@ -1094,12 +1239,10 @@ mod tests {
             "routed endpoint dial URI must use https scheme"
         );
 
-        assert!(
-            endpoint_config
-                .extensions
-                .get::<ClientTlsConfig>()
-                .is_some(),
-            "ClientTlsConfig must be inserted for TLS hostname verification"
+        assert_pinned_tonic_tls_domain(
+            &endpoint_config,
+            "omni.spanner.internal",
+            "standard TLS hostname default",
         );
     }
 
@@ -1115,20 +1258,18 @@ mod tests {
         let routed_address = "10.0.0.2:8443";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should succeed for omni mTLS");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
             Some("https://10.0.0.2:8443"),
             "routed endpoint dial URI must use https scheme"
         );
-
-        assert!(
-            endpoint_config
-                .extensions
-                .get::<ClientTlsConfig>()
-                .is_some(),
-            "ClientTlsConfig must be present in extensions for mTLS with custom root CA"
+        assert_pinned_tonic_tls_domain(
+            &endpoint_config,
+            "omni.spanner.internal",
+            "mTLS with custom root CA",
         );
 
         let updated_omni_tls = endpoint_config
@@ -1238,7 +1379,8 @@ mod tests {
         let routed_address = "10.0.0.2:8443";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should succeed for client identity mTLS");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
@@ -1246,12 +1388,10 @@ mod tests {
             "routed endpoint dial URI must use https scheme"
         );
 
-        assert!(
-            endpoint_config
-                .extensions
-                .get::<ClientTlsConfig>()
-                .is_some(),
-            "ClientTlsConfig must be present in extensions for mTLS with system roots"
+        assert_pinned_tonic_tls_domain(
+            &endpoint_config,
+            "omni.spanner.internal",
+            "mTLS client identity without custom CA",
         );
     }
 
@@ -1267,7 +1407,8 @@ mod tests {
         let routed_address = "10.0.0.2:8443";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should preserve existing domain override");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
@@ -1275,12 +1416,10 @@ mod tests {
             "routed endpoint dial URI must use https scheme"
         );
 
-        assert!(
-            endpoint_config
-                .extensions
-                .get::<ClientTlsConfig>()
-                .is_some(),
-            "ClientTlsConfig must be present in extensions"
+        assert_pinned_tonic_tls_domain(
+            &endpoint_config,
+            "custom.spanner.domain",
+            "omni TLS with existing domain override",
         );
     }
 
@@ -1295,7 +1434,8 @@ mod tests {
         let routed_address = "10.0.0.3:8443";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should succeed with ClientTlsConfig");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
@@ -1303,24 +1443,21 @@ mod tests {
             "routed endpoint dial URI must use https scheme"
         );
 
-        let tls = endpoint_config
-            .extensions
-            .get::<ClientTlsConfig>()
-            .expect("ClientTlsConfig must be preserved in extensions");
-        let debug_output = format!("{tls:?}");
-        assert!(
-            debug_output.contains("omni.spanner.internal"),
-            "ClientTlsConfig must have domain_name pinned to default domain: {debug_output}"
+        assert_pinned_tonic_tls_domain(
+            &endpoint_config,
+            "omni.spanner.internal",
+            "existing ClientTlsConfig",
         );
     }
 
     #[test]
-    fn prepare_routed_endpoint_config_existing_client_tls_config_domain_pinning() {
+    fn prepare_routed_endpoint_config_existing_client_tls_config_domain_pinning()
+    -> ClientBuilderResult<()> {
         struct TestCase {
             default_address: &'static str,
             routed_address: &'static str,
             expected_endpoint: &'static str,
-            expected_domain_fragment: &'static str,
+            expected_domain: &'static str,
             description: &'static str,
         }
 
@@ -1329,64 +1466,76 @@ mod tests {
                 default_address: "spanner.googleapis.com:443",
                 routed_address: "10.0.0.1:15000",
                 expected_endpoint: "https://10.0.0.1:15000",
-                expected_domain_fragment: "spanner.googleapis.com",
+                expected_domain: "spanner.googleapis.com",
                 description: "production Spanner domain is pinned to default host",
             },
             TestCase {
                 default_address: "https://spanner.googleapis.com:443",
                 routed_address: "10.0.0.1:15000",
                 expected_endpoint: "https://10.0.0.1:15000",
-                expected_domain_fragment: "spanner.googleapis.com",
+                expected_domain: "spanner.googleapis.com",
                 description: "production Spanner domain with https scheme is pinned",
             },
             TestCase {
                 default_address: "127.0.0.1:8443",
                 routed_address: "10.0.0.1:8443",
                 expected_endpoint: "https://10.0.0.1:8443",
-                expected_domain_fragment: "domain: None",
-                description: "IPv4 literal default address leaves domain unpinned",
+                expected_domain: "127.0.0.1",
+                description: "IPv4 literal default address pins verification to default IPv4",
             },
             TestCase {
                 default_address: "https://127.0.0.1:8443",
-                routed_address: "10.0.0.1:8443",
-                expected_endpoint: "https://10.0.0.1:8443",
-                expected_domain_fragment: "domain: None",
-                description: "IPv4 literal with https scheme leaves domain unpinned",
+                routed_address: "attacker.example:8443",
+                expected_endpoint: "https://attacker.example:8443",
+                expected_domain: "127.0.0.1",
+                description: "IPv4 literal with https scheme pins routed hostname to default IPv4",
+            },
+            TestCase {
+                default_address: "https://198.51.100.1:8443",
+                routed_address: "203.0.113.55:8443",
+                expected_endpoint: "https://203.0.113.55:8443",
+                expected_domain: "198.51.100.1",
+                description: "IPv4 literal with https scheme pins routed IPv4 to default IPv4",
             },
             TestCase {
                 default_address: "[::1]:8443",
                 routed_address: "[2001:db8::1]:8443",
                 expected_endpoint: "https://[2001:db8::1]:8443",
-                expected_domain_fragment: "domain: None",
-                description: "IPv6 literal default address leaves domain unpinned",
+                expected_domain: "::1",
+                description: "IPv6 literal default address pins verification to unbracketed IPv6",
             },
             TestCase {
                 default_address: "https://[::1]:8443",
-                routed_address: "[2001:db8::1]:8443",
-                expected_endpoint: "https://[2001:db8::1]:8443",
-                expected_domain_fragment: "domain: None",
-                description: "IPv6 literal with https scheme leaves domain unpinned",
+                routed_address: "attacker.example:8443",
+                expected_endpoint: "https://attacker.example:8443",
+                expected_domain: "::1",
+                description: "IPv6 literal with https scheme pins routed hostname to default IPv6",
             },
             TestCase {
-                default_address: "",
-                routed_address: "10.0.0.1:8443",
-                expected_endpoint: "https://10.0.0.1:8443",
-                expected_domain_fragment: "domain: None",
-                description: "unextractable default host leaves domain unpinned",
+                default_address: "2001:db8::1",
+                routed_address: "[2001:db8::2]:8443",
+                expected_endpoint: "https://[2001:db8::2]:8443",
+                expected_domain: "2001:db8::1",
+                description: "bare IPv6 default address pins routed IPv6 to default IPv6",
+            },
+            TestCase {
+                default_address: "https://[::ffff:192.0.2.1]:8443",
+                routed_address: "attacker.example:8443",
+                expected_endpoint: "https://attacker.example:8443",
+                expected_domain: "::ffff:192.0.2.1",
+                description: "IPv4-mapped IPv6 default address pins routed hostname to unbracketed IPv6",
             },
         ];
 
         for test_case in test_cases {
             let mut config = test_client_config();
-            config
-                .extensions
-                .insert(ClientTlsConfig::new().with_enabled_roots());
+            config.extensions.insert(custom_tonic_tls_config());
 
             let endpoint_config = prepare_routed_endpoint_config(
                 &config,
                 test_case.default_address,
                 test_case.routed_address,
-            );
+            )?;
 
             assert_eq!(
                 endpoint_config.endpoint.as_deref(),
@@ -1394,19 +1543,19 @@ mod tests {
                 "routed endpoint dial URI mismatch for test case: {}",
                 test_case.description
             );
-
-            let tls = endpoint_config
-                .extensions
-                .get::<ClientTlsConfig>()
-                .expect("ClientTlsConfig must be preserved in extensions");
-            let debug_output = format!("{tls:?}");
             assert!(
-                debug_output.contains(test_case.expected_domain_fragment),
-                "expected domain fragment '{}' in debug output for test case: {}, got: {debug_output}",
-                test_case.expected_domain_fragment,
+                endpoint_config.extensions.get::<TlsConfig>().is_none(),
+                "TlsConfig must not be inserted when only ClientTlsConfig was configured: {}",
                 test_case.description
             );
+            assert_pinned_tonic_tls_domain(
+                &endpoint_config,
+                test_case.expected_domain,
+                test_case.description,
+            );
+            assert_custom_tonic_tls_preserved(&endpoint_config, test_case.description);
         }
+        Ok(())
     }
 
     #[test]
@@ -1422,7 +1571,8 @@ mod tests {
         let routed_address = "http://10.0.0.1:8443";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should keep TLS enabled");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
@@ -1450,7 +1600,8 @@ mod tests {
         let routed_address = "http://10.0.0.1:8443";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should prevent plaintext downgrade");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
@@ -1478,7 +1629,8 @@ mod tests {
         let routed_address = "http://10.0.0.1:8443";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should prevent https downgrade");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
@@ -1513,7 +1665,8 @@ mod tests {
         let routed_address = "http://127.0.0.1:9020";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should succeed for plaintext parent");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
@@ -1542,7 +1695,8 @@ mod tests {
         let routed_address = "10.0.0.1:9020";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should inherit http scheme from config");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
@@ -1559,7 +1713,8 @@ mod tests {
         let routed_address = "127.0.0.1:9020";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should inherit plaintext for loopback");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
@@ -1591,7 +1746,8 @@ mod tests {
         let routed_address = "http://127.0.0.1:9020";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should succeed for plaintext parent");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
@@ -1634,7 +1790,8 @@ mod tests {
         let routed_address = "127.0.0.1:9010";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should succeed for localhost endpoint");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
@@ -1660,7 +1817,8 @@ mod tests {
         let routed_address = "[::1]:9011";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should succeed for IPv6 loopback");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
@@ -1689,7 +1847,8 @@ mod tests {
         let routed_address = "127.0.0.1:9010";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should preserve TLS on localhost");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
@@ -1707,7 +1866,7 @@ mod tests {
     }
 
     #[test]
-    fn prepare_routed_endpoint_config_tls_preserved_when_default_host_unextractable() {
+    fn prepare_routed_endpoint_config_tls_without_override_rejects_unextractable_default_host() {
         let mut config = test_client_config();
         config
             .extensions
@@ -1716,21 +1875,10 @@ mod tests {
         let default_address = "";
         let routed_address = "10.0.0.1:8443";
 
-        let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
-
-        assert_eq!(
-            endpoint_config.endpoint.as_deref(),
-            Some("https://10.0.0.1:8443"),
-            "endpoint must dial over https"
-        );
-
-        assert!(
-            endpoint_config
-                .extensions
-                .get::<ClientTlsConfig>()
-                .is_some(),
-            "ClientTlsConfig must not be dropped when default host is unextractable"
+        let result = prepare_routed_endpoint_config(&config, default_address, routed_address);
+        assert_missing_tls_identity_error(
+            result,
+            "TlsConfig without domain override and unextractable default host",
         );
     }
 
@@ -2411,7 +2559,8 @@ mod tests {
         let routed_address = "10.0.0.1:8080";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should propagate plaintext http");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
@@ -2437,7 +2586,8 @@ mod tests {
         let routed_address = "127.0.0.1:9010";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should succeed for localhost endpoint");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
@@ -2540,7 +2690,7 @@ mod tests {
     }
 
     #[test]
-    fn prepare_routed_endpoint_config_ip_default_host_does_not_override_domain() {
+    fn prepare_routed_endpoint_config_ip_default_host_pins_domain() {
         let mut config = test_client_config();
         let omni_tls = TlsConfig::new().with_root_certificate_pem(b"test ca pem");
         config.extensions.insert(omni_tls);
@@ -2549,19 +2699,29 @@ mod tests {
         let routed_address = "10.0.0.2:8443";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should pin IP default host");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
             Some("https://10.0.0.2:8443"),
             "routed endpoint dial URI must use https scheme"
         );
-
-        let tls_extension = endpoint_config.extensions.get::<ClientTlsConfig>();
-        assert!(
-            tls_extension.is_some(),
-            "ClientTlsConfig must be present in extensions"
+        let updated_omni_tls = endpoint_config
+            .extensions
+            .get::<TlsConfig>()
+            .expect("TlsConfig must be retained in extensions");
+        assert_eq!(
+            updated_omni_tls.domain_name_override(),
+            Some("10.0.0.1"),
+            "TlsConfig domain_name_override must be pinned to IP default host"
         );
+        assert_eq!(
+            updated_omni_tls.root_certificate(),
+            Some(b"test ca pem".as_slice()),
+            "root certificate must be preserved when pinning IP default host"
+        );
+        assert_pinned_tonic_tls_domain(&endpoint_config, "10.0.0.1", "IPv4 default with TlsConfig");
     }
 
     #[test]
@@ -2576,7 +2736,8 @@ mod tests {
         let routed_address = "127.0.0.1:9010";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should preserve TLS on localhost");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
@@ -2584,12 +2745,10 @@ mod tests {
             "endpoint must dial over https when ClientTlsConfig is explicitly configured on loopback"
         );
 
-        assert!(
-            endpoint_config
-                .extensions
-                .get::<ClientTlsConfig>()
-                .is_some(),
-            "ClientTlsConfig must be present in extensions"
+        assert_pinned_tonic_tls_domain(
+            &endpoint_config,
+            "localhost",
+            "localhost with ClientTlsConfig",
         );
     }
 
@@ -2602,35 +2761,31 @@ mod tests {
         let routed_address = "https://10.0.0.1:8443";
 
         let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
+            prepare_routed_endpoint_config(&config, default_address, routed_address)
+                .expect("prepare_routed_endpoint_config should honor explicit https upgrade");
 
         assert_eq!(
             endpoint_config.endpoint.as_deref(),
             Some("https://10.0.0.1:8443"),
             "explicit https routed address must force https dial scheme even if default is http"
         );
+        assert_pinned_tonic_tls_domain(
+            &endpoint_config,
+            "localhost",
+            "explicit https routed upgrade from http default",
+        );
     }
 
     #[test]
-    fn prepare_routed_endpoint_config_fallback_when_default_host_unextractable_without_tls() {
+    fn prepare_routed_endpoint_config_rejects_unextractable_default_host_without_tls() {
         let config = test_client_config();
         let default_address = "";
         let routed_address = "10.0.0.1:8443";
 
-        let endpoint_config =
-            prepare_routed_endpoint_config(&config, default_address, routed_address);
-
-        assert_eq!(
-            endpoint_config.endpoint.as_deref(),
-            Some("https://10.0.0.1:8443"),
-            "endpoint must dial over https"
-        );
-        assert!(
-            endpoint_config
-                .extensions
-                .get::<ClientTlsConfig>()
-                .is_none(),
-            "ClientTlsConfig should be None in fallback branch without TLS config and without default domain"
+        let result = prepare_routed_endpoint_config(&config, default_address, routed_address);
+        assert_missing_tls_identity_error(
+            result,
+            "unextractable default host without TLS extensions",
         );
     }
 
@@ -2745,6 +2900,645 @@ mod tests {
             cache.cache_key("custom://myhost"),
             "https://myhost",
             "URL with unknown scheme and no default port formats host"
+        );
+    }
+
+    #[test]
+    fn prepare_routed_endpoint_config_pins_identity_across_extension_modes()
+    -> ClientBuilderResult<()> {
+        let root_ca = b"test root ca".as_slice();
+        let client_certificate = b"test client certificate".as_slice();
+        let client_private_key = b"test client private key".as_slice();
+
+        let extension_modes: [(&str, Option<TlsConfig>, bool); 7] = [
+            ("no TLS extension", None, false),
+            ("empty TlsConfig", Some(TlsConfig::new()), false),
+            (
+                "TlsConfig with custom root CA",
+                Some(TlsConfig::new().with_root_certificate_pem(root_ca)),
+                false,
+            ),
+            (
+                "TlsConfig with client identity",
+                Some(
+                    TlsConfig::new()
+                        .with_client_certificate_pem(client_certificate, client_private_key),
+                ),
+                false,
+            ),
+            (
+                "TlsConfig with full mTLS",
+                Some(
+                    TlsConfig::new()
+                        .with_root_certificate_pem(root_ca)
+                        .with_client_certificate_pem(client_certificate, client_private_key),
+                ),
+                false,
+            ),
+            (
+                "both TlsConfig and ClientTlsConfig",
+                Some(TlsConfig::new().with_root_certificate_pem(root_ca)),
+                true,
+            ),
+            ("raw ClientTlsConfig only", None, true),
+        ];
+
+        let address_cases = [
+            (
+                "https://spanner.googleapis.com:443",
+                "10.0.0.2:15000",
+                "https://10.0.0.2:15000",
+                "spanner.googleapis.com",
+            ),
+            (
+                "HTTPS://OMNI.SPANNER.INTERNAL:8443",
+                "attacker.example:443",
+                "https://attacker.example:443",
+                "omni.spanner.internal",
+            ),
+            (
+                "https://198.51.100.1:443",
+                "attacker.example:443",
+                "https://attacker.example:443",
+                "198.51.100.1",
+            ),
+            (
+                "https://198.51.100.1:443",
+                "203.0.113.55:443",
+                "https://203.0.113.55:443",
+                "198.51.100.1",
+            ),
+            (
+                "10.0.0.1:8443",
+                "attacker.example:8443",
+                "https://attacker.example:8443",
+                "10.0.0.1",
+            ),
+            (
+                "https://[2001:db8::1]:8443",
+                "attacker.example:8443",
+                "https://attacker.example:8443",
+                "2001:db8::1",
+            ),
+            (
+                "https://[2001:db8::1]:8443",
+                "[2001:db8::2]:8443",
+                "https://[2001:db8::2]:8443",
+                "2001:db8::1",
+            ),
+            (
+                "[2001:db8::1]:8443",
+                "[2001:db8::2]:8443",
+                "https://[2001:db8::2]:8443",
+                "2001:db8::1",
+            ),
+            (
+                "2001:db8::1",
+                "attacker.example:8443",
+                "https://attacker.example:8443",
+                "2001:db8::1",
+            ),
+            (
+                "https://[::ffff:192.0.2.1]:8443",
+                "attacker.example:8443",
+                "https://attacker.example:8443",
+                "::ffff:192.0.2.1",
+            ),
+            (
+                "https://127.0.0.1:8443",
+                "localhost:8443",
+                "https://localhost:8443",
+                "127.0.0.1",
+            ),
+            (
+                "https://[::1]:8443",
+                "localhost:8443",
+                "https://localhost:8443",
+                "::1",
+            ),
+            (
+                "http://127.0.0.1:9010",
+                "https://attacker.example:443",
+                "https://attacker.example:443",
+                "127.0.0.1",
+            ),
+            (
+                "http://[::1]:9010",
+                "https://attacker.example:443",
+                "https://attacker.example:443",
+                "::1",
+            ),
+        ];
+
+        for (mode_name, omni_tls, include_tonic_tls) in extension_modes {
+            for (default_address, routed_address, expected_endpoint, expected_host) in address_cases
+            {
+                let mut config = test_client_config();
+                if let Some(ref tls_config) = omni_tls {
+                    config.extensions.insert(tls_config.clone());
+                }
+                if include_tonic_tls {
+                    config.extensions.insert(custom_tonic_tls_config());
+                }
+
+                let context = format!("{mode_name} ({default_address} -> {routed_address})");
+                let endpoint_config =
+                    prepare_routed_endpoint_config(&config, default_address, routed_address)?;
+
+                assert_eq!(
+                    endpoint_config.endpoint.as_deref(),
+                    Some(expected_endpoint),
+                    "dial URI mismatch for {context}"
+                );
+                assert_pinned_tonic_tls_domain(&endpoint_config, expected_host, &context);
+
+                if omni_tls.is_none() && include_tonic_tls {
+                    assert!(
+                        endpoint_config.extensions.get::<TlsConfig>().is_none(),
+                        "TlsConfig must remain absent for {context}"
+                    );
+                    assert_custom_tonic_tls_preserved(&endpoint_config, &context);
+                    continue;
+                }
+
+                let stored_omni_tls = endpoint_config
+                    .extensions
+                    .get::<TlsConfig>()
+                    .expect("TlsConfig must be stored in extensions");
+                assert_eq!(
+                    stored_omni_tls.domain_name_override(),
+                    Some(expected_host),
+                    "TlsConfig domain_name_override mismatch for {context}"
+                );
+                let expected_omni_tls = omni_tls.as_ref();
+                assert_eq!(
+                    stored_omni_tls.root_certificate(),
+                    expected_omni_tls.and_then(TlsConfig::root_certificate),
+                    "root certificate mismatch for {context}"
+                );
+                assert_eq!(
+                    stored_omni_tls.client_certificate(),
+                    expected_omni_tls.and_then(TlsConfig::client_certificate),
+                    "client certificate mismatch for {context}"
+                );
+                assert_eq!(
+                    stored_omni_tls.client_private_key(),
+                    expected_omni_tls.and_then(TlsConfig::client_private_key),
+                    "client private key mismatch for {context}"
+                );
+                assert_tonic_tls_credentials(
+                    &endpoint_config,
+                    expected_omni_tls
+                        .and_then(TlsConfig::root_certificate)
+                        .is_some(),
+                    expected_omni_tls
+                        .and_then(TlsConfig::client_certificate)
+                        .is_some(),
+                    &context,
+                );
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn prepare_routed_endpoint_config_preserves_explicit_omni_domain_override()
+    -> ClientBuilderResult<()> {
+        let root_ca = b"test root ca".as_slice();
+        let default_addresses = [
+            "https://omni.spanner.internal:8443",
+            "https://10.0.0.1:8443",
+            "https://[2001:db8::1]:8443",
+            "",
+        ];
+        let domain_overrides = ["custom.spanner.domain", "192.0.2.10", "2001:db8::10"];
+
+        for maybe_root_ca in [None, Some(root_ca)] {
+            for include_tonic_tls in [false, true] {
+                for default_address in default_addresses {
+                    for domain_override in domain_overrides {
+                        let mut config = test_client_config();
+                        let mut omni_tls =
+                            TlsConfig::new().with_domain_name_override(domain_override);
+                        if let Some(ca_pem) = maybe_root_ca {
+                            omni_tls = omni_tls.with_root_certificate_pem(ca_pem);
+                        }
+                        config.extensions.insert(omni_tls);
+                        if include_tonic_tls {
+                            config.extensions.insert(custom_tonic_tls_config());
+                        }
+
+                        let context = format!(
+                            "default={default_address:?}, override={domain_override:?}, custom_ca={}, tonic_tls={include_tonic_tls}",
+                            maybe_root_ca.is_some()
+                        );
+                        let endpoint_config = prepare_routed_endpoint_config(
+                            &config,
+                            default_address,
+                            "attacker.example:443",
+                        )?;
+                        assert_eq!(
+                            endpoint_config.endpoint.as_deref(),
+                            Some("https://attacker.example:443"),
+                            "dial URI mismatch for {context}"
+                        );
+                        let stored_omni_tls = endpoint_config
+                            .extensions
+                            .get::<TlsConfig>()
+                            .expect("TlsConfig must be preserved in extensions");
+                        assert_eq!(
+                            stored_omni_tls.domain_name_override(),
+                            Some(domain_override),
+                            "explicit domain_name_override must be preserved for {context}"
+                        );
+                        assert_eq!(
+                            stored_omni_tls.root_certificate(),
+                            maybe_root_ca,
+                            "root certificate must be preserved for {context}"
+                        );
+                        assert_pinned_tonic_tls_domain(&endpoint_config, domain_override, &context);
+                        assert_tonic_tls_credentials(
+                            &endpoint_config,
+                            maybe_root_ca.is_some(),
+                            false,
+                            &context,
+                        );
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn prepare_routed_endpoint_config_empty_omni_tls_preserves_custom_client_tls_config()
+    -> ClientBuilderResult<()> {
+        let mut config = test_client_config();
+        config.extensions.insert(TlsConfig::new());
+        config.extensions.insert(custom_tonic_tls_config());
+
+        for (default_address, expected_host) in [
+            (
+                "https://omni.spanner.internal:8443",
+                "omni.spanner.internal",
+            ),
+            ("https://10.0.0.1:8443", "10.0.0.1"),
+            ("https://[2001:db8::1]:8443", "2001:db8::1"),
+        ] {
+            let context = format!("empty TlsConfig + custom ClientTlsConfig ({default_address})");
+            let endpoint_config =
+                prepare_routed_endpoint_config(&config, default_address, "attacker.example:443")?;
+            assert_eq!(
+                endpoint_config.endpoint.as_deref(),
+                Some("https://attacker.example:443"),
+                "dial URI mismatch for {context}"
+            );
+            assert_pinned_tonic_tls_domain(&endpoint_config, expected_host, &context);
+            assert_custom_tonic_tls_preserved(&endpoint_config, &context);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn prepare_routed_endpoint_config_raw_client_tls_config_overwrites_domain_with_default_host()
+    -> ClientBuilderResult<()> {
+        let mut config = test_client_config();
+        config
+            .extensions
+            .insert(custom_tonic_tls_config().domain_name("custom.spanner.domain"));
+
+        let endpoint_config = prepare_routed_endpoint_config(
+            &config,
+            "https://10.0.0.1:8443",
+            "attacker.example:443",
+        )?;
+        assert_pinned_tonic_tls_domain(
+            &endpoint_config,
+            "10.0.0.1",
+            "raw ClientTlsConfig domain_name pinned to default host",
+        );
+        assert_custom_tonic_tls_preserved(
+            &endpoint_config,
+            "raw ClientTlsConfig preserves certs and identity when domain_name is pinned",
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn prepare_routed_endpoint_config_rejects_missing_tls_server_identity() {
+        let unextractable_defaults = [
+            "",
+            "   ",
+            "\t\n",
+            ":8080",
+            "https://",
+            "https://:8443",
+            "https://[fe80::1%25eth0]:8443",
+        ];
+        let extension_modes: [(&str, Option<TlsConfig>, bool); 6] = [
+            ("no TLS extension", None, false),
+            ("empty TlsConfig", Some(TlsConfig::new()), false),
+            (
+                "empty TlsConfig and custom ClientTlsConfig",
+                Some(TlsConfig::new()),
+                true,
+            ),
+            (
+                "TlsConfig with custom root CA",
+                Some(TlsConfig::new().with_root_certificate_pem(b"test ca pem")),
+                false,
+            ),
+            (
+                "both TlsConfig and ClientTlsConfig",
+                Some(TlsConfig::new().with_root_certificate_pem(b"test ca pem")),
+                true,
+            ),
+            ("raw ClientTlsConfig only", None, true),
+        ];
+
+        for (mode_name, omni_tls, include_tonic_tls) in extension_modes {
+            for default_address in unextractable_defaults {
+                let mut config = test_client_config();
+                if let Some(ref tls_config) = omni_tls {
+                    config.extensions.insert(tls_config.clone());
+                }
+                if include_tonic_tls {
+                    config.extensions.insert(custom_tonic_tls_config());
+                }
+                let context = format!("{mode_name}, default={default_address:?}");
+                let result = prepare_routed_endpoint_config(
+                    &config,
+                    default_address,
+                    "attacker.example:443",
+                );
+                assert_missing_tls_identity_error(result, &context);
+            }
+        }
+
+        // Unextractable default_address still fails closed even when config.endpoint carries a host.
+        let mut config_with_endpoint = test_client_config();
+        config_with_endpoint.endpoint = Some("https://spanner.googleapis.com:443".to_string());
+        let result =
+            prepare_routed_endpoint_config(&config_with_endpoint, "", "attacker.example:443");
+        assert_missing_tls_identity_error(
+            result,
+            "empty default_address with populated config.endpoint",
+        );
+    }
+
+    #[test]
+    fn prepare_routed_endpoint_config_rejects_empty_or_whitespace_domain_override() {
+        let default_addresses = [
+            "https://spanner.googleapis.com:443",
+            "https://10.0.0.1:8443",
+            "https://[2001:db8::1]:8443",
+            "",
+        ];
+        let invalid_overrides = ["", " ", "   ", "\t\r\n"];
+
+        for with_custom_ca in [false, true] {
+            for include_tonic_tls in [false, true] {
+                for default_address in default_addresses {
+                    for domain_override in invalid_overrides {
+                        let mut config = test_client_config();
+                        let mut omni_tls =
+                            TlsConfig::new().with_domain_name_override(domain_override);
+                        if with_custom_ca {
+                            omni_tls = omni_tls.with_root_certificate_pem(b"test ca pem");
+                        }
+                        config.extensions.insert(omni_tls);
+                        if include_tonic_tls {
+                            config
+                                .extensions
+                                .insert(ClientTlsConfig::new().with_enabled_roots());
+                        }
+                        let context = format!(
+                            "default={default_address:?}, override={domain_override:?}, custom_ca={with_custom_ca}, tonic_tls={include_tonic_tls}"
+                        );
+                        let result = prepare_routed_endpoint_config(
+                            &config,
+                            default_address,
+                            "10.0.0.2:8443",
+                        );
+                        assert_missing_tls_identity_error(result, &context);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn prepare_routed_endpoint_config_plaintext_strips_empty_domain_override()
+    -> ClientBuilderResult<()> {
+        let mut config = test_client_config();
+        config.endpoint = Some("http://127.0.0.1:9010".to_string());
+        config
+            .extensions
+            .insert(TlsConfig::new().with_domain_name_override("   "));
+
+        for default_address in ["http://127.0.0.1:9010", ""] {
+            let endpoint_config =
+                prepare_routed_endpoint_config(&config, default_address, "http://127.0.0.1:9020")?;
+
+            assert_eq!(
+                endpoint_config.endpoint.as_deref(),
+                Some("http://127.0.0.1:9020"),
+                "plaintext parent must still dial over http (default={default_address:?})"
+            );
+            assert!(
+                endpoint_config.extensions.get::<TlsConfig>().is_none(),
+                "TlsConfig must be stripped for plaintext parent (default={default_address:?})"
+            );
+            assert!(
+                endpoint_config
+                    .extensions
+                    .get::<ClientTlsConfig>()
+                    .is_none(),
+                "ClientTlsConfig must be stripped for plaintext parent (default={default_address:?})"
+            );
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn connection_cache_get_accepts_pinned_ipv4_and_ipv6_default_endpoints()
+    -> ClientBuilderResult<()> {
+        let test_cases = [
+            ("https://10.0.0.1:8443", "tablet.example:8443"),
+            ("https://10.0.0.1:8443", "10.0.0.2:8443"),
+            ("https://[2001:db8::1]:8443", "tablet.example:8443"),
+            ("https://[2001:db8::1]:8443", "[2001:db8::2]:8443"),
+            ("https://[::ffff:192.0.2.1]:8443", "tablet.example:8443"),
+        ];
+        let tls_modes = [
+            ("default roots", None, false),
+            (
+                "omni mTLS",
+                Some(
+                    TlsConfig::new()
+                        .with_root_certificate_pem(SAMPLE_CA_PEM)
+                        .with_client_certificate_pem(SAMPLE_CERT_PEM, SAMPLE_KEY_PEM),
+                ),
+                false,
+            ),
+            ("raw ClientTlsConfig", None, true),
+            (
+                "empty TlsConfig + raw ClientTlsConfig",
+                Some(TlsConfig::new()),
+                true,
+            ),
+        ];
+
+        for (mode_name, omni_tls, include_tonic_tls) in tls_modes {
+            for (default_address, routed_address) in test_cases {
+                let default_connection = create_default_test_connection(default_address);
+                let cache = ConnectionCache::new(default_connection);
+                let mut config = test_client_config();
+                if let Some(ref tls_config) = omni_tls {
+                    config.extensions.insert(tls_config.clone());
+                }
+                if include_tonic_tls {
+                    config.extensions.insert(custom_tonic_tls_config());
+                }
+
+                let connection = cache.get(routed_address, &config).await?;
+                assert_eq!(
+                    connection.address(),
+                    routed_address,
+                    "cached connection address mismatch for {default_address} -> {routed_address} ({mode_name})"
+                );
+                assert_eq!(
+                    cache.len(),
+                    2,
+                    "cache should hold default and routed connection for {default_address} -> {routed_address} ({mode_name})"
+                );
+            }
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn connection_cache_get_rejects_malformed_domain_overrides() {
+        for invalid_override in [" custom.spanner.domain ", "[2001:db8::1]"] {
+            let default_connection = create_default_test_connection("https://10.0.0.1:8443");
+            let cache = ConnectionCache::new(default_connection);
+            let mut config = test_client_config();
+            config
+                .extensions
+                .insert(TlsConfig::new().with_domain_name_override(invalid_override));
+
+            let routed_address = "attacker.example:443";
+            let result = cache.get(routed_address, &config).await;
+            let Err(error) = result else {
+                panic!(
+                    "expected ConnectionCache::get to reject malformed override {invalid_override:?}"
+                );
+            };
+            assert!(
+                error.is_transport(),
+                "expected transport error for malformed override {invalid_override:?}, got: {error:?}"
+            );
+            assert_eq!(
+                cache.len(),
+                1,
+                "malformed override {invalid_override:?} must not populate cache"
+            );
+            assert_eq!(
+                cache.read_servers().len(),
+                1,
+                "uninitialized cell must be evicted for malformed override {invalid_override:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn connection_cache_get_fails_closed_and_evicts_cell_when_tls_identity_missing() {
+        let cases: [(&str, &str, Option<TlsConfig>, bool); 4] = [
+            ("unextractable default without TLS", "", None, false),
+            (
+                "whitespace TlsConfig override with IPv4 default",
+                "https://10.0.0.1:8443",
+                Some(TlsConfig::new().with_domain_name_override("   ")),
+                false,
+            ),
+            (
+                "unextractable default with raw ClientTlsConfig",
+                "",
+                None,
+                true,
+            ),
+            (
+                "unextractable default with empty TlsConfig and raw ClientTlsConfig",
+                "",
+                Some(TlsConfig::new()),
+                true,
+            ),
+        ];
+
+        for (description, default_address, omni_tls, include_tonic_tls) in cases {
+            let default_connection = create_default_test_connection(default_address);
+            let cache = ConnectionCache::new(default_connection);
+            let mut config = test_client_config();
+            if let Some(tls_config) = omni_tls {
+                config.extensions.insert(tls_config);
+            }
+            if include_tonic_tls {
+                config.extensions.insert(custom_tonic_tls_config());
+            }
+
+            let routed_address = "attacker.example:443";
+            let result = cache.get(routed_address, &config).await;
+            assert_missing_tls_identity_error(result, description);
+            assert_eq!(
+                cache.len(),
+                1,
+                "only the default connection may remain cached for {description}"
+            );
+            assert_eq!(
+                cache.read_servers().len(),
+                1,
+                "uninitialized OnceCell must be evicted on error for {description}"
+            );
+            assert!(
+                cache.get_if_present(routed_address).is_none(),
+                "rejected routed endpoint must not appear in cache for {description}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn connection_cache_get_concurrent_waiters_clean_up_on_missing_tls_identity() {
+        let default_connection = create_default_test_connection("");
+        let cache = Arc::new(ConnectionCache::new(default_connection));
+        let config = Arc::new(test_client_config());
+        let barrier = Arc::new(AsyncBarrier::new(8));
+
+        let mut handles = Vec::new();
+        for _ in 0..8 {
+            let cache = Arc::clone(&cache);
+            let config = Arc::clone(&config);
+            let barrier = Arc::clone(&barrier);
+            handles.push(spawn(async move {
+                barrier.wait().await;
+                cache.get("attacker.example:443", &config).await
+            }));
+        }
+
+        for handle in handles {
+            let result = handle
+                .await
+                .expect("concurrent get task must complete without panicking");
+            assert_missing_tls_identity_error(result, "concurrent waiter missing TLS identity");
+        }
+        assert_eq!(
+            cache.len(),
+            1,
+            "only the default connection may remain cached after concurrent failures"
+        );
+        assert_eq!(
+            cache.read_servers().len(),
+            1,
+            "all uninitialized OnceCell references must be cleaned up after concurrent failures"
         );
     }
 }
