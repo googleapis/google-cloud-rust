@@ -39,6 +39,13 @@ pub const BOUNDARIES: [f64; 16] = [
 const METRIC_NAME: &str = "gcp.client.attempt.duration";
 const METRIC_UNIT: &str = "s";
 
+fn http_request_resend_count(prior_attempt_count: u32) -> Option<Value> {
+    if prior_attempt_count == 0 {
+        return None;
+    }
+    Some((prior_attempt_count as i64).into())
+}
+
 /// Simplify the creation of transport attempt duration metrics.
 #[derive(Clone, Debug)]
 pub struct TransportMetric(Option<Histogram<f64>>);
@@ -116,7 +123,7 @@ impl TransportMetric {
             ),
             (
                 HTTP_REQUEST_RESEND_COUNT,
-                Some((attempt_count.saturating_sub(1) as i64).into()),
+                http_request_resend_count(attempt_count),
             ),
         ];
         let attributes = attributes
@@ -171,7 +178,7 @@ impl TransportMetric {
             ),
             (
                 HTTP_REQUEST_RESEND_COUNT,
-                Some((attempt_count.saturating_sub(1) as i64).into()),
+                http_request_resend_count(attempt_count),
             ),
         ];
         let attributes = attributes
@@ -228,7 +235,7 @@ mod tests {
 
         let _ = recorder
             .scope(async {
-                metric.with_recorder_ok(2); // attempt_count = 2
+                metric.with_recorder_ok(1); // first retry
                 Ok(())
             })
             .await;
@@ -333,6 +340,67 @@ mod tests {
             .flat_map(|r| r.metrics())
             .any(|m| m.name() == "gcp.client.attempt.duration");
         assert!(!found);
+
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn record_initial_attempt_omits_resend_count() -> anyhow::Result<()> {
+        let exporter = InMemoryMetricExporter::default();
+        let provider = SdkMeterProvider::builder()
+            .with_reader(PeriodicReader::builder(exporter.clone()).build())
+            .build();
+        let metric =
+            TransportMetric::new_with_provider(Some(&TEST_INFO), Arc::new(provider.clone()));
+        let recorder = RequestRecorder::new(TEST_INFO);
+        recorder.on_client_request(
+            ClientRequestAttributes::default()
+                .set_url_template("https://example.com/v1/projects/{project}/topics/{topic}")
+                .set_rpc_method(TEST_METHOD),
+        );
+
+        let request = reqwest::Request::new(
+            reqwest::Method::GET,
+            "https://example.com/v1/projects/p/topics/t".parse()?,
+        );
+
+        recorder.on_http_request(&request);
+        tokio::time::sleep(DELAY).await;
+
+        let _ = recorder
+            .scope(async {
+                metric.with_recorder_ok(0); // initial attempt
+                Ok(())
+            })
+            .await;
+
+        provider.force_flush()?;
+        let metrics = exporter.get_finished_metrics()?;
+
+        check_metric_scope(&metrics);
+        check_metric_data(
+            &metrics,
+            "gcp.client.attempt.duration",
+            1_u64..=1_u64,
+            &[
+                (SERVER_ADDRESS, "example.com"),
+                (SERVER_PORT, "443"),
+                (URL_DOMAIN, "example.com"),
+                (
+                    URL_TEMPLATE,
+                    "https://example.com/v1/projects/{project}/topics/{topic}",
+                ),
+                (RPC_METHOD, TEST_METHOD),
+                (RPC_SYSTEM_NAME, "http"),
+                (RPC_RESPONSE_STATUS_CODE, "OK"),
+                (GCP_CLIENT_SERVICE, "test-service"),
+                (GCP_CLIENT_VERSION, "1.2.3"),
+                (GCP_CLIENT_REPO, "googleapis/google-cloud-rust"),
+                (GCP_CLIENT_ARTIFACT, "test-artifact"),
+                (GCP_SCHEMA_URL, SCHEMA_URL_VALUE),
+                (URL_SCHEME, "https"),
+            ],
+        );
 
         Ok(())
     }
