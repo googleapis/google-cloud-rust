@@ -501,10 +501,10 @@ impl SignedUrlBuilder {
     /// Configures the expected universe domain.
     ///
     /// The universe domain is the default service domain for a given cloud
-    /// universe. If not set, [`sign_with`][Self::sign_with] uses the signer's
-    /// universe domain from [`Signer::universe_domain`], defaulting to
-    /// `"googleapis.com"` if the signer is not associated with a universe domain,
-    /// unless [`with_endpoint`][Self::with_endpoint] is set.
+    /// universe. If neither this nor [`with_endpoint`][Self::with_endpoint] is set,
+    /// [`sign_with`][Self::sign_with] uses the signer's universe domain from
+    /// [`Signer::universe_domain`], defaulting to `"googleapis.com"` if the signer
+    /// is not associated with a universe domain.
     ///
     /// When set and the signer is associated with a universe domain,
     /// [`sign_with`][Self::sign_with] returns a [`SigningError`] if the two
@@ -694,8 +694,8 @@ impl SignedUrlBuilder {
     ///   contains a `bucket_id` incompatible with the configured [`UrlStyle`]
     ///   (for example, empty, `.` / `..`, unsupported characters, or uppercase /
     ///   empty DNS labels with [`UrlStyle::VirtualHostedStyle`]).
-    /// * The configured universe domain is empty or does not match the signer's
-    ///   universe domain, when the signer is associated with one.
+    /// * The configured or signer universe domain is empty, or they do not match
+    ///   when both are specified.
     /// * The configured or derived endpoint is not a valid URL or is missing a host.
     /// * The `signer` fails to retrieve the universe domain, retrieve the client
     ///   email, or sign the URL.
