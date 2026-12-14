@@ -65,6 +65,36 @@ pub trait ChatService: std::fmt::Debug + Send + Sync {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<crate::model::SearchMessagesResponse>>;
 
+    async fn create_stream_message(
+        &self,
+        req: crate::model::CreateStreamMessageRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::StreamMessage>>;
+
+    async fn append_stream_message_content(
+        &self,
+        req: crate::model::AppendStreamMessageContentRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::StreamMessage>>;
+
+    async fn update_stream_message(
+        &self,
+        req: crate::model::UpdateStreamMessageRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::StreamMessage>>;
+
+    async fn commit_stream_message(
+        &self,
+        req: crate::model::CommitStreamMessageRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::CommitStreamMessageResponse>>;
+
+    async fn delete_stream_message(
+        &self,
+        req: crate::model::DeleteStreamMessageRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<()>>;
+
     async fn get_attachment(
         &self,
         req: crate::model::GetAttachmentRequest,
@@ -238,6 +268,24 @@ pub trait ChatService: std::fmt::Debug + Send + Sync {
         req: crate::model::GetThreadReadStateRequest,
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<crate::model::ThreadReadState>>;
+
+    async fn get_thread(
+        &self,
+        req: crate::model::GetThreadRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::Thread>>;
+
+    async fn update_thread(
+        &self,
+        req: crate::model::UpdateThreadRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::Thread>>;
+
+    async fn list_threads(
+        &self,
+        req: crate::model::ListThreadsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListThreadsResponse>>;
 
     async fn get_availability(
         &self,
@@ -415,6 +463,51 @@ impl<T: super::ChatService> ChatService for T {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<crate::model::SearchMessagesResponse>> {
         T::search_messages(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn create_stream_message(
+        &self,
+        req: crate::model::CreateStreamMessageRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::StreamMessage>> {
+        T::create_stream_message(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn append_stream_message_content(
+        &self,
+        req: crate::model::AppendStreamMessageContentRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::StreamMessage>> {
+        T::append_stream_message_content(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn update_stream_message(
+        &self,
+        req: crate::model::UpdateStreamMessageRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::StreamMessage>> {
+        T::update_stream_message(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn commit_stream_message(
+        &self,
+        req: crate::model::CommitStreamMessageRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::CommitStreamMessageResponse>> {
+        T::commit_stream_message(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn delete_stream_message(
+        &self,
+        req: crate::model::DeleteStreamMessageRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<()>> {
+        T::delete_stream_message(self, req, options).await
     }
 
     /// Forwards the call to the implementation provided by `T`.
@@ -676,6 +769,33 @@ impl<T: super::ChatService> ChatService for T {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<crate::model::ThreadReadState>> {
         T::get_thread_read_state(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn get_thread(
+        &self,
+        req: crate::model::GetThreadRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::Thread>> {
+        T::get_thread(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn update_thread(
+        &self,
+        req: crate::model::UpdateThreadRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::Thread>> {
+        T::update_thread(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn list_threads(
+        &self,
+        req: crate::model::ListThreadsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListThreadsResponse>> {
+        T::list_threads(self, req, options).await
     }
 
     /// Forwards the call to the implementation provided by `T`.

@@ -9682,6 +9682,7 @@ impl CompilationResultAction {
     /// assert!(x.notebook().is_none());
     /// assert!(x.data_preparation().is_none());
     /// assert!(x.bigquery_unit_test().is_none());
+    /// assert!(x.property_graph().is_none());
     /// ```
     pub fn set_relation<
         T: std::convert::Into<std::boxed::Box<crate::model::compilation_result_action::Relation>>,
@@ -9729,6 +9730,7 @@ impl CompilationResultAction {
     /// assert!(x.notebook().is_none());
     /// assert!(x.data_preparation().is_none());
     /// assert!(x.bigquery_unit_test().is_none());
+    /// assert!(x.property_graph().is_none());
     /// ```
     pub fn set_operations<
         T: std::convert::Into<std::boxed::Box<crate::model::compilation_result_action::Operations>>,
@@ -9776,6 +9778,7 @@ impl CompilationResultAction {
     /// assert!(x.notebook().is_none());
     /// assert!(x.data_preparation().is_none());
     /// assert!(x.bigquery_unit_test().is_none());
+    /// assert!(x.property_graph().is_none());
     /// ```
     pub fn set_assertion<
         T: std::convert::Into<std::boxed::Box<crate::model::compilation_result_action::Assertion>>,
@@ -9823,6 +9826,7 @@ impl CompilationResultAction {
     /// assert!(x.notebook().is_none());
     /// assert!(x.data_preparation().is_none());
     /// assert!(x.bigquery_unit_test().is_none());
+    /// assert!(x.property_graph().is_none());
     /// ```
     pub fn set_declaration<
         T: std::convert::Into<std::boxed::Box<crate::model::compilation_result_action::Declaration>>,
@@ -9870,6 +9874,7 @@ impl CompilationResultAction {
     /// assert!(x.declaration().is_none());
     /// assert!(x.data_preparation().is_none());
     /// assert!(x.bigquery_unit_test().is_none());
+    /// assert!(x.property_graph().is_none());
     /// ```
     pub fn set_notebook<
         T: std::convert::Into<std::boxed::Box<crate::model::compilation_result_action::Notebook>>,
@@ -9918,6 +9923,7 @@ impl CompilationResultAction {
     /// assert!(x.declaration().is_none());
     /// assert!(x.notebook().is_none());
     /// assert!(x.bigquery_unit_test().is_none());
+    /// assert!(x.property_graph().is_none());
     /// ```
     pub fn set_data_preparation<
         T: std::convert::Into<
@@ -9968,6 +9974,7 @@ impl CompilationResultAction {
     /// assert!(x.declaration().is_none());
     /// assert!(x.notebook().is_none());
     /// assert!(x.data_preparation().is_none());
+    /// assert!(x.property_graph().is_none());
     /// ```
     pub fn set_bigquery_unit_test<
         T: std::convert::Into<
@@ -9979,6 +9986,54 @@ impl CompilationResultAction {
     ) -> Self {
         self.compiled_object = std::option::Option::Some(
             crate::model::compilation_result_action::CompiledObject::BigqueryUnitTest(v.into()),
+        );
+        self
+    }
+
+    /// The value of [compiled_object][crate::model::CompilationResultAction::compiled_object]
+    /// if it holds a `PropertyGraph`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn property_graph(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::compilation_result_action::PropertyGraph>>
+    {
+        #[allow(unreachable_patterns)]
+        self.compiled_object.as_ref().and_then(|v| match v {
+            crate::model::compilation_result_action::CompiledObject::PropertyGraph(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [compiled_object][crate::model::CompilationResultAction::compiled_object]
+    /// to hold a `PropertyGraph`.
+    ///
+    /// Note that all the setters affecting `compiled_object` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataform_v1::model::CompilationResultAction;
+    /// use google_cloud_dataform_v1::model::compilation_result_action::PropertyGraph;
+    /// let x = CompilationResultAction::new().set_property_graph(PropertyGraph::default()/* use setters */);
+    /// assert!(x.property_graph().is_some());
+    /// assert!(x.relation().is_none());
+    /// assert!(x.operations().is_none());
+    /// assert!(x.assertion().is_none());
+    /// assert!(x.declaration().is_none());
+    /// assert!(x.notebook().is_none());
+    /// assert!(x.data_preparation().is_none());
+    /// assert!(x.bigquery_unit_test().is_none());
+    /// ```
+    pub fn set_property_graph<
+        T: std::convert::Into<std::boxed::Box<crate::model::compilation_result_action::PropertyGraph>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.compiled_object = std::option::Option::Some(
+            crate::model::compilation_result_action::CompiledObject::PropertyGraph(v.into()),
         );
         self
     }
@@ -11973,6 +12028,811 @@ pub mod compilation_result_action {
         }
     }
 
+    /// Represents a BigQuery property graph action. Defines a graph schema over
+    /// one or more source tables (node tables) joined by relationship tables
+    /// (edge tables), rendered as a CREATE PROPERTY GRAPH DDL statement.
+    #[derive(Clone, Default, PartialEq)]
+    #[non_exhaustive]
+    pub struct PropertyGraph {
+        /// A list of actions that this action depends on.
+        pub dependency_targets: std::vec::Vec<crate::model::Target>,
+
+        /// Human-readable description of the property graph.
+        pub description: std::string::String,
+
+        /// Node tables in the property graph.
+        pub nodes:
+            std::vec::Vec<crate::model::compilation_result_action::property_graph::GraphNodeTable>,
+
+        /// Edge tables in the property graph.
+        pub edges:
+            std::vec::Vec<crate::model::compilation_result_action::property_graph::GraphEdgeTable>,
+
+        /// Rendered CREATE PROPERTY GRAPH DDL body.
+        pub graph_body: std::string::String,
+
+        /// Whether this action is disabled (i.e. should not be run).
+        pub disabled: bool,
+
+        pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+    }
+
+    impl PropertyGraph {
+        /// Creates a new default instance.
+        pub fn new() -> Self {
+            std::default::Default::default()
+        }
+
+        /// Sets the value of [dependency_targets][crate::model::compilation_result_action::PropertyGraph::dependency_targets].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_dataform_v1::model::compilation_result_action::PropertyGraph;
+        /// use google_cloud_dataform_v1::model::Target;
+        /// let x = PropertyGraph::new()
+        ///     .set_dependency_targets([
+        ///         Target::default()/* use setters */,
+        ///         Target::default()/* use (different) setters */,
+        ///     ]);
+        /// ```
+        pub fn set_dependency_targets<T, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = V>,
+            V: std::convert::Into<crate::model::Target>,
+        {
+            use std::iter::Iterator;
+            self.dependency_targets = v.into_iter().map(|i| i.into()).collect();
+            self
+        }
+
+        /// Sets the value of [description][crate::model::compilation_result_action::PropertyGraph::description].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_dataform_v1::model::compilation_result_action::PropertyGraph;
+        /// let x = PropertyGraph::new().set_description("example");
+        /// ```
+        pub fn set_description<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+            self.description = v.into();
+            self
+        }
+
+        /// Sets the value of [nodes][crate::model::compilation_result_action::PropertyGraph::nodes].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_dataform_v1::model::compilation_result_action::PropertyGraph;
+        /// use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphNodeTable;
+        /// let x = PropertyGraph::new()
+        ///     .set_nodes([
+        ///         GraphNodeTable::default()/* use setters */,
+        ///         GraphNodeTable::default()/* use (different) setters */,
+        ///     ]);
+        /// ```
+        pub fn set_nodes<T, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = V>,
+            V: std::convert::Into<
+                    crate::model::compilation_result_action::property_graph::GraphNodeTable,
+                >,
+        {
+            use std::iter::Iterator;
+            self.nodes = v.into_iter().map(|i| i.into()).collect();
+            self
+        }
+
+        /// Sets the value of [edges][crate::model::compilation_result_action::PropertyGraph::edges].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_dataform_v1::model::compilation_result_action::PropertyGraph;
+        /// use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphEdgeTable;
+        /// let x = PropertyGraph::new()
+        ///     .set_edges([
+        ///         GraphEdgeTable::default()/* use setters */,
+        ///         GraphEdgeTable::default()/* use (different) setters */,
+        ///     ]);
+        /// ```
+        pub fn set_edges<T, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = V>,
+            V: std::convert::Into<
+                    crate::model::compilation_result_action::property_graph::GraphEdgeTable,
+                >,
+        {
+            use std::iter::Iterator;
+            self.edges = v.into_iter().map(|i| i.into()).collect();
+            self
+        }
+
+        /// Sets the value of [graph_body][crate::model::compilation_result_action::PropertyGraph::graph_body].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_dataform_v1::model::compilation_result_action::PropertyGraph;
+        /// let x = PropertyGraph::new().set_graph_body("example");
+        /// ```
+        pub fn set_graph_body<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+            self.graph_body = v.into();
+            self
+        }
+
+        /// Sets the value of [disabled][crate::model::compilation_result_action::PropertyGraph::disabled].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_dataform_v1::model::compilation_result_action::PropertyGraph;
+        /// let x = PropertyGraph::new().set_disabled(true);
+        /// ```
+        pub fn set_disabled<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+            self.disabled = v.into();
+            self
+        }
+    }
+
+    impl wkt::message::Message for PropertyGraph {
+        fn typename() -> &'static str {
+            "type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph"
+        }
+    }
+
+    /// Defines additional types related to [PropertyGraph].
+    pub mod property_graph {
+        #[allow(unused_imports)]
+        use super::*;
+
+        /// A node table entry in the property graph schema.
+        #[derive(Clone, Default, PartialEq)]
+        #[non_exhaustive]
+        pub struct GraphNodeTable {
+            /// Node table name.
+            pub node_name: std::string::String,
+
+            /// Backing table.
+            pub data_source: std::option::Option<crate::model::Target>,
+
+            /// Key columns.
+            pub keys: std::vec::Vec<std::string::String>,
+
+            /// Attached labels.
+            pub labels:
+                std::vec::Vec<crate::model::compilation_result_action::property_graph::GraphLabel>,
+
+            pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+        }
+
+        impl GraphNodeTable {
+            /// Creates a new default instance.
+            pub fn new() -> Self {
+                std::default::Default::default()
+            }
+
+            /// Sets the value of [node_name][crate::model::compilation_result_action::property_graph::GraphNodeTable::node_name].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphNodeTable;
+            /// let x = GraphNodeTable::new().set_node_name("example");
+            /// ```
+            pub fn set_node_name<T: std::convert::Into<std::string::String>>(
+                mut self,
+                v: T,
+            ) -> Self {
+                self.node_name = v.into();
+                self
+            }
+
+            /// Sets the value of [data_source][crate::model::compilation_result_action::property_graph::GraphNodeTable::data_source].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphNodeTable;
+            /// use google_cloud_dataform_v1::model::Target;
+            /// let x = GraphNodeTable::new().set_data_source(Target::default()/* use setters */);
+            /// ```
+            pub fn set_data_source<T>(mut self, v: T) -> Self
+            where
+                T: std::convert::Into<crate::model::Target>,
+            {
+                self.data_source = std::option::Option::Some(v.into());
+                self
+            }
+
+            /// Sets or clears the value of [data_source][crate::model::compilation_result_action::property_graph::GraphNodeTable::data_source].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphNodeTable;
+            /// use google_cloud_dataform_v1::model::Target;
+            /// let x = GraphNodeTable::new().set_or_clear_data_source(Some(Target::default()/* use setters */));
+            /// let x = GraphNodeTable::new().set_or_clear_data_source(None::<Target>);
+            /// ```
+            pub fn set_or_clear_data_source<T>(mut self, v: std::option::Option<T>) -> Self
+            where
+                T: std::convert::Into<crate::model::Target>,
+            {
+                self.data_source = v.map(|x| x.into());
+                self
+            }
+
+            /// Sets the value of [keys][crate::model::compilation_result_action::property_graph::GraphNodeTable::keys].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphNodeTable;
+            /// let x = GraphNodeTable::new().set_keys(["a", "b", "c"]);
+            /// ```
+            pub fn set_keys<T, V>(mut self, v: T) -> Self
+            where
+                T: std::iter::IntoIterator<Item = V>,
+                V: std::convert::Into<std::string::String>,
+            {
+                use std::iter::Iterator;
+                self.keys = v.into_iter().map(|i| i.into()).collect();
+                self
+            }
+
+            /// Sets the value of [labels][crate::model::compilation_result_action::property_graph::GraphNodeTable::labels].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphNodeTable;
+            /// use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphLabel;
+            /// let x = GraphNodeTable::new()
+            ///     .set_labels([
+            ///         GraphLabel::default()/* use setters */,
+            ///         GraphLabel::default()/* use (different) setters */,
+            ///     ]);
+            /// ```
+            pub fn set_labels<T, V>(mut self, v: T) -> Self
+            where
+                T: std::iter::IntoIterator<Item = V>,
+                V: std::convert::Into<
+                        crate::model::compilation_result_action::property_graph::GraphLabel,
+                    >,
+            {
+                use std::iter::Iterator;
+                self.labels = v.into_iter().map(|i| i.into()).collect();
+                self
+            }
+        }
+
+        impl wkt::message::Message for GraphNodeTable {
+            fn typename() -> &'static str {
+                "type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphNodeTable"
+            }
+        }
+
+        /// An edge table entry in the property graph schema.
+        #[derive(Clone, Default, PartialEq)]
+        #[non_exhaustive]
+        pub struct GraphEdgeTable {
+            /// Edge table name.
+            pub edge_name: std::string::String,
+
+            /// Backing table.
+            pub data_source: std::option::Option<crate::model::Target>,
+
+            /// Key columns.
+            pub keys: std::vec::Vec<std::string::String>,
+
+            /// Source endpoint.
+            pub source: std::option::Option<
+                crate::model::compilation_result_action::property_graph::GraphEndpoint,
+            >,
+
+            /// Destination endpoint.
+            pub destination: std::option::Option<
+                crate::model::compilation_result_action::property_graph::GraphEndpoint,
+            >,
+
+            /// Attached labels.
+            pub labels:
+                std::vec::Vec<crate::model::compilation_result_action::property_graph::GraphLabel>,
+
+            pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+        }
+
+        impl GraphEdgeTable {
+            /// Creates a new default instance.
+            pub fn new() -> Self {
+                std::default::Default::default()
+            }
+
+            /// Sets the value of [edge_name][crate::model::compilation_result_action::property_graph::GraphEdgeTable::edge_name].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphEdgeTable;
+            /// let x = GraphEdgeTable::new().set_edge_name("example");
+            /// ```
+            pub fn set_edge_name<T: std::convert::Into<std::string::String>>(
+                mut self,
+                v: T,
+            ) -> Self {
+                self.edge_name = v.into();
+                self
+            }
+
+            /// Sets the value of [data_source][crate::model::compilation_result_action::property_graph::GraphEdgeTable::data_source].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphEdgeTable;
+            /// use google_cloud_dataform_v1::model::Target;
+            /// let x = GraphEdgeTable::new().set_data_source(Target::default()/* use setters */);
+            /// ```
+            pub fn set_data_source<T>(mut self, v: T) -> Self
+            where
+                T: std::convert::Into<crate::model::Target>,
+            {
+                self.data_source = std::option::Option::Some(v.into());
+                self
+            }
+
+            /// Sets or clears the value of [data_source][crate::model::compilation_result_action::property_graph::GraphEdgeTable::data_source].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphEdgeTable;
+            /// use google_cloud_dataform_v1::model::Target;
+            /// let x = GraphEdgeTable::new().set_or_clear_data_source(Some(Target::default()/* use setters */));
+            /// let x = GraphEdgeTable::new().set_or_clear_data_source(None::<Target>);
+            /// ```
+            pub fn set_or_clear_data_source<T>(mut self, v: std::option::Option<T>) -> Self
+            where
+                T: std::convert::Into<crate::model::Target>,
+            {
+                self.data_source = v.map(|x| x.into());
+                self
+            }
+
+            /// Sets the value of [keys][crate::model::compilation_result_action::property_graph::GraphEdgeTable::keys].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphEdgeTable;
+            /// let x = GraphEdgeTable::new().set_keys(["a", "b", "c"]);
+            /// ```
+            pub fn set_keys<T, V>(mut self, v: T) -> Self
+            where
+                T: std::iter::IntoIterator<Item = V>,
+                V: std::convert::Into<std::string::String>,
+            {
+                use std::iter::Iterator;
+                self.keys = v.into_iter().map(|i| i.into()).collect();
+                self
+            }
+
+            /// Sets the value of [source][crate::model::compilation_result_action::property_graph::GraphEdgeTable::source].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphEdgeTable;
+            /// use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphEndpoint;
+            /// let x = GraphEdgeTable::new().set_source(GraphEndpoint::default()/* use setters */);
+            /// ```
+            pub fn set_source<T>(mut self, v: T) -> Self
+            where
+                T: std::convert::Into<
+                        crate::model::compilation_result_action::property_graph::GraphEndpoint,
+                    >,
+            {
+                self.source = std::option::Option::Some(v.into());
+                self
+            }
+
+            /// Sets or clears the value of [source][crate::model::compilation_result_action::property_graph::GraphEdgeTable::source].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphEdgeTable;
+            /// use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphEndpoint;
+            /// let x = GraphEdgeTable::new().set_or_clear_source(Some(GraphEndpoint::default()/* use setters */));
+            /// let x = GraphEdgeTable::new().set_or_clear_source(None::<GraphEndpoint>);
+            /// ```
+            pub fn set_or_clear_source<T>(mut self, v: std::option::Option<T>) -> Self
+            where
+                T: std::convert::Into<
+                        crate::model::compilation_result_action::property_graph::GraphEndpoint,
+                    >,
+            {
+                self.source = v.map(|x| x.into());
+                self
+            }
+
+            /// Sets the value of [destination][crate::model::compilation_result_action::property_graph::GraphEdgeTable::destination].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphEdgeTable;
+            /// use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphEndpoint;
+            /// let x = GraphEdgeTable::new().set_destination(GraphEndpoint::default()/* use setters */);
+            /// ```
+            pub fn set_destination<T>(mut self, v: T) -> Self
+            where
+                T: std::convert::Into<
+                        crate::model::compilation_result_action::property_graph::GraphEndpoint,
+                    >,
+            {
+                self.destination = std::option::Option::Some(v.into());
+                self
+            }
+
+            /// Sets or clears the value of [destination][crate::model::compilation_result_action::property_graph::GraphEdgeTable::destination].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphEdgeTable;
+            /// use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphEndpoint;
+            /// let x = GraphEdgeTable::new().set_or_clear_destination(Some(GraphEndpoint::default()/* use setters */));
+            /// let x = GraphEdgeTable::new().set_or_clear_destination(None::<GraphEndpoint>);
+            /// ```
+            pub fn set_or_clear_destination<T>(mut self, v: std::option::Option<T>) -> Self
+            where
+                T: std::convert::Into<
+                        crate::model::compilation_result_action::property_graph::GraphEndpoint,
+                    >,
+            {
+                self.destination = v.map(|x| x.into());
+                self
+            }
+
+            /// Sets the value of [labels][crate::model::compilation_result_action::property_graph::GraphEdgeTable::labels].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphEdgeTable;
+            /// use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphLabel;
+            /// let x = GraphEdgeTable::new()
+            ///     .set_labels([
+            ///         GraphLabel::default()/* use setters */,
+            ///         GraphLabel::default()/* use (different) setters */,
+            ///     ]);
+            /// ```
+            pub fn set_labels<T, V>(mut self, v: T) -> Self
+            where
+                T: std::iter::IntoIterator<Item = V>,
+                V: std::convert::Into<
+                        crate::model::compilation_result_action::property_graph::GraphLabel,
+                    >,
+            {
+                use std::iter::Iterator;
+                self.labels = v.into_iter().map(|i| i.into()).collect();
+                self
+            }
+        }
+
+        impl wkt::message::Message for GraphEdgeTable {
+            fn typename() -> &'static str {
+                "type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphEdgeTable"
+            }
+        }
+
+        /// A label attached to a node table or edge table.
+        #[derive(Clone, Default, PartialEq)]
+        #[non_exhaustive]
+        pub struct GraphLabel {
+            /// Label name.
+            pub label_name: std::string::String,
+
+            /// Human-readable description of the label.
+            pub description: std::string::String,
+
+            /// Alternative names for the label.
+            pub synonyms: std::vec::Vec<std::string::String>,
+
+            /// Fields exposed by this label.
+            pub fields:
+                std::vec::Vec<crate::model::compilation_result_action::property_graph::GraphField>,
+
+            /// If true, expose all source columns as fields.
+            pub all_columns: bool,
+
+            /// Columns to exclude when all_columns is true.
+            pub excluded_columns: std::vec::Vec<std::string::String>,
+
+            /// Whether this is the default label for its container.
+            pub is_default: bool,
+
+            pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+        }
+
+        impl GraphLabel {
+            /// Creates a new default instance.
+            pub fn new() -> Self {
+                std::default::Default::default()
+            }
+
+            /// Sets the value of [label_name][crate::model::compilation_result_action::property_graph::GraphLabel::label_name].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphLabel;
+            /// let x = GraphLabel::new().set_label_name("example");
+            /// ```
+            pub fn set_label_name<T: std::convert::Into<std::string::String>>(
+                mut self,
+                v: T,
+            ) -> Self {
+                self.label_name = v.into();
+                self
+            }
+
+            /// Sets the value of [description][crate::model::compilation_result_action::property_graph::GraphLabel::description].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphLabel;
+            /// let x = GraphLabel::new().set_description("example");
+            /// ```
+            pub fn set_description<T: std::convert::Into<std::string::String>>(
+                mut self,
+                v: T,
+            ) -> Self {
+                self.description = v.into();
+                self
+            }
+
+            /// Sets the value of [synonyms][crate::model::compilation_result_action::property_graph::GraphLabel::synonyms].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphLabel;
+            /// let x = GraphLabel::new().set_synonyms(["a", "b", "c"]);
+            /// ```
+            pub fn set_synonyms<T, V>(mut self, v: T) -> Self
+            where
+                T: std::iter::IntoIterator<Item = V>,
+                V: std::convert::Into<std::string::String>,
+            {
+                use std::iter::Iterator;
+                self.synonyms = v.into_iter().map(|i| i.into()).collect();
+                self
+            }
+
+            /// Sets the value of [fields][crate::model::compilation_result_action::property_graph::GraphLabel::fields].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphLabel;
+            /// use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphField;
+            /// let x = GraphLabel::new()
+            ///     .set_fields([
+            ///         GraphField::default()/* use setters */,
+            ///         GraphField::default()/* use (different) setters */,
+            ///     ]);
+            /// ```
+            pub fn set_fields<T, V>(mut self, v: T) -> Self
+            where
+                T: std::iter::IntoIterator<Item = V>,
+                V: std::convert::Into<
+                        crate::model::compilation_result_action::property_graph::GraphField,
+                    >,
+            {
+                use std::iter::Iterator;
+                self.fields = v.into_iter().map(|i| i.into()).collect();
+                self
+            }
+
+            /// Sets the value of [all_columns][crate::model::compilation_result_action::property_graph::GraphLabel::all_columns].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphLabel;
+            /// let x = GraphLabel::new().set_all_columns(true);
+            /// ```
+            pub fn set_all_columns<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+                self.all_columns = v.into();
+                self
+            }
+
+            /// Sets the value of [excluded_columns][crate::model::compilation_result_action::property_graph::GraphLabel::excluded_columns].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphLabel;
+            /// let x = GraphLabel::new().set_excluded_columns(["a", "b", "c"]);
+            /// ```
+            pub fn set_excluded_columns<T, V>(mut self, v: T) -> Self
+            where
+                T: std::iter::IntoIterator<Item = V>,
+                V: std::convert::Into<std::string::String>,
+            {
+                use std::iter::Iterator;
+                self.excluded_columns = v.into_iter().map(|i| i.into()).collect();
+                self
+            }
+
+            /// Sets the value of [is_default][crate::model::compilation_result_action::property_graph::GraphLabel::is_default].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphLabel;
+            /// let x = GraphLabel::new().set_is_default(true);
+            /// ```
+            pub fn set_is_default<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+                self.is_default = v.into();
+                self
+            }
+        }
+
+        impl wkt::message::Message for GraphLabel {
+            fn typename() -> &'static str {
+                "type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphLabel"
+            }
+        }
+
+        /// A field exposed by a label.
+        #[derive(Clone, Default, PartialEq)]
+        #[non_exhaustive]
+        pub struct GraphField {
+            /// Field name.
+            pub field_name: std::string::String,
+
+            /// Optional SQL expression. If empty, maps to a source column.
+            pub expression: std::string::String,
+
+            /// Human-readable description of the field.
+            pub description: std::string::String,
+
+            /// Alternative names for the field.
+            pub synonyms: std::vec::Vec<std::string::String>,
+
+            pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+        }
+
+        impl GraphField {
+            /// Creates a new default instance.
+            pub fn new() -> Self {
+                std::default::Default::default()
+            }
+
+            /// Sets the value of [field_name][crate::model::compilation_result_action::property_graph::GraphField::field_name].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphField;
+            /// let x = GraphField::new().set_field_name("example");
+            /// ```
+            pub fn set_field_name<T: std::convert::Into<std::string::String>>(
+                mut self,
+                v: T,
+            ) -> Self {
+                self.field_name = v.into();
+                self
+            }
+
+            /// Sets the value of [expression][crate::model::compilation_result_action::property_graph::GraphField::expression].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphField;
+            /// let x = GraphField::new().set_expression("example");
+            /// ```
+            pub fn set_expression<T: std::convert::Into<std::string::String>>(
+                mut self,
+                v: T,
+            ) -> Self {
+                self.expression = v.into();
+                self
+            }
+
+            /// Sets the value of [description][crate::model::compilation_result_action::property_graph::GraphField::description].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphField;
+            /// let x = GraphField::new().set_description("example");
+            /// ```
+            pub fn set_description<T: std::convert::Into<std::string::String>>(
+                mut self,
+                v: T,
+            ) -> Self {
+                self.description = v.into();
+                self
+            }
+
+            /// Sets the value of [synonyms][crate::model::compilation_result_action::property_graph::GraphField::synonyms].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphField;
+            /// let x = GraphField::new().set_synonyms(["a", "b", "c"]);
+            /// ```
+            pub fn set_synonyms<T, V>(mut self, v: T) -> Self
+            where
+                T: std::iter::IntoIterator<Item = V>,
+                V: std::convert::Into<std::string::String>,
+            {
+                use std::iter::Iterator;
+                self.synonyms = v.into_iter().map(|i| i.into()).collect();
+                self
+            }
+        }
+
+        impl wkt::message::Message for GraphField {
+            fn typename() -> &'static str {
+                "type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphField"
+            }
+        }
+
+        /// Join specification linking an edge table to a node table.
+        #[derive(Clone, Default, PartialEq)]
+        #[non_exhaustive]
+        pub struct GraphEndpoint {
+            /// Referenced node table name.
+            pub node: std::string::String,
+
+            /// Join columns on the edge table.
+            pub edge_columns: std::vec::Vec<std::string::String>,
+
+            /// Join columns on the node table.
+            pub node_columns: std::vec::Vec<std::string::String>,
+
+            pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+        }
+
+        impl GraphEndpoint {
+            /// Creates a new default instance.
+            pub fn new() -> Self {
+                std::default::Default::default()
+            }
+
+            /// Sets the value of [node][crate::model::compilation_result_action::property_graph::GraphEndpoint::node].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphEndpoint;
+            /// let x = GraphEndpoint::new().set_node("example");
+            /// ```
+            pub fn set_node<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+                self.node = v.into();
+                self
+            }
+
+            /// Sets the value of [edge_columns][crate::model::compilation_result_action::property_graph::GraphEndpoint::edge_columns].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphEndpoint;
+            /// let x = GraphEndpoint::new().set_edge_columns(["a", "b", "c"]);
+            /// ```
+            pub fn set_edge_columns<T, V>(mut self, v: T) -> Self
+            where
+                T: std::iter::IntoIterator<Item = V>,
+                V: std::convert::Into<std::string::String>,
+            {
+                use std::iter::Iterator;
+                self.edge_columns = v.into_iter().map(|i| i.into()).collect();
+                self
+            }
+
+            /// Sets the value of [node_columns][crate::model::compilation_result_action::property_graph::GraphEndpoint::node_columns].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_dataform_v1::model::compilation_result_action::property_graph::GraphEndpoint;
+            /// let x = GraphEndpoint::new().set_node_columns(["a", "b", "c"]);
+            /// ```
+            pub fn set_node_columns<T, V>(mut self, v: T) -> Self
+            where
+                T: std::iter::IntoIterator<Item = V>,
+                V: std::convert::Into<std::string::String>,
+            {
+                use std::iter::Iterator;
+                self.node_columns = v.into_iter().map(|i| i.into()).collect();
+                self
+            }
+        }
+
+        impl wkt::message::Message for GraphEndpoint {
+            fn typename() -> &'static str {
+                "type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphEndpoint"
+            }
+        }
+    }
+
     /// Simplified load configuration for actions
     #[derive(Clone, Default, PartialEq)]
     #[non_exhaustive]
@@ -12305,6 +13165,8 @@ pub mod compilation_result_action {
         BigqueryUnitTest(
             std::boxed::Box<crate::model::compilation_result_action::BigQueryUnitTest>,
         ),
+        /// The property graph created by this action.
+        PropertyGraph(std::boxed::Box<crate::model::compilation_result_action::PropertyGraph>),
     }
 }
 
@@ -12992,6 +13854,16 @@ pub struct InvocationConfig {
     /// Optional. Maximum number of actions that can be executed concurrently.
     pub concurrent_actions_limit: std::option::Option<i32>,
 
+    /// Optional. Override for OpenLineage emission (set on an invocation or a
+    /// WorkflowConfig).
+    pub lineage_emission_mode:
+        std::option::Option<crate::model::invocation_config::LineageEmissionMode>,
+
+    /// Output only. Indicates whether OpenLineage events are emitted for actions
+    /// in this workflow invocation. Reflects the resolved emission state (from
+    /// `workflow_settings.yaml` and `lineage_emission_mode`).
+    pub effective_lineage_emission_mode: crate::model::invocation_config::LineageEmissionMode,
+
     /// Optional. Specifies the execution mode for the workflow invocation.
     pub execution_mode: crate::model::invocation_config::ExecutionMode,
 
@@ -13193,6 +14065,60 @@ impl InvocationConfig {
         T: std::convert::Into<i32>,
     {
         self.concurrent_actions_limit = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [lineage_emission_mode][crate::model::InvocationConfig::lineage_emission_mode].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataform_v1::model::InvocationConfig;
+    /// use google_cloud_dataform_v1::model::invocation_config::LineageEmissionMode;
+    /// let x0 = InvocationConfig::new().set_lineage_emission_mode(LineageEmissionMode::Enabled);
+    /// let x1 = InvocationConfig::new().set_lineage_emission_mode(LineageEmissionMode::Disabled);
+    /// ```
+    pub fn set_lineage_emission_mode<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::invocation_config::LineageEmissionMode>,
+    {
+        self.lineage_emission_mode = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [lineage_emission_mode][crate::model::InvocationConfig::lineage_emission_mode].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataform_v1::model::InvocationConfig;
+    /// use google_cloud_dataform_v1::model::invocation_config::LineageEmissionMode;
+    /// let x0 = InvocationConfig::new().set_or_clear_lineage_emission_mode(Some(LineageEmissionMode::Enabled));
+    /// let x1 = InvocationConfig::new().set_or_clear_lineage_emission_mode(Some(LineageEmissionMode::Disabled));
+    /// let x_none = InvocationConfig::new().set_or_clear_lineage_emission_mode(None::<LineageEmissionMode>);
+    /// ```
+    pub fn set_or_clear_lineage_emission_mode<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::invocation_config::LineageEmissionMode>,
+    {
+        self.lineage_emission_mode = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [effective_lineage_emission_mode][crate::model::InvocationConfig::effective_lineage_emission_mode].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataform_v1::model::InvocationConfig;
+    /// use google_cloud_dataform_v1::model::invocation_config::LineageEmissionMode;
+    /// let x0 = InvocationConfig::new().set_effective_lineage_emission_mode(LineageEmissionMode::Enabled);
+    /// let x1 = InvocationConfig::new().set_effective_lineage_emission_mode(LineageEmissionMode::Disabled);
+    /// ```
+    pub fn set_effective_lineage_emission_mode<
+        T: std::convert::Into<crate::model::invocation_config::LineageEmissionMode>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.effective_lineage_emission_mode = v.into();
         self
     }
 
@@ -13431,6 +14357,139 @@ pub mod invocation_config {
         {
             deserializer.deserialize_any(wkt::internal::EnumVisitor::<QueryPriority>::new(
                 ".google.cloud.dataform.v1.InvocationConfig.QueryPriority",
+            ))
+        }
+    }
+
+    /// Override for OpenLineage emission. When unset,
+    /// the `lineage.enabled` value from `workflow_settings.yaml` is used.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum LineageEmissionMode {
+        /// Default. Yaml value from `workflow_settings.yaml` is used.
+        Unspecified,
+        /// Emit OpenLineage events for this invocation.
+        Enabled,
+        /// Suppress OpenLineage events for this invocation.
+        Disabled,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [LineageEmissionMode::value] or
+        /// [LineageEmissionMode::name].
+        UnknownValue(lineage_emission_mode::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod lineage_emission_mode {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl LineageEmissionMode {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Enabled => std::option::Option::Some(1),
+                Self::Disabled => std::option::Option::Some(2),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("LINEAGE_EMISSION_MODE_UNSPECIFIED"),
+                Self::Enabled => std::option::Option::Some("ENABLED"),
+                Self::Disabled => std::option::Option::Some("DISABLED"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for LineageEmissionMode {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for LineageEmissionMode {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for LineageEmissionMode {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Enabled,
+                2 => Self::Disabled,
+                _ => Self::UnknownValue(lineage_emission_mode::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for LineageEmissionMode {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "LINEAGE_EMISSION_MODE_UNSPECIFIED" => Self::Unspecified,
+                "ENABLED" => Self::Enabled,
+                "DISABLED" => Self::Disabled,
+                _ => Self::UnknownValue(lineage_emission_mode::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for LineageEmissionMode {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Enabled => serializer.serialize_i32(1),
+                Self::Disabled => serializer.serialize_i32(2),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for LineageEmissionMode {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<LineageEmissionMode>::new(
+                ".google.cloud.dataform.v1.InvocationConfig.LineageEmissionMode",
             ))
         }
     }

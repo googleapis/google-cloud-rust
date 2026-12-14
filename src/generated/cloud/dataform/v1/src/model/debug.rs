@@ -1521,6 +1521,96 @@ impl std::fmt::Debug for super::compilation_result_action::BigQueryUnitTest {
     }
 }
 
+impl std::fmt::Debug for super::compilation_result_action::PropertyGraph {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("PropertyGraph");
+        debug_struct.field("dependency_targets", &self.dependency_targets);
+        debug_struct.field("description", &self.description);
+        debug_struct.field("nodes", &self.nodes);
+        debug_struct.field("edges", &self.edges);
+        debug_struct.field("graph_body", &self.graph_body);
+        debug_struct.field("disabled", &self.disabled);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::compilation_result_action::property_graph::GraphNodeTable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("GraphNodeTable");
+        debug_struct.field("node_name", &self.node_name);
+        debug_struct.field("data_source", &self.data_source);
+        debug_struct.field("keys", &self.keys);
+        debug_struct.field("labels", &self.labels);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::compilation_result_action::property_graph::GraphEdgeTable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("GraphEdgeTable");
+        debug_struct.field("edge_name", &self.edge_name);
+        debug_struct.field("data_source", &self.data_source);
+        debug_struct.field("keys", &self.keys);
+        debug_struct.field("source", &self.source);
+        debug_struct.field("destination", &self.destination);
+        debug_struct.field("labels", &self.labels);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::compilation_result_action::property_graph::GraphLabel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("GraphLabel");
+        debug_struct.field("label_name", &self.label_name);
+        debug_struct.field("description", &self.description);
+        debug_struct.field("synonyms", &self.synonyms);
+        debug_struct.field("fields", &self.fields);
+        debug_struct.field("all_columns", &self.all_columns);
+        debug_struct.field("excluded_columns", &self.excluded_columns);
+        debug_struct.field("is_default", &self.is_default);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::compilation_result_action::property_graph::GraphField {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("GraphField");
+        debug_struct.field("field_name", &self.field_name);
+        debug_struct.field("expression", &self.expression);
+        debug_struct.field("description", &self.description);
+        debug_struct.field("synonyms", &self.synonyms);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::compilation_result_action::property_graph::GraphEndpoint {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("GraphEndpoint");
+        debug_struct.field("node", &self.node);
+        debug_struct.field("edge_columns", &self.edge_columns);
+        debug_struct.field("node_columns", &self.node_columns);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
 impl std::fmt::Debug for super::compilation_result_action::LoadConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("LoadConfig");
@@ -1638,6 +1728,11 @@ impl std::fmt::Debug for super::InvocationConfig {
         debug_struct.field("end_user_auth_config", &self.end_user_auth_config);
         debug_struct.field("query_priority", &self.query_priority);
         debug_struct.field("concurrent_actions_limit", &self.concurrent_actions_limit);
+        debug_struct.field("lineage_emission_mode", &self.lineage_emission_mode);
+        debug_struct.field(
+            "effective_lineage_emission_mode",
+            &self.effective_lineage_emission_mode,
+        );
         debug_struct.field("execution_mode", &self.execution_mode);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);

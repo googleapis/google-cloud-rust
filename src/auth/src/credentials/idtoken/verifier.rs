@@ -190,6 +190,8 @@ impl Verifier {
 
         let mut validation = Validation::new(ALLOWED_ALGORITHM);
         validation.leeway = self.clock_skew.as_secs();
+        validation.set_required_spec_claims(&["exp", "iss", "aud"]);
+        validation.validate_nbf = true;
         // TODO(#3591): Support TPC/REP that can have different issuers
         validation.set_issuer(ID_TOKEN_ISSUERS);
         validation.set_audience(&self.audiences);
@@ -215,21 +217,26 @@ impl Verifier {
 
         let claims = token.claims;
         if let Some(email) = expected_email {
-            let email_verified = claims["email_verified"]
+            let email_verified = claims
+                .get("email_verified")
+                .ok_or_else(|| {
+                    Error::invalid_field("email_verified", "email_verified claim is missing")
+                })?
                 .as_bool()
-                .ok_or(Error::invalid_field(
-                    "email_verified",
-                    "email_verified claim is missing",
-                ))?;
+                .ok_or_else(|| {
+                    Error::invalid_field("email_verified", "email_verified claim is not a boolean")
+                })?;
             if !email_verified {
                 return Err(Error::invalid_field(
                     "email_verified",
                     "email_verified claim value is `false`",
                 ));
             }
-            let token_email = claims["email"]
+            let token_email = claims
+                .get("email")
+                .ok_or_else(|| Error::invalid_field("email", "email claim is missing"))?
                 .as_str()
-                .ok_or_else(|| Error::invalid_field("email", "email claim is missing"))?;
+                .ok_or_else(|| Error::invalid_field("email", "email claim is not a string"))?;
             if !email.eq(token_email) {
                 let err_msg = format!("expected `{email}`, but found `{token_email}`");
                 return Err(Error::invalid_field("email", err_msg));
@@ -544,6 +551,93 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
+    async fn test_verify_missing_email_verified() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(json_encoded(create_rsa256_jwk_set_response())),
+        );
+
+        let audience = "https://example.com";
+        let email = "test@example.com";
+        let mut claims = HashMap::new();
+        claims.insert("email", email.into());
+        let token = generate_test_id_token_with_claims(audience, claims);
+
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .with_email(email)
+            .build();
+
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`email_verified`"), "{err}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_verify_missing_email() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(json_encoded(create_rsa256_jwk_set_response())),
+        );
+
+        let audience = "https://example.com";
+        let mut claims = HashMap::new();
+        claims.insert("email_verified", true.into());
+        let token = generate_test_id_token_with_claims(audience, claims);
+
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .with_email("test@example.com")
+            .build();
+
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`email`"), "{err}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_verify_invalid_email_claim_types() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(json_encoded(create_rsa256_jwk_set_response())),
+        );
+
+        let audience = "https://example.com";
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .with_email("test@example.com")
+            .build();
+
+        let mut bad_verified = HashMap::new();
+        bad_verified.insert("email", "test@example.com".into());
+        bad_verified.insert("email_verified", "true".into());
+        let token = generate_test_id_token_with_claims(audience, bad_verified);
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`email_verified`"), "{err}");
+
+        let mut bad_email = HashMap::new();
+        bad_email.insert("email", 123.into());
+        bad_email.insert("email_verified", true.into());
+        let token = generate_test_id_token_with_claims(audience, bad_email);
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`email`"), "{err}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn test_verify_clock_skew() -> TestResult {
         let server = Server::run();
         server.expect(
@@ -797,6 +891,127 @@ pub(crate) mod tests {
             let token = token_with_algorithm(alg, TEST_KEY_ID);
             let err = verifier.verify(&token).await.unwrap_err();
             assert!(err.is_invalid(), "{alg:?}: {err:?}");
+        }
+
+        Ok(())
+    }
+
+    fn sign_rs256_raw(claims: &Value) -> String {
+        let mut header = Header::new(Algorithm::RS256);
+        header.kid = Some(TEST_KEY_ID.to_string());
+        let private_cert = crate::credentials::tests::RSA_PRIVATE_KEY
+            .to_pkcs1_der()
+            .expect("Failed to encode private key to PKCS#1 DER");
+        let private_key = EncodingKey::from_rsa_der(private_cert.as_bytes());
+        jsonwebtoken::encode(&header, claims, &private_key).expect("failed to encode jwt")
+    }
+
+    #[tokio::test]
+    async fn test_verify_missing_or_null_required_claims() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(json_encoded(create_rsa256_jwk_set_response())),
+        );
+
+        let audience = "https://example.com";
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .build();
+        let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+
+        let cases = [
+            (
+                "iss",
+                serde_json::json!({ "aud": audience, "exp": now + 3600 }),
+            ),
+            (
+                "iss",
+                serde_json::json!({ "iss": null, "aud": audience, "exp": now + 3600 }),
+            ),
+            (
+                "aud",
+                serde_json::json!({ "iss": "accounts.google.com", "exp": now + 3600 }),
+            ),
+            (
+                "aud",
+                serde_json::json!({ "iss": "accounts.google.com", "aud": null, "exp": now + 3600 }),
+            ),
+            (
+                "exp",
+                serde_json::json!({ "iss": "accounts.google.com", "aud": audience }),
+            ),
+            (
+                "exp",
+                serde_json::json!({ "iss": "accounts.google.com", "aud": audience, "exp": null }),
+            ),
+        ];
+
+        for (field, payload) in cases {
+            let token = sign_rs256_raw(&payload);
+            let err = verifier.verify(&token).await.unwrap_err();
+            assert!(err.is_invalid(), "{field} ({payload}): {err:?}");
+            assert!(
+                err.to_string().contains(&format!("`{field}`")),
+                "{field} ({payload}): {err}"
+            );
+        }
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_verify_invalid_nbf_rejected() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(json_encoded(create_rsa256_jwk_set_response())),
+        );
+
+        let audience = "https://example.com";
+        let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .build();
+
+        let cases: [Value; 3] = [(now + 120).into(), Value::Null, "not-a-timestamp".into()];
+        for nbf in cases {
+            let mut claims = HashMap::new();
+            claims.insert("nbf", nbf.clone());
+            let token = generate_test_id_token_with_claims(audience, claims);
+
+            let err = verifier.verify(&token).await.unwrap_err();
+            assert!(err.is_invalid(), "nbf={nbf}: {err:?}");
+        }
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_verify_valid_nbf_accepted() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(json_encoded(create_rsa256_jwk_set_response())),
+        );
+
+        let audience = "https://example.com";
+        let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .build();
+
+        // Omitted nbf, past nbf, and slightly-future nbf within default 10s skew all pass.
+        for nbf in [None, Some(now - 60), Some(now + 5)] {
+            let mut claims = HashMap::new();
+            if let Some(nbf) = nbf {
+                claims.insert("nbf", nbf.into());
+            }
+            let token = generate_test_id_token_with_claims(audience, claims);
+            verifier.verify(&token).await?;
         }
 
         Ok(())
