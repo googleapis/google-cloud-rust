@@ -13954,8 +13954,9 @@ pub mod table {
     #[derive(Clone, Default, PartialEq)]
     #[non_exhaustive]
     pub struct AutomatedBackupPolicy {
-        /// Required. How long the automated backups should be retained. Values must
-        /// be at least 3 days and at most 90 days.
+        /// Optional. How long the automated backups should be retained. Values must
+        /// be at least 3 days and at most 90 days. Required unless automated backups
+        /// are disabled.
         pub retention_period: std::option::Option<wkt::Duration>,
 
         /// How frequently automated backups should occur. The only supported value

@@ -1,5 +1,5 @@
 {
-    "api_description": "Provides insights capability on Google Cloud Storage",
+    "api_description": "Provides insights capability on Google Cloud Storage.",
     "api_id": "storageinsights.googleapis.com",
     "api_shortname": "storageinsights",
     "client_documentation": "https://docs.rs/google-cloud-storageinsights-v1/latest",

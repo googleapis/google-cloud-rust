@@ -10597,6 +10597,7 @@ impl<'de> serde::de::Deserialize<'de> for super::CompilationResultAction {
             __notebook,
             __data_preparation,
             __bigquery_unit_test,
+            __property_graph,
             __target,
             __canonical_target,
             __file_path,
@@ -10630,6 +10631,8 @@ impl<'de> serde::de::Deserialize<'de> for super::CompilationResultAction {
                             "data_preparation" => Ok(__FieldTag::__data_preparation),
                             "bigqueryUnitTest" => Ok(__FieldTag::__bigquery_unit_test),
                             "bigquery_unit_test" => Ok(__FieldTag::__bigquery_unit_test),
+                            "propertyGraph" => Ok(__FieldTag::__property_graph),
+                            "property_graph" => Ok(__FieldTag::__property_graph),
                             "target" => Ok(__FieldTag::__target),
                             "canonicalTarget" => Ok(__FieldTag::__canonical_target),
                             "canonical_target" => Ok(__FieldTag::__canonical_target),
@@ -10798,6 +10801,23 @@ impl<'de> serde::de::Deserialize<'de> for super::CompilationResultAction {
                             result.compiled_object = std::option::Option::Some(
                                 crate::model::compilation_result_action::CompiledObject::BigqueryUnitTest(
                                     map.next_value::<std::option::Option<std::boxed::Box<crate::model::compilation_result_action::BigQueryUnitTest>>>()?.unwrap_or_default()
+                                ),
+                            );
+                        }
+                        __FieldTag::__property_graph => {
+                            if !fields.insert(__FieldTag::__property_graph) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for property_graph",
+                                ));
+                            }
+                            if result.compiled_object.is_some() {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for `compiled_object`, a oneof with full ID .google.cloud.dataform.v1.CompilationResultAction.property_graph, latest field was propertyGraph",
+                                ));
+                            }
+                            result.compiled_object = std::option::Option::Some(
+                                crate::model::compilation_result_action::CompiledObject::PropertyGraph(
+                                    map.next_value::<std::option::Option<std::boxed::Box<crate::model::compilation_result_action::PropertyGraph>>>()?.unwrap_or_default()
                                 ),
                             );
                         }
@@ -12278,6 +12298,767 @@ impl<'de> serde::de::Deserialize<'de> for super::compilation_result_action::BigQ
 }
 
 #[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::compilation_result_action::PropertyGraph {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __dependency_targets,
+            __description,
+            __nodes,
+            __edges,
+            __graph_body,
+            __disabled,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for PropertyGraph")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "dependencyTargets" => Ok(__FieldTag::__dependency_targets),
+                            "dependency_targets" => Ok(__FieldTag::__dependency_targets),
+                            "description" => Ok(__FieldTag::__description),
+                            "nodes" => Ok(__FieldTag::__nodes),
+                            "edges" => Ok(__FieldTag::__edges),
+                            "graphBody" => Ok(__FieldTag::__graph_body),
+                            "graph_body" => Ok(__FieldTag::__graph_body),
+                            "disabled" => Ok(__FieldTag::__disabled),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::compilation_result_action::PropertyGraph;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct PropertyGraph")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__dependency_targets => {
+                            if !fields.insert(__FieldTag::__dependency_targets) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for dependency_targets",
+                                ));
+                            }
+                            result.dependency_targets = map.next_value::<std::option::Option<std::vec::Vec<crate::model::Target>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__description => {
+                            if !fields.insert(__FieldTag::__description) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for description",
+                                ));
+                            }
+                            result.description = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__nodes => {
+                            if !fields.insert(__FieldTag::__nodes) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for nodes",
+                                ));
+                            }
+                            result.nodes = map.next_value::<std::option::Option<std::vec::Vec<crate::model::compilation_result_action::property_graph::GraphNodeTable>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__edges => {
+                            if !fields.insert(__FieldTag::__edges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for edges",
+                                ));
+                            }
+                            result.edges = map.next_value::<std::option::Option<std::vec::Vec<crate::model::compilation_result_action::property_graph::GraphEdgeTable>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__graph_body => {
+                            if !fields.insert(__FieldTag::__graph_body) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for graph_body",
+                                ));
+                            }
+                            result.graph_body = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__disabled => {
+                            if !fields.insert(__FieldTag::__disabled) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for disabled",
+                                ));
+                            }
+                            result.disabled = map
+                                .next_value::<std::option::Option<bool>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de>
+    for super::compilation_result_action::property_graph::GraphNodeTable
+{
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __node_name,
+            __data_source,
+            __keys,
+            __labels,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for GraphNodeTable")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "nodeName" => Ok(__FieldTag::__node_name),
+                            "node_name" => Ok(__FieldTag::__node_name),
+                            "dataSource" => Ok(__FieldTag::__data_source),
+                            "data_source" => Ok(__FieldTag::__data_source),
+                            "keys" => Ok(__FieldTag::__keys),
+                            "labels" => Ok(__FieldTag::__labels),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::compilation_result_action::property_graph::GraphNodeTable;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct GraphNodeTable")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__node_name => {
+                            if !fields.insert(__FieldTag::__node_name) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for node_name",
+                                ));
+                            }
+                            result.node_name = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__data_source => {
+                            if !fields.insert(__FieldTag::__data_source) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for data_source",
+                                ));
+                            }
+                            result.data_source =
+                                map.next_value::<std::option::Option<crate::model::Target>>()?;
+                        }
+                        __FieldTag::__keys => {
+                            if !fields.insert(__FieldTag::__keys) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for keys",
+                                ));
+                            }
+                            result.keys = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__labels => {
+                            if !fields.insert(__FieldTag::__labels) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for labels",
+                                ));
+                            }
+                            result.labels = map.next_value::<std::option::Option<std::vec::Vec<crate::model::compilation_result_action::property_graph::GraphLabel>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de>
+    for super::compilation_result_action::property_graph::GraphEdgeTable
+{
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __edge_name,
+            __data_source,
+            __keys,
+            __source,
+            __destination,
+            __labels,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for GraphEdgeTable")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "edgeName" => Ok(__FieldTag::__edge_name),
+                            "edge_name" => Ok(__FieldTag::__edge_name),
+                            "dataSource" => Ok(__FieldTag::__data_source),
+                            "data_source" => Ok(__FieldTag::__data_source),
+                            "keys" => Ok(__FieldTag::__keys),
+                            "source" => Ok(__FieldTag::__source),
+                            "destination" => Ok(__FieldTag::__destination),
+                            "labels" => Ok(__FieldTag::__labels),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::compilation_result_action::property_graph::GraphEdgeTable;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct GraphEdgeTable")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__edge_name => {
+                            if !fields.insert(__FieldTag::__edge_name) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for edge_name",
+                                ));
+                            }
+                            result.edge_name = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__data_source => {
+                            if !fields.insert(__FieldTag::__data_source) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for data_source",
+                                ));
+                            }
+                            result.data_source =
+                                map.next_value::<std::option::Option<crate::model::Target>>()?;
+                        }
+                        __FieldTag::__keys => {
+                            if !fields.insert(__FieldTag::__keys) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for keys",
+                                ));
+                            }
+                            result.keys = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__source => {
+                            if !fields.insert(__FieldTag::__source) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for source",
+                                ));
+                            }
+                            result.source = map.next_value::<std::option::Option<crate::model::compilation_result_action::property_graph::GraphEndpoint>>()?
+                                ;
+                        }
+                        __FieldTag::__destination => {
+                            if !fields.insert(__FieldTag::__destination) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for destination",
+                                ));
+                            }
+                            result.destination = map.next_value::<std::option::Option<crate::model::compilation_result_action::property_graph::GraphEndpoint>>()?
+                                ;
+                        }
+                        __FieldTag::__labels => {
+                            if !fields.insert(__FieldTag::__labels) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for labels",
+                                ));
+                            }
+                            result.labels = map.next_value::<std::option::Option<std::vec::Vec<crate::model::compilation_result_action::property_graph::GraphLabel>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de>
+    for super::compilation_result_action::property_graph::GraphLabel
+{
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __label_name,
+            __description,
+            __synonyms,
+            __fields,
+            __all_columns,
+            __excluded_columns,
+            __is_default,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for GraphLabel")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "labelName" => Ok(__FieldTag::__label_name),
+                            "label_name" => Ok(__FieldTag::__label_name),
+                            "description" => Ok(__FieldTag::__description),
+                            "synonyms" => Ok(__FieldTag::__synonyms),
+                            "fields" => Ok(__FieldTag::__fields),
+                            "allColumns" => Ok(__FieldTag::__all_columns),
+                            "all_columns" => Ok(__FieldTag::__all_columns),
+                            "excludedColumns" => Ok(__FieldTag::__excluded_columns),
+                            "excluded_columns" => Ok(__FieldTag::__excluded_columns),
+                            "isDefault" => Ok(__FieldTag::__is_default),
+                            "is_default" => Ok(__FieldTag::__is_default),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::compilation_result_action::property_graph::GraphLabel;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct GraphLabel")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__label_name => {
+                            if !fields.insert(__FieldTag::__label_name) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for label_name",
+                                ));
+                            }
+                            result.label_name = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__description => {
+                            if !fields.insert(__FieldTag::__description) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for description",
+                                ));
+                            }
+                            result.description = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__synonyms => {
+                            if !fields.insert(__FieldTag::__synonyms) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for synonyms",
+                                ));
+                            }
+                            result.synonyms = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__fields => {
+                            if !fields.insert(__FieldTag::__fields) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for fields",
+                                ));
+                            }
+                            result.fields = map.next_value::<std::option::Option<std::vec::Vec<crate::model::compilation_result_action::property_graph::GraphField>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__all_columns => {
+                            if !fields.insert(__FieldTag::__all_columns) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for all_columns",
+                                ));
+                            }
+                            result.all_columns = map
+                                .next_value::<std::option::Option<bool>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__excluded_columns => {
+                            if !fields.insert(__FieldTag::__excluded_columns) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for excluded_columns",
+                                ));
+                            }
+                            result.excluded_columns = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__is_default => {
+                            if !fields.insert(__FieldTag::__is_default) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for is_default",
+                                ));
+                            }
+                            result.is_default = map
+                                .next_value::<std::option::Option<bool>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de>
+    for super::compilation_result_action::property_graph::GraphField
+{
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __field_name,
+            __expression,
+            __description,
+            __synonyms,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for GraphField")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "fieldName" => Ok(__FieldTag::__field_name),
+                            "field_name" => Ok(__FieldTag::__field_name),
+                            "expression" => Ok(__FieldTag::__expression),
+                            "description" => Ok(__FieldTag::__description),
+                            "synonyms" => Ok(__FieldTag::__synonyms),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::compilation_result_action::property_graph::GraphField;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct GraphField")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__field_name => {
+                            if !fields.insert(__FieldTag::__field_name) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for field_name",
+                                ));
+                            }
+                            result.field_name = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__expression => {
+                            if !fields.insert(__FieldTag::__expression) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for expression",
+                                ));
+                            }
+                            result.expression = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__description => {
+                            if !fields.insert(__FieldTag::__description) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for description",
+                                ));
+                            }
+                            result.description = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__synonyms => {
+                            if !fields.insert(__FieldTag::__synonyms) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for synonyms",
+                                ));
+                            }
+                            result.synonyms = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de>
+    for super::compilation_result_action::property_graph::GraphEndpoint
+{
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __node,
+            __edge_columns,
+            __node_columns,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for GraphEndpoint")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "node" => Ok(__FieldTag::__node),
+                            "edgeColumns" => Ok(__FieldTag::__edge_columns),
+                            "edge_columns" => Ok(__FieldTag::__edge_columns),
+                            "nodeColumns" => Ok(__FieldTag::__node_columns),
+                            "node_columns" => Ok(__FieldTag::__node_columns),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::compilation_result_action::property_graph::GraphEndpoint;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct GraphEndpoint")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__node => {
+                            if !fields.insert(__FieldTag::__node) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for node",
+                                ));
+                            }
+                            result.node = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__edge_columns => {
+                            if !fields.insert(__FieldTag::__edge_columns) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for edge_columns",
+                                ));
+                            }
+                            result.edge_columns = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__node_columns => {
+                            if !fields.insert(__FieldTag::__node_columns) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for node_columns",
+                                ));
+                            }
+                            result.node_columns = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
 impl<'de> serde::de::Deserialize<'de> for super::compilation_result_action::LoadConfig {
     fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
     where
@@ -13144,6 +13925,8 @@ impl<'de> serde::de::Deserialize<'de> for super::InvocationConfig {
             __end_user_auth_config,
             __query_priority,
             __concurrent_actions_limit,
+            __lineage_emission_mode,
+            __effective_lineage_emission_mode,
             __execution_mode,
             Unknown(std::string::String),
         }
@@ -13196,6 +13979,14 @@ impl<'de> serde::de::Deserialize<'de> for super::InvocationConfig {
                             "concurrentActionsLimit" => Ok(__FieldTag::__concurrent_actions_limit),
                             "concurrent_actions_limit" => {
                                 Ok(__FieldTag::__concurrent_actions_limit)
+                            }
+                            "lineageEmissionMode" => Ok(__FieldTag::__lineage_emission_mode),
+                            "lineage_emission_mode" => Ok(__FieldTag::__lineage_emission_mode),
+                            "effectiveLineageEmissionMode" => {
+                                Ok(__FieldTag::__effective_lineage_emission_mode)
+                            }
+                            "effective_lineage_emission_mode" => {
+                                Ok(__FieldTag::__effective_lineage_emission_mode)
                             }
                             "executionMode" => Ok(__FieldTag::__execution_mode),
                             "execution_mode" => Ok(__FieldTag::__execution_mode),
@@ -13320,6 +14111,28 @@ impl<'de> serde::de::Deserialize<'de> for super::InvocationConfig {
                                 }
                             }
                             result.concurrent_actions_limit = map.next_value::<__With>()?.0;
+                        }
+                        __FieldTag::__lineage_emission_mode => {
+                            if !fields.insert(__FieldTag::__lineage_emission_mode) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for lineage_emission_mode",
+                                ));
+                            }
+                            result.lineage_emission_mode = map.next_value::<std::option::Option<
+                                crate::model::invocation_config::LineageEmissionMode,
+                            >>()?;
+                        }
+                        __FieldTag::__effective_lineage_emission_mode => {
+                            if !fields.insert(__FieldTag::__effective_lineage_emission_mode) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for effective_lineage_emission_mode",
+                                ));
+                            }
+                            result.effective_lineage_emission_mode = map
+                                .next_value::<std::option::Option<
+                                    crate::model::invocation_config::LineageEmissionMode,
+                                >>()?
+                                .unwrap_or_default();
                         }
                         __FieldTag::__execution_mode => {
                             if !fields.insert(__FieldTag::__execution_mode) {
