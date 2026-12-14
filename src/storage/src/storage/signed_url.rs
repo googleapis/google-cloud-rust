@@ -1327,29 +1327,44 @@ pub(crate) mod tests {
         Ok(())
     }
 
-    #[test_case::test_case(None, Some(""); "empty builder universe with unconstrained signer")]
-    #[test_case::test_case(Some(""), None; "empty signer universe")]
+    #[test_case::test_case(None; "without endpoint")]
+    #[test_case::test_case(Some("https://custom.example.com"); "with custom endpoint")]
     #[tokio::test]
-    async fn test_signed_url_empty_universe_domain(
-        signer_universe: Option<&str>,
-        builder_universe: Option<&str>,
+    async fn test_signed_url_empty_configured_universe_domain(
+        endpoint: Option<&str>,
     ) -> TestResult {
+        // `MockUniverseSigner::new()` has no expectations, so any call into the
+        // signer fails the test.
+        let signer = Signer::from(MockUniverseSigner::new());
+        let mut builder =
+            SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object")
+                .with_universe_domain("");
+        if let Some(endpoint) = endpoint {
+            builder = builder.with_endpoint(endpoint);
+        }
+
+        let err = builder.sign_with(&signer).await.unwrap_err();
+        assert!(err.is_invalid_parameter(), "err={err:?}");
+        let msg = err.to_string();
+        assert!(msg.contains("universe_domain"), "msg={msg}");
+        assert!(msg.contains("cannot be empty"), "msg={msg}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_signed_url_empty_signer_universe_domain() -> TestResult {
         let mut mock = MockUniverseSigner::new();
-        let signer_universe = signer_universe.map(str::to_string);
         mock.expect_universe_domain()
             .times(1)
-            .return_once(move || Ok(signer_universe));
+            .return_once(|| Ok(Some(String::new())));
         mock.expect_client_email().never();
         mock.expect_sign().never();
 
         let signer = Signer::from(mock);
-        let mut builder =
-            SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object");
-        if let Some(domain) = builder_universe {
-            builder = builder.with_universe_domain(domain);
-        }
-
-        let err = builder.sign_with(&signer).await.unwrap_err();
+        let err = SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object")
+            .sign_with(&signer)
+            .await
+            .unwrap_err();
         assert!(err.is_invalid_parameter(), "err={err:?}");
         let msg = err.to_string();
         assert!(msg.contains("universe_domain"), "msg={msg}");
@@ -1387,7 +1402,12 @@ pub(crate) mod tests {
 
         let err = builder.sign_with(&signer).await.unwrap_err();
         assert!(err.is_signing(), "err={err:?}");
-        assert!(std::error::Error::source(&err).is_some(), "err={err:?}");
+        assert!(
+            std::error::Error::source(&err)
+                .and_then(|e| e.downcast_ref::<SigningError>())
+                .is_some(),
+            "err={err:?}"
+        );
         assert!(err.to_string().contains("mds unavailable"), "err={err:?}");
         Ok(())
     }
