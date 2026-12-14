@@ -5706,10 +5706,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "google-cloud-timeseriesinsights-v1"
-version = "2.0.0"
-
-[[package]]
 name = "google-cloud-tpu-v2"
 version = "1.15.0"
 dependencies = [
