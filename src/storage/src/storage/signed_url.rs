@@ -740,6 +740,13 @@ async fn resolve_universe_domain(
     configured: Option<&str>,
     signer: &Signer,
 ) -> Result<String, SigningError> {
+    if configured == Some("") {
+        return Err(SigningError::invalid_parameter(
+            "universe_domain",
+            "universe domain cannot be empty",
+        ));
+    }
+
     let signer_universe = signer
         .universe_domain()
         .await
