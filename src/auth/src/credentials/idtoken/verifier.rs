@@ -217,21 +217,26 @@ impl Verifier {
 
         let claims = token.claims;
         if let Some(email) = expected_email {
-            let email_verified = claims["email_verified"]
+            let email_verified = claims
+                .get("email_verified")
+                .ok_or_else(|| {
+                    Error::invalid_field("email_verified", "email_verified claim is missing")
+                })?
                 .as_bool()
-                .ok_or(Error::invalid_field(
-                    "email_verified",
-                    "email_verified claim is missing",
-                ))?;
+                .ok_or_else(|| {
+                    Error::invalid_field("email_verified", "email_verified claim is not a boolean")
+                })?;
             if !email_verified {
                 return Err(Error::invalid_field(
                     "email_verified",
                     "email_verified claim value is `false`",
                 ));
             }
-            let token_email = claims["email"]
+            let token_email = claims
+                .get("email")
+                .ok_or_else(|| Error::invalid_field("email", "email claim is missing"))?
                 .as_str()
-                .ok_or_else(|| Error::invalid_field("email", "email claim is missing"))?;
+                .ok_or_else(|| Error::invalid_field("email", "email claim is not a string"))?;
             if !email.eq(token_email) {
                 let err_msg = format!("expected `{email}`, but found `{token_email}`");
                 return Err(Error::invalid_field("email", err_msg));
@@ -542,6 +547,93 @@ pub(crate) mod tests {
         let result = verifier.verify(token).await;
         assert!(result.is_err(), "{result:?}");
         assert!(result.unwrap_err().is_invalid());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_verify_missing_email_verified() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(json_encoded(create_rsa256_jwk_set_response())),
+        );
+
+        let audience = "https://example.com";
+        let email = "test@example.com";
+        let mut claims = HashMap::new();
+        claims.insert("email", email.into());
+        let token = generate_test_id_token_with_claims(audience, claims);
+
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .with_email(email)
+            .build();
+
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`email_verified`"), "{err}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_verify_missing_email() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(json_encoded(create_rsa256_jwk_set_response())),
+        );
+
+        let audience = "https://example.com";
+        let mut claims = HashMap::new();
+        claims.insert("email_verified", true.into());
+        let token = generate_test_id_token_with_claims(audience, claims);
+
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .with_email("test@example.com")
+            .build();
+
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`email`"), "{err}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_verify_invalid_email_claim_types() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(json_encoded(create_rsa256_jwk_set_response())),
+        );
+
+        let audience = "https://example.com";
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .with_email("test@example.com")
+            .build();
+
+        let mut bad_verified = HashMap::new();
+        bad_verified.insert("email", "test@example.com".into());
+        bad_verified.insert("email_verified", "true".into());
+        let token = generate_test_id_token_with_claims(audience, bad_verified);
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`email_verified`"), "{err}");
+
+        let mut bad_email = HashMap::new();
+        bad_email.insert("email", 123.into());
+        bad_email.insert("email_verified", true.into());
+        let token = generate_test_id_token_with_claims(audience, bad_email);
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`email`"), "{err}");
+
         Ok(())
     }
 
