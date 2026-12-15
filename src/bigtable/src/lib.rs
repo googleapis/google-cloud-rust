@@ -54,7 +54,7 @@ mod tests {
     use prost::Message;
 
     #[test]
-    fn session_proto_roundtrip() {
+    fn session_proto_roundtrip() -> Result<(), prost::DecodeError> {
         let open_table = OpenTableRequest {
             table_name: "projects/p/instances/i/tables/t".to_string(),
             app_profile_id: "default".to_string(),
@@ -68,7 +68,7 @@ mod tests {
             })),
         };
         let encoded = req.encode_to_vec();
-        let decoded = SessionRequest::decode(encoded.as_slice()).expect("decode SessionRequest");
+        let decoded = SessionRequest::decode(encoded.as_slice())?;
         assert_eq!(decoded, req);
 
         let table_req = TableRequest {
@@ -78,8 +78,8 @@ mod tests {
             })),
         };
         let encoded_table = table_req.encode_to_vec();
-        let decoded_table =
-            TableRequest::decode(encoded_table.as_slice()).expect("decode TableRequest");
+        let decoded_table = TableRequest::decode(encoded_table.as_slice())?;
         assert_eq!(decoded_table, table_req);
+        Ok(())
     }
 }
