@@ -311,7 +311,7 @@ impl EmailRequest {
         let error_message = "failed to fetch email";
 
         let body = self.client.send(request, error_message).await?;
-        let email = String::from_utf8(body.into()).map_err(non_retryable)?;
+        let email = std::str::from_utf8(&body).map_err(non_retryable)?;
 
         Ok(email.trim().to_string())
     }
@@ -354,7 +354,7 @@ impl UniverseDomainRequest {
             Err(e) => return Err(e),
         };
 
-        let universe_domain = String::from_utf8(body.into()).map_err(non_retryable)?;
+        let universe_domain = std::str::from_utf8(&body).map_err(non_retryable)?;
 
         let universe_domain = universe_domain.trim();
         if universe_domain.is_empty() {
