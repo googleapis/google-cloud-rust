@@ -23,3 +23,63 @@
 //! [Bigtable].
 //!
 //! [bigtable]: https://cloud.google.com/bigtable
+
+#[allow(dead_code)]
+#[allow(clippy::all)]
+pub(crate) mod google {
+    pub mod api {
+        include!("generated/protos/bigtable/google.api.rs");
+    }
+    pub mod bigtable {
+        #[allow(deprecated)]
+        pub mod v2 {
+            include!("generated/protos/bigtable/google.bigtable.v2.rs");
+        }
+    }
+    pub mod rpc {
+        include!("generated/protos/bigtable/google.rpc.rs");
+    }
+    pub mod r#type {
+        include!("generated/protos/bigtable/google.r#type.rs");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::google::bigtable::v2::{
+        OpenSessionRequest, OpenTableRequest, SessionReadRowRequest, SessionRequest, TableRequest,
+        open_table_request::Permission, session_request, table_request,
+    };
+    use bytes::Bytes;
+    use prost::Message;
+
+    #[test]
+    fn session_proto_roundtrip() {
+        let open_table = OpenTableRequest {
+            table_name: "projects/p/instances/i/tables/t".to_string(),
+            app_profile_id: "default".to_string(),
+            permission: Permission::ReadWrite.into(),
+        };
+        let req = SessionRequest {
+            payload: Some(session_request::Payload::OpenSession(OpenSessionRequest {
+                protocol_version: 1,
+                payload: open_table.encode_to_vec().into(),
+                ..Default::default()
+            })),
+        };
+        let encoded = req.encode_to_vec();
+        let decoded = SessionRequest::decode(encoded.as_slice()).expect("decode SessionRequest");
+        assert_eq!(decoded, req);
+
+        let table_req = TableRequest {
+            payload: Some(table_request::Payload::ReadRow(SessionReadRowRequest {
+                key: Bytes::from_static(b"row-key"),
+                filter: None,
+            })),
+        };
+        let encoded_table = table_req.encode_to_vec();
+        let decoded_table =
+            TableRequest::decode(encoded_table.as_slice()).expect("decode TableRequest");
+        assert_eq!(decoded_table, table_req);
+    }
+}

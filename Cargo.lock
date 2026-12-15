@@ -2609,6 +2609,11 @@ dependencies = [
 [[package]]
 name = "google-cloud-bigtable"
 version = "0.0.0"
+dependencies = [
+ "bytes",
+ "prost",
+ "prost-types",
+]
 
 [[package]]
 name = "google-cloud-bigtable-admin-v2"
