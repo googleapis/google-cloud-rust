@@ -56,7 +56,8 @@ use {
 #[cfg(feature = "builtin-metrics")]
 use {
     crate::observability::exporter::GcpMonitoringExporter,
-    gaxi::http::reqwest::{Client, Response, StatusCode, Url},
+    gaxi::http::client_builder,
+    gaxi::http::reqwest::{Response, StatusCode, Url},
     google_cloud_monitoring_v3::client::MetricService,
     http::header::CONTENT_ENCODING,
     opentelemetry_sdk::{
@@ -462,11 +463,10 @@ async fn fetch_location_from_mds_with_config(host: &str, timeout_ms: u64) -> Opt
         Duration::from_millis(timeout_ms.min(DEFAULT_GCP_CHECK_CONNECT_TIMEOUT_MS));
     let url = build_metadata_zone_url(host)?;
 
-    // Bypass environment proxies for link-local metadata traffic and disable automatic
-    // decompression so feature-unified decompression codecs cannot inflate bounded responses.
-    // TODO: Disable HTTP redirects via `.redirect(Policy::none())` once `gaxi::http::reqwest`
-    // re-exports `reqwest::redirect`.
-    let client = Client::builder()
+    // Bypass environment proxies for link-local metadata traffic, disable automatic
+    // decompression so feature-unified decompression codecs cannot inflate bounded responses,
+    // and use `client_builder()` so HTTP redirects are disabled.
+    let client = client_builder()
         .timeout(timeout_duration)
         .connect_timeout(connect_timeout_duration)
         .http1_only()
@@ -1359,6 +1359,7 @@ mod tests {
     use {
         google_cloud_test_macros::tokio_test_no_panics,
         std::io::ErrorKind,
+        std::sync::atomic::{AtomicUsize, Ordering},
         test_case::test_case,
         tokio::io::{AsyncReadExt, AsyncWriteExt},
         tokio::net::{TcpListener, TcpStream},
@@ -2611,6 +2612,120 @@ mod tests {
         );
 
         server_handle.await.expect("mock server task should finish");
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[test_case("301 Moved Permanently"; "moved permanently")]
+    #[test_case("302 Found"; "found")]
+    #[test_case("303 See Other"; "see other")]
+    #[test_case("307 Temporary Redirect"; "temporary redirect")]
+    #[test_case("308 Permanent Redirect"; "permanent redirect")]
+    #[tokio_test_no_panics]
+    async fn fetch_location_from_mds_does_not_follow_redirects(status_line: &'static str) {
+        let target_listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind redirect target listener");
+        let target_address = target_listener
+            .local_addr()
+            .expect("redirect target local address");
+        let target_hits = Arc::new(AtomicUsize::new(0));
+        let target_hits_for_server = Arc::clone(&target_hits);
+
+        let target_handle = tokio::spawn(async move {
+            if let Ok((mut socket, _)) = target_listener.accept().await {
+                target_hits_for_server.fetch_add(1, Ordering::Relaxed);
+                let mut buffer = [0u8; 2048];
+                let _ = socket.read(&mut buffer).await;
+                let response = http_response_bytes(
+                    "200 OK",
+                    b"Metadata-Flavor: Google\r\n",
+                    b"projects/123/zones/us-central1-a",
+                );
+                let _ = socket.write_all(&response).await;
+            }
+        });
+
+        let redirect_headers = format!(
+            "Location: http://{target_address}{INSTANCE_ZONE_METADATA_PATH}\r\nMetadata-Flavor: Google\r\n"
+        );
+        let (origin_url, origin_handle) =
+            spawn_single_response_server(move |mut socket, _request| async move {
+                let response = http_response_bytes(
+                    status_line,
+                    redirect_headers.as_bytes(),
+                    b"projects/123/zones/us-central1-a",
+                );
+                socket
+                    .write_all(&response)
+                    .await
+                    .expect("write redirect response");
+            })
+            .await;
+
+        let location = fetch_location_from_mds_with_config(&origin_url, TEST_MDS_TIMEOUT_MS).await;
+        origin_handle
+            .await
+            .expect("origin mock server task should finish");
+        target_handle.abort();
+        let _ = target_handle.await;
+
+        assert_eq!(
+            location, None,
+            "MDS redirect ({status_line}) must not be followed"
+        );
+        assert_eq!(
+            target_hits.load(Ordering::Relaxed),
+            0,
+            "redirect target server must not be contacted on {status_line}"
+        );
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[tokio_test_no_panics]
+    async fn fetch_location_from_mds_does_not_follow_same_origin_redirect() {
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind redirect listener");
+        let local_address = listener.local_addr().expect("redirect local address");
+        let request_count = Arc::new(AtomicUsize::new(0));
+        let request_count_for_server = Arc::clone(&request_count);
+
+        let server_handle = tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                let request_number = request_count_for_server.fetch_add(1, Ordering::Relaxed) + 1;
+                let mut buffer = [0u8; 2048];
+                let _ = socket.read(&mut buffer).await;
+                let response = if request_number == 1 {
+                    http_response_bytes(
+                        "302 Found",
+                        b"Location: /redirected\r\nMetadata-Flavor: Google\r\n",
+                        b"projects/123/zones/us-central1-a",
+                    )
+                } else {
+                    http_response_bytes(
+                        "200 OK",
+                        b"Metadata-Flavor: Google\r\n",
+                        b"projects/123/zones/us-central1-a",
+                    )
+                };
+                let _ = socket.write_all(&response).await;
+            }
+        });
+
+        let origin_url = format!("http://{local_address}");
+        let location = fetch_location_from_mds_with_config(&origin_url, TEST_MDS_TIMEOUT_MS).await;
+        server_handle.abort();
+        let _ = server_handle.await;
+
+        assert_eq!(
+            location, None,
+            "same-origin MDS redirect must not be followed"
+        );
+        assert_eq!(
+            request_count.load(Ordering::Relaxed),
+            1,
+            "same-origin redirect target must not be requested"
+        );
     }
 
     #[cfg(feature = "builtin-metrics")]
