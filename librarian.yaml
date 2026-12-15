@@ -650,9 +650,9 @@ libraries:
     version: 1.13.0
     copyright_year: "2025"
   - name: google-cloud-blockchainnodeengine-v1
-    version: 1.3.0
+    version: 2.0.0
     copyright_year: "2026"
-    skip_generate: true
+    offboarded: true
   - name: google-cloud-build-v1
     version: 1.16.0
     apis:

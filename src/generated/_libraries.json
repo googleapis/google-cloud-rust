@@ -458,15 +458,6 @@
       "Product": "Binary Authorization API"
     }
   ],
-  "google-cloud-blockchainnodeengine-v1": [
-    {
-      "PkgName": "google-cloud-blockchainnodeengine-v1",
-      "Language": "Rust",
-      "DocsURL": "https://docs.rs/google-cloud-blockchainnodeengine-v1/latest",
-      "APIShortname": "blockchainnodeengine",
-      "Product": "Blockchain Node Engine API"
-    }
-  ],
   "google-cloud-build-v1": [
     {
       "PkgName": "google-cloud-build-v1",
