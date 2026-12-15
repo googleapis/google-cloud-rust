@@ -1351,9 +1351,9 @@ libraries:
           source: google.cloud.oslogin.common
       generate_rpc_samples: "false"
   - name: google-cloud-parallelstore-v1
-    version: 1.16.0
+    version: 2.0.0
     copyright_year: "2025"
-    skip_generate: true
+    offboarded: true
   - name: google-cloud-parametermanager-v1
     version: 1.13.0
     copyright_year: "2025"

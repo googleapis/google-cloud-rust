@@ -1322,15 +1322,6 @@
       "Product": "Cloud OS Login API"
     }
   ],
-  "google-cloud-parallelstore-v1": [
-    {
-      "PkgName": "google-cloud-parallelstore-v1",
-      "Language": "Rust",
-      "DocsURL": "https://docs.rs/google-cloud-parallelstore-v1/latest",
-      "APIShortname": "parallelstore",
-      "Product": "Parallelstore API"
-    }
-  ],
   "google-cloud-parametermanager-v1": [
     {
       "PkgName": "google-cloud-parametermanager-v1",
