@@ -12,9 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::errors::{CredentialsError, from_gax_error};
+use crate::errors::{CredentialsError, from_gax_error, non_retryable};
 use crate::http_client::mds_client;
 use crate::token::Token;
+use bytes::Bytes;
 use google_cloud_gax::backoff_policy::BackoffPolicyArg;
 use google_cloud_gax::error::Error as GaxError;
 use google_cloud_gax::exponential_backoff::ExponentialBackoff;
@@ -132,11 +133,11 @@ impl Client {
         self,
         request: reqwest::RequestBuilder,
         error_message: &'static str,
-    ) -> crate::Result<reqwest::Response> {
+    ) -> crate::Result<Bytes> {
         let sleep = async |d| tokio::time::sleep(d).await;
 
-        let error_message_str = error_message.to_string().clone();
-        let response = retry_loop(
+        let error_message_str = error_message.to_string();
+        let body = retry_loop(
             async move |_| {
                 let req = request
                     .try_clone()
@@ -146,7 +147,13 @@ impl Client {
                 let response =
                     Self::check_response_status(response, error_message_str.clone()).await?;
 
-                Ok(response)
+                // Verify the header on 2xx responses only; GKE and Serverless metadata
+                // servers do not include `Metadata-Flavor: Google` on 4xx/5xx responses.
+                if !has_google_metadata_flavor(response.headers()) {
+                    return Ok(None);
+                }
+
+                response.bytes().await.map(Some).map_err(GaxError::io)
             },
             sleep,
             true, // GET requests are idempotent
@@ -157,16 +164,12 @@ impl Client {
         .await
         .map_err(|e| from_gax_error(e, error_message))?;
 
-        // Verify the header on 2xx responses only; GKE and Serverless metadata
-        // servers do not include `Metadata-Flavor: Google` on 4xx/5xx responses.
-        if !has_google_metadata_flavor(response.headers()) {
-            return Err(CredentialsError::from_msg(
+        body.ok_or_else(|| {
+            CredentialsError::from_msg(
                 false,
                 format!("{error_message}: {INVALID_METADATA_FLAVOR_MSG}"),
-            ));
-        }
-
-        Ok(response)
+            )
+        })
     }
 
     async fn check_response_status(
@@ -248,14 +251,12 @@ impl AccessTokenRequest {
         // running on MDS environments and not useful if there is no MDS. We will mark the error
         // as retryable and let the retry policy determine whether to retry or not. Whenever we
         // define a default retry policy, we can skip retrying this case.
-        let response = self.client.send(request, error_message).await?;
+        let body = self.client.send(request, error_message).await?;
 
-        let response = response.json::<MDSTokenResponse>().await.map_err(|e| {
-            // Decoding errors are not transient. Typically they indicate a badly
-            // configured MDS endpoint, or DNS redirecting the request to a random
-            // server, e.g., ISPs that redirect unknown services to HTTP.
-            CredentialsError::from_source(!e.is_decode(), e)
-        })?;
+        // Decoding errors are not transient. Typically they indicate a badly
+        // configured MDS endpoint, or DNS redirecting the request to a random
+        // server, e.g., ISPs that redirect unknown services to HTTP.
+        let response = serde_json::from_slice::<MDSTokenResponse>(&body).map_err(non_retryable)?;
 
         Ok(Token {
             token: response.access_token,
@@ -293,14 +294,8 @@ impl IdTokenRequest {
         });
 
         let error_message = "failed to fetch id token";
-        let response = self.client.send(request, error_message).await?;
-
-        let token = response
-            .text()
-            .await
-            .map_err(|e| CredentialsError::from_source(!e.is_decode(), e))?;
-
-        Ok(token)
+        let body = self.client.send(request, error_message).await?;
+        String::from_utf8(body.into()).map_err(non_retryable)
     }
 }
 
@@ -315,12 +310,8 @@ impl EmailRequest {
         let request = self.client.get(&path);
         let error_message = "failed to fetch email";
 
-        let response = self.client.send(request, error_message).await?;
-
-        let email = response
-            .text()
-            .await
-            .map_err(|e| CredentialsError::from_source(!e.is_decode(), e))?;
+        let body = self.client.send(request, error_message).await?;
+        let email = String::from_utf8(body.into()).map_err(non_retryable)?;
 
         Ok(email.trim().to_string())
     }
@@ -355,18 +346,15 @@ impl UniverseDomainRequest {
         let request = self.client.get(path);
         let error_message = "failed to fetch universe domain";
 
-        let response = match self.client.send(request, error_message).await {
-            Ok(response) => response,
+        let body = match self.client.send(request, error_message).await {
+            Ok(body) => body,
             Err(e) if is_not_found(&e) => {
                 return Ok(crate::constants::DEFAULT_UNIVERSE_DOMAIN.to_string());
             }
             Err(e) => return Err(e),
         };
 
-        let universe_domain = response
-            .text()
-            .await
-            .map_err(|e| CredentialsError::from_source(!e.is_decode(), e))?;
+        let universe_domain = String::from_utf8(body.into()).map_err(non_retryable)?;
 
         let universe_domain = universe_domain.trim();
         if universe_domain.is_empty() {
