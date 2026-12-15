@@ -84,14 +84,13 @@ impl ReqwestClient {
         default_endpoint: &str,
     ) -> ClientBuilderResult<Self> {
         let cred = Self::make_credentials(&config).await?;
-        let mut builder = ::reqwest::Client::builder();
+        let mut builder = client_builder();
         // Force http1 as http2 with not currently supported.
         // TODO(#4298): Remove after adding HTTP2 support.
         builder = builder.http1_only();
         if config.disable_automatic_decompression {
             builder = builder.no_gzip().no_brotli().no_deflate().no_zstd();
         }
-        builder = builder.redirect(::reqwest::redirect::Policy::none());
         if let Some(timeout) = config.connect_timeout {
             builder = builder.connect_timeout(timeout);
         }
@@ -632,6 +631,16 @@ impl ReqwestClient {
             .clone()
             .unwrap_or_else(|| self.polling_backoff_policy.clone())
     }
+}
+
+/// Creates a [`reqwest::ClientBuilder`] with HTTP redirects disabled.
+///
+/// Client libraries that need a custom HTTP client (for example, to query the
+/// Compute Engine Metadata Service) should construct it via this helper rather
+/// than calling `Client::builder()` directly so redirects remain disabled by
+/// default.
+pub fn client_builder() -> reqwest::ClientBuilder {
+    ::reqwest::Client::builder().redirect(::reqwest::redirect::Policy::none())
 }
 
 pub fn map_send_error(err: ::reqwest::Error) -> Error {
@@ -1526,6 +1535,37 @@ mod tests {
             .send(RequestOptions::default(), AttemptInfo::new(0))
             .await?;
         assert_eq!(response.status(), reqwest::StatusCode::TEMPORARY_REDIRECT);
+        assert_eq!(
+            response.headers().get("location"),
+            Some(&HeaderValue::from_str(&trap_url)?)
+        );
+        Ok(())
+    }
+
+    #[test_case(301; "moved permanently")]
+    #[test_case(302; "found")]
+    #[test_case(303; "see other")]
+    #[test_case(307; "temporary redirect")]
+    #[test_case(308; "permanent redirect")]
+    #[tokio::test]
+    async fn client_builder_does_not_follow_redirects(status: u16) -> anyhow::Result<()> {
+        let origin = Server::run();
+        let trap = Server::run();
+        let trap_url = trap.url_str("/steal");
+        trap.expect(
+            Expectation::matching(any())
+                .times(0)
+                .respond_with(status_code(200)),
+        );
+        origin.expect(
+            Expectation::matching(request::method_path("GET", "/start"))
+                .times(1)
+                .respond_with(status_code(status).append_header("Location", trap_url.as_str())),
+        );
+
+        let client = client_builder().build()?;
+        let response = client.get(origin.url_str("/start")).send().await?;
+        assert_eq!(response.status().as_u16(), status);
         assert_eq!(
             response.headers().get("location"),
             Some(&HeaderValue::from_str(&trap_url)?)
