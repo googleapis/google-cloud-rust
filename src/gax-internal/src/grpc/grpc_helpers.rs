@@ -921,6 +921,11 @@ mod tests {
             HeaderName::from_static(GLOBAL_HEADER_NAME),
             HeaderValue::from_static(GLOBAL_HEADER_VAL),
         )]));
+        extensions.insert(crate::api_header::XGoogApiClient {
+            name: "spanner",
+            library_type: crate::api_header::GCCL,
+            version: "1.2.3",
+        });
         let mut options = RequestOptions::default();
         options.set_user_agent(USER_AGENT);
         options.set_quota_project(QUOTA_PROJECT);
@@ -958,10 +963,11 @@ mod tests {
             header_str(&headers, X_GOOG_REQUEST_PARAMS),
             Some(REQUEST_PARAMS)
         );
-        assert_eq!(
-            header_str(&headers, X_GOOG_API_CLIENT),
-            Some(API_CLIENT_HEADER)
-        );
+        let want_grpc = format!("grpc/{}-grpc-rust", env!("CARGO_PKG_VERSION"));
+        let api_client = header_str(&headers, X_GOOG_API_CLIENT).expect("x-goog-api-client header");
+        assert!(api_client.contains(&want_grpc), "{api_client}");
+        assert!(api_client.contains("gccl/1.2.3"), "{api_client}");
+        assert!(!api_client.contains("gapic/"), "{api_client}");
         Ok(())
     }
 
