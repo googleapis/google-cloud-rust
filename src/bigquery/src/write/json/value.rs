@@ -263,7 +263,7 @@ mod tests {
             .set_fields([TableFieldSchema::new().set_name(name).set_type(r#type)]);
         let proto = table_schema_to_descriptor(&schema)?;
         let root = build_message_descriptor(proto)?;
-        Ok(ColumnMap::new(&root, &schema.fields))
+        Ok(ColumnMap::new(root, &schema.fields))
     }
 
     fn encode(col: &Column, json: &str) -> Result<Option<Value>, serde_json::Error> {
@@ -332,7 +332,7 @@ mod tests {
             .set_range_element_type(FieldElementType::new().set_type(Type::Date))]);
         let proto = table_schema_to_descriptor(&schema)?;
         let root = build_message_descriptor(proto)?;
-        let map = ColumnMap::new(&root, &schema.fields);
+        let map = ColumnMap::new(root, &schema.fields);
         let col = map.get("r").context("column present")?;
         let err = encode(col, "{}").expect_err("unsupported type should fail");
         assert!(

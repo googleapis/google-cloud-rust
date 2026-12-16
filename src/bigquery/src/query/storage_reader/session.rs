@@ -24,16 +24,12 @@ use crate::query::query_handle::build_get_job;
 use google_cloud_bigquery_v2::client::JobService;
 use google_cloud_bigquery_v2::model::JobReference;
 
-// TODO(#7039): wire into StorageReader once concurrent stream reading lands.
-#[allow(dead_code)]
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct ReadSessionInfo {
     pub(crate) streams: Vec<String>,
     pub(crate) arrow_schema: Option<bytes::Bytes>,
 }
 
-// TODO(#7039): wire into StorageReader once concurrent stream reading lands.
-#[allow(dead_code)]
 pub(crate) async fn try_create_read_session(
     read_client: &ReadClient,
     job_service: &JobService,
@@ -102,27 +98,12 @@ pub(crate) async fn try_create_read_session(
 mod tests {
     use super::*;
     use crate::model::{ArrowSchema, ReadStream};
-    use crate::query::storage_reader::tests::TestResult;
+    use crate::query::storage_reader::tests::{TestResult, job_with_dest_table};
     use crate::query::tests::{MockJobService, MockRead, create_job_service};
-    use google_cloud_bigquery_v2::model::{
-        Job, JobConfiguration, JobConfigurationQuery, TableReference,
-    };
+    use google_cloud_bigquery_v2::model::Job;
     use google_cloud_gax::error::Error as GaxError;
     use google_cloud_gax::error::rpc::{Code, Status};
     use google_cloud_gax::response::Response;
-
-    fn job_with_dest_table(project_id: &str, dataset_id: &str, table_id: &str) -> Job {
-        Job::new().set_configuration(
-            JobConfiguration::new().set_query(
-                JobConfigurationQuery::new().set_destination_table(
-                    TableReference::new()
-                        .set_project_id(project_id)
-                        .set_dataset_id(dataset_id)
-                        .set_table_id(table_id),
-                ),
-            ),
-        )
-    }
 
     #[test_case::test_case(0; "zero streams")]
     #[test_case::test_case(1; "single stream")]

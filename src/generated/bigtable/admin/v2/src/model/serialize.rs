@@ -1365,6 +1365,12 @@ impl serde::ser::Serialize for super::RestoreTableRequest {
         if let Some(value) = self.backup() {
             state.serialize_entry("backup", value)?;
         }
+        if self.table.is_some() {
+            state.serialize_entry("table", &self.table)?;
+        }
+        if self.update_mask.is_some() {
+            state.serialize_entry("updateMask", &self.update_mask)?;
+        }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
                 state.serialize_entry(key, &value)?;

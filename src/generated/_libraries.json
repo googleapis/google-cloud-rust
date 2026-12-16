@@ -332,51 +332,6 @@
       "Product": "Bare Metal Solution API"
     }
   ],
-  "google-cloud-beyondcorp-appconnections-v1": [
-    {
-      "PkgName": "google-cloud-beyondcorp-appconnections-v1",
-      "Language": "Rust",
-      "DocsURL": "https://docs.rs/google-cloud-beyondcorp-appconnections-v1/latest",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp AppConnections API"
-    }
-  ],
-  "google-cloud-beyondcorp-appconnectors-v1": [
-    {
-      "PkgName": "google-cloud-beyondcorp-appconnectors-v1",
-      "Language": "Rust",
-      "DocsURL": "https://docs.rs/google-cloud-beyondcorp-appconnectors-v1/latest",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp AppConnectors API"
-    }
-  ],
-  "google-cloud-beyondcorp-appgateways-v1": [
-    {
-      "PkgName": "google-cloud-beyondcorp-appgateways-v1",
-      "Language": "Rust",
-      "DocsURL": "https://docs.rs/google-cloud-beyondcorp-appgateways-v1/latest",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp AppGateways API"
-    }
-  ],
-  "google-cloud-beyondcorp-clientconnectorservices-v1": [
-    {
-      "PkgName": "google-cloud-beyondcorp-clientconnectorservices-v1",
-      "Language": "Rust",
-      "DocsURL": "https://docs.rs/google-cloud-beyondcorp-clientconnectorservices-v1/latest",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp ClientConnectorServices API"
-    }
-  ],
-  "google-cloud-beyondcorp-clientgateways-v1": [
-    {
-      "PkgName": "google-cloud-beyondcorp-clientgateways-v1",
-      "Language": "Rust",
-      "DocsURL": "https://docs.rs/google-cloud-beyondcorp-clientgateways-v1/latest",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp ClientGateways API"
-    }
-  ],
   "google-cloud-biglake-hive-v1": [
     {
       "PkgName": "google-cloud-biglake-hive-v1",
@@ -501,15 +456,6 @@
       "DocsURL": "https://docs.rs/google-cloud-binaryauthorization-v1/latest",
       "APIShortname": "binaryauthorization",
       "Product": "Binary Authorization API"
-    }
-  ],
-  "google-cloud-blockchainnodeengine-v1": [
-    {
-      "PkgName": "google-cloud-blockchainnodeengine-v1",
-      "Language": "Rust",
-      "DocsURL": "https://docs.rs/google-cloud-blockchainnodeengine-v1/latest",
-      "APIShortname": "blockchainnodeengine",
-      "Product": "Blockchain Node Engine API"
     }
   ],
   "google-cloud-build-v1": [
@@ -1374,15 +1320,6 @@
       "DocsURL": "https://docs.rs/google-cloud-oslogin-v1/latest",
       "APIShortname": "oslogin",
       "Product": "Cloud OS Login API"
-    }
-  ],
-  "google-cloud-parallelstore-v1": [
-    {
-      "PkgName": "google-cloud-parallelstore-v1",
-      "Language": "Rust",
-      "DocsURL": "https://docs.rs/google-cloud-parallelstore-v1/latest",
-      "APIShortname": "parallelstore",
-      "Product": "Parallelstore API"
     }
   ],
   "google-cloud-parametermanager-v1": [

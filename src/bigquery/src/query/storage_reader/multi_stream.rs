@@ -25,11 +25,9 @@ use tokio::sync::mpsc;
 use tokio::task::JoinSet;
 
 /// Maximum number of Storage Read API streams read concurrently.
-#[allow(dead_code)]
 const MAX_CONCURRENT_STREAMS: usize = 16;
 
 /// Number of decoded Arrow [`RecordBatch`]es buffered per concurrent stream worker.
-#[allow(dead_code)]
 const BATCH_BUFFER_PER_STREAM: usize = 2;
 
 /// Reads Arrow [`RecordBatch`]es concurrently from a [`ReadSessionInfo`]'s streams.
@@ -37,8 +35,6 @@ const BATCH_BUFFER_PER_STREAM: usize = 2;
 /// Worker tasks push decoded batches into a bounded channel for backpressure and
 /// are aborted automatically when [`MultiStreamReader`] is dropped or encounters
 /// an error.
-// TODO(#7039): wire into StorageReader.
-#[allow(dead_code)]
 #[derive(Debug)]
 pub(crate) struct MultiStreamReader {
     rx: mpsc::Receiver<Result<RecordBatch, RowError>>,
@@ -46,7 +42,6 @@ pub(crate) struct MultiStreamReader {
     completed: bool,
 }
 
-#[allow(dead_code)]
 impl MultiStreamReader {
     pub(crate) fn open(
         read_client: Arc<ReadClient>,
@@ -125,7 +120,6 @@ impl MultiStreamReader {
 
 /// Opens a single `ReadRows` stream and forwards decoded [`RecordBatch`]es into
 /// `tx`, stopping early if the receiver is dropped or closed.
-#[allow(dead_code)]
 async fn forward_stream(
     read_client: &ReadClient,
     stream_name: String,

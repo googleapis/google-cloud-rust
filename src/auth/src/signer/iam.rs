@@ -13,6 +13,7 @@
 // limitations under the License.
 
 use crate::credentials::{CacheableResource, Credentials};
+use crate::http_client::client;
 use crate::signer::{Result, SigningError, dynamic::SigningProvider};
 use google_cloud_gax::backoff_policy::BackoffPolicy;
 use google_cloud_gax::exponential_backoff::ExponentialBackoff;
@@ -63,7 +64,7 @@ impl IamSigner {
             client_email,
             inner,
             iam_endpoint_override,
-            client: Client::new(),
+            client: client().expect("statically configured HTTP client builder should not fail"),
             retry_policy: Arc::new(retry_policy),
             backoff_policy: Arc::new(backoff_policy),
         }
@@ -129,6 +130,13 @@ impl SigningProvider for IamSigner {
             .map_err(SigningError::transport)?;
 
         Ok(bytes::Bytes::from(signature))
+    }
+
+    async fn universe_domain(&self) -> Result<Option<String>> {
+        self.inner
+            .try_universe_domain()
+            .await
+            .map_err(SigningError::transport)
     }
 }
 
@@ -215,6 +223,7 @@ mod tests {
     use super::*;
     use crate::credentials::tests::MockCredentials;
     use crate::credentials::{Credentials, EntityTag};
+    use crate::mds::test_helpers::mds_json;
     use base64::{Engine, prelude::BASE64_STANDARD};
     use http::HeaderMap;
     use http::header::{HeaderName, HeaderValue};
@@ -446,7 +455,7 @@ mod tests {
                 crate::mds::MDS_DEFAULT_URI
             )))
             .times(..)
-            .respond_with(json_encoded(json!({
+            .respond_with(mds_json(json!({
                 "access_token": "custom-ud-token",
                 "expires_in": 3600,
                 "token_type": "Bearer",
@@ -471,6 +480,24 @@ mod tests {
         signer.backoff_policy = Arc::new(test_backoff_policy());
         let err = signer.sign(b"test").await.unwrap_err();
         assert!(err.is_transport(), "{err:?}");
+        Ok(())
+    }
+
+    #[test_case(None, None; "no universe domain")]
+    #[test_case(Some("my-custom-universe.com"), Some("my-custom-universe.com"); "custom universe domain")]
+    #[tokio::test]
+    async fn test_iam_universe_domain(
+        cred_universe: Option<&str>,
+        expected: Option<&str>,
+    ) -> TestResult {
+        let mut mock = MockCredentials::new();
+        let ud = cred_universe.map(str::to_string);
+        mock.expect_universe_domain().return_once(move || ud);
+        let creds = Credentials::from(mock);
+
+        let signer = IamSigner::new("test@example.com".to_string(), creds, None);
+        let got = signer.universe_domain().await?;
+        assert_eq!(got.as_deref(), expected);
         Ok(())
     }
 

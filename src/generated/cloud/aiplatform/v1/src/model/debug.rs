@@ -6350,6 +6350,7 @@ impl std::fmt::Debug for super::UpdateFeatureGroupOperationMetadata {
     feature = "reasoning-engine-execution-service",
     feature = "reasoning-engine-service",
     feature = "schedule-service",
+    feature = "semantic-governance-policy-service",
     feature = "session-service",
     feature = "specialist-pool-service",
     feature = "tensorboard-service",
@@ -12985,6 +12986,7 @@ impl std::fmt::Debug for super::Schema {
     feature = "reasoning-engine-execution-service",
     feature = "reasoning-engine-service",
     feature = "schedule-service",
+    feature = "semantic-governance-policy-service",
     feature = "session-service",
     feature = "specialist-pool-service",
     feature = "tensorboard-service",
@@ -14883,6 +14885,186 @@ impl std::fmt::Debug for super::UpdateScheduleRequest {
         let mut debug_struct = f.debug_struct("UpdateScheduleRequest");
         debug_struct.field("schedule", &self.schedule);
         debug_struct.field("update_mask", &self.update_mask);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl std::fmt::Debug for super::SemanticGovernancePolicy {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SemanticGovernancePolicy");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("create_time", &self.create_time);
+        debug_struct.field("update_time", &self.update_time);
+        debug_struct.field("etag", &self.etag);
+        debug_struct.field("display_name", &self.display_name);
+        debug_struct.field("description", &self.description);
+        debug_struct.field(
+            "natural_language_constraint",
+            &self.natural_language_constraint,
+        );
+        debug_struct.field("agent", &self.agent);
+        debug_struct.field("mcp_tools", &self.mcp_tools);
+        debug_struct.field("agent_identity", &self.agent_identity);
+        debug_struct.field(
+            "agent_response_customization",
+            &self.agent_response_customization,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl std::fmt::Debug for super::semantic_governance_policy::McpTool {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("McpTool");
+        debug_struct.field("mcp_server", &self.mcp_server);
+        debug_struct.field("tools", &self.tools);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl std::fmt::Debug for super::CreateSemanticGovernancePolicyRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("CreateSemanticGovernancePolicyRequest");
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field(
+            "semantic_governance_policy",
+            &self.semantic_governance_policy,
+        );
+        debug_struct.field(
+            "semantic_governance_policy_id",
+            &self.semantic_governance_policy_id,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl std::fmt::Debug for super::GetSemanticGovernancePolicyRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("GetSemanticGovernancePolicyRequest");
+        debug_struct.field("name", &self.name);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl std::fmt::Debug for super::ListSemanticGovernancePoliciesRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListSemanticGovernancePoliciesRequest");
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl std::fmt::Debug for super::ListSemanticGovernancePoliciesResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ListSemanticGovernancePoliciesResponse");
+        debug_struct.field(
+            "semantic_governance_policies",
+            &self.semantic_governance_policies,
+        );
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl std::fmt::Debug for super::UpdateSemanticGovernancePolicyRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("UpdateSemanticGovernancePolicyRequest");
+        debug_struct.field(
+            "semantic_governance_policy",
+            &self.semantic_governance_policy,
+        );
+        debug_struct.field("update_mask", &self.update_mask);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl std::fmt::Debug for super::DeleteSemanticGovernancePolicyRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("DeleteSemanticGovernancePolicyRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("etag", &self.etag);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl std::fmt::Debug for super::AgentResponseCustomization {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AgentResponseCustomization");
+        debug_struct.field("denial_message", &self.denial_message);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl std::fmt::Debug for super::CreateSemanticGovernancePolicyOperationMetadata {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("CreateSemanticGovernancePolicyOperationMetadata");
+        debug_struct.field("generic_metadata", &self.generic_metadata);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl std::fmt::Debug for super::UpdateSemanticGovernancePolicyOperationMetadata {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("UpdateSemanticGovernancePolicyOperationMetadata");
+        debug_struct.field("generic_metadata", &self.generic_metadata);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl std::fmt::Debug for super::DeleteSemanticGovernancePolicyOperationMetadata {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("DeleteSemanticGovernancePolicyOperationMetadata");
+        debug_struct.field("generic_metadata", &self.generic_metadata);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }

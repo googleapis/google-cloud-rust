@@ -120,6 +120,59 @@ pub trait ChatService: std::fmt::Debug + Send + Sync {
         gaxi::unimplemented::unimplemented_stub()
     }
 
+    /// Implements [super::client::ChatService::create_stream_message].
+    fn create_stream_message(
+        &self,
+        _req: crate::model::CreateStreamMessageRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::StreamMessage>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::ChatService::append_stream_message_content].
+    fn append_stream_message_content(
+        &self,
+        _req: crate::model::AppendStreamMessageContentRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::StreamMessage>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::ChatService::update_stream_message].
+    fn update_stream_message(
+        &self,
+        _req: crate::model::UpdateStreamMessageRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::StreamMessage>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::ChatService::commit_stream_message].
+    fn commit_stream_message(
+        &self,
+        _req: crate::model::CommitStreamMessageRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::CommitStreamMessageResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::ChatService::delete_stream_message].
+    fn delete_stream_message(
+        &self,
+        _req: crate::model::DeleteStreamMessageRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<Output = crate::Result<crate::Response<()>>> + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
     /// Implements [super::client::ChatService::get_attachment].
     fn get_attachment(
         &self,
@@ -414,6 +467,37 @@ pub trait ChatService: std::fmt::Debug + Send + Sync {
         _options: crate::RequestOptions,
     ) -> impl std::future::Future<
         Output = crate::Result<crate::Response<crate::model::ThreadReadState>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::ChatService::get_thread].
+    fn get_thread(
+        &self,
+        _req: crate::model::GetThreadRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<Output = crate::Result<crate::Response<crate::model::Thread>>> + Send
+    {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::ChatService::update_thread].
+    fn update_thread(
+        &self,
+        _req: crate::model::UpdateThreadRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<Output = crate::Result<crate::Response<crate::model::Thread>>> + Send
+    {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::ChatService::list_threads].
+    fn list_threads(
+        &self,
+        _req: crate::model::ListThreadsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::ListThreadsResponse>>,
     > + Send {
         gaxi::unimplemented::unimplemented_stub()
     }

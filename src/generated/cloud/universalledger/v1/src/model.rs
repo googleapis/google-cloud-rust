@@ -381,7 +381,17 @@ impl wkt::message::Message for ContractValue {
     }
 }
 
-/// Indices map key to value. For example, `keys[0]` key maps to `values[0]`.
+/// Represents a dictionary value as parallel lists of keys and values.
+///
+/// The `keys` and `values` lists must have the same length. Matching indices
+/// pair each key with its value; that is, `keys[i]` maps to `values[i]`.
+///
+/// Dictionary entries preserve insertion order:
+///
+/// - When passed as a contract constructor or method argument, entries are
+///   inserted in the order they appear in `keys` and `values`.
+/// - When returned in ledger state queries, entries appear in the dictionary's
+///   insertion order.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct DictValue {
@@ -2029,6 +2039,10 @@ pub struct AccountManagerDetails {
     /// this account manager.
     pub token_manager_id: std::string::String,
 
+    /// Output only. The ID of the active currency operator for this account
+    /// manager's currency.
+    pub currency_operator_id: std::string::String,
+
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
@@ -2064,6 +2078,21 @@ impl AccountManagerDetails {
         self.token_manager_id = v.into();
         self
     }
+
+    /// Sets the value of [currency_operator_id][crate::model::AccountManagerDetails::currency_operator_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_universalledger_v1::model::AccountManagerDetails;
+    /// let x = AccountManagerDetails::new().set_currency_operator_id("example");
+    /// ```
+    pub fn set_currency_operator_id<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.currency_operator_id = v.into();
+        self
+    }
 }
 
 impl wkt::message::Message for AccountManagerDetails {
@@ -2082,6 +2111,13 @@ pub struct TokenManagerDetails {
     /// Output only. The amount of tokens minted by this token manager.
     /// This number will increase when minting and decrease when burning.
     pub issued_tokens: std::option::Option<crate::model::CurrencyValue>,
+
+    /// Output only. The ID of the active currency operator for this token
+    /// manager's currency.
+    pub currency_operator_id: std::string::String,
+
+    /// Output only. The ID of the clearinghouse for this token manager's currency.
+    pub clearinghouse_id: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
@@ -2155,6 +2191,36 @@ impl TokenManagerDetails {
         T: std::convert::Into<crate::model::CurrencyValue>,
     {
         self.issued_tokens = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [currency_operator_id][crate::model::TokenManagerDetails::currency_operator_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_universalledger_v1::model::TokenManagerDetails;
+    /// let x = TokenManagerDetails::new().set_currency_operator_id("example");
+    /// ```
+    pub fn set_currency_operator_id<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.currency_operator_id = v.into();
+        self
+    }
+
+    /// Sets the value of [clearinghouse_id][crate::model::TokenManagerDetails::clearinghouse_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_universalledger_v1::model::TokenManagerDetails;
+    /// let x = TokenManagerDetails::new().set_clearinghouse_id("example");
+    /// ```
+    pub fn set_clearinghouse_id<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.clearinghouse_id = v.into();
         self
     }
 }
@@ -2677,6 +2743,10 @@ pub struct ClearingHouseDetails {
     /// Output only. The settlement mode of this clearinghouse.
     pub settlement_mode: crate::model::SettlementMode,
 
+    /// Output only. The ID of the active currency operator for this
+    /// clearinghouse's currency.
+    pub currency_operator_id: std::string::String,
+
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
@@ -2739,6 +2809,21 @@ impl ClearingHouseDetails {
         v: T,
     ) -> Self {
         self.settlement_mode = v.into();
+        self
+    }
+
+    /// Sets the value of [currency_operator_id][crate::model::ClearingHouseDetails::currency_operator_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_universalledger_v1::model::ClearingHouseDetails;
+    /// let x = ClearingHouseDetails::new().set_currency_operator_id("example");
+    /// ```
+    pub fn set_currency_operator_id<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.currency_operator_id = v.into();
         self
     }
 }
@@ -3529,6 +3614,8 @@ impl CreateAccount {
     /// # use google_cloud_universalledger_v1::model::CreateAccount;
     /// use google_cloud_universalledger_v1::model::KeyFormat;
     /// let x0 = CreateAccount::new().set_key_format(KeyFormat::PemEcP256Sha256);
+    /// let x1 = CreateAccount::new().set_key_format(KeyFormat::PemMlDsa44);
+    /// let x2 = CreateAccount::new().set_key_format(KeyFormat::PemMlDsa65);
     /// ```
     pub fn set_key_format<T: std::convert::Into<crate::model::KeyFormat>>(mut self, v: T) -> Self {
         self.key_format = v.into();
@@ -4323,6 +4410,8 @@ impl CreateTokenManager {
     /// # use google_cloud_universalledger_v1::model::CreateTokenManager;
     /// use google_cloud_universalledger_v1::model::KeyFormat;
     /// let x0 = CreateTokenManager::new().set_key_format(KeyFormat::PemEcP256Sha256);
+    /// let x1 = CreateTokenManager::new().set_key_format(KeyFormat::PemMlDsa44);
+    /// let x2 = CreateTokenManager::new().set_key_format(KeyFormat::PemMlDsa65);
     /// ```
     pub fn set_key_format<T: std::convert::Into<crate::model::KeyFormat>>(mut self, v: T) -> Self {
         self.key_format = v.into();
@@ -4413,6 +4502,8 @@ impl CreateAccountManager {
     /// # use google_cloud_universalledger_v1::model::CreateAccountManager;
     /// use google_cloud_universalledger_v1::model::KeyFormat;
     /// let x0 = CreateAccountManager::new().set_key_format(KeyFormat::PemEcP256Sha256);
+    /// let x1 = CreateAccountManager::new().set_key_format(KeyFormat::PemMlDsa44);
+    /// let x2 = CreateAccountManager::new().set_key_format(KeyFormat::PemMlDsa65);
     /// ```
     pub fn set_key_format<T: std::convert::Into<crate::model::KeyFormat>>(mut self, v: T) -> Self {
         self.key_format = v.into();
@@ -4517,6 +4608,8 @@ impl CreateClearinghouse {
     /// # use google_cloud_universalledger_v1::model::CreateClearinghouse;
     /// use google_cloud_universalledger_v1::model::KeyFormat;
     /// let x0 = CreateClearinghouse::new().set_key_format(KeyFormat::PemEcP256Sha256);
+    /// let x1 = CreateClearinghouse::new().set_key_format(KeyFormat::PemMlDsa44);
+    /// let x2 = CreateClearinghouse::new().set_key_format(KeyFormat::PemMlDsa65);
     /// ```
     pub fn set_key_format<T: std::convert::Into<crate::model::KeyFormat>>(mut self, v: T) -> Self {
         self.key_format = v.into();
@@ -4620,6 +4713,8 @@ impl TransferPlatformOperator {
     /// # use google_cloud_universalledger_v1::model::TransferPlatformOperator;
     /// use google_cloud_universalledger_v1::model::KeyFormat;
     /// let x0 = TransferPlatformOperator::new().set_key_format(KeyFormat::PemEcP256Sha256);
+    /// let x1 = TransferPlatformOperator::new().set_key_format(KeyFormat::PemMlDsa44);
+    /// let x2 = TransferPlatformOperator::new().set_key_format(KeyFormat::PemMlDsa65);
     /// ```
     pub fn set_key_format<T: std::convert::Into<crate::model::KeyFormat>>(mut self, v: T) -> Self {
         self.key_format = v.into();
@@ -4717,6 +4812,8 @@ impl CreateCurrencyOperator {
     /// # use google_cloud_universalledger_v1::model::CreateCurrencyOperator;
     /// use google_cloud_universalledger_v1::model::KeyFormat;
     /// let x0 = CreateCurrencyOperator::new().set_key_format(KeyFormat::PemEcP256Sha256);
+    /// let x1 = CreateCurrencyOperator::new().set_key_format(KeyFormat::PemMlDsa44);
+    /// let x2 = CreateCurrencyOperator::new().set_key_format(KeyFormat::PemMlDsa65);
     /// ```
     pub fn set_key_format<T: std::convert::Into<crate::model::KeyFormat>>(mut self, v: T) -> Self {
         self.key_format = v.into();
@@ -4819,6 +4916,8 @@ impl TransferCurrencyOperator {
     /// # use google_cloud_universalledger_v1::model::TransferCurrencyOperator;
     /// use google_cloud_universalledger_v1::model::KeyFormat;
     /// let x0 = TransferCurrencyOperator::new().set_key_format(KeyFormat::PemEcP256Sha256);
+    /// let x1 = TransferCurrencyOperator::new().set_key_format(KeyFormat::PemMlDsa44);
+    /// let x2 = TransferCurrencyOperator::new().set_key_format(KeyFormat::PemMlDsa65);
     /// ```
     pub fn set_key_format<T: std::convert::Into<crate::model::KeyFormat>>(mut self, v: T) -> Self {
         self.key_format = v.into();
@@ -5238,6 +5337,8 @@ impl CreateContractTokenManager {
     /// # use google_cloud_universalledger_v1::model::CreateContractTokenManager;
     /// use google_cloud_universalledger_v1::model::KeyFormat;
     /// let x0 = CreateContractTokenManager::new().set_key_format(KeyFormat::PemEcP256Sha256);
+    /// let x1 = CreateContractTokenManager::new().set_key_format(KeyFormat::PemMlDsa44);
+    /// let x2 = CreateContractTokenManager::new().set_key_format(KeyFormat::PemMlDsa65);
     /// ```
     pub fn set_key_format<T: std::convert::Into<crate::model::KeyFormat>>(mut self, v: T) -> Self {
         self.key_format = v.into();
@@ -5326,6 +5427,8 @@ impl TransferContractTokenManager {
     /// # use google_cloud_universalledger_v1::model::TransferContractTokenManager;
     /// use google_cloud_universalledger_v1::model::KeyFormat;
     /// let x0 = TransferContractTokenManager::new().set_key_format(KeyFormat::PemEcP256Sha256);
+    /// let x1 = TransferContractTokenManager::new().set_key_format(KeyFormat::PemMlDsa44);
+    /// let x2 = TransferContractTokenManager::new().set_key_format(KeyFormat::PemMlDsa65);
     /// ```
     pub fn set_key_format<T: std::convert::Into<crate::model::KeyFormat>>(mut self, v: T) -> Self {
         self.key_format = v.into();
@@ -5439,6 +5542,8 @@ impl ReplaceSigningPublicKey {
     /// # use google_cloud_universalledger_v1::model::ReplaceSigningPublicKey;
     /// use google_cloud_universalledger_v1::model::KeyFormat;
     /// let x0 = ReplaceSigningPublicKey::new().set_new_key_format(KeyFormat::PemEcP256Sha256);
+    /// let x1 = ReplaceSigningPublicKey::new().set_new_key_format(KeyFormat::PemMlDsa44);
+    /// let x2 = ReplaceSigningPublicKey::new().set_new_key_format(KeyFormat::PemMlDsa65);
     /// ```
     pub fn set_new_key_format<T: std::convert::Into<crate::model::KeyFormat>>(
         mut self,
@@ -11139,6 +11244,12 @@ pub enum KeyFormat {
     /// A PEM-encoded elliptic curve signing key using the P-256 curve with
     /// SHA256 digest. Signatures must be provided in DER format.
     PemEcP256Sha256,
+    /// A PEM-encoded ML-DSA-44 signing key intended to meet NIST's level 2
+    /// security category for post-quantum cryptography.
+    PemMlDsa44,
+    /// A PEM-encoded ML-DSA-65 signing key intended to meet NIST's level 3
+    /// security category for post-quantum cryptography.
+    PemMlDsa65,
     /// If set, the enum was initialized with an unknown value.
     ///
     /// Applications can examine the value using [KeyFormat::value] or
@@ -11164,6 +11275,8 @@ impl KeyFormat {
             Self::Unspecified => std::option::Option::Some(0),
             Self::TinkWireFormat => std::option::Option::Some(1),
             Self::PemEcP256Sha256 => std::option::Option::Some(2),
+            Self::PemMlDsa44 => std::option::Option::Some(5),
+            Self::PemMlDsa65 => std::option::Option::Some(6),
             Self::UnknownValue(u) => u.0.value(),
         }
     }
@@ -11177,6 +11290,8 @@ impl KeyFormat {
             Self::Unspecified => std::option::Option::Some("KEY_FORMAT_UNSPECIFIED"),
             Self::TinkWireFormat => std::option::Option::Some("KEY_FORMAT_TINK_WIRE_FORMAT"),
             Self::PemEcP256Sha256 => std::option::Option::Some("KEY_FORMAT_PEM_EC_P256_SHA256"),
+            Self::PemMlDsa44 => std::option::Option::Some("KEY_FORMAT_PEM_ML_DSA44"),
+            Self::PemMlDsa65 => std::option::Option::Some("KEY_FORMAT_PEM_ML_DSA65"),
             Self::UnknownValue(u) => u.0.name(),
         }
     }
@@ -11201,6 +11316,8 @@ impl std::convert::From<i32> for KeyFormat {
             0 => Self::Unspecified,
             1 => Self::TinkWireFormat,
             2 => Self::PemEcP256Sha256,
+            5 => Self::PemMlDsa44,
+            6 => Self::PemMlDsa65,
             _ => Self::UnknownValue(key_format::UnknownValue(
                 wkt::internal::UnknownEnumValue::Integer(value),
             )),
@@ -11215,6 +11332,8 @@ impl std::convert::From<&str> for KeyFormat {
             "KEY_FORMAT_UNSPECIFIED" => Self::Unspecified,
             "KEY_FORMAT_TINK_WIRE_FORMAT" => Self::TinkWireFormat,
             "KEY_FORMAT_PEM_EC_P256_SHA256" => Self::PemEcP256Sha256,
+            "KEY_FORMAT_PEM_ML_DSA44" => Self::PemMlDsa44,
+            "KEY_FORMAT_PEM_ML_DSA65" => Self::PemMlDsa65,
             _ => Self::UnknownValue(key_format::UnknownValue(
                 wkt::internal::UnknownEnumValue::String(value.to_string()),
             )),
@@ -11231,6 +11350,8 @@ impl serde::ser::Serialize for KeyFormat {
             Self::Unspecified => serializer.serialize_i32(0),
             Self::TinkWireFormat => serializer.serialize_i32(1),
             Self::PemEcP256Sha256 => serializer.serialize_i32(2),
+            Self::PemMlDsa44 => serializer.serialize_i32(5),
+            Self::PemMlDsa65 => serializer.serialize_i32(6),
             Self::UnknownValue(u) => u.0.serialize(serializer),
         }
     }
