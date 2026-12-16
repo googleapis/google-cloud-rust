@@ -399,10 +399,20 @@ mod tests {
     #[test_case(r#"{"User": null}"#, false)]
     #[test_case(r#"{"User": {}}"#, true)]
     #[test_case(r#"{"User": {"Addr": null, "Items": []}}"#, true)]
+    #[test_case(r#"{"User": {"Items": null}}"#, true)]
     fn preserves_struct_presence(row: &str, want: bool) -> anyhow::Result<()> {
         let msg = encode(&struct_fields(), row)??;
-        let decoded = DynamicMessage::decode(msg.descriptor(), msg.encode_to_vec().as_slice())?;
+        let mut decoded = DynamicMessage::decode(msg.descriptor(), msg.encode_to_vec().as_slice())?;
         assert_eq!(decoded.has_field_by_name("User"), want, "{row}");
+        if want {
+            assert!(
+                take_message(&mut decoded, "User")?
+                    .fields()
+                    .next()
+                    .is_none(),
+                "{row}"
+            );
+        }
         Ok(())
     }
 
