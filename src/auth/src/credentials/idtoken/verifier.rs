@@ -37,25 +37,18 @@
 //! [OIDC ID Tokens]: https://cloud.google.com/docs/authentication/token-types#identity-tokens
 
 use crate::credentials::internal::jwk_client::JwkClient;
-use jsonwebtoken::Validation;
+use jsonwebtoken::{Algorithm, Validation};
 /// Represents the claims in an ID token.
 pub use serde_json::Map;
 /// Represents a claim value in an ID token.
 pub use serde_json::Value;
 use std::time::Duration;
 
-/// Issuers accepted in Google-issued ID tokens.
-///
-/// Identity-Aware Proxy (IAP) signs its JWTs with ES256 and uses the
-/// `https://cloud.google.com/iap` issuer. See the [IAP signed headers]
-/// documentation for details.
-///
-/// [IAP signed headers]: https://cloud.google.com/iap/docs/signed-headers-howto
-const ID_TOKEN_ISSUERS: &[&str] = &[
-    "https://accounts.google.com",
-    "accounts.google.com",
-    "https://cloud.google.com/iap",
-];
+/// Asymmetric signing algorithm accepted in Google OIDC ID tokens.
+const ALLOWED_ALGORITHM: Algorithm = Algorithm::RS256;
+
+/// Issuers accepted in Google OIDC ID tokens.
+const ID_TOKEN_ISSUERS: &[&str] = &["https://accounts.google.com", "accounts.google.com"];
 
 /// Builder is used construct a [Verifier] of id tokens.
 pub struct Builder {
@@ -106,7 +99,8 @@ impl Builder {
     /// The URL of the JSON Web Key Set (JWKS) that contains the public keys
     /// that can be used to verify the signature of the ID token.
     ///
-    /// If not provided, the default Google certs URL will be used.
+    /// If not provided, the default Google OAuth2 certs URL
+    /// (`https://www.googleapis.com/oauth2/v3/certs`) will be used.
     ///
     /// # Example
     ///
@@ -143,7 +137,7 @@ impl Builder {
     /// Returns a [Verifier] instance with the configured settings.
     pub fn build(self) -> Verifier {
         Verifier {
-            jwk_client: JwkClient::new(),
+            jwk_client: JwkClient::default(),
             audiences: self.audiences.clone(),
             email: self.email.clone(),
             jwks_url: self.jwks_url.clone(),
@@ -180,12 +174,24 @@ impl Verifier {
     pub async fn verify(&self, token: &str) -> std::result::Result<Map<String, Value>, Error> {
         let header = jsonwebtoken::decode_header(token).map_err(Error::decode)?;
 
+        let alg = header.alg;
+        if alg != ALLOWED_ALGORITHM {
+            return Err(Error::invalid_field(
+                "alg",
+                format!(
+                    "unexpected signing algorithm: expected {ALLOWED_ALGORITHM:?}, found {alg:?}"
+                ),
+            ));
+        }
+
         let key_id = header
             .kid
             .ok_or_else(|| Error::invalid_field("kid", "kid header is missing"))?;
 
-        let mut validation = Validation::new(header.alg);
+        let mut validation = Validation::new(ALLOWED_ALGORITHM);
         validation.leeway = self.clock_skew.as_secs();
+        validation.set_required_spec_claims(&["exp", "iss", "aud"]);
+        validation.validate_nbf = true;
         // TODO(#3591): Support TPC/REP that can have different issuers
         validation.set_issuer(ID_TOKEN_ISSUERS);
         validation.set_audience(&self.audiences);
@@ -195,7 +201,7 @@ impl Verifier {
 
         let cert = self
             .jwk_client
-            .get_or_load_cert(key_id, header.alg, jwks_url)
+            .get_or_load_cert(key_id, ALLOWED_ALGORITHM, jwks_url)
             .await
             .map_err(Error::load_cert)?;
 
@@ -211,21 +217,26 @@ impl Verifier {
 
         let claims = token.claims;
         if let Some(email) = expected_email {
-            let email_verified = claims["email_verified"]
+            let email_verified = claims
+                .get("email_verified")
+                .ok_or_else(|| {
+                    Error::invalid_field("email_verified", "email_verified claim is missing")
+                })?
                 .as_bool()
-                .ok_or(Error::invalid_field(
-                    "email_verified",
-                    "email_verified claim is missing",
-                ))?;
+                .ok_or_else(|| {
+                    Error::invalid_field("email_verified", "email_verified claim is not a boolean")
+                })?;
             if !email_verified {
                 return Err(Error::invalid_field(
                     "email_verified",
                     "email_verified claim value is `false`",
                 ));
             }
-            let token_email = claims["email"]
+            let token_email = claims
+                .get("email")
+                .ok_or_else(|| Error::invalid_field("email", "email claim is missing"))?
                 .as_str()
-                .ok_or_else(|| Error::invalid_field("email", "email claim is missing"))?;
+                .ok_or_else(|| Error::invalid_field("email", "email claim is not a string"))?;
             if !email.eq(token_email) {
                 let err_msg = format!("expected `{email}`, but found `{token_email}`");
                 return Err(Error::invalid_field("email", err_msg));
@@ -308,19 +319,22 @@ enum ErrorKind {
 pub(crate) mod tests {
     use super::*;
     use crate::credentials::idtoken::tests::{
-        generate_test_id_token, generate_test_id_token_es256,
+        TEST_KEY_ID, generate_test_id_token, generate_test_id_token_es256,
         generate_test_id_token_es256_with_claims, generate_test_id_token_with_claims,
     };
-    use crate::credentials::internal::jwk_client::tests::{
-        create_es256_jwk_set_response, create_rsa256_jwk_set_response,
-    };
+    use crate::credentials::internal::jwk_client::tests::create_rsa256_jwk_set_response;
+    use base64::Engine;
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
     use httptest::matchers::{all_of, request};
     use httptest::responders::{json_encoded, status_code};
     use httptest::{Expectation, Server};
-    use jsonwebtoken::{Algorithm, EncodingKey, Header};
+    use jsonwebtoken::{EncodingKey, Header};
     use rsa::pkcs1::EncodeRsaPrivateKey;
+    use static_assertions::assert_impl_all;
     use std::collections::HashMap;
+    use std::panic::{RefUnwindSafe, UnwindSafe};
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
+    use test_case::test_case;
 
     type TestResult = anyhow::Result<()>;
 
@@ -537,6 +551,93 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
+    async fn test_verify_missing_email_verified() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(json_encoded(create_rsa256_jwk_set_response())),
+        );
+
+        let audience = "https://example.com";
+        let email = "test@example.com";
+        let mut claims = HashMap::new();
+        claims.insert("email", email.into());
+        let token = generate_test_id_token_with_claims(audience, claims);
+
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .with_email(email)
+            .build();
+
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`email_verified`"), "{err}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_verify_missing_email() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(json_encoded(create_rsa256_jwk_set_response())),
+        );
+
+        let audience = "https://example.com";
+        let mut claims = HashMap::new();
+        claims.insert("email_verified", true.into());
+        let token = generate_test_id_token_with_claims(audience, claims);
+
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .with_email("test@example.com")
+            .build();
+
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`email`"), "{err}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_verify_invalid_email_claim_types() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(json_encoded(create_rsa256_jwk_set_response())),
+        );
+
+        let audience = "https://example.com";
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .with_email("test@example.com")
+            .build();
+
+        let mut bad_verified = HashMap::new();
+        bad_verified.insert("email", "test@example.com".into());
+        bad_verified.insert("email_verified", "true".into());
+        let token = generate_test_id_token_with_claims(audience, bad_verified);
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`email_verified`"), "{err}");
+
+        let mut bad_email = HashMap::new();
+        bad_email.insert("email", 123.into());
+        bad_email.insert("email_verified", true.into());
+        let token = generate_test_id_token_with_claims(audience, bad_email);
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`email`"), "{err}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn test_verify_clock_skew() -> TestResult {
         let server = Server::run();
         server.expect(
@@ -623,15 +724,9 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
-    async fn test_verify_es256_success() -> TestResult {
+    async fn test_verify_es256_rejected() -> TestResult {
+        // Server has no expectations, so any HTTP request fails the test.
         let server = Server::run();
-        let response = create_es256_jwk_set_response();
-        server.expect(
-            Expectation::matching(all_of![request::path("/certs"),])
-                .times(1)
-                .respond_with(json_encoded(response.clone())),
-        );
-
         let audience = "https://example.com";
         let token = generate_test_id_token_es256(audience);
 
@@ -639,22 +734,17 @@ pub(crate) mod tests {
             .with_jwks_url(format!("http://{}/certs", server.addr()))
             .build();
 
-        let claims = verifier.verify(&token).await?;
-        assert!(!claims.is_empty(), "{token:?}");
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`alg`"), "{err}");
 
         Ok(())
     }
 
     #[tokio::test]
-    async fn test_verify_iap_issuer_success() -> TestResult {
+    async fn test_verify_iap_es256_token_rejected() -> TestResult {
+        // Server has no expectations, so any HTTP request fails the test.
         let server = Server::run();
-        let response = create_es256_jwk_set_response();
-        server.expect(
-            Expectation::matching(all_of![request::path("/certs"),])
-                .times(1)
-                .respond_with(json_encoded(response.clone())),
-        );
-
         let audience = "https://example.com";
         let mut claims = HashMap::new();
         claims.insert("iss", "https://cloud.google.com/iap".into());
@@ -664,10 +754,278 @@ pub(crate) mod tests {
             .with_jwks_url(format!("http://{}/certs", server.addr()))
             .build();
 
-        let claims = verifier.verify(&token).await?;
-        assert!(!claims.is_empty(), "{token:?}");
-        assert_eq!(claims["iss"].as_str(), Some("https://cloud.google.com/iap"));
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`alg`"), "{err}");
 
         Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_verify_iap_issuer_rs256_rejected() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(json_encoded(create_rsa256_jwk_set_response())),
+        );
+
+        let audience = "https://example.com";
+        let mut claims = HashMap::new();
+        claims.insert("iss", "https://cloud.google.com/iap".into());
+        let token = generate_test_id_token_with_claims(audience, claims);
+
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .build();
+
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`iss`"), "{err}");
+
+        Ok(())
+    }
+
+    fn token_with_algorithm(alg: Algorithm, kid: &str) -> String {
+        let mut header = Header::new(alg);
+        header.kid = Some(kid.to_string());
+        let encoded_header = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&header).unwrap());
+        let encoded_payload = URL_SAFE_NO_PAD.encode(b"{}");
+        let encoded_sig = URL_SAFE_NO_PAD.encode(b"sig");
+        format!("{encoded_header}.{encoded_payload}.{encoded_sig}")
+    }
+
+    #[test_case(Algorithm::HS256)]
+    #[test_case(Algorithm::HS384)]
+    #[test_case(Algorithm::HS512)]
+    #[test_case(Algorithm::RS384)]
+    #[test_case(Algorithm::RS512)]
+    #[test_case(Algorithm::PS256)]
+    #[test_case(Algorithm::ES256)]
+    #[test_case(Algorithm::ES384)]
+    #[test_case(Algorithm::EdDSA)]
+    #[tokio::test]
+    async fn test_verify_disallowed_algorithm_with_custom_jwks_url(alg: Algorithm) -> TestResult {
+        // Server has no expectations, so any HTTP request fails the test.
+        let server = Server::run();
+        let verifier = Builder::new(["https://example.com"])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .build();
+
+        let token = token_with_algorithm(alg, TEST_KEY_ID);
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`alg`"), "{err}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_verify_hs256_signed_token_rejected_with_custom_jwks_url() -> TestResult {
+        // Server has no expectations, so any HTTP request fails the test.
+        let server = Server::run();
+        let audience = "https://example.com";
+        let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+
+        let mut header = Header::new(Algorithm::HS256);
+        header.kid = Some(TEST_KEY_ID.to_string());
+        let claims = serde_json::json!({
+            "aud": audience,
+            "iss": "accounts.google.com",
+            "exp": now + 3600,
+            "iat": now,
+        });
+        let token =
+            jsonwebtoken::encode(&header, &claims, &EncodingKey::from_secret(b"test-secret")?)?;
+
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .build();
+
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`alg`"), "{err}");
+
+        Ok(())
+    }
+
+    #[test_case(Algorithm::HS256)]
+    #[test_case(Algorithm::ES256)]
+    #[tokio::test]
+    async fn test_verify_disallowed_algorithm_default_jwks_url(alg: Algorithm) -> TestResult {
+        let verifier = Builder::new(["https://example.com"]).build();
+        let token = token_with_algorithm(alg, TEST_KEY_ID);
+
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`alg`"), "{err}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_verify_disallowed_algorithm_with_cached_kid() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(json_encoded(create_rsa256_jwk_set_response())),
+        );
+
+        let audience = "https://example.com";
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .build();
+
+        // Populate the cache with a valid RS256 token.
+        let valid_token = generate_test_id_token(audience);
+        verifier.verify(&valid_token).await?;
+
+        // Tokens using disallowed algorithms must still be rejected even for a cached kid.
+        for alg in [
+            Algorithm::HS256,
+            Algorithm::RS384,
+            Algorithm::PS256,
+            Algorithm::ES256,
+        ] {
+            let token = token_with_algorithm(alg, TEST_KEY_ID);
+            let err = verifier.verify(&token).await.unwrap_err();
+            assert!(err.is_invalid(), "{alg:?}: {err:?}");
+        }
+
+        Ok(())
+    }
+
+    fn sign_rs256_raw(claims: &Value) -> String {
+        let mut header = Header::new(Algorithm::RS256);
+        header.kid = Some(TEST_KEY_ID.to_string());
+        let private_cert = crate::credentials::tests::RSA_PRIVATE_KEY
+            .to_pkcs1_der()
+            .expect("Failed to encode private key to PKCS#1 DER");
+        let private_key = EncodingKey::from_rsa_der(private_cert.as_bytes());
+        jsonwebtoken::encode(&header, claims, &private_key).expect("failed to encode jwt")
+    }
+
+    #[tokio::test]
+    async fn test_verify_missing_or_null_required_claims() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(json_encoded(create_rsa256_jwk_set_response())),
+        );
+
+        let audience = "https://example.com";
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .build();
+        let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+
+        let cases = [
+            (
+                "iss",
+                serde_json::json!({ "aud": audience, "exp": now + 3600 }),
+            ),
+            (
+                "iss",
+                serde_json::json!({ "iss": null, "aud": audience, "exp": now + 3600 }),
+            ),
+            (
+                "aud",
+                serde_json::json!({ "iss": "accounts.google.com", "exp": now + 3600 }),
+            ),
+            (
+                "aud",
+                serde_json::json!({ "iss": "accounts.google.com", "aud": null, "exp": now + 3600 }),
+            ),
+            (
+                "exp",
+                serde_json::json!({ "iss": "accounts.google.com", "aud": audience }),
+            ),
+            (
+                "exp",
+                serde_json::json!({ "iss": "accounts.google.com", "aud": audience, "exp": null }),
+            ),
+        ];
+
+        for (field, payload) in cases {
+            let token = sign_rs256_raw(&payload);
+            let err = verifier.verify(&token).await.unwrap_err();
+            assert!(err.is_invalid(), "{field} ({payload}): {err:?}");
+            assert!(
+                err.to_string().contains(&format!("`{field}`")),
+                "{field} ({payload}): {err}"
+            );
+        }
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_verify_invalid_nbf_rejected() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(json_encoded(create_rsa256_jwk_set_response())),
+        );
+
+        let audience = "https://example.com";
+        let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .build();
+
+        let cases: [Value; 3] = [(now + 120).into(), Value::Null, "not-a-timestamp".into()];
+        for nbf in cases {
+            let mut claims = HashMap::new();
+            claims.insert("nbf", nbf.clone());
+            let token = generate_test_id_token_with_claims(audience, claims);
+
+            let err = verifier.verify(&token).await.unwrap_err();
+            assert!(err.is_invalid(), "nbf={nbf}: {err:?}");
+        }
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_verify_valid_nbf_accepted() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(json_encoded(create_rsa256_jwk_set_response())),
+        );
+
+        let audience = "https://example.com";
+        let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+        let verifier = Builder::new([audience])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .build();
+
+        // Omitted nbf, past nbf, and slightly-future nbf within default 10s skew all pass.
+        for nbf in [None, Some(now - 60), Some(now + 5)] {
+            let mut claims = HashMap::new();
+            if let Some(nbf) = nbf {
+                claims.insert("nbf", nbf.into());
+            }
+            let token = generate_test_id_token_with_claims(audience, claims);
+            verifier.verify(&token).await?;
+        }
+
+        Ok(())
+    }
+
+    #[test]
+    fn test_auto_traits() {
+        assert_impl_all!(Builder: Send, Sync, UnwindSafe, RefUnwindSafe);
+        assert_impl_all!(Verifier: Send, Sync);
+
+        fn assert_send<T: Send>(_: T) {}
+        let verifier = Builder::new(["https://example.com"]).build();
+        let _ = move || {
+            assert_send(verifier.verify("token"));
+        };
     }
 }

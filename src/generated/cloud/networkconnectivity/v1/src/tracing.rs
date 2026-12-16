@@ -1221,6 +1221,76 @@ where
     }
 
     #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn create_gateway_advertised_route(
+        &self,
+        req: crate::model::CreateGatewayAdvertisedRouteRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::HubService::create_gateway_advertised_route",
+            self.inner.create_gateway_advertised_route(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn get_gateway_advertised_route(
+        &self,
+        req: crate::model::GetGatewayAdvertisedRouteRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::GatewayAdvertisedRoute>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::HubService::get_gateway_advertised_route",
+            self.inner.get_gateway_advertised_route(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn list_gateway_advertised_routes(
+        &self,
+        req: crate::model::ListGatewayAdvertisedRoutesRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::ListGatewayAdvertisedRoutesResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::HubService::list_gateway_advertised_routes",
+            self.inner.list_gateway_advertised_routes(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn update_gateway_advertised_route(
+        &self,
+        req: crate::model::UpdateGatewayAdvertisedRouteRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::HubService::update_gateway_advertised_route",
+            self.inner.update_gateway_advertised_route(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn delete_gateway_advertised_route(
+        &self,
+        req: crate::model::DeleteGatewayAdvertisedRouteRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::HubService::delete_gateway_advertised_route",
+            self.inner.delete_gateway_advertised_route(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
     async fn list_locations(
         &self,
         req: google_cloud_location::model::ListLocationsRequest,

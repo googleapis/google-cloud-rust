@@ -41,7 +41,7 @@ impl<T> super::stub::Publisher for Publisher<T>
 where
     T: super::stub::Publisher + std::fmt::Debug + Send + Sync,
 {
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_pubsub::tracing", level = tracing::Level::DEBUG, ret)]
     async fn publish(
         &self,
         req: crate::model::PublishRequest,
@@ -83,7 +83,7 @@ impl<T> super::stub::Subscriber for Subscriber<T>
 where
     T: super::stub::Subscriber + std::fmt::Debug + Send + Sync,
 {
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_pubsub::tracing", level = tracing::Level::DEBUG, ret)]
     async fn modify_ack_deadline(
         &self,
         req: crate::model::ModifyAckDeadlineRequest,
@@ -97,7 +97,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_pubsub::tracing", level = tracing::Level::DEBUG, ret)]
     async fn acknowledge(
         &self,
         req: crate::model::AcknowledgeRequest,

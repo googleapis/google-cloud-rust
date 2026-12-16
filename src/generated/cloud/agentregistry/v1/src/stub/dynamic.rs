@@ -131,6 +131,150 @@ pub trait AgentRegistry: std::fmt::Debug + Send + Sync {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<crate::model::FetchAvailableBindingsResponse>>;
 
+    async fn create_skill(
+        &self,
+        req: crate::model::CreateSkillRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
+
+    async fn get_skill(
+        &self,
+        req: crate::model::GetSkillRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::Skill>>;
+
+    async fn update_skill(
+        &self,
+        req: crate::model::UpdateSkillRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
+
+    async fn delete_skill(
+        &self,
+        req: crate::model::DeleteSkillRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
+
+    async fn list_skills(
+        &self,
+        req: crate::model::ListSkillsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListSkillsResponse>>;
+
+    async fn search_skills(
+        &self,
+        req: crate::model::SearchSkillsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSkillsResponse>>;
+
+    async fn create_skill_revision(
+        &self,
+        req: crate::model::CreateSkillRevisionRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
+
+    async fn get_skill_revision(
+        &self,
+        req: crate::model::GetSkillRevisionRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SkillRevision>>;
+
+    async fn delete_skill_revision(
+        &self,
+        req: crate::model::DeleteSkillRevisionRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
+
+    async fn list_skill_revisions(
+        &self,
+        req: crate::model::ListSkillRevisionsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListSkillRevisionsResponse>>;
+
+    async fn get_publisher(
+        &self,
+        req: crate::model::GetPublisherRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::Publisher>>;
+
+    async fn list_publishers(
+        &self,
+        req: crate::model::ListPublishersRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListPublishersResponse>>;
+
+    async fn get_ai_application(
+        &self,
+        req: crate::model::GetAiApplicationRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AiApplication>>;
+
+    async fn list_ai_applications(
+        &self,
+        req: crate::model::ListAiApplicationsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListAiApplicationsResponse>>;
+
+    async fn get_ai_application_agent(
+        &self,
+        req: crate::model::GetAiApplicationAgentRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::Agent>>;
+
+    async fn list_ai_application_agents(
+        &self,
+        req: crate::model::ListAiApplicationAgentsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListAiApplicationAgentsResponse>>;
+
+    async fn get_ai_application_mcp_server(
+        &self,
+        req: crate::model::GetAiApplicationMcpServerRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::McpServer>>;
+
+    async fn list_ai_application_mcp_servers(
+        &self,
+        req: crate::model::ListAiApplicationMcpServersRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListAiApplicationMcpServersResponse>>;
+
+    async fn get_finding(
+        &self,
+        req: crate::model::GetFindingRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::Finding>>;
+
+    async fn list_findings(
+        &self,
+        req: crate::model::ListFindingsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListFindingsResponse>>;
+
+    async fn get_ai_application_endpoint(
+        &self,
+        req: crate::model::GetAiApplicationEndpointRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::Endpoint>>;
+
+    async fn list_ai_application_endpoints(
+        &self,
+        req: crate::model::ListAiApplicationEndpointsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListAiApplicationEndpointsResponse>>;
+
+    async fn get_skill_encryption_spec(
+        &self,
+        req: crate::model::GetSkillEncryptionSpecRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SkillEncryptionSpec>>;
+
+    async fn update_skill_encryption_spec(
+        &self,
+        req: crate::model::UpdateSkillEncryptionSpecRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
+
     async fn list_locations(
         &self,
         req: google_cloud_location::model::ListLocationsRequest,
@@ -355,6 +499,222 @@ impl<T: super::AgentRegistry> AgentRegistry for T {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<crate::model::FetchAvailableBindingsResponse>> {
         T::fetch_available_bindings(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn create_skill(
+        &self,
+        req: crate::model::CreateSkillRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        T::create_skill(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn get_skill(
+        &self,
+        req: crate::model::GetSkillRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::Skill>> {
+        T::get_skill(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn update_skill(
+        &self,
+        req: crate::model::UpdateSkillRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        T::update_skill(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn delete_skill(
+        &self,
+        req: crate::model::DeleteSkillRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        T::delete_skill(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn list_skills(
+        &self,
+        req: crate::model::ListSkillsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListSkillsResponse>> {
+        T::list_skills(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn search_skills(
+        &self,
+        req: crate::model::SearchSkillsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSkillsResponse>> {
+        T::search_skills(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn create_skill_revision(
+        &self,
+        req: crate::model::CreateSkillRevisionRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        T::create_skill_revision(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn get_skill_revision(
+        &self,
+        req: crate::model::GetSkillRevisionRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SkillRevision>> {
+        T::get_skill_revision(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn delete_skill_revision(
+        &self,
+        req: crate::model::DeleteSkillRevisionRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        T::delete_skill_revision(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn list_skill_revisions(
+        &self,
+        req: crate::model::ListSkillRevisionsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListSkillRevisionsResponse>> {
+        T::list_skill_revisions(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn get_publisher(
+        &self,
+        req: crate::model::GetPublisherRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::Publisher>> {
+        T::get_publisher(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn list_publishers(
+        &self,
+        req: crate::model::ListPublishersRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListPublishersResponse>> {
+        T::list_publishers(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn get_ai_application(
+        &self,
+        req: crate::model::GetAiApplicationRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AiApplication>> {
+        T::get_ai_application(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn list_ai_applications(
+        &self,
+        req: crate::model::ListAiApplicationsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListAiApplicationsResponse>> {
+        T::list_ai_applications(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn get_ai_application_agent(
+        &self,
+        req: crate::model::GetAiApplicationAgentRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::Agent>> {
+        T::get_ai_application_agent(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn list_ai_application_agents(
+        &self,
+        req: crate::model::ListAiApplicationAgentsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListAiApplicationAgentsResponse>> {
+        T::list_ai_application_agents(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn get_ai_application_mcp_server(
+        &self,
+        req: crate::model::GetAiApplicationMcpServerRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::McpServer>> {
+        T::get_ai_application_mcp_server(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn list_ai_application_mcp_servers(
+        &self,
+        req: crate::model::ListAiApplicationMcpServersRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListAiApplicationMcpServersResponse>> {
+        T::list_ai_application_mcp_servers(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn get_finding(
+        &self,
+        req: crate::model::GetFindingRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::Finding>> {
+        T::get_finding(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn list_findings(
+        &self,
+        req: crate::model::ListFindingsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListFindingsResponse>> {
+        T::list_findings(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn get_ai_application_endpoint(
+        &self,
+        req: crate::model::GetAiApplicationEndpointRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::Endpoint>> {
+        T::get_ai_application_endpoint(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn list_ai_application_endpoints(
+        &self,
+        req: crate::model::ListAiApplicationEndpointsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::ListAiApplicationEndpointsResponse>> {
+        T::list_ai_application_endpoints(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn get_skill_encryption_spec(
+        &self,
+        req: crate::model::GetSkillEncryptionSpecRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SkillEncryptionSpec>> {
+        T::get_skill_encryption_spec(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn update_skill_encryption_spec(
+        &self,
+        req: crate::model::UpdateSkillEncryptionSpecRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        T::update_skill_encryption_spec(self, req, options).await
     }
 
     /// Forwards the call to the implementation provided by `T`.

@@ -3041,7 +3041,7 @@ impl serde::ser::Serialize for super::DoubleList {
     }
 }
 
-#[cfg(feature = "acl-config-service")]
+#[cfg(any(feature = "acl-config-service", feature = "project-service",))]
 #[doc(hidden)]
 impl serde::ser::Serialize for super::IdpConfig {
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -3067,7 +3067,7 @@ impl serde::ser::Serialize for super::IdpConfig {
     }
 }
 
-#[cfg(feature = "acl-config-service")]
+#[cfg(any(feature = "acl-config-service", feature = "project-service",))]
 #[doc(hidden)]
 impl serde::ser::Serialize for super::idp_config::ExternalIdpConfig {
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -12469,6 +12469,15 @@ impl serde::ser::Serialize for super::ProvisionProjectRequest {
         }
         if self.saas_params.is_some() {
             state.serialize_entry("saasParams", &self.saas_params)?;
+        }
+        if !wkt::internal::is_default(&self.provision_intent) {
+            state.serialize_entry("provisionIntent", &self.provision_intent)?;
+        }
+        if self.idp_config.is_some() {
+            state.serialize_entry("idpConfig", &self.idp_config)?;
+        }
+        if !wkt::internal::is_default(&self.pre_provision_mode) {
+            state.serialize_entry("preProvisionMode", &self.pre_provision_mode)?;
         }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {

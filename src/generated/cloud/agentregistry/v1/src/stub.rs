@@ -242,6 +242,264 @@ pub trait AgentRegistry: std::fmt::Debug + Send + Sync {
         gaxi::unimplemented::unimplemented_stub()
     }
 
+    /// Implements [super::client::AgentRegistry::create_skill].
+    fn create_skill(
+        &self,
+        _req: crate::model::CreateSkillRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::get_skill].
+    fn get_skill(
+        &self,
+        _req: crate::model::GetSkillRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<Output = crate::Result<crate::Response<crate::model::Skill>>> + Send
+    {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::update_skill].
+    fn update_skill(
+        &self,
+        _req: crate::model::UpdateSkillRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::delete_skill].
+    fn delete_skill(
+        &self,
+        _req: crate::model::DeleteSkillRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::list_skills].
+    fn list_skills(
+        &self,
+        _req: crate::model::ListSkillsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::ListSkillsResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::search_skills].
+    fn search_skills(
+        &self,
+        _req: crate::model::SearchSkillsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::SearchSkillsResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::create_skill_revision].
+    fn create_skill_revision(
+        &self,
+        _req: crate::model::CreateSkillRevisionRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::get_skill_revision].
+    fn get_skill_revision(
+        &self,
+        _req: crate::model::GetSkillRevisionRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::SkillRevision>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::delete_skill_revision].
+    fn delete_skill_revision(
+        &self,
+        _req: crate::model::DeleteSkillRevisionRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::list_skill_revisions].
+    fn list_skill_revisions(
+        &self,
+        _req: crate::model::ListSkillRevisionsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::ListSkillRevisionsResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::get_publisher].
+    fn get_publisher(
+        &self,
+        _req: crate::model::GetPublisherRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<Output = crate::Result<crate::Response<crate::model::Publisher>>> + Send
+    {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::list_publishers].
+    fn list_publishers(
+        &self,
+        _req: crate::model::ListPublishersRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::ListPublishersResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::get_ai_application].
+    fn get_ai_application(
+        &self,
+        _req: crate::model::GetAiApplicationRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::AiApplication>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::list_ai_applications].
+    fn list_ai_applications(
+        &self,
+        _req: crate::model::ListAiApplicationsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::ListAiApplicationsResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::get_ai_application_agent].
+    fn get_ai_application_agent(
+        &self,
+        _req: crate::model::GetAiApplicationAgentRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<Output = crate::Result<crate::Response<crate::model::Agent>>> + Send
+    {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::list_ai_application_agents].
+    fn list_ai_application_agents(
+        &self,
+        _req: crate::model::ListAiApplicationAgentsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::ListAiApplicationAgentsResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::get_ai_application_mcp_server].
+    fn get_ai_application_mcp_server(
+        &self,
+        _req: crate::model::GetAiApplicationMcpServerRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<Output = crate::Result<crate::Response<crate::model::McpServer>>> + Send
+    {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::list_ai_application_mcp_servers].
+    fn list_ai_application_mcp_servers(
+        &self,
+        _req: crate::model::ListAiApplicationMcpServersRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::ListAiApplicationMcpServersResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::get_finding].
+    fn get_finding(
+        &self,
+        _req: crate::model::GetFindingRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<Output = crate::Result<crate::Response<crate::model::Finding>>> + Send
+    {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::list_findings].
+    fn list_findings(
+        &self,
+        _req: crate::model::ListFindingsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::ListFindingsResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::get_ai_application_endpoint].
+    fn get_ai_application_endpoint(
+        &self,
+        _req: crate::model::GetAiApplicationEndpointRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<Output = crate::Result<crate::Response<crate::model::Endpoint>>> + Send
+    {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::list_ai_application_endpoints].
+    fn list_ai_application_endpoints(
+        &self,
+        _req: crate::model::ListAiApplicationEndpointsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::ListAiApplicationEndpointsResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::get_skill_encryption_spec].
+    fn get_skill_encryption_spec(
+        &self,
+        _req: crate::model::GetSkillEncryptionSpecRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::SkillEncryptionSpec>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::AgentRegistry::update_skill_encryption_spec].
+    fn update_skill_encryption_spec(
+        &self,
+        _req: crate::model::UpdateSkillEncryptionSpecRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
     /// Implements [super::client::AgentRegistry::list_locations].
     fn list_locations(
         &self,

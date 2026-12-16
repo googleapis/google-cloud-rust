@@ -4,6 +4,7 @@
     "api_shortname": "cloudbilling",
     "client_documentation": "https://docs.rs/google-cloud-billing-v1/latest",
     "distribution_name": "google-cloud-billing-v1",
+    "issue_tracker": "https://issuetracker.google.com/issues/new?component=187201",
     "language": "rust",
     "library_type": "GAPIC_AUTO",
     "name": "cloudbilling",

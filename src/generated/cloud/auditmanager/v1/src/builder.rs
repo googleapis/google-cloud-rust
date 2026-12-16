@@ -801,6 +801,17 @@ pub mod audit_manager {
             self
         }
 
+        /// Sets the value of [report_export_formats][crate::model::GenerateAuditReportRequest::report_export_formats].
+        pub fn set_report_export_formats<T, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = V>,
+            V: std::convert::Into<crate::model::ReportExportFormat>,
+        {
+            use std::iter::Iterator;
+            self.0.request.report_export_formats = v.into_iter().map(|i| i.into()).collect();
+            self
+        }
+
         /// Sets the value of [destination][crate::model::GenerateAuditReportRequest::destination].
         ///
         /// Note that all the setters affecting `destination` are

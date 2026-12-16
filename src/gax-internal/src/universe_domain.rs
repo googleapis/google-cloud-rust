@@ -23,14 +23,15 @@ pub(crate) async fn resolve(
     cred: &Credentials,
 ) -> Result<String> {
     let env_universe = std::env::var(UNIVERSE_DOMAIN_VAR).ok();
-    let cred_universe = cred.universe_domain().await;
-    let cred_universe = cred_universe.as_deref().unwrap_or(DEFAULT_UNIVERSE_DOMAIN);
+    let cred_universe = cred.try_universe_domain().await.map_err(Error::cred)?;
     let client_universe = env_universe
         .as_deref()
         .or(universe_domain_client_override)
         .unwrap_or(DEFAULT_UNIVERSE_DOMAIN);
 
-    if !cred_universe.eq(client_universe) {
+    if let Some(cred_universe) = cred_universe.as_deref()
+        && cred_universe != client_universe
+    {
         return Err(Error::universe_domain_mismatch(
             client_universe,
             cred_universe,
@@ -100,7 +101,7 @@ mod tests {
     #[test_case(None, None, Some("universe.com"); "credentials only")]
     #[test_case(None, Some("test.com"), Some("universe.com"); "client override mismatch")]
     #[test_case( Some("test.com"), None, Some("universe.com"); "env var override mismatch")]
-    #[test_case(None, Some("universe.com"), None; "client override only mismatch")]
+    #[test_case(None, Some("universe.com"), Some(DEFAULT_UNIVERSE_DOMAIN); "client override only mismatch")]
     #[serial]
     async fn universe_domain_resolve_failure(
         env_domain: Option<&str>,
@@ -115,6 +116,81 @@ mod tests {
 
         let err = resolve(client_override, &cred).await.unwrap_err();
         assert!(err.is_universe_domain_mismatch(), "{err:?}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[test_case(None; "default universe")]
+    #[test_case(Some("universe.com"); "custom universe env var")]
+    #[serial]
+    async fn universe_domain_resolve_credentials_error(env_domain: Option<&str>) -> TestResult {
+        #[derive(Debug)]
+        struct ErrorUniverseCredentials;
+
+        impl CredentialsProvider for ErrorUniverseCredentials {
+            async fn headers(
+                &self,
+                _extensions: Extensions,
+            ) -> AuthResult<CacheableResource<HeaderMap>> {
+                unreachable!()
+            }
+
+            async fn universe_domain(&self) -> Option<String> {
+                None
+            }
+
+            async fn try_universe_domain(&self) -> AuthResult<Option<String>> {
+                Err(CredentialsError::from_msg(true, "mds unavailable"))
+            }
+        }
+
+        let _env = match env_domain {
+            Some(domain) => ScopedEnv::set(UNIVERSE_DOMAIN_VAR, domain),
+            None => ScopedEnv::remove(UNIVERSE_DOMAIN_VAR),
+        };
+        let cred = Credentials::from(ErrorUniverseCredentials);
+
+        let err = resolve(None, &cred).await.unwrap_err();
+        assert!(err.is_default_credentials(), "{err:?}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[test_case(None, None, DEFAULT_UNIVERSE_DOMAIN; "default universe")]
+    #[test_case(None, Some("universe.com"), "universe.com"; "custom client override")]
+    #[test_case(Some("universe.com"), None, "universe.com"; "custom env var")]
+    #[serial]
+    async fn universe_domain_resolve_credentials_none(
+        env_domain: Option<&str>,
+        client_override: Option<&str>,
+        expected: &str,
+    ) -> TestResult {
+        #[derive(Debug)]
+        struct NoUniverseCredentials;
+
+        impl CredentialsProvider for NoUniverseCredentials {
+            async fn headers(
+                &self,
+                _extensions: Extensions,
+            ) -> AuthResult<CacheableResource<HeaderMap>> {
+                unreachable!()
+            }
+
+            async fn try_universe_domain(&self) -> AuthResult<Option<String>> {
+                Ok(None)
+            }
+        }
+
+        let _env = match env_domain {
+            Some(domain) => ScopedEnv::set(UNIVERSE_DOMAIN_VAR, domain),
+            None => ScopedEnv::remove(UNIVERSE_DOMAIN_VAR),
+        };
+        let cred = Credentials::from(NoUniverseCredentials);
+
+        let universe_domain = resolve(client_override, &cred).await?;
+        assert_eq!(universe_domain, expected);
 
         Ok(())
     }

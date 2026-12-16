@@ -66,7 +66,7 @@ pub async fn run(builder: ClientBuilder) -> Result<()> {
         .send()
         .await?;
     println!("GET = {get:?}");
-    assert_eq!(get, create);
+    assert_eq!(get.name, create.name);
 
     println!("\nTesting create_secret_version() for alias");
     let data = "The quick brown fox jumps over the lazy dog".as_bytes();

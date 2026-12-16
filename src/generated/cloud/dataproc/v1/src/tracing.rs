@@ -333,6 +333,319 @@ where
     }
 
     #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn search_spark_applications(
+        &self,
+        req: crate::model::SearchSparkApplicationsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SearchSparkApplicationsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::search_spark_applications",
+            self.inner.search_spark_applications(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn access_spark_application(
+        &self,
+        req: crate::model::AccessSparkApplicationRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::AccessSparkApplicationResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::access_spark_application",
+            self.inner.access_spark_application(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn search_spark_application_jobs(
+        &self,
+        req: crate::model::SearchSparkApplicationJobsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SearchSparkApplicationJobsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::search_spark_application_jobs",
+            self.inner.search_spark_application_jobs(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn access_spark_application_job(
+        &self,
+        req: crate::model::AccessSparkApplicationJobRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::AccessSparkApplicationJobResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::access_spark_application_job",
+            self.inner.access_spark_application_job(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn search_spark_application_stages(
+        &self,
+        req: crate::model::SearchSparkApplicationStagesRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SearchSparkApplicationStagesResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::search_spark_application_stages",
+            self.inner.search_spark_application_stages(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn search_spark_application_stage_attempts(
+        &self,
+        req: crate::model::SearchSparkApplicationStageAttemptsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SearchSparkApplicationStageAttemptsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::search_spark_application_stage_attempts",
+            self.inner.search_spark_application_stage_attempts(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn access_spark_application_stage_attempt(
+        &self,
+        req: crate::model::AccessSparkApplicationStageAttemptRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::AccessSparkApplicationStageAttemptResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::access_spark_application_stage_attempt",
+            self.inner.access_spark_application_stage_attempt(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn search_spark_application_stage_attempt_tasks(
+        &self,
+        req: crate::model::SearchSparkApplicationStageAttemptTasksRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SearchSparkApplicationStageAttemptTasksResponse>>
+    {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::search_spark_application_stage_attempt_tasks",
+            self.inner.search_spark_application_stage_attempt_tasks(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn search_spark_application_executors(
+        &self,
+        req: crate::model::SearchSparkApplicationExecutorsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SearchSparkApplicationExecutorsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::search_spark_application_executors",
+            self.inner.search_spark_application_executors(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn search_spark_application_executor_stage_summary(
+        &self,
+        req: crate::model::SearchSparkApplicationExecutorStageSummaryRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SearchSparkApplicationExecutorStageSummaryResponse>>
+    {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::search_spark_application_executor_stage_summary",
+            self.inner.search_spark_application_executor_stage_summary(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn search_spark_application_sql_queries(
+        &self,
+        req: crate::model::SearchSparkApplicationSqlQueriesRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SearchSparkApplicationSqlQueriesResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::search_spark_application_sql_queries",
+            self.inner.search_spark_application_sql_queries(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn access_spark_application_sql_query(
+        &self,
+        req: crate::model::AccessSparkApplicationSqlQueryRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::AccessSparkApplicationSqlQueryResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::access_spark_application_sql_query",
+            self.inner.access_spark_application_sql_query(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn access_spark_application_sql_spark_plan_graph(
+        &self,
+        req: crate::model::AccessSparkApplicationSqlSparkPlanGraphRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::AccessSparkApplicationSqlSparkPlanGraphResponse>>
+    {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::access_spark_application_sql_spark_plan_graph",
+            self.inner.access_spark_application_sql_spark_plan_graph(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn access_spark_application_stage_rdd_operation_graph(
+        &self,
+        req: crate::model::AccessSparkApplicationStageRddOperationGraphRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::AccessSparkApplicationStageRddOperationGraphResponse>>
+    {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::access_spark_application_stage_rdd_operation_graph",
+            self.inner.access_spark_application_stage_rdd_operation_graph(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn access_spark_application_environment_info(
+        &self,
+        req: crate::model::AccessSparkApplicationEnvironmentInfoRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::AccessSparkApplicationEnvironmentInfoResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::access_spark_application_environment_info",
+            self.inner.access_spark_application_environment_info(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn summarize_spark_application_jobs(
+        &self,
+        req: crate::model::SummarizeSparkApplicationJobsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SummarizeSparkApplicationJobsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::summarize_spark_application_jobs",
+            self.inner.summarize_spark_application_jobs(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn summarize_spark_application_stages(
+        &self,
+        req: crate::model::SummarizeSparkApplicationStagesRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SummarizeSparkApplicationStagesResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::summarize_spark_application_stages",
+            self.inner.summarize_spark_application_stages(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn summarize_spark_application_stage_attempt_tasks(
+        &self,
+        req: crate::model::SummarizeSparkApplicationStageAttemptTasksRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SummarizeSparkApplicationStageAttemptTasksResponse>>
+    {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::summarize_spark_application_stage_attempt_tasks",
+            self.inner.summarize_spark_application_stage_attempt_tasks(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn summarize_spark_application_executors(
+        &self,
+        req: crate::model::SummarizeSparkApplicationExecutorsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SummarizeSparkApplicationExecutorsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::summarize_spark_application_executors",
+            self.inner.summarize_spark_application_executors(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn search_spark_application_native_sql_queries(
+        &self,
+        req: crate::model::SearchSparkApplicationNativeSqlQueriesRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SearchSparkApplicationNativeSqlQueriesResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::search_spark_application_native_sql_queries",
+            self.inner.search_spark_application_native_sql_queries(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn access_spark_application_native_sql_query(
+        &self,
+        req: crate::model::AccessSparkApplicationNativeSqlQueryRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::AccessSparkApplicationNativeSqlQueryResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::access_spark_application_native_sql_query",
+            self.inner.access_spark_application_native_sql_query(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn access_spark_application_native_build_info(
+        &self,
+        req: crate::model::AccessSparkApplicationNativeBuildInfoRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::AccessSparkApplicationNativeBuildInfoResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::BatchController::access_spark_application_native_build_info",
+            self.inner.access_spark_application_native_build_info(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
     async fn set_iam_policy(
         &self,
         req: google_cloud_iam_v1::model::SetIamPolicyRequest,
@@ -1646,6 +1959,330 @@ where
             info: *info::INSTRUMENTATION_CLIENT_INFO,
             method: "client::SessionController::delete_session",
             self.inner.delete_session(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn search_session_spark_applications(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SearchSessionSparkApplicationsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::search_session_spark_applications",
+            self.inner.search_session_spark_applications(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn access_session_spark_application(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::AccessSessionSparkApplicationResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::access_session_spark_application",
+            self.inner.access_session_spark_application(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn search_session_spark_application_jobs(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationJobsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SearchSessionSparkApplicationJobsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::search_session_spark_application_jobs",
+            self.inner.search_session_spark_application_jobs(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn access_session_spark_application_job(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationJobRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::AccessSessionSparkApplicationJobResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::access_session_spark_application_job",
+            self.inner.access_session_spark_application_job(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn search_session_spark_application_stages(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationStagesRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SearchSessionSparkApplicationStagesResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::search_session_spark_application_stages",
+            self.inner.search_session_spark_application_stages(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn search_session_spark_application_stage_attempts(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationStageAttemptsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SearchSessionSparkApplicationStageAttemptsResponse>>
+    {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::search_session_spark_application_stage_attempts",
+            self.inner.search_session_spark_application_stage_attempts(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn access_session_spark_application_stage_attempt(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationStageAttemptRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::AccessSessionSparkApplicationStageAttemptResponse>>
+    {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::access_session_spark_application_stage_attempt",
+            self.inner.access_session_spark_application_stage_attempt(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn search_session_spark_application_stage_attempt_tasks(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationStageAttemptTasksRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SearchSessionSparkApplicationStageAttemptTasksResponse>>
+    {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::search_session_spark_application_stage_attempt_tasks",
+            self.inner.search_session_spark_application_stage_attempt_tasks(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn search_session_spark_application_executors(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationExecutorsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SearchSessionSparkApplicationExecutorsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::search_session_spark_application_executors",
+            self.inner.search_session_spark_application_executors(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn search_session_spark_application_executor_stage_summary(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationExecutorStageSummaryRequest,
+        options: crate::RequestOptions,
+    ) -> Result<
+        crate::Response<crate::model::SearchSessionSparkApplicationExecutorStageSummaryResponse>,
+    > {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::search_session_spark_application_executor_stage_summary",
+            self.inner.search_session_spark_application_executor_stage_summary(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn search_session_spark_application_sql_queries(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationSqlQueriesRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SearchSessionSparkApplicationSqlQueriesResponse>>
+    {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::search_session_spark_application_sql_queries",
+            self.inner.search_session_spark_application_sql_queries(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn access_session_spark_application_sql_query(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationSqlQueryRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::AccessSessionSparkApplicationSqlQueryResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::access_session_spark_application_sql_query",
+            self.inner.access_session_spark_application_sql_query(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn access_session_spark_application_sql_spark_plan_graph(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationSqlSparkPlanGraphRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::AccessSessionSparkApplicationSqlSparkPlanGraphResponse>>
+    {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::access_session_spark_application_sql_spark_plan_graph",
+            self.inner.access_session_spark_application_sql_spark_plan_graph(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn access_session_spark_application_stage_rdd_operation_graph(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationStageRddOperationGraphRequest,
+        options: crate::RequestOptions,
+    ) -> Result<
+        crate::Response<crate::model::AccessSessionSparkApplicationStageRddOperationGraphResponse>,
+    > {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::access_session_spark_application_stage_rdd_operation_graph",
+            self.inner.access_session_spark_application_stage_rdd_operation_graph(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn access_session_spark_application_environment_info(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationEnvironmentInfoRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::AccessSessionSparkApplicationEnvironmentInfoResponse>>
+    {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::access_session_spark_application_environment_info",
+            self.inner.access_session_spark_application_environment_info(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn summarize_session_spark_application_jobs(
+        &self,
+        req: crate::model::SummarizeSessionSparkApplicationJobsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SummarizeSessionSparkApplicationJobsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::summarize_session_spark_application_jobs",
+            self.inner.summarize_session_spark_application_jobs(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn summarize_session_spark_application_stages(
+        &self,
+        req: crate::model::SummarizeSessionSparkApplicationStagesRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SummarizeSessionSparkApplicationStagesResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::summarize_session_spark_application_stages",
+            self.inner.summarize_session_spark_application_stages(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn summarize_session_spark_application_stage_attempt_tasks(
+        &self,
+        req: crate::model::SummarizeSessionSparkApplicationStageAttemptTasksRequest,
+        options: crate::RequestOptions,
+    ) -> Result<
+        crate::Response<crate::model::SummarizeSessionSparkApplicationStageAttemptTasksResponse>,
+    > {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::summarize_session_spark_application_stage_attempt_tasks",
+            self.inner.summarize_session_spark_application_stage_attempt_tasks(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn summarize_session_spark_application_executors(
+        &self,
+        req: crate::model::SummarizeSessionSparkApplicationExecutorsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SummarizeSessionSparkApplicationExecutorsResponse>>
+    {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::summarize_session_spark_application_executors",
+            self.inner.summarize_session_spark_application_executors(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn search_session_spark_application_native_sql_queries(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationNativeSqlQueriesRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SearchSessionSparkApplicationNativeSqlQueriesResponse>>
+    {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::search_session_spark_application_native_sql_queries",
+            self.inner.search_session_spark_application_native_sql_queries(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn access_session_spark_application_native_sql_query(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationNativeSqlQueryRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::AccessSessionSparkApplicationNativeSqlQueryResponse>>
+    {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::access_session_spark_application_native_sql_query",
+            self.inner.access_session_spark_application_native_sql_query(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn access_session_spark_application_native_build_info(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationNativeBuildInfoRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::AccessSessionSparkApplicationNativeBuildInfoResponse>>
+    {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::SessionController::access_session_spark_application_native_build_info",
+            self.inner.access_session_spark_application_native_build_info(req, options));
         pending.await
     }
 

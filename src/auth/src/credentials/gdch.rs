@@ -425,6 +425,11 @@ impl CredentialsProvider for GdchServiceAccountCredentials {
             .maybe_quota_project_id(self.quota_project_id.as_deref())
             .build()
     }
+
+    async fn try_universe_domain(&self) -> Result<Option<String>> {
+        // GDCH keys are for air-gapped environments and are not tied to a Google Cloud universe domain.
+        Ok(None)
+    }
 }
 
 #[async_trait]
@@ -769,6 +774,13 @@ mod tests {
         let err = creds.access_token().await.unwrap_err();
         assert!(!err.is_transient(), "{err:?}");
 
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn universe_domain() -> TestResult {
+        let creds = Builder::new("test-audience", get_mock_key_json()).build()?;
+        assert_eq!(creds.try_universe_domain().await?, None);
         Ok(())
     }
 }
