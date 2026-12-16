@@ -113,6 +113,14 @@ impl AbortSession {
         }
     }
 
+    pub(crate) fn with_retry_policy<V: Into<google_cloud_gax::retry_policy::RetryPolicyArg>>(
+        mut self,
+        v: V,
+    ) -> Self {
+        self.options.retry_policy = v.into().into();
+        self
+    }
+
     /// Sends the abort request and discards any uncommitted segment data.
     ///
     /// # Errors
