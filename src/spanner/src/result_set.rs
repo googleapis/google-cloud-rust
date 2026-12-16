@@ -410,7 +410,8 @@ impl ResultSet {
 
             let result = match stream_result {
                 Some(Ok(partial_result_set)) => self.handle_partial_result_set(partial_result_set),
-                Some(Err(stream_error)) => self.handle_stream_error(stream_error).await,
+                // Keep stream recovery state out of the future for each row.
+                Some(Err(stream_error)) => Box::pin(self.handle_stream_error(stream_error)).await,
                 None => self.handle_stream_end(),
             };
 
@@ -1092,6 +1093,16 @@ pub(crate) mod tests {
     #[test]
     fn auto_traits() {
         static_assertions::assert_impl_all!(ResultSet: Debug, Send, Sync);
+    }
+
+    #[test]
+    fn next_future_size() {
+        fn future_size<F>(_: fn(&'static mut ResultSet) -> F) -> usize {
+            size_of::<F>()
+        }
+
+        let size = future_size(ResultSet::next);
+        assert!(size < 1024, "ResultSet::next() future is {size} bytes");
     }
 
     #[tokio_test_no_panics]
