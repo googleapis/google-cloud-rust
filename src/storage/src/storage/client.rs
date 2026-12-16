@@ -1033,14 +1033,15 @@ pub(crate) fn apply_customer_supplied_encryption_headers(
     common_object_request_params: &Option<crate::model::CommonObjectRequestParams>,
 ) -> HttpRequestBuilder {
     common_object_request_params.iter().fold(builder, |b, v| {
+        // Hide the key value in `HeaderMap` `Debug` output.
+        let mut key = http::HeaderValue::from_str(&BASE64_STANDARD.encode(&v.encryption_key_bytes))
+            .expect("base64-encoded key is valid ASCII");
+        key.set_sensitive(true);
         b.header(
             "x-goog-encryption-algorithm",
             v.encryption_algorithm.clone(),
         )
-        .header(
-            "x-goog-encryption-key",
-            BASE64_STANDARD.encode(v.encryption_key_bytes.clone()),
-        )
+        .header("x-goog-encryption-key", key)
         .header(
             "x-goog-encryption-key-sha256",
             BASE64_STANDARD.encode(v.encryption_key_sha256_bytes.clone()),
@@ -1550,6 +1551,47 @@ pub(crate) mod tests {
             .expect_err("resumable buffered upload with malformed bucket should fail locally");
         assert!(err.is_binding(), "{err:?}");
 
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn csek_header_debug_omits_key() -> anyhow::Result<()> {
+        use crate::model_ext::tests::{TEST_CSEK_KEY, assert_key_absent};
+
+        // Arrange
+        let key = crate::model_ext::KeyAes256::new(&TEST_CSEK_KEY)?;
+        let params = Some(crate::model::CommonObjectRequestParams::from(key));
+        let inner = test_inner_client(test_builder()).await;
+        let builder = inner
+            .client
+            .http_builder(http::Method::GET, "/b/test/o/obj");
+
+        // Act
+        let builder = apply_customer_supplied_encryption_headers(builder, &params);
+        let builder_compact = format!("{builder:?}");
+        let builder_pretty = format!("{builder:#?}");
+        let request = builder.build_for_tests().await?;
+        let request_compact = format!("{request:?}");
+        let request_pretty = format!("{request:#?}");
+
+        // Assert
+        let header = request
+            .headers()
+            .get("x-goog-encryption-key")
+            .expect("x-goog-encryption-key header should be present");
+        assert!(header.is_sensitive());
+        assert_eq!(
+            header.as_bytes(),
+            BASE64_STANDARD.encode(TEST_CSEK_KEY).as_bytes()
+        );
+        for output in [
+            builder_compact,
+            builder_pretty,
+            request_compact,
+            request_pretty,
+        ] {
+            assert_key_absent(&output);
+        }
         Ok(())
     }
 }

@@ -434,6 +434,12 @@ async fn upload_object_headers() -> Result {
             bytes::Bytes::from(value)
         );
     }
+    assert!(
+        request
+            .headers()
+            .get("x-goog-encryption-key")
+            .is_some_and(http::HeaderValue::is_sensitive)
+    );
     Ok(())
 }
 

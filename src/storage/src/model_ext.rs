@@ -102,12 +102,15 @@ pub struct ObjectHighlights {
     pub metadata: std::collections::HashMap<String, String>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 /// KeyAes256 represents an AES-256 encryption key used with the
 /// Customer-Supplied Encryption Keys (CSEK) feature.
 ///
 /// This key must be exactly 32 bytes in length and should be provided in its
 /// raw (unencoded) byte format.
+///
+/// [`Debug`][std::fmt::Debug] formats the key as `"[censored]"`.
+/// [`Display`][std::fmt::Display] formats the key as standard Base64.
 ///
 /// # Examples
 ///
@@ -166,6 +169,17 @@ impl std::convert::From<KeyAes256> for crate::model::CommonObjectRequestParams {
     }
 }
 
+impl std::fmt::Debug for KeyAes256 {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("KeyAes256")
+            .field("key", &"[censored]")
+            .finish()
+    }
+}
+
+/// Formats the key as standard Base64.
+///
+/// [`Debug`][std::fmt::Debug] formats the key as `"[censored]"`.
 impl std::fmt::Display for KeyAes256 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", BASE64_STANDARD.encode(self.key))
@@ -344,6 +358,7 @@ pub struct WriteObjectRequest {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    pub(crate) use crate::csek_test_helpers::{TEST_CSEK_KEY, assert_key_absent};
     use crate::model::ReadObjectRequest;
     use base64::{Engine, prelude::BASE64_STANDARD};
     use test_case::test_case;
@@ -469,6 +484,25 @@ pub(crate) mod tests {
         let (key, key_base64, _, _) = create_key_helper();
         let key_aes_256 = KeyAes256::new(&key)?;
         assert_eq!(key_aes_256.to_string(), key_base64);
+        Ok(())
+    }
+
+    #[test]
+    fn test_key_aes_256_debug_format() -> Result {
+        // Arrange
+        let key_base64 = BASE64_STANDARD.encode(TEST_CSEK_KEY);
+        let key = KeyAes256::new(&TEST_CSEK_KEY)?;
+
+        // Act
+        let compact = format!("{key:?}");
+        let pretty = format!("{key:#?}");
+
+        // Assert
+        assert_eq!(compact, "KeyAes256 { key: \"[censored]\" }");
+        assert_eq!(pretty, "KeyAes256 {\n    key: \"[censored]\",\n}");
+        assert_key_absent(&compact);
+        assert_key_absent(&pretty);
+        assert_eq!(key.to_string(), key_base64);
         Ok(())
     }
 }
