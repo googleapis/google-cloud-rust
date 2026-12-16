@@ -135,6 +135,9 @@ pub trait Storage: std::fmt::Debug + Send + Sync {
     /// Implements [crate::client::Storage::parallel_upload] via
     /// [ParallelUpload::create_session][crate::builder::storage::ParallelUpload::create_session]
     /// and [ParallelUpload::send][crate::builder::storage::ParallelUpload::send].
+    ///
+    /// When called via `ParallelUpload::send`, local-file payloads are opened
+    /// and validated before this method is invoked.
     fn create_object_write_session(
         &self,
         _request: CreateObjectWriteSessionRequest,
@@ -200,9 +203,13 @@ pub trait AppendableObjectWriter: std::fmt::Debug + Send + Sync {
 /// Application developers may need to implement this trait to mock
 /// `ParallelUploadSession`. All methods provide default implementations that
 /// panic if called, so mock authors only need to implement the methods
-/// exercised by their tests. In other use-cases, application developers should
-/// use `ParallelUploadSession` directly, and need not be concerned with this
-/// trait or its implementations.
+/// exercised by their tests. When mocking
+/// [ParallelUpload::send][crate::builder::storage::ParallelUpload::send],
+/// implement [`segment_size_bytes`][Self::segment_size_bytes],
+/// [`write_segment`][Self::write_segment], and [`finalize`][Self::finalize],
+/// plus [`abort`][Self::abort] for failure-path tests. In other use-cases,
+/// application developers should use `ParallelUploadSession` directly, and
+/// need not be concerned with this trait or its implementations.
 #[cfg(google_cloud_unstable_storage_parallel_upload)]
 #[cfg_attr(docsrs, doc(cfg(google_cloud_unstable_storage_parallel_upload)))]
 pub trait ParallelUploadSession: std::fmt::Debug + Send + Sync {
