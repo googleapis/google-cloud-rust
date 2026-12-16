@@ -54,6 +54,15 @@ impl Column {
             _ => self.r#type.name().unwrap_or("UNKNOWN"),
         }
     }
+
+    /// Formats a value-mismatch error without quoting customer input values.
+    fn invalid_value<E: de::Error>(&self) -> E {
+        de::Error::custom(format!(
+            "invalid value for field '{}': expected {}",
+            self.path,
+            self.sql_type_name()
+        ))
+    }
 }
 
 /// Case-insensitive lookup map from JSON object keys to BigQuery columns for a

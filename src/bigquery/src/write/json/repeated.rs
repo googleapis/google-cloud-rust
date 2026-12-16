@@ -57,7 +57,7 @@ impl<'de> JsonVisitor<'de> for RepeatedEncoder<'_> {
     fn unexpected<E: de::Error>(self) -> E {
         de::Error::custom(format!(
             "invalid value for field '{}': expected ARRAY<{}>",
-            self.0.proto.name(),
+            self.0.path,
             self.0.sql_type_name()
         ))
     }
@@ -74,7 +74,7 @@ impl<'de> JsonVisitor<'de> for RepeatedEncoder<'_> {
                 None => {
                     return Err(de::Error::custom(format!(
                         "invalid value for field '{}': ARRAY<{}> cannot contain null",
-                        self.0.proto.name(),
+                        self.0.path,
                         self.0.sql_type_name()
                     )));
                 }

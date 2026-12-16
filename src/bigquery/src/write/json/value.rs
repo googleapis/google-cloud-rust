@@ -14,6 +14,7 @@
 
 //! Encodes individual column JSON values into [`prost_reflect::Value`]s.
 
+use super::row::StructEncoder;
 use super::timestamp::parse_timestamp;
 use super::{Column, JsonVisitor, deserialize_json};
 use crate::model::table_field_schema::Type;
@@ -59,26 +60,19 @@ fn is_json_number(s: &str) -> bool {
 /// Encodes a single JSON value for a [`Column`] into a [`prost_reflect::Value`],
 /// returning `Ok(None)` when the JSON token is `null`.
 ///
-/// Type mismatches report only the field name and expected BigQuery type, never
+/// Type mismatches report only the field path and expected BigQuery type, never
 /// quoting input values via `serde`'s default errors.
 #[derive(Debug)]
 pub(super) struct ValueEncoder<'a>(pub(super) &'a Column);
 
 impl ValueEncoder<'_> {
     fn invalid_value<E: de::Error>(self) -> E {
-        de::Error::custom(format!(
-            "invalid value for field '{}': expected {}",
-            self.0.proto.name(),
-            self.0.sql_type_name()
-        ))
+        self.0.invalid_value()
     }
 
     fn unescape_string<E: de::Error>(&self, raw: &str) -> Result<String, E> {
         serde_json::from_str(raw).map_err(|_| {
-            de::Error::custom(format!(
-                "invalid string escape for field '{}'",
-                self.0.proto.name()
-            ))
+            de::Error::custom(format!("invalid string escape for field '{}'", self.0.path))
         })
     }
 
@@ -157,6 +151,7 @@ impl<'de> DeserializeSeed<'de> for ValueEncoder<'_> {
             Type::String => self.encode_string(deserializer),
             Type::Numeric | Type::Bignumeric => self.encode_numeric(deserializer),
             Type::Json => self.encode_json(deserializer),
+            Type::Struct => StructEncoder::new(self.0).deserialize(deserializer),
             Type::Bool
             | Type::Int64
             | Type::Double
@@ -169,8 +164,7 @@ impl<'de> DeserializeSeed<'de> for ValueEncoder<'_> {
             | Type::Interval => deserialize_json(deserializer, self),
             _ => Err(de::Error::custom(format!(
                 "unsupported type '{}' for field '{}'",
-                self.0.r#type,
-                self.0.proto.name()
+                self.0.r#type, self.0.path
             ))),
         }
     }
