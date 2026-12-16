@@ -2017,6 +2017,9 @@ pub struct InteractiveFeatureConfig {
     /// domain who can find and use the app.
     pub allowlisted_testing_principals: std::vec::Vec<std::string::String>,
 
+    /// Optional. Configuration for agentic features of the Chat app.
+    pub agentic_config: std::option::Option<crate::model::AgenticConfig>,
+
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
@@ -2148,6 +2151,39 @@ impl InteractiveFeatureConfig {
     {
         use std::iter::Iterator;
         self.allowlisted_testing_principals = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [agentic_config][crate::model::InteractiveFeatureConfig::agentic_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::InteractiveFeatureConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::AgenticConfig;
+    /// let x = InteractiveFeatureConfig::new().set_agentic_config(AgenticConfig::default()/* use setters */);
+    /// ```
+    pub fn set_agentic_config<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::AgenticConfig>,
+    {
+        self.agentic_config = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [agentic_config][crate::model::InteractiveFeatureConfig::agentic_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::InteractiveFeatureConfig;
+    /// use google_cloud_gsuiteaddons_v1::model::AgenticConfig;
+    /// let x = InteractiveFeatureConfig::new().set_or_clear_agentic_config(Some(AgenticConfig::default()/* use setters */));
+    /// let x = InteractiveFeatureConfig::new().set_or_clear_agentic_config(None::<AgenticConfig>);
+    /// ```
+    pub fn set_or_clear_agentic_config<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::AgenticConfig>,
+    {
+        self.agentic_config = v.map(|x| x.into());
         self
     }
 }
@@ -3461,5 +3497,41 @@ impl UrlPattern {
 impl wkt::message::Message for UrlPattern {
     fn typename() -> &'static str {
         "type.googleapis.com/google.cloud.gsuiteaddons.v1.UrlPattern"
+    }
+}
+
+/// Configuration for agentic features of the Chat app.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AgenticConfig {
+    /// Optional. Whether the app is declared as an agentic app. Defaults to
+    /// `false` if not specified.
+    pub is_agentic: bool,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AgenticConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [is_agentic][crate::model::AgenticConfig::is_agentic].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_gsuiteaddons_v1::model::AgenticConfig;
+    /// let x = AgenticConfig::new().set_is_agentic(true);
+    /// ```
+    pub fn set_is_agentic<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.is_agentic = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for AgenticConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.gsuiteaddons.v1.AgenticConfig"
     }
 }

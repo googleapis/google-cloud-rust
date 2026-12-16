@@ -288,15 +288,26 @@ where
         }
     }
 
+    /// Returns true if more than `maximum_duration` has passed since `start`.
+    ///
+    /// If `start + maximum_duration` is too far in the future to represent
+    /// (e.g. `Duration::MAX`), there is no deadline and this returns false.
+    fn is_expired(&self, start: std::time::Instant) -> bool {
+        let now = std::time::Instant::now();
+        start
+            .checked_add(self.maximum_duration)
+            .is_some_and(|deadline| now >= deadline)
+    }
+
     fn in_progress_impl(
         &self,
         start: std::time::Instant,
         operation_name: &str,
     ) -> Result<(), Error> {
-        let now = std::time::Instant::now();
-        if now < start + self.maximum_duration {
+        if !self.is_expired(start) {
             return Ok(());
         }
+        let now = std::time::Instant::now();
         Err(Error::exhausted(Exhausted::new(
             operation_name,
             "elapsed time",
@@ -315,7 +326,7 @@ where
             RetryResult::Permanent(e) => RetryResult::Permanent(e),
             RetryResult::Exhausted(e) => RetryResult::Exhausted(e),
             RetryResult::Continue(e) => {
-                if std::time::Instant::now() >= state.start + self.maximum_duration {
+                if self.is_expired(state.start) {
                     RetryResult::Exhausted(e)
                 } else {
                     RetryResult::Continue(e)
@@ -743,6 +754,22 @@ mod tests {
             .unwrap_err();
         let exhausted = err.source().and_then(|e| e.downcast_ref::<Exhausted>());
         assert!(exhausted.is_some(), "{err:?}");
+    }
+
+    #[test]
+    fn test_limited_elapsed_time_duration_max() {
+        // `start + Duration::MAX` overflows. The policy must treat that as
+        // "no deadline" instead of panicking.
+        let policy = LimitedElapsedTime::new(Duration::MAX);
+        let state = PollingState::default()
+            .set_start(Instant::now())
+            .set_attempt_count(1_u32);
+
+        let rf = policy.on_error(&state, unavailable());
+        assert!(rf.is_continue(), "{rf:?}");
+
+        let result = policy.on_in_progress(&state, "test-operation-name");
+        assert!(result.is_ok(), "{result:?}");
     }
 
     #[test]

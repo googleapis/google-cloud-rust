@@ -539,6 +539,149 @@ impl ChatService {
         super::builder::chat_service::SearchMessages::new(self.inner.clone())
     }
 
+    /// Initiates a new stream message in a Google Chat space.
+    ///
+    /// Requires [app
+    /// authentication](https://developers.google.com/workspace/chat/authenticate-authorize-chat-app)
+    /// with the authorization scope:
+    ///
+    /// - `<https://www.googleapis.com/auth/chat.bot>`
+    ///
+    /// # Example
+    /// ```
+    /// # use google_chat_v1::client::ChatService;
+    /// use google_chat_v1::model::StreamMessage;
+    /// use google_chat_v1::Result;
+    /// async fn sample(
+    ///    client: &ChatService, space_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.create_stream_message()
+    ///         .set_parent(format!("spaces/{space_id}"))
+    ///         .set_stream_message(
+    ///             StreamMessage::new()/* set fields */
+    ///         )
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn create_stream_message(&self) -> super::builder::chat_service::CreateStreamMessage {
+        super::builder::chat_service::CreateStreamMessage::new(self.inner.clone())
+    }
+
+    /// Appends content chunks to an existing stream message in a Google Chat
+    /// space.
+    ///
+    /// Requires [app
+    /// authentication](https://developers.google.com/workspace/chat/authenticate-authorize-chat-app)
+    /// with the authorization scope:
+    ///
+    /// - `<https://www.googleapis.com/auth/chat.bot>`
+    ///
+    /// # Example
+    /// ```
+    /// # use google_chat_v1::client::ChatService;
+    /// use google_chat_v1::Result;
+    /// async fn sample(
+    ///    client: &ChatService
+    /// ) -> Result<()> {
+    ///     let response = client.append_stream_message_content()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn append_stream_message_content(
+        &self,
+    ) -> super::builder::chat_service::AppendStreamMessageContent {
+        super::builder::chat_service::AppendStreamMessageContent::new(self.inner.clone())
+    }
+
+    /// Updates fields in an active stream message in a Google Chat space.
+    ///
+    /// Requires [app
+    /// authentication](https://developers.google.com/workspace/chat/authenticate-authorize-chat-app)
+    /// with the authorization scope:
+    ///
+    /// - `<https://www.googleapis.com/auth/chat.bot>`
+    ///
+    /// # Example
+    /// ```
+    /// # use google_chat_v1::client::ChatService;
+    /// # extern crate wkt as google_cloud_wkt;
+    /// use google_cloud_wkt::FieldMask;
+    /// use google_chat_v1::model::StreamMessage;
+    /// use google_chat_v1::Result;
+    /// async fn sample(
+    ///    client: &ChatService, space_id: &str, stream_message_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.update_stream_message()
+    ///         .set_stream_message(
+    ///             StreamMessage::new().set_name(format!("spaces/{space_id}/streamMessages/{stream_message_id}"))/* set fields */
+    ///         )
+    ///         .set_update_mask(FieldMask::default().set_paths(["updated.field.path1", "updated.field.path2"]))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn update_stream_message(&self) -> super::builder::chat_service::UpdateStreamMessage {
+        super::builder::chat_service::UpdateStreamMessage::new(self.inner.clone())
+    }
+
+    /// Commits an active stream message into a finalized message in a Google Chat
+    /// space.
+    ///
+    /// Requires [app
+    /// authentication](https://developers.google.com/workspace/chat/authenticate-authorize-chat-app)
+    /// with the authorization scope:
+    ///
+    /// - `<https://www.googleapis.com/auth/chat.bot>`
+    ///
+    /// # Example
+    /// ```
+    /// # use google_chat_v1::client::ChatService;
+    /// use google_chat_v1::Result;
+    /// async fn sample(
+    ///    client: &ChatService
+    /// ) -> Result<()> {
+    ///     let response = client.commit_stream_message()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn commit_stream_message(&self) -> super::builder::chat_service::CommitStreamMessage {
+        super::builder::chat_service::CommitStreamMessage::new(self.inner.clone())
+    }
+
+    /// Deletes an active stream message in a Google Chat space.
+    ///
+    /// Requires [app
+    /// authentication](https://developers.google.com/workspace/chat/authenticate-authorize-chat-app)
+    /// with the authorization scope:
+    ///
+    /// - `<https://www.googleapis.com/auth/chat.bot>`
+    ///
+    /// # Example
+    /// ```
+    /// # use google_chat_v1::client::ChatService;
+    /// use google_chat_v1::Result;
+    /// async fn sample(
+    ///    client: &ChatService, space_id: &str, stream_message_id: &str
+    /// ) -> Result<()> {
+    ///     client.delete_stream_message()
+    ///         .set_name(format!("spaces/{space_id}/streamMessages/{stream_message_id}"))
+    ///         .send().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn delete_stream_message(&self) -> super::builder::chat_service::DeleteStreamMessage {
+        super::builder::chat_service::DeleteStreamMessage::new(self.inner.clone())
+    }
+
     /// Gets the metadata of a message attachment. The attachment data is fetched
     /// using the [media
     /// API](https://developers.google.com/workspace/chat/api/reference/rest/v1/media/download).
@@ -575,14 +718,26 @@ impl ChatService {
     /// [Upload media as a file
     /// attachment](https://developers.google.com/workspace/chat/upload-media-attachments).
     ///
-    /// Requires user
-    /// [authentication](https://developers.google.com/workspace/chat/authenticate-authorize-chat-user)
-    /// with one of the following [authorization
-    /// scopes](https://developers.google.com/workspace/chat/authenticate-authorize#chat-api-scopes):
+    /// Supports the following types of
+    /// [authentication](https://developers.google.com/workspace/chat/authenticate-authorize):
     ///
-    /// - `<https://www.googleapis.com/auth/chat.messages.create>`
-    /// - `<https://www.googleapis.com/auth/chat.messages>`
-    /// - `<https://www.googleapis.com/auth/chat.import>` (import mode spaces only)
+    /// - [App
+    ///   authentication](https://developers.google.com/workspace/chat/authenticate-authorize-chat-app)
+    ///   with the authorization scope:
+    ///   - `<https://www.googleapis.com/auth/chat.bot>`
+    /// - [User
+    ///   authentication](https://developers.google.com/workspace/chat/authenticate-authorize-chat-user)
+    ///   with one of the following authorization scopes:
+    ///   - `<https://www.googleapis.com/auth/chat.messages.create>`
+    ///   - `<https://www.googleapis.com/auth/chat.messages>`
+    ///   - `<https://www.googleapis.com/auth/chat.import>` (import mode spaces
+    ///     only)
+    ///
+    /// App authentication is only supported for private apps, which are Chat apps
+    /// that aren't published publicly to the Google Workspace Marketplace and are
+    /// only available to a single Google Workspace organization. Private apps can
+    /// only upload attachments to spaces and direct messages that belong to that
+    /// organization and don't allow external users.
     ///
     /// You can upload attachments up to 200 MB. Certain file types aren't
     /// supported. For details, see [File types blocked by Google
@@ -1759,6 +1914,108 @@ impl ChatService {
     /// ```
     pub fn get_thread_read_state(&self) -> super::builder::chat_service::GetThreadReadState {
         super::builder::chat_service::GetThreadReadState::new(self.inner.clone())
+    }
+
+    /// Gets details about a thread in a 1:1 App DM space.
+    ///
+    /// Supports the following types of
+    /// [authentication](https://developers.google.com/workspace/chat/authenticate-authorize):
+    ///
+    /// - [App
+    ///   authentication](https://developers.google.com/workspace/chat/authenticate-authorize-chat-app)
+    ///   with the authorization scope:
+    ///   - `<https://www.googleapis.com/auth/chat.bot>`
+    ///
+    /// Only supported in 1:1 App DM spaces. Calls in other space types or using
+    /// user authentication will return an error.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_chat_v1::client::ChatService;
+    /// use google_chat_v1::Result;
+    /// async fn sample(
+    ///    client: &ChatService, space_id: &str, thread_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.get_thread()
+    ///         .set_name(format!("spaces/{space_id}/threads/{thread_id}"))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_thread(&self) -> super::builder::chat_service::GetThread {
+        super::builder::chat_service::GetThread::new(self.inner.clone())
+    }
+
+    /// Updates a thread in a 1:1 App DM space.
+    ///
+    /// Supports the following types of
+    /// [authentication](https://developers.google.com/workspace/chat/authenticate-authorize):
+    ///
+    /// - [App
+    ///   authentication](https://developers.google.com/workspace/chat/authenticate-authorize-chat-app)
+    ///   with the authorization scope:
+    ///   - `<https://www.googleapis.com/auth/chat.bot>`
+    ///
+    /// Only supported in 1:1 App DM spaces. Calls in other space types or using
+    /// user authentication will return an error.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_chat_v1::client::ChatService;
+    /// # extern crate wkt as google_cloud_wkt;
+    /// use google_cloud_wkt::FieldMask;
+    /// use google_chat_v1::model::Thread;
+    /// use google_chat_v1::Result;
+    /// async fn sample(
+    ///    client: &ChatService, space_id: &str, thread_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.update_thread()
+    ///         .set_thread(
+    ///             Thread::new().set_name(format!("spaces/{space_id}/threads/{thread_id}"))/* set fields */
+    ///         )
+    ///         .set_update_mask(FieldMask::default().set_paths(["updated.field.path1", "updated.field.path2"]))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn update_thread(&self) -> super::builder::chat_service::UpdateThread {
+        super::builder::chat_service::UpdateThread::new(self.inner.clone())
+    }
+
+    /// Lists threads in a 1:1 App DM space.
+    ///
+    /// Supports the following types of
+    /// [authentication](https://developers.google.com/workspace/chat/authenticate-authorize):
+    ///
+    /// - [App
+    ///   authentication](https://developers.google.com/workspace/chat/authenticate-authorize-chat-app)
+    ///   with the authorization scope:
+    ///   - `<https://www.googleapis.com/auth/chat.bot>`
+    ///
+    /// Only supported in 1:1 App DM spaces. Calls in other space types or using
+    /// user authentication will return an error.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_chat_v1::client::ChatService;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_chat_v1::Result;
+    /// async fn sample(
+    ///    client: &ChatService, space_id: &str
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_threads()
+    ///         .set_parent(format!("spaces/{space_id}"))
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_threads(&self) -> super::builder::chat_service::ListThreads {
+        super::builder::chat_service::ListThreads::new(self.inner.clone())
     }
 
     /// Returns availability information for a human user in Google Chat. For

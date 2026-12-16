@@ -634,6 +634,548 @@ impl BatchController {
         super::builder::batch_controller::DeleteBatch::new(self.inner.clone())
     }
 
+    /// Obtain high level information and list of Spark Applications corresponding
+    /// to a batch
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let mut list = client.search_spark_applications()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn search_spark_applications(
+        &self,
+    ) -> super::builder::batch_controller::SearchSparkApplications {
+        super::builder::batch_controller::SearchSparkApplications::new(self.inner.clone())
+    }
+
+    /// Obtain high level information corresponding to a single Spark Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let response = client.access_spark_application()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn access_spark_application(
+        &self,
+    ) -> super::builder::batch_controller::AccessSparkApplication {
+        super::builder::batch_controller::AccessSparkApplication::new(self.inner.clone())
+    }
+
+    /// Obtain list of spark jobs corresponding to a Spark Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let mut list = client.search_spark_application_jobs()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn search_spark_application_jobs(
+        &self,
+    ) -> super::builder::batch_controller::SearchSparkApplicationJobs {
+        super::builder::batch_controller::SearchSparkApplicationJobs::new(self.inner.clone())
+    }
+
+    /// Obtain data corresponding to a spark job for a Spark Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let response = client.access_spark_application_job()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn access_spark_application_job(
+        &self,
+    ) -> super::builder::batch_controller::AccessSparkApplicationJob {
+        super::builder::batch_controller::AccessSparkApplicationJob::new(self.inner.clone())
+    }
+
+    /// Obtain data corresponding to stages for a Spark Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let mut list = client.search_spark_application_stages()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn search_spark_application_stages(
+        &self,
+    ) -> super::builder::batch_controller::SearchSparkApplicationStages {
+        super::builder::batch_controller::SearchSparkApplicationStages::new(self.inner.clone())
+    }
+
+    /// Obtain data corresponding to a spark stage attempts for a Spark
+    /// Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let mut list = client.search_spark_application_stage_attempts()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn search_spark_application_stage_attempts(
+        &self,
+    ) -> super::builder::batch_controller::SearchSparkApplicationStageAttempts {
+        super::builder::batch_controller::SearchSparkApplicationStageAttempts::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain data corresponding to a spark stage attempt for a Spark Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let response = client.access_spark_application_stage_attempt()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn access_spark_application_stage_attempt(
+        &self,
+    ) -> super::builder::batch_controller::AccessSparkApplicationStageAttempt {
+        super::builder::batch_controller::AccessSparkApplicationStageAttempt::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain data corresponding to tasks for a spark stage attempt for a Spark
+    /// Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let mut list = client.search_spark_application_stage_attempt_tasks()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn search_spark_application_stage_attempt_tasks(
+        &self,
+    ) -> super::builder::batch_controller::SearchSparkApplicationStageAttemptTasks {
+        super::builder::batch_controller::SearchSparkApplicationStageAttemptTasks::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain data corresponding to executors for a Spark Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let mut list = client.search_spark_application_executors()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn search_spark_application_executors(
+        &self,
+    ) -> super::builder::batch_controller::SearchSparkApplicationExecutors {
+        super::builder::batch_controller::SearchSparkApplicationExecutors::new(self.inner.clone())
+    }
+
+    /// Obtain executor summary with respect to a spark stage attempt.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let mut list = client.search_spark_application_executor_stage_summary()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn search_spark_application_executor_stage_summary(
+        &self,
+    ) -> super::builder::batch_controller::SearchSparkApplicationExecutorStageSummary {
+        super::builder::batch_controller::SearchSparkApplicationExecutorStageSummary::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain data corresponding to SQL Queries for a Spark Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let mut list = client.search_spark_application_sql_queries()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn search_spark_application_sql_queries(
+        &self,
+    ) -> super::builder::batch_controller::SearchSparkApplicationSqlQueries {
+        super::builder::batch_controller::SearchSparkApplicationSqlQueries::new(self.inner.clone())
+    }
+
+    /// Obtain data corresponding to a particular SQL Query for a Spark
+    /// Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let response = client.access_spark_application_sql_query()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn access_spark_application_sql_query(
+        &self,
+    ) -> super::builder::batch_controller::AccessSparkApplicationSqlQuery {
+        super::builder::batch_controller::AccessSparkApplicationSqlQuery::new(self.inner.clone())
+    }
+
+    /// Obtain Spark Plan Graph for a Spark Application SQL execution. Limits
+    /// the number of clusters returned as part of the graph to 10000.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let response = client.access_spark_application_sql_spark_plan_graph()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn access_spark_application_sql_spark_plan_graph(
+        &self,
+    ) -> super::builder::batch_controller::AccessSparkApplicationSqlSparkPlanGraph {
+        super::builder::batch_controller::AccessSparkApplicationSqlSparkPlanGraph::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain RDD operation graph for a Spark Application Stage. Limits
+    /// the number of clusters returned as part of the graph to 10000.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let response = client.access_spark_application_stage_rdd_operation_graph()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn access_spark_application_stage_rdd_operation_graph(
+        &self,
+    ) -> super::builder::batch_controller::AccessSparkApplicationStageRddOperationGraph {
+        super::builder::batch_controller::AccessSparkApplicationStageRddOperationGraph::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain environment details for a Spark Application
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let response = client.access_spark_application_environment_info()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn access_spark_application_environment_info(
+        &self,
+    ) -> super::builder::batch_controller::AccessSparkApplicationEnvironmentInfo {
+        super::builder::batch_controller::AccessSparkApplicationEnvironmentInfo::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain summary of Jobs for a Spark Application
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let response = client.summarize_spark_application_jobs()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn summarize_spark_application_jobs(
+        &self,
+    ) -> super::builder::batch_controller::SummarizeSparkApplicationJobs {
+        super::builder::batch_controller::SummarizeSparkApplicationJobs::new(self.inner.clone())
+    }
+
+    /// Obtain summary of Stages for a Spark Application
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let response = client.summarize_spark_application_stages()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn summarize_spark_application_stages(
+        &self,
+    ) -> super::builder::batch_controller::SummarizeSparkApplicationStages {
+        super::builder::batch_controller::SummarizeSparkApplicationStages::new(self.inner.clone())
+    }
+
+    /// Obtain summary of Tasks for a Spark Application Stage Attempt
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let response = client.summarize_spark_application_stage_attempt_tasks()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn summarize_spark_application_stage_attempt_tasks(
+        &self,
+    ) -> super::builder::batch_controller::SummarizeSparkApplicationStageAttemptTasks {
+        super::builder::batch_controller::SummarizeSparkApplicationStageAttemptTasks::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain summary of Executor Summary for a Spark Application
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let response = client.summarize_spark_application_executors()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn summarize_spark_application_executors(
+        &self,
+    ) -> super::builder::batch_controller::SummarizeSparkApplicationExecutors {
+        super::builder::batch_controller::SummarizeSparkApplicationExecutors::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain data corresponding to Native SQL Queries for a Spark Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let mut list = client.search_spark_application_native_sql_queries()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn search_spark_application_native_sql_queries(
+        &self,
+    ) -> super::builder::batch_controller::SearchSparkApplicationNativeSqlQueries {
+        super::builder::batch_controller::SearchSparkApplicationNativeSqlQueries::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain data corresponding to a particular Native SQL Query for a Spark
+    /// Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let response = client.access_spark_application_native_sql_query()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn access_spark_application_native_sql_query(
+        &self,
+    ) -> super::builder::batch_controller::AccessSparkApplicationNativeSqlQuery {
+        super::builder::batch_controller::AccessSparkApplicationNativeSqlQuery::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain build data for Native Job
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::BatchController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &BatchController
+    /// ) -> Result<()> {
+    ///     let response = client.access_spark_application_native_build_info()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn access_spark_application_native_build_info(
+        &self,
+    ) -> super::builder::batch_controller::AccessSparkApplicationNativeBuildInfo {
+        super::builder::batch_controller::AccessSparkApplicationNativeBuildInfo::new(
+            self.inner.clone(),
+        )
+    }
+
     /// Sets the access control policy on the specified resource. Replaces
     /// any existing policy.
     ///
@@ -2765,6 +3307,566 @@ impl SessionController {
     /// ```
     pub fn delete_session(&self) -> super::builder::session_controller::DeleteSession {
         super::builder::session_controller::DeleteSession::new(self.inner.clone())
+    }
+
+    /// Obtain high level information and list of Spark Applications corresponding
+    /// to a session
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let mut list = client.search_session_spark_applications()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn search_session_spark_applications(
+        &self,
+    ) -> super::builder::session_controller::SearchSessionSparkApplications {
+        super::builder::session_controller::SearchSessionSparkApplications::new(self.inner.clone())
+    }
+
+    /// Obtain high level information corresponding to a single Spark Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let response = client.access_session_spark_application()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn access_session_spark_application(
+        &self,
+    ) -> super::builder::session_controller::AccessSessionSparkApplication {
+        super::builder::session_controller::AccessSessionSparkApplication::new(self.inner.clone())
+    }
+
+    /// Obtain list of spark jobs corresponding to a Spark Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let mut list = client.search_session_spark_application_jobs()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn search_session_spark_application_jobs(
+        &self,
+    ) -> super::builder::session_controller::SearchSessionSparkApplicationJobs {
+        super::builder::session_controller::SearchSessionSparkApplicationJobs::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain data corresponding to a spark job for a Spark Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let response = client.access_session_spark_application_job()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn access_session_spark_application_job(
+        &self,
+    ) -> super::builder::session_controller::AccessSessionSparkApplicationJob {
+        super::builder::session_controller::AccessSessionSparkApplicationJob::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain data corresponding to stages for a Spark Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let mut list = client.search_session_spark_application_stages()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn search_session_spark_application_stages(
+        &self,
+    ) -> super::builder::session_controller::SearchSessionSparkApplicationStages {
+        super::builder::session_controller::SearchSessionSparkApplicationStages::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain data corresponding to a spark stage attempts for a Spark
+    /// Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let mut list = client.search_session_spark_application_stage_attempts()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn search_session_spark_application_stage_attempts(
+        &self,
+    ) -> super::builder::session_controller::SearchSessionSparkApplicationStageAttempts {
+        super::builder::session_controller::SearchSessionSparkApplicationStageAttempts::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain data corresponding to a spark stage attempt for a Spark Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let response = client.access_session_spark_application_stage_attempt()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn access_session_spark_application_stage_attempt(
+        &self,
+    ) -> super::builder::session_controller::AccessSessionSparkApplicationStageAttempt {
+        super::builder::session_controller::AccessSessionSparkApplicationStageAttempt::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain data corresponding to tasks for a spark stage attempt for a Spark
+    /// Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let mut list = client.search_session_spark_application_stage_attempt_tasks()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn search_session_spark_application_stage_attempt_tasks(
+        &self,
+    ) -> super::builder::session_controller::SearchSessionSparkApplicationStageAttemptTasks {
+        super::builder::session_controller::SearchSessionSparkApplicationStageAttemptTasks::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain data corresponding to executors for a Spark Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let mut list = client.search_session_spark_application_executors()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn search_session_spark_application_executors(
+        &self,
+    ) -> super::builder::session_controller::SearchSessionSparkApplicationExecutors {
+        super::builder::session_controller::SearchSessionSparkApplicationExecutors::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain executor summary with respect to a spark stage attempt.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let mut list = client.search_session_spark_application_executor_stage_summary()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn search_session_spark_application_executor_stage_summary(
+        &self,
+    ) -> super::builder::session_controller::SearchSessionSparkApplicationExecutorStageSummary {
+        super::builder::session_controller::SearchSessionSparkApplicationExecutorStageSummary::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain data corresponding to SQL Queries for a Spark Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let mut list = client.search_session_spark_application_sql_queries()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn search_session_spark_application_sql_queries(
+        &self,
+    ) -> super::builder::session_controller::SearchSessionSparkApplicationSqlQueries {
+        super::builder::session_controller::SearchSessionSparkApplicationSqlQueries::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain data corresponding to a particular SQL Query for a Spark
+    /// Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let response = client.access_session_spark_application_sql_query()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn access_session_spark_application_sql_query(
+        &self,
+    ) -> super::builder::session_controller::AccessSessionSparkApplicationSqlQuery {
+        super::builder::session_controller::AccessSessionSparkApplicationSqlQuery::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain Spark Plan Graph for a Spark Application SQL execution. Limits
+    /// the number of clusters returned as part of the graph to 10000.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let response = client.access_session_spark_application_sql_spark_plan_graph()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn access_session_spark_application_sql_spark_plan_graph(
+        &self,
+    ) -> super::builder::session_controller::AccessSessionSparkApplicationSqlSparkPlanGraph {
+        super::builder::session_controller::AccessSessionSparkApplicationSqlSparkPlanGraph::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain RDD operation graph for a Spark Application Stage. Limits
+    /// the number of clusters returned as part of the graph to 10000.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let response = client.access_session_spark_application_stage_rdd_operation_graph()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn access_session_spark_application_stage_rdd_operation_graph(
+        &self,
+    ) -> super::builder::session_controller::AccessSessionSparkApplicationStageRddOperationGraph
+    {
+        super::builder::session_controller::AccessSessionSparkApplicationStageRddOperationGraph::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain environment details for a Spark Application
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let response = client.access_session_spark_application_environment_info()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn access_session_spark_application_environment_info(
+        &self,
+    ) -> super::builder::session_controller::AccessSessionSparkApplicationEnvironmentInfo {
+        super::builder::session_controller::AccessSessionSparkApplicationEnvironmentInfo::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain summary of Jobs for a Spark Application
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let response = client.summarize_session_spark_application_jobs()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn summarize_session_spark_application_jobs(
+        &self,
+    ) -> super::builder::session_controller::SummarizeSessionSparkApplicationJobs {
+        super::builder::session_controller::SummarizeSessionSparkApplicationJobs::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain summary of Stages for a Spark Application
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let response = client.summarize_session_spark_application_stages()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn summarize_session_spark_application_stages(
+        &self,
+    ) -> super::builder::session_controller::SummarizeSessionSparkApplicationStages {
+        super::builder::session_controller::SummarizeSessionSparkApplicationStages::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain summary of Tasks for a Spark Application Stage Attempt
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let response = client.summarize_session_spark_application_stage_attempt_tasks()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn summarize_session_spark_application_stage_attempt_tasks(
+        &self,
+    ) -> super::builder::session_controller::SummarizeSessionSparkApplicationStageAttemptTasks {
+        super::builder::session_controller::SummarizeSessionSparkApplicationStageAttemptTasks::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain summary of Executor Summary for a Spark Application
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let response = client.summarize_session_spark_application_executors()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn summarize_session_spark_application_executors(
+        &self,
+    ) -> super::builder::session_controller::SummarizeSessionSparkApplicationExecutors {
+        super::builder::session_controller::SummarizeSessionSparkApplicationExecutors::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain data corresponding to Native SQL Queries for a Spark Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let mut list = client.search_session_spark_application_native_sql_queries()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn search_session_spark_application_native_sql_queries(
+        &self,
+    ) -> super::builder::session_controller::SearchSessionSparkApplicationNativeSqlQueries {
+        super::builder::session_controller::SearchSessionSparkApplicationNativeSqlQueries::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain data corresponding to a particular Native SQL Query for a Spark
+    /// Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let response = client.access_session_spark_application_native_sql_query()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn access_session_spark_application_native_sql_query(
+        &self,
+    ) -> super::builder::session_controller::AccessSessionSparkApplicationNativeSqlQuery {
+        super::builder::session_controller::AccessSessionSparkApplicationNativeSqlQuery::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Obtain data corresponding to Native Build Information for a Spark
+    /// Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::client::SessionController;
+    /// use google_cloud_dataproc_v1::Result;
+    /// async fn sample(
+    ///    client: &SessionController
+    /// ) -> Result<()> {
+    ///     let response = client.access_session_spark_application_native_build_info()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn access_session_spark_application_native_build_info(
+        &self,
+    ) -> super::builder::session_controller::AccessSessionSparkApplicationNativeBuildInfo {
+        super::builder::session_controller::AccessSessionSparkApplicationNativeBuildInfo::new(
+            self.inner.clone(),
+        )
     }
 
     /// Sets the access control policy on the specified resource. Replaces

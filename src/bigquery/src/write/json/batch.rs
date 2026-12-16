@@ -24,16 +24,13 @@ use serde::de::DeserializeSeed;
 /// Encodes batches of JSON row strings into [`ProtoRows`].
 #[derive(Debug)]
 pub(super) struct BatchEncoder {
-    descriptor: MessageDescriptor,
     columns: ColumnMap,
 }
 
 impl BatchEncoder {
     pub(super) fn new(descriptor: MessageDescriptor, fields: &[TableFieldSchema]) -> Self {
-        let columns = ColumnMap::new(&descriptor, fields);
         Self {
-            descriptor,
-            columns,
+            columns: ColumnMap::new(descriptor, fields),
         }
     }
 
@@ -68,7 +65,6 @@ impl BatchEncoder {
     fn decode_row(&self, row: &str) -> Result<DynamicMessage, serde_json::Error> {
         let mut de = serde_json::Deserializer::from_str(row);
         let msg = RowEncoder {
-            descriptor: &self.descriptor,
             columns: &self.columns,
         }
         .deserialize(&mut de)?;

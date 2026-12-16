@@ -1040,8 +1040,8 @@ pub(crate) mod tests {
     use google_cloud_gax::retry_throttler::RetryThrottler;
     use mockall::mock;
     use reqwest::header::AUTHORIZATION;
-    use rsa::BigUint;
-    use rsa::RsaPrivateKey;
+    use rsa::BoxedUint;
+    use rsa::PrivateKey;
     use rsa::pkcs8::{EncodePrivateKey, LineEnding};
     use scoped_env::ScopedEnv;
     use std::error::Error;
@@ -1196,18 +1196,18 @@ pub(crate) mod tests {
         }
     }
 
-    pub static RSA_PRIVATE_KEY: LazyLock<RsaPrivateKey> = LazyLock::new(|| {
+    pub static RSA_PRIVATE_KEY: LazyLock<PrivateKey> = LazyLock::new(|| {
         let p_str: &str = "141367881524527794394893355677826002829869068195396267579403819572502936761383874443619453704612633353803671595972343528718438130450055151198231345212263093247511629886734453413988207866331439612464122904648042654465604881130663408340669956544709445155137282157402427763452856646879397237752891502149781819597";
         let q_str: &str = "179395413952110013801471600075409598322058038890563483332288896635704255883613060744402506322679437982046475766067250097809676406576067239936945362857700460740092421061356861438909617220234758121022105150630083703531219941303688818533566528599328339894969707615478438750812672509434761181735933851075292740309";
         let e_str: &str = "65537";
 
-        let p = BigUint::parse_bytes(p_str.as_bytes(), 10).expect("Failed to parse prime P");
-        let q = BigUint::parse_bytes(q_str.as_bytes(), 10).expect("Failed to parse prime Q");
+        let p = BoxedUint::from_str_radix_vartime(p_str, 10).expect("Failed to parse prime P");
+        let q = BoxedUint::from_str_radix_vartime(q_str, 10).expect("Failed to parse prime Q");
         let public_exponent =
-            BigUint::parse_bytes(e_str.as_bytes(), 10).expect("Failed to parse public exponent");
+            BoxedUint::from_str_radix_vartime(e_str, 10).expect("Failed to parse public exponent");
 
-        RsaPrivateKey::from_primes(vec![p, q], public_exponent)
-            .expect("Failed to create RsaPrivateKey from primes")
+        PrivateKey::from_primes(vec![p, q], public_exponent)
+            .expect("Failed to create PrivateKey from primes")
     });
 
     #[cfg(any(feature = "idtoken", feature = "gdch"))]

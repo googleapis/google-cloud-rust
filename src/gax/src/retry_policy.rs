@@ -483,16 +483,25 @@ where
         }
     }
 
-    fn error_if_exhausted(&self, state: &RetryState, error: Error) -> ThrottleResult {
-        let deadline = state.start + self.maximum_duration;
+    /// Returns the deadline, or `None` if it is too far in the future to
+    /// represent (e.g. `Duration::MAX`). `None` means there is no deadline.
+    fn deadline(&self, state: &RetryState) -> Option<std::time::Instant> {
+        state.start.checked_add(self.maximum_duration)
+    }
+
+    fn is_expired(&self, state: &RetryState) -> bool {
         let now = tokio::time::Instant::now().into_std();
-        if now < deadline {
-            ThrottleResult::Continue(error)
-        } else {
+        self.deadline(state).is_some_and(|deadline| now >= deadline)
+    }
+
+    fn error_if_exhausted(&self, state: &RetryState, error: Error) -> ThrottleResult {
+        if self.is_expired(state) {
             ThrottleResult::Exhausted(Error::exhausted(LimitedElapsedTimeError::new(
                 self.maximum_duration,
                 error,
             )))
+        } else {
+            ThrottleResult::Continue(error)
         }
     }
 }
@@ -506,7 +515,7 @@ where
             RetryResult::Permanent(e) => RetryResult::Permanent(e),
             RetryResult::Exhausted(e) => RetryResult::Exhausted(e),
             RetryResult::Continue(e) => {
-                if tokio::time::Instant::now().into_std() >= state.start + self.maximum_duration {
+                if self.is_expired(state) {
                     RetryResult::Exhausted(e)
                 } else {
                     RetryResult::Continue(e)
@@ -523,8 +532,10 @@ where
     }
 
     fn remaining_time(&self, state: &RetryState) -> Option<Duration> {
-        let deadline = state.start + self.maximum_duration;
-        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now().into_std());
+        let now = tokio::time::Instant::now().into_std();
+        let remaining = self.deadline(state).map_or(Duration::MAX, |deadline| {
+            deadline.saturating_duration_since(now)
+        });
         if let Some(inner) = self.inner.remaining_time(state) {
             return Some(std::cmp::min(remaining, inner));
         }
@@ -1143,6 +1154,32 @@ pub(crate) mod tests {
         let now = Instant::now();
         let remaining = policy.remaining_time(&idempotent_state(now - Duration::from_secs(50)));
         assert!(remaining <= Some(Duration::from_secs(10)), "{remaining:?}");
+    }
+
+    #[test]
+    fn test_limited_time_duration_max() {
+        let mut mock = MockPolicy::new();
+        mock.expect_on_error()
+            .times(1)
+            .returning(|_, e| RetryResult::Continue(e));
+        mock.expect_on_throttle()
+            .times(1)
+            .returning(|_, e| ThrottleResult::Continue(e));
+        mock.expect_remaining_time().times(1).returning(|_| None);
+
+        // `start + Duration::MAX` overflows. The policy must treat that as
+        // "no deadline" instead of panicking.
+        let policy = LimitedElapsedTime::custom(mock, Duration::MAX);
+        let state = idempotent_state(Instant::now());
+
+        let rf = policy.on_error(&state, transient_error());
+        assert!(rf.is_continue(), "{rf:?}");
+
+        let rf = policy.on_throttle(&state, transient_error());
+        assert!(matches!(rf, ThrottleResult::Continue(_)), "{rf:?}");
+
+        let remaining = policy.remaining_time(&state);
+        assert_eq!(remaining, Some(Duration::MAX));
     }
 
     #[test]
