@@ -1079,3 +1079,64 @@ async fn query_credentials_error(retryable: bool, expected_query_attempts: usize
     assert!(err.is_authentication(), "{err:?}");
     Ok(())
 }
+
+#[tokio::test]
+async fn invalid_location_header_is_rejected_before_upload() -> Result {
+    // Arrange
+    let (key, _, _, _) = create_key_helper();
+    let server = Server::run();
+    let other_server = Server::run();
+    other_server.expect(
+        Expectation::matching(any())
+            .times(0)
+            .respond_with(status_code(500)),
+    );
+    let other_location = other_server.url("/upload?upload_id=session-123");
+
+    server.expect(
+        Expectation::matching(all_of![
+            request::method_path("POST", "/upload/storage/v1/b/test-bucket/o"),
+            request::query(url_decoded(contains(("uploadType", "resumable")))),
+        ])
+        .times(1)
+        .respond_with(status_code(200).append_header("location", other_location.to_string())),
+    );
+
+    let mut mock = MockCredentials::new();
+    mock.expect_universe_domain().returning(|| None);
+    // Credentials should only be fetched for the start request, not for a follow-up PUT.
+    mock.expect_headers().times(1).returning(|_| {
+        let mut headers = http::HeaderMap::new();
+        headers.insert(
+            http::header::AUTHORIZATION,
+            http::HeaderValue::from_static("Bearer test-token"),
+        );
+        Ok(CacheableResource::New {
+            data: headers,
+            entity_tag: EntityTag::default(),
+        })
+    });
+
+    let client = test_builder()
+        .with_endpoint(format!("http://{}", server.addr()))
+        .with_credentials(Credentials::from(mock))
+        .with_resumable_upload_threshold(0_usize)
+        .build()
+        .await?;
+
+    // Act
+    let err = client
+        .write_object("projects/_/buckets/test-bucket", "test-object", "hello")
+        .set_key(KeyAes256::new(&key)?)
+        .send_buffered()
+        .await
+        .expect_err("invalid Location header should fail upload");
+
+    // Assert
+    assert!(err.is_deserialization(), "{err:?}");
+    assert!(
+        !err.to_string().contains("session-123"),
+        "error should omit query parameters: {err}"
+    );
+    Ok(())
+}

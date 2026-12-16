@@ -40,34 +40,7 @@
 ///
 /// # Service Description
 ///
-/// A service for managing Google Workspace add-ons deployments.
-///
-/// A Google Workspace add-on is a third-party embedded component that can be
-/// installed in Google Workspace Applications like Gmail, Calendar, Drive, and
-/// the Google Docs, Sheets, and Slides editors. Google Workspace add-ons can
-/// display UI cards, receive contextual information from the host application,
-/// and perform actions in the host application (See:
-/// <https://developers.google.com/gsuite/add-ons/overview> for more information).
-///
-/// A Google Workspace add-on deployment resource specifies metadata about the
-/// add-on, including a specification of the entry points in the host application
-/// that trigger add-on executions (see:
-/// <https://developers.google.com/gsuite/add-ons/concepts/gsuite-manifests>).
-/// Add-on deployments defined via the Google Workspace add-ons API define their
-/// entrypoints using HTTPS URLs (See:
-/// <https://developers.google.com/gsuite/add-ons/guides/alternate-runtimes>),
-///
-/// A Google Workspace add-on deployment can be installed in developer mode,
-/// which allows an add-on developer to test the experience an end-user would see
-/// when installing and running the add-on in their G Suite applications.  When
-/// running in developer mode, more detailed error messages are exposed in the
-/// add-on UI to aid in debugging.
-///
-/// A Google Workspace add-on deployment can be published to Google Workspace
-/// Marketplace, which allows other Google Workspace users to discover and
-/// install the add-on.  See:
-/// <https://developers.google.com/gsuite/add-ons/how-tos/publish-add-on-overview>
-/// for details.
+/// A service for managing Google Workspace add-ons.
 ///
 /// # Configuration
 ///
@@ -343,5 +316,63 @@ impl GSuiteAddOns {
     /// ```
     pub fn get_install_status(&self) -> super::builder::g_suite_add_ons::GetInstallStatus {
         super::builder::g_suite_add_ons::GetInstallStatus::new(self.inner.clone())
+    }
+
+    /// Gets the Chat app configuration of a project. Only Chat apps built as
+    /// Google Workspace add-ons are supported. Each Google Cloud project has
+    /// exactly one Chat app configuration.
+    ///
+    /// Requires authenticating and authorizing with user credentials and the
+    /// `gsuiteaddons.chatAppConfigs.get` and `chat.bots.get` IAM permissions on
+    /// the project.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_gsuiteaddons_v1::client::GSuiteAddOns;
+    /// use google_cloud_gsuiteaddons_v1::Result;
+    /// async fn sample(
+    ///    client: &GSuiteAddOns, project_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.get_chat_app_config()
+    ///         .set_name(format!("projects/{project_id}/chatAppConfig"))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_chat_app_config(&self) -> super::builder::g_suite_add_ons::GetChatAppConfig {
+        super::builder::g_suite_add_ons::GetChatAppConfig::new(self.inner.clone())
+    }
+
+    /// Updates the Chat app configuration of a project. Only Chat apps built as
+    /// Google Workspace add-ons are supported. Each Google Cloud project has
+    /// exactly one Chat app configuration.
+    ///
+    /// Requires authenticating and authorizing with user credentials and the
+    /// `gsuiteaddons.chatAppConfigs.update`, `chat.bots.update` and
+    /// `chat.bots.get` IAM permissions on the project.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_gsuiteaddons_v1::client::GSuiteAddOns;
+    /// # extern crate wkt as google_cloud_wkt;
+    /// use google_cloud_wkt::FieldMask;
+    /// use google_cloud_gsuiteaddons_v1::model::ChatAppConfig;
+    /// use google_cloud_gsuiteaddons_v1::Result;
+    /// async fn sample(
+    ///    client: &GSuiteAddOns, project_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.update_chat_app_config()
+    ///         .set_chat_app_config(
+    ///             ChatAppConfig::new().set_name(format!("projects/{project_id}/chatAppConfig"))/* set fields */
+    ///         )
+    ///         .set_update_mask(FieldMask::default().set_paths(["updated.field.path1", "updated.field.path2"]))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn update_chat_app_config(&self) -> super::builder::g_suite_add_ons::UpdateChatAppConfig {
+        super::builder::g_suite_add_ons::UpdateChatAppConfig::new(self.inner.clone())
     }
 }

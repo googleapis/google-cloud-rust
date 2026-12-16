@@ -64,8 +64,8 @@ pub async fn run() -> Result<()> {
     let clients = Clients::new().await?;
     storage_samples::cleanup_stale_buckets(&clients.control, &project).await;
 
-    // 1. Flat regional STANDARD_ENTERPRISE: bucket update, inherited/explicit uploads,
-    //    HTTP/gRPC reads, and in-place storage class rewrites.
+    // 1. Flat regional STANDARD_ENTERPRISE: inherited/explicit uploads,
+    //    HTTP/gRPC reads, in-place storage class rewrites, and bucket update.
     let flat_standard = BucketSpec {
         label: "Regional STANDARD_ENTERPRISE (flat)",
         location: "us-central1",
@@ -74,13 +74,6 @@ pub async fn run() -> Result<()> {
     };
     with_bucket(&clients, &project, flat_standard, async |bucket| {
         verify_get_bucket(&clients.control, &bucket.name, STANDARD_ENTERPRISE).await?;
-        verify_update_default_storage_class(
-            &clients.control,
-            &bucket.name,
-            LR_STANDARD_ENTERPRISE,
-            STANDARD_ENTERPRISE,
-        )
-        .await?;
         verify_inherited_object_upload_and_reads(
             &clients,
             &bucket.name,
@@ -99,6 +92,17 @@ pub async fn run() -> Result<()> {
             &clients.control,
             &bucket.name,
             "inherited-standard-enterprise.txt",
+            LR_STANDARD_ENTERPRISE,
+            STANDARD_ENTERPRISE,
+        )
+        .await?;
+        // Update the bucket default storage class after inherited uploads:
+        // bucket metadata updates are immediately visible to `get_bucket`,
+        // but configuration changes can take time to propagate to subsequent
+        // uploads that inherit the bucket default.
+        verify_update_default_storage_class(
+            &clients.control,
+            &bucket.name,
             LR_STANDARD_ENTERPRISE,
             STANDARD_ENTERPRISE,
         )

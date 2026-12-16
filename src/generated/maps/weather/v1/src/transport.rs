@@ -428,4 +428,94 @@ impl super::stub::Weather for Weather {
         let body = gaxi::http::handle_empty(None::<gaxi::http::NoBody>, &method);
         self.inner.execute(builder, body, options).await
     }
+
+    async fn lookup_map_tile(
+        &self,
+        req: crate::model::LookupMapTileRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_api::model::HttpBody>> {
+        use gaxi::http::reqwest::{HeaderValue, Method};
+        use gaxi::path_parameter::PathMismatchBuilder;
+        use gaxi::path_parameter::try_match;
+        use gaxi::routing_parameter::Segment;
+        use google_cloud_gax::error::binding::BindingError;
+        let (builder, method, path_template) = None
+            .or_else(|| {
+                let var_map_type =
+                    try_match(Some(&req).map(|m| &m.map_type), &[Segment::SingleWildcard])?;
+                let var_zoom = try_match(Some(&req).map(|m| &m.zoom), &[Segment::SingleWildcard])?;
+                let var_x = try_match(Some(&req).map(|m| &m.x), &[Segment::SingleWildcard])?;
+                let var_y = try_match(Some(&req).map(|m| &m.y), &[Segment::SingleWildcard])?;
+                let path = format!(
+                    "/v1/mapTypes/{}/mapTiles/{}/{}/{}",
+                    var_map_type, var_zoom, var_x, var_y,
+                );
+                let path_template = "/v1/mapTypes/{map_type}/mapTiles/{zoom}/{x}/{y}";
+
+                let builder = self.inner.builder(Method::GET, path);
+                let builder = (|| {
+                    let builder = req
+                        .forecast_time
+                        .as_ref()
+                        .map(|p| serde_json::to_value(p).map_err(Error::ser))
+                        .transpose()?
+                        .into_iter()
+                        .fold(builder, |builder, v| {
+                            use gaxi::query_parameter::QueryParameter;
+                            v.add(builder, "forecastTime")
+                        });
+                    Ok(builder)
+                })();
+                Some(builder.map(|b| (b, Method::GET, path_template)))
+            })
+            .ok_or_else(|| {
+                let mut paths = Vec::new();
+                {
+                    let builder = PathMismatchBuilder::default();
+                    let builder = builder.maybe_add(
+                        Some(&req).map(|m| &m.map_type),
+                        &[Segment::SingleWildcard],
+                        "map_type",
+                        "*",
+                    );
+                    let builder = builder.maybe_add(
+                        Some(&req).map(|m| &m.zoom),
+                        &[Segment::SingleWildcard],
+                        "zoom",
+                        "*",
+                    );
+                    let builder = builder.maybe_add(
+                        Some(&req).map(|m| &m.x),
+                        &[Segment::SingleWildcard],
+                        "x",
+                        "*",
+                    );
+                    let builder = builder.maybe_add(
+                        Some(&req).map(|m| &m.y),
+                        &[Segment::SingleWildcard],
+                        "y",
+                        "*",
+                    );
+                    paths.push(builder.build());
+                }
+                google_cloud_gax::error::Error::binding(BindingError { paths })
+            })??;
+        if let Some(recorder) = gaxi::observability::RequestRecorder::current() {
+            recorder.on_client_request(
+                gaxi::observability::ClientRequestAttributes::default()
+                    .set_rpc_method("google.maps.weather.v1.Weather/LookupMapTile")
+                    .set_url_template(path_template),
+            );
+        }
+        let options = google_cloud_gax::options::internal::set_default_idempotency(
+            options,
+            gaxi::http::default_idempotency(&method),
+        );
+        let builder = builder.query(&[("$alt", "json;enum-encoding=int")]).header(
+            "x-goog-api-client",
+            HeaderValue::from_static(&crate::info::X_GOOG_API_CLIENT_HEADER),
+        );
+        let body = gaxi::http::handle_empty(None::<gaxi::http::NoBody>, &method);
+        self.inner.execute(builder, body, options).await
+    }
 }

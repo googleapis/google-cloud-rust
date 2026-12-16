@@ -2518,6 +2518,9 @@ pub struct Place {
     /// Background color for icon_mask in hex format, e.g. #909CE1.
     pub icon_background_color: std::string::String,
 
+    /// Background color for icon_mask in dark mode in hex format, e.g. #F0B178.
+    pub dark_icon_background_color: std::string::String,
+
     /// Specifies if the business supports takeout.
     pub takeout: std::option::Option<bool>,
 
@@ -3407,6 +3410,21 @@ impl Place {
         v: T,
     ) -> Self {
         self.icon_background_color = v.into();
+        self
+    }
+
+    /// Sets the value of [dark_icon_background_color][crate::model::Place::dark_icon_background_color].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_maps_places_v1::model::Place;
+    /// let x = Place::new().set_dark_icon_background_color("example");
+    /// ```
+    pub fn set_dark_icon_background_color<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.dark_icon_background_color = v.into();
         self
     }
 

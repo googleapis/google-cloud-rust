@@ -560,6 +560,19 @@ pub trait DesignCenter: std::fmt::Debug + Send + Sync {
         gaxi::unimplemented::unimplemented_stub()
     }
 
+    /// Implements [super::client::DesignCenter::fetch_shared_template_revision_assessment_report].
+    fn fetch_shared_template_revision_assessment_report(
+        &self,
+        _req: crate::model::FetchSharedTemplateRevisionAssessmentReportRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::FetchSharedTemplateRevisionAssessmentReportResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
     /// Implements [super::client::DesignCenter::create_catalog_template_revision].
     fn create_catalog_template_revision(
         &self,
@@ -589,6 +602,19 @@ pub trait DesignCenter: std::fmt::Debug + Send + Sync {
         _options: crate::RequestOptions,
     ) -> impl std::future::Future<
         Output = crate::Result<crate::Response<crate::model::ListCatalogTemplateRevisionsResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::DesignCenter::fetch_catalog_template_revision_assessment_report].
+    fn fetch_catalog_template_revision_assessment_report(
+        &self,
+        _req: crate::model::FetchCatalogTemplateRevisionAssessmentReportRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::FetchCatalogTemplateRevisionAssessmentReportResponse>,
+        >,
     > + Send {
         gaxi::unimplemented::unimplemented_stub()
     }

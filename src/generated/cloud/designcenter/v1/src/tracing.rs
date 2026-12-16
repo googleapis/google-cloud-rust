@@ -728,6 +728,21 @@ where
     }
 
     #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn fetch_shared_template_revision_assessment_report(
+        &self,
+        req: crate::model::FetchSharedTemplateRevisionAssessmentReportRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::FetchSharedTemplateRevisionAssessmentReportResponse>>
+    {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::DesignCenter::fetch_shared_template_revision_assessment_report",
+            self.inner.fetch_shared_template_revision_assessment_report(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
     async fn create_catalog_template_revision(
         &self,
         req: crate::model::CreateCatalogTemplateRevisionRequest,
@@ -766,6 +781,21 @@ where
             info: *info::INSTRUMENTATION_CLIENT_INFO,
             method: "client::DesignCenter::list_catalog_template_revisions",
             self.inner.list_catalog_template_revisions(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn fetch_catalog_template_revision_assessment_report(
+        &self,
+        req: crate::model::FetchCatalogTemplateRevisionAssessmentReportRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::FetchCatalogTemplateRevisionAssessmentReportResponse>>
+    {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::DesignCenter::fetch_catalog_template_revision_assessment_report",
+            self.inner.fetch_catalog_template_revision_assessment_report(req, options));
         pending.await
     }
 

@@ -24,16 +24,13 @@ use serde::de::DeserializeSeed;
 /// Encodes batches of JSON row strings into [`ProtoRows`].
 #[derive(Debug)]
 pub(super) struct BatchEncoder {
-    descriptor: MessageDescriptor,
     columns: ColumnMap,
 }
 
 impl BatchEncoder {
     pub(super) fn new(descriptor: MessageDescriptor, fields: &[TableFieldSchema]) -> Self {
-        let columns = ColumnMap::new(&descriptor, fields);
         Self {
-            descriptor,
-            columns,
+            columns: ColumnMap::new(descriptor, fields),
         }
     }
 
@@ -68,7 +65,6 @@ impl BatchEncoder {
     fn decode_row(&self, row: &str) -> Result<DynamicMessage, serde_json::Error> {
         let mut de = serde_json::Deserializer::from_str(row);
         let msg = RowEncoder {
-            descriptor: &self.descriptor,
             columns: &self.columns,
         }
         .deserialize(&mut de)?;
@@ -99,7 +95,7 @@ fn to_row_error(index: usize, row: &str, err: serde_json::Error) -> RowError {
 mod tests {
     use super::*;
     use crate::model::TableSchema;
-    use crate::model::table_field_schema::Type;
+    use crate::model::table_field_schema::{Mode, Type};
     use crate::write::schema::{build_message_descriptor, table_schema_to_descriptor};
     use RowErrorCode::{FieldsError, Unspecified};
     use prost_reflect::Value;
@@ -206,6 +202,65 @@ mod tests {
         assert!(!err.message.is_empty(), "{row}: {err:?}");
         assert!(err.message.starts_with(want_prefix), "{row}: {err:?}");
         assert!(!err.message.contains("pii"), "{row}: {err:?}");
+        Ok(())
+    }
+
+    #[test]
+    fn encodes_json_columns_and_classifies_errors() -> anyhow::Result<()> {
+        let (encoder, root) = build_encoder([
+            col("j", Type::Json),
+            col("docs", Type::Json).set_mode(Mode::Repeated),
+            col("n", Type::Int64),
+        ])?;
+
+        let batch = encoder
+            .encode_rows(&[
+                r#"{"\u006a": {"a": 1, "b": [2]}, "docs": [{"x": true}, "null"], "n": 3}"#,
+            ])
+            .map_err(|e| anyhow::anyhow!("{e:?}"))?;
+        assert_eq!(batch.serialized_rows.len(), 1);
+        let mut row = DynamicMessage::decode(root, batch.serialized_rows[0].clone())?;
+        assert_eq!(
+            row.take_field_by_name("j"),
+            Some(Value::String(r#"{"a": 1, "b": [2]}"#.to_owned()))
+        );
+        assert_eq!(
+            row.take_field_by_name("docs"),
+            Some(Value::List(vec![
+                Value::String(r#"{"x": true}"#.to_owned()),
+                Value::String("null".to_owned()),
+            ]))
+        );
+        assert_eq!(row.take_field_by_name("n"), Some(Value::I64(3)));
+
+        let errs = encoder
+            .encode_rows(&[
+                r#"{"j": "secret_pii"}"#,
+                r#"{"docs": [null]}"#,
+                r#"{"j": {"secret_pii":"#,
+            ])
+            .expect_err("invalid JSON rows should fail");
+        let want = [
+            (
+                0,
+                FieldsError,
+                "invalid value for field 'j': expected JSON at line 1 column ",
+            ),
+            (
+                1,
+                FieldsError,
+                "invalid value for field 'docs': ARRAY<JSON> cannot contain null",
+            ),
+            (2, Unspecified, ""),
+        ];
+        assert_eq!(errs.len(), want.len());
+        for (err, (index, code, prefix)) in errs.iter().zip(want) {
+            assert_eq!(err.index, index, "{err:?}");
+            assert_eq!(err.code, code, "{err:?}");
+            assert!(!err.message.is_empty(), "{err:?}");
+            assert!(err.message.starts_with(prefix), "{err:?}");
+            assert!(!err.message.contains("secret_pii"), "{err:?}");
+        }
         Ok(())
     }
 }

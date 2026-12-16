@@ -33,7 +33,11 @@ use spanner_grpc_mock::start;
 use tokio::sync::mpsc::channel;
 
 #[tokio_test_no_panics]
+#[serial_test::serial]
 async fn test_execute_query() -> anyhow::Result<()> {
+    let _emu = scoped_env::ScopedEnv::remove("SPANNER_EMULATOR_HOST");
+    let _num = scoped_env::ScopedEnv::remove("SPANNER_NUM_CHANNELS");
+    let _dyn = scoped_env::ScopedEnv::remove("SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL");
     // Set up a MockSpanner server
     let mut mock = MockSpanner::new();
     mock.expect_create_session().once().returning(|_| {
@@ -117,7 +121,11 @@ async fn test_execute_query() -> anyhow::Result<()> {
 }
 
 #[tokio_test_no_panics]
+#[serial_test::serial]
 async fn execute_query_with_non_finite_float_params() -> anyhow::Result<()> {
+    let _emu = scoped_env::ScopedEnv::remove("SPANNER_EMULATOR_HOST");
+    let _num = scoped_env::ScopedEnv::remove("SPANNER_NUM_CHANNELS");
+    let _dyn = scoped_env::ScopedEnv::remove("SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL");
     let mut mock = MockSpanner::new();
     mock.expect_create_session().once().returning(|_| {
         Ok(Response::new(Session {
@@ -474,7 +482,11 @@ enum OrderStatus {
 }
 
 #[tokio_test_no_panics]
+#[serial_test::serial]
 async fn execute_query_with_proto_and_proto_enum() -> anyhow::Result<()> {
+    let _emu = scoped_env::ScopedEnv::remove("SPANNER_EMULATOR_HOST");
+    let _num = scoped_env::ScopedEnv::remove("SPANNER_NUM_CHANNELS");
+    let _dyn = scoped_env::ScopedEnv::remove("SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL");
     let mut mock = MockSpanner::new();
     mock.expect_create_session().once().returning(|_| {
         Ok(Response::new(Session {
@@ -742,7 +754,11 @@ async fn execute_query_with_proto_and_proto_enum() -> anyhow::Result<()> {
 }
 
 #[tokio_test_no_panics]
+#[serial_test::serial]
 async fn execute_query_numeric_scientific_notation() -> anyhow::Result<()> {
+    let _emu = scoped_env::ScopedEnv::remove("SPANNER_EMULATOR_HOST");
+    let _num = scoped_env::ScopedEnv::remove("SPANNER_NUM_CHANNELS");
+    let _dyn = scoped_env::ScopedEnv::remove("SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL");
     let mut mock = MockSpanner::new();
     mock.expect_create_session().once().returning(|_| {
         Ok(Response::new(mock_v1::Session {

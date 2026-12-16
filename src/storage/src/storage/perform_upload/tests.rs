@@ -128,16 +128,53 @@ async fn start_resumable_upload_headers() -> Result {
     Ok(())
 }
 
+#[test_case("malformed"; "missing prefix")]
+#[test_case("projects/_/buckets/.."; "dot-dot segment")]
 #[tokio::test]
-async fn start_resumable_upload_bad_bucket() -> Result {
+async fn start_resumable_upload_bad_bucket(bucket: &str) -> Result {
     let inner = test_inner_client(test_builder()).await;
     let options = inner.options.clone();
     let stub = crate::storage::transport::Storage::new_test(inner.clone());
-    let builder = WriteObject::new(stub, "malformed", "object", "hello", options);
-    let _ = perform_upload(inner, builder)
+    let builder = WriteObject::new(stub, bucket, "object", "hello", options);
+    let err = perform_upload(inner, builder)
         .start_resumable_upload_request()
         .await
         .expect_err("malformed bucket string should error");
+    assert!(err.is_binding(), "bucket={bucket}, err={err:?}");
+    Ok(())
+}
+
+#[test_case("a\\..\\b", "a%5C..%5Cb")]
+#[test_case("a?b=c#d", "a%3Fb%3Dc%23d")]
+#[tokio::test]
+async fn start_resumable_upload_percent_encoding_bucket_name(
+    bucket_id: &str,
+    want: &str,
+) -> Result {
+    let inner = test_inner_client(test_builder()).await;
+    let options = inner.options.clone();
+    let stub = crate::storage::transport::Storage::new_test(inner.clone());
+    let builder = WriteObject::new(
+        stub,
+        format!("projects/_/buckets/{bucket_id}"),
+        "object",
+        "hello",
+        options,
+    );
+    let request = perform_upload(inner, builder)
+        .start_resumable_upload_request()
+        .await?
+        .build_for_tests()
+        .await?;
+    assert_eq!(
+        request.url().path(),
+        format!("/upload/storage/v1/b/{want}/o")
+    );
+    assert_eq!(
+        request.url().query(),
+        Some("uploadType=resumable&name=object")
+    );
+    assert_eq!(request.url().fragment(), None);
     Ok(())
 }
 
@@ -279,6 +316,51 @@ async fn resumable_upload_attempts_preserve_auth_error() -> Result {
 }
 
 #[tokio::test]
+#[serial_test::serial]
+async fn query_resumable_upload_rejects_invalid_url() -> Result {
+    let _env = scoped_env::ScopedEnv::remove("GOOGLE_CLOUD_UNIVERSE_DOMAIN");
+    let mut mock = crate::storage::client::tests::MockCredentials::new();
+    mock.expect_universe_domain()
+        .returning(|| Some("my-universe.com".to_string()));
+    // Request validation happens before fetching credentials.
+    mock.expect_headers().never();
+
+    let inner = test_inner_client(
+        crate::storage::client::ClientBuilder::new()
+            .with_universe_domain("my-universe.com")
+            .with_credentials(google_cloud_auth::credentials::Credentials::from(mock)),
+    )
+    .await;
+    let options = inner.options.clone();
+    let stub = crate::storage::transport::Storage::new_test(inner.clone());
+    let builder = WriteObject::new(
+        stub,
+        "projects/_/buckets/bucket",
+        "object",
+        "hello",
+        options,
+    );
+    let upload = perform_upload(inner, builder);
+
+    for bad_url in [
+        "https://storage.googleapis.com/upload/session?upload_id=session-123",
+        "http://storage.my-universe.com/upload/session?upload_id=session-123",
+        "https://other.example.com/upload/session?upload_id=session-123",
+    ] {
+        let err = upload
+            .query_resumable_upload_attempt(bad_url, 0)
+            .await
+            .expect_err("invalid upload URL should fail before sending");
+        assert!(err.is_binding(), "url={bad_url}, err={err:?}");
+        assert!(
+            !err.to_string().contains("session-123"),
+            "error should omit query parameters: {err}"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn resumable_upload_attempts_preserve_timeout_error() -> Result {
     // Arrange
     // Accept both connections and hold them open before sending headers.
@@ -359,6 +441,7 @@ async fn resumable_upload_attempts_preserve_connect_error() -> Result {
 
 #[tokio::test]
 async fn handle_start_resumable_upload_response() -> Result {
+    let inner = test_inner_client(test_builder()).await;
     let response = http::Response::builder()
         .header(
             "Location",
@@ -366,8 +449,192 @@ async fn handle_start_resumable_upload_response() -> Result {
         )
         .body(Vec::new())?;
     let response = Response::from(response);
-    let url = super::handle_start_resumable_upload_response(response).await?;
+    let url = super::handle_start_resumable_upload_response(&inner.client, response).await?;
     assert_eq!(url, "http://private.googleapis.com/test-only/session-123");
+    Ok(())
+}
+
+async fn test_client_for_universe(
+    universe_domain: Option<&str>,
+    endpoint: Option<&str>,
+) -> Arc<StorageInner> {
+    let mut mock = crate::storage::client::tests::MockCredentials::new();
+    let ud = universe_domain.map(str::to_string);
+    mock.expect_universe_domain().returning(move || ud.clone());
+    let mut builder = crate::storage::client::ClientBuilder::new()
+        .with_credentials(google_cloud_auth::credentials::Credentials::from(mock));
+    if let Some(ud) = universe_domain {
+        builder = builder.with_universe_domain(ud);
+    }
+    if let Some(ep) = endpoint {
+        builder = builder.with_endpoint(ep);
+    }
+    test_inner_client(builder).await
+}
+
+#[test_case(
+    None,
+    None,
+    "https://storage.googleapis.com/upload/storage/v1/b/bucket/o?upload_id=123";
+    "default GDU"
+)]
+#[test_case(
+    Some("my-universe.com"),
+    None,
+    "https://storage.my-universe.com/upload/storage/v1/b/bucket/o?upload_id=123";
+    "default custom universe"
+)]
+#[test_case(
+    None,
+    Some("https://private.googleapis.com"),
+    "https://storage.googleapis.com/upload/storage/v1/b/bucket/o?upload_id=123";
+    "VPC-SC GDU to storage host"
+)]
+#[test_case(
+    Some("my-universe.com"),
+    Some("https://private.my-universe.com"),
+    "https://storage.my-universe.com/upload/storage/v1/b/bucket/o?upload_id=123";
+    "VPC-SC custom universe to storage host"
+)]
+#[test_case(
+    Some("my-universe.com"),
+    Some("https://storage-ep.p.my-universe.com"),
+    "https://storage.my-universe.com/upload/storage/v1/b/bucket/o?upload_id=123";
+    "PSC custom universe to storage host"
+)]
+#[test_case(
+    Some("my-universe.com"),
+    Some("https://storage.us-central1.rep.my-universe.com"),
+    "https://storage.us-central1.rep.my-universe.com/upload/storage/v1/b/bucket/o?upload_id=123";
+    "regional custom universe"
+)]
+#[test_case(
+    Some("my-universe.com"),
+    Some("https://private.my-universe.com"),
+    "https://storage.us-central1.rep.my-universe.com/upload/storage/v1/b/bucket/o?upload_id=123";
+    "VPC-SC custom universe to regional host"
+)]
+#[test_case(
+    Some("my-universe.com"),
+    Some("https://private.my-universe.com"),
+    "https://us-central1-storage.my-universe.com/upload/storage/v1/b/bucket/o?upload_id=123";
+    "VPC-SC custom universe to locational host"
+)]
+#[serial_test::serial]
+#[tokio::test]
+async fn handle_start_resumable_upload_response_allows_valid_location(
+    universe_domain: Option<&str>,
+    endpoint: Option<&str>,
+    location: &str,
+) -> Result {
+    let _env = scoped_env::ScopedEnv::remove("GOOGLE_CLOUD_UNIVERSE_DOMAIN");
+    let inner = test_client_for_universe(universe_domain, endpoint).await;
+    let response = http::Response::builder()
+        .header("Location", location)
+        .body(Vec::new())?;
+    let response = Response::from(response);
+    let url = super::handle_start_resumable_upload_response(&inner.client, response).await?;
+    assert_eq!(url, location);
+    Ok(())
+}
+
+#[test_case(
+    Some("my-universe.com"),
+    None,
+    "https://storage.googleapis.com/upload/storage/v1/b/bucket/o?upload_id=session-123";
+    "different universe to GDU"
+)]
+#[test_case(
+    Some("my-universe.com"),
+    Some("https://private.my-universe.com"),
+    "https://storage.googleapis.com/upload/storage/v1/b/bucket/o?upload_id=session-123";
+    "different universe from VPC-SC to GDU"
+)]
+#[test_case(
+    None,
+    None,
+    "http://storage.googleapis.com/upload/storage/v1/b/bucket/o?upload_id=session-123";
+    "http scheme on default universe"
+)]
+#[test_case(
+    Some("my-universe.com"),
+    None,
+    "http://storage.my-universe.com/upload/storage/v1/b/bucket/o?upload_id=session-123";
+    "http scheme on custom universe"
+)]
+#[test_case(
+    None,
+    None,
+    "https://other.example.com/upload/storage/v1/b/bucket/o?upload_id=session-123";
+    "different host"
+)]
+#[test_case(
+    None,
+    None,
+    "https://storage.googleapis.com:8443/upload/storage/v1/b/bucket/o?upload_id=session-123";
+    "non-default port"
+)]
+#[test_case(
+    None,
+    None,
+    "https://user:pass@storage.googleapis.com/upload/storage/v1/b/bucket/o?upload_id=session-123";
+    "userinfo in Location"
+)]
+#[test_case(
+    None,
+    None,
+    "/upload/storage/v1/b/bucket/o?upload_id=session-123";
+    "relative URL"
+)]
+#[test_case(
+    None,
+    None,
+    "ftp://storage.googleapis.com/upload/storage/v1/b/bucket/o?upload_id=session-123";
+    "non-http scheme"
+)]
+#[test_case(
+    None,
+    None,
+    "https://a.b.storage.googleapis.com/upload/storage/v1/b/bucket/o?upload_id=session-123";
+    "extra subdomain"
+)]
+#[test_case(
+    None,
+    None,
+    "https://storage..rep.googleapis.com/upload/storage/v1/b/bucket/o?upload_id=session-123";
+    "malformed regional host"
+)]
+#[test_case(
+    None,
+    None,
+    "https://-storage.googleapis.com/upload/storage/v1/b/bucket/o?upload_id=session-123";
+    "malformed locational host"
+)]
+#[serial_test::serial]
+#[tokio::test]
+async fn handle_start_resumable_upload_response_rejects_invalid_location(
+    universe_domain: Option<&str>,
+    endpoint: Option<&str>,
+    location: &str,
+) -> Result {
+    let _env = scoped_env::ScopedEnv::remove("GOOGLE_CLOUD_UNIVERSE_DOMAIN");
+    let inner = test_client_for_universe(universe_domain, endpoint).await;
+    let response = http::Response::builder()
+        .header("Location", location)
+        .body(Vec::new())?;
+    let response = Response::from(response);
+    let err = super::handle_start_resumable_upload_response(&inner.client, response)
+        .await
+        .expect_err("invalid Location header should fail");
+    assert!(err.is_deserialization(), "{err:?}");
+    assert!(
+        !err.to_string().contains("session-123"),
+        "error should omit query parameters: {err}"
+    );
+    assert!(
+        !err.to_string().contains("user:pass"),
+        "error should omit userinfo: {err}"
+    );
     Ok(())
 }
 

@@ -16,9 +16,9 @@ name: Rust SDK
 permissions: read-all # zizmor: ignore[excessive-permissions]
 on:
   push:
-    branches: [main, grpc_rust, 'release-*']
+    branches: [main, grpc_rust, bigtable-grpc-rust, 'release-*']
   pull_request:
-    branches: [main, grpc_rust, 'release-*']
+    branches: [main, grpc_rust, bigtable-grpc-rust, 'release-*']
   release:
     types: [published]
 env:

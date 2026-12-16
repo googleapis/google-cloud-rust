@@ -18,7 +18,7 @@ name = "google-cloud-auth"
 #     version of all downstream dependencies. For details see:
 #         https://github.com/googleapis/google-cloud-rust/issues/3237
 #         https://github.com/googleapis/google-cloud-rust/issues/3265
-version     = "1.19.0"
+version     = "1.20.0"
 description = "Google Cloud Client Libraries for Rust - Authentication"
 build       = "build.rs"
 # Inherit other attributes from the workspace.
@@ -35,10 +35,10 @@ rustc_version.workspace = true
 
 [dependencies]
 async-trait.workspace = true
+base16ct.workspace    = true
 base64.workspace      = true
 bytes.workspace       = true
 jiff                  = { workspace = true, features = ["std"] }
-hex                   = { workspace = true, features = ["std"] }
 hmac.workspace        = true
 http.workspace        = true
 reqwest               = { workspace = true, features = ["form", "json", "query", "rustls-no-provider"] }
@@ -65,7 +65,7 @@ httptest.workspace    = true
 hyper.workspace       = true
 mockall.workspace     = true
 regex.workspace       = true
-rsa                   = { workspace = true, features = ["pem", "sha2"] }
+rsa                   = { workspace = true, features = ["encoding", "pkcs1v15"] }
 p256                  = { workspace = true, features = ["ecdsa", "pem"] }
 scoped-env.workspace  = true
 serial_test.workspace = true

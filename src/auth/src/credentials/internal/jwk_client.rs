@@ -14,17 +14,29 @@
 
 use crate::Result;
 use crate::errors::CredentialsError;
+use crate::http_client::client_builder;
+use google_cloud_gax::Result as GaxResult;
+use google_cloud_gax::backoff_policy::BackoffPolicy;
+use google_cloud_gax::error::Error as GaxError;
+use google_cloud_gax::exponential_backoff::ExponentialBackoff;
+use google_cloud_gax::retry_loop_internal::retry_loop;
+use google_cloud_gax::retry_policy::{Aip194Strict, RetryPolicy, RetryPolicyExt};
+use google_cloud_gax::retry_throttler::{AdaptiveThrottler, SharedRetryThrottler};
 use jsonwebtoken::{Algorithm, DecodingKey, jwk::JwkSet};
 use std::{
     collections::HashMap,
-    sync::Arc,
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
-use tokio::sync::RwLock;
+use tokio::sync::{OnceCell, RwLock};
 
 const IAP_JWK_URL: &str = "https://www.gstatic.com/iap/verify/public_key-jwk";
 const OAUTH2_JWK_URL: &str = "https://www.googleapis.com/oauth2/v3/certs";
 const CACHE_TTL: Duration = Duration::from_secs(3600);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+const RETRY_ATTEMPT_LIMIT: u32 = 3;
+const RETRY_TIME_LIMIT: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Debug)]
 struct CacheEntry {
@@ -36,16 +48,35 @@ struct CacheEntry {
 pub struct JwkClient {
     cache: Arc<RwLock<HashMap<String, CacheEntry>>>, // KeyID -> Certificate
     ttl: Duration,
+    http_client: Arc<OnceCell<reqwest::Client>>,
+    connect_timeout: Duration,
+    request_timeout: Duration,
+    retry_policy: Arc<dyn RetryPolicy>,
+    backoff_policy: Arc<dyn BackoffPolicy>,
+    retry_throttler: SharedRetryThrottler,
 }
 
-impl JwkClient {
-    pub fn new() -> Self {
+impl Default for JwkClient {
+    fn default() -> Self {
+        let retry_policy = Aip194Strict
+            .continue_on_too_many_requests()
+            .continue_on_client_timeout()
+            .with_attempt_limit(RETRY_ATTEMPT_LIMIT)
+            .with_time_limit(RETRY_TIME_LIMIT);
         Self {
             cache: Arc::new(RwLock::new(HashMap::new())),
             ttl: CACHE_TTL,
+            http_client: Arc::new(OnceCell::new()),
+            connect_timeout: CONNECT_TIMEOUT,
+            request_timeout: REQUEST_TIMEOUT,
+            retry_policy: Arc::new(retry_policy),
+            backoff_policy: Arc::new(ExponentialBackoff::default()),
+            retry_throttler: Arc::new(Mutex::new(AdaptiveThrottler::default())),
         }
     }
+}
 
+impl JwkClient {
     pub async fn get_or_load_cert(
         &self,
         key_id: String,
@@ -81,64 +112,114 @@ impl JwkClient {
     }
 
     fn resolve_jwks_url(&self, alg: Algorithm, jwks_url: Option<String>) -> Result<String> {
-        if let Some(jwks_url) = jwks_url {
-            return Ok(jwks_url);
-        }
-        match alg {
-            Algorithm::RS256 => Ok(OAUTH2_JWK_URL.to_string()),
-            Algorithm::ES256 => Ok(IAP_JWK_URL.to_string()),
-            _ => Err(CredentialsError::from_msg(
-                false,
-                format!(
-                    "unexpected signing algorithm: expected either RS256 or ES256: found {alg:?}"
-                ),
-            )),
-        }
+        let default_url = match alg {
+            Algorithm::RS256 => OAUTH2_JWK_URL,
+            Algorithm::ES256 => IAP_JWK_URL,
+            _ => {
+                return Err(CredentialsError::from_msg(
+                    false,
+                    format!(
+                        "unexpected signing algorithm: expected either RS256 or ES256: found {alg:?}"
+                    ),
+                ));
+            }
+        };
+        Ok(jwks_url.unwrap_or_else(|| default_url.to_string()))
+    }
+
+    async fn http_client(&self) -> Result<&reqwest::Client> {
+        self.http_client
+            .get_or_try_init(|| async {
+                client_builder()
+                    .connect_timeout(self.connect_timeout)
+                    .timeout(self.request_timeout)
+                    .build()
+                    .map_err(|e| crate::errors::from_http_error(e, "failed to build HTTP client"))
+            })
+            .await
     }
 
     async fn fetch_certs(&self, jwks_url: String) -> Result<JwkSet> {
-        let client = reqwest::Client::new();
-        // TODO(#3592): add retries
-        let response = client
-            .get(jwks_url)
-            .send()
-            .await
-            .map_err(|e| crate::errors::from_http_error(e, "failed to fetch JWK set"))?;
+        let client = self.http_client().await?.clone();
+        let sleep = async |d| tokio::time::sleep(d).await;
 
-        if !response.status().is_success() {
-            let err = crate::errors::from_http_response(response, "failed to fetch JWK set").await;
-            return Err(err);
-        }
+        let inner = async move |remaining_time: Option<Duration>| {
+            let attempt = fetch_certs_once(&client, &jwks_url);
+            match remaining_time {
+                Some(timeout) => match tokio::time::timeout(timeout, attempt).await {
+                    Ok(res) => res,
+                    Err(e) => Err(GaxError::timeout(e)),
+                },
+                None => attempt.await,
+            }
+        };
 
-        let jwk_set: JwkSet = response
-            .json()
-            .await
-            .map_err(|e| CredentialsError::new(!e.is_decode(), "failed to parse JWK set", e))?;
-
-        Ok(jwk_set)
+        retry_loop(
+            inner,
+            sleep,
+            true, // GET JWKS is idempotent
+            self.retry_throttler.clone(),
+            self.retry_policy.clone(),
+            self.backoff_policy.clone(),
+        )
+        .await
+        .map_err(|e| crate::errors::from_gax_error(e, "failed to fetch JWK set"))
     }
+}
+
+async fn fetch_certs_once(client: &reqwest::Client, jwks_url: &str) -> GaxResult<JwkSet> {
+    let response = client.get(jwks_url).send().await.map_err(GaxError::io)?;
+
+    let status = response.status();
+    if !status.is_success() {
+        let err_headers = response.headers().clone();
+        let err_payload = response.bytes().await.map_err(GaxError::io)?;
+        return Err(GaxError::http(status.as_u16(), err_headers, err_payload));
+    }
+
+    let bytes = response.bytes().await.map_err(GaxError::io)?;
+    serde_json::from_slice::<JwkSet>(&bytes).map_err(GaxError::deser)
 }
 
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
     use base64::Engine;
+    use google_cloud_gax::exponential_backoff::ExponentialBackoffBuilder;
+    use httptest::cycle;
     use httptest::matchers::{all_of, request};
-    use httptest::responders::json_encoded;
+    use httptest::responders::{delay_and_then, json_encoded, status_code};
     use httptest::{Expectation, Server};
     use jsonwebtoken::Algorithm;
     use p256::elliptic_curve::sec1::ToSec1Point;
     use rsa::traits::PublicKeyParts;
     use serial_test::parallel;
+    use test_case::test_case;
 
     type TestResult = anyhow::Result<()>;
 
     impl JwkClient {
         fn with_ttl(ttl: Duration) -> Self {
             Self {
-                cache: Arc::new(RwLock::new(HashMap::new())),
                 ttl,
+                ..Self::default()
             }
+        }
+
+        fn with_request_timeout(mut self, timeout: Duration) -> Self {
+            self.request_timeout = timeout;
+            self
+        }
+
+        fn with_fast_backoff(mut self) -> Self {
+            self.backoff_policy = Arc::new(
+                ExponentialBackoffBuilder::new()
+                    .with_initial_delay(Duration::from_millis(1))
+                    .with_maximum_delay(Duration::from_millis(1))
+                    .build()
+                    .expect("hard-coded backoff policy succeeds"),
+            );
+            self
         }
     }
 
@@ -149,11 +230,11 @@ pub(crate) mod tests {
         serde_json::json!({
             "keys": [
                 {
-                    "e": base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(pub_cert.e().to_bytes_be()),
+                    "e": base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(pub_cert.e_bytes()),
                     "kid": TEST_KEY_ID,
                     "use": "sig",
                     "kty": "RSA",
-                    "n": base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(pub_cert.n().to_bytes_be()),
+                    "n": base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(pub_cert.n_bytes()),
                     "alg": "RS256"
                 }
             ]
@@ -189,7 +270,7 @@ pub(crate) mod tests {
                 .respond_with(json_encoded(response.clone())),
         );
 
-        let client = JwkClient::new();
+        let client = JwkClient::default();
         let jwks_url = format!("http://{}/certs", server.addr());
 
         // First call, should fetch from URL
@@ -225,7 +306,7 @@ pub(crate) mod tests {
                 )),
         );
 
-        let client = JwkClient::new();
+        let client = JwkClient::default();
         let jwks_url = format!("http://{}/certs", server.addr());
 
         let (first, second) = tokio::join!(
@@ -253,7 +334,7 @@ pub(crate) mod tests {
                 .respond_with(json_encoded(response.clone())),
         );
 
-        let client = JwkClient::new();
+        let client = JwkClient::default();
         let jwks_url = format!("http://{}/certs", server.addr());
 
         let result = client
@@ -280,7 +361,7 @@ pub(crate) mod tests {
                 .respond_with(httptest::responders::status_code(500)),
         );
 
-        let client = JwkClient::new();
+        let client = JwkClient::default();
         let jwks_url = format!("http://{}/certs", server.addr());
 
         let result = client
@@ -297,13 +378,19 @@ pub(crate) mod tests {
     #[test]
     #[parallel]
     fn test_resolve_jwks_url() -> TestResult {
-        let client = JwkClient::new();
+        let client = JwkClient::default();
 
         // Custom URL
         let url = "https://example.com/jwks".to_string();
         assert_eq!(
             client
                 .resolve_jwks_url(Algorithm::RS256, Some(url.clone()))
+                .unwrap(),
+            url
+        );
+        assert_eq!(
+            client
+                .resolve_jwks_url(Algorithm::ES256, Some(url.clone()))
                 .unwrap(),
             url
         );
@@ -320,8 +407,10 @@ pub(crate) mod tests {
             IAP_JWK_URL
         );
 
-        // Unsupported algorithm
+        // Unsupported algorithm (with or without custom URL)
         let result = client.resolve_jwks_url(Algorithm::HS256, None);
+        assert!(result.is_err(), "{result:?}");
+        let result = client.resolve_jwks_url(Algorithm::HS256, Some(url));
         assert!(result.is_err(), "{result:?}");
 
         Ok(())
@@ -381,7 +470,7 @@ pub(crate) mod tests {
                 .respond_with(json_encoded(response.clone())),
         );
 
-        let client = JwkClient::new();
+        let client = JwkClient::default();
         let jwks_url = format!("http://{}/certs", server.addr());
 
         // First call, should fetch from URL
@@ -397,6 +486,193 @@ pub(crate) mod tests {
         let _key = client
             .get_or_load_cert(TEST_KEY_ID.to_string(), Algorithm::ES256, Some(jwks_url))
             .await?;
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn test_reuses_lazy_http_client() -> TestResult {
+        let server = Server::run();
+        let response = create_rsa256_jwk_set_response();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(2)
+                .respond_with(json_encoded(response)),
+        );
+
+        let client = JwkClient::with_ttl(Duration::ZERO);
+        assert!(
+            client.http_client.get().is_none(),
+            "HTTP client should be initialized lazily"
+        );
+
+        let jwks_url = format!("http://{}/certs", server.addr());
+        let _key = client
+            .get_or_load_cert(
+                TEST_KEY_ID.to_string(),
+                Algorithm::RS256,
+                Some(jwks_url.clone()),
+            )
+            .await?;
+        let first_ptr = client.http_client.get().expect("client initialized") as *const _;
+
+        let _key = client
+            .get_or_load_cert(TEST_KEY_ID.to_string(), Algorithm::RS256, Some(jwks_url))
+            .await?;
+        let second_ptr = client.http_client.get().expect("client initialized") as *const _;
+
+        assert_eq!(first_ptr, second_ptr);
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn test_does_not_follow_redirects() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(
+                    status_code(302)
+                        .insert_header("Location", server.url("/redirected").to_string()),
+                ),
+        );
+
+        let client = JwkClient::default().with_fast_backoff();
+        let jwks_url = format!("http://{}/certs", server.addr());
+
+        let err = client
+            .get_or_load_cert(TEST_KEY_ID.to_string(), Algorithm::RS256, Some(jwks_url))
+            .await
+            .unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(err.to_string().contains("failed to fetch JWK set"), "{err}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn test_request_timeout_retries_and_fails() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(RETRY_ATTEMPT_LIMIT as usize)
+                .respond_with(delay_and_then(
+                    Duration::from_millis(200),
+                    json_encoded(create_rsa256_jwk_set_response()),
+                )),
+        );
+
+        let client = JwkClient::default()
+            .with_request_timeout(Duration::from_millis(50))
+            .with_fast_backoff();
+        let jwks_url = format!("http://{}/certs", server.addr());
+
+        let err = client
+            .get_or_load_cert(TEST_KEY_ID.to_string(), Algorithm::RS256, Some(jwks_url))
+            .await
+            .unwrap_err();
+        assert!(err.is_transient(), "{err:?}");
+        assert!(err.to_string().contains("failed to fetch JWK set"), "{err}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[test_case(502)]
+    #[test_case(503)]
+    #[test_case(429)]
+    #[parallel]
+    async fn test_retries_transient_http_errors_and_recovers(code: u16) -> TestResult {
+        let server = Server::run();
+        let response = create_rsa256_jwk_set_response();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(3)
+                .respond_with(cycle![
+                    status_code(code),
+                    status_code(code),
+                    json_encoded(response),
+                ]),
+        );
+
+        let client = JwkClient::default().with_fast_backoff();
+        let jwks_url = format!("http://{}/certs", server.addr());
+
+        let _key = client
+            .get_or_load_cert(TEST_KEY_ID.to_string(), Algorithm::RS256, Some(jwks_url))
+            .await?;
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn test_retries_exhausted_returns_transient_error() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(RETRY_ATTEMPT_LIMIT as usize)
+                .respond_with(status_code(503)),
+        );
+
+        let client = JwkClient::default().with_fast_backoff();
+        let jwks_url = format!("http://{}/certs", server.addr());
+
+        let err = client
+            .get_or_load_cert(TEST_KEY_ID.to_string(), Algorithm::RS256, Some(jwks_url))
+            .await
+            .unwrap_err();
+        assert!(err.is_transient(), "{err:?}");
+        assert!(err.to_string().contains("failed to fetch JWK set"), "{err}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[test_case(403)]
+    #[test_case(404)]
+    #[parallel]
+    async fn test_does_not_retry_permanent_http_errors(code: u16) -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(status_code(code)),
+        );
+
+        let client = JwkClient::default().with_fast_backoff();
+        let jwks_url = format!("http://{}/certs", server.addr());
+
+        let err = client
+            .get_or_load_cert(TEST_KEY_ID.to_string(), Algorithm::RS256, Some(jwks_url))
+            .await
+            .unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn test_does_not_retry_invalid_json() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs"),])
+                .times(1)
+                .respond_with(status_code(200).body("not valid json")),
+        );
+
+        let client = JwkClient::default().with_fast_backoff();
+        let jwks_url = format!("http://{}/certs", server.addr());
+
+        let err = client
+            .get_or_load_cert(TEST_KEY_ID.to_string(), Algorithm::RS256, Some(jwks_url))
+            .await
+            .unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
 
         Ok(())
     }

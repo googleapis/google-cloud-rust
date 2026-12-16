@@ -25,7 +25,10 @@ use crate::{
 };
 #[cfg(google_cloud_unstable_storage_parallel_upload)]
 use crate::{
-    model_ext::{AbortSessionResponse, CreateObjectWriteSessionRequest, Segment},
+    model_ext::{
+        AbortSessionRequest, AbortSessionResponse, CreateObjectWriteSessionRequest,
+        FinalizeSessionRequest, Segment, WriteSegmentRequest,
+    },
     parallel_upload_session::SegmentPayload,
 };
 #[cfg(google_cloud_unstable_storage_bidi)]
@@ -212,22 +215,34 @@ pub trait ParallelUploadSession: std::fmt::Debug + Send + Sync {
         unimplemented!("{UNIMPLEMENTED}")
     }
 
-    /// The implementation for [ParallelUploadSession::write_segment][crate::parallel_upload_session::ParallelUploadSession::write_segment].
+    /// The implementation for [ParallelUploadSession::write_segment][crate::parallel_upload_session::ParallelUploadSession::write_segment]
+    /// via [WriteSegment::send][crate::builder::storage::WriteSegment::send].
     fn write_segment(
         &self,
-        _segment_number: u32,
-        _segment_payload: SegmentPayload,
+        _payload: SegmentPayload,
+        _req: WriteSegmentRequest,
+        _options: RequestOptions,
     ) -> impl Future<Output = Result<Segment>> + Send {
         unimplemented_stub::<Segment>()
     }
 
-    /// The implementation for [ParallelUploadSession::finalize][crate::parallel_upload_session::ParallelUploadSession::finalize].
-    fn finalize(&self) -> impl Future<Output = Result<Object>> + Send {
+    /// The implementation for [ParallelUploadSession::finalize][crate::parallel_upload_session::ParallelUploadSession::finalize]
+    /// via [FinalizeSession::send][crate::builder::storage::FinalizeSession::send].
+    fn finalize(
+        &self,
+        _req: FinalizeSessionRequest,
+        _options: RequestOptions,
+    ) -> impl Future<Output = Result<Object>> + Send {
         unimplemented_stub::<Object>()
     }
 
-    /// The implementation for [ParallelUploadSession::abort][crate::parallel_upload_session::ParallelUploadSession::abort].
-    fn abort(&self) -> impl Future<Output = Result<AbortSessionResponse>> + Send {
+    /// The implementation for [ParallelUploadSession::abort][crate::parallel_upload_session::ParallelUploadSession::abort]
+    /// via [AbortSession::send][crate::builder::storage::AbortSession::send].
+    fn abort(
+        &self,
+        _req: AbortSessionRequest,
+        _options: RequestOptions,
+    ) -> impl Future<Output = Result<AbortSessionResponse>> + Send {
         unimplemented_stub::<AbortSessionResponse>()
     }
 }

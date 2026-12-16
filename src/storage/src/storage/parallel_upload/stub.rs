@@ -17,7 +17,11 @@ use super::segment_payload::SegmentPayload;
 pub(crate) mod dynamic {
     use super::SegmentPayload;
     use crate::model::Object;
-    use crate::model_ext::{AbortSessionResponse, Segment};
+    use crate::model_ext::{
+        AbortSessionRequest, AbortSessionResponse, FinalizeSessionRequest, Segment,
+        WriteSegmentRequest,
+    };
+    use crate::request_options::RequestOptions;
 
     /// An object-safe dynamic trait for [crate::parallel_upload_session::ParallelUploadSession].
     #[async_trait::async_trait]
@@ -26,11 +30,20 @@ pub(crate) mod dynamic {
         fn segment_size_bytes(&self) -> u64;
         async fn write_segment(
             &self,
-            segment_number: u32,
-            segment_payload: SegmentPayload,
+            payload: SegmentPayload,
+            req: WriteSegmentRequest,
+            options: RequestOptions,
         ) -> crate::Result<Segment>;
-        async fn finalize(&self) -> crate::Result<Object>;
-        async fn abort(&self) -> crate::Result<AbortSessionResponse>;
+        async fn finalize(
+            &self,
+            req: FinalizeSessionRequest,
+            options: RequestOptions,
+        ) -> crate::Result<Object>;
+        async fn abort(
+            &self,
+            req: AbortSessionRequest,
+            options: RequestOptions,
+        ) -> crate::Result<AbortSessionResponse>;
     }
 
     #[async_trait::async_trait]
@@ -45,18 +58,27 @@ pub(crate) mod dynamic {
 
         async fn write_segment(
             &self,
-            segment_number: u32,
-            segment_payload: SegmentPayload,
+            payload: SegmentPayload,
+            req: WriteSegmentRequest,
+            options: RequestOptions,
         ) -> crate::Result<Segment> {
-            T::write_segment(self, segment_number, segment_payload).await
+            T::write_segment(self, payload, req, options).await
         }
 
-        async fn finalize(&self) -> crate::Result<Object> {
-            T::finalize(self).await
+        async fn finalize(
+            &self,
+            req: FinalizeSessionRequest,
+            options: RequestOptions,
+        ) -> crate::Result<Object> {
+            T::finalize(self, req, options).await
         }
 
-        async fn abort(&self) -> crate::Result<AbortSessionResponse> {
-            T::abort(self).await
+        async fn abort(
+            &self,
+            req: AbortSessionRequest,
+            options: RequestOptions,
+        ) -> crate::Result<AbortSessionResponse> {
+            T::abort(self, req, options).await
         }
     }
 }

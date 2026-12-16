@@ -149,6 +149,7 @@ impl super::stub::DataPointsService for DataPointsService {
                 let builder = builder.query(&[("pageSize", &req.page_size)]);
                 let builder = builder.query(&[("pageToken", &req.page_token)]);
                 let builder = builder.query(&[("filter", &req.filter)]);
+                let builder = builder.query(&[("dataSourceFamily", &req.data_source_family)]);
                 let builder = Ok(builder);
                 Some(builder.map(|b| (b, Method::GET, path_template, resource_name)))
             })

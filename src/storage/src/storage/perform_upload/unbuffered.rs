@@ -15,7 +15,7 @@
 use super::{
     ContinueOn308, Error, Object, PerformUpload, Result, ResumableUploadStatus, Seek, SizeHint,
     StreamingSource, X_GOOG_API_CLIENT_HEADER, apply_customer_supplied_encryption_headers,
-    handle_object_response, v1,
+    encoded_bucket_id, handle_object_response, v1,
 };
 use crate::storage::checksum::details::{Checksum, update as checksum_update};
 use futures::stream::unfold;
@@ -231,12 +231,7 @@ where
     }
 
     async fn single_shot_builder(&self, hint: SizeHint) -> Result<HttpRequestBuilder> {
-        let bucket = &self.resource().bucket;
-        let bucket_id = bucket.strip_prefix("projects/_/buckets/").ok_or_else(|| {
-            Error::binding(format!(
-                "malformed bucket name, it must start with `projects/_/buckets/`: {bucket}"
-            ))
-        })?;
+        let bucket_id = encoded_bucket_id(&self.resource().bucket)?;
         let object = &self.resource().name;
         let builder = self
             .inner

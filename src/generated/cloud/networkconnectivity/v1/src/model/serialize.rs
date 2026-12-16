@@ -1937,6 +1937,37 @@ impl serde::ser::Serialize for super::Hub {
         if self.export_psc.is_some() {
             state.serialize_entry("exportPsc", &self.export_psc)?;
         }
+        if self.export_psc_config.is_some() {
+            state.serialize_entry("exportPscConfig", &self.export_psc_config)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::hub::ExportPscConfig {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if self.published_services_and_regional_google_apis.is_some() {
+            state.serialize_entry(
+                "publishedServicesAndRegionalGoogleApis",
+                &self.published_services_and_regional_google_apis,
+            )?;
+        }
+        if self.global_google_apis.is_some() {
+            state.serialize_entry("globalGoogleApis", &self.global_google_apis)?;
+        }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
                 state.serialize_entry(key, &value)?;
@@ -2022,6 +2053,9 @@ impl serde::ser::Serialize for super::Spoke {
         }
         if self.linked_vpc_network.is_some() {
             state.serialize_entry("linkedVpcNetwork", &self.linked_vpc_network)?;
+        }
+        if self.gateway.is_some() {
+            state.serialize_entry("gateway", &self.gateway)?;
         }
         if self.linked_producer_vpc_network.is_some() {
             state.serialize_entry(
@@ -2196,6 +2230,9 @@ impl serde::ser::Serialize for super::Route {
                 "nextHopInterconnectAttachment",
                 &self.next_hop_interconnect_attachment,
             )?;
+        }
+        if self.next_hop_spoke.is_some() {
+            state.serialize_entry("nextHopSpoke", &self.next_hop_spoke)?;
         }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
@@ -3344,6 +3381,39 @@ impl serde::ser::Serialize for super::LinkedVpnTunnels {
         if !self.include_import_ranges.is_empty() {
             state.serialize_entry("includeImportRanges", &self.include_import_ranges)?;
         }
+        if !self.proposed_include_import_ranges.is_empty() {
+            state.serialize_entry(
+                "proposedIncludeImportRanges",
+                &self.proposed_include_import_ranges,
+            )?;
+        }
+        if !self.exclude_import_ranges.is_empty() {
+            state.serialize_entry("excludeImportRanges", &self.exclude_import_ranges)?;
+        }
+        if !self.proposed_exclude_import_ranges.is_empty() {
+            state.serialize_entry(
+                "proposedExcludeImportRanges",
+                &self.proposed_exclude_import_ranges,
+            )?;
+        }
+        if !self.include_export_ranges.is_empty() {
+            state.serialize_entry("includeExportRanges", &self.include_export_ranges)?;
+        }
+        if !self.proposed_include_export_ranges.is_empty() {
+            state.serialize_entry(
+                "proposedIncludeExportRanges",
+                &self.proposed_include_export_ranges,
+            )?;
+        }
+        if !self.exclude_export_ranges.is_empty() {
+            state.serialize_entry("excludeExportRanges", &self.exclude_export_ranges)?;
+        }
+        if !self.proposed_exclude_export_ranges.is_empty() {
+            state.serialize_entry(
+                "proposedExcludeExportRanges",
+                &self.proposed_exclude_export_ranges,
+            )?;
+        }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
                 state.serialize_entry(key, &value)?;
@@ -3375,6 +3445,39 @@ impl serde::ser::Serialize for super::LinkedInterconnectAttachments {
         if !self.include_import_ranges.is_empty() {
             state.serialize_entry("includeImportRanges", &self.include_import_ranges)?;
         }
+        if !self.proposed_include_import_ranges.is_empty() {
+            state.serialize_entry(
+                "proposedIncludeImportRanges",
+                &self.proposed_include_import_ranges,
+            )?;
+        }
+        if !self.exclude_import_ranges.is_empty() {
+            state.serialize_entry("excludeImportRanges", &self.exclude_import_ranges)?;
+        }
+        if !self.proposed_exclude_import_ranges.is_empty() {
+            state.serialize_entry(
+                "proposedExcludeImportRanges",
+                &self.proposed_exclude_import_ranges,
+            )?;
+        }
+        if !self.include_export_ranges.is_empty() {
+            state.serialize_entry("includeExportRanges", &self.include_export_ranges)?;
+        }
+        if !self.proposed_include_export_ranges.is_empty() {
+            state.serialize_entry(
+                "proposedIncludeExportRanges",
+                &self.proposed_include_export_ranges,
+            )?;
+        }
+        if !self.exclude_export_ranges.is_empty() {
+            state.serialize_entry("excludeExportRanges", &self.exclude_export_ranges)?;
+        }
+        if !self.proposed_exclude_export_ranges.is_empty() {
+            state.serialize_entry(
+                "proposedExcludeExportRanges",
+                &self.proposed_exclude_export_ranges,
+            )?;
+        }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
                 state.serialize_entry(key, &value)?;
@@ -3405,6 +3508,39 @@ impl serde::ser::Serialize for super::LinkedRouterApplianceInstances {
         }
         if !self.include_import_ranges.is_empty() {
             state.serialize_entry("includeImportRanges", &self.include_import_ranges)?;
+        }
+        if !self.proposed_include_import_ranges.is_empty() {
+            state.serialize_entry(
+                "proposedIncludeImportRanges",
+                &self.proposed_include_import_ranges,
+            )?;
+        }
+        if !self.exclude_import_ranges.is_empty() {
+            state.serialize_entry("excludeImportRanges", &self.exclude_import_ranges)?;
+        }
+        if !self.proposed_exclude_import_ranges.is_empty() {
+            state.serialize_entry(
+                "proposedExcludeImportRanges",
+                &self.proposed_exclude_import_ranges,
+            )?;
+        }
+        if !self.include_export_ranges.is_empty() {
+            state.serialize_entry("includeExportRanges", &self.include_export_ranges)?;
+        }
+        if !self.proposed_include_export_ranges.is_empty() {
+            state.serialize_entry(
+                "proposedIncludeExportRanges",
+                &self.proposed_include_export_ranges,
+            )?;
+        }
+        if !self.exclude_export_ranges.is_empty() {
+            state.serialize_entry("excludeExportRanges", &self.exclude_export_ranges)?;
+        }
+        if !self.proposed_exclude_export_ranges.is_empty() {
+            state.serialize_entry(
+                "proposedExcludeExportRanges",
+                &self.proposed_exclude_export_ranges,
+            )?;
         }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
@@ -3448,6 +3584,299 @@ impl serde::ser::Serialize for super::LinkedVpcNetwork {
         }
         if !self.producer_vpc_spokes.is_empty() {
             state.serialize_entry("producerVpcSpokes", &self.producer_vpc_spokes)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::Gateway {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.ip_range_reservations.is_empty() {
+            state.serialize_entry("ipRangeReservations", &self.ip_range_reservations)?;
+        }
+        if !wkt::internal::is_default(&self.capacity) {
+            state.serialize_entry("capacity", &self.capacity)?;
+        }
+        if !self.cloud_routers.is_empty() {
+            state.serialize_entry("cloudRouters", &self.cloud_routers)?;
+        }
+        if !self.sac_attachment.is_empty() {
+            state.serialize_entry("sacAttachment", &self.sac_attachment)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::gateway::IpRangeReservation {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.ip_range.is_empty() {
+            state.serialize_entry("ipRange", &self.ip_range)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::GatewayAdvertisedRoute {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.name.is_empty() {
+            state.serialize_entry("name", &self.name)?;
+        }
+        if self.create_time.is_some() {
+            state.serialize_entry("createTime", &self.create_time)?;
+        }
+        if self.update_time.is_some() {
+            state.serialize_entry("updateTime", &self.update_time)?;
+        }
+        if !self.labels.is_empty() {
+            state.serialize_entry("labels", &self.labels)?;
+        }
+        if !self.description.is_empty() {
+            state.serialize_entry("description", &self.description)?;
+        }
+        if !self.unique_id.is_empty() {
+            state.serialize_entry("uniqueId", &self.unique_id)?;
+        }
+        if !wkt::internal::is_default(&self.state) {
+            state.serialize_entry("state", &self.state)?;
+        }
+        if !self.ip_range.is_empty() {
+            state.serialize_entry("ipRange", &self.ip_range)?;
+        }
+        if self.priority.is_some() {
+            struct __With<'a>(&'a std::option::Option<i32>);
+            impl<'a> serde::ser::Serialize for __With<'a> {
+                fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+                where
+                    S: serde::ser::Serializer,
+                {
+                    serde_with::As::<std::option::Option<wkt::internal::I32>>::serialize(
+                        self.0, serializer,
+                    )
+                }
+            }
+            state.serialize_entry("priority", &__With(&self.priority))?;
+        }
+        if !wkt::internal::is_default(&self.recipient) {
+            state.serialize_entry("recipient", &self.recipient)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::CreateGatewayAdvertisedRouteRequest {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.parent.is_empty() {
+            state.serialize_entry("parent", &self.parent)?;
+        }
+        if !self.gateway_advertised_route_id.is_empty() {
+            state.serialize_entry(
+                "gatewayAdvertisedRouteId",
+                &self.gateway_advertised_route_id,
+            )?;
+        }
+        if self.gateway_advertised_route.is_some() {
+            state.serialize_entry("gatewayAdvertisedRoute", &self.gateway_advertised_route)?;
+        }
+        if !self.request_id.is_empty() {
+            state.serialize_entry("requestId", &self.request_id)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::GetGatewayAdvertisedRouteRequest {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.name.is_empty() {
+            state.serialize_entry("name", &self.name)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::ListGatewayAdvertisedRoutesRequest {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.parent.is_empty() {
+            state.serialize_entry("parent", &self.parent)?;
+        }
+        if !wkt::internal::is_default(&self.page_size) {
+            struct __With<'a>(&'a i32);
+            impl<'a> serde::ser::Serialize for __With<'a> {
+                fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+                where
+                    S: serde::ser::Serializer,
+                {
+                    serde_with::As::<wkt::internal::I32>::serialize(self.0, serializer)
+                }
+            }
+            state.serialize_entry("pageSize", &__With(&self.page_size))?;
+        }
+        if !self.page_token.is_empty() {
+            state.serialize_entry("pageToken", &self.page_token)?;
+        }
+        if !self.filter.is_empty() {
+            state.serialize_entry("filter", &self.filter)?;
+        }
+        if !self.order_by.is_empty() {
+            state.serialize_entry("orderBy", &self.order_by)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::ListGatewayAdvertisedRoutesResponse {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.gateway_advertised_routes.is_empty() {
+            state.serialize_entry("gatewayAdvertisedRoutes", &self.gateway_advertised_routes)?;
+        }
+        if !self.next_page_token.is_empty() {
+            state.serialize_entry("nextPageToken", &self.next_page_token)?;
+        }
+        if !self.unreachable.is_empty() {
+            state.serialize_entry("unreachable", &self.unreachable)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::UpdateGatewayAdvertisedRouteRequest {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if self.update_mask.is_some() {
+            state.serialize_entry("updateMask", &self.update_mask)?;
+        }
+        if self.gateway_advertised_route.is_some() {
+            state.serialize_entry("gatewayAdvertisedRoute", &self.gateway_advertised_route)?;
+        }
+        if !self.request_id.is_empty() {
+            state.serialize_entry("requestId", &self.request_id)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::DeleteGatewayAdvertisedRouteRequest {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.name.is_empty() {
+            state.serialize_entry("name", &self.name)?;
+        }
+        if !self.request_id.is_empty() {
+            state.serialize_entry("requestId", &self.request_id)?;
         }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
@@ -3647,6 +4076,31 @@ impl serde::ser::Serialize for super::NextHopInterconnectAttachment {
         }
         if !self.vpc_network.is_empty() {
             state.serialize_entry("vpcNetwork", &self.vpc_network)?;
+        }
+        if !wkt::internal::is_default(&self.site_to_site_data_transfer) {
+            state.serialize_entry("siteToSiteDataTransfer", &self.site_to_site_data_transfer)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::NextHopSpoke {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.uri.is_empty() {
+            state.serialize_entry("uri", &self.uri)?;
         }
         if !wkt::internal::is_default(&self.site_to_site_data_transfer) {
             state.serialize_entry("siteToSiteDataTransfer", &self.site_to_site_data_transfer)?;

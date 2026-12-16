@@ -66,6 +66,7 @@ impl std::fmt::Debug for super::GenerateAuditReportRequest {
         debug_struct.field("compliance_framework", &self.compliance_framework);
         debug_struct.field("parameter_overrides", &self.parameter_overrides);
         debug_struct.field("validate_only", &self.validate_only);
+        debug_struct.field("report_export_formats", &self.report_export_formats);
         debug_struct.field("destination", &self.destination);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
@@ -274,6 +275,7 @@ impl std::fmt::Debug for super::AuditReport {
             "cloud_control_parameter_states",
             &self.cloud_control_parameter_states,
         );
+        debug_struct.field("report_export_formats", &self.report_export_formats);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -447,6 +449,7 @@ impl std::fmt::Debug for super::AuditSchedule {
         debug_struct.field("last_trigger_time", &self.last_trigger_time);
         debug_struct.field("error_message", &self.error_message);
         debug_struct.field("parameter_overrides", &self.parameter_overrides);
+        debug_struct.field("report_export_formats", &self.report_export_formats);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }

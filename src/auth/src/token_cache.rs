@@ -16,11 +16,14 @@
 
 use crate::Result;
 use crate::credentials::{CacheableResource, EntityTag};
+use crate::errors;
 use crate::token::{CachedTokenProvider, Token, TokenProvider};
 use http::Extensions;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use tokio::sync::watch;
 use tokio::time::{Duration, Instant, sleep};
+
+type TokenState = Option<Result<(Token, EntityTag)>>;
 
 // Different MDS(Metadata Service) backends have different policies to
 // determine when to refresh a token. Most MDS' refresh token 5 mins before
@@ -38,10 +41,28 @@ impl Drop for AbortOnDrop {
     }
 }
 
+#[derive(Debug)]
+struct RefreshHandle {
+    rx_token: watch::Receiver<TokenState>,
+    _abort_guard: AbortOnDrop,
+}
+
+struct TokenCacheInner {
+    token_provider: Arc<dyn TokenProvider>,
+    refresh_task: OnceLock<RefreshHandle>,
+}
+
+impl std::fmt::Debug for TokenCacheInner {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TokenCacheInner")
+            .field("refresh_task", &self.refresh_task)
+            .finish_non_exhaustive()
+    }
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct TokenCache {
-    rx_token: watch::Receiver<Option<Result<(Token, EntityTag)>>>,
-    _abort_guard: Arc<AbortOnDrop>,
+    inner: Arc<TokenCacheInner>,
 }
 
 impl TokenCache {
@@ -49,19 +70,33 @@ impl TokenCache {
     where
         T: TokenProvider + Send + Sync + 'static,
     {
-        let (tx_token, rx_token) = watch::channel::<Option<Result<(Token, EntityTag)>>>(None);
-        let token_provider = Arc::new(inner);
-
-        let handle = tokio::spawn(refresh_task(token_provider, tx_token)).abort_handle();
-
         Self {
-            rx_token,
-            _abort_guard: Arc::new(AbortOnDrop(handle)),
+            inner: Arc::new(TokenCacheInner {
+                token_provider: Arc::new(inner),
+                refresh_task: OnceLock::new(),
+            }),
         }
     }
 
+    fn receiver(&self) -> watch::Receiver<TokenState> {
+        self.inner
+            .refresh_task
+            .get_or_init(|| {
+                let (tx_token, rx_token) = watch::channel::<TokenState>(None);
+                let handle =
+                    tokio::spawn(refresh_task(self.inner.token_provider.clone(), tx_token))
+                        .abort_handle();
+                RefreshHandle {
+                    rx_token,
+                    _abort_guard: AbortOnDrop(handle),
+                }
+            })
+            .rx_token
+            .clone()
+    }
+
     async fn latest_token_and_entity_tag(&self) -> Result<(Token, EntityTag)> {
-        let mut rx = self.rx_token.clone();
+        let mut rx = self.receiver();
         let token_result = rx.borrow_and_update().clone();
         if let Some(token_result) = token_result {
             match token_result {
@@ -98,17 +133,18 @@ impl CachedTokenProvider for TokenCache {
 }
 
 async fn wait_for_next_token(
-    mut rx_token: watch::Receiver<Option<Result<(Token, EntityTag)>>>,
+    mut rx_token: watch::Receiver<TokenState>,
 ) -> Result<(Token, EntityTag)> {
-    rx_token.changed().await.unwrap();
+    rx_token
+        .changed()
+        .await
+        .map_err(|_| errors::non_retryable_from_str("token refresh task terminated"))?;
     let token_result = rx_token.borrow().clone();
 
     token_result.expect("There should always be a token or error in the channel after changed()")
 }
 
-fn current_expiration(
-    tx_token: &watch::Sender<Option<Result<(Token, EntityTag)>>>,
-) -> Option<Instant> {
+fn current_expiration(tx_token: &watch::Sender<TokenState>) -> Option<Instant> {
     tx_token
         .borrow()
         .as_ref()
@@ -116,11 +152,9 @@ fn current_expiration(
         .and_then(|(token, _)| token.expires_at)
 }
 
-async fn refresh_task<T>(
-    token_provider: Arc<T>,
-    tx_token: watch::Sender<Option<Result<(Token, EntityTag)>>>,
-) where
-    T: TokenProvider + Send + Sync + 'static,
+async fn refresh_task<T>(token_provider: Arc<T>, tx_token: watch::Sender<TokenState>)
+where
+    T: TokenProvider + ?Sized + Send + Sync + 'static,
 {
     loop {
         if tx_token.receiver_count() == 0 {
@@ -207,7 +241,6 @@ async fn refresh_task<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors;
     use crate::token::tests::MockTokenProvider;
     use google_cloud_gax::error::CredentialsError;
     use std::ops::{Add, Sub};
@@ -933,7 +966,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn debug_token_cache() {
+    async fn debug_token_cache() -> TestResult {
         let mut mock_provider = MockTokenProvider::new();
         mock_provider.expect_token().return_const(Ok(Token {
             token: "test-token".to_string(),
@@ -945,8 +978,13 @@ mod tests {
         let cache = TokenCache::new(mock_provider);
         let debug_output = format!("{cache:?}");
 
-        assert!(debug_output.contains("TokenCache"));
-        assert!(debug_output.contains("rx_token"));
+        assert!(debug_output.contains("TokenCache"), "{debug_output}");
+        assert!(debug_output.contains("refresh_task"), "{debug_output}");
+
+        let _ = cache.token(Extensions::new()).await?;
+        let debug_output = format!("{cache:?}");
+        assert!(debug_output.contains("rx_token"), "{debug_output}");
+        Ok(())
     }
 
     #[tokio::test(start_paused = true)]
@@ -989,6 +1027,146 @@ mod tests {
         // Advancing past expiry must not trigger another token() call (enforced by .times(1)).
         tokio::time::advance(2 * TOKEN_VALID_DURATION).await;
         tokio::task::yield_now().await;
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn new_does_not_fetch_token_eagerly() {
+        let mut mock = MockTokenProvider::new();
+        mock.expect_token().times(0);
+
+        let cache = TokenCache::new(mock);
+        tokio::task::yield_now().await;
+        tokio::time::advance(2 * TOKEN_VALID_DURATION).await;
+        tokio::task::yield_now().await;
+        drop(cache);
+    }
+
+    #[test]
+    fn new_works_without_tokio_runtime() {
+        let mut mock = MockTokenProvider::new();
+        mock.expect_token().times(0);
+
+        let cache = TokenCache::new(mock);
+        drop(cache);
+    }
+
+    #[tokio::test]
+    async fn dropping_unused_token_cache_drops_provider() {
+        let sentinel = Arc::new(());
+        let weak_sentinel = Arc::downgrade(&sentinel);
+
+        let mut mock = MockTokenProvider::new();
+        mock.expect_token().times(0).returning(move || {
+            let _keep_alive = &sentinel;
+            unreachable!("token() should never be called")
+        });
+
+        let cache = TokenCache::new(mock);
+        let cache_clone = cache.clone();
+
+        drop(cache);
+        assert!(
+            weak_sentinel.upgrade().is_some(),
+            "provider should stay alive while a TokenCache clone exists"
+        );
+
+        drop(cache_clone);
+        assert!(
+            weak_sentinel.upgrade().is_none(),
+            "provider should be dropped when the last unused TokenCache clone is dropped"
+        );
+    }
+
+    #[test]
+    fn debug_omits_token_provider() {
+        #[derive(Debug)]
+        struct SecretTokenProvider {
+            #[allow(dead_code)]
+            client_secret: &'static str,
+        }
+
+        #[async_trait::async_trait]
+        impl TokenProvider for SecretTokenProvider {
+            async fn token(&self) -> Result<Token> {
+                unreachable!("token() should not be called")
+            }
+        }
+
+        let cache = TokenCache::new(SecretTokenProvider {
+            client_secret: "super-secret-value",
+        });
+        let debug_output = format!("{cache:?}");
+        assert!(
+            !debug_output.contains("super-secret-value"),
+            "Debug output must not leak TokenProvider fields: {debug_output}"
+        );
+    }
+
+    #[tokio::test]
+    async fn refresh_task_panic_returns_non_retryable_error() {
+        let mut mock = MockTokenProvider::new();
+        mock.expect_token()
+            .times(1)
+            .returning(|| panic!("provider panic"));
+
+        let cache = TokenCache::new(mock);
+
+        // Initial caller awaits the refresh task, which panics and drops the sender.
+        let err = cache.token(Extensions::new()).await.unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(
+            err.to_string().contains("token refresh task terminated"),
+            "{err}"
+        );
+
+        // Subsequent callers observe the closed channel and receive an error without panicking.
+        let err = cache.token(Extensions::new()).await.unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(
+            err.to_string().contains("token refresh task terminated"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn runtime_drop_and_reuse_returns_non_retryable_error() -> TestResult {
+        let rt1 = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .start_paused(true)
+            .build()?;
+        let now = rt1.block_on(async { Instant::now() });
+
+        let token = Token {
+            token: "initial-token".to_string(),
+            token_type: "Bearer".to_string(),
+            expires_at: Some(now + TOKEN_VALID_DURATION),
+            metadata: None,
+        };
+        let token_clone = token.clone();
+
+        let mut mock = MockTokenProvider::new();
+        mock.expect_token().times(1).return_once(|| Ok(token_clone));
+
+        let cache = TokenCache::new(mock);
+
+        let actual = get_cached_token(rt1.block_on(cache.token(Extensions::new()))?)?;
+        assert_eq!(actual, token);
+        drop(rt1);
+
+        let rt2 = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .start_paused(true)
+            .build()?;
+        let err = rt2.block_on(async {
+            tokio::time::advance(TOKEN_VALID_DURATION + Duration::from_secs(1)).await;
+            cache.token(Extensions::new()).await.unwrap_err()
+        });
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(
+            err.to_string().contains("token refresh task terminated"),
+            "{err}"
+        );
         Ok(())
     }
 }

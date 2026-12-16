@@ -34,7 +34,11 @@ mod tests {
 
     #[cfg(google_cloud_unstable_storage_parallel_upload)]
     use gcs::{
-        model_ext::{AbortSessionResponse, CreateObjectWriteSessionRequest, Segment},
+        builder::storage::{AbortSession, FinalizeSession, WriteSegment},
+        model_ext::{
+            AbortSessionRequest, AbortSessionResponse, CreateObjectWriteSessionRequest,
+            FinalizeSessionRequest, Segment, WriteSegmentRequest,
+        },
         parallel_upload_session::{ParallelUploadSession, SegmentPayload},
     };
 
@@ -90,11 +94,20 @@ mod tests {
             fn segment_size_bytes(&self) -> u64;
             async fn write_segment(
                 &self,
-                segment_number: u32,
-                segment_payload: SegmentPayload,
+                payload: SegmentPayload,
+                req: WriteSegmentRequest,
+                options: RequestOptions,
             ) -> Result<Segment>;
-            async fn finalize(&self) -> Result<Object>;
-            async fn abort(&self) -> Result<AbortSessionResponse>;
+            async fn finalize(
+                &self,
+                req: FinalizeSessionRequest,
+                options: RequestOptions,
+            ) -> Result<Object>;
+            async fn abort(
+                &self,
+                req: AbortSessionRequest,
+                options: RequestOptions,
+            ) -> Result<AbortSessionResponse>;
         }
     }
 
@@ -349,7 +362,8 @@ mod tests {
         mock_session
             .expect_write_segment()
             .times(2)
-            .returning(move |num, payload| {
+            .returning(move |payload, req, _| {
+                let num = req.segment_number;
                 captured
                     .lock()
                     .expect("never poisoned")
@@ -359,12 +373,16 @@ mod tests {
                     .set_size_bytes(5)
                     .set_segment_crc32c(num * 10))
             });
-        mock_session.expect_finalize().times(1).return_once(|| {
-            Ok(Object::new()
-                .set_bucket(BUCKET)
-                .set_name(OBJECT)
-                .set_size(10))
-        });
+        mock_session
+            .expect_finalize()
+            .times(1)
+            .withf(|req, _| req == &FinalizeSessionRequest::new())
+            .return_once(|_, _| {
+                Ok(Object::new()
+                    .set_bucket(BUCKET)
+                    .set_name(OBJECT)
+                    .set_size(10))
+            });
 
         let want_request = CreateObjectWriteSessionRequest::new()
             .set_resource(Object::new().set_bucket(BUCKET).set_name(OBJECT));
@@ -384,17 +402,18 @@ mod tests {
         assert_eq!(session.name(), SESSION_NAME);
         assert_eq!(session.segment_size_bytes(), 32 * 1024 * 1024);
 
-        let s1 = session.clone();
-        let t1 = tokio::spawn(async move { s1.write_segment(1, "hello").await });
-        let s2 = session.clone();
-        let t2 = tokio::spawn(async move { s2.write_segment(2, "world").await });
+        let w1: WriteSegment = session.write_segment(1, "hello");
+        let w2: WriteSegment = session.write_segment(2, "world");
+        let t1 = tokio::spawn(w1.send());
+        let t2 = tokio::spawn(w2.send());
 
         let seg1 = t1.await??;
         let seg2 = t2.await??;
         assert_eq!(seg1.name, format!("{SESSION_NAME}/segments/1"));
         assert_eq!(seg2.name, format!("{SESSION_NAME}/segments/2"));
 
-        let finalized = session.finalize().await?;
+        let finalize: FinalizeSession = session.finalize();
+        let finalized = finalize.send().await?;
         assert_eq!(finalized.size, 10);
 
         let mut captured = std::mem::take(&mut *captured_payloads.lock().expect("never poisoned"));
@@ -428,7 +447,8 @@ mod tests {
         mock_session
             .expect_abort()
             .times(1)
-            .return_once(|| Ok(AbortSessionResponse::new()));
+            .withf(|req, _| req == &AbortSessionRequest::new())
+            .return_once(|_, _| Ok(AbortSessionResponse::new()));
 
         let mut mock_storage = MockStorage::new();
         mock_storage
@@ -441,9 +461,42 @@ mod tests {
             .parallel_upload("projects/_/buckets/my-bucket", "my-object")
             .create_session()
             .await?;
-        assert_eq!(session.abort().await?, AbortSessionResponse::new());
+        let abort: AbortSession = session.abort();
+        assert_eq!(abort.send().await?, AbortSessionResponse::new());
 
         Ok(())
+    }
+
+    #[tokio::test]
+    #[cfg(google_cloud_unstable_storage_parallel_upload)]
+    async fn mock_parallel_upload_session_errors() {
+        let status = Status::default().set_code(Code::Aborted);
+        let want = status.clone();
+
+        let mut mock_session = MockParallelUploadSession::new();
+        mock_session.expect_write_segment().times(1).return_once({
+            let status = status.clone();
+            move |_, _, _| Err(Error::service(status))
+        });
+        mock_session.expect_finalize().times(1).return_once({
+            let status = status.clone();
+            move |_, _| Err(Error::service(status))
+        });
+        mock_session
+            .expect_abort()
+            .times(1)
+            .return_once(move |_, _| Err(Error::service(status)));
+
+        let session = ParallelUploadSession::new(mock_session);
+
+        let err = session.write_segment(1, "hello").send().await.unwrap_err();
+        assert_eq!(err.status(), Some(&want), "{err:?}");
+
+        let err = session.finalize().send().await.unwrap_err();
+        assert_eq!(err.status(), Some(&want), "{err:?}");
+
+        let err = session.abort().send().await.unwrap_err();
+        assert_eq!(err.status(), Some(&want), "{err:?}");
     }
 
     #[cfg(google_cloud_unstable_storage_parallel_upload)]
@@ -486,21 +539,21 @@ mod tests {
         #[should_panic]
         async fn default_session_write_segment_panics() {
             let session = ParallelUploadSession::new(EmptySession);
-            let _ = session.write_segment(1, "hello").await;
+            let _ = session.write_segment(1, "hello").send().await;
         }
 
         #[tokio::test]
         #[should_panic]
         async fn default_session_finalize_panics() {
             let session = ParallelUploadSession::new(EmptySession);
-            let _ = session.finalize().await;
+            let _ = session.finalize().send().await;
         }
 
         #[tokio::test]
         #[should_panic]
         async fn default_session_abort_panics() {
             let session = ParallelUploadSession::new(EmptySession);
-            let _ = session.abort().await;
+            let _ = session.abort().send().await;
         }
     }
 

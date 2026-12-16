@@ -25,12 +25,11 @@
 /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
 /// use google_cloud_gax::paginator::ItemPaginator as _;
 /// async fn sample(
-///    project_id: &str,
-///    location_id: &str,
+///    parent: &str,
 /// ) -> anyhow::Result<()> {
 ///     let client = AgentRegistry::builder().build().await?;
 ///     let mut list = client.list_agents()
-///         .set_parent(format!("projects/{project_id}/locations/{location_id}"))
+///         .set_parent(parent)
 ///         .by_item();
 ///     while let Some(item) = list.next().await.transpose()? {
 ///         println!("{:?}", item);
@@ -41,7 +40,7 @@
 ///
 /// # Service Description
 ///
-/// Service for managing Agents, Endpoints, McpServers, Services, and Bindings.
+/// Service for managing Agent Registry resources.
 ///
 /// # Configuration
 ///
@@ -138,10 +137,10 @@ impl AgentRegistry {
     /// use google_cloud_gax::paginator::ItemPaginator as _;
     /// use google_cloud_agentregistry_v1::Result;
     /// async fn sample(
-    ///    client: &AgentRegistry, project_id: &str, location_id: &str
+    ///    client: &AgentRegistry, parent: &str
     /// ) -> Result<()> {
     ///     let mut list = client.list_agents()
-    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}"))
+    ///         .set_parent(parent)
     ///         .by_item();
     ///     while let Some(item) = list.next().await.transpose()? {
     ///         println!("{:?}", item);
@@ -204,10 +203,10 @@ impl AgentRegistry {
     /// use google_cloud_gax::paginator::ItemPaginator as _;
     /// use google_cloud_agentregistry_v1::Result;
     /// async fn sample(
-    ///    client: &AgentRegistry, project_id: &str, location_id: &str
+    ///    client: &AgentRegistry, parent: &str
     /// ) -> Result<()> {
     ///     let mut list = client.list_endpoints()
-    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}"))
+    ///         .set_parent(parent)
     ///         .by_item();
     ///     while let Some(item) = list.next().await.transpose()? {
     ///         println!("{:?}", item);
@@ -247,10 +246,10 @@ impl AgentRegistry {
     /// use google_cloud_gax::paginator::ItemPaginator as _;
     /// use google_cloud_agentregistry_v1::Result;
     /// async fn sample(
-    ///    client: &AgentRegistry, project_id: &str, location_id: &str
+    ///    client: &AgentRegistry, parent: &str
     /// ) -> Result<()> {
     ///     let mut list = client.list_mcp_servers()
-    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}"))
+    ///         .set_parent(parent)
     ///         .by_item();
     ///     while let Some(item) = list.next().await.transpose()? {
     ///         println!("{:?}", item);
@@ -620,6 +619,632 @@ impl AgentRegistry {
         &self,
     ) -> super::builder::agent_registry::FetchAvailableBindings {
         super::builder::agent_registry::FetchAvailableBindings::new(self.inner.clone())
+    }
+
+    /// =========================================================================
+    ///
+    /// # Skills Collection APIs
+    ///
+    /// Creates a Skill resource container, optionally publishing the initial
+    /// SkillRevision inline in a single, atomic CRUD roundtrip.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_agentregistry_v1::model::Skill;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.create_skill()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}"))
+    ///         .set_skill_id("skill_id_value")
+    ///         .set_skill(
+    ///             Skill::new()/* set fields */
+    ///         )
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn create_skill(&self) -> super::builder::agent_registry::CreateSkill {
+        super::builder::agent_registry::CreateSkill::new(self.inner.clone())
+    }
+
+    /// Fetches the active configuration and metadata of a Skill.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str, skill_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.get_skill()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/skills/{skill_id}"))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_skill(&self) -> super::builder::agent_registry::GetSkill {
+        super::builder::agent_registry::GetSkill::new(self.inner.clone())
+    }
+
+    /// Updates Skill metadata or overrides active pointers/state using REST
+    /// standard PATCH.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_lro::Poller;
+    /// # extern crate wkt as google_cloud_wkt;
+    /// use google_cloud_wkt::FieldMask;
+    /// use google_cloud_agentregistry_v1::model::Skill;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str, skill_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.update_skill()
+    ///         .set_skill(
+    ///             Skill::new().set_name(format!("projects/{project_id}/locations/{location_id}/skills/{skill_id}"))/* set fields */
+    ///         )
+    ///         .set_update_mask(FieldMask::default().set_paths(["updated.field.path1", "updated.field.path2"]))
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn update_skill(&self) -> super::builder::agent_registry::UpdateSkill {
+        super::builder::agent_registry::UpdateSkill::new(self.inner.clone())
+    }
+
+    /// Deletes a Skill container along with all its revisions.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str, skill_id: &str
+    /// ) -> Result<()> {
+    ///     client.delete_skill()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/skills/{skill_id}"))
+    ///         .poller().until_done().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn delete_skill(&self) -> super::builder::agent_registry::DeleteSkill {
+        super::builder::agent_registry::DeleteSkill::new(self.inner.clone())
+    }
+
+    /// Lists logical Skills available in a project.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_skills()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}"))
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_skills(&self) -> super::builder::agent_registry::ListSkills {
+        super::builder::agent_registry::ListSkills::new(self.inner.clone())
+    }
+
+    /// Custom deep-search method to filter by frontmatter or query SKILL.md text
+    /// blobs.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry
+    /// ) -> Result<()> {
+    ///     let mut list = client.search_skills()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn search_skills(&self) -> super::builder::agent_registry::SearchSkills {
+        super::builder::agent_registry::SearchSkills::new(self.inner.clone())
+    }
+
+    /// Creates a new immutable revision and triggers validation pipelines.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str, skill_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.create_skill_revision()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}/skills/{skill_id}"))
+    ///         .set_skill_revision(
+    ///             SkillRevision::new()/* set fields */
+    ///         )
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn create_skill_revision(&self) -> super::builder::agent_registry::CreateSkillRevision {
+        super::builder::agent_registry::CreateSkillRevision::new(self.inner.clone())
+    }
+
+    /// Gets details of a single immutable Revision.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str, skill_id: &str, revision_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.get_skill_revision()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/skills/{skill_id}/revisions/{revision_id}"))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_skill_revision(&self) -> super::builder::agent_registry::GetSkillRevision {
+        super::builder::agent_registry::GetSkillRevision::new(self.inner.clone())
+    }
+
+    /// Deletes a specific revision (restricted to admins to purge accidentally
+    /// committed secrets).
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str, skill_id: &str, revision_id: &str
+    /// ) -> Result<()> {
+    ///     client.delete_skill_revision()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/skills/{skill_id}/revisions/{revision_id}"))
+    ///         .poller().until_done().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn delete_skill_revision(&self) -> super::builder::agent_registry::DeleteSkillRevision {
+        super::builder::agent_registry::DeleteSkillRevision::new(self.inner.clone())
+    }
+
+    /// Lists all revisions belonging to a parent Skill.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str, skill_id: &str
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_skill_revisions()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}/skills/{skill_id}"))
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_skill_revisions(&self) -> super::builder::agent_registry::ListSkillRevisions {
+        super::builder::agent_registry::ListSkillRevisions::new(self.inner.clone())
+    }
+
+    /// Fetches details of a specific Publisher.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str, publisher_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.get_publisher()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/publishers/{publisher_id}"))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_publisher(&self) -> super::builder::agent_registry::GetPublisher {
+        super::builder::agent_registry::GetPublisher::new(self.inner.clone())
+    }
+
+    /// Lists all Publishers in a location.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_publishers()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}"))
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_publishers(&self) -> super::builder::agent_registry::ListPublishers {
+        super::builder::agent_registry::ListPublishers::new(self.inner.clone())
+    }
+
+    /// Gets details of a single AI Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str, ai_application_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.get_ai_application()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/aiApplications/{ai_application_id}"))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_ai_application(&self) -> super::builder::agent_registry::GetAiApplication {
+        super::builder::agent_registry::GetAiApplication::new(self.inner.clone())
+    }
+
+    /// Lists AI Applications in a given project and location.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_ai_applications()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}"))
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_ai_applications(&self) -> super::builder::agent_registry::ListAiApplications {
+        super::builder::agent_registry::ListAiApplications::new(self.inner.clone())
+    }
+
+    /// Gets details of a single Agent under an AI Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry
+    /// ) -> Result<()> {
+    ///     let response = client.get_ai_application_agent()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_ai_application_agent(
+        &self,
+    ) -> super::builder::agent_registry::GetAiApplicationAgent {
+        super::builder::agent_registry::GetAiApplicationAgent::new(self.inner.clone())
+    }
+
+    /// Lists Agents under an AI Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str, ai_application_id: &str
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_ai_application_agents()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}/aiApplications/{ai_application_id}"))
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_ai_application_agents(
+        &self,
+    ) -> super::builder::agent_registry::ListAiApplicationAgents {
+        super::builder::agent_registry::ListAiApplicationAgents::new(self.inner.clone())
+    }
+
+    /// Gets details of a single McpServer under an AI Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry
+    /// ) -> Result<()> {
+    ///     let response = client.get_ai_application_mcp_server()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_ai_application_mcp_server(
+        &self,
+    ) -> super::builder::agent_registry::GetAiApplicationMcpServer {
+        super::builder::agent_registry::GetAiApplicationMcpServer::new(self.inner.clone())
+    }
+
+    /// Lists McpServers under an AI Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str, ai_application_id: &str
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_ai_application_mcp_servers()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}/aiApplications/{ai_application_id}"))
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_ai_application_mcp_servers(
+        &self,
+    ) -> super::builder::agent_registry::ListAiApplicationMcpServers {
+        super::builder::agent_registry::ListAiApplicationMcpServers::new(self.inner.clone())
+    }
+
+    /// Gets details of a single Finding.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str, finding_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.get_finding()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/findings/{finding_id}"))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_finding(&self) -> super::builder::agent_registry::GetFinding {
+        super::builder::agent_registry::GetFinding::new(self.inner.clone())
+    }
+
+    /// Lists Findings in a given project and location.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_findings()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}"))
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_findings(&self) -> super::builder::agent_registry::ListFindings {
+        super::builder::agent_registry::ListFindings::new(self.inner.clone())
+    }
+
+    /// Gets details of a single Endpoint under an AI Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry
+    /// ) -> Result<()> {
+    ///     let response = client.get_ai_application_endpoint()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_ai_application_endpoint(
+        &self,
+    ) -> super::builder::agent_registry::GetAiApplicationEndpoint {
+        super::builder::agent_registry::GetAiApplicationEndpoint::new(self.inner.clone())
+    }
+
+    /// Lists Endpoints under an AI Application.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str, ai_application_id: &str
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_ai_application_endpoints()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}/aiApplications/{ai_application_id}"))
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_ai_application_endpoints(
+        &self,
+    ) -> super::builder::agent_registry::ListAiApplicationEndpoints {
+        super::builder::agent_registry::ListAiApplicationEndpoints::new(self.inner.clone())
+    }
+
+    /// =========================================================================
+    ///
+    /// # Skill Encryption Spec Service Methods
+    ///
+    /// Gets the customer-managed encryption key (CMEK) configuration for Skills in
+    /// a specific project and location.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.get_skill_encryption_spec()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/skillEncryptionSpec"))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_skill_encryption_spec(
+        &self,
+    ) -> super::builder::agent_registry::GetSkillEncryptionSpec {
+        super::builder::agent_registry::GetSkillEncryptionSpec::new(self.inner.clone())
+    }
+
+    /// Updates the customer-managed encryption key (CMEK) configuration for Skills
+    /// in a specific project and location.
+    ///
+    /// This method is only allowed when no Skills exist in the target project and
+    /// location. If any Skill already exists in the location, the request fails
+    /// with `FAILED_PRECONDITION`.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
+    /// use google_cloud_lro::Poller;
+    /// # extern crate wkt as google_cloud_wkt;
+    /// use google_cloud_wkt::FieldMask;
+    /// use google_cloud_agentregistry_v1::model::SkillEncryptionSpec;
+    /// use google_cloud_agentregistry_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentRegistry, project_id: &str, location_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.update_skill_encryption_spec()
+    ///         .set_skill_encryption_spec(
+    ///             SkillEncryptionSpec::new().set_name(format!("projects/{project_id}/locations/{location_id}/skillEncryptionSpec"))/* set fields */
+    ///         )
+    ///         .set_update_mask(FieldMask::default().set_paths(["updated.field.path1", "updated.field.path2"]))
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn update_skill_encryption_spec(
+        &self,
+    ) -> super::builder::agent_registry::UpdateSkillEncryptionSpec {
+        super::builder::agent_registry::UpdateSkillEncryptionSpec::new(self.inner.clone())
     }
 
     /// Lists information about the supported locations for this service.
