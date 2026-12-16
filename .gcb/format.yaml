@@ -138,9 +138,23 @@ steps:
     script: |
       #!/usr/bin/env bash
       set -euv
-      # Make three attempts to avoid download flakes.
-      apt -o Acquire::Retries=3 update
-      apt -o Acquire::Retries=3 install -y clang-format git
+      # Retry with fresh package lists to survive Ubuntu mirror syncs (404s or
+      # index size mismatches), which Acquire::Retries alone cannot recover from.
+      maximum=5
+      delay=10
+      for attempt in $(seq 1 "${maximum}"); do
+        if rm -rf /var/lib/apt/lists/* && \
+          apt-get -o Acquire::Retries=3 update && \
+          apt-get -o Acquire::Retries=3 install -y clang-format git; then
+          break
+        fi
+        if [[ "${attempt}" == "${maximum}" ]]; then
+          echo "Cannot install protobuf formatting tools after ${maximum} attempts"
+          exit 1
+        fi
+        sleep "${delay}"
+        delay=$((2 * delay))
+      done
       git ls-files -z -- '*.proto' ':!:**/testdata/googleapis/**' ':!:**/grpc-mock/**' | \
         xargs -0 -r -P "$(nproc)" -n 50 clang-format -i
     waitFor: ['-']
