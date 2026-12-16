@@ -251,7 +251,7 @@ resource "google_cloudbuild_trigger" "pull-request" {
   repository_event_config {
     repository = google_cloudbuildv2_repository.main.id
     pull_request {
-      branch          = "^(main|grpc_rust)$"
+      branch          = "^(main|grpc_rust|bigtable-grpc-rust)$"
       comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
     }
   }
@@ -287,7 +287,7 @@ resource "google_cloudbuild_trigger" "post-merge" {
   repository_event_config {
     repository = google_cloudbuildv2_repository.main.id
     push {
-      branch = "^(main|grpc_rust)$"
+      branch = "^(main|grpc_rust|bigtable-grpc-rust)$"
     }
   }
 
