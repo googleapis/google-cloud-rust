@@ -22,6 +22,774 @@
 ///
 /// # Example
 /// ```
+/// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+/// use google_cloud_gax::paginator::ItemPaginator as _;
+/// async fn sample(
+///    parent: &str,
+/// ) -> anyhow::Result<()> {
+///     let client = AgentAnomalyDetectionService::builder().build().await?;
+///     let mut list = client.list_agent_anomaly_detection_scopes()
+///         .set_parent(parent)
+///         .by_item();
+///     while let Some(item) = list.next().await.transpose()? {
+///         println!("{:?}", item);
+///     }
+///     Ok(())
+/// }
+/// ```
+///
+/// # Service Description
+///
+/// A service for managing Agent Anomaly Detection for monitored agents.
+///
+/// # Configuration
+///
+/// To configure `AgentAnomalyDetectionService` use the `with_*` methods in the type returned
+/// by [builder()][AgentAnomalyDetectionService::builder]. The default configuration should
+/// work for most applications. Common configuration changes include
+///
+/// * [with_endpoint()]: by default this client uses the global default endpoint
+///   (`https://aiplatform.googleapis.com`). Applications using regional
+///   endpoints or running in restricted networks (e.g. a network configured
+///   with [Private Google Access with VPC Service Controls]) may want to
+///   override this default.
+/// * [with_credentials()]: by default this client uses
+///   [Application Default Credentials]. Applications using custom
+///   authentication may need to override this default.
+///
+/// [with_endpoint()]: super::builder::agent_anomaly_detection_service::ClientBuilder::with_endpoint
+/// [with_credentials()]: super::builder::agent_anomaly_detection_service::ClientBuilder::with_credentials
+/// [Private Google Access with VPC Service Controls]: https://cloud.google.com/vpc-service-controls/docs/private-connectivity
+/// [Application Default Credentials]: https://cloud.google.com/docs/authentication#adc
+///
+/// # Pooling and Cloning
+///
+/// `AgentAnomalyDetectionService` holds a connection pool internally, it is advised to
+/// create one and reuse it. You do not need to wrap `AgentAnomalyDetectionService` in
+/// an [Rc](std::rc::Rc) or [Arc](std::sync::Arc) to reuse it, because it
+/// already uses an `Arc` internally.
+#[cfg(feature = "agent-anomaly-detection-service")]
+#[cfg_attr(docsrs, doc(cfg(feature = "agent-anomaly-detection-service")))]
+#[derive(Clone, Debug)]
+pub struct AgentAnomalyDetectionService {
+    inner: std::sync::Arc<dyn super::stub::dynamic::AgentAnomalyDetectionService>,
+}
+
+#[cfg(feature = "agent-anomaly-detection-service")]
+impl AgentAnomalyDetectionService {
+    /// Returns a builder for [AgentAnomalyDetectionService].
+    ///
+    /// ```
+    /// # async fn sample() -> google_cloud_gax::client_builder::Result<()> {
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// let client = AgentAnomalyDetectionService::builder().build().await?;
+    /// # Ok(()) }
+    /// ```
+    pub fn builder() -> super::builder::agent_anomaly_detection_service::ClientBuilder {
+        crate::new_client_builder(super::builder::agent_anomaly_detection_service::client::Factory)
+    }
+
+    /// Creates a new client from the provided stub.
+    ///
+    /// The most common case for calling this function is in tests mocking the
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
+    pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
+    where
+        T: super::stub::AgentAnomalyDetectionService + 'static,
+    {
+        Self { inner: stub.into() }
+    }
+
+    pub(crate) async fn new(
+        config: gaxi::options::ClientConfig,
+    ) -> crate::ClientBuilderResult<Self> {
+        let inner = Self::build_inner(config).await?;
+        Ok(Self { inner })
+    }
+
+    async fn build_inner(
+        conf: gaxi::options::ClientConfig,
+    ) -> crate::ClientBuilderResult<
+        std::sync::Arc<dyn super::stub::dynamic::AgentAnomalyDetectionService>,
+    > {
+        if gaxi::options::tracing_enabled(&conf) {
+            return Ok(std::sync::Arc::new(Self::build_with_tracing(conf).await?));
+        }
+        Ok(std::sync::Arc::new(Self::build_transport(conf).await?))
+    }
+
+    async fn build_transport(
+        conf: gaxi::options::ClientConfig,
+    ) -> crate::ClientBuilderResult<impl super::stub::AgentAnomalyDetectionService> {
+        super::transport::AgentAnomalyDetectionService::new(conf).await
+    }
+
+    async fn build_with_tracing(
+        conf: gaxi::options::ClientConfig,
+    ) -> crate::ClientBuilderResult<impl super::stub::AgentAnomalyDetectionService> {
+        Self::build_transport(conf)
+            .await
+            .map(super::tracing::AgentAnomalyDetectionService::new)
+    }
+
+    /// Gets the details of a specific AgentAnomalyDetectionScope.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService, project_id: &str, location_id: &str, agent_anomaly_detection_scope_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.get_agent_anomaly_detection_scope()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/agentAnomalyDetectionScopes/{agent_anomaly_detection_scope_id}"))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_agent_anomaly_detection_scope(
+        &self,
+    ) -> super::builder::agent_anomaly_detection_service::GetAgentAnomalyDetectionScope {
+        super::builder::agent_anomaly_detection_service::GetAgentAnomalyDetectionScope::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Gets the details of a specific MonitoredAgent.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService, project_id: &str, location_id: &str, monitored_agent_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.get_monitored_agent()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/monitoredAgents/{monitored_agent_id}"))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_monitored_agent(
+        &self,
+    ) -> super::builder::agent_anomaly_detection_service::GetMonitoredAgent {
+        super::builder::agent_anomaly_detection_service::GetMonitoredAgent::new(self.inner.clone())
+    }
+
+    /// Lists MonitoredAgents in a specific Location.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService, parent: &str
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_monitored_agents()
+    ///         .set_parent(parent)
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_monitored_agents(
+        &self,
+    ) -> super::builder::agent_anomaly_detection_service::ListMonitoredAgents {
+        super::builder::agent_anomaly_detection_service::ListMonitoredAgents::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Enables a specific MonitoredAgent.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService
+    /// ) -> Result<()> {
+    ///     let response = client.enable_monitored_agent()
+    ///         /* set fields */
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn enable_monitored_agent(
+        &self,
+    ) -> super::builder::agent_anomaly_detection_service::EnableMonitoredAgent {
+        super::builder::agent_anomaly_detection_service::EnableMonitoredAgent::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Disables a specific MonitoredAgent.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService
+    /// ) -> Result<()> {
+    ///     let response = client.disable_monitored_agent()
+    ///         /* set fields */
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn disable_monitored_agent(
+        &self,
+    ) -> super::builder::agent_anomaly_detection_service::DisableMonitoredAgent {
+        super::builder::agent_anomaly_detection_service::DisableMonitoredAgent::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Deletes a specific AgentAnomalyDetectionScope.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService, project_id: &str, location_id: &str, agent_anomaly_detection_scope_id: &str
+    /// ) -> Result<()> {
+    ///     client.delete_agent_anomaly_detection_scope()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/agentAnomalyDetectionScopes/{agent_anomaly_detection_scope_id}"))
+    ///         .poller().until_done().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn delete_agent_anomaly_detection_scope(
+        &self,
+    ) -> super::builder::agent_anomaly_detection_service::DeleteAgentAnomalyDetectionScope {
+        super::builder::agent_anomaly_detection_service::DeleteAgentAnomalyDetectionScope::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Creates a new AgentAnomalyDetectionScope.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_aiplatform_v1::model::AgentAnomalyDetectionScope;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService, parent: &str
+    /// ) -> Result<()> {
+    ///     let response = client.create_agent_anomaly_detection_scope()
+    ///         .set_parent(parent)
+    ///         .set_agent_anomaly_detection_scope(
+    ///             AgentAnomalyDetectionScope::new()/* set fields */
+    ///         )
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn create_agent_anomaly_detection_scope(
+        &self,
+    ) -> super::builder::agent_anomaly_detection_service::CreateAgentAnomalyDetectionScope {
+        super::builder::agent_anomaly_detection_service::CreateAgentAnomalyDetectionScope::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Lists AgentAnomalyDetectionScopes in a Location.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService, parent: &str
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_agent_anomaly_detection_scopes()
+    ///         .set_parent(parent)
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_agent_anomaly_detection_scopes(
+        &self,
+    ) -> super::builder::agent_anomaly_detection_service::ListAgentAnomalyDetectionScopes {
+        super::builder::agent_anomaly_detection_service::ListAgentAnomalyDetectionScopes::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Lists AnalyzedSessions in a MonitoredAgent.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService, project_id: &str, location_id: &str, monitored_agent_id: &str
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_analyzed_sessions()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}/monitoredAgents/{monitored_agent_id}"))
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_analyzed_sessions(
+        &self,
+    ) -> super::builder::agent_anomaly_detection_service::ListAnalyzedSessions {
+        super::builder::agent_anomaly_detection_service::ListAnalyzedSessions::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Gets the details of a specific AnalyzedSession.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService, project_id: &str, location_id: &str, monitored_agent_id: &str, analyzed_session_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.get_analyzed_session()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/monitoredAgents/{monitored_agent_id}/analyzedSessions/{analyzed_session_id}"))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_analyzed_session(
+        &self,
+    ) -> super::builder::agent_anomaly_detection_service::GetAnalyzedSession {
+        super::builder::agent_anomaly_detection_service::GetAnalyzedSession::new(self.inner.clone())
+    }
+
+    /// Lists AnalyzedInvocations in a MonitoredAgent's AnalyzedSession.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService, project_id: &str, location_id: &str, monitored_agent_id: &str, analyzed_session_id: &str
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_analyzed_invocations()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}/monitoredAgents/{monitored_agent_id}/analyzedSessions/{analyzed_session_id}"))
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_analyzed_invocations(
+        &self,
+    ) -> super::builder::agent_anomaly_detection_service::ListAnalyzedInvocations {
+        super::builder::agent_anomaly_detection_service::ListAnalyzedInvocations::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Gets the details of a specific AnalyzedInvocation.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService, project_id: &str, location_id: &str, monitored_agent_id: &str, analyzed_session_id: &str, analyzed_invocation_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.get_analyzed_invocation()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/monitoredAgents/{monitored_agent_id}/analyzedSessions/{analyzed_session_id}/analyzedInvocations/{analyzed_invocation_id}"))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_analyzed_invocation(
+        &self,
+    ) -> super::builder::agent_anomaly_detection_service::GetAnalyzedInvocation {
+        super::builder::agent_anomaly_detection_service::GetAnalyzedInvocation::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Aggregates AnalyzedSessions across MonitoredAgents.
+    ///
+    /// To aggregate across all MonitoredAgents in a
+    /// location, use the following format for the parent field:
+    /// `projects/{project}/locations/{location}/monitoredAgents/-`
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService
+    /// ) -> Result<()> {
+    ///     let mut list = client.aggregate_analyzed_sessions()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn aggregate_analyzed_sessions(
+        &self,
+    ) -> super::builder::agent_anomaly_detection_service::AggregateAnalyzedSessions {
+        super::builder::agent_anomaly_detection_service::AggregateAnalyzedSessions::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Clears (purges) the trained model artifacts derived from a MonitoredAgent's
+    /// data. The purged model is rebuilt by the next scheduled training run.
+    ///
+    /// To clear every MonitoredAgent in a location's scope, use the `-` wildcard
+    /// agent segment for the name field:
+    /// `projects/{project}/locations/{location}/monitoredAgents/-`
+    ///
+    /// This is the on-demand data-deletion path for customers who have deleted the
+    /// underlying logs / observability data a model was trained on. It deletes
+    /// only the derived model artifacts (it does NOT delete the scope or stop
+    /// monitoring). To stop monitoring an agent entirely, disable it via
+    /// DisableMonitoredAgent.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService
+    /// ) -> Result<()> {
+    ///     let response = client.clear_training_data()
+    ///         /* set fields */
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn clear_training_data(
+        &self,
+    ) -> super::builder::agent_anomaly_detection_service::ClearTrainingData {
+        super::builder::agent_anomaly_detection_service::ClearTrainingData::new(self.inner.clone())
+    }
+
+    /// Lists information about the supported locations for this service.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_locations()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_locations(&self) -> super::builder::agent_anomaly_detection_service::ListLocations {
+        super::builder::agent_anomaly_detection_service::ListLocations::new(self.inner.clone())
+    }
+
+    /// Gets information about a location.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService
+    /// ) -> Result<()> {
+    ///     let response = client.get_location()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_location(&self) -> super::builder::agent_anomaly_detection_service::GetLocation {
+        super::builder::agent_anomaly_detection_service::GetLocation::new(self.inner.clone())
+    }
+
+    /// Sets the access control policy on the specified resource. Replaces
+    /// any existing policy.
+    ///
+    /// Can return `NOT_FOUND`, `INVALID_ARGUMENT`, and `PERMISSION_DENIED`
+    /// errors.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService
+    /// ) -> Result<()> {
+    ///     let response = client.set_iam_policy()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn set_iam_policy(&self) -> super::builder::agent_anomaly_detection_service::SetIamPolicy {
+        super::builder::agent_anomaly_detection_service::SetIamPolicy::new(self.inner.clone())
+    }
+
+    /// Gets the access control policy for a resource. Returns an empty policy
+    /// if the resource exists and does not have a policy set.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService
+    /// ) -> Result<()> {
+    ///     let response = client.get_iam_policy()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_iam_policy(&self) -> super::builder::agent_anomaly_detection_service::GetIamPolicy {
+        super::builder::agent_anomaly_detection_service::GetIamPolicy::new(self.inner.clone())
+    }
+
+    /// Returns permissions that a caller has on the specified resource. If the
+    /// resource does not exist, this will return an empty set of
+    /// permissions, not a `NOT_FOUND` error.
+    ///
+    /// Note: This operation is designed to be used for building
+    /// permission-aware UIs and command-line tools, not for authorization
+    /// checking. This operation may "fail open" without warning.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService
+    /// ) -> Result<()> {
+    ///     let response = client.test_iam_permissions()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn test_iam_permissions(
+        &self,
+    ) -> super::builder::agent_anomaly_detection_service::TestIamPermissions {
+        super::builder::agent_anomaly_detection_service::TestIamPermissions::new(self.inner.clone())
+    }
+
+    /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+    ///
+    /// [google.longrunning.Operations]: google-cloud-longrunning::client::Operations
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_operations()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_operations(
+        &self,
+    ) -> super::builder::agent_anomaly_detection_service::ListOperations {
+        super::builder::agent_anomaly_detection_service::ListOperations::new(self.inner.clone())
+    }
+
+    /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+    ///
+    /// [google.longrunning.Operations]: google-cloud-longrunning::client::Operations
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService
+    /// ) -> Result<()> {
+    ///     let response = client.get_operation()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_operation(&self) -> super::builder::agent_anomaly_detection_service::GetOperation {
+        super::builder::agent_anomaly_detection_service::GetOperation::new(self.inner.clone())
+    }
+
+    /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+    ///
+    /// [google.longrunning.Operations]: google-cloud-longrunning::client::Operations
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService
+    /// ) -> Result<()> {
+    ///     client.delete_operation()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn delete_operation(
+        &self,
+    ) -> super::builder::agent_anomaly_detection_service::DeleteOperation {
+        super::builder::agent_anomaly_detection_service::DeleteOperation::new(self.inner.clone())
+    }
+
+    /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+    ///
+    /// [google.longrunning.Operations]: google-cloud-longrunning::client::Operations
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService
+    /// ) -> Result<()> {
+    ///     client.cancel_operation()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn cancel_operation(
+        &self,
+    ) -> super::builder::agent_anomaly_detection_service::CancelOperation {
+        super::builder::agent_anomaly_detection_service::CancelOperation::new(self.inner.clone())
+    }
+
+    /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+    ///
+    /// [google.longrunning.Operations]: google-cloud-longrunning::client::Operations
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::AgentAnomalyDetectionService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &AgentAnomalyDetectionService
+    /// ) -> Result<()> {
+    ///     let response = client.wait_operation()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn wait_operation(&self) -> super::builder::agent_anomaly_detection_service::WaitOperation {
+        super::builder::agent_anomaly_detection_service::WaitOperation::new(self.inner.clone())
+    }
+}
+
+/// Implements a client for the Vertex AI API.
+///
+/// # Example
+/// ```
 /// # use google_cloud_aiplatform_v1::client::DataFoundryService;
 /// async fn sample(
 /// ) -> anyhow::Result<()> {
@@ -88,7 +856,9 @@ impl DataFoundryService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::DataFoundryService + 'static,
@@ -449,7 +1219,9 @@ impl DatasetService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::DatasetService + 'static,
@@ -1292,7 +2064,9 @@ impl DeploymentResourcePoolService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::DeploymentResourcePoolService + 'static,
@@ -1834,7 +2608,9 @@ impl EndpointService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::EndpointService + 'static,
@@ -2433,7 +3209,9 @@ impl EvaluationService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::EvaluationService + 'static,
@@ -2796,7 +3574,9 @@ impl FeatureOnlineStoreAdminService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::FeatureOnlineStoreAdminService + 'static,
@@ -3554,7 +4334,9 @@ impl FeatureOnlineStoreService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::FeatureOnlineStoreService + 'static,
@@ -4005,7 +4787,9 @@ impl FeatureRegistryService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::FeatureRegistryService + 'static,
@@ -4676,7 +5460,9 @@ impl FeaturestoreOnlineServingService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::FeaturestoreOnlineServingService + 'static,
@@ -5124,7 +5910,9 @@ impl FeaturestoreService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::FeaturestoreService + 'static,
@@ -6102,7 +6890,9 @@ impl GenAiCacheService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::GenAiCacheService + 'static,
@@ -6560,7 +7350,9 @@ impl GenAiTuningService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::GenAiTuningService + 'static,
@@ -7035,7 +7827,9 @@ impl IndexEndpointService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::IndexEndpointService + 'static,
@@ -7616,7 +8410,9 @@ impl IndexService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::IndexService + 'static,
@@ -8144,7 +8940,9 @@ impl JobService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::JobService + 'static,
@@ -9409,7 +10207,9 @@ impl LlmUtilityService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::LlmUtilityService + 'static,
@@ -9785,7 +10585,9 @@ impl MatchService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::MatchService + 'static,
@@ -10164,7 +10966,9 @@ impl MetadataService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::MetadataService + 'static,
@@ -11308,7 +12112,9 @@ impl MigrationService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::MigrationService + 'static,
@@ -11706,7 +12512,9 @@ impl ModelGardenService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::ModelGardenService + 'static,
@@ -12096,7 +12904,9 @@ impl ModelService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::ModelService + 'static,
@@ -12943,7 +13753,9 @@ impl NotebookService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::NotebookService + 'static,
@@ -13745,7 +14557,9 @@ impl PersistentResourceService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::PersistentResourceService + 'static,
@@ -14287,7 +15101,9 @@ impl PipelineService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::PipelineService + 'static,
@@ -14971,7 +15787,9 @@ impl PredictionService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::PredictionService + 'static,
@@ -15660,7 +16478,9 @@ impl ReasoningEngineExecutionService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::ReasoningEngineExecutionService + 'static,
@@ -16130,7 +16950,9 @@ impl ReasoningEngineService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::ReasoningEngineService + 'static,
@@ -16627,7 +17449,9 @@ impl ScheduleService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::ScheduleService + 'static,
@@ -17078,6 +17902,538 @@ impl ScheduleService {
 ///
 /// # Example
 /// ```
+/// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+/// use google_cloud_gax::paginator::ItemPaginator as _;
+/// async fn sample(
+///    project_id: &str,
+///    location_id: &str,
+/// ) -> anyhow::Result<()> {
+///     let client = SemanticGovernancePolicyService::builder().build().await?;
+///     let mut list = client.list_semantic_governance_policies()
+///         .set_parent(format!("projects/{project_id}/locations/{location_id}"))
+///         .by_item();
+///     while let Some(item) = list.next().await.transpose()? {
+///         println!("{:?}", item);
+///     }
+///     Ok(())
+/// }
+/// ```
+///
+/// # Service Description
+///
+/// Manages SemanticGovernancePolicies.
+/// A SemanticGovernancePolicy is a resource that represents a user-specified
+/// policy applied to an Agent and optionally a specific Tool within that Agent.
+///
+/// # Configuration
+///
+/// To configure `SemanticGovernancePolicyService` use the `with_*` methods in the type returned
+/// by [builder()][SemanticGovernancePolicyService::builder]. The default configuration should
+/// work for most applications. Common configuration changes include
+///
+/// * [with_endpoint()]: by default this client uses the global default endpoint
+///   (`https://aiplatform.googleapis.com`). Applications using regional
+///   endpoints or running in restricted networks (e.g. a network configured
+///   with [Private Google Access with VPC Service Controls]) may want to
+///   override this default.
+/// * [with_credentials()]: by default this client uses
+///   [Application Default Credentials]. Applications using custom
+///   authentication may need to override this default.
+///
+/// [with_endpoint()]: super::builder::semantic_governance_policy_service::ClientBuilder::with_endpoint
+/// [with_credentials()]: super::builder::semantic_governance_policy_service::ClientBuilder::with_credentials
+/// [Private Google Access with VPC Service Controls]: https://cloud.google.com/vpc-service-controls/docs/private-connectivity
+/// [Application Default Credentials]: https://cloud.google.com/docs/authentication#adc
+///
+/// # Pooling and Cloning
+///
+/// `SemanticGovernancePolicyService` holds a connection pool internally, it is advised to
+/// create one and reuse it. You do not need to wrap `SemanticGovernancePolicyService` in
+/// an [Rc](std::rc::Rc) or [Arc](std::sync::Arc) to reuse it, because it
+/// already uses an `Arc` internally.
+#[cfg(feature = "semantic-governance-policy-service")]
+#[cfg_attr(docsrs, doc(cfg(feature = "semantic-governance-policy-service")))]
+#[derive(Clone, Debug)]
+pub struct SemanticGovernancePolicyService {
+    inner: std::sync::Arc<dyn super::stub::dynamic::SemanticGovernancePolicyService>,
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl SemanticGovernancePolicyService {
+    /// Returns a builder for [SemanticGovernancePolicyService].
+    ///
+    /// ```
+    /// # async fn sample() -> google_cloud_gax::client_builder::Result<()> {
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// let client = SemanticGovernancePolicyService::builder().build().await?;
+    /// # Ok(()) }
+    /// ```
+    pub fn builder() -> super::builder::semantic_governance_policy_service::ClientBuilder {
+        crate::new_client_builder(
+            super::builder::semantic_governance_policy_service::client::Factory,
+        )
+    }
+
+    /// Creates a new client from the provided stub.
+    ///
+    /// The most common case for calling this function is in tests mocking the
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
+    pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
+    where
+        T: super::stub::SemanticGovernancePolicyService + 'static,
+    {
+        Self { inner: stub.into() }
+    }
+
+    pub(crate) async fn new(
+        config: gaxi::options::ClientConfig,
+    ) -> crate::ClientBuilderResult<Self> {
+        let inner = Self::build_inner(config).await?;
+        Ok(Self { inner })
+    }
+
+    async fn build_inner(
+        conf: gaxi::options::ClientConfig,
+    ) -> crate::ClientBuilderResult<
+        std::sync::Arc<dyn super::stub::dynamic::SemanticGovernancePolicyService>,
+    > {
+        if gaxi::options::tracing_enabled(&conf) {
+            return Ok(std::sync::Arc::new(Self::build_with_tracing(conf).await?));
+        }
+        Ok(std::sync::Arc::new(Self::build_transport(conf).await?))
+    }
+
+    async fn build_transport(
+        conf: gaxi::options::ClientConfig,
+    ) -> crate::ClientBuilderResult<impl super::stub::SemanticGovernancePolicyService> {
+        super::transport::SemanticGovernancePolicyService::new(conf).await
+    }
+
+    async fn build_with_tracing(
+        conf: gaxi::options::ClientConfig,
+    ) -> crate::ClientBuilderResult<impl super::stub::SemanticGovernancePolicyService> {
+        Self::build_transport(conf)
+            .await
+            .map(super::tracing::SemanticGovernancePolicyService::new)
+    }
+
+    /// Creates a SemanticGovernancePolicy.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService, project_id: &str, location_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.create_semantic_governance_policy()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}"))
+    ///         .set_semantic_governance_policy(
+    ///             SemanticGovernancePolicy::new()/* set fields */
+    ///         )
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn create_semantic_governance_policy(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::CreateSemanticGovernancePolicy {
+        super::builder::semantic_governance_policy_service::CreateSemanticGovernancePolicy::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Gets a SemanticGovernancePolicy.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService, project_id: &str, location_id: &str, semantic_governance_policy_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.get_semantic_governance_policy()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/semanticGovernancePolicies/{semantic_governance_policy_id}"))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_semantic_governance_policy(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::GetSemanticGovernancePolicy {
+        super::builder::semantic_governance_policy_service::GetSemanticGovernancePolicy::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Lists SemanticGovernancePolicies in a given location.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService, project_id: &str, location_id: &str
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_semantic_governance_policies()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}"))
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_semantic_governance_policies(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::ListSemanticGovernancePolicies {
+        super::builder::semantic_governance_policy_service::ListSemanticGovernancePolicies::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Updates a SemanticGovernancePolicy.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_lro::Poller;
+    /// # extern crate wkt as google_cloud_wkt;
+    /// use google_cloud_wkt::FieldMask;
+    /// use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService, project_id: &str, location_id: &str, semantic_governance_policy_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.update_semantic_governance_policy()
+    ///         .set_semantic_governance_policy(
+    ///             SemanticGovernancePolicy::new().set_name(format!("projects/{project_id}/locations/{location_id}/semanticGovernancePolicies/{semantic_governance_policy_id}"))/* set fields */
+    ///         )
+    ///         .set_update_mask(FieldMask::default().set_paths(["updated.field.path1", "updated.field.path2"]))
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn update_semantic_governance_policy(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::UpdateSemanticGovernancePolicy {
+        super::builder::semantic_governance_policy_service::UpdateSemanticGovernancePolicy::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Deletes a SemanticGovernancePolicy.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService, project_id: &str, location_id: &str, semantic_governance_policy_id: &str
+    /// ) -> Result<()> {
+    ///     client.delete_semantic_governance_policy()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/semanticGovernancePolicies/{semantic_governance_policy_id}"))
+    ///         .poller().until_done().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn delete_semantic_governance_policy(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::DeleteSemanticGovernancePolicy {
+        super::builder::semantic_governance_policy_service::DeleteSemanticGovernancePolicy::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Lists information about the supported locations for this service.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_locations()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_locations(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::ListLocations {
+        super::builder::semantic_governance_policy_service::ListLocations::new(self.inner.clone())
+    }
+
+    /// Gets information about a location.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     let response = client.get_location()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_location(&self) -> super::builder::semantic_governance_policy_service::GetLocation {
+        super::builder::semantic_governance_policy_service::GetLocation::new(self.inner.clone())
+    }
+
+    /// Sets the access control policy on the specified resource. Replaces
+    /// any existing policy.
+    ///
+    /// Can return `NOT_FOUND`, `INVALID_ARGUMENT`, and `PERMISSION_DENIED`
+    /// errors.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     let response = client.set_iam_policy()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn set_iam_policy(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::SetIamPolicy {
+        super::builder::semantic_governance_policy_service::SetIamPolicy::new(self.inner.clone())
+    }
+
+    /// Gets the access control policy for a resource. Returns an empty policy
+    /// if the resource exists and does not have a policy set.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     let response = client.get_iam_policy()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_iam_policy(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::GetIamPolicy {
+        super::builder::semantic_governance_policy_service::GetIamPolicy::new(self.inner.clone())
+    }
+
+    /// Returns permissions that a caller has on the specified resource. If the
+    /// resource does not exist, this will return an empty set of
+    /// permissions, not a `NOT_FOUND` error.
+    ///
+    /// Note: This operation is designed to be used for building
+    /// permission-aware UIs and command-line tools, not for authorization
+    /// checking. This operation may "fail open" without warning.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     let response = client.test_iam_permissions()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn test_iam_permissions(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::TestIamPermissions {
+        super::builder::semantic_governance_policy_service::TestIamPermissions::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+    ///
+    /// [google.longrunning.Operations]: google-cloud-longrunning::client::Operations
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_operations()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_operations(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::ListOperations {
+        super::builder::semantic_governance_policy_service::ListOperations::new(self.inner.clone())
+    }
+
+    /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+    ///
+    /// [google.longrunning.Operations]: google-cloud-longrunning::client::Operations
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     let response = client.get_operation()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_operation(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::GetOperation {
+        super::builder::semantic_governance_policy_service::GetOperation::new(self.inner.clone())
+    }
+
+    /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+    ///
+    /// [google.longrunning.Operations]: google-cloud-longrunning::client::Operations
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     client.delete_operation()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn delete_operation(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::DeleteOperation {
+        super::builder::semantic_governance_policy_service::DeleteOperation::new(self.inner.clone())
+    }
+
+    /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+    ///
+    /// [google.longrunning.Operations]: google-cloud-longrunning::client::Operations
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     client.cancel_operation()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn cancel_operation(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::CancelOperation {
+        super::builder::semantic_governance_policy_service::CancelOperation::new(self.inner.clone())
+    }
+
+    /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+    ///
+    /// [google.longrunning.Operations]: google-cloud-longrunning::client::Operations
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     let response = client.wait_operation()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn wait_operation(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::WaitOperation {
+        super::builder::semantic_governance_policy_service::WaitOperation::new(self.inner.clone())
+    }
+}
+
+/// Implements a client for the Vertex AI API.
+///
+/// # Example
+/// ```
 /// # use google_cloud_aiplatform_v1::client::SessionService;
 /// use google_cloud_gax::paginator::ItemPaginator as _;
 /// async fn sample(
@@ -17150,7 +18506,9 @@ impl SessionService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::SessionService + 'static,
@@ -17685,7 +19043,9 @@ impl SpecialistPoolService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::SpecialistPoolService + 'static,
@@ -18182,7 +19542,9 @@ impl TensorboardService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::TensorboardService + 'static,
@@ -19309,7 +20671,9 @@ impl VertexRagDataService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::VertexRagDataService + 'static,
@@ -19970,7 +21334,9 @@ impl VertexRagService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::VertexRagService + 'static,
@@ -20429,7 +21795,9 @@ impl VizierService {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::VizierService + 'static,

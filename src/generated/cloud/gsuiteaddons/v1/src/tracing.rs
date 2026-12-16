@@ -166,6 +166,34 @@ where
             self.inner.get_install_status(req, options));
         pending.await
     }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn get_chat_app_config(
+        &self,
+        req: crate::model::GetChatAppConfigRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::ChatAppConfig>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::GSuiteAddOns::get_chat_app_config",
+            self.inner.get_chat_app_config(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn update_chat_app_config(
+        &self,
+        req: crate::model::UpdateChatAppConfigRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::ChatAppConfig>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::GSuiteAddOns::update_chat_app_config",
+            self.inner.update_chat_app_config(req, options));
+        pending.await
+    }
 }
 
 pub(crate) mod info {

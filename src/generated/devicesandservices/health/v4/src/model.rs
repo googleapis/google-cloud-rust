@@ -17213,6 +17213,9 @@ pub struct OvulationTest {
     /// Required. The result of the ovulation test.
     pub result: crate::model::OvulationTestResult,
 
+    /// Optional. The type of ovulation test.
+    pub test_type: crate::model::ovulation_test::TestType,
+
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
@@ -17272,11 +17275,174 @@ impl OvulationTest {
         self.result = v.into();
         self
     }
+
+    /// Sets the value of [test_type][crate::model::OvulationTest::test_type].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_devicesandservices_health_v4::model::OvulationTest;
+    /// use google_devicesandservices_health_v4::model::ovulation_test::TestType;
+    /// let x0 = OvulationTest::new().set_test_type(TestType::Strip);
+    /// let x1 = OvulationTest::new().set_test_type(TestType::Digital);
+    /// let x2 = OvulationTest::new().set_test_type(TestType::OwnMethod);
+    /// ```
+    pub fn set_test_type<T: std::convert::Into<crate::model::ovulation_test::TestType>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.test_type = v.into();
+        self
+    }
 }
 
 impl wkt::message::Message for OvulationTest {
     fn typename() -> &'static str {
         "type.googleapis.com/google.devicesandservices.health.v4.OvulationTest"
+    }
+}
+
+/// Defines additional types related to [OvulationTest].
+pub mod ovulation_test {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Ovulation test type.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum TestType {
+        /// Unspecified test type.
+        Unspecified,
+        /// Test strip.
+        Strip,
+        /// Digital test.
+        Digital,
+        /// The user's own method, not a test kit.
+        OwnMethod,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [TestType::value] or
+        /// [TestType::name].
+        UnknownValue(test_type::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod test_type {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl TestType {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Strip => std::option::Option::Some(1),
+                Self::Digital => std::option::Option::Some(2),
+                Self::OwnMethod => std::option::Option::Some(3),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("TEST_TYPE_UNSPECIFIED"),
+                Self::Strip => std::option::Option::Some("STRIP"),
+                Self::Digital => std::option::Option::Some("DIGITAL"),
+                Self::OwnMethod => std::option::Option::Some("OWN_METHOD"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for TestType {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for TestType {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for TestType {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Strip,
+                2 => Self::Digital,
+                3 => Self::OwnMethod,
+                _ => Self::UnknownValue(test_type::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for TestType {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "TEST_TYPE_UNSPECIFIED" => Self::Unspecified,
+                "STRIP" => Self::Strip,
+                "DIGITAL" => Self::Digital,
+                "OWN_METHOD" => Self::OwnMethod,
+                _ => Self::UnknownValue(test_type::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for TestType {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Strip => serializer.serialize_i32(1),
+                Self::Digital => serializer.serialize_i32(2),
+                Self::OwnMethod => serializer.serialize_i32(3),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for TestType {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<TestType>::new(
+                ".google.devicesandservices.health.v4.OvulationTest.TestType",
+            ))
+        }
     }
 }
 
@@ -17516,6 +17682,12 @@ pub mod symptoms {
         VaginalItching,
         /// Vomiting.
         Vomiting,
+        /// Swelling of the arms or legs.
+        LimbsSwelling,
+        /// Swelling of the face.
+        FaceSwelling,
+        /// Nasal congestion.
+        NasalCongestion,
         /// If set, the enum was initialized with an unknown value.
         ///
         /// Applications can examine the value using [SymptomValue::value] or
@@ -17604,6 +17776,9 @@ pub mod symptoms {
                 Self::VaginalDryness => std::option::Option::Some(63),
                 Self::VaginalItching => std::option::Option::Some(64),
                 Self::Vomiting => std::option::Option::Some(65),
+                Self::LimbsSwelling => std::option::Option::Some(76),
+                Self::FaceSwelling => std::option::Option::Some(77),
+                Self::NasalCongestion => std::option::Option::Some(78),
                 Self::UnknownValue(u) => u.0.value(),
             }
         }
@@ -17680,6 +17855,9 @@ pub mod symptoms {
                 Self::VaginalDryness => std::option::Option::Some("VAGINAL_DRYNESS"),
                 Self::VaginalItching => std::option::Option::Some("VAGINAL_ITCHING"),
                 Self::Vomiting => std::option::Option::Some("VOMITING"),
+                Self::LimbsSwelling => std::option::Option::Some("LIMBS_SWELLING"),
+                Self::FaceSwelling => std::option::Option::Some("FACE_SWELLING"),
+                Self::NasalCongestion => std::option::Option::Some("NASAL_CONGESTION"),
                 Self::UnknownValue(u) => u.0.name(),
             }
         }
@@ -17767,6 +17945,9 @@ pub mod symptoms {
                 63 => Self::VaginalDryness,
                 64 => Self::VaginalItching,
                 65 => Self::Vomiting,
+                76 => Self::LimbsSwelling,
+                77 => Self::FaceSwelling,
+                78 => Self::NasalCongestion,
                 _ => Self::UnknownValue(symptom_value::UnknownValue(
                     wkt::internal::UnknownEnumValue::Integer(value),
                 )),
@@ -17844,6 +18025,9 @@ pub mod symptoms {
                 "VAGINAL_DRYNESS" => Self::VaginalDryness,
                 "VAGINAL_ITCHING" => Self::VaginalItching,
                 "VOMITING" => Self::Vomiting,
+                "LIMBS_SWELLING" => Self::LimbsSwelling,
+                "FACE_SWELLING" => Self::FaceSwelling,
+                "NASAL_CONGESTION" => Self::NasalCongestion,
                 _ => Self::UnknownValue(symptom_value::UnknownValue(
                     wkt::internal::UnknownEnumValue::String(value.to_string()),
                 )),
@@ -17923,6 +18107,9 @@ pub mod symptoms {
                 Self::VaginalDryness => serializer.serialize_i32(63),
                 Self::VaginalItching => serializer.serialize_i32(64),
                 Self::Vomiting => serializer.serialize_i32(65),
+                Self::LimbsSwelling => serializer.serialize_i32(76),
+                Self::FaceSwelling => serializer.serialize_i32(77),
+                Self::NasalCongestion => serializer.serialize_i32(78),
                 Self::UnknownValue(u) => u.0.serialize(serializer),
             }
         }
@@ -18795,11 +18982,19 @@ pub struct DataPoint {
     ///
     /// Format: `users/{user}/dataTypes/{data_type}/dataPoints/{data_point}`
     ///
-    /// Example:
-    /// `users/abcd1234/dataTypes/sleep/dataPoints/a1b2c3d4-e5f6-7890-1234-567890abcdef`
+    /// ## Examples:
     ///
-    /// The `{user}` ID is a system-generated identifier, as described in
-    /// [Identity.health_user_id][google.devicesandservices.health.v4.Identity.health_user_id].
+    /// ##
+    ///
+    /// `users/me/dataTypes/sleep/dataPoints/a1b2c3d4-e5f6-7890-1234-567890abcdef`
+    ///
+    /// `users/1234567890/dataTypes/sleep/dataPoints/a1b2c3d4-e5f6-7890-1234-567890abcdef`
+    ///
+    /// The `{user}` can be either the alias `me` or the authenticated user's
+    /// numeric Health User ID, which can be retrieved by calling
+    /// [GetIdentity][google.devicesandservices.health.v4.HealthProfileService.GetIdentity]
+    /// (see
+    /// [Identity.health_user_id][google.devicesandservices.health.v4.Identity.health_user_id]).
     ///
     /// The `{data_type}` ID corresponds to the kebab-case version of the field
     /// names in the [DataPoint
@@ -18811,6 +19006,7 @@ pub struct DataPoint {
     /// containing only lowercase letters, numbers, and hyphens.
     ///
     /// [google.devicesandservices.health.v4.DataPoint]: crate::model::DataPoint
+    /// [google.devicesandservices.health.v4.HealthProfileService.GetIdentity]: crate::client::HealthProfileService::get_identity
     /// [google.devicesandservices.health.v4.Identity.health_user_id]: crate::model::Identity::health_user_id
     pub name: std::string::String,
 
@@ -22274,11 +22470,19 @@ pub struct ReconciledDataPoint {
     ///
     /// Format: `users/{user}/dataTypes/{data_type}/dataPoints/{data_point}`
     ///
-    /// Example:
-    /// `users/abcd1234/dataTypes/sleep/dataPoints/a1b2c3d4-e5f6-7890-1234-567890abcdef`
+    /// ## Examples:
     ///
-    /// The `{user}` ID is a system-generated identifier, as described in
-    /// [Identity.health_user_id][google.devicesandservices.health.v4.Identity.health_user_id].
+    /// ##
+    ///
+    /// `users/me/dataTypes/sleep/dataPoints/a1b2c3d4-e5f6-7890-1234-567890abcdef`
+    ///
+    /// `users/1234567890/dataTypes/sleep/dataPoints/a1b2c3d4-e5f6-7890-1234-567890abcdef`
+    ///
+    /// The `{user}` can be either the alias `me` or the authenticated user's
+    /// numeric Health User ID, which can be retrieved by calling
+    /// [GetIdentity][google.devicesandservices.health.v4.HealthProfileService.GetIdentity]
+    /// (see
+    /// [Identity.health_user_id][google.devicesandservices.health.v4.Identity.health_user_id]).
     ///
     /// The `{data_type}` ID corresponds to the kebab-case version of the field
     /// names in the [DataPoint
@@ -22290,6 +22494,7 @@ pub struct ReconciledDataPoint {
     /// containing only lowercase letters, numbers, and hyphens.
     ///
     /// [google.devicesandservices.health.v4.DataPoint]: crate::model::DataPoint
+    /// [google.devicesandservices.health.v4.HealthProfileService.GetIdentity]: crate::client::HealthProfileService::get_identity
     /// [google.devicesandservices.health.v4.Identity.health_user_id]: crate::model::Identity::health_user_id
     pub data_point_name: std::string::String,
 
@@ -27999,11 +28204,24 @@ pub struct GetDataPointRequest {
     ///
     /// Format: `users/{user}/dataTypes/{data_type}/dataPoints/{data_point}`
     ///
+    /// ## Examples:
+    ///
+    /// ##
+    ///
+    /// `users/me/dataTypes/sleep/dataPoints/a1b2c3d4-e5f6-7890-1234-567890abcdef`
+    ///
+    /// `users/1234567890/dataTypes/sleep/dataPoints/a1b2c3d4-e5f6-7890-1234-567890abcdef`
+    ///
+    /// The `{user}` can be either the alias `me` or the authenticated user's
+    /// numeric Health User ID (retrieved via
+    /// [GetIdentity][google.devicesandservices.health.v4.HealthProfileService.GetIdentity]).
+    ///
     /// See
     /// [DataPoint.name][google.devicesandservices.health.v4.DataPoint.name]
     /// for examples and possible values.
     ///
     /// [google.devicesandservices.health.v4.DataPoint.name]: crate::model::DataPoint::name
+    /// [google.devicesandservices.health.v4.HealthProfileService.GetIdentity]: crate::client::HealthProfileService::get_identity
     pub name: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -28043,16 +28261,23 @@ impl wkt::message::Message for GetDataPointRequest {
 pub struct ListDataPointsRequest {
     /// Required. Parent data type of the Data Point collection.
     ///
-    /// Format: `users/me/dataTypes/{data_type}`, e.g.:
+    /// Format: `users/{user}/dataTypes/{data_type}`, e.g.:
     ///
     /// - `users/me/dataTypes/steps`
+    /// - `users/1234567890/dataTypes/steps`
     /// - `users/me/dataTypes/weight`
+    /// - `users/1234567890/dataTypes/weight`
+    ///
+    /// The `{user}` can be either the alias `me` or the authenticated user's
+    /// numeric Health User ID (retrieved via
+    /// [GetIdentity][google.devicesandservices.health.v4.HealthProfileService.GetIdentity]).
     ///
     /// For a list of the supported data types see the [DataPoint
     /// data][google.devicesandservices.health.v4.DataPoint] union
     /// field.
     ///
     /// [google.devicesandservices.health.v4.DataPoint]: crate::model::DataPoint
+    /// [google.devicesandservices.health.v4.HealthProfileService.GetIdentity]: crate::client::HealthProfileService::get_identity
     pub parent: std::string::String,
 
     /// Optional. The maximum number of data points to return.
@@ -28168,6 +28393,54 @@ pub struct ListDataPointsRequest {
     /// descending order.
     pub filter: std::string::String,
 
+    /// Optional. The data source family name to filter by.
+    ///
+    /// If empty, data points from all available data sources will be returned.
+    ///
+    /// Format: `users/{user}/dataSourceFamilies/{data_source_family}`
+    ///
+    /// The `{user}` can be either the alias `me` or the authenticated user's
+    /// numeric Health User ID, retrieved via
+    /// [GetIdentity][google.devicesandservices.health.v4.HealthProfileService.GetIdentity]
+    /// (e.g. `users/me/dataSourceFamilies/...` or
+    /// `users/1234567890/dataSourceFamilies/...`).
+    ///
+    /// The supported values are:
+    ///
+    /// - `users/{user}/dataSourceFamilies/all-sources` - Default value. Includes
+    ///   data from all available data sources.
+    /// - `users/{user}/dataSourceFamilies/google-wearables` - Includes data from
+    ///   Google and Fitbit tracker devices (such as Fitbit trackers and Pixel
+    ///   Watch). Excludes manually logged data.
+    /// - `users/{user}/dataSourceFamilies/google-sources` - Includes first-party
+    ///   Google data, such as data from tracker devices, manually logged data, and
+    ///   Health Connect.
+    /// - `users/{user}/dataSourceFamilies/self-sources` - Includes only the data
+    ///   the calling client wrote through this API, that is, data points whose data
+    ///   source was registered through this API with the same OAuth client ID as
+    ///   the caller.
+    ///
+    /// Callers that were only granted write scopes for the requested data types
+    /// may only read the data they wrote themselves: their requests are
+    /// implicitly restricted to `self-sources`, and requesting any other data
+    /// source family fails with `PERMISSION_DENIED`.
+    ///
+    /// If no data point matches the requested data source family, the response is
+    /// an empty list rather than an error.
+    ///
+    /// Filtering by data source family is not supported for the `sleep`, `food`
+    /// and `food-measurement-unit` data types, because the underlying listing
+    /// implementation cannot restrict results by data source. Such requests fail
+    /// with `INVALID_ARGUMENT` when the data source family is set explicitly, and
+    /// with `PERMISSION_DENIED` when the restriction is only implied by the
+    /// caller's scopes. For `sleep`, use
+    /// [ReconcileDataPoints][google.devicesandservices.health.v4.DataPointsService.ReconcileDataPoints]
+    /// instead.
+    ///
+    /// [google.devicesandservices.health.v4.DataPointsService.ReconcileDataPoints]: crate::client::DataPointsService::reconcile_data_points
+    /// [google.devicesandservices.health.v4.HealthProfileService.GetIdentity]: crate::client::HealthProfileService::get_identity
+    pub data_source_family: std::string::String,
+
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
@@ -28224,6 +28497,21 @@ impl ListDataPointsRequest {
     /// ```
     pub fn set_filter<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
         self.filter = v.into();
+        self
+    }
+
+    /// Sets the value of [data_source_family][crate::model::ListDataPointsRequest::data_source_family].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_devicesandservices_health_v4::model::ListDataPointsRequest;
+    /// let x = ListDataPointsRequest::new().set_data_source_family("example");
+    /// ```
+    pub fn set_data_source_family<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.data_source_family = v.into();
         self
     }
 }
@@ -28313,7 +28601,17 @@ impl google_cloud_gax::paginator::internal::PageableResponse for ListDataPointsR
 #[non_exhaustive]
 pub struct CreateDataPointRequest {
     /// Required. The parent resource name where the data point will be created.
-    /// Format: `users/{user}/dataTypes/{data_type}`
+    ///
+    /// Format: `users/{user}/dataTypes/{data_type}`, e.g.:
+    ///
+    /// - `users/me/dataTypes/steps`
+    /// - `users/1234567890/dataTypes/steps`
+    ///
+    /// The `{user}` can be either the alias `me` or the authenticated user's
+    /// numeric Health User ID (retrieved via
+    /// [GetIdentity][google.devicesandservices.health.v4.HealthProfileService.GetIdentity]).
+    ///
+    /// [google.devicesandservices.health.v4.HealthProfileService.GetIdentity]: crate::client::HealthProfileService::get_identity
     pub parent: std::string::String,
 
     /// Required. The data point to create.
@@ -28411,6 +28709,20 @@ pub struct UpdateDataPointRequest {
     /// The data point's `name` field is used to identify the data point to update.
     ///
     /// Format: `users/{user}/dataTypes/{data_type}/dataPoints/{data_point}`
+    ///
+    /// ## Examples:
+    ///
+    /// ##
+    ///
+    /// `users/me/dataTypes/sleep/dataPoints/a1b2c3d4-e5f6-7890-1234-567890abcdef`
+    ///
+    /// `users/1234567890/dataTypes/sleep/dataPoints/a1b2c3d4-e5f6-7890-1234-567890abcdef`
+    ///
+    /// The `{user}` can be either the alias `me` or the authenticated user's
+    /// numeric Health User ID (retrieved via
+    /// [GetIdentity][google.devicesandservices.health.v4.HealthProfileService.GetIdentity]).
+    ///
+    /// [google.devicesandservices.health.v4.HealthProfileService.GetIdentity]: crate::client::HealthProfileService::get_identity
     pub data_point: std::option::Option<crate::model::DataPoint>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -28487,10 +28799,17 @@ impl wkt::message::Message for UpdateDataPointOperationMetadata {
 #[non_exhaustive]
 pub struct BatchDeleteDataPointsRequest {
     /// Optional. Parent (data type) for the Data Point collection
-    /// Format: `users/me/dataTypes/{data_type}`, e.g.:
+    ///
+    /// Format: `users/{user}/dataTypes/{data_type}`, e.g.:
     ///
     /// - `users/me/dataTypes/steps`
+    /// - `users/1234567890/dataTypes/steps`
     /// - `users/me/dataTypes/-`
+    /// - `users/1234567890/dataTypes/-`
+    ///
+    /// The `{user}` can be either the alias `me` or the authenticated user's
+    /// numeric Health User ID (retrieved via
+    /// [GetIdentity][google.devicesandservices.health.v4.HealthProfileService.GetIdentity]).
     ///
     /// For a list of the supported data types see the
     /// [DataPoint
@@ -28504,6 +28823,7 @@ pub struct BatchDeleteDataPointsRequest {
     /// must match this field.
     ///
     /// [google.devicesandservices.health.v4.DataPoint]: crate::model::DataPoint
+    /// [google.devicesandservices.health.v4.HealthProfileService.GetIdentity]: crate::client::HealthProfileService::get_identity
     pub parent: std::string::String,
 
     /// Required. The names of the DataPoints to delete.
@@ -28655,10 +28975,16 @@ impl wkt::message::Message for BatchDeleteDataPointsOperationMetadata {
 pub struct ReconcileDataPointsRequest {
     /// Required. Parent data type of the Data Point collection.
     ///
-    /// Format: `users/me/dataTypes/{data_type}`, e.g.:
+    /// Format: `users/{user}/dataTypes/{data_type}`, e.g.:
     ///
     /// - `users/me/dataTypes/steps`
+    /// - `users/1234567890/dataTypes/steps`
     /// - `users/me/dataTypes/heart-rate`
+    /// - `users/1234567890/dataTypes/heart-rate`
+    ///
+    /// The `{user}` can be either the alias `me` or the authenticated user's
+    /// numeric Health User ID (retrieved via
+    /// [GetIdentity][google.devicesandservices.health.v4.HealthProfileService.GetIdentity]).
     ///
     /// For a list of the supported data types see the
     /// [DataPoint
@@ -28666,6 +28992,7 @@ pub struct ReconcileDataPointsRequest {
     /// field.
     ///
     /// [google.devicesandservices.health.v4.DataPoint]: crate::model::DataPoint
+    /// [google.devicesandservices.health.v4.HealthProfileService.GetIdentity]: crate::client::HealthProfileService::get_identity
     pub parent: std::string::String,
 
     /// Optional. The maximum number of data points to return.
@@ -28693,18 +29020,26 @@ pub struct ReconcileDataPointsRequest {
     ///
     /// If empty, data points from all data sources will be reconciled.
     ///
-    /// Format: `users/me/dataSourceFamilies/{data_source_family}`
+    /// Format: `users/{user}/dataSourceFamilies/{data_source_family}`
     ///
-    /// - `users/me/dataSourceFamilies/all-sources` - Default value. Includes data
-    ///   from all available data sources.
-    /// - `users/me/dataSourceFamilies/google-wearables` - Includes data from
+    /// The `{user}` can be either the alias `me` or the authenticated user's
+    /// numeric Health User ID, retrieved via
+    /// [GetIdentity][google.devicesandservices.health.v4.HealthProfileService.GetIdentity]
+    /// (e.g. `users/me/dataSourceFamilies/...` or
+    /// `users/1234567890/dataSourceFamilies/...`).
+    ///
+    /// The supported values are:
+    ///
+    /// - `users/{user}/dataSourceFamilies/all-sources` - Default value. Includes
+    ///   data from all available data sources.
+    /// - `users/{user}/dataSourceFamilies/google-wearables` - Includes data from
     ///   Google and Fitbit tracker devices (such as Fitbit trackers and Pixel
     ///   Watch). Excludes manually logged data.
-    /// - `users/me/dataSourceFamilies/google-sources` - Includes first-party
+    /// - `users/{user}/dataSourceFamilies/google-sources` - Includes first-party
     ///   Google data, such as data from tracker devices, manually logged data, and
     ///   Health Connect.
-    /// - `users/me/dataSourceFamilies/self-sources` - Includes only the data the
-    ///   calling client wrote through this API, that is, data points whose data
+    /// - `users/{user}/dataSourceFamilies/self-sources` - Includes only the data
+    ///   the calling client wrote through this API, that is, data points whose data
     ///   source was registered through this API with the same OAuth client ID as
     ///   the caller.
     ///
@@ -28715,6 +29050,8 @@ pub struct ReconcileDataPointsRequest {
     ///
     /// If no data point matches the requested data source family, the response is
     /// an empty list rather than an error.
+    ///
+    /// [google.devicesandservices.health.v4.HealthProfileService.GetIdentity]: crate::client::HealthProfileService::get_identity
     pub data_source_family: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -28879,12 +29216,19 @@ pub struct RollUpDataPointsRequest {
     /// Format: `users/{user}/dataTypes/{data_type}`, e.g.:
     ///
     /// - `users/me/dataTypes/steps`
+    /// - `users/1234567890/dataTypes/steps`
     /// - `users/me/dataTypes/distance`
+    /// - `users/1234567890/dataTypes/distance`
+    ///
+    /// The `{user}` can be either the alias `me` or the authenticated user's
+    /// numeric Health User ID (retrieved via
+    /// [GetIdentity][google.devicesandservices.health.v4.HealthProfileService.GetIdentity]).
     ///
     /// For a list of the supported data types see the [RollupDataPoint
     /// value][google.devicesandservices.health.v4.RollupDataPoint]
     /// union field.
     ///
+    /// [google.devicesandservices.health.v4.HealthProfileService.GetIdentity]: crate::client::HealthProfileService::get_identity
     /// [google.devicesandservices.health.v4.RollupDataPoint]: crate::model::RollupDataPoint
     pub parent: std::string::String,
 
@@ -28917,20 +29261,26 @@ pub struct RollUpDataPointsRequest {
     ///
     /// If empty, data points from all available data sources will be rolled up.
     ///
-    /// Format: `users/me/dataSourceFamilies/{data_source_family}`
+    /// Format: `users/{user}/dataSourceFamilies/{data_source_family}`
+    ///
+    /// The `{user}` can be either the alias `me` or the authenticated user's
+    /// numeric Health User ID, retrieved via
+    /// [GetIdentity][google.devicesandservices.health.v4.HealthProfileService.GetIdentity]
+    /// (e.g. `users/me/dataSourceFamilies/...` or
+    /// `users/1234567890/dataSourceFamilies/...`).
     ///
     /// The supported values are:
     ///
-    /// - `users/me/dataSourceFamilies/all-sources` - Default value. Includes data
-    ///   from all available data sources.
-    /// - `users/me/dataSourceFamilies/google-wearables` - Includes data from
+    /// - `users/{user}/dataSourceFamilies/all-sources` - Default value. Includes
+    ///   data from all available data sources.
+    /// - `users/{user}/dataSourceFamilies/google-wearables` - Includes data from
     ///   Google and Fitbit tracker devices (such as Fitbit trackers and Pixel
     ///   Watch). Excludes manually logged data.
-    /// - `users/me/dataSourceFamilies/google-sources` - Includes first-party
+    /// - `users/{user}/dataSourceFamilies/google-sources` - Includes first-party
     ///   Google data, such as data from tracker devices, manually logged data, and
     ///   Health Connect.
-    /// - `users/me/dataSourceFamilies/self-sources` - Includes only the data the
-    ///   calling client wrote through this API, that is, data points whose data
+    /// - `users/{user}/dataSourceFamilies/self-sources` - Includes only the data
+    ///   the calling client wrote through this API, that is, data points whose data
     ///   source was registered through this API with the same OAuth client ID as
     ///   the caller.
     ///
@@ -28941,6 +29291,8 @@ pub struct RollUpDataPointsRequest {
     ///
     /// If no data point matches the requested data source family, the response is
     /// an empty list rather than an error.
+    ///
+    /// [google.devicesandservices.health.v4.HealthProfileService.GetIdentity]: crate::client::HealthProfileService::get_identity
     pub data_source_family: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -29162,13 +29514,20 @@ pub struct DailyRollUpDataPointsRequest {
     /// Format: `users/{user}/dataTypes/{data_type}`, e.g.:
     ///
     /// - `users/me/dataTypes/steps`
+    /// - `users/1234567890/dataTypes/steps`
     /// - `users/me/dataTypes/distance`
+    /// - `users/1234567890/dataTypes/distance`
+    ///
+    /// The `{user}` can be either the alias `me` or the authenticated user's
+    /// numeric Health User ID (retrieved via
+    /// [GetIdentity][google.devicesandservices.health.v4.HealthProfileService.GetIdentity]).
     ///
     /// For a list of the supported data types see the [DailyRollupDataPoint
     /// value][google.devicesandservices.health.v4.DailyRollupDataPoint]
     /// union field.
     ///
     /// [google.devicesandservices.health.v4.DailyRollupDataPoint]: crate::model::DailyRollupDataPoint
+    /// [google.devicesandservices.health.v4.HealthProfileService.GetIdentity]: crate::client::HealthProfileService::get_identity
     pub parent: std::string::String,
 
     /// Required. Closed-open range of data points that will be rolled up.
@@ -29187,12 +29546,13 @@ pub struct DailyRollUpDataPointsRequest {
     pub window_size_days: i32,
 
     /// Optional. The maximum number of data points to return.
-    /// If unspecified, at most 1440 data points will be returned.
-    /// The maximum page size is 10000; values above that will be truncated
-    /// accordingly.
+    /// If unspecified, at most `90` data points will be returned.
+    /// The maximum page size is `90`.
+    /// For `calories-in-heart-rate-zone`, `heart-rate`, `active-minutes`, and
+    /// `total-calories`, the default and maximum page size is `14`.
     pub page_size: i32,
 
-    /// Optional. The `next_page_token` from a previous request, if any.
+    /// Optional. The next_page_token from a previous request, if any.
     /// All other request fields need to be the same as in the initial request
     /// when the page token is specified.
     pub page_token: std::string::String,
@@ -29200,20 +29560,26 @@ pub struct DailyRollUpDataPointsRequest {
     /// Optional. The data source family name to roll up.
     /// If empty, data points from all available data sources will be rolled up.
     ///
-    /// Format: `users/me/dataSourceFamilies/{data_source_family}`
+    /// Format: `users/{user}/dataSourceFamilies/{data_source_family}`
+    ///
+    /// The `{user}` can be either the alias `me` or the authenticated user's
+    /// numeric Health User ID, retrieved via
+    /// [GetIdentity][google.devicesandservices.health.v4.HealthProfileService.GetIdentity]
+    /// (e.g. `users/me/dataSourceFamilies/...` or
+    /// `users/1234567890/dataSourceFamilies/...`).
     ///
     /// The supported values are:
     ///
-    /// - `users/me/dataSourceFamilies/all-sources` - Default value. Includes data
-    ///   from all available data sources.
-    /// - `users/me/dataSourceFamilies/google-wearables` - Includes data from
+    /// - `users/{user}/dataSourceFamilies/all-sources` - Default value. Includes
+    ///   data from all available data sources.
+    /// - `users/{user}/dataSourceFamilies/google-wearables` - Includes data from
     ///   Google and Fitbit tracker devices (such as Fitbit trackers and Pixel
     ///   Watch). Excludes manually logged data.
-    /// - `users/me/dataSourceFamilies/google-sources` - Includes first-party
+    /// - `users/{user}/dataSourceFamilies/google-sources` - Includes first-party
     ///   Google data, such as data from tracker devices, manually logged data, and
     ///   Health Connect.
-    /// - `users/me/dataSourceFamilies/self-sources` - Includes only the data the
-    ///   calling client wrote through this API, that is, data points whose data
+    /// - `users/{user}/dataSourceFamilies/self-sources` - Includes only the data
+    ///   the calling client wrote through this API, that is, data points whose data
     ///   source was registered through this API with the same OAuth client ID as
     ///   the caller.
     ///
@@ -29224,6 +29590,8 @@ pub struct DailyRollUpDataPointsRequest {
     ///
     /// If no data point matches the requested data source family, the response is
     /// an empty list rather than an error.
+    ///
+    /// [google.devicesandservices.health.v4.HealthProfileService.GetIdentity]: crate::client::HealthProfileService::get_identity
     pub data_source_family: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -29347,6 +29715,10 @@ pub struct DailyRollUpDataPointsResponse {
     /// Values for each aggregation time window.
     pub rollup_data_points: std::vec::Vec<crate::model::DailyRollupDataPoint>,
 
+    /// A token, which can be sent as `page_token` to retrieve the next page.
+    /// If this field is omitted, there are no subsequent pages.
+    pub next_page_token: std::string::String,
+
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
@@ -29377,11 +29749,37 @@ impl DailyRollUpDataPointsResponse {
         self.rollup_data_points = v.into_iter().map(|i| i.into()).collect();
         self
     }
+
+    /// Sets the value of [next_page_token][crate::model::DailyRollUpDataPointsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_devicesandservices_health_v4::model::DailyRollUpDataPointsResponse;
+    /// let x = DailyRollUpDataPointsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
 }
 
 impl wkt::message::Message for DailyRollUpDataPointsResponse {
     fn typename() -> &'static str {
         "type.googleapis.com/google.devicesandservices.health.v4.DailyRollUpDataPointsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse for DailyRollUpDataPointsResponse {
+    type PageItem = crate::model::DailyRollupDataPoint;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.rollup_data_points
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
     }
 }
 
@@ -29395,13 +29793,21 @@ impl wkt::message::Message for DailyRollUpDataPointsResponse {
 pub struct DataType {
     /// Identifier. The resource name of the data type.
     ///
-    /// Format: `users/{user}/dataTypes/{data_type}`
+    /// Format: `users/{user}/dataTypes/{data_type}`, e.g.:
+    ///
+    /// - `users/me/dataTypes/steps`
+    /// - `users/1234567890/dataTypes/steps`
+    ///
+    /// The `{user}` can be either the alias `me` or the authenticated user's
+    /// numeric Health User ID (retrieved via
+    /// [GetIdentity][google.devicesandservices.health.v4.HealthProfileService.GetIdentity]).
     ///
     /// See
     /// [DataPoint.name][google.devicesandservices.health.v4.DataPoint.name]
     /// for examples and possible values.
     ///
     /// [google.devicesandservices.health.v4.DataPoint.name]: crate::model::DataPoint::name
+    /// [google.devicesandservices.health.v4.HealthProfileService.GetIdentity]: crate::client::HealthProfileService::get_identity
     pub name: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -29441,11 +29847,18 @@ pub struct ExportExerciseTcxRequest {
     /// Required. The resource name of the exercise data point to export.
     ///
     /// Format: `users/{user}/dataTypes/exercise/dataPoints/{data_point}`
-    /// Example: `users/me/dataTypes/exercise/dataPoints/2026443605080188808`
     ///
-    /// The `{user}` is the alias `"me"` currently. Future versions may support
-    /// user IDs.
+    /// Examples:
+    ///
+    /// - `users/me/dataTypes/exercise/dataPoints/2026443605080188808`
+    /// - `users/1234567890/dataTypes/exercise/dataPoints/2026443605080188808`
+    ///
+    /// The `{user}` can be either the alias `me` or the authenticated user's
+    /// numeric Health User ID (retrieved via
+    /// [GetIdentity][google.devicesandservices.health.v4.HealthProfileService.GetIdentity]).
     /// The `{data_point}` ID maps to the exercise ID, which is a long integer.
+    ///
+    /// [google.devicesandservices.health.v4.HealthProfileService.GetIdentity]: crate::client::HealthProfileService::get_identity
     pub name: std::string::String,
 
     /// Optional. Indicates whether to include the TCX data points when the GPS
@@ -36630,6 +37043,8 @@ pub enum OvulationTestResult {
     Positive,
     /// Indeterminate result.
     Indeterminate,
+    /// Ovulation day the user identified by their own method, not a test kit.
+    OwnMethod,
     /// If set, the enum was initialized with an unknown value.
     ///
     /// Applications can examine the value using [OvulationTestResult::value] or
@@ -36658,6 +37073,7 @@ impl OvulationTestResult {
             Self::EstrogenSurge => std::option::Option::Some(3),
             Self::Positive => std::option::Option::Some(4),
             Self::Indeterminate => std::option::Option::Some(5),
+            Self::OwnMethod => std::option::Option::Some(6),
             Self::UnknownValue(u) => u.0.value(),
         }
     }
@@ -36674,6 +37090,7 @@ impl OvulationTestResult {
             Self::EstrogenSurge => std::option::Option::Some("ESTROGEN_SURGE"),
             Self::Positive => std::option::Option::Some("POSITIVE"),
             Self::Indeterminate => std::option::Option::Some("INDETERMINATE"),
+            Self::OwnMethod => std::option::Option::Some("OWN_METHOD"),
             Self::UnknownValue(u) => u.0.name(),
         }
     }
@@ -36701,6 +37118,7 @@ impl std::convert::From<i32> for OvulationTestResult {
             3 => Self::EstrogenSurge,
             4 => Self::Positive,
             5 => Self::Indeterminate,
+            6 => Self::OwnMethod,
             _ => Self::UnknownValue(ovulation_test_result::UnknownValue(
                 wkt::internal::UnknownEnumValue::Integer(value),
             )),
@@ -36718,6 +37136,7 @@ impl std::convert::From<&str> for OvulationTestResult {
             "ESTROGEN_SURGE" => Self::EstrogenSurge,
             "POSITIVE" => Self::Positive,
             "INDETERMINATE" => Self::Indeterminate,
+            "OWN_METHOD" => Self::OwnMethod,
             _ => Self::UnknownValue(ovulation_test_result::UnknownValue(
                 wkt::internal::UnknownEnumValue::String(value.to_string()),
             )),
@@ -36737,6 +37156,7 @@ impl serde::ser::Serialize for OvulationTestResult {
             Self::EstrogenSurge => serializer.serialize_i32(3),
             Self::Positive => serializer.serialize_i32(4),
             Self::Indeterminate => serializer.serialize_i32(5),
+            Self::OwnMethod => serializer.serialize_i32(6),
             Self::UnknownValue(u) => u.0.serialize(serializer),
         }
     }

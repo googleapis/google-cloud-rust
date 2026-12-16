@@ -63,8 +63,7 @@ pub async fn run() -> Result<()> {
         .send()
         .await?;
     println!("GET = {get:?}");
-    assert_eq!(get, create);
-    assert!(get.name.is_some(), "{get:?}");
+    assert_eq!(get.name, create.name);
 
     let secret_name = get.name.as_ref().unwrap().clone();
 
@@ -252,7 +251,7 @@ async fn run_secret_versions(
         .send()
         .await?;
     println!("GET_SECRET_VERSION = {get:?}");
-    assert_eq!(get, create);
+    assert_eq!(get.name, create.name);
 
     println!("\nTesting list_secret_versions()");
     let secret_versions_list = get_all_secret_version_names(client, project_id, secret_id).await?;

@@ -12,13 +12,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::handler::AckResult;
 use super::leaser::ConfirmedAcks;
 use crate::error::AckError;
+use crate::retry_policy::RetryableErrors;
 use google_cloud_gax::backoff_policy::BackoffPolicy;
-use google_cloud_gax::error::rpc::{Code, StatusDetails};
+use google_cloud_gax::error::rpc::StatusDetails;
 use google_cloud_gax::retry_loop_internal::retry_loop;
 use google_cloud_gax::retry_policy::RetryPolicy;
+use google_cloud_gax::retry_result::RetryResult;
+use google_cloud_gax::retry_state::RetryState;
 use google_cloud_gax::retry_throttler::SharedRetryThrottler;
 use http;
 use std::collections::{HashMap, HashSet};
@@ -28,45 +30,38 @@ use tokio::sync::mpsc::UnboundedSender;
 
 pub(super) fn process_attempt_error(
     ack_ids: Vec<String>,
-    shared_err: Arc<crate::Error>,
-) -> (HashMap<String, AckResult>, Vec<String>) {
-    let (transient_failures, permanent_failures) = extract_failures(&shared_err);
+    err: crate::Error,
+) -> (ConfirmedAcks, Vec<String>, Arc<crate::Error>) {
+    let (transient_failures, permanent_failures) = extract_failures(&err);
 
     // If the response lacks specific per ack_id failure info, we treat the
     // response as all sharing the same RPC error.
     if transient_failures.is_empty() && permanent_failures.is_empty() {
-        // The error is transient, retry.
-        if let Some(status) = shared_err.status() {
-            match status.code {
-                Code::DeadlineExceeded
-                | Code::ResourceExhausted
-                | Code::Aborted
-                | Code::Internal
-                | Code::Unavailable => {
-                    return (HashMap::new(), ack_ids);
-                }
-                _ => {}
+        return match RetryableErrors.on_error(&RetryState::default(), err) {
+            RetryResult::Continue(e) => (HashMap::new(), ack_ids, Arc::new(e)),
+            RetryResult::Permanent(e) | RetryResult::Exhausted(e) => {
+                let shared_err = Arc::new(e);
+                let to_confirm = ack_ids
+                    .into_iter()
+                    .map(|id| {
+                        (
+                            id,
+                            Err(AckError::Rpc {
+                                source: shared_err.clone(),
+                            }),
+                        )
+                    })
+                    .collect();
+                (to_confirm, Vec::new(), shared_err)
             }
-        }
-
-        let to_confirm = ack_ids
-            .into_iter()
-            .map(|id| {
-                (
-                    id,
-                    Err(AckError::Rpc {
-                        source: shared_err.clone(),
-                    }),
-                )
-            })
-            .collect();
-        return (to_confirm, Vec::new());
+        };
     }
 
     // Otherwise, we extract specific failures:
     // - ack_ids with transient failures are to be retried.
     // - ack_ids with permanent failures are resolved with the RPC error.
     // - Unlisted ack_ids are considered successfully acknowledged.
+    let shared_err = Arc::new(err);
     let mut transient = Vec::new();
     let mut to_confirm = HashMap::new();
     for id in ack_ids {
@@ -84,7 +79,7 @@ pub(super) fn process_attempt_error(
         }
     }
 
-    (to_confirm, transient)
+    (to_confirm, transient, shared_err)
 }
 
 pub(super) fn extract_failures(e: &crate::Error) -> (HashSet<String>, HashSet<String>) {
@@ -145,8 +140,7 @@ pub(super) async fn exactly_once_retry_loop<F>(
             let (to_confirm, remaining) = match response {
                 Ok(_) => (ids.into_iter().map(|id| (id, Ok(()))).collect(), Vec::new()),
                 Err(e) => {
-                    let shared_err = Arc::new(e);
-                    let (to_confirm, remaining) = process_attempt_error(ids, shared_err.clone());
+                    let (to_confirm, remaining, shared_err) = process_attempt_error(ids, e);
 
                     if !remaining.is_empty() {
                         let mut err_guard =
@@ -201,6 +195,7 @@ mod tests {
     use super::*;
     use crate::{Error, Response, Result};
     use google_cloud_gax::backoff_policy::BackoffPolicy;
+    use google_cloud_gax::error::CredentialsError;
     use google_cloud_gax::error::rpc::{Code, Status};
     use google_cloud_gax::exponential_backoff::ExponentialBackoff;
     use google_cloud_gax::retry_policy::RetryPolicy;
@@ -318,16 +313,17 @@ mod tests {
     #[test_case(Code::Aborted)]
     #[test_case(Code::Internal)]
     #[test_case(Code::Unavailable)]
+    #[test_case(Code::Unknown)]
     #[tokio::test]
     async fn process_attempt_error_retryable_code_without_error_info(
         code: Code,
     ) -> anyhow::Result<()> {
-        let err = Arc::new(Error::service(
+        let err = Error::service(
             Status::default()
                 .set_code(code)
                 .set_message("retryable error"),
-        ));
-        let (confirmed_acks, remaining) = process_attempt_error(test_ids(1..3), err);
+        );
+        let (confirmed_acks, remaining, _) = process_attempt_error(test_ids(1..3), err);
 
         assert_eq!(remaining, test_ids(1..3));
         assert!(confirmed_acks.is_empty(), "{confirmed_acks:?}");
@@ -340,6 +336,7 @@ mod tests {
     #[test_case(Code::Aborted)]
     #[test_case(Code::Internal)]
     #[test_case(Code::Unavailable)]
+    #[test_case(Code::Unknown)]
     #[tokio::test]
     async fn process_attempt_error_retryable_code_with_error_info(
         code: Code,
@@ -348,17 +345,17 @@ mod tests {
             (test_id(1), "PERMANENT_FAILURE_INVALID_ACK_ID"),
             (test_id(2), "TRANSIENT_FAILURE_OTHER"),
         ]);
-        let err = Arc::new(Error::service(
+        let err = Error::service(
             Status::default()
                 .set_code(code)
                 .set_message("retryable error")
                 .set_details([StatusDetails::ErrorInfo(info)]),
-        ));
-        let (confirmed_acks, remaining) = process_attempt_error(test_ids(1..4), err.clone());
+        );
+        let (confirmed_acks, remaining, shared_err) = process_attempt_error(test_ids(1..4), err);
 
         assert_eq!(remaining, vec![test_id(2)]);
 
-        let err = AckError::Rpc { source: err };
+        let err = AckError::Rpc { source: shared_err };
         let expected = [(test_id(1), Err(err)), (test_id(3), Ok(()))]
             .into_iter()
             .collect();
@@ -368,7 +365,6 @@ mod tests {
     }
 
     #[test_case(Code::Cancelled)]
-    #[test_case(Code::Unknown)]
     #[test_case(Code::InvalidArgument)]
     #[test_case(Code::NotFound)]
     #[test_case(Code::AlreadyExists)]
@@ -382,12 +378,12 @@ mod tests {
     async fn process_attempt_error_non_retryable_code_without_error_info(
         code: Code,
     ) -> anyhow::Result<()> {
-        let err = Arc::new(Error::service(
+        let err = Error::service(
             Status::default()
                 .set_code(code)
                 .set_message("non-retryable error"),
-        ));
-        let (confirmed_acks, remaining) = process_attempt_error(test_ids(1..3), err);
+        );
+        let (confirmed_acks, remaining, _) = process_attempt_error(test_ids(1..3), err);
 
         assert!(remaining.is_empty(), "{remaining:?}");
 
@@ -410,7 +406,6 @@ mod tests {
     }
 
     #[test_case(Code::Cancelled)]
-    #[test_case(Code::Unknown)]
     #[test_case(Code::InvalidArgument)]
     #[test_case(Code::NotFound)]
     #[test_case(Code::AlreadyExists)]
@@ -427,13 +422,13 @@ mod tests {
         let info =
             ErrorInfo::new().set_metadata([(test_id(1), "PERMANENT_FAILURE_INVALID_ACK_ID")]);
 
-        let err = Arc::new(Error::service(
+        let err = Error::service(
             Status::default()
                 .set_code(code)
                 .set_message("non-retryable error")
                 .set_details([StatusDetails::ErrorInfo(info.clone())]),
-        ));
-        let (confirmed_acks, remaining) = process_attempt_error(test_ids(1..3), err);
+        );
+        let (confirmed_acks, remaining, _) = process_attempt_error(test_ids(1..3), err);
 
         assert!(remaining.is_empty(), "{remaining:?}");
 
@@ -454,7 +449,6 @@ mod tests {
     }
 
     #[test_case(Code::Cancelled)]
-    #[test_case(Code::Unknown)]
     #[test_case(Code::InvalidArgument)]
     #[test_case(Code::NotFound)]
     #[test_case(Code::AlreadyExists)]
@@ -470,13 +464,13 @@ mod tests {
     ) -> anyhow::Result<()> {
         let info = ErrorInfo::new().set_metadata([(test_id(1), "TRANSIENT_FAILURE_OTHER")]);
 
-        let err = Arc::new(Error::service(
+        let err = Error::service(
             Status::default()
                 .set_code(code)
                 .set_message("non-retryable error")
                 .set_details([StatusDetails::ErrorInfo(info)]),
-        ));
-        let (confirmed_acks, remaining) = process_attempt_error(test_ids(1..3), err);
+        );
+        let (confirmed_acks, remaining, _) = process_attempt_error(test_ids(1..3), err);
 
         assert_eq!(remaining, test_ids(1..2));
 
@@ -484,6 +478,42 @@ mod tests {
         assert_eq!(confirmed_acks, expected);
 
         Ok(())
+    }
+
+    #[test_case(Error::transport(http::HeaderMap::new(), "broken pipe"); "transport")]
+    #[test_case(Error::connect("tls handshake eof"); "connect")]
+    #[test_case(Error::timeout("connection timed out"); "timeout")]
+    #[test_case(Error::io("connection reset"); "io")]
+    #[test_case(Error::authentication(CredentialsError::from_msg(true, "transient auth")); "transient_auth")]
+    #[test_case(Error::http(503, http::HeaderMap::new(), bytes::Bytes::new()); "http_503")]
+    fn process_attempt_error_retryable_non_status_error(err: Error) {
+        let (confirmed_acks, remaining, _) = process_attempt_error(test_ids(1..3), err);
+
+        assert_eq!(remaining, test_ids(1..3));
+        assert!(confirmed_acks.is_empty(), "{confirmed_acks:?}");
+    }
+
+    #[test_case(Error::http(400, http::HeaderMap::new(), bytes::Bytes::new()); "http_400")]
+    #[test_case(Error::authentication(CredentialsError::from_msg(false, "permanent auth")); "permanent_auth")]
+    #[test_case(Error::ser("serialization error"); "serialization")]
+    #[test_case(Error::deser("deserialization error"); "deserialization")]
+    fn process_attempt_error_non_retryable_non_status_error(err: Error) {
+        let (confirmed_acks, remaining, shared_err) = process_attempt_error(test_ids(1..3), err);
+
+        assert!(remaining.is_empty(), "{remaining:?}");
+
+        let expected = test_ids(1..3)
+            .into_iter()
+            .map(|id| {
+                (
+                    id,
+                    Err(AckError::Rpc {
+                        source: shared_err.clone(),
+                    }),
+                )
+            })
+            .collect();
+        assert_eq!(confirmed_acks, expected);
     }
 
     #[tokio::test]
@@ -789,6 +819,108 @@ mod tests {
         };
         let expected = [(test_id(1), Err(err))].into_iter().collect();
         assert_eq!(confirmed_acks, expected);
+
+        Ok(())
+    }
+
+    #[test_case(Error::transport(http::HeaderMap::new(), "broken pipe"); "transport")]
+    #[test_case(Error::connect("tls handshake eof"); "connect")]
+    #[test_case(Error::timeout("connection timed out"); "timeout")]
+    #[tokio::test]
+    async fn exactly_once_retry_loop_transient_error_retry_success(
+        first_err: Error,
+    ) -> anyhow::Result<()> {
+        let (confirmed_tx, mut confirmed_rx) = unbounded_channel();
+
+        let mut mock = MockRpc::new();
+        let mut seq = Sequence::new();
+        mock.expect_call()
+            .once()
+            .in_sequence(&mut seq)
+            .withf(|ids| sorted(ids) == test_ids(1..3))
+            .return_once(move |_| Err(first_err));
+        mock.expect_call()
+            .once()
+            .in_sequence(&mut seq)
+            .withf(|ids| sorted(ids) == test_ids(1..3))
+            .returning(|_| Ok(()));
+
+        let mock = Arc::new(tokio::sync::Mutex::new(mock));
+        let inner = async move |ids| mock.lock().await.call(ids).await;
+
+        let mut mock_backoff = MockBackoffPolicy::new();
+        mock_backoff
+            .expect_on_failure()
+            .times(1)
+            .return_const(Duration::ZERO);
+
+        exactly_once_retry_loop(
+            test_ids(1..3),
+            inner,
+            confirmed_tx,
+            test_retry_throttler(),
+            test_retry_policy(),
+            Arc::new(mock_backoff),
+        )
+        .await;
+
+        let confirmed_acks = confirmed_rx.recv().await.expect("results were not sent");
+        let expected = [(test_id(1), Ok(())), (test_id(2), Ok(()))]
+            .into_iter()
+            .collect();
+        assert_eq!(confirmed_acks, expected);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn exactly_once_retry_loop_transient_error_exhausted() -> anyhow::Result<()> {
+        let (confirmed_tx, mut confirmed_rx) = unbounded_channel();
+
+        let mut mock = MockRpc::new();
+        mock.expect_call()
+            .once()
+            .withf(|ids| sorted(ids) == test_ids(1..3))
+            .returning(|_| Err(Error::transport(http::HeaderMap::new(), "broken pipe")));
+
+        let mock = Arc::new(tokio::sync::Mutex::new(mock));
+        let inner = async move |ids| mock.lock().await.call(ids).await;
+
+        let mut retry_policy = MockRetryPolicy::new();
+        retry_policy.expect_remaining_time().return_const(None);
+        retry_policy
+            .expect_on_error()
+            .once()
+            .returning(|_, e| RetryResult::Exhausted(e));
+
+        exactly_once_retry_loop(
+            test_ids(1..3),
+            inner,
+            confirmed_tx,
+            test_retry_throttler(),
+            to_retry_policy(retry_policy),
+            Arc::new(ExponentialBackoff::default()),
+        )
+        .await;
+
+        let confirmed_acks = confirmed_rx
+            .recv()
+            .await
+            .expect("exhausted retry error was not sent");
+
+        let ack_ids: Vec<_> = confirmed_acks.keys().cloned().collect();
+        assert_eq!(sorted(&ack_ids), test_ids(1..3));
+        for (ack_id, result) in &confirmed_acks {
+            match result {
+                Err(AckError::Rpc { source, .. }) => {
+                    assert!(
+                        source.is_transport(),
+                        "expected transport error: {source:?}"
+                    );
+                }
+                _ => panic!("Expected RPC error for {ack_id}, got {result:?}"),
+            }
+        }
 
         Ok(())
     }

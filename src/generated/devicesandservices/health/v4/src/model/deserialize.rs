@@ -12003,6 +12003,7 @@ impl<'de> serde::de::Deserialize<'de> for super::OvulationTest {
         enum __FieldTag {
             __sample_time,
             __result,
+            __test_type,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -12026,6 +12027,8 @@ impl<'de> serde::de::Deserialize<'de> for super::OvulationTest {
                             "sampleTime" => Ok(__FieldTag::__sample_time),
                             "sample_time" => Ok(__FieldTag::__sample_time),
                             "result" => Ok(__FieldTag::__result),
+                            "testType" => Ok(__FieldTag::__test_type),
+                            "test_type" => Ok(__FieldTag::__test_type),
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -12067,6 +12070,14 @@ impl<'de> serde::de::Deserialize<'de> for super::OvulationTest {
                                 ));
                             }
                             result.result = map.next_value::<std::option::Option<crate::model::OvulationTestResult>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__test_type => {
+                            if !fields.insert(__FieldTag::__test_type) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for test_type",
+                                ));
+                            }
+                            result.test_type = map.next_value::<std::option::Option<crate::model::ovulation_test::TestType>>()?.unwrap_or_default();
                         }
                         __FieldTag::Unknown(key) => {
                             let value = map.next_value::<serde_json::Value>()?;
@@ -15522,6 +15533,7 @@ impl<'de> serde::de::Deserialize<'de> for super::ListDataPointsRequest {
             __page_size,
             __page_token,
             __filter,
+            __data_source_family,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -15548,6 +15560,8 @@ impl<'de> serde::de::Deserialize<'de> for super::ListDataPointsRequest {
                             "pageToken" => Ok(__FieldTag::__page_token),
                             "page_token" => Ok(__FieldTag::__page_token),
                             "filter" => Ok(__FieldTag::__filter),
+                            "dataSourceFamily" => Ok(__FieldTag::__data_source_family),
+                            "data_source_family" => Ok(__FieldTag::__data_source_family),
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -15619,6 +15633,16 @@ impl<'de> serde::de::Deserialize<'de> for super::ListDataPointsRequest {
                                 ));
                             }
                             result.filter = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__data_source_family => {
+                            if !fields.insert(__FieldTag::__data_source_family) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for data_source_family",
+                                ));
+                            }
+                            result.data_source_family = map
                                 .next_value::<std::option::Option<std::string::String>>()?
                                 .unwrap_or_default();
                         }
@@ -16959,6 +16983,7 @@ impl<'de> serde::de::Deserialize<'de> for super::DailyRollUpDataPointsResponse {
         #[derive(PartialEq, Eq, Hash)]
         enum __FieldTag {
             __rollup_data_points,
+            __next_page_token,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -16981,6 +17006,8 @@ impl<'de> serde::de::Deserialize<'de> for super::DailyRollUpDataPointsResponse {
                         match value {
                             "rollupDataPoints" => Ok(__FieldTag::__rollup_data_points),
                             "rollup_data_points" => Ok(__FieldTag::__rollup_data_points),
+                            "nextPageToken" => Ok(__FieldTag::__next_page_token),
+                            "next_page_token" => Ok(__FieldTag::__next_page_token),
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -17016,6 +17043,16 @@ impl<'de> serde::de::Deserialize<'de> for super::DailyRollUpDataPointsResponse {
                                 .next_value::<std::option::Option<
                                     std::vec::Vec<crate::model::DailyRollupDataPoint>,
                                 >>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__next_page_token => {
+                            if !fields.insert(__FieldTag::__next_page_token) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for next_page_token",
+                                ));
+                            }
+                            result.next_page_token = map
+                                .next_value::<std::option::Option<std::string::String>>()?
                                 .unwrap_or_default();
                         }
                         __FieldTag::Unknown(key) => {

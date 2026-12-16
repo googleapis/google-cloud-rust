@@ -54,7 +54,8 @@ const JSON_FORMAT_TYPE: &str = "json";
 impl SubjectTokenProvider for FileSourcedCredentials {
     type Error = CredentialsError;
     async fn subject_token(&self) -> Result<SubjectToken> {
-        let content = std::fs::read_to_string(&self.file)
+        let content = tokio::fs::read_to_string(&self.file)
+            .await
             .map_err(|e| CredentialsError::from_source(false, e))?;
 
         match self.format.as_str() {
@@ -66,12 +67,19 @@ impl SubjectTokenProvider for FileSourcedCredentials {
                     Some(Value::String(token)) => {
                         Ok(SubjectTokenBuilder::new(token.clone()).build())
                     }
-                    None | Some(_) => {
+                    None => {
                         let msg = format!(
-                            "failed to read subject token field `{}` as string, body=<{}>",
-                            self.subject_token_field_name, json_response,
+                            "failed to read subject token field `{}`: field not found",
+                            self.subject_token_field_name,
                         );
-                        Err(CredentialsError::from_msg(false, msg.as_str()))
+                        Err(CredentialsError::from_msg(false, msg))
+                    }
+                    Some(_) => {
+                        let msg = format!(
+                            "failed to read subject token field `{}` as string",
+                            self.subject_token_field_name,
+                        );
+                        Err(CredentialsError::from_msg(false, msg))
                     }
                 }
             }
@@ -86,6 +94,7 @@ mod tests {
     use serde_json::json;
     use std::{error::Error, io::Write};
     use tempfile::NamedTempFile;
+    use test_case::test_case;
 
     type TestResult = std::result::Result<(), Box<dyn std::error::Error>>;
 
@@ -125,13 +134,14 @@ mod tests {
         Ok(())
     }
 
+    #[test_case(json!({"wrong_field": "an_example_token"}), "field not found"; "missing field")]
+    #[test_case(json!({"access_token": 42, "wrong_field": "an_example_token"}), "as string"; "non-string field")]
     #[tokio::test]
-    async fn get_json_token_missing_field() -> TestResult {
-        let response_body = json!({
-            "wrong_field":"an_example_token",
-        })
-        .to_string();
-        let file = create_temp_file(&response_body)?;
+    async fn get_json_token_invalid_field(
+        response_body: serde_json::Value,
+        expected_reason: &str,
+    ) -> TestResult {
+        let file = create_temp_file(&response_body.to_string())?;
         let token_provider = FileSourcedCredentials {
             file: file.path().to_str().unwrap().to_string(),
             format: "json".into(),
@@ -144,11 +154,9 @@ mod tests {
         assert!(!err.is_transient(), "{err:?}");
         assert!(err.source().is_none(), "{:?}", err.source());
         assert!(err.to_string().contains("`access_token`"), "{err:?}");
-        assert!(
-            err.to_string()
-                .contains("{\"wrong_field\":\"an_example_token\"}"),
-            "{err:?}"
-        );
+        assert!(err.to_string().contains(expected_reason), "{err:?}");
+        assert!(!err.to_string().contains("an_example_token"), "{err:?}");
+        assert!(!format!("{err:?}").contains("an_example_token"), "{err:?}");
         Ok(())
     }
 

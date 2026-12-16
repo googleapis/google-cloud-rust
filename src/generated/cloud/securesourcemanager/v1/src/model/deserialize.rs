@@ -1134,6 +1134,7 @@ impl<'de> serde::de::Deserialize<'de> for super::repository::ScanConfig {
         #[derive(PartialEq, Eq, Hash)]
         enum __FieldTag {
             __secret_scan_config,
+            __vulnerability_scan_config,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -1156,6 +1157,12 @@ impl<'de> serde::de::Deserialize<'de> for super::repository::ScanConfig {
                         match value {
                             "secretScanConfig" => Ok(__FieldTag::__secret_scan_config),
                             "secret_scan_config" => Ok(__FieldTag::__secret_scan_config),
+                            "vulnerabilityScanConfig" => {
+                                Ok(__FieldTag::__vulnerability_scan_config)
+                            }
+                            "vulnerability_scan_config" => {
+                                Ok(__FieldTag::__vulnerability_scan_config)
+                            }
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -1190,6 +1197,17 @@ impl<'de> serde::de::Deserialize<'de> for super::repository::ScanConfig {
                             result.secret_scan_config = map.next_value::<std::option::Option<
                                 crate::model::repository::scan_config::SecretScanConfig,
                             >>()?;
+                        }
+                        __FieldTag::__vulnerability_scan_config => {
+                            if !fields.insert(__FieldTag::__vulnerability_scan_config) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for vulnerability_scan_config",
+                                ));
+                            }
+                            result.vulnerability_scan_config = map
+                                .next_value::<std::option::Option<
+                                    crate::model::repository::scan_config::VulnerabilityScanConfig,
+                                >>()?;
                         }
                         __FieldTag::Unknown(key) => {
                             let value = map.next_value::<serde_json::Value>()?;
@@ -1298,6 +1316,86 @@ impl<'de> serde::de::Deserialize<'de> for super::repository::scan_config::Secret
 }
 
 #[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::repository::scan_config::VulnerabilityScanConfig {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __enabled,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for VulnerabilityScanConfig")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "enabled" => Ok(__FieldTag::__enabled),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::repository::scan_config::VulnerabilityScanConfig;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct VulnerabilityScanConfig")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__enabled => {
+                            if !fields.insert(__FieldTag::__enabled) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for enabled",
+                                ));
+                            }
+                            result.enabled = map
+                                .next_value::<std::option::Option<bool>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
 impl<'de> serde::de::Deserialize<'de> for super::Hook {
     fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
     where
@@ -1316,6 +1414,7 @@ impl<'de> serde::de::Deserialize<'de> for super::Hook {
             __uid,
             __push_option,
             __sensitive_query_string,
+            __service_account_auth,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -1350,6 +1449,8 @@ impl<'de> serde::de::Deserialize<'de> for super::Hook {
                             "push_option" => Ok(__FieldTag::__push_option),
                             "sensitiveQueryString" => Ok(__FieldTag::__sensitive_query_string),
                             "sensitive_query_string" => Ok(__FieldTag::__sensitive_query_string),
+                            "serviceAccountAuth" => Ok(__FieldTag::__service_account_auth),
+                            "service_account_auth" => Ok(__FieldTag::__service_account_auth),
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -1463,6 +1564,16 @@ impl<'de> serde::de::Deserialize<'de> for super::Hook {
                             }
                             result.sensitive_query_string = map
                                 .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__service_account_auth => {
+                            if !fields.insert(__FieldTag::__service_account_auth) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for service_account_auth",
+                                ));
+                            }
+                            result.service_account_auth = map
+                                .next_value::<std::option::Option<bool>>()?
                                 .unwrap_or_default();
                         }
                         __FieldTag::Unknown(key) => {

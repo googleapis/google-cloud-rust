@@ -619,6 +619,8 @@ impl std::fmt::Debug for super::RestoreTableRequest {
         let mut debug_struct = f.debug_struct("RestoreTableRequest");
         debug_struct.field("parent", &self.parent);
         debug_struct.field("table_id", &self.table_id);
+        debug_struct.field("table", &self.table);
+        debug_struct.field("update_mask", &self.update_mask);
         debug_struct.field("source", &self.source);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
@@ -1435,7 +1437,6 @@ impl std::fmt::Debug for super::MemoryLayer {
 impl std::fmt::Debug for super::memory_layer::MemoryConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("MemoryConfig");
-        debug_struct.field("storage_size_gib", &self.storage_size_gib);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }

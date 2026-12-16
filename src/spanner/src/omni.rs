@@ -15,6 +15,7 @@
 //! Spanner Omni instance types and configuration utilities.
 
 use gaxi::grpc::tonic::transport::{Certificate, ClientTlsConfig, Identity};
+use std::fmt::{Debug, Formatter, Result as FmtResult};
 use std::fs;
 use std::io::Error as IoError;
 use std::path::Path;
@@ -33,7 +34,10 @@ pub enum InstanceType {
 }
 
 /// Configuration for Spanner Omni TLS / mTLS transport security.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+///
+/// `Debug` output redacts certificate and private key bytes, showing only
+/// whether each field is set, so `TlsConfig` is safe to log.
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct TlsConfig {
     root_certificate: Option<Vec<u8>>,
     client_certificate: Option<Vec<u8>>,
@@ -204,6 +208,42 @@ impl TlsConfig {
     }
 }
 
+// Implement `Debug` manually to avoid exposing private key material in logs,
+// traces, or panic output. Certificate fields are also redacted because PEM
+// inputs can contain combined certificate-and-key bundles or accidentally
+// swapped key bytes, and printing raw multi-kilobyte byte vectors adds noise.
+// Only `Some`/`None` presence is shown so configuration issues remain
+// diagnosable without disclosing key lengths or contents. Destructuring `Self`
+// ensures any future field added to `TlsConfig` requires an explicit redaction
+// decision at compile time.
+impl Debug for TlsConfig {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
+        const REDACTED: &str = "[censored]";
+        let Self {
+            root_certificate,
+            client_certificate,
+            client_private_key,
+            domain_name_override,
+        } = self;
+        formatter
+            .debug_struct("TlsConfig")
+            .field(
+                "root_certificate",
+                &root_certificate.is_some().then_some(REDACTED),
+            )
+            .field(
+                "client_certificate",
+                &client_certificate.is_some().then_some(REDACTED),
+            )
+            .field(
+                "client_private_key",
+                &client_private_key.is_some().then_some(REDACTED),
+            )
+            .field("domain_name_override", domain_name_override)
+            .finish()
+    }
+}
+
 /// Errors that can occur when configuring TLS / mTLS for Spanner Omni.
 #[derive(Debug, Error)]
 #[non_exhaustive]
@@ -275,11 +315,13 @@ pub(crate) fn format_database_name(name: &str) -> String {
 mod tests {
     use super::*;
     use crate::client::{Spanner, SpannerBuilderExt};
+    use anyhow::{Context, Result as AnyResult};
     use static_assertions::assert_impl_all;
     use std::env::temp_dir;
     use std::error::Error as StdError;
-    use std::fmt::Debug;
     use std::path::PathBuf;
+    use std::str::from_utf8;
+    use test_case::test_case;
 
     const SAMPLE_CA_PEM: &[u8] = include_bytes!("../../../testdata/tls/ca_cert.pem");
     const SAMPLE_CERT_PEM: &[u8] = include_bytes!("../../../testdata/tls/server_cert.pem");
@@ -475,6 +517,308 @@ mod tests {
             "expected error when client private key file does not exist"
         );
         let _ = fs::remove_dir_all(&test_temp_dir);
+    }
+
+    #[test_case(
+        TlsConfig::new(),
+        "TlsConfig { root_certificate: None, client_certificate: None, client_private_key: None, domain_name_override: None }";
+        "empty"
+    )]
+    #[test_case(
+        TlsConfig::new()
+            .with_root_certificate_pem(SAMPLE_CA_PEM)
+            .with_client_certificate_pem(SAMPLE_CERT_PEM, SAMPLE_KEY_PEM)
+            .with_domain_name_override("spanner.internal"),
+        r#"TlsConfig { root_certificate: Some("[censored]"), client_certificate: Some("[censored]"), client_private_key: Some("[censored]"), domain_name_override: Some("spanner.internal") }"#;
+        "all fields populated"
+    )]
+    #[test_case(
+        TlsConfig::new().with_root_certificate_pem(SAMPLE_CA_PEM),
+        r#"TlsConfig { root_certificate: Some("[censored]"), client_certificate: None, client_private_key: None, domain_name_override: None }"#;
+        "root certificate only"
+    )]
+    #[test_case(
+        TlsConfig::new().with_client_certificate_pem(SAMPLE_KEY_PEM, SAMPLE_CERT_PEM),
+        r#"TlsConfig { root_certificate: None, client_certificate: Some("[censored]"), client_private_key: Some("[censored]"), domain_name_override: None }"#;
+        "swapped client credentials only"
+    )]
+    #[test_case(
+        TlsConfig::new().with_domain_name_override("spanner.internal"),
+        r#"TlsConfig { root_certificate: None, client_certificate: None, client_private_key: None, domain_name_override: Some("spanner.internal") }"#;
+        "domain name override only"
+    )]
+    #[test_case(
+        TlsConfig::new()
+            .with_root_certificate_pem(Vec::new())
+            .with_client_certificate_pem(Vec::new(), Vec::new()),
+        r#"TlsConfig { root_certificate: Some("[censored]"), client_certificate: Some("[censored]"), client_private_key: Some("[censored]"), domain_name_override: None }"#;
+        "empty byte buffers"
+    )]
+    #[test_case(
+        TlsConfig {
+            client_certificate: Some(SAMPLE_CERT_PEM.to_vec()),
+            ..TlsConfig::new()
+        },
+        r#"TlsConfig { root_certificate: None, client_certificate: Some("[censored]"), client_private_key: None, domain_name_override: None }"#;
+        "client certificate without private key"
+    )]
+    #[test_case(
+        TlsConfig {
+            client_private_key: Some(SAMPLE_KEY_PEM.to_vec()),
+            ..TlsConfig::new()
+        },
+        r#"TlsConfig { root_certificate: None, client_certificate: None, client_private_key: Some("[censored]"), domain_name_override: None }"#;
+        "client private key without certificate"
+    )]
+    fn tls_config_debug_redacts_sensitive_fields(config: TlsConfig, expected: &str) {
+        assert_eq!(format!("{config:?}"), expected);
+    }
+
+    #[test]
+    fn tls_config_debug_pretty_format() {
+        let populated = TlsConfig::new()
+            .with_root_certificate_pem(SAMPLE_CA_PEM)
+            .with_client_certificate_pem(SAMPLE_CERT_PEM, SAMPLE_KEY_PEM)
+            .with_domain_name_override("spanner.internal");
+
+        assert_eq!(
+            format!("{populated:#?}"),
+            concat!(
+                "TlsConfig {\n",
+                "    root_certificate: Some(\n",
+                "        \"[censored]\",\n",
+                "    ),\n",
+                "    client_certificate: Some(\n",
+                "        \"[censored]\",\n",
+                "    ),\n",
+                "    client_private_key: Some(\n",
+                "        \"[censored]\",\n",
+                "    ),\n",
+                "    domain_name_override: Some(\n",
+                "        \"spanner.internal\",\n",
+                "    ),\n",
+                "}",
+            ),
+        );
+
+        let empty = TlsConfig::new();
+        assert_eq!(
+            format!("{empty:#?}"),
+            concat!(
+                "TlsConfig {\n",
+                "    root_certificate: None,\n",
+                "    client_certificate: None,\n",
+                "    client_private_key: None,\n",
+                "    domain_name_override: None,\n",
+                "}",
+            ),
+        );
+    }
+
+    #[test]
+    fn tls_config_debug_redacts_file_loaded_credentials() -> Result<(), TlsError> {
+        struct TempDirGuard(PathBuf);
+        impl Drop for TempDirGuard {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+
+        let test_temp_dir = TempDirGuard(create_test_temp_dir());
+        let root_certificate_path = test_temp_dir.0.join("ca.pem");
+        let combined_bundle_path = test_temp_dir.0.join("client_bundle.pem");
+
+        let mut combined_pem = Vec::with_capacity(SAMPLE_CERT_PEM.len() + SAMPLE_KEY_PEM.len());
+        combined_pem.extend_from_slice(SAMPLE_CERT_PEM);
+        combined_pem.extend_from_slice(SAMPLE_KEY_PEM);
+
+        fs::write(&root_certificate_path, SAMPLE_CA_PEM)?;
+        fs::write(&combined_bundle_path, &combined_pem)?;
+
+        let config = TlsConfig::new()
+            .with_root_certificate_file(&root_certificate_path)?
+            .with_client_certificate_file(&combined_bundle_path, &combined_bundle_path)?;
+
+        assert_eq!(config.root_certificate(), Some(SAMPLE_CA_PEM));
+        assert_eq!(config.client_certificate(), Some(combined_pem.as_slice()));
+        assert_eq!(config.client_private_key(), Some(combined_pem.as_slice()));
+
+        assert_eq!(
+            format!("{config:?}"),
+            r#"TlsConfig { root_certificate: Some("[censored]"), client_certificate: Some("[censored]"), client_private_key: Some("[censored]"), domain_name_override: None }"#,
+        );
+        Ok(())
+    }
+
+    fn collapse_whitespace(input: &str) -> String {
+        input
+            .chars()
+            .filter(|character| !character.is_whitespace())
+            .collect()
+    }
+
+    fn decimal_byte_sequence(bytes: &[u8]) -> String {
+        bytes
+            .iter()
+            .map(u8::to_string)
+            .collect::<Vec<_>>()
+            .join(",")
+    }
+
+    fn assert_secret_redacted(formatted: &str, secret: &str, label: &str) {
+        let secret_bytes = decimal_byte_sequence(secret.as_bytes());
+        assert!(
+            !formatted.contains(secret),
+            "{label} output leaked secret text: {formatted}"
+        );
+        assert!(
+            !collapse_whitespace(formatted).contains(&secret_bytes),
+            "{label} output leaked secret bytes: {formatted}"
+        );
+    }
+
+    fn pem_body_snippet(pem: &[u8]) -> AnyResult<&str> {
+        let body_line = from_utf8(pem)?
+            .lines()
+            .nth(1)
+            .context("PEM fixture must have a base64 body line")?;
+        Ok(&body_line[..16])
+    }
+
+    #[tokio::test]
+    async fn spanner_builder_and_client_debug_do_not_leak_omni_tls_credentials() -> AnyResult<()> {
+        let root_ca_snippet = pem_body_snippet(SAMPLE_CA_PEM)?;
+        let client_certificate_snippet = pem_body_snippet(SAMPLE_CERT_PEM)?;
+        let client_key_snippet = pem_body_snippet(SAMPLE_KEY_PEM)?;
+        let key_body_pattern = decimal_byte_sequence(client_key_snippet.as_bytes());
+
+        // Sanity-check that the byte matcher detects an unredacted Vec<u8> in both formats.
+        let unredacted_key = SAMPLE_KEY_PEM.to_vec();
+        assert!(
+            collapse_whitespace(&format!("{unredacted_key:?}")).contains(&key_body_pattern),
+            "compact byte matcher must detect unredacted Vec<u8>"
+        );
+        assert!(
+            collapse_whitespace(&format!("{unredacted_key:#?}")).contains(&key_body_pattern),
+            "pretty byte matcher must detect unredacted Vec<u8>"
+        );
+
+        let tls_config = TlsConfig::new()
+            .with_root_certificate_pem(SAMPLE_CA_PEM)
+            .with_client_certificate_pem(SAMPLE_CERT_PEM, SAMPLE_KEY_PEM)
+            .with_domain_name_override("spanner.internal");
+
+        let builder = Spanner::builder()
+            .with_endpoint("https://spanner.internal:15000")
+            .with_omni_tls(tls_config);
+
+        let builder_compact = format!("{builder:?}");
+        let builder_pretty = format!("{builder:#?}");
+
+        let spanner = builder.build().await?;
+        assert!(
+            !spanner.is_emulator,
+            "emulator configuration must not strip Omni TLS in this test"
+        );
+        assert!(
+            spanner.config.extensions.get::<ClientTlsConfig>().is_some(),
+            "expected ClientTlsConfig to remain configured on built Spanner client"
+        );
+
+        let spanner_compact = format!("{spanner:?}");
+        let spanner_pretty = format!("{spanner:#?}");
+
+        let database_builder = spanner.database_client("retail-sample");
+        let database_builder_compact = format!("{database_builder:?}");
+        let database_builder_pretty = format!("{database_builder:#?}");
+
+        for (label, formatted) in [
+            ("builder compact", builder_compact),
+            ("builder pretty", builder_pretty),
+            ("spanner compact", spanner_compact),
+            ("spanner pretty", spanner_pretty),
+            ("database builder compact", database_builder_compact),
+            ("database builder pretty", database_builder_pretty),
+        ] {
+            for secret in [
+                root_ca_snippet,
+                client_certificate_snippet,
+                client_key_snippet,
+            ] {
+                assert_secret_redacted(&formatted, secret, label);
+            }
+            assert!(
+                !formatted.contains("BEGIN PRIVATE KEY"),
+                "{label} output leaked PEM header: {formatted}"
+            );
+            assert!(
+                !formatted.contains("BEGIN CERTIFICATE"),
+                "{label} output leaked certificate header: {formatted}"
+            );
+        }
+        Ok(())
+    }
+
+    const INVALID_PEM_SECRET_MARKER: &str = "SUPER_SECRET_OMNI_KEY_SENTINEL_987654";
+
+    fn invalid_pem_with_secret(label: &str) -> Vec<u8> {
+        format!("-----BEGIN {label}-----\n{INVALID_PEM_SECRET_MARKER}\n-----END {label}-----\n")
+            .into_bytes()
+    }
+
+    #[test_case(
+        TlsConfig::new()
+            .with_root_certificate_pem(SAMPLE_CA_PEM)
+            .with_client_certificate_pem(SAMPLE_CERT_PEM, invalid_pem_with_secret("PRIVATE KEY"));
+        "invalid client private key"
+    )]
+    #[test_case(
+        TlsConfig::new()
+            .with_root_certificate_pem(SAMPLE_CA_PEM)
+            .with_client_certificate_pem(SAMPLE_CERT_PEM, INVALID_PEM_SECRET_MARKER.as_bytes());
+        "raw unframed private key bytes"
+    )]
+    #[test_case(
+        TlsConfig::new()
+            .with_root_certificate_pem(SAMPLE_CA_PEM)
+            .with_client_certificate_pem(
+                SAMPLE_CERT_PEM,
+                invalid_pem_with_secret(INVALID_PEM_SECRET_MARKER),
+            );
+        "secret in PEM label"
+    )]
+    #[test_case(
+        TlsConfig::new()
+            .with_root_certificate_pem(SAMPLE_CA_PEM)
+            .with_client_certificate_pem(invalid_pem_with_secret("CERTIFICATE"), SAMPLE_KEY_PEM);
+        "invalid client certificate"
+    )]
+    #[test_case(
+        TlsConfig::new().with_root_certificate_pem(invalid_pem_with_secret("CERTIFICATE"));
+        "invalid root certificate"
+    )]
+    #[tokio::test]
+    async fn spanner_build_error_with_invalid_omni_tls_does_not_leak_key_material(
+        tls_config: TlsConfig,
+    ) {
+        let error = Spanner::builder()
+            .with_endpoint("https://spanner.internal:15000")
+            .with_omni_tls(tls_config)
+            .build()
+            .await
+            .expect_err("expected build error for invalid PEM input");
+        assert!(
+            error.is_transport(),
+            "expected transport error from invalid TLS input, got {error:?}"
+        );
+
+        for (label, formatted) in [
+            ("Display", format!("{error}")),
+            ("Debug", format!("{error:?}")),
+            ("Pretty Debug", format!("{error:#?}")),
+        ] {
+            assert_secret_redacted(&formatted, INVALID_PEM_SECRET_MARKER, label);
+        }
     }
 
     #[tokio::test]

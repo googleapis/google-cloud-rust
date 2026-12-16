@@ -91,6 +91,10 @@ pub struct AuthProvider {
     /// `principal://agents.global.org-${ORG_ID}.system.id.goog/resources/aiplatform/projects/{PROJECT_ID}/locations/{LOCATIONS}/reasoningEngines/{ID}`
     pub workload_ids: std::vec::Vec<std::string::String>,
 
+    /// Output only. The IAM principal identifiers for this auth provider's
+    /// resource identity, used to represent this resource in IAM policies.
+    pub policy_member: std::option::Option<google_cloud_iam_v1::model::ResourcePolicyMember>,
+
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
@@ -357,6 +361,39 @@ impl AuthProvider {
     {
         use std::iter::Iterator;
         self.workload_ids = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [policy_member][crate::model::AuthProvider::policy_member].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentidentity_v1::model::AuthProvider;
+    /// use google_cloud_iam_v1::model::ResourcePolicyMember;
+    /// let x = AuthProvider::new().set_policy_member(ResourcePolicyMember::default()/* use setters */);
+    /// ```
+    pub fn set_policy_member<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<google_cloud_iam_v1::model::ResourcePolicyMember>,
+    {
+        self.policy_member = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [policy_member][crate::model::AuthProvider::policy_member].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentidentity_v1::model::AuthProvider;
+    /// use google_cloud_iam_v1::model::ResourcePolicyMember;
+    /// let x = AuthProvider::new().set_or_clear_policy_member(Some(ResourcePolicyMember::default()/* use setters */));
+    /// let x = AuthProvider::new().set_or_clear_policy_member(None::<ResourcePolicyMember>);
+    /// ```
+    pub fn set_or_clear_policy_member<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<google_cloud_iam_v1::model::ResourcePolicyMember>,
+    {
+        self.policy_member = v.map(|x| x.into());
         self
     }
 }
@@ -781,6 +818,11 @@ pub struct ThreeLeggedOAuth {
     /// continue URI is provided in the RetrieveCredentials request.
     pub default_continue_uri: std::string::String,
 
+    /// Optional. Secret Manager secret version for the client secret.
+    /// This field is mutually exclusive with `client_secret`. If both are
+    /// provided, the request will fail.
+    pub client_secret_secret_version: std::string::String,
+
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
@@ -879,6 +921,21 @@ impl ThreeLeggedOAuth {
         self.default_continue_uri = v.into();
         self
     }
+
+    /// Sets the value of [client_secret_secret_version][crate::model::ThreeLeggedOAuth::client_secret_secret_version].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentidentity_v1::model::ThreeLeggedOAuth;
+    /// let x = ThreeLeggedOAuth::new().set_client_secret_secret_version("example");
+    /// ```
+    pub fn set_client_secret_secret_version<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.client_secret_secret_version = v.into();
+        self
+    }
 }
 
 impl wkt::message::Message for ThreeLeggedOAuth {
@@ -899,6 +956,11 @@ pub struct TwoLeggedOAuth {
 
     /// Optional. The token endpoint of the OAuth client.
     pub token_url: std::string::String,
+
+    /// Optional. Secret Manager secret version for the client secret.
+    /// This field is mutually exclusive with `client_secret`. If both are
+    /// provided, the request will fail.
+    pub client_secret_secret_version: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
@@ -944,6 +1006,21 @@ impl TwoLeggedOAuth {
         self.token_url = v.into();
         self
     }
+
+    /// Sets the value of [client_secret_secret_version][crate::model::TwoLeggedOAuth::client_secret_secret_version].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentidentity_v1::model::TwoLeggedOAuth;
+    /// let x = TwoLeggedOAuth::new().set_client_secret_secret_version("example");
+    /// ```
+    pub fn set_client_secret_secret_version<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.client_secret_secret_version = v.into();
+        self
+    }
 }
 
 impl wkt::message::Message for TwoLeggedOAuth {
@@ -958,6 +1035,11 @@ impl wkt::message::Message for TwoLeggedOAuth {
 pub struct ApiKeyParams {
     /// Optional. Input only. The API key for this auth_provider.
     pub api_key: std::string::String,
+
+    /// Optional. Secret Manager secret version for the API key.
+    /// This field is mutually exclusive with `api_key`. If both are provided,
+    /// the request will fail.
+    pub api_key_secret_version: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
@@ -977,6 +1059,21 @@ impl ApiKeyParams {
     /// ```
     pub fn set_api_key<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
         self.api_key = v.into();
+        self
+    }
+
+    /// Sets the value of [api_key_secret_version][crate::model::ApiKeyParams::api_key_secret_version].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentidentity_v1::model::ApiKeyParams;
+    /// let x = ApiKeyParams::new().set_api_key_secret_version("example");
+    /// ```
+    pub fn set_api_key_secret_version<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.api_key_secret_version = v.into();
         self
     }
 }

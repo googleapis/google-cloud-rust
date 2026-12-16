@@ -22,6 +22,7 @@
 extern crate async_trait;
 extern crate bytes;
 extern crate gaxi;
+extern crate google_cloud_apphub_v1;
 extern crate google_cloud_gax;
 extern crate google_cloud_location;
 extern crate google_cloud_longrunning;
@@ -946,9 +947,7 @@ impl ListAgentsRequest {
     /// # Example
     /// ```ignore,no_run
     /// # use google_cloud_agentregistry_v1::model::ListAgentsRequest;
-    /// # let project_id = "project_id";
-    /// # let location_id = "location_id";
-    /// let x = ListAgentsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}"));
+    /// let x = ListAgentsRequest::new().set_parent("example");
     /// ```
     pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
         self.parent = v.into();
@@ -1120,7 +1119,7 @@ pub struct SearchAgentsRequest {
     ///
     /// Examples:
     ///
-    /// * `agentId="urn:agent:projects-123:projects:123:locations:us-central1:reasoningEngines:1234"`
+    /// * `agentId="urn:agent:projects-123:projects:123:locations:us-central1:aiplatform:reasoningEngines:1234"`
     ///   to find the agent with the specified agent ID.
     /// * `name:important` to find agents whose name contains `important` as a
     ///   word.
@@ -1158,9 +1157,7 @@ impl SearchAgentsRequest {
     /// # Example
     /// ```ignore,no_run
     /// # use google_cloud_agentregistry_v1::model::SearchAgentsRequest;
-    /// # let project_id = "project_id";
-    /// # let location_id = "location_id";
-    /// let x = SearchAgentsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}"));
+    /// let x = SearchAgentsRequest::new().set_parent("example");
     /// ```
     pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
         self.parent = v.into();
@@ -1324,6 +1321,191 @@ impl wkt::message::Message for GetAgentRequest {
     }
 }
 
+/// Message for getting an Agent under an AI Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetAiApplicationAgentRequest {
+    /// Required. Name of the resource.
+    /// Format:
+    /// `projects/{project}/locations/{location}/aiApplications/{ai_application}/agents/{agent}`
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GetAiApplicationAgentRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetAiApplicationAgentRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::GetAiApplicationAgentRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let agent_id = "agent_id";
+    /// let x = GetAiApplicationAgentRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/agents/{agent_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for GetAiApplicationAgentRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.GetAiApplicationAgentRequest"
+    }
+}
+
+/// Message for requesting list of Agents under an AI Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListAiApplicationAgentsRequest {
+    /// Required. Parent value (AI Application) for ListAiApplicationAgentsRequest.
+    /// Format:
+    /// `projects/{project}/locations/{location}/aiApplications/{ai_application}`
+    pub parent: std::string::String,
+
+    /// Optional. Requested page size. Server may return fewer items than
+    /// requested. If unspecified, server will pick an appropriate default.
+    pub page_size: i32,
+
+    /// Optional. A token identifying a page of results the server should return.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListAiApplicationAgentsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListAiApplicationAgentsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationAgentsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let ai_application_id = "ai_application_id";
+    /// let x = ListAiApplicationAgentsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/aiApplications/{ai_application_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListAiApplicationAgentsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationAgentsRequest;
+    /// let x = ListAiApplicationAgentsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListAiApplicationAgentsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationAgentsRequest;
+    /// let x = ListAiApplicationAgentsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListAiApplicationAgentsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.ListAiApplicationAgentsRequest"
+    }
+}
+
+/// Message for response to listing Agents under an AI Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListAiApplicationAgentsResponse {
+    /// The list of Agents.
+    pub agents: std::vec::Vec<crate::model::Agent>,
+
+    /// A token identifying a page of results the server should return.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListAiApplicationAgentsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [agents][crate::model::ListAiApplicationAgentsResponse::agents].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationAgentsResponse;
+    /// use google_cloud_agentregistry_v1::model::Agent;
+    /// let x = ListAiApplicationAgentsResponse::new()
+    ///     .set_agents([
+    ///         Agent::default()/* use setters */,
+    ///         Agent::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_agents<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::Agent>,
+    {
+        use std::iter::Iterator;
+        self.agents = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListAiApplicationAgentsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationAgentsResponse;
+    /// let x = ListAiApplicationAgentsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListAiApplicationAgentsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.ListAiApplicationAgentsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse for ListAiApplicationAgentsResponse {
+    type PageItem = crate::model::Agent;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.agents
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
 /// Message for requesting list of Endpoints
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
@@ -1368,9 +1550,7 @@ impl ListEndpointsRequest {
     /// # Example
     /// ```ignore,no_run
     /// # use google_cloud_agentregistry_v1::model::ListEndpointsRequest;
-    /// # let project_id = "project_id";
-    /// # let location_id = "location_id";
-    /// let x = ListEndpointsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}"));
+    /// let x = ListEndpointsRequest::new().set_parent("example");
     /// ```
     pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
         self.parent = v.into();
@@ -1537,6 +1717,194 @@ impl wkt::message::Message for GetEndpointRequest {
     }
 }
 
+/// Message for getting an Endpoint under an AI Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetAiApplicationEndpointRequest {
+    /// Required. Name of the resource.
+    /// Format:
+    /// `projects/{project}/locations/{location}/aiApplications/{ai_application}/endpoints/{endpoint}`
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GetAiApplicationEndpointRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetAiApplicationEndpointRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::GetAiApplicationEndpointRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let endpoint_id = "endpoint_id";
+    /// let x = GetAiApplicationEndpointRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/endpoints/{endpoint_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for GetAiApplicationEndpointRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.GetAiApplicationEndpointRequest"
+    }
+}
+
+/// Message for requesting list of Endpoints under an AI Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListAiApplicationEndpointsRequest {
+    /// Required. Parent value (AI Application) for
+    /// ListAiApplicationEndpointsRequest.
+    /// Format:
+    /// `projects/{project}/locations/{location}/aiApplications/{ai_application}`
+    pub parent: std::string::String,
+
+    /// Optional. Requested page size. Server may return fewer items than
+    /// requested. If unspecified, server will pick an appropriate default.
+    pub page_size: i32,
+
+    /// Optional. A token identifying a page of results the server should return.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListAiApplicationEndpointsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListAiApplicationEndpointsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationEndpointsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let ai_application_id = "ai_application_id";
+    /// let x = ListAiApplicationEndpointsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/aiApplications/{ai_application_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListAiApplicationEndpointsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationEndpointsRequest;
+    /// let x = ListAiApplicationEndpointsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListAiApplicationEndpointsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationEndpointsRequest;
+    /// let x = ListAiApplicationEndpointsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListAiApplicationEndpointsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.ListAiApplicationEndpointsRequest"
+    }
+}
+
+/// Message for response to listing Endpoints under an AI Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListAiApplicationEndpointsResponse {
+    /// The list of Endpoints.
+    pub endpoints: std::vec::Vec<crate::model::Endpoint>,
+
+    /// A token identifying a page of results the server should return.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListAiApplicationEndpointsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [endpoints][crate::model::ListAiApplicationEndpointsResponse::endpoints].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationEndpointsResponse;
+    /// use google_cloud_agentregistry_v1::model::Endpoint;
+    /// let x = ListAiApplicationEndpointsResponse::new()
+    ///     .set_endpoints([
+    ///         Endpoint::default()/* use setters */,
+    ///         Endpoint::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_endpoints<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::Endpoint>,
+    {
+        use std::iter::Iterator;
+        self.endpoints = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListAiApplicationEndpointsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationEndpointsResponse;
+    /// let x = ListAiApplicationEndpointsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListAiApplicationEndpointsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.ListAiApplicationEndpointsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for ListAiApplicationEndpointsResponse
+{
+    type PageItem = crate::model::Endpoint;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.endpoints
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
 /// Message for requesting list of McpServers
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
@@ -1572,9 +1940,7 @@ impl ListMcpServersRequest {
     /// # Example
     /// ```ignore,no_run
     /// # use google_cloud_agentregistry_v1::model::ListMcpServersRequest;
-    /// # let project_id = "project_id";
-    /// # let location_id = "location_id";
-    /// let x = ListMcpServersRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}"));
+    /// let x = ListMcpServersRequest::new().set_parent("example");
     /// ```
     pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
         self.parent = v.into();
@@ -1781,9 +2147,7 @@ impl SearchMcpServersRequest {
     /// # Example
     /// ```ignore,no_run
     /// # use google_cloud_agentregistry_v1::model::SearchMcpServersRequest;
-    /// # let project_id = "project_id";
-    /// # let location_id = "location_id";
-    /// let x = SearchMcpServersRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}"));
+    /// let x = SearchMcpServersRequest::new().set_parent("example");
     /// ```
     pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
         self.parent = v.into();
@@ -1944,6 +2308,194 @@ impl GetMcpServerRequest {
 impl wkt::message::Message for GetMcpServerRequest {
     fn typename() -> &'static str {
         "type.googleapis.com/google.cloud.agentregistry.v1.GetMcpServerRequest"
+    }
+}
+
+/// Message for getting an McpServer under an AI Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetAiApplicationMcpServerRequest {
+    /// Required. Name of the resource.
+    /// Format:
+    /// `projects/{project}/locations/{location}/aiApplications/{ai_application}/mcpServers/{mcp_server}`
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GetAiApplicationMcpServerRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetAiApplicationMcpServerRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::GetAiApplicationMcpServerRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let mcp_server_id = "mcp_server_id";
+    /// let x = GetAiApplicationMcpServerRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/mcpServers/{mcp_server_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for GetAiApplicationMcpServerRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.GetAiApplicationMcpServerRequest"
+    }
+}
+
+/// Message for requesting list of McpServers under an AI Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListAiApplicationMcpServersRequest {
+    /// Required. Parent value (AI Application) for
+    /// ListAiApplicationMcpServersRequest.
+    /// Format:
+    /// `projects/{project}/locations/{location}/aiApplications/{ai_application}`
+    pub parent: std::string::String,
+
+    /// Optional. Requested page size. Server may return fewer items than
+    /// requested. If unspecified, server will pick an appropriate default.
+    pub page_size: i32,
+
+    /// Optional. A token identifying a page of results the server should return.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListAiApplicationMcpServersRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListAiApplicationMcpServersRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationMcpServersRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let ai_application_id = "ai_application_id";
+    /// let x = ListAiApplicationMcpServersRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/aiApplications/{ai_application_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListAiApplicationMcpServersRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationMcpServersRequest;
+    /// let x = ListAiApplicationMcpServersRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListAiApplicationMcpServersRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationMcpServersRequest;
+    /// let x = ListAiApplicationMcpServersRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListAiApplicationMcpServersRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.ListAiApplicationMcpServersRequest"
+    }
+}
+
+/// Message for response to listing McpServers under an AI Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListAiApplicationMcpServersResponse {
+    /// The list of McpServers.
+    pub mcp_servers: std::vec::Vec<crate::model::McpServer>,
+
+    /// A token identifying a page of results the server should return.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListAiApplicationMcpServersResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [mcp_servers][crate::model::ListAiApplicationMcpServersResponse::mcp_servers].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationMcpServersResponse;
+    /// use google_cloud_agentregistry_v1::model::McpServer;
+    /// let x = ListAiApplicationMcpServersResponse::new()
+    ///     .set_mcp_servers([
+    ///         McpServer::default()/* use setters */,
+    ///         McpServer::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_mcp_servers<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::McpServer>,
+    {
+        use std::iter::Iterator;
+        self.mcp_servers = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListAiApplicationMcpServersResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationMcpServersResponse;
+    /// let x = ListAiApplicationMcpServersResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListAiApplicationMcpServersResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.ListAiApplicationMcpServersResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for ListAiApplicationMcpServersResponse
+{
+    type PageItem = crate::model::McpServer;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.mcp_servers
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
     }
 }
 
@@ -3471,6 +4023,2288 @@ impl wkt::message::Message for DeleteBindingRequest {
     }
 }
 
+/// =========================================================================
+///
+/// # Skills Messages
+///
+/// Message requesting creation of a logical Skill container.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct CreateSkillRequest {
+    /// Required. The project and location location to bootstrap.
+    pub parent: std::string::String,
+
+    /// Required. Custom, user-defined unique container identifier.
+    /// Must be unique within the parent project and location.
+    /// This value should be 4-64 characters, and valid characters
+    /// are `/[a-z][0-9]-/`.
+    pub skill_id: std::string::String,
+
+    /// Required. Skill container body config.
+    pub skill: std::option::Option<crate::model::Skill>,
+
+    /// Optional. Signed UUID request idempotency token.
+    pub request_id: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl CreateSkillRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::CreateSkillRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::CreateSkillRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// let x = CreateSkillRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [skill_id][crate::model::CreateSkillRequest::skill_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::CreateSkillRequest;
+    /// let x = CreateSkillRequest::new().set_skill_id("example");
+    /// ```
+    pub fn set_skill_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.skill_id = v.into();
+        self
+    }
+
+    /// Sets the value of [skill][crate::model::CreateSkillRequest::skill].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::CreateSkillRequest;
+    /// use google_cloud_agentregistry_v1::model::Skill;
+    /// let x = CreateSkillRequest::new().set_skill(Skill::default()/* use setters */);
+    /// ```
+    pub fn set_skill<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Skill>,
+    {
+        self.skill = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [skill][crate::model::CreateSkillRequest::skill].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::CreateSkillRequest;
+    /// use google_cloud_agentregistry_v1::model::Skill;
+    /// let x = CreateSkillRequest::new().set_or_clear_skill(Some(Skill::default()/* use setters */));
+    /// let x = CreateSkillRequest::new().set_or_clear_skill(None::<Skill>);
+    /// ```
+    pub fn set_or_clear_skill<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Skill>,
+    {
+        self.skill = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [request_id][crate::model::CreateSkillRequest::request_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::CreateSkillRequest;
+    /// let x = CreateSkillRequest::new().set_request_id("example");
+    /// ```
+    pub fn set_request_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.request_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for CreateSkillRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.CreateSkillRequest"
+    }
+}
+
+/// Message requesting details of a Skill.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetSkillRequest {
+    /// Required. Target resource container name.
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GetSkillRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetSkillRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::GetSkillRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let skill_id = "skill_id";
+    /// let x = GetSkillRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/skills/{skill_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for GetSkillRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.GetSkillRequest"
+    }
+}
+
+/// Message requesting a metadata update of a Skill.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct UpdateSkillRequest {
+    /// Required. Mutable Skill container config fields to write.
+    pub skill: std::option::Option<crate::model::Skill>,
+
+    /// Optional. Standard update target mask mapping relative fields.
+    pub update_mask: std::option::Option<wkt::FieldMask>,
+
+    /// Optional. Signed UUID request idempotency token.
+    pub request_id: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl UpdateSkillRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [skill][crate::model::UpdateSkillRequest::skill].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::UpdateSkillRequest;
+    /// use google_cloud_agentregistry_v1::model::Skill;
+    /// let x = UpdateSkillRequest::new().set_skill(Skill::default()/* use setters */);
+    /// ```
+    pub fn set_skill<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Skill>,
+    {
+        self.skill = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [skill][crate::model::UpdateSkillRequest::skill].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::UpdateSkillRequest;
+    /// use google_cloud_agentregistry_v1::model::Skill;
+    /// let x = UpdateSkillRequest::new().set_or_clear_skill(Some(Skill::default()/* use setters */));
+    /// let x = UpdateSkillRequest::new().set_or_clear_skill(None::<Skill>);
+    /// ```
+    pub fn set_or_clear_skill<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Skill>,
+    {
+        self.skill = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_mask][crate::model::UpdateSkillRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::UpdateSkillRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateSkillRequest::new().set_update_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_update_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_mask][crate::model::UpdateSkillRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::UpdateSkillRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateSkillRequest::new().set_or_clear_update_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = UpdateSkillRequest::new().set_or_clear_update_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [request_id][crate::model::UpdateSkillRequest::request_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::UpdateSkillRequest;
+    /// let x = UpdateSkillRequest::new().set_request_id("example");
+    /// ```
+    pub fn set_request_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.request_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for UpdateSkillRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.UpdateSkillRequest"
+    }
+}
+
+/// Message requesting deletion of a Skill.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DeleteSkillRequest {
+    /// Required. Target Skill container name to remove.
+    pub name: std::string::String,
+
+    /// Optional. Signed UUID request idempotency token.
+    pub request_id: std::string::String,
+
+    /// Optional. If set to true, any child SkillRevisions under this Skill will
+    /// also be deleted. Otherwise, the request will only succeed if the Skill has
+    /// no child SkillRevisions.
+    pub force: bool,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl DeleteSkillRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::DeleteSkillRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::DeleteSkillRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let skill_id = "skill_id";
+    /// let x = DeleteSkillRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/skills/{skill_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [request_id][crate::model::DeleteSkillRequest::request_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::DeleteSkillRequest;
+    /// let x = DeleteSkillRequest::new().set_request_id("example");
+    /// ```
+    pub fn set_request_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.request_id = v.into();
+        self
+    }
+
+    /// Sets the value of [force][crate::model::DeleteSkillRequest::force].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::DeleteSkillRequest;
+    /// let x = DeleteSkillRequest::new().set_force(true);
+    /// ```
+    pub fn set_force<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.force = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for DeleteSkillRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.DeleteSkillRequest"
+    }
+}
+
+/// Requesting a list of Skills inside a location.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListSkillsRequest {
+    /// Required. Parent value for ListSkillsRequest
+    pub parent: std::string::String,
+
+    /// Optional. Requested page size. Server may return fewer items than
+    /// requested. If unspecified, server will pick an appropriate default.
+    pub page_size: i32,
+
+    /// Optional. A token identifying a page of results the server should return.
+    pub page_token: std::string::String,
+
+    /// Optional. Use this field to specify filter criteria on list results.
+    /// Filter expressions can be used to restrict results based upon filterable
+    /// fields, where equality operators can be used. See
+    /// [instructions](https://docs.cloud.google.com/agent-registry/search-agents-and-tools)
+    /// for more details.
+    ///
+    /// Allowed operators: `=`, `<`, `>`, `NOT`, `AND`, `OR`, and `()`.
+    ///
+    /// | Field        | `=` | `<`, `>` |
+    /// |--------------|-----|----------|
+    /// | state        | Yes | No       |
+    /// | targetState  | Yes | No       |
+    /// | createTime   | Yes | Yes      |
+    /// | updateTime   | Yes | Yes      |
+    ///
+    /// Examples:
+    ///
+    /// * `state=ACTIVE` to restrict results to skills in the `ACTIVE` state.
+    pub filter: std::string::String,
+
+    /// Optional. Hint for how to order the results
+    pub order_by: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListSkillsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListSkillsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListSkillsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// let x = ListSkillsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListSkillsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListSkillsRequest;
+    /// let x = ListSkillsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListSkillsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListSkillsRequest;
+    /// let x = ListSkillsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [filter][crate::model::ListSkillsRequest::filter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListSkillsRequest;
+    /// let x = ListSkillsRequest::new().set_filter("example");
+    /// ```
+    pub fn set_filter<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.filter = v.into();
+        self
+    }
+
+    /// Sets the value of [order_by][crate::model::ListSkillsRequest::order_by].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListSkillsRequest;
+    /// let x = ListSkillsRequest::new().set_order_by("example");
+    /// ```
+    pub fn set_order_by<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.order_by = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListSkillsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.ListSkillsRequest"
+    }
+}
+
+/// Response structure listing logical Skills.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListSkillsResponse {
+    /// Returned container list.
+    pub skills: std::vec::Vec<crate::model::Skill>,
+
+    /// Page continuation continuation token.
+    pub next_page_token: std::string::String,
+
+    /// Unreachable locations or failures.
+    pub unreachable: std::vec::Vec<std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListSkillsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [skills][crate::model::ListSkillsResponse::skills].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListSkillsResponse;
+    /// use google_cloud_agentregistry_v1::model::Skill;
+    /// let x = ListSkillsResponse::new()
+    ///     .set_skills([
+    ///         Skill::default()/* use setters */,
+    ///         Skill::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_skills<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::Skill>,
+    {
+        use std::iter::Iterator;
+        self.skills = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListSkillsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListSkillsResponse;
+    /// let x = ListSkillsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [unreachable][crate::model::ListSkillsResponse::unreachable].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListSkillsResponse;
+    /// let x = ListSkillsResponse::new().set_unreachable(["a", "b", "c"]);
+    /// ```
+    pub fn set_unreachable<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.unreachable = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for ListSkillsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.ListSkillsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse for ListSkillsResponse {
+    type PageItem = crate::model::Skill;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.skills
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Requesting a deep search of Skills.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSkillsRequest {
+    /// Required. Parent value for SearchSkillsRequest. Format:
+    /// `projects/{project}/locations/{location}`.
+    pub parent: std::string::String,
+
+    /// Optional. The type of search.
+    pub search_type: crate::model::SearchType,
+
+    /// Optional. Search criteria used to select the Skills to return. If no search
+    /// criteria is specified then all accessible Skills will be returned.
+    ///
+    /// Search expressions can be used to restrict results based upon searchable
+    /// fields, where the operators can be used along with the suffix wildcard
+    /// symbol `*`. See
+    /// [instructions](https://docs.cloud.google.com/agent-registry/search-agents-and-tools)
+    /// for more details.
+    ///
+    /// Allowed operators: `=`, `:`, `NOT`, `AND`, `OR`, and `()`.
+    ///
+    /// Searchable fields:
+    ///
+    /// | Field                     | `=` | `:` | `*` | Keyword Search |
+    /// |---------------------------|-----|-----|-----|----------------|
+    /// | skillId                   | Yes | Yes | Yes | Included       |
+    /// | name                      | No  | Yes | Yes | Included       |
+    /// | displayName               | No  | Yes | Yes | Included       |
+    /// | description               | No  | Yes | No  | Included       |
+    /// | frontmatter.name          | No  | Yes | No  | Included       |
+    /// | frontmatter.description   | No  | Yes | No  | Included       |
+    /// | frontmatter.compatibility | No  | Yes | No  | Included       |
+    /// | frontmatter.license       | No  | Yes | No  | Included       |
+    ///
+    /// Examples:
+    ///
+    /// * `skillId="urn:skill:projects-1234:locations:global:private-important-skill"`
+    ///   to find the skill with the specified skill ID.
+    /// * `name:important` to find skills whose name contains `important` as a
+    ///   word.
+    /// * `displayName:works*` to find skills whose display name contains words
+    ///   that start with `works`.
+    pub search_string: std::string::String,
+
+    /// Optional. Use this field to specify additional filter criteria on search
+    /// results. Filter expressions can be used to restrict results based upon
+    /// filterable fields, where equality operators can be used. See
+    /// [instructions](https://docs.cloud.google.com/agent-registry/search-agents-and-tools)
+    /// for more details.
+    ///
+    /// Allowed operators: `=`, `<`, `>`, `NOT`, `AND`, `OR`, and `()`.
+    ///
+    /// | Field        | `=` | `<`, `>` |
+    /// |--------------|-----|----------|
+    /// | state        | Yes | No       |
+    /// | targetState  | Yes | No       |
+    /// | createTime   | Yes | Yes      |
+    /// | updateTime   | Yes | Yes      |
+    ///
+    /// Examples:
+    ///
+    /// * `state=ACTIVE` to restrict results to skills in the `ACTIVE` state.
+    pub filter: std::string::String,
+
+    /// Optional. The maximum number of search results to return per page. The page
+    /// size is capped at `100`, even if a larger value is specified. A negative
+    /// value will result in an `INVALID_ARGUMENT` error. If unspecified or set to
+    /// `0`, a default value of `20` will be used. The server may return fewer
+    /// results than requested.
+    pub page_size: i32,
+
+    /// Optional. If present, retrieve the next batch of results from the preceding
+    /// call to this method. `page_token` must be the value of `next_page_token`
+    /// from the previous response. The values of all other method parameters, must
+    /// be identical to those in the previous call.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSkillsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::SearchSkillsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SearchSkillsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// let x = SearchSkillsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [search_type][crate::model::SearchSkillsRequest::search_type].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SearchSkillsRequest;
+    /// use google_cloud_agentregistry_v1::model::SearchType;
+    /// let x0 = SearchSkillsRequest::new().set_search_type(SearchType::Keyword);
+    /// let x1 = SearchSkillsRequest::new().set_search_type(SearchType::Semantic);
+    /// ```
+    pub fn set_search_type<T: std::convert::Into<crate::model::SearchType>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.search_type = v.into();
+        self
+    }
+
+    /// Sets the value of [search_string][crate::model::SearchSkillsRequest::search_string].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SearchSkillsRequest;
+    /// let x = SearchSkillsRequest::new().set_search_string("example");
+    /// ```
+    pub fn set_search_string<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.search_string = v.into();
+        self
+    }
+
+    /// Sets the value of [filter][crate::model::SearchSkillsRequest::filter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SearchSkillsRequest;
+    /// let x = SearchSkillsRequest::new().set_filter("example");
+    /// ```
+    pub fn set_filter<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.filter = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::SearchSkillsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SearchSkillsRequest;
+    /// let x = SearchSkillsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::SearchSkillsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SearchSkillsRequest;
+    /// let x = SearchSkillsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSkillsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.SearchSkillsRequest"
+    }
+}
+
+/// Response listing searched Skills.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSkillsResponse {
+    /// Matched Skills list.
+    pub skills: std::vec::Vec<crate::model::Skill>,
+
+    /// Query page offset continuation token.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSkillsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [skills][crate::model::SearchSkillsResponse::skills].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SearchSkillsResponse;
+    /// use google_cloud_agentregistry_v1::model::Skill;
+    /// let x = SearchSkillsResponse::new()
+    ///     .set_skills([
+    ///         Skill::default()/* use setters */,
+    ///         Skill::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_skills<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::Skill>,
+    {
+        use std::iter::Iterator;
+        self.skills = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::SearchSkillsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SearchSkillsResponse;
+    /// let x = SearchSkillsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSkillsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.SearchSkillsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse for SearchSkillsResponse {
+    type PageItem = crate::model::Skill;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.skills
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Requesting creation of a new SkillRevision snapshot.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct CreateSkillRevisionRequest {
+    /// Required. Parent logical container name.
+    pub parent: std::string::String,
+
+    /// Required. Immutable SkillRevision snapshot definition schema.
+    pub skill_revision: std::option::Option<crate::model::SkillRevision>,
+
+    /// Optional. Custom, user-defined unique revision identifier.
+    /// Format: 4-63 characters, matching regex `^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$`
+    pub skill_revision_id: std::string::String,
+
+    /// Optional. Signed UUID request idempotency token.
+    pub request_id: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl CreateSkillRevisionRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::CreateSkillRevisionRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::CreateSkillRevisionRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let skill_id = "skill_id";
+    /// let x = CreateSkillRevisionRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/skills/{skill_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [skill_revision][crate::model::CreateSkillRevisionRequest::skill_revision].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::CreateSkillRevisionRequest;
+    /// use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// let x = CreateSkillRevisionRequest::new().set_skill_revision(SkillRevision::default()/* use setters */);
+    /// ```
+    pub fn set_skill_revision<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::SkillRevision>,
+    {
+        self.skill_revision = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [skill_revision][crate::model::CreateSkillRevisionRequest::skill_revision].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::CreateSkillRevisionRequest;
+    /// use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// let x = CreateSkillRevisionRequest::new().set_or_clear_skill_revision(Some(SkillRevision::default()/* use setters */));
+    /// let x = CreateSkillRevisionRequest::new().set_or_clear_skill_revision(None::<SkillRevision>);
+    /// ```
+    pub fn set_or_clear_skill_revision<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::SkillRevision>,
+    {
+        self.skill_revision = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [skill_revision_id][crate::model::CreateSkillRevisionRequest::skill_revision_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::CreateSkillRevisionRequest;
+    /// let x = CreateSkillRevisionRequest::new().set_skill_revision_id("example");
+    /// ```
+    pub fn set_skill_revision_id<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.skill_revision_id = v.into();
+        self
+    }
+
+    /// Sets the value of [request_id][crate::model::CreateSkillRevisionRequest::request_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::CreateSkillRevisionRequest;
+    /// let x = CreateSkillRevisionRequest::new().set_request_id("example");
+    /// ```
+    pub fn set_request_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.request_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for CreateSkillRevisionRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.CreateSkillRevisionRequest"
+    }
+}
+
+/// Requesting details of a Revision.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetSkillRevisionRequest {
+    /// Required. Target revision name.
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GetSkillRevisionRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetSkillRevisionRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::GetSkillRevisionRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let skill_id = "skill_id";
+    /// # let revision_id = "revision_id";
+    /// let x = GetSkillRevisionRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/skills/{skill_id}/revisions/{revision_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for GetSkillRevisionRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.GetSkillRevisionRequest"
+    }
+}
+
+/// Requesting deletion of a specific Revision.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DeleteSkillRevisionRequest {
+    /// Required. Target revision name to remove.
+    pub name: std::string::String,
+
+    /// Optional. Signed UUID request idempotency token.
+    pub request_id: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl DeleteSkillRevisionRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::DeleteSkillRevisionRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::DeleteSkillRevisionRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let skill_id = "skill_id";
+    /// # let revision_id = "revision_id";
+    /// let x = DeleteSkillRevisionRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/skills/{skill_id}/revisions/{revision_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [request_id][crate::model::DeleteSkillRevisionRequest::request_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::DeleteSkillRevisionRequest;
+    /// let x = DeleteSkillRevisionRequest::new().set_request_id("example");
+    /// ```
+    pub fn set_request_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.request_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for DeleteSkillRevisionRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.DeleteSkillRevisionRequest"
+    }
+}
+
+/// Requesting a list of Revisions under a Skill.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListSkillRevisionsRequest {
+    /// Required. Parent logical container name to query.
+    pub parent: std::string::String,
+
+    /// Optional. Page limit size.
+    pub page_size: i32,
+
+    /// Optional. Page offset token.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListSkillRevisionsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListSkillRevisionsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListSkillRevisionsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let skill_id = "skill_id";
+    /// let x = ListSkillRevisionsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/skills/{skill_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListSkillRevisionsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListSkillRevisionsRequest;
+    /// let x = ListSkillRevisionsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListSkillRevisionsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListSkillRevisionsRequest;
+    /// let x = ListSkillRevisionsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListSkillRevisionsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.ListSkillRevisionsRequest"
+    }
+}
+
+/// Response listing Revisions.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListSkillRevisionsResponse {
+    /// Returned version snapshot list.
+    pub skill_revisions: std::vec::Vec<crate::model::SkillRevision>,
+
+    /// Page offset continuation token.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListSkillRevisionsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [skill_revisions][crate::model::ListSkillRevisionsResponse::skill_revisions].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListSkillRevisionsResponse;
+    /// use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// let x = ListSkillRevisionsResponse::new()
+    ///     .set_skill_revisions([
+    ///         SkillRevision::default()/* use setters */,
+    ///         SkillRevision::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_skill_revisions<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::SkillRevision>,
+    {
+        use std::iter::Iterator;
+        self.skill_revisions = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListSkillRevisionsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListSkillRevisionsResponse;
+    /// let x = ListSkillRevisionsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListSkillRevisionsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.ListSkillRevisionsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse for ListSkillRevisionsResponse {
+    type PageItem = crate::model::SkillRevision;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.skill_revisions
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Requesting details of a specific Publisher.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetPublisherRequest {
+    /// Required. Target publisher resource name.
+    /// Format: `projects/{project}/locations/{location}/publishers/{publisher}`
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GetPublisherRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetPublisherRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::GetPublisherRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let publisher_id = "publisher_id";
+    /// let x = GetPublisherRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/publishers/{publisher_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for GetPublisherRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.GetPublisherRequest"
+    }
+}
+
+/// Requesting a list of Publishers.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListPublishersRequest {
+    /// Required. Parent location to query.
+    /// Format: `projects/{project}/locations/{location}`
+    pub parent: std::string::String,
+
+    /// Optional. Page limit size.
+    pub page_size: i32,
+
+    /// Optional. Page offset token.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListPublishersRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListPublishersRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListPublishersRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// let x = ListPublishersRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListPublishersRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListPublishersRequest;
+    /// let x = ListPublishersRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListPublishersRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListPublishersRequest;
+    /// let x = ListPublishersRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListPublishersRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.ListPublishersRequest"
+    }
+}
+
+/// Response listing Publishers.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListPublishersResponse {
+    /// The returned list of Publishers.
+    pub publishers: std::vec::Vec<crate::model::Publisher>,
+
+    /// Page offset continuation token.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListPublishersResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [publishers][crate::model::ListPublishersResponse::publishers].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListPublishersResponse;
+    /// use google_cloud_agentregistry_v1::model::Publisher;
+    /// let x = ListPublishersResponse::new()
+    ///     .set_publishers([
+    ///         Publisher::default()/* use setters */,
+    ///         Publisher::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_publishers<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::Publisher>,
+    {
+        use std::iter::Iterator;
+        self.publishers = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListPublishersResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListPublishersResponse;
+    /// let x = ListPublishersResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListPublishersResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.ListPublishersResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse for ListPublishersResponse {
+    type PageItem = crate::model::Publisher;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.publishers
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Message for getting an AI Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetAiApplicationRequest {
+    /// Required. Target AI Application resource name.
+    /// Format:
+    /// `projects/{project}/locations/{location}/aiApplications/{ai_application}`
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GetAiApplicationRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetAiApplicationRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::GetAiApplicationRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let ai_application_id = "ai_application_id";
+    /// let x = GetAiApplicationRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/aiApplications/{ai_application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for GetAiApplicationRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.GetAiApplicationRequest"
+    }
+}
+
+/// Message for requesting a list of AiApplications.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListAiApplicationsRequest {
+    /// Required. Parent project and location to query.
+    /// Format: `projects/{project}/locations/{location}`
+    pub parent: std::string::String,
+
+    /// Optional. Requested page size. Server may return fewer items than
+    /// requested. If unspecified, server will pick an appropriate default.
+    pub page_size: i32,
+
+    /// Optional. A token identifying a page of results the server should return.
+    pub page_token: std::string::String,
+
+    /// Optional. Filtering results.
+    pub filter: std::string::String,
+
+    /// Optional. Hint for how to order the results.
+    pub order_by: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListAiApplicationsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListAiApplicationsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// let x = ListAiApplicationsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListAiApplicationsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationsRequest;
+    /// let x = ListAiApplicationsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListAiApplicationsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationsRequest;
+    /// let x = ListAiApplicationsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [filter][crate::model::ListAiApplicationsRequest::filter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationsRequest;
+    /// let x = ListAiApplicationsRequest::new().set_filter("example");
+    /// ```
+    pub fn set_filter<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.filter = v.into();
+        self
+    }
+
+    /// Sets the value of [order_by][crate::model::ListAiApplicationsRequest::order_by].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationsRequest;
+    /// let x = ListAiApplicationsRequest::new().set_order_by("example");
+    /// ```
+    pub fn set_order_by<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.order_by = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListAiApplicationsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.ListAiApplicationsRequest"
+    }
+}
+
+/// Message for response to listing AiApplications.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListAiApplicationsResponse {
+    /// The list of AiApplications.
+    pub ai_applications: std::vec::Vec<crate::model::AiApplication>,
+
+    /// A token identifying a page of results the server should return.
+    pub next_page_token: std::string::String,
+
+    /// Unordered list. Locations that could not be reached.
+    pub unreachable: std::vec::Vec<std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListAiApplicationsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [ai_applications][crate::model::ListAiApplicationsResponse::ai_applications].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationsResponse;
+    /// use google_cloud_agentregistry_v1::model::AiApplication;
+    /// let x = ListAiApplicationsResponse::new()
+    ///     .set_ai_applications([
+    ///         AiApplication::default()/* use setters */,
+    ///         AiApplication::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_ai_applications<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::AiApplication>,
+    {
+        use std::iter::Iterator;
+        self.ai_applications = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListAiApplicationsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationsResponse;
+    /// let x = ListAiApplicationsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [unreachable][crate::model::ListAiApplicationsResponse::unreachable].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListAiApplicationsResponse;
+    /// let x = ListAiApplicationsResponse::new().set_unreachable(["a", "b", "c"]);
+    /// ```
+    pub fn set_unreachable<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.unreachable = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for ListAiApplicationsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.ListAiApplicationsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse for ListAiApplicationsResponse {
+    type PageItem = crate::model::AiApplication;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.ai_applications
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Message for requesting list of Findings.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListFindingsRequest {
+    /// Required. Parent value for ListFindingsRequest. Format:
+    /// `projects/{project}/locations/{location}`.
+    pub parent: std::string::String,
+
+    /// Optional. Requested page size. Server may return fewer items than
+    /// requested. If unspecified, server will pick an appropriate default.
+    pub page_size: i32,
+
+    /// Optional. A token identifying a page of results the server should return.
+    pub page_token: std::string::String,
+
+    /// Optional. Filtering results
+    pub filter: std::string::String,
+
+    /// Optional. Hint for how to order the results
+    pub order_by: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListFindingsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListFindingsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListFindingsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// let x = ListFindingsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListFindingsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListFindingsRequest;
+    /// let x = ListFindingsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListFindingsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListFindingsRequest;
+    /// let x = ListFindingsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [filter][crate::model::ListFindingsRequest::filter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListFindingsRequest;
+    /// let x = ListFindingsRequest::new().set_filter("example");
+    /// ```
+    pub fn set_filter<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.filter = v.into();
+        self
+    }
+
+    /// Sets the value of [order_by][crate::model::ListFindingsRequest::order_by].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListFindingsRequest;
+    /// let x = ListFindingsRequest::new().set_order_by("example");
+    /// ```
+    pub fn set_order_by<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.order_by = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListFindingsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.ListFindingsRequest"
+    }
+}
+
+/// Message for response to listing Findings.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListFindingsResponse {
+    /// The list of Findings.
+    pub findings: std::vec::Vec<crate::model::Finding>,
+
+    /// A token identifying a page of results the server should return.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListFindingsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [findings][crate::model::ListFindingsResponse::findings].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListFindingsResponse;
+    /// use google_cloud_agentregistry_v1::model::Finding;
+    /// let x = ListFindingsResponse::new()
+    ///     .set_findings([
+    ///         Finding::default()/* use setters */,
+    ///         Finding::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_findings<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::Finding>,
+    {
+        use std::iter::Iterator;
+        self.findings = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListFindingsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ListFindingsResponse;
+    /// let x = ListFindingsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListFindingsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.ListFindingsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse for ListFindingsResponse {
+    type PageItem = crate::model::Finding;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.findings
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Message for getting a Finding.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetFindingRequest {
+    /// Required. The name of the Finding to retrieve.
+    /// Format: `projects/{project}/locations/{location}/findings/{finding}`.
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GetFindingRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetFindingRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::GetFindingRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let finding_id = "finding_id";
+    /// let x = GetFindingRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/findings/{finding_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for GetFindingRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.GetFindingRequest"
+    }
+}
+
+/// Message for requesting a SkillEncryptionSpec.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetSkillEncryptionSpecRequest {
+    /// Required. The name of the SkillEncryptionSpec to retrieve.
+    /// Format: `projects/{project}/locations/{location}/skillEncryptionSpec`.
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GetSkillEncryptionSpecRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetSkillEncryptionSpecRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::GetSkillEncryptionSpecRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// let x = GetSkillEncryptionSpecRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/skillEncryptionSpec"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for GetSkillEncryptionSpecRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.GetSkillEncryptionSpecRequest"
+    }
+}
+
+/// Message for updating a SkillEncryptionSpec.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct UpdateSkillEncryptionSpecRequest {
+    /// Required. The SkillEncryptionSpec to update.
+    pub skill_encryption_spec: std::option::Option<crate::model::SkillEncryptionSpec>,
+
+    /// Optional. Field mask is used to specify the fields to be overwritten in the
+    /// SkillEncryptionSpec resource by the update.
+    /// The fields specified in the update_mask are relative to the resource, not
+    /// the full request. A field will be overwritten if it is in the mask. If the
+    /// user does not provide a mask then all fields present in the request will be
+    /// overwritten.
+    pub update_mask: std::option::Option<wkt::FieldMask>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl UpdateSkillEncryptionSpecRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [skill_encryption_spec][crate::model::UpdateSkillEncryptionSpecRequest::skill_encryption_spec].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::UpdateSkillEncryptionSpecRequest;
+    /// use google_cloud_agentregistry_v1::model::SkillEncryptionSpec;
+    /// let x = UpdateSkillEncryptionSpecRequest::new().set_skill_encryption_spec(SkillEncryptionSpec::default()/* use setters */);
+    /// ```
+    pub fn set_skill_encryption_spec<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::SkillEncryptionSpec>,
+    {
+        self.skill_encryption_spec = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [skill_encryption_spec][crate::model::UpdateSkillEncryptionSpecRequest::skill_encryption_spec].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::UpdateSkillEncryptionSpecRequest;
+    /// use google_cloud_agentregistry_v1::model::SkillEncryptionSpec;
+    /// let x = UpdateSkillEncryptionSpecRequest::new().set_or_clear_skill_encryption_spec(Some(SkillEncryptionSpec::default()/* use setters */));
+    /// let x = UpdateSkillEncryptionSpecRequest::new().set_or_clear_skill_encryption_spec(None::<SkillEncryptionSpec>);
+    /// ```
+    pub fn set_or_clear_skill_encryption_spec<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::SkillEncryptionSpec>,
+    {
+        self.skill_encryption_spec = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_mask][crate::model::UpdateSkillEncryptionSpecRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::UpdateSkillEncryptionSpecRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateSkillEncryptionSpecRequest::new().set_update_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_update_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_mask][crate::model::UpdateSkillEncryptionSpecRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::UpdateSkillEncryptionSpecRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateSkillEncryptionSpecRequest::new().set_or_clear_update_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = UpdateSkillEncryptionSpecRequest::new().set_or_clear_update_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for UpdateSkillEncryptionSpecRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.UpdateSkillEncryptionSpecRequest"
+    }
+}
+
+/// Represents an AI Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AiApplication {
+    /// Identifier. Resource name of the AI Application.
+    /// Format:
+    /// `projects/{project}/locations/{location}/aiApplications/{ai_application}`
+    pub name: std::string::String,
+
+    /// Optional. User-defined name for the AI Application.
+    pub display_name: std::string::String,
+
+    /// Optional. User-defined description of the AI Application.
+    pub description: std::string::String,
+
+    /// Output only. Universally unique identifier (UUID4) for the AI Application.
+    pub uid: std::string::String,
+
+    /// Output only. Creation time.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. Last update time.
+    pub update_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. The current state of the AI Application.
+    pub state: crate::model::ai_application::State,
+
+    /// Optional. Consumer provided attributes.
+    pub attributes: std::option::Option<google_cloud_apphub_v1::model::Attributes>,
+
+    /// Output only. Properties of an underlying cloud resource that can comprise
+    /// an AI Application.
+    pub application_properties:
+        std::option::Option<google_cloud_apphub_v1::model::ApplicationProperties>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AiApplication {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AiApplication::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::AiApplication;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let ai_application_id = "ai_application_id";
+    /// let x = AiApplication::new().set_name(format!("projects/{project_id}/locations/{location_id}/aiApplications/{ai_application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [display_name][crate::model::AiApplication::display_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::AiApplication;
+    /// let x = AiApplication::new().set_display_name("example");
+    /// ```
+    pub fn set_display_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.display_name = v.into();
+        self
+    }
+
+    /// Sets the value of [description][crate::model::AiApplication::description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::AiApplication;
+    /// let x = AiApplication::new().set_description("example");
+    /// ```
+    pub fn set_description<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.description = v.into();
+        self
+    }
+
+    /// Sets the value of [uid][crate::model::AiApplication::uid].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::AiApplication;
+    /// let x = AiApplication::new().set_uid("example");
+    /// ```
+    pub fn set_uid<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.uid = v.into();
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::AiApplication::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::AiApplication;
+    /// use wkt::Timestamp;
+    /// let x = AiApplication::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::AiApplication::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::AiApplication;
+    /// use wkt::Timestamp;
+    /// let x = AiApplication::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = AiApplication::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_time][crate::model::AiApplication::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::AiApplication;
+    /// use wkt::Timestamp;
+    /// let x = AiApplication::new().set_update_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_update_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_time][crate::model::AiApplication::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::AiApplication;
+    /// use wkt::Timestamp;
+    /// let x = AiApplication::new().set_or_clear_update_time(Some(Timestamp::default()/* use setters */));
+    /// let x = AiApplication::new().set_or_clear_update_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_update_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [state][crate::model::AiApplication::state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::AiApplication;
+    /// use google_cloud_agentregistry_v1::model::ai_application::State;
+    /// let x0 = AiApplication::new().set_state(State::Creating);
+    /// let x1 = AiApplication::new().set_state(State::Active);
+    /// let x2 = AiApplication::new().set_state(State::Deleting);
+    /// ```
+    pub fn set_state<T: std::convert::Into<crate::model::ai_application::State>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.state = v.into();
+        self
+    }
+
+    /// Sets the value of [attributes][crate::model::AiApplication::attributes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::AiApplication;
+    /// use google_cloud_apphub_v1::model::Attributes;
+    /// let x = AiApplication::new().set_attributes(Attributes::default()/* use setters */);
+    /// ```
+    pub fn set_attributes<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<google_cloud_apphub_v1::model::Attributes>,
+    {
+        self.attributes = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [attributes][crate::model::AiApplication::attributes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::AiApplication;
+    /// use google_cloud_apphub_v1::model::Attributes;
+    /// let x = AiApplication::new().set_or_clear_attributes(Some(Attributes::default()/* use setters */));
+    /// let x = AiApplication::new().set_or_clear_attributes(None::<Attributes>);
+    /// ```
+    pub fn set_or_clear_attributes<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<google_cloud_apphub_v1::model::Attributes>,
+    {
+        self.attributes = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [application_properties][crate::model::AiApplication::application_properties].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::AiApplication;
+    /// use google_cloud_apphub_v1::model::ApplicationProperties;
+    /// let x = AiApplication::new().set_application_properties(ApplicationProperties::default()/* use setters */);
+    /// ```
+    pub fn set_application_properties<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<google_cloud_apphub_v1::model::ApplicationProperties>,
+    {
+        self.application_properties = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [application_properties][crate::model::AiApplication::application_properties].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::AiApplication;
+    /// use google_cloud_apphub_v1::model::ApplicationProperties;
+    /// let x = AiApplication::new().set_or_clear_application_properties(Some(ApplicationProperties::default()/* use setters */));
+    /// let x = AiApplication::new().set_or_clear_application_properties(None::<ApplicationProperties>);
+    /// ```
+    pub fn set_or_clear_application_properties<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<google_cloud_apphub_v1::model::ApplicationProperties>,
+    {
+        self.application_properties = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AiApplication {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.AiApplication"
+    }
+}
+
+/// Defines additional types related to [AiApplication].
+pub mod ai_application {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// The lifecycle states of an AI Application.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum State {
+        /// Default value. This value is unused.
+        Unspecified,
+        /// The resource is being provisioned or created.
+        Creating,
+        /// The resource is active and ready for use.
+        Active,
+        /// The resource is in the process of being deleted.
+        Deleting,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [State::value] or
+        /// [State::name].
+        UnknownValue(state::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod state {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl State {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Creating => std::option::Option::Some(1),
+                Self::Active => std::option::Option::Some(2),
+                Self::Deleting => std::option::Option::Some(3),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("STATE_UNSPECIFIED"),
+                Self::Creating => std::option::Option::Some("CREATING"),
+                Self::Active => std::option::Option::Some("ACTIVE"),
+                Self::Deleting => std::option::Option::Some("DELETING"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for State {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for State {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for State {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Creating,
+                2 => Self::Active,
+                3 => Self::Deleting,
+                _ => Self::UnknownValue(state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for State {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "STATE_UNSPECIFIED" => Self::Unspecified,
+                "CREATING" => Self::Creating,
+                "ACTIVE" => Self::Active,
+                "DELETING" => Self::Deleting,
+                _ => Self::UnknownValue(state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for State {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Creating => serializer.serialize_i32(1),
+                Self::Active => serializer.serialize_i32(2),
+                Self::Deleting => serializer.serialize_i32(3),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for State {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<State>::new(
+                ".google.cloud.agentregistry.v1.AiApplication.State",
+            ))
+        }
+    }
+}
+
 /// Represents a user-defined Binding.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
@@ -4250,6 +7084,417 @@ impl wkt::message::Message for Endpoint {
     }
 }
 
+/// Represents a security Finding.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct Finding {
+    /// Identifier. Resource name of the Finding.
+    /// Format: `projects/{project}/locations/{location}/findings/{finding}`.
+    pub name: std::string::String,
+
+    /// Output only. Universally unique identifier (UUID4) for the Finding.
+    pub uid: std::string::String,
+
+    /// Output only. Create time.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. Update time.
+    pub update_time: std::option::Option<wkt::Timestamp>,
+
+    /// Optional. Severity of the finding.
+    pub severity: crate::model::Severity,
+
+    /// Optional. Class of the finding.
+    pub finding_class: crate::model::finding::FindingClass,
+
+    /// Optional. File associated with the finding.
+    pub files: std::vec::Vec<crate::model::finding::File>,
+
+    /// Optional. Detailed description of the finding.
+    pub detail: std::string::String,
+
+    /// Optional. The resource that the finding is associated with.
+    pub resource: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl Finding {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::Finding::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Finding;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let finding_id = "finding_id";
+    /// let x = Finding::new().set_name(format!("projects/{project_id}/locations/{location_id}/findings/{finding_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [uid][crate::model::Finding::uid].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Finding;
+    /// let x = Finding::new().set_uid("example");
+    /// ```
+    pub fn set_uid<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.uid = v.into();
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::Finding::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Finding;
+    /// use wkt::Timestamp;
+    /// let x = Finding::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::Finding::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Finding;
+    /// use wkt::Timestamp;
+    /// let x = Finding::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = Finding::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_time][crate::model::Finding::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Finding;
+    /// use wkt::Timestamp;
+    /// let x = Finding::new().set_update_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_update_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_time][crate::model::Finding::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Finding;
+    /// use wkt::Timestamp;
+    /// let x = Finding::new().set_or_clear_update_time(Some(Timestamp::default()/* use setters */));
+    /// let x = Finding::new().set_or_clear_update_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_update_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [severity][crate::model::Finding::severity].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Finding;
+    /// use google_cloud_agentregistry_v1::model::Severity;
+    /// let x0 = Finding::new().set_severity(Severity::Critical);
+    /// let x1 = Finding::new().set_severity(Severity::High);
+    /// let x2 = Finding::new().set_severity(Severity::Medium);
+    /// ```
+    pub fn set_severity<T: std::convert::Into<crate::model::Severity>>(mut self, v: T) -> Self {
+        self.severity = v.into();
+        self
+    }
+
+    /// Sets the value of [finding_class][crate::model::Finding::finding_class].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Finding;
+    /// use google_cloud_agentregistry_v1::model::finding::FindingClass;
+    /// let x0 = Finding::new().set_finding_class(FindingClass::Vulnerability);
+    /// let x1 = Finding::new().set_finding_class(FindingClass::Secret);
+    /// ```
+    pub fn set_finding_class<T: std::convert::Into<crate::model::finding::FindingClass>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.finding_class = v.into();
+        self
+    }
+
+    /// Sets the value of [files][crate::model::Finding::files].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Finding;
+    /// use google_cloud_agentregistry_v1::model::finding::File;
+    /// let x = Finding::new()
+    ///     .set_files([
+    ///         File::default()/* use setters */,
+    ///         File::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_files<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::finding::File>,
+    {
+        use std::iter::Iterator;
+        self.files = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [detail][crate::model::Finding::detail].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Finding;
+    /// let x = Finding::new().set_detail("example");
+    /// ```
+    pub fn set_detail<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.detail = v.into();
+        self
+    }
+
+    /// Sets the value of [resource][crate::model::Finding::resource].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Finding;
+    /// let x = Finding::new().set_resource("example");
+    /// ```
+    pub fn set_resource<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.resource = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for Finding {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.Finding"
+    }
+}
+
+/// Defines additional types related to [Finding].
+pub mod finding {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// File location of the finding.
+    #[derive(Clone, Default, PartialEq)]
+    #[non_exhaustive]
+    pub struct File {
+        /// Optional. Relative path of the file containing the finding.
+        pub path: std::string::String,
+
+        /// Optional. Line number (1-based), or 0 if whole File / unknown.
+        pub line_number: i64,
+
+        pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+    }
+
+    impl File {
+        /// Creates a new default instance.
+        pub fn new() -> Self {
+            std::default::Default::default()
+        }
+
+        /// Sets the value of [path][crate::model::finding::File::path].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_agentregistry_v1::model::finding::File;
+        /// let x = File::new().set_path("example");
+        /// ```
+        pub fn set_path<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+            self.path = v.into();
+            self
+        }
+
+        /// Sets the value of [line_number][crate::model::finding::File::line_number].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_agentregistry_v1::model::finding::File;
+        /// let x = File::new().set_line_number(42);
+        /// ```
+        pub fn set_line_number<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+            self.line_number = v.into();
+            self
+        }
+    }
+
+    impl wkt::message::Message for File {
+        fn typename() -> &'static str {
+            "type.googleapis.com/google.cloud.agentregistry.v1.Finding.File"
+        }
+    }
+
+    /// Represents what kind of Finding it is.
+    /// For more information on finding classes, see
+    /// <https://cloud.google.com/security-command-center/docs/concepts-vulnerabilities-findings#classes>.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum FindingClass {
+        /// Unspecified finding class.
+        Unspecified,
+        /// Describes a potential weakness in software that increases risk to
+        /// Confidentiality & Integrity & Availability.
+        Vulnerability,
+        /// Describes a potential security risk due to plaintext credentials,
+        /// keys, or tokens being exposed in an asset or workload.
+        Secret,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [FindingClass::value] or
+        /// [FindingClass::name].
+        UnknownValue(finding_class::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod finding_class {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl FindingClass {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Vulnerability => std::option::Option::Some(1),
+                Self::Secret => std::option::Option::Some(3),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("FINDING_CLASS_UNSPECIFIED"),
+                Self::Vulnerability => std::option::Option::Some("VULNERABILITY"),
+                Self::Secret => std::option::Option::Some("SECRET"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for FindingClass {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for FindingClass {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for FindingClass {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Vulnerability,
+                3 => Self::Secret,
+                _ => Self::UnknownValue(finding_class::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for FindingClass {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "FINDING_CLASS_UNSPECIFIED" => Self::Unspecified,
+                "VULNERABILITY" => Self::Vulnerability,
+                "SECRET" => Self::Secret,
+                _ => Self::UnknownValue(finding_class::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for FindingClass {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Vulnerability => serializer.serialize_i32(1),
+                Self::Secret => serializer.serialize_i32(3),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for FindingClass {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<FindingClass>::new(
+                ".google.cloud.agentregistry.v1.Finding.FindingClass",
+            ))
+        }
+    }
+}
+
 /// Represents an MCP (Model Context Protocol) Server.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
@@ -4507,6 +7752,10 @@ pub mod mcp_server {
         /// Output only. Annotations associated with the tool.
         pub annotations: std::option::Option<crate::model::mcp_server::tool::Annotations>,
 
+        /// Output only. Protocol-level tool metadata conforming to MCP _meta
+        /// specification. Output only.
+        pub meta: std::option::Option<wkt::Struct>,
+
         pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
     }
 
@@ -4570,6 +7819,39 @@ pub mod mcp_server {
             T: std::convert::Into<crate::model::mcp_server::tool::Annotations>,
         {
             self.annotations = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [meta][crate::model::mcp_server::Tool::meta].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_agentregistry_v1::model::mcp_server::Tool;
+        /// use wkt::Struct;
+        /// let x = Tool::new().set_meta(Struct::default()/* use setters */);
+        /// ```
+        pub fn set_meta<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<wkt::Struct>,
+        {
+            self.meta = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [meta][crate::model::mcp_server::Tool::meta].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_agentregistry_v1::model::mcp_server::Tool;
+        /// use wkt::Struct;
+        /// let x = Tool::new().set_or_clear_meta(Some(Struct::default()/* use setters */));
+        /// let x = Tool::new().set_or_clear_meta(None::<Struct>);
+        /// ```
+        pub fn set_or_clear_meta<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<wkt::Struct>,
+        {
+            self.meta = v.map(|x| x.into());
             self
         }
     }
@@ -5231,7 +8513,7 @@ pub mod service {
     #[derive(Clone, Default, PartialEq)]
     #[non_exhaustive]
     pub struct AgentSpec {
-        /// Required. The type of the agent spec content.
+        /// Required. Immutable. The type of the agent spec content.
         pub r#type: crate::model::service::agent_spec::Type,
 
         /// Optional. The content of the Agent spec in the JSON format.
@@ -5451,7 +8733,7 @@ pub mod service {
     #[derive(Clone, Default, PartialEq)]
     #[non_exhaustive]
     pub struct McpServerSpec {
-        /// Required. The type of the MCP Server spec content.
+        /// Required. Immutable. The type of the MCP Server spec content.
         pub r#type: crate::model::service::mcp_server_spec::Type,
 
         /// Optional. The content of the MCP Server spec.
@@ -5530,7 +8812,8 @@ pub mod service {
         #[allow(unused_imports)]
         use super::*;
 
-        /// The type of the MCP Server spec.
+        /// The type of the MCP Server spec. Additional values may be added in the
+        /// future.
         ///
         /// # Working with unknown values
         ///
@@ -5671,7 +8954,7 @@ pub mod service {
     #[derive(Clone, Default, PartialEq)]
     #[non_exhaustive]
     pub struct EndpointSpec {
-        /// Required. The type of the endpoint spec content.
+        /// Required. Immutable. The type of the endpoint spec content.
         pub r#type: crate::model::service::endpoint_spec::Type,
 
         /// Optional. The content of the endpoint spec.
@@ -5748,7 +9031,8 @@ pub mod service {
         #[allow(unused_imports)]
         use super::*;
 
-        /// The type of the endpoint spec.
+        /// The type of the endpoint spec. Additional values may be added in the
+        /// future.
         ///
         /// # Working with unknown values
         ///
@@ -5890,5 +9174,2707 @@ pub mod service {
         /// Optional. The spec of the Endpoint. When `endpoint_spec` is set, the type
         /// of the service is Endpoint.
         EndpointSpec(std::boxed::Box<crate::model::service::EndpointSpec>),
+    }
+}
+
+/// Represents an Executable Agent Skill or a Composite Tool Suite (Bundle).
+/// Sibling resource with Agent and McpServer under agentregistry.googleapis.com.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct Skill {
+    /// Identifier. Resource name of the Skill.
+    /// Format: `projects/{project}/locations/{location}/skills/{skill}`
+    /// The `{skill}` segment acts as the resource ID. If the skill is associated
+    /// with a Publisher, this segment typically uses a hyphenated namespace prefix
+    /// corresponding to the publisher (e.g., `google-workspace-create-docs`).
+    pub name: std::string::String,
+
+    /// Output only. Universally unique identifier (UUID4) for the logical
+    /// container.
+    pub uid: std::string::String,
+
+    /// Optional. Human-readable display name of the skill.
+    /// Maximum length is 128 characters.
+    pub display_name: std::string::String,
+
+    /// Optional. Brief summary describing the capabilities of the skill.
+    /// Maximum length is 2048 characters.
+    pub description: std::string::String,
+
+    /// Required. Structural deployment type (SIMPLE leaf vs COMPOSITE bundle).
+    pub r#type: crate::model::skill::Type,
+
+    /// Output only. The system-managed state of the skill.
+    pub state: crate::model::skill::State,
+
+    /// Required. User-managed target state of the skill.
+    pub target_state: crate::model::skill::TargetState,
+
+    /// Optional. The full resource name of the revision currently served by
+    /// default (floating track).
+    /// Format:
+    /// `projects/{project}/locations/{location}/skills/{skill}/revisions/{revision}`
+    pub default_revision: std::string::String,
+
+    /// Output only. Lightweight frontmatter metadata attributes copied from the
+    /// default revision.
+    pub frontmatter: std::option::Option<crate::model::Frontmatter>,
+
+    /// Output only. A stable, globally unique logical identifier for the skill.
+    /// It is securely constructed by the backend by combining the associated
+    /// `publisher`'s verified namespace and the skill's resource ID to enforce
+    /// strict ownership. For example, the prefix `google-` is reserved exclusively
+    /// for first-party Google publishers to prevent namespace squatting.
+    /// Example: `urn:skill:google-workspace:create-docs`
+    pub skill_id: std::string::String,
+
+    /// Output only. Create time.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. Update time.
+    pub update_time: std::option::Option<wkt::Timestamp>,
+
+    /// Optional. The publisher resource associated with this skill.
+    /// Format: `projects/{project}/locations/{location}/publishers/{publisher}`
+    /// The publisher dictates the allowed namespace prefixes for the skill's name
+    /// and logical `skill_id` (e.g., Publisher `google` authorizes the `google-*`
+    /// prefix).
+    pub publisher: std::string::String,
+
+    /// Optional. Input only. Optional nested initial revision payload to support
+    /// standard one-shot creation. The server processes this field on input during
+    /// creation but must never return it in responses.
+    pub initial_revision: std::option::Option<crate::model::SkillRevision>,
+
+    /// Optional. Optional. Scanning configuration for the skill.
+    pub scanning_config: std::option::Option<crate::model::ScanningConfig>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl Skill {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::Skill::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let skill_id = "skill_id";
+    /// let x = Skill::new().set_name(format!("projects/{project_id}/locations/{location_id}/skills/{skill_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [uid][crate::model::Skill::uid].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// let x = Skill::new().set_uid("example");
+    /// ```
+    pub fn set_uid<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.uid = v.into();
+        self
+    }
+
+    /// Sets the value of [display_name][crate::model::Skill::display_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// let x = Skill::new().set_display_name("example");
+    /// ```
+    pub fn set_display_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.display_name = v.into();
+        self
+    }
+
+    /// Sets the value of [description][crate::model::Skill::description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// let x = Skill::new().set_description("example");
+    /// ```
+    pub fn set_description<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.description = v.into();
+        self
+    }
+
+    /// Sets the value of [r#type][crate::model::Skill::type].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// use google_cloud_agentregistry_v1::model::skill::Type;
+    /// let x0 = Skill::new().set_type(Type::Simple);
+    /// ```
+    pub fn set_type<T: std::convert::Into<crate::model::skill::Type>>(mut self, v: T) -> Self {
+        self.r#type = v.into();
+        self
+    }
+
+    /// Sets the value of [state][crate::model::Skill::state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// use google_cloud_agentregistry_v1::model::skill::State;
+    /// let x0 = Skill::new().set_state(State::Creating);
+    /// let x1 = Skill::new().set_state(State::Draft);
+    /// let x2 = Skill::new().set_state(State::Active);
+    /// ```
+    pub fn set_state<T: std::convert::Into<crate::model::skill::State>>(mut self, v: T) -> Self {
+        self.state = v.into();
+        self
+    }
+
+    /// Sets the value of [target_state][crate::model::Skill::target_state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// use google_cloud_agentregistry_v1::model::skill::TargetState;
+    /// let x0 = Skill::new().set_target_state(TargetState::Draft);
+    /// let x1 = Skill::new().set_target_state(TargetState::Active);
+    /// let x2 = Skill::new().set_target_state(TargetState::Disabled);
+    /// ```
+    pub fn set_target_state<T: std::convert::Into<crate::model::skill::TargetState>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.target_state = v.into();
+        self
+    }
+
+    /// Sets the value of [default_revision][crate::model::Skill::default_revision].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let skill_id = "skill_id";
+    /// # let revision_id = "revision_id";
+    /// let x = Skill::new().set_default_revision(format!("projects/{project_id}/locations/{location_id}/skills/{skill_id}/revisions/{revision_id}"));
+    /// ```
+    pub fn set_default_revision<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.default_revision = v.into();
+        self
+    }
+
+    /// Sets the value of [frontmatter][crate::model::Skill::frontmatter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// use google_cloud_agentregistry_v1::model::Frontmatter;
+    /// let x = Skill::new().set_frontmatter(Frontmatter::default()/* use setters */);
+    /// ```
+    pub fn set_frontmatter<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Frontmatter>,
+    {
+        self.frontmatter = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [frontmatter][crate::model::Skill::frontmatter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// use google_cloud_agentregistry_v1::model::Frontmatter;
+    /// let x = Skill::new().set_or_clear_frontmatter(Some(Frontmatter::default()/* use setters */));
+    /// let x = Skill::new().set_or_clear_frontmatter(None::<Frontmatter>);
+    /// ```
+    pub fn set_or_clear_frontmatter<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Frontmatter>,
+    {
+        self.frontmatter = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [skill_id][crate::model::Skill::skill_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// let x = Skill::new().set_skill_id("example");
+    /// ```
+    pub fn set_skill_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.skill_id = v.into();
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::Skill::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// use wkt::Timestamp;
+    /// let x = Skill::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::Skill::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// use wkt::Timestamp;
+    /// let x = Skill::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = Skill::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_time][crate::model::Skill::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// use wkt::Timestamp;
+    /// let x = Skill::new().set_update_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_update_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_time][crate::model::Skill::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// use wkt::Timestamp;
+    /// let x = Skill::new().set_or_clear_update_time(Some(Timestamp::default()/* use setters */));
+    /// let x = Skill::new().set_or_clear_update_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_update_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [publisher][crate::model::Skill::publisher].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let publisher_id = "publisher_id";
+    /// let x = Skill::new().set_publisher(format!("projects/{project_id}/locations/{location_id}/publishers/{publisher_id}"));
+    /// ```
+    pub fn set_publisher<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.publisher = v.into();
+        self
+    }
+
+    /// Sets the value of [initial_revision][crate::model::Skill::initial_revision].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// let x = Skill::new().set_initial_revision(SkillRevision::default()/* use setters */);
+    /// ```
+    pub fn set_initial_revision<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::SkillRevision>,
+    {
+        self.initial_revision = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [initial_revision][crate::model::Skill::initial_revision].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// let x = Skill::new().set_or_clear_initial_revision(Some(SkillRevision::default()/* use setters */));
+    /// let x = Skill::new().set_or_clear_initial_revision(None::<SkillRevision>);
+    /// ```
+    pub fn set_or_clear_initial_revision<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::SkillRevision>,
+    {
+        self.initial_revision = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [scanning_config][crate::model::Skill::scanning_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// use google_cloud_agentregistry_v1::model::ScanningConfig;
+    /// let x = Skill::new().set_scanning_config(ScanningConfig::default()/* use setters */);
+    /// ```
+    pub fn set_scanning_config<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ScanningConfig>,
+    {
+        self.scanning_config = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [scanning_config][crate::model::Skill::scanning_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Skill;
+    /// use google_cloud_agentregistry_v1::model::ScanningConfig;
+    /// let x = Skill::new().set_or_clear_scanning_config(Some(ScanningConfig::default()/* use setters */));
+    /// let x = Skill::new().set_or_clear_scanning_config(None::<ScanningConfig>);
+    /// ```
+    pub fn set_or_clear_scanning_config<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ScanningConfig>,
+    {
+        self.scanning_config = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for Skill {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.Skill"
+    }
+}
+
+/// Defines additional types related to [Skill].
+pub mod skill {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// The structural type of the Skill.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Type {
+        /// Default value. This value is unused.
+        Unspecified,
+        /// A standard, leaf executable skill containing natural language and code.
+        Simple,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [Type::value] or
+        /// [Type::name].
+        UnknownValue(r#type::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod r#type {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl Type {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Simple => std::option::Option::Some(1),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("TYPE_UNSPECIFIED"),
+                Self::Simple => std::option::Option::Some("SIMPLE"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for Type {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for Type {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for Type {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Simple,
+                _ => Self::UnknownValue(r#type::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for Type {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "TYPE_UNSPECIFIED" => Self::Unspecified,
+                "SIMPLE" => Self::Simple,
+                _ => Self::UnknownValue(r#type::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for Type {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Simple => serializer.serialize_i32(1),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for Type {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<Type>::new(
+                ".google.cloud.agentregistry.v1.Skill.Type",
+            ))
+        }
+    }
+
+    /// System-managed state.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum State {
+        /// Default value. This value is unused.
+        Unspecified,
+        /// The skill is being created. It is not served.
+        Creating,
+        /// The skill is in draft, or lacks a valid payload. It is not served.
+        Draft,
+        /// The skill is active and is served.
+        Active,
+        /// The skill is disabled and is not served.
+        Disabled,
+        /// The skill is deprecated. It is served, but emits warnings.
+        Deprecated,
+        /// The skill is decommissioned and is not served.
+        Decommissioned,
+        /// The skill is being deleted. It is not served.
+        Deleting,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [State::value] or
+        /// [State::name].
+        UnknownValue(state::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod state {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl State {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Creating => std::option::Option::Some(1),
+                Self::Draft => std::option::Option::Some(2),
+                Self::Active => std::option::Option::Some(3),
+                Self::Disabled => std::option::Option::Some(4),
+                Self::Deprecated => std::option::Option::Some(5),
+                Self::Decommissioned => std::option::Option::Some(6),
+                Self::Deleting => std::option::Option::Some(7),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("STATE_UNSPECIFIED"),
+                Self::Creating => std::option::Option::Some("STATE_CREATING"),
+                Self::Draft => std::option::Option::Some("STATE_DRAFT"),
+                Self::Active => std::option::Option::Some("STATE_ACTIVE"),
+                Self::Disabled => std::option::Option::Some("STATE_DISABLED"),
+                Self::Deprecated => std::option::Option::Some("STATE_DEPRECATED"),
+                Self::Decommissioned => std::option::Option::Some("STATE_DECOMMISSIONED"),
+                Self::Deleting => std::option::Option::Some("STATE_DELETING"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for State {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for State {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for State {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Creating,
+                2 => Self::Draft,
+                3 => Self::Active,
+                4 => Self::Disabled,
+                5 => Self::Deprecated,
+                6 => Self::Decommissioned,
+                7 => Self::Deleting,
+                _ => Self::UnknownValue(state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for State {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "STATE_UNSPECIFIED" => Self::Unspecified,
+                "STATE_CREATING" => Self::Creating,
+                "STATE_DRAFT" => Self::Draft,
+                "STATE_ACTIVE" => Self::Active,
+                "STATE_DISABLED" => Self::Disabled,
+                "STATE_DEPRECATED" => Self::Deprecated,
+                "STATE_DECOMMISSIONED" => Self::Decommissioned,
+                "STATE_DELETING" => Self::Deleting,
+                _ => Self::UnknownValue(state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for State {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Creating => serializer.serialize_i32(1),
+                Self::Draft => serializer.serialize_i32(2),
+                Self::Active => serializer.serialize_i32(3),
+                Self::Disabled => serializer.serialize_i32(4),
+                Self::Deprecated => serializer.serialize_i32(5),
+                Self::Decommissioned => serializer.serialize_i32(6),
+                Self::Deleting => serializer.serialize_i32(7),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for State {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<State>::new(
+                ".google.cloud.agentregistry.v1.Skill.State",
+            ))
+        }
+    }
+
+    /// User-configurable target state.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum TargetState {
+        /// Default value. This value is unused.
+        Unspecified,
+        /// The skill is in draft and cannot be served.
+        Draft,
+        /// The skill is active and can be served.
+        Active,
+        /// The skill is disabled and cannot be served.
+        Disabled,
+        /// The skill is deprecated. It can still be served, but emits warnings.
+        Deprecated,
+        /// The skill is decommissioned and cannot be served.
+        Decommissioned,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [TargetState::value] or
+        /// [TargetState::name].
+        UnknownValue(target_state::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod target_state {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl TargetState {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Draft => std::option::Option::Some(1),
+                Self::Active => std::option::Option::Some(2),
+                Self::Disabled => std::option::Option::Some(3),
+                Self::Deprecated => std::option::Option::Some(4),
+                Self::Decommissioned => std::option::Option::Some(5),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("TARGET_STATE_UNSPECIFIED"),
+                Self::Draft => std::option::Option::Some("TARGET_STATE_DRAFT"),
+                Self::Active => std::option::Option::Some("TARGET_STATE_ACTIVE"),
+                Self::Disabled => std::option::Option::Some("TARGET_STATE_DISABLED"),
+                Self::Deprecated => std::option::Option::Some("TARGET_STATE_DEPRECATED"),
+                Self::Decommissioned => std::option::Option::Some("TARGET_STATE_DECOMMISSIONED"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for TargetState {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for TargetState {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for TargetState {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Draft,
+                2 => Self::Active,
+                3 => Self::Disabled,
+                4 => Self::Deprecated,
+                5 => Self::Decommissioned,
+                _ => Self::UnknownValue(target_state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for TargetState {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "TARGET_STATE_UNSPECIFIED" => Self::Unspecified,
+                "TARGET_STATE_DRAFT" => Self::Draft,
+                "TARGET_STATE_ACTIVE" => Self::Active,
+                "TARGET_STATE_DISABLED" => Self::Disabled,
+                "TARGET_STATE_DEPRECATED" => Self::Deprecated,
+                "TARGET_STATE_DECOMMISSIONED" => Self::Decommissioned,
+                _ => Self::UnknownValue(target_state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for TargetState {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Draft => serializer.serialize_i32(1),
+                Self::Active => serializer.serialize_i32(2),
+                Self::Disabled => serializer.serialize_i32(3),
+                Self::Deprecated => serializer.serialize_i32(4),
+                Self::Decommissioned => serializer.serialize_i32(5),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for TargetState {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<TargetState>::new(
+                ".google.cloud.agentregistry.v1.Skill.TargetState",
+            ))
+        }
+    }
+}
+
+/// Configuration for scanning of the skill.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ScanningConfig {
+    /// Optional. The security scanning policy.
+    pub policy: crate::model::scanning_config::Policy,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ScanningConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [policy][crate::model::ScanningConfig::policy].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ScanningConfig;
+    /// use google_cloud_agentregistry_v1::model::scanning_config::Policy;
+    /// let x0 = ScanningConfig::new().set_policy(Policy::Disabled);
+    /// let x1 = ScanningConfig::new().set_policy(Policy::EnabledBlocking);
+    /// let x2 = ScanningConfig::new().set_policy(Policy::EnabledNonblocking);
+    /// ```
+    pub fn set_policy<T: std::convert::Into<crate::model::scanning_config::Policy>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.policy = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ScanningConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.ScanningConfig"
+    }
+}
+
+/// Defines additional types related to [ScanningConfig].
+pub mod scanning_config {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Defines the policy for security scanning.
+    ///
+    /// This enum is not frozen; new values may be added in the future.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Policy {
+        /// Default value. Inherits system default (ENABLED_BLOCKING).
+        Unspecified,
+        /// Bypasses scanning.
+        Disabled,
+        /// Scans the skill package and blocks download if security or safety issues
+        /// are found.
+        EnabledBlocking,
+        /// Scans the skill package in audit mode without blocking downloads.
+        EnabledNonblocking,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [Policy::value] or
+        /// [Policy::name].
+        UnknownValue(policy::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod policy {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl Policy {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Disabled => std::option::Option::Some(1),
+                Self::EnabledBlocking => std::option::Option::Some(2),
+                Self::EnabledNonblocking => std::option::Option::Some(3),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("POLICY_UNSPECIFIED"),
+                Self::Disabled => std::option::Option::Some("DISABLED"),
+                Self::EnabledBlocking => std::option::Option::Some("ENABLED_BLOCKING"),
+                Self::EnabledNonblocking => std::option::Option::Some("ENABLED_NONBLOCKING"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for Policy {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for Policy {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for Policy {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Disabled,
+                2 => Self::EnabledBlocking,
+                3 => Self::EnabledNonblocking,
+                _ => Self::UnknownValue(policy::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for Policy {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "POLICY_UNSPECIFIED" => Self::Unspecified,
+                "DISABLED" => Self::Disabled,
+                "ENABLED_BLOCKING" => Self::EnabledBlocking,
+                "ENABLED_NONBLOCKING" => Self::EnabledNonblocking,
+                _ => Self::UnknownValue(policy::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for Policy {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Disabled => serializer.serialize_i32(1),
+                Self::EnabledBlocking => serializer.serialize_i32(2),
+                Self::EnabledNonblocking => serializer.serialize_i32(3),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for Policy {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<Policy>::new(
+                ".google.cloud.agentregistry.v1.ScanningConfig.Policy",
+            ))
+        }
+    }
+}
+
+/// Structured metadata attributes extracted from the package's local SKILL.md
+/// frontmatter.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct Frontmatter {
+    /// Required. The name of the skill.
+    pub name: std::string::String,
+
+    /// Required. Functional description.
+    pub description: std::string::String,
+
+    /// Optional. License.
+    pub license: std::string::String,
+
+    /// Optional. Environmental dependencies or companion services.
+    pub compatibility: std::string::String,
+
+    /// Optional. Extensible flattened map mapping custom tags, authors, and
+    /// version parameters.
+    pub metadata: std::collections::HashMap<std::string::String, std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl Frontmatter {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::Frontmatter::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Frontmatter;
+    /// let x = Frontmatter::new().set_name("example");
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [description][crate::model::Frontmatter::description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Frontmatter;
+    /// let x = Frontmatter::new().set_description("example");
+    /// ```
+    pub fn set_description<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.description = v.into();
+        self
+    }
+
+    /// Sets the value of [license][crate::model::Frontmatter::license].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Frontmatter;
+    /// let x = Frontmatter::new().set_license("example");
+    /// ```
+    pub fn set_license<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.license = v.into();
+        self
+    }
+
+    /// Sets the value of [compatibility][crate::model::Frontmatter::compatibility].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Frontmatter;
+    /// let x = Frontmatter::new().set_compatibility("example");
+    /// ```
+    pub fn set_compatibility<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.compatibility = v.into();
+        self
+    }
+
+    /// Sets the value of [metadata][crate::model::Frontmatter::metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Frontmatter;
+    /// let x = Frontmatter::new().set_metadata([
+    ///     ("key0", "abc"),
+    ///     ("key1", "xyz"),
+    /// ]);
+    /// ```
+    pub fn set_metadata<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.metadata = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for Frontmatter {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.Frontmatter"
+    }
+}
+
+/// Direct write-only raw archive payload upload.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ArchiveUploadSource {
+    /// Required. Input only. Write-only raw ZIP/TAR archive payload bytes
+    /// containing the skill package.
+    pub archive_content: ::bytes::Bytes,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ArchiveUploadSource {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [archive_content][crate::model::ArchiveUploadSource::archive_content].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::ArchiveUploadSource;
+    /// let x = ArchiveUploadSource::new().set_archive_content(bytes::Bytes::from_static(b"example"));
+    /// ```
+    pub fn set_archive_content<T: std::convert::Into<::bytes::Bytes>>(mut self, v: T) -> Self {
+        self.archive_content = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ArchiveUploadSource {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.ArchiveUploadSource"
+    }
+}
+
+/// Represents an immutable, versioned snapshot of a Skill package.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SkillRevision {
+    /// Identifier. Resource name of the SkillRevision.
+    /// Format:
+    /// `projects/{project}/locations/{location}/skills/{skill}/revisions/{revision}`
+    pub name: std::string::String,
+
+    /// Output only. The system-managed lifecycle state of this revision.
+    pub state: crate::model::skill_revision::State,
+
+    /// Output only. Cryptographic SHA-256 integrity and deduplication digest of
+    /// the payload zip.
+    pub sha256_hash: std::string::String,
+
+    /// Output only. Extracted YAML frontmatter configuration snapshot.
+    pub frontmatter: std::option::Option<crate::model::Frontmatter>,
+
+    /// Output only. Revision creation timestamp.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. Size of the compiled zip payload in bytes (assists client
+    /// download progress).
+    pub size_bytes: i64,
+
+    /// Output only. Universally unique identifier (UUID4) for the skill revision.
+    pub uid: std::string::String,
+
+    /// Output only. Scan result of the skill revision.
+    pub scan_result: std::option::Option<crate::model::skill_revision::ScanResult>,
+
+    /// Output only. The storage location pointer.
+    /// In standard listing, the raw zip bytes are completely excluded.
+    /// They are streamed separately via a dedicated GetSkillRevision request with
+    /// `?alt=media`.
+    /// The physical source pointing to the executable payload.
+    /// Exactly one source must be provided during creation; otherwise, the
+    /// server will return an `INVALID_ARGUMENT` error.
+    ///
+    /// Size constraints:
+    ///
+    /// - Maximum compressed ZIP size: 500 KB
+    /// - Maximum total uncompressed size: 10 MB
+    /// - Maximum individual uncompressed file size: 1 MB
+    pub source: std::option::Option<crate::model::skill_revision::Source>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SkillRevision {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SkillRevision::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let skill_id = "skill_id";
+    /// # let revision_id = "revision_id";
+    /// let x = SkillRevision::new().set_name(format!("projects/{project_id}/locations/{location_id}/skills/{skill_id}/revisions/{revision_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [state][crate::model::SkillRevision::state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// use google_cloud_agentregistry_v1::model::skill_revision::State;
+    /// let x0 = SkillRevision::new().set_state(State::Creating);
+    /// let x1 = SkillRevision::new().set_state(State::Active);
+    /// let x2 = SkillRevision::new().set_state(State::Failed);
+    /// ```
+    pub fn set_state<T: std::convert::Into<crate::model::skill_revision::State>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.state = v.into();
+        self
+    }
+
+    /// Sets the value of [sha256_hash][crate::model::SkillRevision::sha256_hash].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// let x = SkillRevision::new().set_sha256_hash("example");
+    /// ```
+    pub fn set_sha256_hash<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.sha256_hash = v.into();
+        self
+    }
+
+    /// Sets the value of [frontmatter][crate::model::SkillRevision::frontmatter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// use google_cloud_agentregistry_v1::model::Frontmatter;
+    /// let x = SkillRevision::new().set_frontmatter(Frontmatter::default()/* use setters */);
+    /// ```
+    pub fn set_frontmatter<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Frontmatter>,
+    {
+        self.frontmatter = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [frontmatter][crate::model::SkillRevision::frontmatter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// use google_cloud_agentregistry_v1::model::Frontmatter;
+    /// let x = SkillRevision::new().set_or_clear_frontmatter(Some(Frontmatter::default()/* use setters */));
+    /// let x = SkillRevision::new().set_or_clear_frontmatter(None::<Frontmatter>);
+    /// ```
+    pub fn set_or_clear_frontmatter<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Frontmatter>,
+    {
+        self.frontmatter = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::SkillRevision::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// use wkt::Timestamp;
+    /// let x = SkillRevision::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::SkillRevision::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// use wkt::Timestamp;
+    /// let x = SkillRevision::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = SkillRevision::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [size_bytes][crate::model::SkillRevision::size_bytes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// let x = SkillRevision::new().set_size_bytes(42);
+    /// ```
+    pub fn set_size_bytes<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.size_bytes = v.into();
+        self
+    }
+
+    /// Sets the value of [uid][crate::model::SkillRevision::uid].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// let x = SkillRevision::new().set_uid("example");
+    /// ```
+    pub fn set_uid<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.uid = v.into();
+        self
+    }
+
+    /// Sets the value of [scan_result][crate::model::SkillRevision::scan_result].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// use google_cloud_agentregistry_v1::model::skill_revision::ScanResult;
+    /// let x = SkillRevision::new().set_scan_result(ScanResult::default()/* use setters */);
+    /// ```
+    pub fn set_scan_result<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::skill_revision::ScanResult>,
+    {
+        self.scan_result = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [scan_result][crate::model::SkillRevision::scan_result].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// use google_cloud_agentregistry_v1::model::skill_revision::ScanResult;
+    /// let x = SkillRevision::new().set_or_clear_scan_result(Some(ScanResult::default()/* use setters */));
+    /// let x = SkillRevision::new().set_or_clear_scan_result(None::<ScanResult>);
+    /// ```
+    pub fn set_or_clear_scan_result<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::skill_revision::ScanResult>,
+    {
+        self.scan_result = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [source][crate::model::SkillRevision::source].
+    ///
+    /// Note that all the setters affecting `source` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// use google_cloud_agentregistry_v1::model::GcsSource;
+    /// let x = SkillRevision::new().set_source(Some(
+    ///     google_cloud_agentregistry_v1::model::skill_revision::Source::GcsSource(GcsSource::default().into())));
+    /// ```
+    pub fn set_source<
+        T: std::convert::Into<std::option::Option<crate::model::skill_revision::Source>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.source = v.into();
+        self
+    }
+
+    /// The value of [source][crate::model::SkillRevision::source]
+    /// if it holds a `GcsSource`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn gcs_source(&self) -> std::option::Option<&std::boxed::Box<crate::model::GcsSource>> {
+        #[allow(unreachable_patterns)]
+        self.source.as_ref().and_then(|v| match v {
+            crate::model::skill_revision::Source::GcsSource(v) => std::option::Option::Some(v),
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [source][crate::model::SkillRevision::source]
+    /// to hold a `GcsSource`.
+    ///
+    /// Note that all the setters affecting `source` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// use google_cloud_agentregistry_v1::model::GcsSource;
+    /// let x = SkillRevision::new().set_gcs_source(GcsSource::default()/* use setters */);
+    /// assert!(x.gcs_source().is_some());
+    /// assert!(x.archive_upload_source().is_none());
+    /// ```
+    pub fn set_gcs_source<T: std::convert::Into<std::boxed::Box<crate::model::GcsSource>>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.source =
+            std::option::Option::Some(crate::model::skill_revision::Source::GcsSource(v.into()));
+        self
+    }
+
+    /// The value of [source][crate::model::SkillRevision::source]
+    /// if it holds a `ArchiveUploadSource`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn archive_upload_source(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::ArchiveUploadSource>> {
+        #[allow(unreachable_patterns)]
+        self.source.as_ref().and_then(|v| match v {
+            crate::model::skill_revision::Source::ArchiveUploadSource(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [source][crate::model::SkillRevision::source]
+    /// to hold a `ArchiveUploadSource`.
+    ///
+    /// Note that all the setters affecting `source` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillRevision;
+    /// use google_cloud_agentregistry_v1::model::ArchiveUploadSource;
+    /// let x = SkillRevision::new().set_archive_upload_source(ArchiveUploadSource::default()/* use setters */);
+    /// assert!(x.archive_upload_source().is_some());
+    /// assert!(x.gcs_source().is_none());
+    /// ```
+    pub fn set_archive_upload_source<
+        T: std::convert::Into<std::boxed::Box<crate::model::ArchiveUploadSource>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.source = std::option::Option::Some(
+            crate::model::skill_revision::Source::ArchiveUploadSource(v.into()),
+        );
+        self
+    }
+}
+
+impl wkt::message::Message for SkillRevision {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.SkillRevision"
+    }
+}
+
+/// Defines additional types related to [SkillRevision].
+pub mod skill_revision {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Scan result of the skill revision.
+    #[derive(Clone, Default, PartialEq)]
+    #[non_exhaustive]
+    pub struct ScanResult {
+        /// Output only. The state of the vulnerability check.
+        pub scan_state: crate::model::skill_revision::scan_result::ScanState,
+
+        /// Output only. The time when the scan was completed.
+        pub scan_time: std::option::Option<wkt::Timestamp>,
+
+        /// Output only. The error message if the scan failed.
+        pub error_message: std::string::String,
+
+        /// Output only. The finding resource names for the skill revision.
+        pub findings: std::vec::Vec<std::string::String>,
+
+        pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+    }
+
+    impl ScanResult {
+        /// Creates a new default instance.
+        pub fn new() -> Self {
+            std::default::Default::default()
+        }
+
+        /// Sets the value of [scan_state][crate::model::skill_revision::ScanResult::scan_state].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_agentregistry_v1::model::skill_revision::ScanResult;
+        /// use google_cloud_agentregistry_v1::model::skill_revision::scan_result::ScanState;
+        /// let x0 = ScanResult::new().set_scan_state(ScanState::Failed);
+        /// let x1 = ScanResult::new().set_scan_state(ScanState::UnsupportedFormat);
+        /// let x2 = ScanResult::new().set_scan_state(ScanState::Succeeded);
+        /// ```
+        pub fn set_scan_state<
+            T: std::convert::Into<crate::model::skill_revision::scan_result::ScanState>,
+        >(
+            mut self,
+            v: T,
+        ) -> Self {
+            self.scan_state = v.into();
+            self
+        }
+
+        /// Sets the value of [scan_time][crate::model::skill_revision::ScanResult::scan_time].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_agentregistry_v1::model::skill_revision::ScanResult;
+        /// use wkt::Timestamp;
+        /// let x = ScanResult::new().set_scan_time(Timestamp::default()/* use setters */);
+        /// ```
+        pub fn set_scan_time<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<wkt::Timestamp>,
+        {
+            self.scan_time = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [scan_time][crate::model::skill_revision::ScanResult::scan_time].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_agentregistry_v1::model::skill_revision::ScanResult;
+        /// use wkt::Timestamp;
+        /// let x = ScanResult::new().set_or_clear_scan_time(Some(Timestamp::default()/* use setters */));
+        /// let x = ScanResult::new().set_or_clear_scan_time(None::<Timestamp>);
+        /// ```
+        pub fn set_or_clear_scan_time<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<wkt::Timestamp>,
+        {
+            self.scan_time = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [error_message][crate::model::skill_revision::ScanResult::error_message].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_agentregistry_v1::model::skill_revision::ScanResult;
+        /// let x = ScanResult::new().set_error_message("example");
+        /// ```
+        pub fn set_error_message<T: std::convert::Into<std::string::String>>(
+            mut self,
+            v: T,
+        ) -> Self {
+            self.error_message = v.into();
+            self
+        }
+
+        /// Sets the value of [findings][crate::model::skill_revision::ScanResult::findings].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_agentregistry_v1::model::skill_revision::ScanResult;
+        /// let x = ScanResult::new().set_findings(["a", "b", "c"]);
+        /// ```
+        pub fn set_findings<T, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = V>,
+            V: std::convert::Into<std::string::String>,
+        {
+            use std::iter::Iterator;
+            self.findings = v.into_iter().map(|i| i.into()).collect();
+            self
+        }
+    }
+
+    impl wkt::message::Message for ScanResult {
+        fn typename() -> &'static str {
+            "type.googleapis.com/google.cloud.agentregistry.v1.SkillRevision.ScanResult"
+        }
+    }
+
+    /// Defines additional types related to [ScanResult].
+    pub mod scan_result {
+        #[allow(unused_imports)]
+        use super::*;
+
+        /// Represents the lifecycle state of the vulnerability scan.
+        ///
+        /// # Working with unknown values
+        ///
+        /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+        /// additional enum variants at any time. Adding new variants is not considered
+        /// a breaking change. Applications should write their code in anticipation of:
+        ///
+        /// - New values appearing in future releases of the client library, **and**
+        /// - New values received dynamically, without application changes.
+        ///
+        /// Please consult the [Working with enums] section in the user guide for some
+        /// guidelines.
+        ///
+        /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+        #[derive(Clone, Debug, PartialEq)]
+        #[non_exhaustive]
+        pub enum ScanState {
+            /// Should not be used.
+            Unspecified,
+            /// The underlying scanning system failed to execute the scan.
+            Failed,
+            /// The uploaded artifact format is unsupported by the scanning system.
+            UnsupportedFormat,
+            /// The scan has completed successfully.
+            Succeeded,
+            /// The scan was disabled.
+            Disabled,
+            /// The scan is running.
+            Running,
+            /// If set, the enum was initialized with an unknown value.
+            ///
+            /// Applications can examine the value using [ScanState::value] or
+            /// [ScanState::name].
+            UnknownValue(scan_state::UnknownValue),
+        }
+
+        #[doc(hidden)]
+        pub mod scan_state {
+            #[allow(unused_imports)]
+            use super::*;
+            #[derive(Clone, Debug, PartialEq)]
+            pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+        }
+
+        impl ScanState {
+            /// Gets the enum value.
+            ///
+            /// Returns `None` if the enum contains an unknown value deserialized from
+            /// the string representation of enums.
+            pub fn value(&self) -> std::option::Option<i32> {
+                match self {
+                    Self::Unspecified => std::option::Option::Some(0),
+                    Self::Failed => std::option::Option::Some(1),
+                    Self::UnsupportedFormat => std::option::Option::Some(2),
+                    Self::Succeeded => std::option::Option::Some(3),
+                    Self::Disabled => std::option::Option::Some(4),
+                    Self::Running => std::option::Option::Some(5),
+                    Self::UnknownValue(u) => u.0.value(),
+                }
+            }
+
+            /// Gets the enum value as a string.
+            ///
+            /// Returns `None` if the enum contains an unknown value deserialized from
+            /// the integer representation of enums.
+            pub fn name(&self) -> std::option::Option<&str> {
+                match self {
+                    Self::Unspecified => std::option::Option::Some("SCAN_STATE_UNSPECIFIED"),
+                    Self::Failed => std::option::Option::Some("FAILED"),
+                    Self::UnsupportedFormat => std::option::Option::Some("UNSUPPORTED_FORMAT"),
+                    Self::Succeeded => std::option::Option::Some("SUCCEEDED"),
+                    Self::Disabled => std::option::Option::Some("DISABLED"),
+                    Self::Running => std::option::Option::Some("RUNNING"),
+                    Self::UnknownValue(u) => u.0.name(),
+                }
+            }
+        }
+
+        impl std::default::Default for ScanState {
+            fn default() -> Self {
+                use std::convert::From;
+                Self::from(0)
+            }
+        }
+
+        impl std::fmt::Display for ScanState {
+            fn fmt(
+                &self,
+                f: &mut std::fmt::Formatter<'_>,
+            ) -> std::result::Result<(), std::fmt::Error> {
+                wkt::internal::display_enum(f, self.name(), self.value())
+            }
+        }
+
+        impl std::convert::From<i32> for ScanState {
+            fn from(value: i32) -> Self {
+                match value {
+                    0 => Self::Unspecified,
+                    1 => Self::Failed,
+                    2 => Self::UnsupportedFormat,
+                    3 => Self::Succeeded,
+                    4 => Self::Disabled,
+                    5 => Self::Running,
+                    _ => Self::UnknownValue(scan_state::UnknownValue(
+                        wkt::internal::UnknownEnumValue::Integer(value),
+                    )),
+                }
+            }
+        }
+
+        impl std::convert::From<&str> for ScanState {
+            fn from(value: &str) -> Self {
+                use std::string::ToString;
+                match value {
+                    "SCAN_STATE_UNSPECIFIED" => Self::Unspecified,
+                    "FAILED" => Self::Failed,
+                    "UNSUPPORTED_FORMAT" => Self::UnsupportedFormat,
+                    "SUCCEEDED" => Self::Succeeded,
+                    "DISABLED" => Self::Disabled,
+                    "RUNNING" => Self::Running,
+                    _ => Self::UnknownValue(scan_state::UnknownValue(
+                        wkt::internal::UnknownEnumValue::String(value.to_string()),
+                    )),
+                }
+            }
+        }
+
+        impl serde::ser::Serialize for ScanState {
+            fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+            where
+                S: serde::Serializer,
+            {
+                match self {
+                    Self::Unspecified => serializer.serialize_i32(0),
+                    Self::Failed => serializer.serialize_i32(1),
+                    Self::UnsupportedFormat => serializer.serialize_i32(2),
+                    Self::Succeeded => serializer.serialize_i32(3),
+                    Self::Disabled => serializer.serialize_i32(4),
+                    Self::Running => serializer.serialize_i32(5),
+                    Self::UnknownValue(u) => u.0.serialize(serializer),
+                }
+            }
+        }
+
+        impl<'de> serde::de::Deserialize<'de> for ScanState {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                deserializer.deserialize_any(wkt::internal::EnumVisitor::<ScanState>::new(
+                    ".google.cloud.agentregistry.v1.SkillRevision.ScanResult.ScanState",
+                ))
+            }
+        }
+    }
+
+    /// System-managed computed state.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum State {
+        /// Default value. This value is unused.
+        Unspecified,
+        /// The revision is being created.
+        Creating,
+        /// The revision is active.
+        Active,
+        /// The revision failed to compile or ingest.
+        Failed,
+        /// The revision is being deleted.
+        Deleting,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [State::value] or
+        /// [State::name].
+        UnknownValue(state::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod state {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl State {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Creating => std::option::Option::Some(1),
+                Self::Active => std::option::Option::Some(2),
+                Self::Failed => std::option::Option::Some(3),
+                Self::Deleting => std::option::Option::Some(4),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("STATE_UNSPECIFIED"),
+                Self::Creating => std::option::Option::Some("CREATING"),
+                Self::Active => std::option::Option::Some("ACTIVE"),
+                Self::Failed => std::option::Option::Some("FAILED"),
+                Self::Deleting => std::option::Option::Some("DELETING"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for State {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for State {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for State {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Creating,
+                2 => Self::Active,
+                3 => Self::Failed,
+                4 => Self::Deleting,
+                _ => Self::UnknownValue(state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for State {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "STATE_UNSPECIFIED" => Self::Unspecified,
+                "CREATING" => Self::Creating,
+                "ACTIVE" => Self::Active,
+                "FAILED" => Self::Failed,
+                "DELETING" => Self::Deleting,
+                _ => Self::UnknownValue(state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for State {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Creating => serializer.serialize_i32(1),
+                Self::Active => serializer.serialize_i32(2),
+                Self::Failed => serializer.serialize_i32(3),
+                Self::Deleting => serializer.serialize_i32(4),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for State {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<State>::new(
+                ".google.cloud.agentregistry.v1.SkillRevision.State",
+            ))
+        }
+    }
+
+    /// Output only. The storage location pointer.
+    /// In standard listing, the raw zip bytes are completely excluded.
+    /// They are streamed separately via a dedicated GetSkillRevision request with
+    /// `?alt=media`.
+    /// The physical source pointing to the executable payload.
+    /// Exactly one source must be provided during creation; otherwise, the
+    /// server will return an `INVALID_ARGUMENT` error.
+    ///
+    /// Size constraints:
+    ///
+    /// - Maximum compressed ZIP size: 500 KB
+    /// - Maximum total uncompressed size: 10 MB
+    /// - Maximum individual uncompressed file size: 1 MB
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Source {
+        /// Optional. Immutable. Cloud Storage object generation URI.
+        GcsSource(std::boxed::Box<crate::model::GcsSource>),
+        /// Optional. Immutable. Direct write-only raw archive upload source.
+        ArchiveUploadSource(std::boxed::Box<crate::model::ArchiveUploadSource>),
+    }
+}
+
+/// Specifications for Cloud Storage objects.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GcsSource {
+    /// Required. Cloud Storage object URI.
+    /// Format:
+    /// `gs://{bucket_name}/{object_name}`
+    pub uri: std::string::String,
+
+    /// Optional. Cloud Storage object generation ID. If not specified, the latest
+    /// generation is used.
+    pub generation: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GcsSource {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [uri][crate::model::GcsSource::uri].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::GcsSource;
+    /// let x = GcsSource::new().set_uri("example");
+    /// ```
+    pub fn set_uri<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.uri = v.into();
+        self
+    }
+
+    /// Sets the value of [generation][crate::model::GcsSource::generation].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::GcsSource;
+    /// let x = GcsSource::new().set_generation(42);
+    /// ```
+    pub fn set_generation<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.generation = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for GcsSource {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.GcsSource"
+    }
+}
+
+/// Represents a verified Publisher of Skills.
+/// Prepopulated publishers include `publishers/cloud.google.com` and
+/// `publishers/workspace.google.com`.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct Publisher {
+    /// Identifier. Resource name of the publisher.
+    /// Format: `projects/{project}/locations/{location}/publishers/{publisher}`
+    pub name: std::string::String,
+
+    /// Required. The verified prefix (e.g. "snowflake-", "google-") associated
+    /// with this publisher. The system uses this prefix to enforce name-squatting
+    /// rules during Skill registration. Must be globally unique across all
+    /// publishers.
+    pub verified_prefix: std::string::String,
+
+    /// Optional. Human readable display name of the publisher.
+    pub display_name: std::string::String,
+
+    /// Output only. The curation tier of the publisher.
+    pub publisher_tier: crate::model::publisher::PublisherTier,
+
+    /// Optional. URI pointing to official publisher documentation.
+    pub documentation_uri: std::string::String,
+
+    /// Optional. URI pointing to the support portal or email.
+    pub support_uri: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl Publisher {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::Publisher::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Publisher;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let publisher_id = "publisher_id";
+    /// let x = Publisher::new().set_name(format!("projects/{project_id}/locations/{location_id}/publishers/{publisher_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [verified_prefix][crate::model::Publisher::verified_prefix].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Publisher;
+    /// let x = Publisher::new().set_verified_prefix("example");
+    /// ```
+    pub fn set_verified_prefix<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.verified_prefix = v.into();
+        self
+    }
+
+    /// Sets the value of [display_name][crate::model::Publisher::display_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Publisher;
+    /// let x = Publisher::new().set_display_name("example");
+    /// ```
+    pub fn set_display_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.display_name = v.into();
+        self
+    }
+
+    /// Sets the value of [publisher_tier][crate::model::Publisher::publisher_tier].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Publisher;
+    /// use google_cloud_agentregistry_v1::model::publisher::PublisherTier;
+    /// let x0 = Publisher::new().set_publisher_tier(PublisherTier::FirstParty);
+    /// let x1 = Publisher::new().set_publisher_tier(PublisherTier::ThirdParty);
+    /// let x2 = Publisher::new().set_publisher_tier(PublisherTier::Private);
+    /// ```
+    pub fn set_publisher_tier<T: std::convert::Into<crate::model::publisher::PublisherTier>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.publisher_tier = v.into();
+        self
+    }
+
+    /// Sets the value of [documentation_uri][crate::model::Publisher::documentation_uri].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Publisher;
+    /// let x = Publisher::new().set_documentation_uri("example");
+    /// ```
+    pub fn set_documentation_uri<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.documentation_uri = v.into();
+        self
+    }
+
+    /// Sets the value of [support_uri][crate::model::Publisher::support_uri].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::Publisher;
+    /// let x = Publisher::new().set_support_uri("example");
+    /// ```
+    pub fn set_support_uri<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.support_uri = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for Publisher {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.Publisher"
+    }
+}
+
+/// Defines additional types related to [Publisher].
+pub mod publisher {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Curation tier representing the publisher's level of verification.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum PublisherTier {
+        /// Default value. Unspecified.
+        Unspecified,
+        /// First-party Google-curated and verified global publishers.
+        FirstParty,
+        /// Third-party verified enterprise partner publishers.
+        ThirdParty,
+        /// Private publishers within the developer's workspace/project.
+        Private,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [PublisherTier::value] or
+        /// [PublisherTier::name].
+        UnknownValue(publisher_tier::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod publisher_tier {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl PublisherTier {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::FirstParty => std::option::Option::Some(1),
+                Self::ThirdParty => std::option::Option::Some(2),
+                Self::Private => std::option::Option::Some(3),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("PUBLISHER_TIER_UNSPECIFIED"),
+                Self::FirstParty => std::option::Option::Some("FIRST_PARTY"),
+                Self::ThirdParty => std::option::Option::Some("THIRD_PARTY"),
+                Self::Private => std::option::Option::Some("PRIVATE"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for PublisherTier {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for PublisherTier {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for PublisherTier {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::FirstParty,
+                2 => Self::ThirdParty,
+                3 => Self::Private,
+                _ => Self::UnknownValue(publisher_tier::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for PublisherTier {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "PUBLISHER_TIER_UNSPECIFIED" => Self::Unspecified,
+                "FIRST_PARTY" => Self::FirstParty,
+                "THIRD_PARTY" => Self::ThirdParty,
+                "PRIVATE" => Self::Private,
+                _ => Self::UnknownValue(publisher_tier::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for PublisherTier {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::FirstParty => serializer.serialize_i32(1),
+                Self::ThirdParty => serializer.serialize_i32(2),
+                Self::Private => serializer.serialize_i32(3),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for PublisherTier {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<PublisherTier>::new(
+                ".google.cloud.agentregistry.v1.Publisher.PublisherTier",
+            ))
+        }
+    }
+}
+
+/// Once the SkillEncryptionSpec is configured, new Skill payloads are protected
+/// using the provided customer-managed encryption key instead of a
+/// Google-managed encryption key.
+///
+/// SkillEncryptionSpec cannot be set if any Skills have already been created
+/// in the project and location.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SkillEncryptionSpec {
+    /// Identifier. Resource name of the SkillEncryptionSpec.
+    /// Format: `projects/{project}/locations/{location}/skillEncryptionSpec`
+    pub name: std::string::String,
+
+    /// Required. The Cloud KMS CryptoKey resource name used to protect Skill
+    /// payloads in this project and location.
+    /// This field can be set or updated only when no Skills exist in the target
+    /// project and location. Once any Skill exists in the location, updating this
+    /// field is rejected with `FAILED_PRECONDITION`.
+    /// Format:
+    /// `projects/{project}/locations/{location}/keyRings/{keyRing}/cryptoKeys/{cryptoKey}`
+    pub crypto_key_name: std::string::String,
+
+    /// Output only. Creation timestamp.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. Most recent update timestamp.
+    pub update_time: std::option::Option<wkt::Timestamp>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SkillEncryptionSpec {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SkillEncryptionSpec::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillEncryptionSpec;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// let x = SkillEncryptionSpec::new().set_name(format!("projects/{project_id}/locations/{location_id}/skillEncryptionSpec"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [crypto_key_name][crate::model::SkillEncryptionSpec::crypto_key_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillEncryptionSpec;
+    /// let x = SkillEncryptionSpec::new().set_crypto_key_name("example");
+    /// ```
+    pub fn set_crypto_key_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.crypto_key_name = v.into();
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::SkillEncryptionSpec::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillEncryptionSpec;
+    /// use wkt::Timestamp;
+    /// let x = SkillEncryptionSpec::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::SkillEncryptionSpec::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillEncryptionSpec;
+    /// use wkt::Timestamp;
+    /// let x = SkillEncryptionSpec::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = SkillEncryptionSpec::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_time][crate::model::SkillEncryptionSpec::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillEncryptionSpec;
+    /// use wkt::Timestamp;
+    /// let x = SkillEncryptionSpec::new().set_update_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_update_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_time][crate::model::SkillEncryptionSpec::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_agentregistry_v1::model::SkillEncryptionSpec;
+    /// use wkt::Timestamp;
+    /// let x = SkillEncryptionSpec::new().set_or_clear_update_time(Some(Timestamp::default()/* use setters */));
+    /// let x = SkillEncryptionSpec::new().set_or_clear_update_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_update_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for SkillEncryptionSpec {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.agentregistry.v1.SkillEncryptionSpec"
+    }
+}
+
+/// The type of search to perform. Additional search types may be supported in
+/// the future.
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum SearchType {
+    /// Invalid search type.
+    Unspecified,
+    /// Search for a keyword across all searchable fields.
+    Keyword,
+    /// Search based on the meaning and intent of a natural language query.
+    Semantic,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [SearchType::value] or
+    /// [SearchType::name].
+    UnknownValue(search_type::UnknownValue),
+}
+
+#[doc(hidden)]
+pub mod search_type {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+impl SearchType {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::Keyword => std::option::Option::Some(1),
+            Self::Semantic => std::option::Option::Some(2),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => std::option::Option::Some("SEARCH_TYPE_UNSPECIFIED"),
+            Self::Keyword => std::option::Option::Some("KEYWORD"),
+            Self::Semantic => std::option::Option::Some("SEMANTIC"),
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+impl std::default::Default for SearchType {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+impl std::fmt::Display for SearchType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+impl std::convert::From<i32> for SearchType {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::Keyword,
+            2 => Self::Semantic,
+            _ => Self::UnknownValue(search_type::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+impl std::convert::From<&str> for SearchType {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "SEARCH_TYPE_UNSPECIFIED" => Self::Unspecified,
+            "KEYWORD" => Self::Keyword,
+            "SEMANTIC" => Self::Semantic,
+            _ => Self::UnknownValue(search_type::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+impl serde::ser::Serialize for SearchType {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::Keyword => serializer.serialize_i32(1),
+            Self::Semantic => serializer.serialize_i32(2),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> serde::de::Deserialize<'de> for SearchType {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<SearchType>::new(
+            ".google.cloud.agentregistry.v1.SearchType",
+        ))
+    }
+}
+
+/// The severity of the finding.
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum Severity {
+    /// This value is used for findings when a source doesn't write a severity
+    /// value.
+    Unspecified,
+    /// Critical severity.
+    Critical,
+    /// High severity.
+    High,
+    /// Medium severity.
+    Medium,
+    /// Low severity.
+    Low,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [Severity::value] or
+    /// [Severity::name].
+    UnknownValue(severity::UnknownValue),
+}
+
+#[doc(hidden)]
+pub mod severity {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+impl Severity {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::Critical => std::option::Option::Some(1),
+            Self::High => std::option::Option::Some(2),
+            Self::Medium => std::option::Option::Some(3),
+            Self::Low => std::option::Option::Some(4),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => std::option::Option::Some("SEVERITY_UNSPECIFIED"),
+            Self::Critical => std::option::Option::Some("SEVERITY_CRITICAL"),
+            Self::High => std::option::Option::Some("SEVERITY_HIGH"),
+            Self::Medium => std::option::Option::Some("SEVERITY_MEDIUM"),
+            Self::Low => std::option::Option::Some("SEVERITY_LOW"),
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+impl std::default::Default for Severity {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+impl std::fmt::Display for Severity {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+impl std::convert::From<i32> for Severity {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::Critical,
+            2 => Self::High,
+            3 => Self::Medium,
+            4 => Self::Low,
+            _ => Self::UnknownValue(severity::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+impl std::convert::From<&str> for Severity {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "SEVERITY_UNSPECIFIED" => Self::Unspecified,
+            "SEVERITY_CRITICAL" => Self::Critical,
+            "SEVERITY_HIGH" => Self::High,
+            "SEVERITY_MEDIUM" => Self::Medium,
+            "SEVERITY_LOW" => Self::Low,
+            _ => Self::UnknownValue(severity::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+impl serde::ser::Serialize for Severity {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::Critical => serializer.serialize_i32(1),
+            Self::High => serializer.serialize_i32(2),
+            Self::Medium => serializer.serialize_i32(3),
+            Self::Low => serializer.serialize_i32(4),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> serde::de::Deserialize<'de> for Severity {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<Severity>::new(
+            ".google.cloud.agentregistry.v1.Severity",
+        ))
     }
 }

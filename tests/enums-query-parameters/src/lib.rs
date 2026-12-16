@@ -69,10 +69,13 @@ pub async fn run() -> Result<()> {
         assert!(!execution.labels.is_empty(), "{execution:?}");
     }
 
-    delete_test_workflow(parent).await
+    if let Err(e) = delete_test_workflow(&parent).await {
+        tracing::warn!("error deleting test workflow {parent}: {e:?}");
+    }
+    Ok(())
 }
 
-async fn delete_test_workflow(name: String) -> Result<()> {
+async fn delete_test_workflow(name: &str) -> Result<()> {
     let client = workflow_client().await?;
     client
         .delete_workflow()

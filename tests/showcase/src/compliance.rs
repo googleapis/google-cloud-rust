@@ -103,8 +103,7 @@ async fn repeat_data_query(client: &Compliance) -> Result<()> {
         .await?;
     tracing::info!("response: {response:?}");
     assert_eq!(response.binding_uri, "/v1beta1/repeat:query");
-    let got = workaround_bug_2198(response);
-    assert_eq!(got, request);
+    assert_eq!(response.request, Some(request));
     Ok(())
 }
 
@@ -126,8 +125,7 @@ async fn repeat_data_simple_path(client: &Compliance) -> Result<()> {
         "{}",
         response.binding_uri
     );
-    let got = workaround_bug_2198(response);
-    assert_eq!(got, request);
+    assert_eq!(response.request, Some(request));
     Ok(())
 }
 
@@ -144,8 +142,7 @@ async fn repeat_data_path_resource(client: &Compliance) -> Result<()> {
         response.binding_uri,
         "/v1beta1/repeat/{info.f_string=first/*}/{info.f_child.f_string=second/*}/bool/{info.f_bool}:pathresource"
     );
-    let got = workaround_bug_2198(response);
-    assert_eq!(got, request);
+    assert_eq!(response.request, Some(request));
     Ok(())
 }
 
@@ -162,8 +159,7 @@ async fn repeat_data_path_trailing_resource(client: &Compliance) -> Result<()> {
         response.binding_uri,
         "/v1beta1/repeat/{info.f_string=first/*}/{info.f_child.f_string=second/**}:pathtrailingresource"
     );
-    let got = workaround_bug_2198(response);
-    assert_eq!(got, request);
+    assert_eq!(response.request, Some(request));
     Ok(())
 }
 
@@ -352,15 +348,6 @@ async fn binding_error_has_all_failed_paths(client: &Compliance) -> Result<()> {
         .expect("should be a BindingError");
     assert!(b.paths.len() >= 2, "{}", b.paths.len());
     Ok(())
-}
-
-fn workaround_bug_2198(response: RepeatResponse) -> RepeatRequest {
-    // TODO(#2198) - fix encoding of `bytes` fields in query parameters.
-    let mut got = response
-        .request
-        .expect("the response should echo `request`");
-    got.info = got.info.map(|i| i.set_f_bytes(bytes_payload()));
-    got
 }
 
 fn bytes_payload() -> bytes::Bytes {

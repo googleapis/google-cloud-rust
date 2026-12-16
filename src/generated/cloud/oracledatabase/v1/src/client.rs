@@ -90,7 +90,9 @@ impl OracleDatabase {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::OracleDatabase + 'static,
@@ -1645,6 +1647,43 @@ impl OracleDatabase {
     /// ```
     pub fn create_odb_dns_zone(&self) -> super::builder::oracle_database::CreateOdbDnsZone {
         super::builder::oracle_database::CreateOdbDnsZone::new(self.inner.clone())
+    }
+
+    /// Updates the `labels` of a single ODB DNS Zone.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_oracledatabase_v1::client::OracleDatabase;
+    /// use google_cloud_lro::Poller;
+    /// # extern crate wkt as google_cloud_wkt;
+    /// use google_cloud_wkt::FieldMask;
+    /// use google_cloud_oracledatabase_v1::model::OdbDnsZone;
+    /// use google_cloud_oracledatabase_v1::Result;
+    /// async fn sample(
+    ///    client: &OracleDatabase, project_id: &str, location_id: &str, odb_network_id: &str, odb_dns_zone_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.update_odb_dns_zone()
+    ///         .set_odb_dns_zone(
+    ///             OdbDnsZone::new().set_name(format!("projects/{project_id}/locations/{location_id}/odbNetworks/{odb_network_id}/odbDnsZones/{odb_dns_zone_id}"))/* set fields */
+    ///         )
+    ///         .set_update_mask(FieldMask::default().set_paths(["updated.field.path1", "updated.field.path2"]))
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn update_odb_dns_zone(&self) -> super::builder::oracle_database::UpdateOdbDnsZone {
+        super::builder::oracle_database::UpdateOdbDnsZone::new(self.inner.clone())
     }
 
     /// Deletes a single ODB DNS Zone.

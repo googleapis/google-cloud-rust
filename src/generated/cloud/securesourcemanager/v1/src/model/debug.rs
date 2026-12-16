@@ -149,6 +149,7 @@ impl std::fmt::Debug for super::repository::ScanConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("ScanConfig");
         debug_struct.field("secret_scan_config", &self.secret_scan_config);
+        debug_struct.field("vulnerability_scan_config", &self.vulnerability_scan_config);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -168,6 +169,17 @@ impl std::fmt::Debug for super::repository::scan_config::SecretScanConfig {
     }
 }
 
+impl std::fmt::Debug for super::repository::scan_config::VulnerabilityScanConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("VulnerabilityScanConfig");
+        debug_struct.field("enabled", &self.enabled);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
 impl std::fmt::Debug for super::Hook {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("Hook");
@@ -180,6 +192,7 @@ impl std::fmt::Debug for super::Hook {
         debug_struct.field("uid", &self.uid);
         debug_struct.field("push_option", &self.push_option);
         debug_struct.field("sensitive_query_string", &self.sensitive_query_string);
+        debug_struct.field("service_account_auth", &self.service_account_auth);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }

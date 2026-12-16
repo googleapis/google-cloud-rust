@@ -4143,6 +4143,7 @@ impl Scope {
     /// use google_cloud_apphub_v1::model::scope::Type;
     /// let x0 = Scope::new().set_type(Type::Regional);
     /// let x1 = Scope::new().set_type(Type::Global);
+    /// let x2 = Scope::new().set_type(Type::MultiRegional);
     /// ```
     pub fn set_type<T: std::convert::Into<crate::model::scope::Type>>(mut self, v: T) -> Self {
         self.r#type = v.into();
@@ -4185,6 +4186,8 @@ pub mod scope {
         Regional,
         /// Global type.
         Global,
+        /// Multi-regional type.
+        MultiRegional,
         /// If set, the enum was initialized with an unknown value.
         ///
         /// Applications can examine the value using [Type::value] or
@@ -4210,6 +4213,7 @@ pub mod scope {
                 Self::Unspecified => std::option::Option::Some(0),
                 Self::Regional => std::option::Option::Some(1),
                 Self::Global => std::option::Option::Some(2),
+                Self::MultiRegional => std::option::Option::Some(3),
                 Self::UnknownValue(u) => u.0.value(),
             }
         }
@@ -4223,6 +4227,7 @@ pub mod scope {
                 Self::Unspecified => std::option::Option::Some("TYPE_UNSPECIFIED"),
                 Self::Regional => std::option::Option::Some("REGIONAL"),
                 Self::Global => std::option::Option::Some("GLOBAL"),
+                Self::MultiRegional => std::option::Option::Some("MULTI_REGIONAL"),
                 Self::UnknownValue(u) => u.0.name(),
             }
         }
@@ -4247,6 +4252,7 @@ pub mod scope {
                 0 => Self::Unspecified,
                 1 => Self::Regional,
                 2 => Self::Global,
+                3 => Self::MultiRegional,
                 _ => Self::UnknownValue(r#type::UnknownValue(
                     wkt::internal::UnknownEnumValue::Integer(value),
                 )),
@@ -4261,6 +4267,7 @@ pub mod scope {
                 "TYPE_UNSPECIFIED" => Self::Unspecified,
                 "REGIONAL" => Self::Regional,
                 "GLOBAL" => Self::Global,
+                "MULTI_REGIONAL" => Self::MultiRegional,
                 _ => Self::UnknownValue(r#type::UnknownValue(
                     wkt::internal::UnknownEnumValue::String(value.to_string()),
                 )),
@@ -4277,6 +4284,7 @@ pub mod scope {
                 Self::Unspecified => serializer.serialize_i32(0),
                 Self::Regional => serializer.serialize_i32(1),
                 Self::Global => serializer.serialize_i32(2),
+                Self::MultiRegional => serializer.serialize_i32(3),
                 Self::UnknownValue(u) => u.0.serialize(serializer),
             }
         }
