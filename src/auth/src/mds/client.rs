@@ -253,9 +253,8 @@ impl AccessTokenRequest {
         // define a default retry policy, we can skip retrying this case.
         let body = self.client.send(request, error_message).await?;
 
-        // Decoding errors are not transient. Typically they indicate a badly
-        // configured MDS endpoint, or DNS redirecting the request to a random
-        // server, e.g., ISPs that redirect unknown services to HTTP.
+        // Decoding errors are not transient; they typically indicate a
+        // misconfigured MDS endpoint or an unexpected response payload.
         let response = serde_json::from_slice::<MDSTokenResponse>(&body).map_err(non_retryable)?;
 
         Ok(Token {
