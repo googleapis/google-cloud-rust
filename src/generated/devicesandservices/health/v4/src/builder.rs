@@ -236,6 +236,12 @@ pub mod data_points_service {
             self.0.request.filter = v.into();
             self
         }
+
+        /// Sets the value of [data_source_family][crate::model::ListDataPointsRequest::data_source_family].
+        pub fn set_data_source_family<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.data_source_family = v.into();
+            self
+        }
     }
 
     #[doc(hidden)]
@@ -938,9 +944,13 @@ pub mod data_points_service {
     /// ```
     /// # use google_devicesandservices_health_v4::builder::data_points_service::DailyRollUpDataPoints;
     /// # async fn sample() -> google_devicesandservices_health_v4::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
     ///
     /// let builder = prepare_request_builder();
-    /// let response = builder.send().await?;
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
     /// # Ok(()) }
     ///
     /// fn prepare_request_builder() -> DailyRollUpDataPoints {
@@ -979,6 +989,34 @@ pub mod data_points_service {
                 .daily_roll_up_data_points(self.0.request, self.0.options)
                 .await
                 .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::DailyRollUpDataPointsResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::DailyRollUpDataPointsResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
         }
 
         /// Sets the value of [parent][crate::model::DailyRollUpDataPointsRequest::parent].

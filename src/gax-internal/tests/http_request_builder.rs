@@ -49,7 +49,6 @@ mod tests {
             .respond_with(httptest::responders::status_code(404).body("NOT FOUND")),
         );
         let mut config = ClientConfig::default();
-        config.disable_follow_redirects = true;
         config.cred = Some(Anonymous::new().build());
         let client = ReqwestClient::new(config, &server.url_str("/")).await?;
 

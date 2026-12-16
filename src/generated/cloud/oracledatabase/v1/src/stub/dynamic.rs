@@ -329,6 +329,12 @@ pub trait OracleDatabase: std::fmt::Debug + Send + Sync {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
 
+    async fn update_odb_dns_zone(
+        &self,
+        req: crate::model::UpdateOdbDnsZoneRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
+
     async fn delete_odb_dns_zone(
         &self,
         req: crate::model::DeleteOdbDnsZoneRequest,
@@ -1176,6 +1182,15 @@ impl<T: super::OracleDatabase> OracleDatabase for T {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
         T::create_odb_dns_zone(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn update_odb_dns_zone(
+        &self,
+        req: crate::model::UpdateOdbDnsZoneRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        T::update_odb_dns_zone(self, req, options).await
     }
 
     /// Forwards the call to the implementation provided by `T`.

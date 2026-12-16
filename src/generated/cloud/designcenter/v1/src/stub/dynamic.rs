@@ -311,6 +311,14 @@ pub trait DesignCenter: std::fmt::Debug + Send + Sync {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<crate::model::ListSharedTemplateRevisionsResponse>>;
 
+    async fn fetch_shared_template_revision_assessment_report(
+        &self,
+        req: crate::model::FetchSharedTemplateRevisionAssessmentReportRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::FetchSharedTemplateRevisionAssessmentReportResponse>,
+    >;
+
     async fn create_catalog_template_revision(
         &self,
         req: crate::model::CreateCatalogTemplateRevisionRequest,
@@ -328,6 +336,14 @@ pub trait DesignCenter: std::fmt::Debug + Send + Sync {
         req: crate::model::ListCatalogTemplateRevisionsRequest,
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<crate::model::ListCatalogTemplateRevisionsResponse>>;
+
+    async fn fetch_catalog_template_revision_assessment_report(
+        &self,
+        req: crate::model::FetchCatalogTemplateRevisionAssessmentReportRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::FetchCatalogTemplateRevisionAssessmentReportResponse>,
+    >;
 
     async fn delete_catalog_template_revision(
         &self,
@@ -1014,6 +1030,17 @@ impl<T: super::DesignCenter> DesignCenter for T {
     }
 
     /// Forwards the call to the implementation provided by `T`.
+    async fn fetch_shared_template_revision_assessment_report(
+        &self,
+        req: crate::model::FetchSharedTemplateRevisionAssessmentReportRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::FetchSharedTemplateRevisionAssessmentReportResponse>,
+    > {
+        T::fetch_shared_template_revision_assessment_report(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
     async fn create_catalog_template_revision(
         &self,
         req: crate::model::CreateCatalogTemplateRevisionRequest,
@@ -1038,6 +1065,17 @@ impl<T: super::DesignCenter> DesignCenter for T {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<crate::model::ListCatalogTemplateRevisionsResponse>> {
         T::list_catalog_template_revisions(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn fetch_catalog_template_revision_assessment_report(
+        &self,
+        req: crate::model::FetchCatalogTemplateRevisionAssessmentReportRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::FetchCatalogTemplateRevisionAssessmentReportResponse>,
+    > {
+        T::fetch_catalog_template_revision_assessment_report(self, req, options).await
     }
 
     /// Forwards the call to the implementation provided by `T`.

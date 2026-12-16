@@ -46803,6 +46803,129 @@ impl wkt::message::Message for GetOdbDnsZoneRequest {
     }
 }
 
+/// The request for `OdbDnsZone.Update`.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct UpdateOdbDnsZoneRequest {
+    /// Optional. A mask specifying which fields in the OdbDnsZone should be
+    /// updated. A field specified in the mask is updated. If a mask isn't
+    /// provided, the service treats this as an implied field mask equivalent to
+    /// all fields that are populated (have a non-empty value). To clear or unset a
+    /// field, the field must be explicitly specified in the `update_mask`.
+    pub update_mask: std::option::Option<wkt::FieldMask>,
+
+    /// Required. The resource being updated. Note only labels can be updated.
+    /// The provided labels will completely replace the existing labels.
+    /// Any existing label keys that are not included in the update request will be
+    /// deleted. Not providing labels and update_mask will not update the labels.
+    /// To clear all labels, specify `labels` in the `update_mask` and omit or
+    /// leave the `labels` field empty in the update request.
+    pub odb_dns_zone: std::option::Option<crate::model::OdbDnsZone>,
+
+    /// Optional. An optional ID to identify the request. This value is used to
+    /// identify duplicate requests. If you make a request with the same request ID
+    /// and the original request is still in progress or completed, the server
+    /// ignores the second request. This prevents clients from
+    /// accidentally creating duplicate commitments.
+    ///
+    /// The request ID must be a valid UUID with the exception that zero UUID is
+    /// not supported (00000000-0000-0000-0000-000000000000).
+    pub request_id: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl UpdateOdbDnsZoneRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [update_mask][crate::model::UpdateOdbDnsZoneRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_oracledatabase_v1::model::UpdateOdbDnsZoneRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateOdbDnsZoneRequest::new().set_update_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_update_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_mask][crate::model::UpdateOdbDnsZoneRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_oracledatabase_v1::model::UpdateOdbDnsZoneRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateOdbDnsZoneRequest::new().set_or_clear_update_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = UpdateOdbDnsZoneRequest::new().set_or_clear_update_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [odb_dns_zone][crate::model::UpdateOdbDnsZoneRequest::odb_dns_zone].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_oracledatabase_v1::model::UpdateOdbDnsZoneRequest;
+    /// use google_cloud_oracledatabase_v1::model::OdbDnsZone;
+    /// let x = UpdateOdbDnsZoneRequest::new().set_odb_dns_zone(OdbDnsZone::default()/* use setters */);
+    /// ```
+    pub fn set_odb_dns_zone<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::OdbDnsZone>,
+    {
+        self.odb_dns_zone = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [odb_dns_zone][crate::model::UpdateOdbDnsZoneRequest::odb_dns_zone].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_oracledatabase_v1::model::UpdateOdbDnsZoneRequest;
+    /// use google_cloud_oracledatabase_v1::model::OdbDnsZone;
+    /// let x = UpdateOdbDnsZoneRequest::new().set_or_clear_odb_dns_zone(Some(OdbDnsZone::default()/* use setters */));
+    /// let x = UpdateOdbDnsZoneRequest::new().set_or_clear_odb_dns_zone(None::<OdbDnsZone>);
+    /// ```
+    pub fn set_or_clear_odb_dns_zone<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::OdbDnsZone>,
+    {
+        self.odb_dns_zone = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [request_id][crate::model::UpdateOdbDnsZoneRequest::request_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_oracledatabase_v1::model::UpdateOdbDnsZoneRequest;
+    /// let x = UpdateOdbDnsZoneRequest::new().set_request_id("example");
+    /// ```
+    pub fn set_request_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.request_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for UpdateOdbDnsZoneRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.oracledatabase.v1.UpdateOdbDnsZoneRequest"
+    }
+}
+
 /// Represents OdbNetwork resource.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]

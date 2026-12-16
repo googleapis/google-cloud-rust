@@ -308,6 +308,342 @@ where
     }
 
     #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn create_skill(
+        &self,
+        req: crate::model::CreateSkillRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::create_skill",
+            self.inner.create_skill(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn get_skill(
+        &self,
+        req: crate::model::GetSkillRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::Skill>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::get_skill",
+            self.inner.get_skill(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn update_skill(
+        &self,
+        req: crate::model::UpdateSkillRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::update_skill",
+            self.inner.update_skill(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn delete_skill(
+        &self,
+        req: crate::model::DeleteSkillRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::delete_skill",
+            self.inner.delete_skill(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn list_skills(
+        &self,
+        req: crate::model::ListSkillsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::ListSkillsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::list_skills",
+            self.inner.list_skills(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn search_skills(
+        &self,
+        req: crate::model::SearchSkillsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SearchSkillsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::search_skills",
+            self.inner.search_skills(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn create_skill_revision(
+        &self,
+        req: crate::model::CreateSkillRevisionRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::create_skill_revision",
+            self.inner.create_skill_revision(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn get_skill_revision(
+        &self,
+        req: crate::model::GetSkillRevisionRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SkillRevision>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::get_skill_revision",
+            self.inner.get_skill_revision(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn delete_skill_revision(
+        &self,
+        req: crate::model::DeleteSkillRevisionRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::delete_skill_revision",
+            self.inner.delete_skill_revision(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn list_skill_revisions(
+        &self,
+        req: crate::model::ListSkillRevisionsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::ListSkillRevisionsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::list_skill_revisions",
+            self.inner.list_skill_revisions(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn get_publisher(
+        &self,
+        req: crate::model::GetPublisherRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::Publisher>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::get_publisher",
+            self.inner.get_publisher(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn list_publishers(
+        &self,
+        req: crate::model::ListPublishersRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::ListPublishersResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::list_publishers",
+            self.inner.list_publishers(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn get_ai_application(
+        &self,
+        req: crate::model::GetAiApplicationRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::AiApplication>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::get_ai_application",
+            self.inner.get_ai_application(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn list_ai_applications(
+        &self,
+        req: crate::model::ListAiApplicationsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::ListAiApplicationsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::list_ai_applications",
+            self.inner.list_ai_applications(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn get_ai_application_agent(
+        &self,
+        req: crate::model::GetAiApplicationAgentRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::Agent>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::get_ai_application_agent",
+            self.inner.get_ai_application_agent(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn list_ai_application_agents(
+        &self,
+        req: crate::model::ListAiApplicationAgentsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::ListAiApplicationAgentsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::list_ai_application_agents",
+            self.inner.list_ai_application_agents(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn get_ai_application_mcp_server(
+        &self,
+        req: crate::model::GetAiApplicationMcpServerRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::McpServer>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::get_ai_application_mcp_server",
+            self.inner.get_ai_application_mcp_server(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn list_ai_application_mcp_servers(
+        &self,
+        req: crate::model::ListAiApplicationMcpServersRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::ListAiApplicationMcpServersResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::list_ai_application_mcp_servers",
+            self.inner.list_ai_application_mcp_servers(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn get_finding(
+        &self,
+        req: crate::model::GetFindingRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::Finding>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::get_finding",
+            self.inner.get_finding(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn list_findings(
+        &self,
+        req: crate::model::ListFindingsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::ListFindingsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::list_findings",
+            self.inner.list_findings(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn get_ai_application_endpoint(
+        &self,
+        req: crate::model::GetAiApplicationEndpointRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::Endpoint>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::get_ai_application_endpoint",
+            self.inner.get_ai_application_endpoint(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn list_ai_application_endpoints(
+        &self,
+        req: crate::model::ListAiApplicationEndpointsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::ListAiApplicationEndpointsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::list_ai_application_endpoints",
+            self.inner.list_ai_application_endpoints(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn get_skill_encryption_spec(
+        &self,
+        req: crate::model::GetSkillEncryptionSpecRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::SkillEncryptionSpec>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::get_skill_encryption_spec",
+            self.inner.get_skill_encryption_spec(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn update_skill_encryption_spec(
+        &self,
+        req: crate::model::UpdateSkillEncryptionSpecRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::AgentRegistry::update_skill_encryption_spec",
+            self.inner.update_skill_encryption_spec(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
     async fn list_locations(
         &self,
         req: google_cloud_location::model::ListLocationsRequest,

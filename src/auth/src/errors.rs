@@ -84,15 +84,19 @@ pub(crate) fn from_http_error(err: reqwest::Error, msg: &str) -> CredentialsErro
     CredentialsError::new(transient, msg, err)
 }
 
+// We only call this function when a request fails.
 pub(crate) async fn from_http_response(response: reqwest::Response, msg: &str) -> CredentialsError {
-    let err = response
-        .error_for_status_ref()
-        .expect_err("this function is only called on errors");
-    let body = response.text().await;
-    let transient = crate::errors::is_retryable(&err);
-    match body {
-        Err(e) => CredentialsError::new(transient, msg, e),
-        Ok(b) => CredentialsError::new(transient, format!("{msg}, body=<{b}>"), err),
+    let status = response.status();
+    let err = response.error_for_status_ref().err();
+    let transient = err.as_ref().is_some_and(is_retryable);
+    let body = match response.text().await {
+        Ok(b) => b,
+        Err(e) => return CredentialsError::new(transient, format!("{msg}, status={status}"), e),
+    };
+    match err {
+        Some(err) => CredentialsError::new(transient, format!("{msg}, body=<{body}>"), err),
+        // This is for 3xx redirects (not treated as errors by `reqwest`).
+        None => CredentialsError::from_msg(false, format!("{msg}, status={status}, body=<{body}>")),
     }
 }
 
@@ -126,14 +130,11 @@ pub(crate) fn is_gax_error_retryable(err: &GaxError) -> bool {
 }
 
 fn is_retryable(err: &reqwest::Error) -> bool {
-    if err.is_connect() {
-        // Connection errors are transient more often than not. A bad
-        // configuration can point to a non-existing service, and that will
-        // never recover. However: (1) we expect this to be rare, and (2) this
-        // is what limiting retry policies and backoff policies handle.
-        return true;
-    }
-    if err.is_request() {
+    if err.is_connect() || err.is_request() || err.is_timeout() {
+        // Connection, request, and timeout errors are transient more often than
+        // not. A bad configuration can point to a non-existing service, and
+        // that will never recover. However: (1) we expect this to be rare, and
+        // (2) this is what limiting retry policies and backoff policies handle.
         return true;
     }
     err.status().is_some_and(is_retryable_code)
@@ -153,6 +154,7 @@ mod tests {
     use super::*;
     use bytes::Bytes;
     use http::HeaderMap;
+    use reqwest::{Client, redirect::Policy};
     use std::num::ParseIntError;
     use test_case::test_case;
 
@@ -192,6 +194,7 @@ mod tests {
 
     #[test_case(GaxError::http(503, HeaderMap::new(), Bytes::from("test")), true ; "retryable http status")]
     #[test_case(GaxError::http(404, HeaderMap::new(), Bytes::from("test")), false ; "non-retryable http status")]
+    #[test_case(GaxError::http(302, HeaderMap::new(), Bytes::from("test")), false ; "redirect http status")]
     #[test_case(GaxError::authentication(CredentialsError::new(true, "msg", "NaN".parse::<u32>().unwrap_err())), true ; "transient credentials error")]
     #[test_case(GaxError::authentication(CredentialsError::new(false, "msg", "NaN".parse::<u32>().unwrap_err())), false ; "permanent credentials error")]
     #[test_case(GaxError::io("some io error"), false ; "io error fallback")]
@@ -199,5 +202,39 @@ mod tests {
     fn test_is_gax_error_retryable(gax_err: GaxError, expected: bool) {
         let cred_err = from_gax_error(gax_err, "some msg");
         assert_eq!(cred_err.is_transient(), expected);
+    }
+
+    #[test_case(StatusCode::FOUND ; "302 found")]
+    #[test_case(StatusCode::TEMPORARY_REDIRECT ; "307 temporary redirect")]
+    #[tokio::test]
+    async fn from_http_response_redirect_is_non_retryable(status: StatusCode) {
+        use httptest::{Expectation, Server, matchers::*, responders::*};
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/redirect")).respond_with(
+                status_code(status.as_u16())
+                    .insert_header("Location", "http://example.invalid/other")
+                    .body("redirect body"),
+            ),
+        );
+
+        let client = Client::builder()
+            .redirect(Policy::none())
+            .build()
+            .expect("client build should succeed");
+        let response = client
+            .get(server.url("/redirect").to_string())
+            .send()
+            .await
+            .expect("request should succeed without following redirect");
+        assert_eq!(response.status(), status);
+
+        let err = from_http_response(response, "failed to fetch").await;
+        assert!(!err.is_transient(), "{err:?}");
+        let display = err.to_string();
+        assert!(display.contains("failed to fetch"), "{display}");
+        assert!(display.contains(&status.to_string()), "{display}");
+        assert!(display.contains("redirect body"), "{display}");
     }
 }

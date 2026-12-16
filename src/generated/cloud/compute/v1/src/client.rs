@@ -35,7 +35,7 @@
 ///
 /// Service for the `acceleratorTypes` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -87,7 +87,9 @@ impl AcceleratorTypes {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::AcceleratorTypes + 'static,
@@ -163,7 +165,7 @@ impl AcceleratorTypes {
 ///
 /// Service for the `addresses` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -215,7 +217,9 @@ impl Addresses {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Addresses + 'static,
@@ -322,7 +326,7 @@ impl Addresses {
 ///
 /// Service for the `advice` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -374,7 +378,9 @@ impl Advice {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Advice + 'static,
@@ -450,7 +456,7 @@ impl Advice {
 ///
 /// Service for the `autoscalers` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -502,7 +508,9 @@ impl Autoscalers {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Autoscalers + 'static,
@@ -612,7 +620,7 @@ impl Autoscalers {
 ///
 /// Service for the `backendBuckets` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -664,7 +672,9 @@ impl BackendBuckets {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::BackendBuckets + 'static,
@@ -811,7 +821,7 @@ impl BackendBuckets {
 ///
 /// Service for the `backendServices` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -863,7 +873,9 @@ impl BackendServices {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::BackendServices + 'static,
@@ -1042,7 +1054,7 @@ impl BackendServices {
 ///
 /// Service for the `crossSiteNetworks` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -1094,7 +1106,9 @@ impl CrossSiteNetworks {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::CrossSiteNetworks + 'static,
@@ -1185,7 +1199,7 @@ impl CrossSiteNetworks {
 ///
 /// Service for the `diskTypes` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -1237,7 +1251,9 @@ impl DiskTypes {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::DiskTypes + 'static,
@@ -1312,7 +1328,7 @@ impl DiskTypes {
 ///
 /// Service for the `disks` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -1364,7 +1380,9 @@ impl Disks {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Disks + 'static,
@@ -1553,7 +1571,7 @@ impl Disks {
 ///
 /// Service for the `externalVpnGateways` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -1605,7 +1623,9 @@ impl ExternalVpnGateways {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::ExternalVpnGateways + 'static,
@@ -1704,7 +1724,7 @@ impl ExternalVpnGateways {
 ///
 /// Service for the `firewallPolicies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -1756,7 +1776,9 @@ impl FirewallPolicies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::FirewallPolicies + 'static,
@@ -1913,7 +1935,7 @@ impl FirewallPolicies {
 ///
 /// Service for the `firewalls` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -1965,7 +1987,9 @@ impl Firewalls {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Firewalls + 'static,
@@ -2069,7 +2093,7 @@ impl Firewalls {
 ///
 /// Service for the `forwardingRules` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -2121,7 +2145,9 @@ impl ForwardingRules {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::ForwardingRules + 'static,
@@ -2234,7 +2260,7 @@ impl ForwardingRules {
 ///
 /// Service for the `futureReservations` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -2286,7 +2312,9 @@ impl FutureReservations {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::FutureReservations + 'static,
@@ -2387,7 +2415,7 @@ impl FutureReservations {
 ///
 /// Service for the `globalAddresses` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -2439,7 +2467,9 @@ impl GlobalAddresses {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::GlobalAddresses + 'static,
@@ -2537,7 +2567,7 @@ impl GlobalAddresses {
 ///
 /// Service for the `globalForwardingRules` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -2589,7 +2619,9 @@ impl GlobalForwardingRules {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::GlobalForwardingRules + 'static,
@@ -2696,7 +2728,7 @@ impl GlobalForwardingRules {
 ///
 /// Service for the `globalFrontendSettings` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -2748,7 +2780,9 @@ impl GlobalFrontendSettings {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::GlobalFrontendSettings + 'static,
@@ -2815,7 +2849,7 @@ impl GlobalFrontendSettings {
 ///
 /// Service for the `globalNetworkEndpointGroups` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -2867,7 +2901,9 @@ impl GlobalNetworkEndpointGroups {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::GlobalNetworkEndpointGroups + 'static,
@@ -2991,7 +3027,7 @@ impl GlobalNetworkEndpointGroups {
 ///
 /// Service for the `globalOperations` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -3043,7 +3079,9 @@ impl GlobalOperations {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::GlobalOperations + 'static,
@@ -3146,7 +3184,7 @@ impl GlobalOperations {
 ///
 /// Service for the `globalOrganizationOperations` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -3198,7 +3236,9 @@ impl GlobalOrganizationOperations {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::GlobalOrganizationOperations + 'static,
@@ -3273,7 +3313,7 @@ impl GlobalOrganizationOperations {
 ///
 /// Service for the `globalPublicDelegatedPrefixes` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -3325,7 +3365,9 @@ impl GlobalPublicDelegatedPrefixes {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::GlobalPublicDelegatedPrefixes + 'static,
@@ -3417,7 +3459,7 @@ impl GlobalPublicDelegatedPrefixes {
 ///
 /// Service for the `globalVmExtensionPolicies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -3469,7 +3511,9 @@ impl GlobalVmExtensionPolicies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::GlobalVmExtensionPolicies + 'static,
@@ -3571,7 +3615,7 @@ impl GlobalVmExtensionPolicies {
 ///
 /// Service for the `healthChecks` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -3623,7 +3667,9 @@ impl HealthChecks {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::HealthChecks + 'static,
@@ -3734,7 +3780,7 @@ impl HealthChecks {
 ///
 /// Service for the `hosts` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -3786,7 +3832,9 @@ impl Hosts {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Hosts + 'static,
@@ -3862,7 +3910,7 @@ impl Hosts {
 ///
 /// Service for the `httpHealthChecks` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -3914,7 +3962,9 @@ impl HttpHealthChecks {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::HttpHealthChecks + 'static,
@@ -4017,7 +4067,7 @@ impl HttpHealthChecks {
 ///
 /// Service for the `httpsHealthChecks` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -4069,7 +4119,9 @@ impl HttpsHealthChecks {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::HttpsHealthChecks + 'static,
@@ -4172,7 +4224,7 @@ impl HttpsHealthChecks {
 ///
 /// Service for the `imageFamilyViews` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -4224,7 +4276,9 @@ impl ImageFamilyViews {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::ImageFamilyViews + 'static,
@@ -4287,7 +4341,7 @@ impl ImageFamilyViews {
 ///
 /// Service for the `imageViews` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -4339,7 +4393,9 @@ impl ImageViews {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::ImageViews + 'static,
@@ -4407,7 +4463,7 @@ impl ImageViews {
 ///
 /// Service for the `images` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -4459,7 +4515,9 @@ impl Images {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Images + 'static,
@@ -4545,8 +4603,8 @@ impl Images {
     }
 
     /// Patches the specified image with the data included in the request.
-    /// Only the following fields can be modified: family, description,
-    /// deprecation status.
+    /// Only the following fields can be modified: family, description, and
+    /// architecture.
     pub fn patch(&self) -> super::builder::images::Patch {
         super::builder::images::Patch::new(self.inner.clone())
     }
@@ -4591,7 +4649,7 @@ impl Images {
 ///
 /// Service for the `instanceGroupManagerResizeRequests` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -4645,7 +4703,9 @@ impl InstanceGroupManagerResizeRequests {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::InstanceGroupManagerResizeRequests + 'static,
@@ -4744,7 +4804,7 @@ impl InstanceGroupManagerResizeRequests {
 ///
 /// Service for the `instanceGroupManagers` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -4796,7 +4856,9 @@ impl InstanceGroupManagers {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::InstanceGroupManagers + 'static,
@@ -5190,7 +5252,7 @@ impl InstanceGroupManagers {
 ///
 /// Service for the `instanceGroups` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -5242,7 +5304,9 @@ impl InstanceGroups {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::InstanceGroups + 'static,
@@ -5382,7 +5446,7 @@ impl InstanceGroups {
 ///
 /// Service for the `instanceSettings` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -5434,7 +5498,9 @@ impl InstanceSettings {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::InstanceSettings + 'static,
@@ -5506,7 +5572,7 @@ impl InstanceSettings {
 ///
 /// Service for the `instanceTemplates` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -5558,7 +5624,9 @@ impl InstanceTemplates {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::InstanceTemplates + 'static,
@@ -5673,7 +5741,7 @@ impl InstanceTemplates {
 ///
 /// Service for the `instances` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -5725,7 +5793,9 @@ impl Instances {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Instances + 'static,
@@ -5828,7 +5898,9 @@ impl Instances {
         super::builder::instances::DeleteNetworkInterface::new(self.inner.clone())
     }
 
-    /// Detaches a disk from an instance.
+    /// Detaches a disk from an instance. To prevent issues on subsequent reboots
+    /// of the instance, you must remove or comment out the disk's entry from
+    /// the `/etc/fstab` file, if one exists, after detaching the disk.
     pub fn detach_disk(&self) -> super::builder::instances::DetachDisk {
         super::builder::instances::DetachDisk::new(self.inner.clone())
     }
@@ -6133,7 +6205,7 @@ impl Instances {
 ///
 /// Service for the `instantSnapshotGroups` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -6185,7 +6257,9 @@ impl InstantSnapshotGroups {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::InstantSnapshotGroups + 'static,
@@ -6287,7 +6361,7 @@ impl InstantSnapshotGroups {
 ///
 /// Service for the `instantSnapshots` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -6339,7 +6413,9 @@ impl InstantSnapshots {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::InstantSnapshots + 'static,
@@ -6461,7 +6537,7 @@ impl InstantSnapshots {
 ///
 /// Service for the `interconnectAttachmentGroups` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -6513,7 +6589,9 @@ impl InterconnectAttachmentGroups {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::InterconnectAttachmentGroups + 'static,
@@ -6635,7 +6713,7 @@ impl InterconnectAttachmentGroups {
 ///
 /// Service for the `interconnectAttachments` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -6687,7 +6765,9 @@ impl InterconnectAttachments {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::InterconnectAttachments + 'static,
@@ -6794,7 +6874,7 @@ impl InterconnectAttachments {
 ///
 /// Service for the `interconnectGroups` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -6846,7 +6926,9 @@ impl InterconnectGroups {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::InterconnectGroups + 'static,
@@ -6968,7 +7050,7 @@ impl InterconnectGroups {
 ///
 /// Service for the `interconnectLocations` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -7020,7 +7102,9 @@ impl InterconnectLocations {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::InterconnectLocations + 'static,
@@ -7089,7 +7173,7 @@ impl InterconnectLocations {
 ///
 /// Service for the `interconnectRemoteLocations` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -7141,7 +7225,9 @@ impl InterconnectRemoteLocations {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::InterconnectRemoteLocations + 'static,
@@ -7211,7 +7297,7 @@ impl InterconnectRemoteLocations {
 ///
 /// Service for the `interconnects` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -7263,7 +7349,9 @@ impl Interconnects {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Interconnects + 'static,
@@ -7386,7 +7474,7 @@ impl Interconnects {
 ///
 /// Service for the `licenseCodes` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -7438,7 +7526,9 @@ impl LicenseCodes {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::LicenseCodes + 'static,
@@ -7529,7 +7619,7 @@ impl LicenseCodes {
 ///
 /// Service for the `licenses` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -7581,7 +7671,9 @@ impl Licenses {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Licenses + 'static,
@@ -7713,7 +7805,7 @@ impl Licenses {
 ///
 /// Service for the `machineImages` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -7765,7 +7857,9 @@ impl MachineImages {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::MachineImages + 'static,
@@ -7875,7 +7969,7 @@ impl MachineImages {
 ///
 /// Service for the `machineTypes` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -7927,7 +8021,9 @@ impl MachineTypes {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::MachineTypes + 'static,
@@ -8002,7 +8098,7 @@ impl MachineTypes {
 ///
 /// Service for the `managedRulesets` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -8054,7 +8150,9 @@ impl ManagedRulesets {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::ManagedRulesets + 'static,
@@ -8120,7 +8218,7 @@ impl ManagedRulesets {
 ///
 /// Service for the `networkAttachments` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -8172,7 +8270,9 @@ impl NetworkAttachments {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::NetworkAttachments + 'static,
@@ -8289,7 +8389,7 @@ impl NetworkAttachments {
 ///
 /// Service for the `networkEdgeSecurityServices` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -8341,7 +8441,9 @@ impl NetworkEdgeSecurityServices {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::NetworkEdgeSecurityServices + 'static,
@@ -8436,7 +8538,7 @@ impl NetworkEdgeSecurityServices {
 ///
 /// Service for the `networkEndpointGroups` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -8488,7 +8590,9 @@ impl NetworkEndpointGroups {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::NetworkEndpointGroups + 'static,
@@ -8623,7 +8727,7 @@ impl NetworkEndpointGroups {
 ///
 /// Service for the `networkFirewallPolicies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -8675,7 +8779,9 @@ impl NetworkFirewallPolicies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::NetworkFirewallPolicies + 'static,
@@ -8864,7 +8970,7 @@ impl NetworkFirewallPolicies {
 ///
 /// Service for the `networkProfiles` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -8916,7 +9022,9 @@ impl NetworkProfiles {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::NetworkProfiles + 'static,
@@ -8983,7 +9091,7 @@ impl NetworkProfiles {
 ///
 /// Service for the `networks` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -9035,7 +9143,9 @@ impl Networks {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Networks + 'static,
@@ -9170,7 +9280,7 @@ impl Networks {
 ///
 /// Service for the `nodeGroups` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -9222,7 +9332,9 @@ impl NodeGroups {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::NodeGroups + 'static,
@@ -9371,7 +9483,7 @@ impl NodeGroups {
 ///
 /// Service for the `nodeTemplates` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -9423,7 +9535,9 @@ impl NodeTemplates {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::NodeTemplates + 'static,
@@ -9531,7 +9645,7 @@ impl NodeTemplates {
 ///
 /// Service for the `nodeTypes` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -9583,7 +9697,9 @@ impl NodeTypes {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::NodeTypes + 'static,
@@ -9658,7 +9774,7 @@ impl NodeTypes {
 ///
 /// Service for the `organizationSecurityPolicies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -9710,7 +9826,9 @@ impl OrganizationSecurityPolicies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::OrganizationSecurityPolicies + 'static,
@@ -9940,7 +10058,7 @@ impl OrganizationSecurityPolicies {
 ///
 /// Service for the `packetMirrorings` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -9992,7 +10110,9 @@ impl PacketMirrorings {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::PacketMirrorings + 'static,
@@ -10097,7 +10217,7 @@ impl PacketMirrorings {
 ///
 /// Service for the `previewFeatures` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -10149,7 +10269,9 @@ impl PreviewFeatures {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::PreviewFeatures + 'static,
@@ -10226,7 +10348,7 @@ impl PreviewFeatures {
 ///
 /// Service for the `projectViews` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -10278,7 +10400,9 @@ impl ProjectViews {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::ProjectViews + 'static,
@@ -10346,7 +10470,7 @@ impl ProjectViews {
 ///
 /// Service for the `projects` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -10398,7 +10522,9 @@ impl Projects {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Projects + 'static,
@@ -10573,7 +10699,7 @@ impl Projects {
 ///
 /// Service for the `publicAdvertisedPrefixes` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -10625,7 +10751,9 @@ impl PublicAdvertisedPrefixes {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::PublicAdvertisedPrefixes + 'static,
@@ -10727,7 +10855,7 @@ impl PublicAdvertisedPrefixes {
 ///
 /// Service for the `publicDelegatedPrefixes` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -10779,7 +10907,9 @@ impl PublicDelegatedPrefixes {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::PublicDelegatedPrefixes + 'static,
@@ -10889,7 +11019,7 @@ impl PublicDelegatedPrefixes {
 ///
 /// Service for the `regionAutoscalers` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -10941,7 +11071,9 @@ impl RegionAutoscalers {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionAutoscalers + 'static,
@@ -11044,7 +11176,7 @@ impl RegionAutoscalers {
 ///
 /// Service for the `regionBackendBuckets` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -11096,7 +11228,9 @@ impl RegionBackendBuckets {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionBackendBuckets + 'static,
@@ -11213,7 +11347,7 @@ impl RegionBackendBuckets {
 ///
 /// Service for the `regionBackendServices` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -11265,7 +11399,9 @@ impl RegionBackendServices {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionBackendServices + 'static,
@@ -11409,7 +11545,7 @@ impl RegionBackendServices {
 ///
 /// Service for the `regionCommitments` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -11461,7 +11597,9 @@ impl RegionCommitments {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionCommitments + 'static,
@@ -11555,7 +11693,7 @@ impl RegionCommitments {
 ///
 /// Service for the `regionCompositeHealthChecks` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -11607,7 +11745,9 @@ impl RegionCompositeHealthChecks {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionCompositeHealthChecks + 'static,
@@ -11723,7 +11863,7 @@ impl RegionCompositeHealthChecks {
 ///
 /// Service for the `regionDiskTypes` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -11775,7 +11915,9 @@ impl RegionDiskTypes {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionDiskTypes + 'static,
@@ -11841,7 +11983,7 @@ impl RegionDiskTypes {
 ///
 /// Service for the `regionDisks` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -11893,7 +12035,9 @@ impl RegionDisks {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionDisks + 'static,
@@ -12064,7 +12208,7 @@ impl RegionDisks {
 ///
 /// Service for the `regionHealthAggregationPolicies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -12118,7 +12262,9 @@ impl RegionHealthAggregationPolicies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionHealthAggregationPolicies + 'static,
@@ -12232,7 +12378,7 @@ impl RegionHealthAggregationPolicies {
 ///
 /// Service for the `regionHealthCheckServices` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -12284,7 +12430,9 @@ impl RegionHealthCheckServices {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionHealthCheckServices + 'static,
@@ -12393,7 +12541,7 @@ impl RegionHealthCheckServices {
 ///
 /// Service for the `regionHealthChecks` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -12445,7 +12593,9 @@ impl RegionHealthChecks {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionHealthChecks + 'static,
@@ -12548,7 +12698,7 @@ impl RegionHealthChecks {
 ///
 /// Service for the `regionHealthSources` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -12600,7 +12750,9 @@ impl RegionHealthSources {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionHealthSources + 'static,
@@ -12713,7 +12865,7 @@ impl RegionHealthSources {
 ///
 /// Service for the `regionInstanceGroupManagerResizeRequests` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -12771,7 +12923,9 @@ impl RegionInstanceGroupManagerResizeRequests {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionInstanceGroupManagerResizeRequests + 'static,
@@ -12878,7 +13032,7 @@ impl RegionInstanceGroupManagerResizeRequests {
 ///
 /// Service for the `regionInstanceGroupManagers` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -12930,7 +13084,9 @@ impl RegionInstanceGroupManagers {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionInstanceGroupManagers + 'static,
@@ -13323,7 +13479,7 @@ impl RegionInstanceGroupManagers {
 ///
 /// Service for the `regionInstanceGroups` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -13375,7 +13531,9 @@ impl RegionInstanceGroups {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionInstanceGroups + 'static,
@@ -13468,7 +13626,7 @@ impl RegionInstanceGroups {
 ///
 /// Service for the `regionInstanceTemplates` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -13520,7 +13678,9 @@ impl RegionInstanceTemplates {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionInstanceTemplates + 'static,
@@ -13605,7 +13765,7 @@ impl RegionInstanceTemplates {
 ///
 /// Service for the `regionInstances` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -13657,7 +13817,9 @@ impl RegionInstances {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionInstances + 'static,
@@ -13724,7 +13886,7 @@ impl RegionInstances {
 ///
 /// Service for the `regionInstantSnapshotGroups` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -13776,7 +13938,9 @@ impl RegionInstantSnapshotGroups {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionInstantSnapshotGroups + 'static,
@@ -13880,7 +14044,7 @@ impl RegionInstantSnapshotGroups {
 ///
 /// Service for the `regionInstantSnapshots` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -13932,7 +14096,9 @@ impl RegionInstantSnapshots {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionInstantSnapshots + 'static,
@@ -14048,7 +14214,7 @@ impl RegionInstantSnapshots {
 ///
 /// Service for the `regionNetworkEndpointGroups` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -14100,7 +14266,9 @@ impl RegionNetworkEndpointGroups {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionNetworkEndpointGroups + 'static,
@@ -14224,7 +14392,7 @@ impl RegionNetworkEndpointGroups {
 ///
 /// Service for the `regionNetworkFirewallPolicies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -14276,7 +14444,9 @@ impl RegionNetworkFirewallPolicies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionNetworkFirewallPolicies + 'static,
@@ -14448,7 +14618,7 @@ impl RegionNetworkFirewallPolicies {
 ///
 /// Service for the `regionNotificationEndpoints` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -14500,7 +14670,9 @@ impl RegionNotificationEndpoints {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionNotificationEndpoints + 'static,
@@ -14597,7 +14769,7 @@ impl RegionNotificationEndpoints {
 ///
 /// Service for the `regionOperations` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -14649,7 +14821,9 @@ impl RegionOperations {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionOperations + 'static,
@@ -14744,7 +14918,7 @@ impl RegionOperations {
 ///
 /// Service for the `regionSecurityPolicies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -14796,7 +14970,9 @@ impl RegionSecurityPolicies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionSecurityPolicies + 'static,
@@ -14917,7 +15093,7 @@ impl RegionSecurityPolicies {
 ///
 /// Service for the `regionSnapshotSettings` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -14969,7 +15145,9 @@ impl RegionSnapshotSettings {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionSnapshotSettings + 'static,
@@ -15041,7 +15219,7 @@ impl RegionSnapshotSettings {
 ///
 /// Service for the `regionSnapshots` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -15093,7 +15271,9 @@ impl RegionSnapshots {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionSnapshots + 'static,
@@ -15213,7 +15393,7 @@ impl RegionSnapshots {
 ///
 /// Service for the `regionSslCertificates` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -15265,7 +15445,9 @@ impl RegionSslCertificates {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionSslCertificates + 'static,
@@ -15351,7 +15533,7 @@ impl RegionSslCertificates {
 ///
 /// Service for the `regionSslPolicies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -15403,7 +15585,9 @@ impl RegionSslPolicies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionSslPolicies + 'static,
@@ -15454,6 +15638,12 @@ impl RegionSslPolicies {
         super::builder::region_ssl_policies::Get::new(self.inner.clone())
     }
 
+    /// Gets the access control policy for a resource. May be empty if no such
+    /// policy or resource exists.
+    pub fn get_iam_policy(&self) -> super::builder::region_ssl_policies::GetIamPolicy {
+        super::builder::region_ssl_policies::GetIamPolicy::new(self.inner.clone())
+    }
+
     /// Creates a new policy in the specified project and region using the data
     /// included in the request.
     pub fn insert(&self) -> super::builder::region_ssl_policies::Insert {
@@ -15479,6 +15669,17 @@ impl RegionSslPolicies {
         super::builder::region_ssl_policies::Patch::new(self.inner.clone())
     }
 
+    /// Sets the access control policy on the specified resource.
+    /// Replaces any existing policy.
+    pub fn set_iam_policy(&self) -> super::builder::region_ssl_policies::SetIamPolicy {
+        super::builder::region_ssl_policies::SetIamPolicy::new(self.inner.clone())
+    }
+
+    /// Returns permissions that a caller has on the specified resource.
+    pub fn test_iam_permissions(&self) -> super::builder::region_ssl_policies::TestIamPermissions {
+        super::builder::region_ssl_policies::TestIamPermissions::new(self.inner.clone())
+    }
+
     /// Retrieves the specified region-specific Operations resource.
     pub fn get_operation(&self) -> super::builder::region_ssl_policies::GetOperation {
         super::builder::region_ssl_policies::GetOperation::new(self.inner.clone())
@@ -15502,7 +15703,7 @@ impl RegionSslPolicies {
 ///
 /// Service for the `regionTargetHttpProxies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -15554,7 +15755,9 @@ impl RegionTargetHttpProxies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionTargetHttpProxies + 'static,
@@ -15643,7 +15846,7 @@ impl RegionTargetHttpProxies {
 ///
 /// Service for the `regionTargetHttpsProxies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -15695,7 +15898,9 @@ impl RegionTargetHttpsProxies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionTargetHttpsProxies + 'static,
@@ -15800,7 +16005,7 @@ impl RegionTargetHttpsProxies {
 ///
 /// Service for the `regionTargetTcpProxies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -15852,7 +16057,9 @@ impl RegionTargetTcpProxies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionTargetTcpProxies + 'static,
@@ -15936,7 +16143,7 @@ impl RegionTargetTcpProxies {
 ///
 /// Service for the `regionUrlMaps` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -15988,7 +16195,9 @@ impl RegionUrlMaps {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionUrlMaps + 'static,
@@ -16092,7 +16301,7 @@ impl RegionUrlMaps {
 ///
 /// Service for the `regionZones` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -16144,7 +16353,9 @@ impl RegionZones {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RegionZones + 'static,
@@ -16206,7 +16417,7 @@ impl RegionZones {
 ///
 /// Service for the `regions` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -16258,7 +16469,9 @@ impl Regions {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Regions + 'static,
@@ -16359,7 +16572,7 @@ impl Regions {
 ///
 /// Service for the `reliabilityRisks` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -16411,7 +16624,9 @@ impl ReliabilityRisks {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::ReliabilityRisks + 'static,
@@ -16478,7 +16693,7 @@ impl ReliabilityRisks {
 ///
 /// Service for the `reservationBlocks` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -16530,7 +16745,9 @@ impl ReservationBlocks {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::ReservationBlocks + 'static,
@@ -16624,7 +16841,7 @@ impl ReservationBlocks {
 ///
 /// Service for the `reservationSlots` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -16676,7 +16893,9 @@ impl ReservationSlots {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::ReservationSlots + 'static,
@@ -16763,7 +16982,7 @@ impl ReservationSlots {
 ///
 /// Service for the `reservationSubBlocks` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -16815,7 +17034,9 @@ impl ReservationSubBlocks {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::ReservationSubBlocks + 'static,
@@ -16923,7 +17144,7 @@ impl ReservationSubBlocks {
 ///
 /// Service for the `reservations` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -16975,7 +17196,9 @@ impl Reservations {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Reservations + 'static,
@@ -17100,7 +17323,7 @@ impl Reservations {
 ///
 /// Service for the `resourcePolicies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -17152,7 +17375,9 @@ impl ResourcePolicies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::ResourcePolicies + 'static,
@@ -17265,7 +17490,7 @@ impl ResourcePolicies {
 ///
 /// Service for the `rolloutPlans` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -17317,7 +17542,9 @@ impl RolloutPlans {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::RolloutPlans + 'static,
@@ -17398,7 +17625,7 @@ impl RolloutPlans {
 ///
 /// Service for the `rollouts` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -17450,7 +17677,9 @@ impl Rollouts {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Rollouts + 'static,
@@ -17546,7 +17775,7 @@ impl Rollouts {
 ///
 /// Service for the `routers` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -17598,7 +17827,9 @@ impl Routers {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Routers + 'static,
@@ -17782,7 +18013,7 @@ impl Routers {
 ///
 /// Service for the `routes` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -17834,7 +18065,9 @@ impl Routes {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Routes + 'static,
@@ -17921,7 +18154,7 @@ impl Routes {
 ///
 /// Service for the `securityPolicies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -17973,7 +18206,9 @@ impl SecurityPolicies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::SecurityPolicies + 'static,
@@ -18110,7 +18345,7 @@ impl SecurityPolicies {
 ///
 /// Service for the `serviceAttachments` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -18162,7 +18397,9 @@ impl ServiceAttachments {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::ServiceAttachments + 'static,
@@ -18279,7 +18516,7 @@ impl ServiceAttachments {
 ///
 /// Service for the `snapshotSettings` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -18331,7 +18568,9 @@ impl SnapshotSettings {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::SnapshotSettings + 'static,
@@ -18403,7 +18642,7 @@ impl SnapshotSettings {
 ///
 /// Service for the `snapshots` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -18455,7 +18694,9 @@ impl Snapshots {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Snapshots + 'static,
@@ -18577,7 +18818,7 @@ impl Snapshots {
 ///
 /// Service for the `sslCertificates` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -18629,7 +18870,9 @@ impl SslCertificates {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::SslCertificates + 'static,
@@ -18721,7 +18964,7 @@ impl SslCertificates {
 ///
 /// Service for the `sslPolicies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -18773,7 +19016,9 @@ impl SslPolicies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::SslPolicies + 'static,
@@ -18832,6 +19077,12 @@ impl SslPolicies {
         super::builder::ssl_policies::Get::new(self.inner.clone())
     }
 
+    /// Gets the access control policy for a resource. May be empty if no such
+    /// policy or resource exists.
+    pub fn get_iam_policy(&self) -> super::builder::ssl_policies::GetIamPolicy {
+        super::builder::ssl_policies::GetIamPolicy::new(self.inner.clone())
+    }
+
     /// Returns the specified SSL policy resource.
     pub fn insert(&self) -> super::builder::ssl_policies::Insert {
         super::builder::ssl_policies::Insert::new(self.inner.clone())
@@ -18852,6 +19103,17 @@ impl SslPolicies {
     /// Patches the specified SSL policy with the data included in the request.
     pub fn patch(&self) -> super::builder::ssl_policies::Patch {
         super::builder::ssl_policies::Patch::new(self.inner.clone())
+    }
+
+    /// Sets the access control policy on the specified resource.
+    /// Replaces any existing policy.
+    pub fn set_iam_policy(&self) -> super::builder::ssl_policies::SetIamPolicy {
+        super::builder::ssl_policies::SetIamPolicy::new(self.inner.clone())
+    }
+
+    /// Returns permissions that a caller has on the specified resource.
+    pub fn test_iam_permissions(&self) -> super::builder::ssl_policies::TestIamPermissions {
+        super::builder::ssl_policies::TestIamPermissions::new(self.inner.clone())
     }
 
     /// Retrieves the specified Operations resource.
@@ -18877,7 +19139,7 @@ impl SslPolicies {
 ///
 /// Service for the `storagePoolTypes` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -18929,7 +19191,9 @@ impl StoragePoolTypes {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::StoragePoolTypes + 'static,
@@ -19005,7 +19269,7 @@ impl StoragePoolTypes {
 ///
 /// Service for the `storagePools` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -19057,7 +19321,9 @@ impl StoragePools {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::StoragePools + 'static,
@@ -19184,7 +19450,7 @@ impl StoragePools {
 ///
 /// Service for the `subnetworks` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -19236,7 +19502,9 @@ impl Subnetworks {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Subnetworks + 'static,
@@ -19371,7 +19639,7 @@ impl Subnetworks {
 ///
 /// Service for the `targetGrpcProxies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -19423,7 +19691,9 @@ impl TargetGrpcProxies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::TargetGrpcProxies + 'static,
@@ -19514,7 +19784,7 @@ impl TargetGrpcProxies {
 ///
 /// Service for the `targetHttpProxies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -19566,7 +19836,9 @@ impl TargetHttpProxies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::TargetHttpProxies + 'static,
@@ -19672,7 +19944,7 @@ impl TargetHttpProxies {
 ///
 /// Service for the `targetHttpsProxies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -19724,7 +19996,9 @@ impl TargetHttpsProxies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::TargetHttpsProxies + 'static,
@@ -19853,7 +20127,7 @@ impl TargetHttpsProxies {
 ///
 /// Service for the `targetInstances` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -19905,7 +20179,9 @@ impl TargetInstances {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::TargetInstances + 'static,
@@ -20008,7 +20284,7 @@ impl TargetInstances {
 ///
 /// Service for the `targetPools` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -20060,7 +20336,9 @@ impl TargetPools {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::TargetPools + 'static,
@@ -20194,7 +20472,7 @@ impl TargetPools {
 ///
 /// Service for the `targetSslProxies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -20246,7 +20524,9 @@ impl TargetSslProxies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::TargetSslProxies + 'static,
@@ -20363,7 +20643,7 @@ impl TargetSslProxies {
 ///
 /// Service for the `targetTcpProxies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -20415,7 +20695,9 @@ impl TargetTcpProxies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::TargetTcpProxies + 'static,
@@ -20523,7 +20805,7 @@ impl TargetTcpProxies {
 ///
 /// Service for the `targetVpnGateways` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -20575,7 +20857,9 @@ impl TargetVpnGateways {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::TargetVpnGateways + 'static,
@@ -20673,7 +20957,7 @@ impl TargetVpnGateways {
 ///
 /// Service for the `urlMaps` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -20725,7 +21009,9 @@ impl UrlMaps {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::UrlMaps + 'static,
@@ -20852,7 +21138,7 @@ impl UrlMaps {
 ///
 /// Service for the `vpnGateways` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -20904,7 +21190,9 @@ impl VpnGateways {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::VpnGateways + 'static,
@@ -21011,7 +21299,7 @@ impl VpnGateways {
 ///
 /// Service for the `vpnTunnels` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -21063,7 +21351,9 @@ impl VpnTunnels {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::VpnTunnels + 'static,
@@ -21160,7 +21450,7 @@ impl VpnTunnels {
 ///
 /// Service for the `wireGroups` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -21212,7 +21502,9 @@ impl WireGroups {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::WireGroups + 'static,
@@ -21302,7 +21594,7 @@ impl WireGroups {
 ///
 /// Service for the `zoneOperations` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -21354,7 +21646,9 @@ impl ZoneOperations {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::ZoneOperations + 'static,
@@ -21447,7 +21741,7 @@ impl ZoneOperations {
 ///
 /// Service for the `zoneVmExtensionPolicies` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -21499,7 +21793,9 @@ impl ZoneVmExtensionPolicies {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::ZoneVmExtensionPolicies + 'static,
@@ -21586,7 +21882,7 @@ impl ZoneVmExtensionPolicies {
 ///
 /// Service for the `zones` resource.
 ///
-/// The client library was generated with API version 2026-09-01.
+/// The client library was generated with API version 2026-11-01.
 ///
 /// # Configuration
 ///
@@ -21638,7 +21934,9 @@ impl Zones {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::Zones + 'static,

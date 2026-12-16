@@ -56,8 +56,10 @@ use {
 #[cfg(feature = "builtin-metrics")]
 use {
     crate::observability::exporter::GcpMonitoringExporter,
-    gaxi::http::reqwest::{Client, Url},
+    gaxi::http::client_builder,
+    gaxi::http::reqwest::{Response, StatusCode, Url},
     google_cloud_monitoring_v3::client::MetricService,
+    http::header::CONTENT_ENCODING,
     opentelemetry_sdk::{
         Resource,
         error::OTelSdkError,
@@ -89,6 +91,24 @@ const GCE_METADATA_HOST_ENV_VAR: &str = "GCE_METADATA_HOST";
 const DEFAULT_METADATA_ROOT: &str = "http://metadata.google.internal";
 #[cfg(feature = "builtin-metrics")]
 const INSTANCE_ZONE_METADATA_PATH: &str = "/computeMetadata/v1/instance/zone";
+#[cfg(feature = "builtin-metrics")]
+const METADATA_FLAVOR_HEADER: &str = "metadata-flavor";
+#[cfg(feature = "builtin-metrics")]
+const METADATA_FLAVOR_VALUE: &str = "Google";
+#[cfg(feature = "builtin-metrics")]
+const MAX_MDS_RESPONSE_BYTES: usize = 4 * 1024;
+#[cfg(feature = "builtin-metrics")]
+const INITIAL_MDS_BUFFER_CAPACITY: usize = 128;
+#[cfg(feature = "builtin-metrics")]
+const MAX_REGION_NAME_LENGTH: usize = 63;
+#[cfg(feature = "builtin-metrics")]
+const DEFAULT_UNIVERSE_DOMAIN: &str = "googleapis.com";
+#[cfg(feature = "builtin-metrics")]
+const UNIVERSE_DOMAIN_ENV_VAR: &str = "GOOGLE_CLOUD_UNIVERSE_DOMAIN";
+#[cfg(feature = "builtin-metrics")]
+const SPANNER_SERVICE_NAME: &str = "spanner";
+#[cfg(feature = "builtin-metrics")]
+const HTTPS_DEFAULT_PORT: u16 = 443;
 
 #[cfg(feature = "_internal-metrics")]
 #[derive(Clone, Debug)]
@@ -238,26 +258,80 @@ pub(crate) fn generate_client_hash(client_uid: &str) -> String {
     format!("{shifted:06x}")
 }
 
+/// Returns `true` if `label` is a valid lowercase GCP region label (1..=63 ASCII lowercase
+/// letters, digits, or hyphens, starting with a lowercase letter and not ending with a hyphen).
+#[cfg(feature = "builtin-metrics")]
+fn is_valid_region_label(label: &str) -> bool {
+    label.len() <= MAX_REGION_NAME_LENGTH
+        && label.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
+        && !label.ends_with('-')
+        && label
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+}
+
+/// Returns `true` if `segment` is a valid lowercase GCP project ID (including domain-scoped IDs
+/// such as `example.com:project-id`) or project number segment.
+#[cfg(feature = "builtin-metrics")]
+fn is_valid_project_segment(segment: &str) -> bool {
+    !segment.is_empty()
+        && segment.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'.' | b':')
+        })
+}
+
+/// Strips a single-character zone suffix (e.g. `"-a"` or `"-1"`) from a multi-segment zone name.
+#[cfg(feature = "builtin-metrics")]
+fn strip_zone_suffix(name: &str) -> &str {
+    let Some((prefix, suffix)) = name.rsplit_once('-') else {
+        return name;
+    };
+    let is_single_alphanumeric = matches!(
+        suffix.as_bytes(),
+        [byte] if byte.is_ascii_lowercase() || byte.is_ascii_digit()
+    );
+    if is_single_alphanumeric && prefix.contains('-') {
+        prefix
+    } else {
+        name
+    }
+}
+
 /// Parses a region name from a zone or region path/string.
 /// For example:
 /// - `"projects/12345/zones/us-central1-a"` -> `Some("us-central1")`
+/// - `"projects/12345/zones/us-central1-1"` -> `Some("us-central1")`
 /// - `"projects/12345/regions/us-central1"` -> `Some("us-central1")`
 /// - `"us-central1-a"` -> `Some("us-central1")`
 /// - `"us-central1"` -> `Some("us-central1")`
 #[cfg(feature = "builtin-metrics")]
 pub(crate) fn parse_region_from_zone_or_region(zone_or_region: &str) -> Option<&str> {
-    let trimmed = zone_or_region.trim().trim_end_matches('/');
-    if trimmed.is_empty() {
-        return None;
-    }
-    let name = trimmed.rsplit('/').next()?;
-    if let Some((prefix, suffix)) = name.rsplit_once('-')
-        && suffix.len() == 1
-        && prefix.contains('-')
-    {
-        return Some(prefix);
-    }
-    Some(name)
+    let trimmed = zone_or_region.trim_matches([' ', '\t', '\r', '\n']);
+    let trimmed = trimmed.strip_suffix('/').unwrap_or(trimmed);
+
+    let mut segments = trimmed.split('/');
+    let region = match (
+        segments.next(),
+        segments.next(),
+        segments.next(),
+        segments.next(),
+        segments.next(),
+    ) {
+        (Some(name), None, _, _, _) => strip_zone_suffix(name),
+        (Some("projects"), Some(project), Some("zones"), Some(zone), None)
+            if is_valid_project_segment(project) =>
+        {
+            strip_zone_suffix(zone)
+        }
+        (Some("projects"), Some(project), Some("regions"), Some(region), None)
+            if is_valid_project_segment(project) =>
+        {
+            region
+        }
+        _ => return None,
+    };
+
+    is_valid_region_label(region).then_some(region)
 }
 
 #[cfg(feature = "builtin-metrics")]
@@ -298,47 +372,128 @@ pub(crate) async fn resolve_client_location() -> String {
         .unwrap_or_else(|| DEFAULT_CLIENT_LOCATION.to_string())
 }
 
+/// Builds the Metadata Service instance zone URL from a configured host value.
+///
+/// Trims leading/trailing spaces and tabs, accepts an `http` or `https` origin (or bare
+/// `host[:port]` authority with an optional single trailing slash), and rejects non-HTTP(S)
+/// schemes, control characters, embedded credentials, empty ports, backslashes, or extra
+/// path/query/fragment components.
+#[cfg(feature = "builtin-metrics")]
+fn build_metadata_zone_url(host: &str) -> Option<Url> {
+    let trimmed = host.trim_matches([' ', '\t']);
+    let (scheme, rest) = match trimmed.split_once("://") {
+        Some((scheme, rest))
+            if scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https") =>
+        {
+            (scheme, rest)
+        }
+        Some(_) => return None,
+        None => ("http", trimmed),
+    };
+    let authority = rest.strip_suffix('/').unwrap_or(rest);
+    if authority.ends_with(':')
+        || authority.bytes().any(|byte| {
+            byte.is_ascii_control() || matches!(byte, b'/' | b'?' | b'#' | b'@' | b'\\')
+        })
+    {
+        return None;
+    }
+    let mut url = Url::parse(&format!("{scheme}://{authority}")).ok()?;
+    url.set_path(INSTANCE_ZONE_METADATA_PATH);
+    Some(url)
+}
+
+/// Returns `true` when the response carries exactly one `Metadata-Flavor: Google` header.
+#[cfg(feature = "builtin-metrics")]
+fn has_google_metadata_flavor(headers: &HeaderMap) -> bool {
+    let mut values = headers.get_all(METADATA_FLAVOR_HEADER).iter();
+    values.next().map(HeaderValue::as_bytes) == Some(METADATA_FLAVOR_VALUE.as_bytes())
+        && values.next().is_none()
+}
+
+/// Returns `true` when the response carries no `Content-Encoding` header or only `identity`.
+#[cfg(feature = "builtin-metrics")]
+fn has_uncompressed_content_encoding(headers: &HeaderMap) -> bool {
+    headers
+        .get_all(CONTENT_ENCODING)
+        .iter()
+        .all(|value| value.as_bytes().eq_ignore_ascii_case(b"identity"))
+}
+
+/// Streams a response body into a UTF-8 `String`, rejecting payloads larger than `max_bytes`
+/// without buffering unbounded data or truncating oversized responses.
+#[cfg(feature = "builtin-metrics")]
+async fn read_bounded_utf8_body(mut response: Response, max_bytes: usize) -> Option<String> {
+    let content_length = response.content_length();
+    if content_length.is_some_and(|length| length > max_bytes as u64) {
+        return None;
+    }
+
+    let max_initial_capacity = max_bytes.min(INITIAL_MDS_BUFFER_CAPACITY);
+    let initial_capacity = content_length.map_or(max_initial_capacity, |length| {
+        (length as usize).min(max_initial_capacity)
+    });
+    let mut body = Vec::with_capacity(initial_capacity);
+
+    while let Some(chunk) = response.chunk().await.ok()? {
+        if chunk.len() > max_bytes - body.len() {
+            return None;
+        }
+        body.extend_from_slice(&chunk);
+    }
+
+    String::from_utf8(body).ok()
+}
+
 #[cfg(feature = "builtin-metrics")]
 async fn fetch_location_from_mds() -> Option<String> {
     let timeout_ms = env::var("SPANNER_CHECK_IS_RUNNING_ON_GCP_TIMEOUT")
         .ok()
-        .and_then(|s| s.parse::<u64>().ok())
+        .and_then(|value| value.parse::<u64>().ok())
         .unwrap_or(DEFAULT_GCP_CHECK_TIMEOUT_MS);
+    let host_env = env::var(GCE_METADATA_HOST_ENV_VAR);
+    let host = host_env.as_deref().unwrap_or(DEFAULT_METADATA_ROOT);
+    fetch_location_from_mds_with_config(host, timeout_ms).await
+}
+
+#[cfg(feature = "builtin-metrics")]
+async fn fetch_location_from_mds_with_config(host: &str, timeout_ms: u64) -> Option<String> {
     let timeout_duration = Duration::from_millis(timeout_ms);
     let connect_timeout_duration =
         Duration::from_millis(timeout_ms.min(DEFAULT_GCP_CHECK_CONNECT_TIMEOUT_MS));
+    let url = build_metadata_zone_url(host)?;
 
-    let host =
-        env::var(GCE_METADATA_HOST_ENV_VAR).unwrap_or_else(|_| DEFAULT_METADATA_ROOT.to_string());
-    let base = if host.contains("://") {
-        host
-    } else {
-        format!("http://{host}")
-    };
-    let base_url = Url::parse(base.trim_end_matches('/')).ok()?;
-    let url = base_url
-        .join(INSTANCE_ZONE_METADATA_PATH.trim_start_matches('/'))
-        .ok()?;
-
-    let client = Client::builder()
+    // Bypass environment proxies for link-local metadata traffic, disable automatic
+    // decompression so feature-unified decompression codecs cannot inflate bounded responses,
+    // and use `client_builder()` so HTTP redirects are disabled.
+    let client = client_builder()
         .timeout(timeout_duration)
         .connect_timeout(connect_timeout_duration)
+        .http1_only()
+        .no_proxy()
+        .no_gzip()
+        .no_brotli()
+        .no_deflate()
+        .no_zstd()
         .build()
         .ok()?;
 
     let response = client
         .get(url)
-        .header("Metadata-Flavor", "Google")
+        .header(METADATA_FLAVOR_HEADER, METADATA_FLAVOR_VALUE)
         .send()
         .await
         .ok()?;
 
-    if !response.status().is_success() {
+    if response.status() != StatusCode::OK
+        || !has_google_metadata_flavor(response.headers())
+        || !has_uncompressed_content_encoding(response.headers())
+    {
         return None;
     }
 
-    let text = response.text().await.ok()?;
-    parse_region_from_zone_or_region(&text).map(ToString::to_string)
+    let text = read_bounded_utf8_body(response, MAX_MDS_RESPONSE_BYTES).await?;
+    parse_region_from_zone_or_region(&text).map(str::to_string)
 }
 
 /// Returns the library client identification string (`"spanner-rust/<VERSION>"`).
@@ -393,28 +548,23 @@ impl Observability {
         config: &ClientConfig,
         instance_type: InstanceType,
         is_emulator: bool,
+        is_stub: bool,
         export_builtin_metrics_to_cloud_monitoring: Option<bool>,
         export_builtin_metrics_to_custom_provider: Option<bool>,
         has_custom_meter_provider: bool,
     ) -> (bool, bool) {
         #[cfg(feature = "builtin-metrics")]
-        let enable_cloud_monitoring = {
-            let is_plaintext = config
-                .endpoint
-                .as_deref()
-                .is_some_and(is_plaintext_endpoint);
-            let disable_builtin_metrics = env::var("SPANNER_DISABLE_BUILTIN_METRICS")
-                .map(|s| s.eq_ignore_ascii_case("true") || s == "1")
-                .unwrap_or(false);
-            let allowed =
-                export_builtin_metrics_to_cloud_monitoring.unwrap_or(!disable_builtin_metrics);
-
-            allowed && instance_type != InstanceType::Omni && !is_emulator && !is_plaintext
-        };
+        let enable_cloud_monitoring = Self::should_enable_cloud_monitoring(
+            config,
+            instance_type,
+            is_emulator,
+            is_stub,
+            export_builtin_metrics_to_cloud_monitoring,
+        );
 
         #[cfg(not(feature = "builtin-metrics"))]
         let enable_cloud_monitoring = {
-            let _ = (config, export_builtin_metrics_to_cloud_monitoring);
+            let _ = (config, is_stub, export_builtin_metrics_to_cloud_monitoring);
             false
         };
 
@@ -443,6 +593,72 @@ impl Observability {
 
         let enable_builtin_to_custom = export_builtin_to_custom && has_custom_meter_provider;
         (enable_cloud_monitoring, enable_builtin_to_custom)
+    }
+
+    /// Returns whether built-in metrics should be exported to Google Cloud Monitoring.
+    ///
+    /// Returns `true` only when [`Self::should_enable_cloud_monitoring_decision`] returns
+    /// [`CloudMonitoringDecision::Enabled`]. When it returns
+    /// [`CloudMonitoringDecision::DisabledWithWarning`], logs a warning explaining how to
+    /// configure a matching universe domain or silence the warning before returning `false`.
+    #[cfg(feature = "builtin-metrics")]
+    fn should_enable_cloud_monitoring(
+        config: &ClientConfig,
+        instance_type: InstanceType,
+        is_emulator: bool,
+        is_stub: bool,
+        export_builtin_metrics_to_cloud_monitoring: Option<bool>,
+    ) -> bool {
+        let disable_builtin_metrics_env = env::var("SPANNER_DISABLE_BUILTIN_METRICS").ok();
+        let universe_domain_env = env::var(UNIVERSE_DOMAIN_ENV_VAR).ok();
+        match Self::should_enable_cloud_monitoring_decision(
+            config,
+            instance_type,
+            is_emulator,
+            is_stub,
+            export_builtin_metrics_to_cloud_monitoring,
+            disable_builtin_metrics_env.as_deref(),
+            universe_domain_env.as_deref(),
+        ) {
+            CloudMonitoringDecision::Enabled => true,
+            CloudMonitoringDecision::Disabled => false,
+            CloudMonitoringDecision::DisabledWithWarning => {
+                tracing::warn!(
+                    "Disabling built-in Cloud Monitoring metrics because a non-standard Spanner endpoint or universe domain is configured. Set `with_universe_domain` or `GOOGLE_CLOUD_UNIVERSE_DOMAIN` when targeting a custom universe's standard endpoint, or disable Cloud Monitoring export explicitly to silence this warning."
+                );
+                false
+            }
+        }
+    }
+
+    /// Evaluates whether Cloud Monitoring export is enabled, silently disabled, or disabled with
+    /// a warning for a non-standard HTTPS endpoint or invalid universe domain.
+    #[cfg(feature = "builtin-metrics")]
+    pub(crate) fn should_enable_cloud_monitoring_decision(
+        config: &ClientConfig,
+        instance_type: InstanceType,
+        is_emulator: bool,
+        is_stub: bool,
+        export_builtin_metrics_to_cloud_monitoring: Option<bool>,
+        disable_builtin_metrics_env: Option<&str>,
+        universe_domain_env: Option<&str>,
+    ) -> CloudMonitoringDecision {
+        let env_allowed = disable_builtin_metrics_env
+            .and_then(crate::env::parse_bool_env)
+            .map(|disabled| !disabled);
+        let allowed = env_allowed
+            .or(export_builtin_metrics_to_cloud_monitoring)
+            .unwrap_or(true);
+
+        if !allowed || instance_type == InstanceType::Omni || is_emulator || is_stub {
+            return CloudMonitoringDecision::Disabled;
+        }
+
+        match classify_spanner_endpoint(config, universe_domain_env) {
+            EndpointKind::StandardHttps => CloudMonitoringDecision::Enabled,
+            EndpointKind::Plaintext => CloudMonitoringDecision::Disabled,
+            EndpointKind::NonStandardHttps => CloudMonitoringDecision::DisabledWithWarning,
+        }
     }
 
     /// Initializes Google Cloud Monitoring export for Spanner built-in metrics.
@@ -524,11 +740,13 @@ impl Observability {
         Some((meter_provider, gcm_metrics))
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) async fn init(
         config: &ClientConfig,
         instance_type: InstanceType,
         database_name: &str,
         is_emulator: bool,
+        is_stub: bool,
         export_builtin_metrics_to_cloud_monitoring: Option<bool>,
         export_builtin_metrics_to_custom_provider: Option<bool>,
         custom_meter_provider: Option<SharedMeterProvider>,
@@ -537,6 +755,7 @@ impl Observability {
             config,
             instance_type,
             is_emulator,
+            is_stub,
             export_builtin_metrics_to_cloud_monitoring,
             export_builtin_metrics_to_custom_provider,
             custom_meter_provider.is_some(),
@@ -751,7 +970,9 @@ pub(crate) const AFE_SERVER_TIMING_HEADER: &str = "x-goog-spanner-enable-afe-ser
 #[cfg(feature = "_internal-metrics")]
 static AFE_SERVER_TIMING_ENABLED: LazyLock<bool> = LazyLock::new(|| {
     !env::var("SPANNER_DISABLE_AFE_SERVER_TIMING")
-        .map(|val| val.eq_ignore_ascii_case("true") || val == "1")
+        .ok()
+        .as_deref()
+        .and_then(crate::env::parse_bool_env)
         .unwrap_or(false)
 });
 
@@ -904,6 +1125,119 @@ fn parse_duration_param(param: &str) -> Option<f64> {
         .filter(|duration| *duration >= 0.0 && duration.is_finite())
 }
 
+#[cfg(feature = "builtin-metrics")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CloudMonitoringDecision {
+    Enabled,
+    Disabled,
+    DisabledWithWarning,
+}
+
+#[cfg(feature = "builtin-metrics")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EndpointKind {
+    StandardHttps,
+    Plaintext,
+    NonStandardHttps,
+}
+
+/// Returns `true` if `label` is a valid DNS hostname label: non-empty ASCII letters, digits, or
+/// hyphens, without a leading or trailing hyphen.
+#[cfg(feature = "builtin-metrics")]
+fn is_valid_dns_label(label: &str) -> bool {
+    if label.is_empty() || label.starts_with('-') || label.ends_with('-') {
+        return false;
+    }
+    label
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+}
+
+/// Returns `true` if `domain` is a non-empty, dot-separated DNS hostname made up of valid ASCII
+/// DNS labels (for example `"googleapis.com"`).
+///
+/// Rejects empty strings, whitespace, trailing dots, invalid hyphens, and URI delimiters such as
+/// `@`, `/`, `?`, `#`, and `:`.
+#[cfg(feature = "builtin-metrics")]
+fn is_valid_universe_domain(domain: &str) -> bool {
+    if domain.is_empty() {
+        return false;
+    }
+    domain.split('.').all(is_valid_dns_label)
+}
+
+#[cfg(feature = "builtin-metrics")]
+fn resolve_universe_domain<'a>(
+    config: &'a ClientConfig,
+    env_universe_domain: Option<&'a str>,
+) -> Option<&'a str> {
+    let universe_domain = env_universe_domain
+        .or(config.universe_domain.as_deref())
+        .unwrap_or(DEFAULT_UNIVERSE_DOMAIN);
+    if !is_valid_universe_domain(universe_domain) {
+        return None;
+    }
+    Some(universe_domain)
+}
+
+/// Classifies `config.endpoint` and the active universe domain to determine whether Cloud
+/// Monitoring export is eligible.
+///
+/// - If `config.endpoint` is `None`, returns `EndpointKind::StandardHttps` when the active
+///   universe domain is valid, or `EndpointKind::NonStandardHttps` otherwise.
+/// - If `config.endpoint` is `Some(...)` and is plaintext (`is_plaintext_endpoint` or a non-`https`
+///   URL scheme), returns `EndpointKind::Plaintext`.
+/// - Otherwise, validates the active universe domain and checks that the parsed HTTPS URL matches
+///   `https://spanner.<universe_domain>` (optional port `443`, optional `/` path, and no userinfo,
+///   query string, or fragment), returning `EndpointKind::StandardHttps` if it matches or
+///   `EndpointKind::NonStandardHttps` otherwise.
+#[cfg(feature = "builtin-metrics")]
+fn classify_spanner_endpoint(
+    config: &ClientConfig,
+    env_universe_domain: Option<&str>,
+) -> EndpointKind {
+    let Some(endpoint) = config.endpoint.as_deref() else {
+        if resolve_universe_domain(config, env_universe_domain).is_none() {
+            return EndpointKind::NonStandardHttps;
+        }
+        return EndpointKind::StandardHttps;
+    };
+
+    let trimmed = endpoint.trim();
+    let Ok(url) = Url::parse(trimmed) else {
+        if is_plaintext_endpoint(trimmed) {
+            return EndpointKind::Plaintext;
+        }
+        return EndpointKind::NonStandardHttps;
+    };
+    if url.scheme() != "https" {
+        return EndpointKind::Plaintext;
+    }
+
+    let Some(universe_domain) = resolve_universe_domain(config, env_universe_domain) else {
+        return EndpointKind::NonStandardHttps;
+    };
+    if !url.username().is_empty() || url.password().is_some() {
+        return EndpointKind::NonStandardHttps;
+    }
+    if url.port_or_known_default() != Some(HTTPS_DEFAULT_PORT) {
+        return EndpointKind::NonStandardHttps;
+    }
+    if !matches!(url.path(), "" | "/") || url.query().is_some() || url.fragment().is_some() {
+        return EndpointKind::NonStandardHttps;
+    }
+
+    let expected_host = format!("{SPANNER_SERVICE_NAME}.{universe_domain}");
+    if !url
+        .host_str()
+        .is_some_and(|host| host.eq_ignore_ascii_case(&expected_host))
+    {
+        return EndpointKind::NonStandardHttps;
+    }
+
+    EndpointKind::StandardHttps
+}
+
 #[cfg(not(feature = "_internal-metrics"))]
 #[derive(Debug, Default)]
 pub(crate) struct Observability;
@@ -924,6 +1258,7 @@ impl Observability {
         _instance_type: InstanceType,
         _database_name: &str,
         _is_emulator: bool,
+        _is_stub: bool,
     ) -> Self {
         Self
     }
@@ -993,6 +1328,7 @@ mod disabled_tests {
             InstanceType::Cloud,
             "projects/p/instances/i/databases/d",
             false,
+            false,
         )
         .await;
         initialized.record_attempt("ExecuteSql", Duration::from_millis(10), None, None);
@@ -1020,7 +1356,17 @@ mod tests {
     use std::collections::HashMap;
     use std::fmt::Debug;
     #[cfg(feature = "builtin-metrics")]
-    use tokio::net::TcpListener;
+    use {
+        google_cloud_test_macros::tokio_test_no_panics,
+        std::io::ErrorKind,
+        std::sync::atomic::{AtomicUsize, Ordering},
+        test_case::test_case,
+        tokio::io::{AsyncReadExt, AsyncWriteExt},
+        tokio::net::{TcpListener, TcpStream},
+        tokio::sync::oneshot,
+        tokio::task::JoinHandle,
+        tokio::time::timeout,
+    };
 
     impl Observability {
         pub(crate) fn for_test(metrics: SpannerMetrics) -> Self {
@@ -1418,7 +1764,6 @@ mod tests {
                 };
                 let routes_for_task = owned_routes.clone();
                 tokio::spawn(async move {
-                    use tokio::io::{AsyncReadExt, AsyncWriteExt};
                     let mut buffer = [0u8; 2048];
                     let Ok(bytes_read) = socket.read(&mut buffer).await else {
                         return;
@@ -1428,8 +1773,13 @@ mod tests {
                     let mut matched_response = None;
                     for &(path, status_line, body) in &routes_for_task {
                         if request_string.contains(path) {
+                            let flavor_header = if status_line.starts_with("200") {
+                                "Metadata-Flavor: Google\r\n"
+                            } else {
+                                ""
+                            };
                             matched_response = Some(format!(
-                                "HTTP/1.1 {status_line}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                                "HTTP/1.1 {status_line}\r\n{flavor_header}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
                                 body.len()
                             ));
                             break;
@@ -1495,11 +1845,229 @@ mod tests {
             parse_region_from_zone_or_region("projects/12345/zones/us-central1-a\r\n"),
             Some("us-central1")
         );
+        assert_eq!(
+            parse_region_from_zone_or_region("projects/12345/zones/us-central1-1"),
+            Some("us-central1")
+        );
+        assert_eq!(
+            parse_region_from_zone_or_region("projects/my-project-1/zones/us-central1-a"),
+            Some("us-central1")
+        );
+        assert_eq!(
+            parse_region_from_zone_or_region("projects/example.com:my-project/zones/us-central1-a"),
+            Some("us-central1")
+        );
+        assert_eq!(
+            parse_region_from_zone_or_region("projects/12345/regions/foo-bar-1"),
+            Some("foo-bar-1")
+        );
+        assert_eq!(
+            parse_region_from_zone_or_region("projects/12345/zones/us-1"),
+            Some("us-1")
+        );
+        assert_eq!(
+            parse_region_from_zone_or_region("projects/12345/zones/us-central1-ab"),
+            Some("us-central1-ab")
+        );
         assert_eq!(parse_region_from_zone_or_region("global"), Some("global"));
         assert_eq!(parse_region_from_zone_or_region(""), None);
         assert_eq!(parse_region_from_zone_or_region("   "), None);
         assert_eq!(parse_region_from_zone_or_region("/"), None);
         assert_eq!(parse_region_from_zone_or_region("///"), None);
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[test_case("<html><body>Captive Portal</body></html>"; "html body")]
+    #[test_case("<html><script>alert(1)</script>/us-central1-a"; "html prefix before slash")]
+    #[test_case("projects/12345/zones/us-central1-a\nextra"; "multiline body")]
+    #[test_case("projects/123 456/zones/us-central1-a"; "space in project")]
+    #[test_case("projects/MyProject/zones/us-central1-a"; "uppercase in project")]
+    #[test_case("projects/123\x00/zones/us-central1-a"; "control char in project")]
+    #[test_case("projects/12345/zones/us-central1-!"; "non-alphanumeric zone suffix")]
+    #[test_case("projects/12345/zones/-us-central1-a"; "leading hyphen")]
+    #[test_case("projects/12345/zones/us-central1-"; "trailing hyphen")]
+    #[test_case("projects/12345/other/us-central1-a"; "invalid resource kind")]
+    #[test_case("projects/12345/zones/us-central1-a/extra"; "extra path segment")]
+    #[test_case("OK"; "uppercase http text")]
+    #[test_case("404"; "numeric status code")]
+    fn parse_region_from_zone_or_region_rejects_malformed(input: &str) {
+        assert_eq!(
+            parse_region_from_zone_or_region(input),
+            None,
+            "malformed input {input:?} must be rejected"
+        );
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[test]
+    fn parse_region_from_zone_or_region_enforces_max_length() {
+        let max_region = "a".repeat(MAX_REGION_NAME_LENGTH);
+        assert_eq!(
+            parse_region_from_zone_or_region(&max_region),
+            Some(max_region.as_str())
+        );
+
+        let oversized_region = "a".repeat(MAX_REGION_NAME_LENGTH + 1);
+        assert_eq!(parse_region_from_zone_or_region(&oversized_region), None);
+
+        let max_zone_region = format!("a-{}", "b".repeat(MAX_REGION_NAME_LENGTH - 2));
+        let max_zone = format!("{max_zone_region}-c");
+        assert_eq!(
+            parse_region_from_zone_or_region(&max_zone),
+            Some(max_zone_region.as_str())
+        );
+
+        let oversized_zone = format!("a-{}-c", "b".repeat(MAX_REGION_NAME_LENGTH - 1));
+        assert_eq!(parse_region_from_zone_or_region(&oversized_zone), None);
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[test_case(
+        "http://metadata.google.internal",
+        Some("http://metadata.google.internal/computeMetadata/v1/instance/zone");
+        "default root"
+    )]
+    #[test_case(
+        "127.0.0.1:8080",
+        Some("http://127.0.0.1:8080/computeMetadata/v1/instance/zone");
+        "bare host and port"
+    )]
+    #[test_case(
+        "  127.0.0.1:8080/  ",
+        Some("http://127.0.0.1:8080/computeMetadata/v1/instance/zone");
+        "trimmed host with trailing slash"
+    )]
+    #[test_case(
+        "HTTP://127.0.0.1:8080/",
+        Some("http://127.0.0.1:8080/computeMetadata/v1/instance/zone");
+        "uppercase http scheme with trailing slash"
+    )]
+    #[test_case(
+        "https://metadata.example:8443",
+        Some("https://metadata.example:8443/computeMetadata/v1/instance/zone");
+        "https host"
+    )]
+    #[test_case(
+        "[::1]:8080",
+        Some("http://[::1]:8080/computeMetadata/v1/instance/zone");
+        "ipv6 host"
+    )]
+    #[test_case("", None; "empty")]
+    #[test_case("file:///etc/passwd", None; "non-http scheme")]
+    #[test_case("file:/etc/passwd", None; "schemeless path")]
+    #[test_case("http://127.0.0.1:", None; "empty port")]
+    #[test_case("http://user:pass@127.0.0.1:8080", None; "userinfo")]
+    #[test_case("http:///127.0.0.1:8080", None; "triple slash")]
+    #[test_case("http://127.0.0.1:8080/extra", None; "extra path")]
+    #[test_case("http://127.0.0.1:8080?q=1", None; "query")]
+    #[test_case("http://127.0.0.1:8080#f", None; "fragment")]
+    #[test_case("127.0.0.1:8080\\foo", None; "backslash")]
+    #[test_case("http://127.0.0.1\r\n:8080", None; "control char")]
+    fn build_metadata_zone_url_cases(host: &str, expected: Option<&str>) {
+        let actual = build_metadata_zone_url(host);
+        assert_eq!(actual.as_ref().map(Url::as_str), expected);
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    const TEST_MDS_TIMEOUT_MS: u64 = 5_000;
+    /// Intentionally exceeds [`TEST_MDS_SAFETY_TIMEOUT`] so a hanging client fails the server
+    /// disconnect assertion rather than silently timing out and returning `None`.
+    #[cfg(feature = "builtin-metrics")]
+    const TEST_MDS_LONG_TIMEOUT_MS: u64 = 60_000;
+    #[cfg(feature = "builtin-metrics")]
+    const TEST_MDS_SAFETY_TIMEOUT: Duration = Duration::from_secs(10);
+
+    #[cfg(feature = "builtin-metrics")]
+    async fn spawn_single_response_server<Fut>(
+        handler: impl FnOnce(TcpStream, String) -> Fut + Send + 'static,
+    ) -> (String, JoinHandle<()>)
+    where
+        Fut: Future<Output = ()> + Send,
+    {
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind listener");
+        let local_address = listener.local_addr().expect("local_addr");
+
+        let handle = tokio::spawn(async move {
+            let (mut socket, _) = timeout(TEST_MDS_SAFETY_TIMEOUT, listener.accept())
+                .await
+                .expect("timed out waiting for MDS client connection")
+                .expect("accept MDS client connection");
+            let mut request_bytes = Vec::with_capacity(512);
+            let mut read_chunk = [0u8; 512];
+            timeout(TEST_MDS_SAFETY_TIMEOUT, async {
+                loop {
+                    let bytes_read = socket
+                        .read(&mut read_chunk)
+                        .await
+                        .expect("read MDS client request");
+                    assert!(bytes_read > 0, "MDS client closed before sending headers");
+                    request_bytes.extend_from_slice(&read_chunk[..bytes_read]);
+                    if request_bytes.windows(4).any(|window| window == b"\r\n\r\n") {
+                        break;
+                    }
+                    assert!(
+                        request_bytes.len() <= 8192,
+                        "MDS client request headers exceeded 8 KiB"
+                    );
+                }
+            })
+            .await
+            .expect("timed out reading MDS client request headers");
+
+            let request = String::from_utf8_lossy(&request_bytes).into_owned();
+            assert!(
+                request.starts_with("GET /computeMetadata/v1/instance/zone HTTP/1.1\r\n"),
+                "unexpected MDS request line:\n{request}"
+            );
+            handler(socket, request).await;
+        });
+
+        (format!("http://{local_address}"), handle)
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    async fn assert_client_disconnected(socket: &mut TcpStream) {
+        let mut sink = [0u8; 16];
+        let read_result = timeout(TEST_MDS_SAFETY_TIMEOUT, socket.read(&mut sink))
+            .await
+            .expect("timed out waiting for MDS client to close connection");
+        match read_result {
+            Ok(0) => {}
+            Ok(bytes_read) => {
+                panic!("expected client disconnect, got {bytes_read} unexpected bytes")
+            }
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    ErrorKind::ConnectionReset | ErrorKind::BrokenPipe | ErrorKind::UnexpectedEof
+                ) => {}
+            Err(error) => panic!("unexpected error waiting for client disconnect: {error}"),
+        }
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    fn padded_zone_body(prefix: &str, total_size: usize) -> Vec<u8> {
+        let mut body = Vec::with_capacity(total_size);
+        body.extend_from_slice(prefix.as_bytes());
+        body.resize(total_size, b' ');
+        body
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    fn http_response_bytes(status_line: &str, extra_headers: &[u8], body: &[u8]) -> Vec<u8> {
+        let mut response = format!("HTTP/1.1 {status_line}\r\n").into_bytes();
+        response.extend_from_slice(extra_headers);
+        response.extend_from_slice(
+            format!(
+                "Content-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            )
+            .as_bytes(),
+        );
+        response.extend_from_slice(body);
+        response
     }
 
     #[cfg(feature = "builtin-metrics")]
@@ -1645,6 +2213,522 @@ mod tests {
     }
 
     #[cfg(feature = "builtin-metrics")]
+    #[tokio_test_no_panics]
+    async fn fetch_location_from_mds_rejects_invalid_host() {
+        assert_eq!(
+            fetch_location_from_mds_with_config("file:///etc/passwd", TEST_MDS_TIMEOUT_MS).await,
+            None
+        );
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[test_case(MAX_MDS_RESPONSE_BYTES, Some("us-central1"); "exact max")]
+    #[test_case(MAX_MDS_RESPONSE_BYTES + 1, None; "one byte over max without body")]
+    #[test_case(100 * 1024 * 1024, None; "100 MiB without body")]
+    #[tokio_test_no_panics]
+    async fn fetch_location_from_mds_content_length_limit(
+        declared_length: usize,
+        expected_location: Option<&str>,
+    ) {
+        let send_body = expected_location.is_some();
+        let timeout_ms = if send_body {
+            TEST_MDS_TIMEOUT_MS
+        } else {
+            TEST_MDS_LONG_TIMEOUT_MS
+        };
+        let (url, server_handle) =
+            spawn_single_response_server(move |mut socket, _request| async move {
+                let headers = format!(
+                    "HTTP/1.1 200 OK\r\nMetadata-Flavor: Google\r\nContent-Length: {declared_length}\r\nConnection: close\r\n\r\n"
+                );
+                socket
+                    .write_all(headers.as_bytes())
+                    .await
+                    .expect("write Content-Length headers");
+                if send_body {
+                    let body = padded_zone_body("projects/123/zones/us-central1-a", declared_length);
+                    socket
+                        .write_all(&body)
+                        .await
+                        .expect("write exact-boundary body");
+                } else {
+                    // Do not send body bytes; the client must reject from Content-Length and close.
+                    assert_client_disconnected(&mut socket).await;
+                }
+            })
+            .await;
+
+        assert_eq!(
+            fetch_location_from_mds_with_config(&url, timeout_ms)
+                .await
+                .as_deref(),
+            expected_location
+        );
+        server_handle.await.expect("mock server task should finish");
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[tokio_test_no_panics]
+    async fn fetch_location_from_mds_stops_reading_at_declared_content_length() {
+        let (url, server_handle) =
+            spawn_single_response_server(|mut socket, _request| async move {
+                let response = http_response_bytes(
+                    "200 OK",
+                    b"Metadata-Flavor: Google\r\n",
+                    b"projects/123/zones/us-central1-a",
+                );
+                socket
+                    .write_all(&response)
+                    .await
+                    .expect("write declared response");
+                // Immediately follow with 64 KiB of trailing bytes past declared Content-Length.
+                let trailing = vec![b'x'; 64 * 1024];
+                if socket.write_all(&trailing).await.is_ok() {
+                    assert_client_disconnected(&mut socket).await;
+                }
+            })
+            .await;
+
+        assert_eq!(
+            fetch_location_from_mds_with_config(&url, TEST_MDS_TIMEOUT_MS).await,
+            Some("us-central1".to_string())
+        );
+        server_handle.await.expect("mock server task should finish");
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[test_case(MAX_MDS_RESPONSE_BYTES, Some("us-east4"); "exact max")]
+    #[test_case(MAX_MDS_RESPONSE_BYTES + 1, None; "one byte over max without terminator")]
+    #[tokio_test_no_panics]
+    async fn fetch_location_from_mds_chunked_limit(
+        body_size: usize,
+        expected_location: Option<&str>,
+    ) {
+        let body = padded_zone_body("projects/123/zones/us-east4-b", body_size);
+        let expect_full_write = expected_location.is_some();
+        let timeout_ms = if expect_full_write {
+            TEST_MDS_TIMEOUT_MS
+        } else {
+            TEST_MDS_LONG_TIMEOUT_MS
+        };
+
+        let (url, server_handle) =
+            spawn_single_response_server(move |mut socket, _request| async move {
+                let headers = concat!(
+                    "HTTP/1.1 200 OK\r\n",
+                    "Metadata-Flavor: Google\r\n",
+                    "Transfer-Encoding: chunked\r\n",
+                    "Connection: close\r\n\r\n"
+                );
+                socket
+                    .write_all(headers.as_bytes())
+                    .await
+                    .expect("write chunked headers");
+                let mut bytes_sent = 0usize;
+                for chunk in body.chunks(1024) {
+                    let frame_header = format!("{:x}\r\n", chunk.len());
+                    let write_failed = socket.write_all(frame_header.as_bytes()).await.is_err()
+                        || socket.write_all(chunk).await.is_err()
+                        || socket.write_all(b"\r\n").await.is_err();
+                    if write_failed {
+                        assert!(
+                            !expect_full_write && bytes_sent >= MAX_MDS_RESPONSE_BYTES,
+                            "client disconnected prematurely after {bytes_sent} bytes"
+                        );
+                        return;
+                    }
+                    bytes_sent += chunk.len();
+                }
+                if expect_full_write {
+                    socket
+                        .write_all(b"0\r\n\r\n")
+                        .await
+                        .expect("write chunked terminator");
+                } else {
+                    // Do not send `0\r\n\r\n`; the client must abort and close immediately.
+                    assert_client_disconnected(&mut socket).await;
+                }
+            })
+            .await;
+
+        assert_eq!(
+            fetch_location_from_mds_with_config(&url, timeout_ms)
+                .await
+                .as_deref(),
+            expected_location
+        );
+        server_handle.await.expect("mock server task should finish");
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[test_case(MAX_MDS_RESPONSE_BYTES, Some("us-central1"); "exact max")]
+    #[test_case(MAX_MDS_RESPONSE_BYTES + 1, None; "one byte over max")]
+    #[tokio_test_no_panics]
+    async fn fetch_location_from_mds_close_delimited_boundary(
+        body_size: usize,
+        expected_location: Option<&str>,
+    ) {
+        let expect_full_write = body_size <= MAX_MDS_RESPONSE_BYTES;
+        let timeout_ms = if expect_full_write {
+            TEST_MDS_TIMEOUT_MS
+        } else {
+            TEST_MDS_LONG_TIMEOUT_MS
+        };
+        let body = padded_zone_body("projects/123/zones/us-central1-a", body_size);
+        let (url, server_handle) =
+            spawn_single_response_server(move |mut socket, _request| async move {
+                let headers = concat!(
+                    "HTTP/1.1 200 OK\r\n",
+                    "Metadata-Flavor: Google\r\n",
+                    "Connection: close\r\n\r\n"
+                );
+                socket
+                    .write_all(headers.as_bytes())
+                    .await
+                    .expect("write close-delimited headers");
+                let write_result = socket.write_all(&body).await;
+                if expect_full_write {
+                    write_result.expect("write close-delimited body");
+                } else if write_result.is_ok() {
+                    // Keep the socket open; the client must abort and close immediately once
+                    // more than MAX_MDS_RESPONSE_BYTES arrive without waiting for server EOF.
+                    assert_client_disconnected(&mut socket).await;
+                }
+            })
+            .await;
+
+        assert_eq!(
+            fetch_location_from_mds_with_config(&url, timeout_ms)
+                .await
+                .as_deref(),
+            expected_location
+        );
+        server_handle.await.expect("mock server task should finish");
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[test_case("NOT HTTP\r\n\r\n"; "malformed non-http response")]
+    #[test_case(
+        concat!(
+            "HTTP/1.1 200 OK\r\n",
+            "Metadata-Flavor: Google\r\n",
+            "Content-Length: 100\r\n",
+            "Connection: close\r\n\r\n",
+            "projects/123/zones/us-central1-a"
+        );
+        "truncated content length"
+    )]
+    #[test_case(
+        concat!(
+            "HTTP/1.1 200 OK\r\n",
+            "Metadata-Flavor: Google\r\n",
+            "Transfer-Encoding: chunked\r\n",
+            "Connection: close\r\n\r\n",
+            "20\r\nprojects/123/zones/us-central1-a\r\n"
+        );
+        "truncated chunked stream"
+    )]
+    #[tokio_test_no_panics]
+    async fn fetch_location_from_mds_rejects_malformed_or_truncated_responses(
+        response: &'static str,
+    ) {
+        let (url, server_handle) =
+            spawn_single_response_server(move |mut socket, _request| async move {
+                socket
+                    .write_all(response.as_bytes())
+                    .await
+                    .expect("write malformed or truncated response");
+            })
+            .await;
+
+        assert_eq!(
+            fetch_location_from_mds_with_config(&url, TEST_MDS_TIMEOUT_MS).await,
+            None
+        );
+        server_handle.await.expect("mock server task should finish");
+    }
+
+    /// Raw gzip stream (magic header `0x1f 0x8b`) for `"projects/123/zones/us-central1-a"`.
+    #[cfg(feature = "builtin-metrics")]
+    const GZIP_ZONE_BODY: &[u8] = &[
+        0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x2b, 0x28, 0xca, 0xcf, 0x4a,
+        0x4d, 0x2e, 0x29, 0xd6, 0x37, 0x34, 0x32, 0xd6, 0xaf, 0xca, 0xcf, 0x4b, 0x2d, 0xd6, 0x2f,
+        0x2d, 0xd6, 0x4d, 0x4e, 0xcd, 0x2b, 0x29, 0x4a, 0xcc, 0x31, 0xd4, 0x4d, 0x04, 0x00, 0x24,
+        0x41, 0x8a, 0x9b, 0x20, 0x00, 0x00, 0x00,
+    ];
+
+    #[cfg(feature = "builtin-metrics")]
+    #[test_case(
+        "200 OK",
+        "Metadata-Flavor: Google\r\n",
+        b"projects/123/zones/us-central1-a",
+        Some("us-central1");
+        "valid response"
+    )]
+    #[test_case(
+        "200 OK",
+        "metadata-flavor: Google\r\n",
+        b"projects/123/zones/us-central1-1",
+        Some("us-central1");
+        "lowercase header name and numeric zone suffix"
+    )]
+    #[test_case(
+        "200 OK",
+        "Metadata-Flavor: Google\r\nContent-Encoding: IDENTITY\r\n",
+        b"projects/123/zones/us-central1-a",
+        Some("us-central1");
+        "identity content encoding"
+    )]
+    #[test_case(
+        "200 OK",
+        "Metadata-Flavor: Google\r\nContent-Encoding: gzip\r\n",
+        b"projects/123/zones/us-central1-a",
+        None;
+        "compressed content encoding"
+    )]
+    #[test_case(
+        "200 OK",
+        "Metadata-Flavor: Google\r\nContent-Encoding: gzip\r\n",
+        GZIP_ZONE_BODY,
+        None;
+        "gzipped zone body is not decompressed"
+    )]
+    #[test_case(
+        "200 OK",
+        "Metadata-Flavor: Google\r\n",
+        b"projects/\xff\xfe/zones/us-central1-a",
+        None;
+        "invalid utf8 body with valid suffix"
+    )]
+    #[test_case("200 OK", "", b"projects/123/zones/us-central1-a", None; "missing metadata flavor")]
+    #[test_case(
+        "200 OK",
+        "Metadata-Flavor: google\r\n",
+        b"projects/123/zones/us-central1-a",
+        None;
+        "wrong metadata flavor value case"
+    )]
+    #[test_case(
+        "200 OK",
+        "Metadata-Flavor: Google\r\nMetadata-Flavor: Other\r\n",
+        b"projects/123/zones/us-central1-a",
+        None;
+        "duplicate conflicting metadata flavor"
+    )]
+    #[test_case(
+        "200 OK",
+        "Metadata-Flavor: Google\r\nMetadata-Flavor: Google\r\n",
+        b"projects/123/zones/us-central1-a",
+        None;
+        "duplicate identical metadata flavor"
+    )]
+    #[test_case(
+        "201 Created",
+        "Metadata-Flavor: Google\r\n",
+        b"projects/123/zones/us-central1-a",
+        None;
+        "non-200 2xx status"
+    )]
+    #[test_case(
+        "200 OK",
+        "Metadata-Flavor: Google\r\n",
+        b"<html><body>Captive Portal</body></html>",
+        None;
+        "html body"
+    )]
+    #[tokio_test_no_panics]
+    async fn fetch_location_from_mds_validates_response(
+        status_line: &'static str,
+        extra_headers: &'static str,
+        body: &'static [u8],
+        expected_location: Option<&str>,
+    ) {
+        let (url, server_handle) =
+            spawn_single_response_server(move |mut socket, _request| async move {
+                let response = http_response_bytes(status_line, extra_headers.as_bytes(), body);
+                socket
+                    .write_all(&response)
+                    .await
+                    .expect("write status/header response");
+            })
+            .await;
+
+        assert_eq!(
+            fetch_location_from_mds_with_config(&url, TEST_MDS_TIMEOUT_MS)
+                .await
+                .as_deref(),
+            expected_location,
+            "case status={status_line:?}, headers={extra_headers:?}"
+        );
+        server_handle.await.expect("mock server task should finish");
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[tokio_test_no_panics]
+    async fn fetch_location_from_mds_sends_required_headers() {
+        let (request_sender, request_receiver) = oneshot::channel();
+        let (url, server_handle) =
+            spawn_single_response_server(move |mut socket, request| async move {
+                request_sender
+                    .send(request)
+                    .expect("forward captured MDS request");
+                let response = http_response_bytes(
+                    "200 OK",
+                    b"Metadata-Flavor: Google\r\n",
+                    b"projects/123/zones/asia-east1-a",
+                );
+                socket.write_all(&response).await.expect("write response");
+            })
+            .await;
+
+        let location = fetch_location_from_mds_with_config(&url, TEST_MDS_TIMEOUT_MS).await;
+        assert_eq!(location.as_deref(), Some("asia-east1"));
+
+        let captured_request = request_receiver
+            .await
+            .expect("mock MDS should capture incoming request");
+        let headers: Vec<(&str, &str)> = captured_request
+            .split("\r\n")
+            .skip(1)
+            .take_while(|line| !line.is_empty())
+            .filter_map(|line| line.split_once(':'))
+            .map(|(name, value)| (name.trim(), value.trim()))
+            .collect();
+        let flavor_values: Vec<&str> = headers
+            .iter()
+            .filter(|(name, _)| name.eq_ignore_ascii_case(METADATA_FLAVOR_HEADER))
+            .map(|(_, value)| *value)
+            .collect();
+        assert_eq!(
+            flavor_values,
+            vec![METADATA_FLAVOR_VALUE],
+            "MDS request must include exact Metadata-Flavor: Google, got:\n{captured_request}"
+        );
+        assert!(
+            !headers
+                .iter()
+                .any(|(name, _)| name.eq_ignore_ascii_case("accept-encoding")),
+            "MDS request must not advertise automatic decompression, got:\n{captured_request}"
+        );
+
+        server_handle.await.expect("mock server task should finish");
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[test_case("301 Moved Permanently"; "moved permanently")]
+    #[test_case("302 Found"; "found")]
+    #[test_case("303 See Other"; "see other")]
+    #[test_case("307 Temporary Redirect"; "temporary redirect")]
+    #[test_case("308 Permanent Redirect"; "permanent redirect")]
+    #[tokio_test_no_panics]
+    async fn fetch_location_from_mds_does_not_follow_redirects(status_line: &'static str) {
+        let target_listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind redirect target listener");
+        let target_address = target_listener
+            .local_addr()
+            .expect("redirect target local address");
+        let target_hits = Arc::new(AtomicUsize::new(0));
+        let target_hits_for_server = Arc::clone(&target_hits);
+
+        let target_handle = tokio::spawn(async move {
+            if let Ok((mut socket, _)) = target_listener.accept().await {
+                target_hits_for_server.fetch_add(1, Ordering::Relaxed);
+                let mut buffer = [0u8; 2048];
+                let _ = socket.read(&mut buffer).await;
+                let response = http_response_bytes(
+                    "200 OK",
+                    b"Metadata-Flavor: Google\r\n",
+                    b"projects/123/zones/us-central1-a",
+                );
+                let _ = socket.write_all(&response).await;
+            }
+        });
+
+        let redirect_headers = format!(
+            "Location: http://{target_address}{INSTANCE_ZONE_METADATA_PATH}\r\nMetadata-Flavor: Google\r\n"
+        );
+        let (origin_url, origin_handle) =
+            spawn_single_response_server(move |mut socket, _request| async move {
+                let response = http_response_bytes(
+                    status_line,
+                    redirect_headers.as_bytes(),
+                    b"projects/123/zones/us-central1-a",
+                );
+                socket
+                    .write_all(&response)
+                    .await
+                    .expect("write redirect response");
+            })
+            .await;
+
+        let location = fetch_location_from_mds_with_config(&origin_url, TEST_MDS_TIMEOUT_MS).await;
+        origin_handle
+            .await
+            .expect("origin mock server task should finish");
+        target_handle.abort();
+        let _ = target_handle.await;
+
+        assert_eq!(
+            location, None,
+            "MDS redirect ({status_line}) must not be followed"
+        );
+        assert_eq!(
+            target_hits.load(Ordering::Relaxed),
+            0,
+            "redirect target server must not be contacted on {status_line}"
+        );
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[tokio_test_no_panics]
+    async fn fetch_location_from_mds_does_not_follow_same_origin_redirect() {
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind redirect listener");
+        let local_address = listener.local_addr().expect("redirect local address");
+        let request_count = Arc::new(AtomicUsize::new(0));
+        let request_count_for_server = Arc::clone(&request_count);
+
+        let server_handle = tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                let request_number = request_count_for_server.fetch_add(1, Ordering::Relaxed) + 1;
+                let mut buffer = [0u8; 2048];
+                let _ = socket.read(&mut buffer).await;
+                let response = if request_number == 1 {
+                    http_response_bytes(
+                        "302 Found",
+                        b"Location: /redirected\r\nMetadata-Flavor: Google\r\n",
+                        b"projects/123/zones/us-central1-a",
+                    )
+                } else {
+                    http_response_bytes(
+                        "200 OK",
+                        b"Metadata-Flavor: Google\r\n",
+                        b"projects/123/zones/us-central1-a",
+                    )
+                };
+                let _ = socket.write_all(&response).await;
+            }
+        });
+
+        let origin_url = format!("http://{local_address}");
+        let location = fetch_location_from_mds_with_config(&origin_url, TEST_MDS_TIMEOUT_MS).await;
+        server_handle.abort();
+        let _ = server_handle.await;
+
+        assert_eq!(
+            location, None,
+            "same-origin MDS redirect must not be followed"
+        );
+        assert_eq!(
+            request_count.load(Ordering::Relaxed),
+            1,
+            "same-origin redirect target must not be requested"
+        );
+    }
+
+    #[cfg(feature = "builtin-metrics")]
     #[tokio::test]
     #[serial]
     async fn detect_client_location_caching() {
@@ -1760,6 +2844,7 @@ mod tests {
             InstanceType::Cloud,
             "projects/p/instances/i/databases/d",
             false,
+            false,
             None,
             None,
             None,
@@ -1778,6 +2863,7 @@ mod tests {
             InstanceType::Cloud,
             "projects/p/instances/i/databases/d",
             false,
+            false,
             None,
             None,
             None,
@@ -1794,6 +2880,7 @@ mod tests {
             InstanceType::Cloud,
             "projects/p/instances/i/databases/d",
             true,
+            false,
             None,
             None,
             None,
@@ -1815,6 +2902,7 @@ mod tests {
             InstanceType::Cloud,
             "projects/p/instances/i/databases/d",
             true,
+            false,
             None,
             Some(true),
             Some(SharedMeterProvider::from(provider)),
@@ -1833,6 +2921,7 @@ mod tests {
             &ClientConfig::default(),
             InstanceType::Omni,
             "projects/p/instances/i/databases/d",
+            false,
             false,
             None,
             None,
@@ -1858,6 +2947,7 @@ mod tests {
             &ClientConfig::default(),
             InstanceType::Cloud,
             "projects/p/instances/i/databases/d",
+            false,
             false,
             None,
             None,
@@ -1888,6 +2978,7 @@ mod tests {
             &ClientConfig::default(),
             InstanceType::Cloud,
             "projects/p/instances/i/databases/d",
+            false,
             false,
             None,
             Some(true),
@@ -1923,6 +3014,7 @@ mod tests {
             InstanceType::Omni,
             "projects/p/instances/i/databases/d",
             false,
+            false,
             None,
             None,
             Some(SharedMeterProvider::from(provider)),
@@ -1947,6 +3039,7 @@ mod tests {
             &ClientConfig::default(),
             InstanceType::Omni,
             "projects/p/instances/i/databases/d",
+            false,
             false,
             None,
             Some(false),
@@ -1974,6 +3067,7 @@ mod tests {
             &ClientConfig::default(),
             InstanceType::Cloud,
             "projects/p/instances/i/databases/d",
+            false,
             false,
             None,
             Some(true),
@@ -2013,6 +3107,7 @@ mod tests {
             &ClientConfig::default(),
             InstanceType::Cloud,
             "projects/p/instances/i/databases/d",
+            false,
             false,
             Some(false),
             Some(true),
@@ -2354,6 +3449,7 @@ mod tests {
             InstanceType::Cloud,
             "invalid-database-name",
             false,
+            false,
             None,
             None,
             None,
@@ -2361,6 +3457,819 @@ mod tests {
         .await;
         assert!(!o11y.is_enabled());
         assert!(o11y.metrics.is_empty());
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[test]
+    fn should_enable_cloud_monitoring_endpoint_cases() {
+        struct Case {
+            name: &'static str,
+            endpoint: Option<&'static str>,
+            config_universe_domain: Option<&'static str>,
+            env_universe_domain: Option<&'static str>,
+            disable_builtin_metrics_env: Option<&'static str>,
+            instance_type: InstanceType,
+            is_emulator: bool,
+            is_stub: bool,
+            explicit_cloud_monitoring: Option<bool>,
+            expected: CloudMonitoringDecision,
+        }
+
+        let cases = [
+            Case {
+                name: "default endpoint and default universe",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Enabled,
+            },
+            Case {
+                name: "standard GDU endpoint",
+                endpoint: Some("https://spanner.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Enabled,
+            },
+            Case {
+                name: "standard GDU endpoint with port 443 and trailing slash",
+                endpoint: Some("https://SPANNER.GOOGLEAPIS.COM:443/"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Enabled,
+            },
+            Case {
+                name: "endpoint-only TPC endpoint disables cloud monitoring",
+                endpoint: Some("https://spanner.s3nsapis.fr"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "endpoint-only TPC endpoint overrides explicit cloud monitoring opt-in",
+                endpoint: Some("https://spanner.s3nsapis.fr"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(true),
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "matching custom universe from builder enables cloud monitoring",
+                endpoint: Some("https://spanner.tpc.example"),
+                config_universe_domain: Some("tpc.example"),
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Enabled,
+            },
+            Case {
+                name: "matching custom universe from env enables cloud monitoring",
+                endpoint: Some("https://spanner.tpc.example:443"),
+                config_universe_domain: None,
+                env_universe_domain: Some("tpc.example"),
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Enabled,
+            },
+            Case {
+                name: "env universe domain overrides builder universe domain",
+                endpoint: Some("https://spanner.builder.example"),
+                config_universe_domain: Some("builder.example"),
+                env_universe_domain: Some("env.example"),
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "empty env universe domain fails closed",
+                endpoint: Some("https://spanner.googleapis.com"),
+                config_universe_domain: Some("googleapis.com"),
+                env_universe_domain: Some(""),
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "whitespace universe domain fails closed",
+                endpoint: None,
+                config_universe_domain: Some("invalid universe"),
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "VPC-SC private endpoint disables cloud monitoring",
+                endpoint: Some("https://private.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "VPC-SC restricted endpoint disables cloud monitoring",
+                endpoint: Some("https://restricted.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "PSC endpoint disables cloud monitoring",
+                endpoint: Some("https://spanner-psc.p.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "regional endpoint disables cloud monitoring",
+                endpoint: Some("https://spanner.us-central1.rep.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "custom port disables cloud monitoring",
+                endpoint: Some("https://spanner.googleapis.com:8443"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "userinfo smuggled endpoint disables cloud monitoring",
+                endpoint: Some("https://spanner.googleapis.com@evil.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "trailing dot host disables cloud monitoring",
+                endpoint: Some("https://spanner.googleapis.com."),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "non-root path disables cloud monitoring",
+                endpoint: Some("https://spanner.googleapis.com/custom"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "query string disables cloud monitoring",
+                endpoint: Some("https://spanner.googleapis.com?foo=bar"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "fragment disables cloud monitoring",
+                endpoint: Some("https://spanner.googleapis.com#frag"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "password-only userinfo disables cloud monitoring",
+                endpoint: Some("https://:pass@spanner.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "malformed https URL disables cloud monitoring",
+                endpoint: Some("https://not a valid url"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "unparseable scheme-less endpoint disables cloud monitoring",
+                endpoint: Some("localhost:9010"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "unparseable http endpoint disables cloud monitoring",
+                endpoint: Some("http://not a valid url"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "plaintext endpoint disables cloud monitoring",
+                endpoint: Some("http://localhost:9010"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "plaintext endpoint on port 443 disables cloud monitoring",
+                endpoint: Some("http://spanner.googleapis.com:443"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "suffix spoofed host disables cloud monitoring",
+                endpoint: Some("https://spanner.googleapis.com.evil.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "bare universe domain disables cloud monitoring",
+                endpoint: Some("https://googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "empty subdomain disables cloud monitoring",
+                endpoint: Some("https://.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "locational endpoint disables cloud monitoring",
+                endpoint: Some("https://us-central1-spanner.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "whitespace env universe domain fails closed",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: Some("   "),
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "empty config universe domain fails closed",
+                endpoint: None,
+                config_universe_domain: Some(""),
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "universe domain with userinfo delimiter fails closed",
+                endpoint: None,
+                config_universe_domain: Some("tpc.example@evil.com"),
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "universe domain with path delimiter fails closed",
+                endpoint: None,
+                config_universe_domain: Some("tpc.example/path"),
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "universe domain with trailing dot fails closed",
+                endpoint: None,
+                config_universe_domain: Some("googleapis.com."),
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "universe domain with invalid label hyphen fails closed",
+                endpoint: None,
+                config_universe_domain: Some("-bad.example"),
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::DisabledWithWarning,
+            },
+            Case {
+                name: "stub client disables cloud monitoring",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: true,
+                explicit_cloud_monitoring: Some(true),
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "emulator disables cloud monitoring",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: true,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(true),
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "omni disables cloud monitoring",
+                endpoint: Some("https://spanner.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Omni,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(true),
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "explicit opt-out silences non-standard endpoint warning",
+                endpoint: Some("https://spanner.tpc.example"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: None,
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(false),
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=true silences non-standard endpoint warning",
+                endpoint: Some("https://spanner.tpc.example"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("true"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=1 disables GDU cloud monitoring",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("1"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=true overrides explicit opt-in on standard endpoint",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("true"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(true),
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=1 overrides explicit opt-in on standard endpoint",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("1"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(true),
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=false overrides explicit opt-out on standard endpoint",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("false"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(false),
+                expected: CloudMonitoringDecision::Enabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=false does not override emulator automatic disable",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("false"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: true,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=false does not override omni automatic disable",
+                endpoint: Some("https://spanner.googleapis.com"),
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("false"),
+                instance_type: InstanceType::Omni,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: None,
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=0 overrides explicit opt-out on standard endpoint",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("0"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(false),
+                expected: CloudMonitoringDecision::Enabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=yes overrides explicit opt-in on standard endpoint",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("yes"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(true),
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "SPANNER_DISABLE_BUILTIN_METRICS=no overrides explicit opt-out on standard endpoint",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("no"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(false),
+                expected: CloudMonitoringDecision::Enabled,
+            },
+            Case {
+                name: "unrecognized SPANNER_DISABLE_BUILTIN_METRICS falls back to explicit opt-out",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("enabled"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(false),
+                expected: CloudMonitoringDecision::Disabled,
+            },
+            Case {
+                name: "unrecognized SPANNER_DISABLE_BUILTIN_METRICS falls back to explicit opt-in",
+                endpoint: None,
+                config_universe_domain: None,
+                env_universe_domain: None,
+                disable_builtin_metrics_env: Some("enabled"),
+                instance_type: InstanceType::Cloud,
+                is_emulator: false,
+                is_stub: false,
+                explicit_cloud_monitoring: Some(true),
+                expected: CloudMonitoringDecision::Enabled,
+            },
+        ];
+
+        for case in cases {
+            let mut config = ClientConfig::default();
+            config.endpoint = case.endpoint.map(str::to_string);
+            config.universe_domain = case.config_universe_domain.map(str::to_string);
+
+            let decision = Observability::should_enable_cloud_monitoring_decision(
+                &config,
+                case.instance_type,
+                case.is_emulator,
+                case.is_stub,
+                case.explicit_cloud_monitoring,
+                case.disable_builtin_metrics_env,
+                case.env_universe_domain,
+            );
+            assert_eq!(
+                decision, case.expected,
+                "case '{}' mismatch: config={config:?}",
+                case.name
+            );
+        }
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[tokio::test]
+    async fn observability_init_custom_universe_forwards_universe_domain_to_monitoring_client() {
+        use google_cloud_auth::credentials::{
+            CacheableResource, Credentials, CredentialsProvider, EntityTag,
+        };
+        use google_cloud_auth::errors::CredentialsError;
+        use http::{Extensions as HttpExtensions, HeaderMap};
+        use std::result::Result as StdResult;
+
+        #[derive(Debug)]
+        struct StaticUniverseCredentials(&'static str);
+
+        impl CredentialsProvider for StaticUniverseCredentials {
+            async fn headers(
+                &self,
+                _extensions: HttpExtensions,
+            ) -> StdResult<CacheableResource<HeaderMap>, CredentialsError> {
+                Ok(CacheableResource::New {
+                    entity_tag: EntityTag::new(),
+                    data: HeaderMap::new(),
+                })
+            }
+
+            async fn universe_domain(&self) -> Option<String> {
+                Some(self.0.to_string())
+            }
+        }
+
+        let mut config = ClientConfig::default();
+        config.endpoint = Some("https://spanner.tpc.example".to_string());
+        config.universe_domain = Some("tpc.example".to_string());
+        config.cred = Some(Credentials::from(StaticUniverseCredentials(
+            "googleapis.com",
+        )));
+
+        // Because the endpoint and universe_domain match, Observability::init proceeds into
+        // init_cloud_monitoring and forwards `universe_domain` + `cred` to MetricService::builder(),
+        // which rejects the mismatched credential universe before reaching MDS or network calls.
+        let observability = Observability::init(
+            &config,
+            InstanceType::Cloud,
+            "projects/p/instances/i/databases/d",
+            false,
+            false,
+            Some(true),
+            None,
+            None,
+        )
+        .await;
+        assert!(!observability.is_enabled());
+        assert!(observability.meter_provider.is_none());
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[tokio::test]
+    async fn observability_init_custom_endpoint_disables_cloud_monitoring() {
+        let mut config = ClientConfig::default();
+        config.endpoint = Some("https://spanner.tpc.example".to_string());
+
+        let observability = Observability::init(
+            &config,
+            InstanceType::Cloud,
+            "projects/p/instances/i/databases/d",
+            false,
+            false,
+            Some(true),
+            None,
+            None,
+        )
+        .await;
+        assert!(
+            !observability.is_enabled(),
+            "Cloud Monitoring must be disabled for endpoint-only custom endpoint"
+        );
+        assert!(observability.meter_provider.is_none());
+        assert!(observability.metrics.is_empty());
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[tokio::test]
+    async fn observability_init_custom_endpoint_preserves_custom_provider() {
+        let exporter = InMemoryMetricExporter::default();
+        let reader = PeriodicReader::builder(exporter.clone()).build();
+        let sdk_provider = SdkMeterProvider::builder().with_reader(reader).build();
+        let provider: Arc<dyn MeterProvider + Send + Sync> = Arc::new(sdk_provider.clone());
+
+        let mut config = ClientConfig::default();
+        config.endpoint = Some("https://spanner.tpc.example".to_string());
+
+        let observability = Observability::init(
+            &config,
+            InstanceType::Cloud,
+            "projects/p/instances/i/databases/d",
+            false,
+            false,
+            Some(true),
+            Some(true),
+            Some(SharedMeterProvider::from(provider)),
+        )
+        .await;
+        assert!(
+            observability.is_enabled(),
+            "custom MeterProvider must remain enabled even when Cloud Monitoring is auto-disabled"
+        );
+        assert!(
+            observability.meter_provider.is_none(),
+            "built-in Cloud Monitoring MeterProvider must not be initialized"
+        );
+        assert_eq!(
+            observability.metrics.len(),
+            1,
+            "only custom provider sink should be active"
+        );
+
+        observability.record_operation("ExecuteSql", Duration::from_millis(50), None);
+        sdk_provider.force_flush().expect("force_flush failed");
+        let finished = exporter
+            .get_finished_metrics()
+            .expect("get_finished_metrics failed");
+        assert!(
+            !finished.is_empty(),
+            "custom provider must still receive built-in metrics"
+        );
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    #[tokio::test]
+    async fn observability_init_stub_disables_cloud_monitoring() {
+        let observability = Observability::init(
+            &ClientConfig::default(),
+            InstanceType::Cloud,
+            "projects/p/instances/i/databases/d",
+            false,
+            true,
+            Some(true),
+            None,
+            None,
+        )
+        .await;
+        assert!(
+            !observability.is_enabled(),
+            "Cloud Monitoring must be disabled for stub clients"
+        );
+        assert!(observability.meter_provider.is_none());
+        assert!(observability.metrics.is_empty());
     }
 
     #[cfg(feature = "builtin-metrics")]

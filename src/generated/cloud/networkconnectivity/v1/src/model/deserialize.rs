@@ -6903,6 +6903,7 @@ impl<'de> serde::de::Deserialize<'de> for super::Hub {
             __policy_mode,
             __preset_topology,
             __export_psc,
+            __export_psc_config,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -6945,6 +6946,8 @@ impl<'de> serde::de::Deserialize<'de> for super::Hub {
                             "preset_topology" => Ok(__FieldTag::__preset_topology),
                             "exportPsc" => Ok(__FieldTag::__export_psc),
                             "export_psc" => Ok(__FieldTag::__export_psc),
+                            "exportPscConfig" => Ok(__FieldTag::__export_psc_config),
+                            "export_psc_config" => Ok(__FieldTag::__export_psc_config),
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -7096,6 +7099,113 @@ impl<'de> serde::de::Deserialize<'de> for super::Hub {
                             }
                             result.export_psc = map.next_value::<std::option::Option<bool>>()?;
                         }
+                        __FieldTag::__export_psc_config => {
+                            if !fields.insert(__FieldTag::__export_psc_config) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for export_psc_config",
+                                ));
+                            }
+                            result.export_psc_config = map.next_value::<std::option::Option<crate::model::hub::ExportPscConfig>>()?
+                                ;
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::hub::ExportPscConfig {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __published_services_and_regional_google_apis,
+            __global_google_apis,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for ExportPscConfig")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "publishedServicesAndRegionalGoogleApis" => {
+                                Ok(__FieldTag::__published_services_and_regional_google_apis)
+                            }
+                            "published_services_and_regional_google_apis" => {
+                                Ok(__FieldTag::__published_services_and_regional_google_apis)
+                            }
+                            "globalGoogleApis" => Ok(__FieldTag::__global_google_apis),
+                            "global_google_apis" => Ok(__FieldTag::__global_google_apis),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::hub::ExportPscConfig;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct ExportPscConfig")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__published_services_and_regional_google_apis => {
+                            if !fields
+                                .insert(__FieldTag::__published_services_and_regional_google_apis)
+                            {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for published_services_and_regional_google_apis",
+                                ));
+                            }
+                            result.published_services_and_regional_google_apis =
+                                map.next_value::<std::option::Option<bool>>()?;
+                        }
+                        __FieldTag::__global_google_apis => {
+                            if !fields.insert(__FieldTag::__global_google_apis) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for global_google_apis",
+                                ));
+                            }
+                            result.global_google_apis =
+                                map.next_value::<std::option::Option<bool>>()?;
+                        }
                         __FieldTag::Unknown(key) => {
                             let value = map.next_value::<serde_json::Value>()?;
                             result._unknown_fields.insert(key, value);
@@ -7229,6 +7339,7 @@ impl<'de> serde::de::Deserialize<'de> for super::Spoke {
             __linked_interconnect_attachments,
             __linked_router_appliance_instances,
             __linked_vpc_network,
+            __gateway,
             __linked_producer_vpc_network,
             __unique_id,
             __state,
@@ -7281,6 +7392,7 @@ impl<'de> serde::de::Deserialize<'de> for super::Spoke {
                             }
                             "linkedVpcNetwork" => Ok(__FieldTag::__linked_vpc_network),
                             "linked_vpc_network" => Ok(__FieldTag::__linked_vpc_network),
+                            "gateway" => Ok(__FieldTag::__gateway),
                             "linkedProducerVpcNetwork" => {
                                 Ok(__FieldTag::__linked_producer_vpc_network)
                             }
@@ -7439,6 +7551,15 @@ impl<'de> serde::de::Deserialize<'de> for super::Spoke {
                             result.linked_vpc_network = map
                                 .next_value::<std::option::Option<crate::model::LinkedVpcNetwork>>(
                                 )?;
+                        }
+                        __FieldTag::__gateway => {
+                            if !fields.insert(__FieldTag::__gateway) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for gateway",
+                                ));
+                            }
+                            result.gateway =
+                                map.next_value::<std::option::Option<crate::model::Gateway>>()?;
                         }
                         __FieldTag::__linked_producer_vpc_network => {
                             if !fields.insert(__FieldTag::__linked_producer_vpc_network) {
@@ -7808,6 +7929,7 @@ impl<'de> serde::de::Deserialize<'de> for super::Route {
             __next_hop_vpn_tunnel,
             __next_hop_router_appliance_instance,
             __next_hop_interconnect_attachment,
+            __next_hop_spoke,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -7859,6 +7981,8 @@ impl<'de> serde::de::Deserialize<'de> for super::Route {
                             "next_hop_interconnect_attachment" => {
                                 Ok(__FieldTag::__next_hop_interconnect_attachment)
                             }
+                            "nextHopSpoke" => Ok(__FieldTag::__next_hop_spoke),
+                            "next_hop_spoke" => Ok(__FieldTag::__next_hop_spoke),
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -8057,6 +8181,15 @@ impl<'de> serde::de::Deserialize<'de> for super::Route {
                                 map.next_value::<std::option::Option<
                                     crate::model::NextHopInterconnectAttachment,
                                 >>()?;
+                        }
+                        __FieldTag::__next_hop_spoke => {
+                            if !fields.insert(__FieldTag::__next_hop_spoke) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for next_hop_spoke",
+                                ));
+                            }
+                            result.next_hop_spoke = map
+                                .next_value::<std::option::Option<crate::model::NextHopSpoke>>()?;
                         }
                         __FieldTag::Unknown(key) => {
                             let value = map.next_value::<serde_json::Value>()?;
@@ -12074,6 +12207,13 @@ impl<'de> serde::de::Deserialize<'de> for super::LinkedVpnTunnels {
             __site_to_site_data_transfer,
             __vpc_network,
             __include_import_ranges,
+            __proposed_include_import_ranges,
+            __exclude_import_ranges,
+            __proposed_exclude_import_ranges,
+            __include_export_ranges,
+            __proposed_include_export_ranges,
+            __exclude_export_ranges,
+            __proposed_exclude_export_ranges,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -12105,6 +12245,36 @@ impl<'de> serde::de::Deserialize<'de> for super::LinkedVpnTunnels {
                             "vpc_network" => Ok(__FieldTag::__vpc_network),
                             "includeImportRanges" => Ok(__FieldTag::__include_import_ranges),
                             "include_import_ranges" => Ok(__FieldTag::__include_import_ranges),
+                            "proposedIncludeImportRanges" => {
+                                Ok(__FieldTag::__proposed_include_import_ranges)
+                            }
+                            "proposed_include_import_ranges" => {
+                                Ok(__FieldTag::__proposed_include_import_ranges)
+                            }
+                            "excludeImportRanges" => Ok(__FieldTag::__exclude_import_ranges),
+                            "exclude_import_ranges" => Ok(__FieldTag::__exclude_import_ranges),
+                            "proposedExcludeImportRanges" => {
+                                Ok(__FieldTag::__proposed_exclude_import_ranges)
+                            }
+                            "proposed_exclude_import_ranges" => {
+                                Ok(__FieldTag::__proposed_exclude_import_ranges)
+                            }
+                            "includeExportRanges" => Ok(__FieldTag::__include_export_ranges),
+                            "include_export_ranges" => Ok(__FieldTag::__include_export_ranges),
+                            "proposedIncludeExportRanges" => {
+                                Ok(__FieldTag::__proposed_include_export_ranges)
+                            }
+                            "proposed_include_export_ranges" => {
+                                Ok(__FieldTag::__proposed_include_export_ranges)
+                            }
+                            "excludeExportRanges" => Ok(__FieldTag::__exclude_export_ranges),
+                            "exclude_export_ranges" => Ok(__FieldTag::__exclude_export_ranges),
+                            "proposedExcludeExportRanges" => {
+                                Ok(__FieldTag::__proposed_exclude_export_ranges)
+                            }
+                            "proposed_exclude_export_ranges" => {
+                                Ok(__FieldTag::__proposed_exclude_export_ranges)
+                            }
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -12166,6 +12336,62 @@ impl<'de> serde::de::Deserialize<'de> for super::LinkedVpnTunnels {
                             }
                             result.include_import_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
                         }
+                        __FieldTag::__proposed_include_import_ranges => {
+                            if !fields.insert(__FieldTag::__proposed_include_import_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for proposed_include_import_ranges",
+                                ));
+                            }
+                            result.proposed_include_import_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__exclude_import_ranges => {
+                            if !fields.insert(__FieldTag::__exclude_import_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for exclude_import_ranges",
+                                ));
+                            }
+                            result.exclude_import_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__proposed_exclude_import_ranges => {
+                            if !fields.insert(__FieldTag::__proposed_exclude_import_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for proposed_exclude_import_ranges",
+                                ));
+                            }
+                            result.proposed_exclude_import_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__include_export_ranges => {
+                            if !fields.insert(__FieldTag::__include_export_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for include_export_ranges",
+                                ));
+                            }
+                            result.include_export_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__proposed_include_export_ranges => {
+                            if !fields.insert(__FieldTag::__proposed_include_export_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for proposed_include_export_ranges",
+                                ));
+                            }
+                            result.proposed_include_export_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__exclude_export_ranges => {
+                            if !fields.insert(__FieldTag::__exclude_export_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for exclude_export_ranges",
+                                ));
+                            }
+                            result.exclude_export_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__proposed_exclude_export_ranges => {
+                            if !fields.insert(__FieldTag::__proposed_exclude_export_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for proposed_exclude_export_ranges",
+                                ));
+                            }
+                            result.proposed_exclude_export_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
                         __FieldTag::Unknown(key) => {
                             let value = map.next_value::<serde_json::Value>()?;
                             result._unknown_fields.insert(key, value);
@@ -12193,6 +12419,13 @@ impl<'de> serde::de::Deserialize<'de> for super::LinkedInterconnectAttachments {
             __site_to_site_data_transfer,
             __vpc_network,
             __include_import_ranges,
+            __proposed_include_import_ranges,
+            __exclude_import_ranges,
+            __proposed_exclude_import_ranges,
+            __include_export_ranges,
+            __proposed_include_export_ranges,
+            __exclude_export_ranges,
+            __proposed_exclude_export_ranges,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -12224,6 +12457,36 @@ impl<'de> serde::de::Deserialize<'de> for super::LinkedInterconnectAttachments {
                             "vpc_network" => Ok(__FieldTag::__vpc_network),
                             "includeImportRanges" => Ok(__FieldTag::__include_import_ranges),
                             "include_import_ranges" => Ok(__FieldTag::__include_import_ranges),
+                            "proposedIncludeImportRanges" => {
+                                Ok(__FieldTag::__proposed_include_import_ranges)
+                            }
+                            "proposed_include_import_ranges" => {
+                                Ok(__FieldTag::__proposed_include_import_ranges)
+                            }
+                            "excludeImportRanges" => Ok(__FieldTag::__exclude_import_ranges),
+                            "exclude_import_ranges" => Ok(__FieldTag::__exclude_import_ranges),
+                            "proposedExcludeImportRanges" => {
+                                Ok(__FieldTag::__proposed_exclude_import_ranges)
+                            }
+                            "proposed_exclude_import_ranges" => {
+                                Ok(__FieldTag::__proposed_exclude_import_ranges)
+                            }
+                            "includeExportRanges" => Ok(__FieldTag::__include_export_ranges),
+                            "include_export_ranges" => Ok(__FieldTag::__include_export_ranges),
+                            "proposedIncludeExportRanges" => {
+                                Ok(__FieldTag::__proposed_include_export_ranges)
+                            }
+                            "proposed_include_export_ranges" => {
+                                Ok(__FieldTag::__proposed_include_export_ranges)
+                            }
+                            "excludeExportRanges" => Ok(__FieldTag::__exclude_export_ranges),
+                            "exclude_export_ranges" => Ok(__FieldTag::__exclude_export_ranges),
+                            "proposedExcludeExportRanges" => {
+                                Ok(__FieldTag::__proposed_exclude_export_ranges)
+                            }
+                            "proposed_exclude_export_ranges" => {
+                                Ok(__FieldTag::__proposed_exclude_export_ranges)
+                            }
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -12285,6 +12548,62 @@ impl<'de> serde::de::Deserialize<'de> for super::LinkedInterconnectAttachments {
                             }
                             result.include_import_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
                         }
+                        __FieldTag::__proposed_include_import_ranges => {
+                            if !fields.insert(__FieldTag::__proposed_include_import_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for proposed_include_import_ranges",
+                                ));
+                            }
+                            result.proposed_include_import_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__exclude_import_ranges => {
+                            if !fields.insert(__FieldTag::__exclude_import_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for exclude_import_ranges",
+                                ));
+                            }
+                            result.exclude_import_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__proposed_exclude_import_ranges => {
+                            if !fields.insert(__FieldTag::__proposed_exclude_import_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for proposed_exclude_import_ranges",
+                                ));
+                            }
+                            result.proposed_exclude_import_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__include_export_ranges => {
+                            if !fields.insert(__FieldTag::__include_export_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for include_export_ranges",
+                                ));
+                            }
+                            result.include_export_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__proposed_include_export_ranges => {
+                            if !fields.insert(__FieldTag::__proposed_include_export_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for proposed_include_export_ranges",
+                                ));
+                            }
+                            result.proposed_include_export_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__exclude_export_ranges => {
+                            if !fields.insert(__FieldTag::__exclude_export_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for exclude_export_ranges",
+                                ));
+                            }
+                            result.exclude_export_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__proposed_exclude_export_ranges => {
+                            if !fields.insert(__FieldTag::__proposed_exclude_export_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for proposed_exclude_export_ranges",
+                                ));
+                            }
+                            result.proposed_exclude_export_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
                         __FieldTag::Unknown(key) => {
                             let value = map.next_value::<serde_json::Value>()?;
                             result._unknown_fields.insert(key, value);
@@ -12312,6 +12631,13 @@ impl<'de> serde::de::Deserialize<'de> for super::LinkedRouterApplianceInstances 
             __site_to_site_data_transfer,
             __vpc_network,
             __include_import_ranges,
+            __proposed_include_import_ranges,
+            __exclude_import_ranges,
+            __proposed_exclude_import_ranges,
+            __include_export_ranges,
+            __proposed_include_export_ranges,
+            __exclude_export_ranges,
+            __proposed_exclude_export_ranges,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -12343,6 +12669,36 @@ impl<'de> serde::de::Deserialize<'de> for super::LinkedRouterApplianceInstances 
                             "vpc_network" => Ok(__FieldTag::__vpc_network),
                             "includeImportRanges" => Ok(__FieldTag::__include_import_ranges),
                             "include_import_ranges" => Ok(__FieldTag::__include_import_ranges),
+                            "proposedIncludeImportRanges" => {
+                                Ok(__FieldTag::__proposed_include_import_ranges)
+                            }
+                            "proposed_include_import_ranges" => {
+                                Ok(__FieldTag::__proposed_include_import_ranges)
+                            }
+                            "excludeImportRanges" => Ok(__FieldTag::__exclude_import_ranges),
+                            "exclude_import_ranges" => Ok(__FieldTag::__exclude_import_ranges),
+                            "proposedExcludeImportRanges" => {
+                                Ok(__FieldTag::__proposed_exclude_import_ranges)
+                            }
+                            "proposed_exclude_import_ranges" => {
+                                Ok(__FieldTag::__proposed_exclude_import_ranges)
+                            }
+                            "includeExportRanges" => Ok(__FieldTag::__include_export_ranges),
+                            "include_export_ranges" => Ok(__FieldTag::__include_export_ranges),
+                            "proposedIncludeExportRanges" => {
+                                Ok(__FieldTag::__proposed_include_export_ranges)
+                            }
+                            "proposed_include_export_ranges" => {
+                                Ok(__FieldTag::__proposed_include_export_ranges)
+                            }
+                            "excludeExportRanges" => Ok(__FieldTag::__exclude_export_ranges),
+                            "exclude_export_ranges" => Ok(__FieldTag::__exclude_export_ranges),
+                            "proposedExcludeExportRanges" => {
+                                Ok(__FieldTag::__proposed_exclude_export_ranges)
+                            }
+                            "proposed_exclude_export_ranges" => {
+                                Ok(__FieldTag::__proposed_exclude_export_ranges)
+                            }
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -12407,6 +12763,62 @@ impl<'de> serde::de::Deserialize<'de> for super::LinkedRouterApplianceInstances 
                                 ));
                             }
                             result.include_import_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__proposed_include_import_ranges => {
+                            if !fields.insert(__FieldTag::__proposed_include_import_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for proposed_include_import_ranges",
+                                ));
+                            }
+                            result.proposed_include_import_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__exclude_import_ranges => {
+                            if !fields.insert(__FieldTag::__exclude_import_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for exclude_import_ranges",
+                                ));
+                            }
+                            result.exclude_import_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__proposed_exclude_import_ranges => {
+                            if !fields.insert(__FieldTag::__proposed_exclude_import_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for proposed_exclude_import_ranges",
+                                ));
+                            }
+                            result.proposed_exclude_import_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__include_export_ranges => {
+                            if !fields.insert(__FieldTag::__include_export_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for include_export_ranges",
+                                ));
+                            }
+                            result.include_export_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__proposed_include_export_ranges => {
+                            if !fields.insert(__FieldTag::__proposed_include_export_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for proposed_include_export_ranges",
+                                ));
+                            }
+                            result.proposed_include_export_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__exclude_export_ranges => {
+                            if !fields.insert(__FieldTag::__exclude_export_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for exclude_export_ranges",
+                                ));
+                            }
+                            result.exclude_export_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__proposed_exclude_export_ranges => {
+                            if !fields.insert(__FieldTag::__proposed_exclude_export_ranges) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for proposed_exclude_export_ranges",
+                                ));
+                            }
+                            result.proposed_exclude_export_ranges = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
                         }
                         __FieldTag::Unknown(key) => {
                             let value = map.next_value::<serde_json::Value>()?;
@@ -12550,6 +12962,1064 @@ impl<'de> serde::de::Deserialize<'de> for super::LinkedVpcNetwork {
                                 ));
                             }
                             result.producer_vpc_spokes = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::Gateway {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __ip_range_reservations,
+            __capacity,
+            __cloud_routers,
+            __sac_attachment,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for Gateway")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "ipRangeReservations" => Ok(__FieldTag::__ip_range_reservations),
+                            "ip_range_reservations" => Ok(__FieldTag::__ip_range_reservations),
+                            "capacity" => Ok(__FieldTag::__capacity),
+                            "cloudRouters" => Ok(__FieldTag::__cloud_routers),
+                            "cloud_routers" => Ok(__FieldTag::__cloud_routers),
+                            "sacAttachment" => Ok(__FieldTag::__sac_attachment),
+                            "sac_attachment" => Ok(__FieldTag::__sac_attachment),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::Gateway;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct Gateway")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__ip_range_reservations => {
+                            if !fields.insert(__FieldTag::__ip_range_reservations) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for ip_range_reservations",
+                                ));
+                            }
+                            result.ip_range_reservations = map
+                                .next_value::<std::option::Option<
+                                    std::vec::Vec<crate::model::gateway::IpRangeReservation>,
+                                >>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__capacity => {
+                            if !fields.insert(__FieldTag::__capacity) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for capacity",
+                                ));
+                            }
+                            result.capacity = map.next_value::<std::option::Option<crate::model::gateway::GatewayCapacity>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__cloud_routers => {
+                            if !fields.insert(__FieldTag::__cloud_routers) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for cloud_routers",
+                                ));
+                            }
+                            result.cloud_routers = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__sac_attachment => {
+                            if !fields.insert(__FieldTag::__sac_attachment) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for sac_attachment",
+                                ));
+                            }
+                            result.sac_attachment = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::gateway::IpRangeReservation {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __ip_range,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for IpRangeReservation")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "ipRange" => Ok(__FieldTag::__ip_range),
+                            "ip_range" => Ok(__FieldTag::__ip_range),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::gateway::IpRangeReservation;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct IpRangeReservation")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__ip_range => {
+                            if !fields.insert(__FieldTag::__ip_range) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for ip_range",
+                                ));
+                            }
+                            result.ip_range = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::GatewayAdvertisedRoute {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __name,
+            __create_time,
+            __update_time,
+            __labels,
+            __description,
+            __unique_id,
+            __state,
+            __ip_range,
+            __priority,
+            __recipient,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for GatewayAdvertisedRoute")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "name" => Ok(__FieldTag::__name),
+                            "createTime" => Ok(__FieldTag::__create_time),
+                            "create_time" => Ok(__FieldTag::__create_time),
+                            "updateTime" => Ok(__FieldTag::__update_time),
+                            "update_time" => Ok(__FieldTag::__update_time),
+                            "labels" => Ok(__FieldTag::__labels),
+                            "description" => Ok(__FieldTag::__description),
+                            "uniqueId" => Ok(__FieldTag::__unique_id),
+                            "unique_id" => Ok(__FieldTag::__unique_id),
+                            "state" => Ok(__FieldTag::__state),
+                            "ipRange" => Ok(__FieldTag::__ip_range),
+                            "ip_range" => Ok(__FieldTag::__ip_range),
+                            "priority" => Ok(__FieldTag::__priority),
+                            "recipient" => Ok(__FieldTag::__recipient),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::GatewayAdvertisedRoute;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct GatewayAdvertisedRoute")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__name => {
+                            if !fields.insert(__FieldTag::__name) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for name",
+                                ));
+                            }
+                            result.name = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__create_time => {
+                            if !fields.insert(__FieldTag::__create_time) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for create_time",
+                                ));
+                            }
+                            result.create_time =
+                                map.next_value::<std::option::Option<wkt::Timestamp>>()?;
+                        }
+                        __FieldTag::__update_time => {
+                            if !fields.insert(__FieldTag::__update_time) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for update_time",
+                                ));
+                            }
+                            result.update_time =
+                                map.next_value::<std::option::Option<wkt::Timestamp>>()?;
+                        }
+                        __FieldTag::__labels => {
+                            if !fields.insert(__FieldTag::__labels) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for labels",
+                                ));
+                            }
+                            result.labels = map
+                                .next_value::<std::option::Option<
+                                    std::collections::HashMap<
+                                        std::string::String,
+                                        std::string::String,
+                                    >,
+                                >>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__description => {
+                            if !fields.insert(__FieldTag::__description) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for description",
+                                ));
+                            }
+                            result.description = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__unique_id => {
+                            if !fields.insert(__FieldTag::__unique_id) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for unique_id",
+                                ));
+                            }
+                            result.unique_id = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__state => {
+                            if !fields.insert(__FieldTag::__state) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for state",
+                                ));
+                            }
+                            result.state = map
+                                .next_value::<std::option::Option<crate::model::State>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__ip_range => {
+                            if !fields.insert(__FieldTag::__ip_range) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for ip_range",
+                                ));
+                            }
+                            result.ip_range = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__priority => {
+                            if !fields.insert(__FieldTag::__priority) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for priority",
+                                ));
+                            }
+                            struct __With(std::option::Option<i32>);
+                            impl<'de> serde::de::Deserialize<'de> for __With {
+                                fn deserialize<D>(
+                                    deserializer: D,
+                                ) -> std::result::Result<Self, D::Error>
+                                where
+                                    D: serde::de::Deserializer<'de>,
+                                {
+                                    serde_with::As::< std::option::Option<wkt::internal::I32> >::deserialize(deserializer).map(__With)
+                                }
+                            }
+                            result.priority = map.next_value::<__With>()?.0;
+                        }
+                        __FieldTag::__recipient => {
+                            if !fields.insert(__FieldTag::__recipient) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for recipient",
+                                ));
+                            }
+                            result.recipient = map
+                                .next_value::<std::option::Option<
+                                    crate::model::gateway_advertised_route::Recipient,
+                                >>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::CreateGatewayAdvertisedRouteRequest {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __parent,
+            __gateway_advertised_route_id,
+            __gateway_advertised_route,
+            __request_id,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for CreateGatewayAdvertisedRouteRequest")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "parent" => Ok(__FieldTag::__parent),
+                            "gatewayAdvertisedRouteId" => {
+                                Ok(__FieldTag::__gateway_advertised_route_id)
+                            }
+                            "gateway_advertised_route_id" => {
+                                Ok(__FieldTag::__gateway_advertised_route_id)
+                            }
+                            "gatewayAdvertisedRoute" => Ok(__FieldTag::__gateway_advertised_route),
+                            "gateway_advertised_route" => {
+                                Ok(__FieldTag::__gateway_advertised_route)
+                            }
+                            "requestId" => Ok(__FieldTag::__request_id),
+                            "request_id" => Ok(__FieldTag::__request_id),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::CreateGatewayAdvertisedRouteRequest;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct CreateGatewayAdvertisedRouteRequest")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__parent => {
+                            if !fields.insert(__FieldTag::__parent) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for parent",
+                                ));
+                            }
+                            result.parent = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__gateway_advertised_route_id => {
+                            if !fields.insert(__FieldTag::__gateway_advertised_route_id) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for gateway_advertised_route_id",
+                                ));
+                            }
+                            result.gateway_advertised_route_id = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__gateway_advertised_route => {
+                            if !fields.insert(__FieldTag::__gateway_advertised_route) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for gateway_advertised_route",
+                                ));
+                            }
+                            result.gateway_advertised_route = map.next_value::<std::option::Option<crate::model::GatewayAdvertisedRoute>>()?
+                                ;
+                        }
+                        __FieldTag::__request_id => {
+                            if !fields.insert(__FieldTag::__request_id) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for request_id",
+                                ));
+                            }
+                            result.request_id = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::GetGatewayAdvertisedRouteRequest {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __name,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for GetGatewayAdvertisedRouteRequest")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "name" => Ok(__FieldTag::__name),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::GetGatewayAdvertisedRouteRequest;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct GetGatewayAdvertisedRouteRequest")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__name => {
+                            if !fields.insert(__FieldTag::__name) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for name",
+                                ));
+                            }
+                            result.name = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::ListGatewayAdvertisedRoutesRequest {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __parent,
+            __page_size,
+            __page_token,
+            __filter,
+            __order_by,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for ListGatewayAdvertisedRoutesRequest")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "parent" => Ok(__FieldTag::__parent),
+                            "pageSize" => Ok(__FieldTag::__page_size),
+                            "page_size" => Ok(__FieldTag::__page_size),
+                            "pageToken" => Ok(__FieldTag::__page_token),
+                            "page_token" => Ok(__FieldTag::__page_token),
+                            "filter" => Ok(__FieldTag::__filter),
+                            "orderBy" => Ok(__FieldTag::__order_by),
+                            "order_by" => Ok(__FieldTag::__order_by),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::ListGatewayAdvertisedRoutesRequest;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct ListGatewayAdvertisedRoutesRequest")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__parent => {
+                            if !fields.insert(__FieldTag::__parent) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for parent",
+                                ));
+                            }
+                            result.parent = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__page_size => {
+                            if !fields.insert(__FieldTag::__page_size) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for page_size",
+                                ));
+                            }
+                            struct __With(std::option::Option<i32>);
+                            impl<'de> serde::de::Deserialize<'de> for __With {
+                                fn deserialize<D>(
+                                    deserializer: D,
+                                ) -> std::result::Result<Self, D::Error>
+                                where
+                                    D: serde::de::Deserializer<'de>,
+                                {
+                                    serde_with::As::< std::option::Option<wkt::internal::I32> >::deserialize(deserializer).map(__With)
+                                }
+                            }
+                            result.page_size = map.next_value::<__With>()?.0.unwrap_or_default();
+                        }
+                        __FieldTag::__page_token => {
+                            if !fields.insert(__FieldTag::__page_token) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for page_token",
+                                ));
+                            }
+                            result.page_token = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__filter => {
+                            if !fields.insert(__FieldTag::__filter) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for filter",
+                                ));
+                            }
+                            result.filter = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__order_by => {
+                            if !fields.insert(__FieldTag::__order_by) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for order_by",
+                                ));
+                            }
+                            result.order_by = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::ListGatewayAdvertisedRoutesResponse {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __gateway_advertised_routes,
+            __next_page_token,
+            __unreachable,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for ListGatewayAdvertisedRoutesResponse")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "gatewayAdvertisedRoutes" => {
+                                Ok(__FieldTag::__gateway_advertised_routes)
+                            }
+                            "gateway_advertised_routes" => {
+                                Ok(__FieldTag::__gateway_advertised_routes)
+                            }
+                            "nextPageToken" => Ok(__FieldTag::__next_page_token),
+                            "next_page_token" => Ok(__FieldTag::__next_page_token),
+                            "unreachable" => Ok(__FieldTag::__unreachable),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::ListGatewayAdvertisedRoutesResponse;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct ListGatewayAdvertisedRoutesResponse")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__gateway_advertised_routes => {
+                            if !fields.insert(__FieldTag::__gateway_advertised_routes) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for gateway_advertised_routes",
+                                ));
+                            }
+                            result.gateway_advertised_routes = map
+                                .next_value::<std::option::Option<
+                                    std::vec::Vec<crate::model::GatewayAdvertisedRoute>,
+                                >>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__next_page_token => {
+                            if !fields.insert(__FieldTag::__next_page_token) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for next_page_token",
+                                ));
+                            }
+                            result.next_page_token = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__unreachable => {
+                            if !fields.insert(__FieldTag::__unreachable) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for unreachable",
+                                ));
+                            }
+                            result.unreachable = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::UpdateGatewayAdvertisedRouteRequest {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __update_mask,
+            __gateway_advertised_route,
+            __request_id,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for UpdateGatewayAdvertisedRouteRequest")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "updateMask" => Ok(__FieldTag::__update_mask),
+                            "update_mask" => Ok(__FieldTag::__update_mask),
+                            "gatewayAdvertisedRoute" => Ok(__FieldTag::__gateway_advertised_route),
+                            "gateway_advertised_route" => {
+                                Ok(__FieldTag::__gateway_advertised_route)
+                            }
+                            "requestId" => Ok(__FieldTag::__request_id),
+                            "request_id" => Ok(__FieldTag::__request_id),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::UpdateGatewayAdvertisedRouteRequest;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct UpdateGatewayAdvertisedRouteRequest")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__update_mask => {
+                            if !fields.insert(__FieldTag::__update_mask) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for update_mask",
+                                ));
+                            }
+                            result.update_mask =
+                                map.next_value::<std::option::Option<wkt::FieldMask>>()?;
+                        }
+                        __FieldTag::__gateway_advertised_route => {
+                            if !fields.insert(__FieldTag::__gateway_advertised_route) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for gateway_advertised_route",
+                                ));
+                            }
+                            result.gateway_advertised_route = map.next_value::<std::option::Option<crate::model::GatewayAdvertisedRoute>>()?
+                                ;
+                        }
+                        __FieldTag::__request_id => {
+                            if !fields.insert(__FieldTag::__request_id) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for request_id",
+                                ));
+                            }
+                            result.request_id = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::DeleteGatewayAdvertisedRouteRequest {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __name,
+            __request_id,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for DeleteGatewayAdvertisedRouteRequest")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "name" => Ok(__FieldTag::__name),
+                            "requestId" => Ok(__FieldTag::__request_id),
+                            "request_id" => Ok(__FieldTag::__request_id),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::DeleteGatewayAdvertisedRouteRequest;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct DeleteGatewayAdvertisedRouteRequest")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__name => {
+                            if !fields.insert(__FieldTag::__name) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for name",
+                                ));
+                            }
+                            result.name = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__request_id => {
+                            if !fields.insert(__FieldTag::__request_id) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for request_id",
+                                ));
+                            }
+                            result.request_id = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
                         }
                         __FieldTag::Unknown(key) => {
                             let value = map.next_value::<serde_json::Value>()?;
@@ -13299,6 +14769,103 @@ impl<'de> serde::de::Deserialize<'de> for super::NextHopInterconnectAttachment {
                                 ));
                             }
                             result.vpc_network = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__site_to_site_data_transfer => {
+                            if !fields.insert(__FieldTag::__site_to_site_data_transfer) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for site_to_site_data_transfer",
+                                ));
+                            }
+                            result.site_to_site_data_transfer = map
+                                .next_value::<std::option::Option<bool>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::NextHopSpoke {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __uri,
+            __site_to_site_data_transfer,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for NextHopSpoke")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "uri" => Ok(__FieldTag::__uri),
+                            "siteToSiteDataTransfer" => {
+                                Ok(__FieldTag::__site_to_site_data_transfer)
+                            }
+                            "site_to_site_data_transfer" => {
+                                Ok(__FieldTag::__site_to_site_data_transfer)
+                            }
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::NextHopSpoke;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct NextHopSpoke")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__uri => {
+                            if !fields.insert(__FieldTag::__uri) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for uri",
+                                ));
+                            }
+                            result.uri = map
                                 .next_value::<std::option::Option<std::string::String>>()?
                                 .unwrap_or_default();
                         }

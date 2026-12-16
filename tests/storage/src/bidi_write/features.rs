@@ -45,6 +45,7 @@ async fn test_bidi_write_single_block(client: &Storage, bucket: &str) -> anyhow:
 
     let mut writer = client
         .open_appendable_object(bucket, &object_name)
+        .set_if_generation_match(0)
         .send()
         .await?;
 
@@ -65,6 +66,7 @@ async fn test_bidi_write_chunked_appends(client: &Storage, bucket: &str) -> anyh
 
     let mut writer = client
         .open_appendable_object(bucket, &object_name)
+        .set_if_generation_match(0)
         .send()
         .await?;
 
@@ -92,6 +94,7 @@ async fn test_bidi_write_resume_append(client: &Storage, bucket: &str) -> anyhow
 
     let mut writer = client
         .open_appendable_object(bucket, &object_name)
+        .set_if_generation_match(0)
         .send()
         .await?;
 
@@ -132,6 +135,7 @@ async fn test_bidi_write_drop_stream(client: &Storage, bucket: &str) -> anyhow::
 
     let mut writer = client
         .open_appendable_object(bucket, &object_name)
+        .set_if_generation_match(0)
         .send()
         .await?;
 

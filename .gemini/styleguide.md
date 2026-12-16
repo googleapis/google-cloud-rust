@@ -8,7 +8,8 @@ When reviewing or generating code, apply the following checks and references:
 ## General Principles
 
 - **Follow local standards:** Ensure all changes conform to the high-level
-  architecture described in [ARCHITECTURE.md](../ARCHITECTURE.md).
+  architecture described in [ARCHITECTURE.md](../ARCHITECTURE.md) and the
+  development guidelines in [AGENTS.md](../AGENTS.md).
 - **Idiomatic Rust:** Encourage modern, efficient, and readable Rust code.
 - **SDK Consistency:** Maintain patterns consistent with existing crates like
   `auth` and `gax`.
@@ -81,8 +82,12 @@ included, or if a feature gate is not exercised in the CI).
   library behavior. See "Separate namespace for fields vs. options" in
   [ARCHITECTURE.md](../ARCHITECTURE.md).
 - **Hand-written crates:** New public APIs in hand-written crates must follow
-  [howto-guide-handwritten-client-api.md](../doc/contributor/howto-guide-handwritten-client-api.md).
-  Use its "Review checklist" when reviewing such changes.
+  [howto-guide-handwritten-client-api.md](../doc/contributor/howto-guide-handwritten-client-api.md)
+  (including no `Eq`/`Hash` on open enums, sibling-clearing `oneof` setters,
+  inspectable `PartialEq` stub fields, environment-variable precedence over
+  `ClientBuilder` options with unconditional anonymous credentials and fail-fast
+  emulator validation, and outer `async fn` `Send` tests). Use its "Review
+  checklist" when reviewing such changes.
 
 ## Implementation Style
 

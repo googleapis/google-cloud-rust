@@ -919,6 +919,61 @@ pub trait HubService: std::fmt::Debug + Send + Sync {
         gaxi::unimplemented::unimplemented_stub()
     }
 
+    /// Implements [super::client::HubService::create_gateway_advertised_route].
+    fn create_gateway_advertised_route(
+        &self,
+        _req: crate::model::CreateGatewayAdvertisedRouteRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::HubService::get_gateway_advertised_route].
+    fn get_gateway_advertised_route(
+        &self,
+        _req: crate::model::GetGatewayAdvertisedRouteRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::GatewayAdvertisedRoute>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::HubService::list_gateway_advertised_routes].
+    fn list_gateway_advertised_routes(
+        &self,
+        _req: crate::model::ListGatewayAdvertisedRoutesRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::ListGatewayAdvertisedRoutesResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::HubService::update_gateway_advertised_route].
+    fn update_gateway_advertised_route(
+        &self,
+        _req: crate::model::UpdateGatewayAdvertisedRouteRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::HubService::delete_gateway_advertised_route].
+    fn delete_gateway_advertised_route(
+        &self,
+        _req: crate::model::DeleteGatewayAdvertisedRouteRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
     /// Implements [super::client::HubService::list_locations].
     fn list_locations(
         &self,

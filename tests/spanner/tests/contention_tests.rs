@@ -554,6 +554,9 @@ impl BenchmarkRunMetrics {
 async fn dynamic_channel_pool_scales_up_and_reduces_contention() -> Result<()> {
     // 1. Mock server setup: 4 parallel requests max per channel connection.
     // Base latency: 1.5ms + random noise in [0.0ms, 0.5ms].
+    let _emu = scoped_env::ScopedEnv::remove("SPANNER_EMULATOR_HOST");
+    let _num = scoped_env::ScopedEnv::remove("SPANNER_NUM_CHANNELS");
+    let _dyn = scoped_env::ScopedEnv::remove("SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL");
     let contention_manager = ChannelContentionManager::new(4, 1500, 500);
     let (address, _server) = start_contention_server(contention_manager.clone()).await;
 
@@ -732,6 +735,9 @@ async fn dynamic_channel_pool_scales_up_and_reduces_contention() -> Result<()> {
 #[serial]
 #[ignore = "benchmark testing fixed static pool size under queuing; run with -- --ignored"]
 async fn static_channel_pool_remains_at_fixed_size_under_contention() -> Result<()> {
+    let _emu = scoped_env::ScopedEnv::remove("SPANNER_EMULATOR_HOST");
+    let _num = scoped_env::ScopedEnv::remove("SPANNER_NUM_CHANNELS");
+    let _dyn = scoped_env::ScopedEnv::remove("SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL");
     let contention_manager = ChannelContentionManager::new(4, 1500, 500);
     let (address, _server) = start_contention_server(contention_manager.clone()).await;
 
@@ -871,6 +877,9 @@ async fn run_database_client_point_select_workload(
 #[serial]
 #[ignore = "spiky workload benchmark testing dynamic pool scaling under queuing; run with -- --ignored"]
 async fn replication_spiky_workload_database_client_under_default_dynamic_pool() -> Result<()> {
+    let _emu = scoped_env::ScopedEnv::remove("SPANNER_EMULATOR_HOST");
+    let _num = scoped_env::ScopedEnv::remove("SPANNER_NUM_CHANNELS");
+    let _dyn = scoped_env::ScopedEnv::remove("SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL");
     let contention_manager = ChannelContentionManager::new(2, 1500, 500);
     let (address, _server) = start_contention_server(contention_manager.clone()).await;
 
@@ -974,6 +983,9 @@ async fn replication_spiky_workload_database_client_under_default_dynamic_pool()
 #[serial]
 #[ignore = "spiky workload benchmark testing 64-channel static pool under queuing; run with -- --ignored"]
 async fn replication_spiky_workload_database_client_under_64_channel_static_pool() -> Result<()> {
+    let _emu = scoped_env::ScopedEnv::remove("SPANNER_EMULATOR_HOST");
+    let _num = scoped_env::ScopedEnv::remove("SPANNER_NUM_CHANNELS");
+    let _dyn = scoped_env::ScopedEnv::remove("SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL");
     let contention_manager = ChannelContentionManager::new(2, 1500, 500);
     let (address, _server) = start_contention_server(contention_manager.clone()).await;
 
@@ -1047,6 +1059,9 @@ async fn replication_spiky_workload_database_client_under_64_channel_static_pool
 #[serial]
 #[ignore = "burst benchmark testing 4s cooldown throttling behavior under queuing; run with -- --ignored"]
 async fn replication_dynamic_pool_4s_cooldown_bottleneck_under_short_burst() -> Result<()> {
+    let _emu = scoped_env::ScopedEnv::remove("SPANNER_EMULATOR_HOST");
+    let _num = scoped_env::ScopedEnv::remove("SPANNER_NUM_CHANNELS");
+    let _dyn = scoped_env::ScopedEnv::remove("SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL");
     let contention_manager = ChannelContentionManager::new(2, 1500, 500);
     let (address, _server) = start_contention_server(contention_manager.clone()).await;
 
@@ -1148,6 +1163,9 @@ async fn replication_dynamic_pool_4s_cooldown_bottleneck_under_short_burst() -> 
 #[serial]
 #[ignore = "burst benchmark testing fast cooldown recovery under queuing; run with -- --ignored"]
 async fn replication_dynamic_pool_fast_cooldown_recovers_under_burst() -> Result<()> {
+    let _emu = scoped_env::ScopedEnv::remove("SPANNER_EMULATOR_HOST");
+    let _num = scoped_env::ScopedEnv::remove("SPANNER_NUM_CHANNELS");
+    let _dyn = scoped_env::ScopedEnv::remove("SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL");
     let contention_manager = ChannelContentionManager::new(2, 1500, 500);
     let (address, _server) = start_contention_server(contention_manager.clone()).await;
 
@@ -1247,6 +1265,9 @@ async fn replication_dynamic_pool_fast_cooldown_recovers_under_burst() -> Result
 #[serial]
 #[ignore = "DatabaseClient benchmark testing dynamic scaling with fast cooldown under queuing; run with -- --ignored"]
 async fn replication_database_client_scales_dynamically_with_fast_cooldown() -> Result<()> {
+    let _emu = scoped_env::ScopedEnv::remove("SPANNER_EMULATOR_HOST");
+    let _num = scoped_env::ScopedEnv::remove("SPANNER_NUM_CHANNELS");
+    let _dyn = scoped_env::ScopedEnv::remove("SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL");
     let contention_manager = ChannelContentionManager::new(2, 1500, 500);
     let (address, _server) = start_contention_server(contention_manager.clone()).await;
 
@@ -1421,6 +1442,9 @@ async fn run_database_client_select_update_workload(
 #[serial]
 #[ignore = "read-write transaction benchmark testing default dynamic pool under queuing; run with -- --ignored"]
 async fn replication_select_update_database_client_under_default_dynamic_pool() -> Result<()> {
+    let _emu = scoped_env::ScopedEnv::remove("SPANNER_EMULATOR_HOST");
+    let _num = scoped_env::ScopedEnv::remove("SPANNER_NUM_CHANNELS");
+    let _dyn = scoped_env::ScopedEnv::remove("SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL");
     let contention_manager = ChannelContentionManager::new(2, 1500, 500);
     let (address, _server) = start_contention_server(contention_manager.clone()).await;
 
@@ -1492,6 +1516,9 @@ async fn replication_select_update_database_client_under_default_dynamic_pool() 
 #[serial]
 #[ignore = "read-write transaction benchmark testing 64-channel static pool under queuing; run with -- --ignored"]
 async fn replication_select_update_database_client_under_64_channel_static_pool() -> Result<()> {
+    let _emu = scoped_env::ScopedEnv::remove("SPANNER_EMULATOR_HOST");
+    let _num = scoped_env::ScopedEnv::remove("SPANNER_NUM_CHANNELS");
+    let _dyn = scoped_env::ScopedEnv::remove("SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL");
     let contention_manager = ChannelContentionManager::new(2, 1500, 500);
     let (address, _server) = start_contention_server(contention_manager.clone()).await;
 
@@ -1554,6 +1581,9 @@ async fn replication_select_update_database_client_under_64_channel_static_pool(
 #[ignore = "read-write transaction benchmark testing fast cooldown scaling under queuing; run with -- --ignored"]
 async fn replication_select_update_database_client_scales_dynamically_with_fast_cooldown()
 -> Result<()> {
+    let _emu = scoped_env::ScopedEnv::remove("SPANNER_EMULATOR_HOST");
+    let _num = scoped_env::ScopedEnv::remove("SPANNER_NUM_CHANNELS");
+    let _dyn = scoped_env::ScopedEnv::remove("SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL");
     let contention_manager = ChannelContentionManager::new(2, 1500, 500);
     let (address, _server) = start_contention_server(contention_manager.clone()).await;
 
@@ -1625,6 +1655,9 @@ async fn replication_select_update_database_client_scales_dynamically_with_fast_
 #[serial]
 #[ignore = "2-minute multi-cycle spiky read-write benchmark for dynamic pool; run with -- --ignored"]
 async fn replication_select_update_database_client_2min_spiky_default_dynamic_pool() -> Result<()> {
+    let _emu = scoped_env::ScopedEnv::remove("SPANNER_EMULATOR_HOST");
+    let _num = scoped_env::ScopedEnv::remove("SPANNER_NUM_CHANNELS");
+    let _dyn = scoped_env::ScopedEnv::remove("SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL");
     let contention_manager = ChannelContentionManager::new(2, 1500, 500);
     let (address, _server) = start_contention_server(contention_manager.clone()).await;
 
@@ -1815,6 +1848,9 @@ async fn replication_select_update_database_client_2min_spiky_default_dynamic_po
 #[ignore = "2-minute multi-cycle spiky read-write benchmark for 64-channel static pool; run with -- --ignored"]
 async fn replication_select_update_database_client_2min_spiky_64_channel_static_pool() -> Result<()>
 {
+    let _emu = scoped_env::ScopedEnv::remove("SPANNER_EMULATOR_HOST");
+    let _num = scoped_env::ScopedEnv::remove("SPANNER_NUM_CHANNELS");
+    let _dyn = scoped_env::ScopedEnv::remove("SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL");
     let contention_manager = ChannelContentionManager::new(2, 1500, 500);
     let (address, _server) = start_contention_server(contention_manager.clone()).await;
 

@@ -12,19 +12,53 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::model::{CommonObjectRequestParams, WriteObjectSpec};
+use crate::google::storage::v2;
+use crate::model::{CommonObjectRequestParams, Object};
 use gaxi::prost::ToProto;
 
 /// Represents the parameters of a request to create a parallel upload session.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
 pub struct CreateObjectWriteSessionRequest {
-    /// The object attributes for the write operation.
-    pub spec: WriteObjectSpec,
+    /// The destination object metadata.
+    pub resource: Option<Object>,
+    /// A predefined set of access controls to apply to the object.
+    pub predefined_acl: String,
     /// Additional request parameters.
     pub params: Option<CommonObjectRequestParams>,
     /// The preferred segment size in bytes.
     pub preferred_segment_size_bytes: i64,
+}
+
+impl CreateObjectWriteSessionRequest {
+    /// Creates a new instance.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Sets the destination object metadata.
+    pub fn set_resource<V: Into<Object>>(mut self, v: V) -> Self {
+        self.resource = Some(v.into());
+        self
+    }
+
+    /// Sets the predefined ACL to apply to the object.
+    pub fn set_predefined_acl<V: Into<String>>(mut self, v: V) -> Self {
+        self.predefined_acl = v.into();
+        self
+    }
+
+    /// Sets additional request parameters.
+    pub fn set_params<V: Into<CommonObjectRequestParams>>(mut self, v: V) -> Self {
+        self.params = Some(v.into());
+        self
+    }
+
+    /// Sets the preferred segment size in bytes.
+    pub fn set_preferred_segment_size_bytes(mut self, v: i64) -> Self {
+        self.preferred_segment_size_bytes = v;
+        self
+    }
 }
 
 impl TryFrom<CreateObjectWriteSessionRequest>
@@ -34,29 +68,22 @@ impl TryFrom<CreateObjectWriteSessionRequest>
 
     fn try_from(value: CreateObjectWriteSessionRequest) -> crate::Result<Self> {
         let resource = value
-            .spec
             .resource
-            .map(ToProto::to_proto)
+            .map(ToProto::<v2::Object>::to_proto)
             .transpose()
             .map_err(crate::Error::deser)?;
-        let write_object_spec = crate::google::storage::v2::WriteObjectSpec {
+        let object_write_session_spec = crate::google::storage::v2::ObjectWriteSessionSpec {
             resource,
-            predefined_acl: value.spec.predefined_acl,
-            if_generation_match: value.spec.if_generation_match,
-            if_generation_not_match: value.spec.if_generation_not_match,
-            if_metageneration_match: value.spec.if_metageneration_match,
-            if_metageneration_not_match: value.spec.if_metageneration_not_match,
-            object_size: value.spec.object_size,
-            appendable: value.spec.appendable,
+            predefined_acl: value.predefined_acl,
         };
         let common_object_request_params = value
             .params
-            .map(ToProto::to_proto)
+            .map(ToProto::<v2::CommonObjectRequestParams>::to_proto)
             .transpose()
             .map_err(crate::Error::deser)?;
 
         Ok(Self {
-            write_object_spec: Some(write_object_spec),
+            object_write_session_spec: Some(object_write_session_spec),
             common_object_request_params,
             preferred_segment_size_bytes: value.preferred_segment_size_bytes,
         })
@@ -75,6 +102,31 @@ pub struct Segment {
     pub segment_crc32c: u32,
 }
 
+impl Segment {
+    /// Creates a new instance.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Sets the resource name of the segment.
+    pub fn set_name<V: Into<String>>(mut self, v: V) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the size of the segment in bytes.
+    pub fn set_size_bytes(mut self, v: i64) -> Self {
+        self.size_bytes = v;
+        self
+    }
+
+    /// Sets the CRC32C checksum of the segment data.
+    pub fn set_segment_crc32c(mut self, v: u32) -> Self {
+        self.segment_crc32c = v;
+        self
+    }
+}
+
 impl From<crate::google::storage::v2::Segment> for Segment {
     fn from(value: crate::google::storage::v2::Segment) -> Self {
         Self {
@@ -85,34 +137,90 @@ impl From<crate::google::storage::v2::Segment> for Segment {
     }
 }
 
+/// Represents the parameters of a request to write a parallel upload segment.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct WriteSegmentRequest {
+    /// The 1-based segment number to write (`segment_number >= 1`).
+    pub segment_number: u32,
+}
+
+impl WriteSegmentRequest {
+    /// Creates a new instance.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Sets the 1-based segment number to write.
+    pub fn set_segment_number(mut self, v: u32) -> Self {
+        self.segment_number = v;
+        self
+    }
+}
+
+/// Represents the parameters of a request to finalize a parallel upload session.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct FinalizeSessionRequest {}
+
+impl FinalizeSessionRequest {
+    /// Creates a new instance.
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+/// Represents the parameters of a request to abort a parallel upload session.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AbortSessionRequest {}
+
+impl AbortSessionRequest {
+    /// Creates a new instance.
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+/// Response from aborting a parallel upload session.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AbortSessionResponse {}
+
+impl AbortSessionResponse {
+    /// Creates a new instance.
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::google::storage::v2::{
         CommonObjectRequestParams as ProtoParams,
         CreateObjectWriteSessionRequest as ProtoCreateRequest, Object as ProtoObject,
-        Segment as ProtoSegment, WriteObjectSpec as ProtoSpec,
+        ObjectWriteSessionSpec as ProtoSpec, Segment as ProtoSegment,
     };
-    use crate::model::Object;
+    use static_assertions::assert_impl_all;
 
     #[test]
     fn test_create_object_write_session_request_try_from() -> anyhow::Result<()> {
-        let req = CreateObjectWriteSessionRequest {
-            spec: WriteObjectSpec::new()
-                .set_resource(Object::new().set_bucket("my-bucket").set_name("my-object")),
-            params: Some(CommonObjectRequestParams::new().set_encryption_algorithm("AES256")),
-            preferred_segment_size_bytes: 1024,
-        };
+        let req = CreateObjectWriteSessionRequest::new()
+            .set_resource(Object::new().set_bucket("my-bucket").set_name("my-object"))
+            .set_predefined_acl("private")
+            .set_params(CommonObjectRequestParams::new().set_encryption_algorithm("AES256"))
+            .set_preferred_segment_size_bytes(1024);
 
         let got = ProtoCreateRequest::try_from(req)?;
         let want = ProtoCreateRequest {
-            write_object_spec: Some(ProtoSpec {
+            object_write_session_spec: Some(ProtoSpec {
                 resource: Some(ProtoObject {
                     bucket: "my-bucket".into(),
                     name: "my-object".into(),
                     ..ProtoObject::default()
                 }),
-                ..ProtoSpec::default()
+                predefined_acl: "private".into(),
             }),
             common_object_request_params: Some(ProtoParams {
                 encryption_algorithm: "AES256".into(),
@@ -132,8 +240,65 @@ mod tests {
             segment_crc32c: 42,
         };
         let got = Segment::from(proto);
-        assert_eq!(got.name, "test-segment");
-        assert_eq!(got.size_bytes, 1024);
-        assert_eq!(got.segment_crc32c, 42);
+        let want = Segment::new()
+            .set_name("test-segment")
+            .set_size_bytes(1024)
+            .set_segment_crc32c(42);
+        assert_eq!(got, want);
+    }
+
+    #[test]
+    fn test_session_request_and_response_traits() {
+        assert_impl_all!(
+            WriteSegmentRequest: Clone,
+            std::fmt::Debug,
+            Default,
+            PartialEq,
+            Send,
+            Sync
+        );
+        assert_impl_all!(
+            FinalizeSessionRequest: Clone,
+            std::fmt::Debug,
+            Default,
+            PartialEq,
+            Send,
+            Sync
+        );
+        assert_impl_all!(
+            AbortSessionRequest: Clone,
+            std::fmt::Debug,
+            Default,
+            PartialEq,
+            Send,
+            Sync
+        );
+        assert_impl_all!(
+            AbortSessionResponse: Clone,
+            std::fmt::Debug,
+            Default,
+            PartialEq,
+            Send,
+            Sync
+        );
+
+        let write_req = WriteSegmentRequest::new().set_segment_number(3);
+        assert_eq!(write_req.segment_number, 3);
+        assert_eq!(WriteSegmentRequest::default().segment_number, 0);
+        assert_eq!(write_req.clone(), write_req);
+        assert_ne!(write_req, WriteSegmentRequest::default());
+        assert!(format!("{write_req:?}").contains("WriteSegmentRequest"));
+
+        let finalize_req = FinalizeSessionRequest::new();
+        assert_eq!(finalize_req.clone(), FinalizeSessionRequest::default());
+        assert!(format!("{finalize_req:?}").contains("FinalizeSessionRequest"));
+
+        let abort_req = AbortSessionRequest::new();
+        assert_eq!(abort_req.clone(), AbortSessionRequest::default());
+        assert!(format!("{abort_req:?}").contains("AbortSessionRequest"));
+
+        let resp = AbortSessionResponse::new();
+        assert_eq!(resp.clone(), AbortSessionResponse::default());
+        assert!(format!("{resp:?}").contains("AbortSessionResponse"));
     }
 }
