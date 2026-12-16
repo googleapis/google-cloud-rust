@@ -23,6 +23,13 @@ use google_cloud_gax::options::RequestOptions as GaxRequestOptions;
 use std::future::Future;
 use tokio::sync::mpsc::Receiver;
 
+pub(crate) mod builder;
+pub(crate) mod segment_payload;
+pub(crate) mod session_builders;
+pub mod source;
+pub(crate) mod stub;
+pub(crate) mod transport;
+
 pub(crate) type GrpcClient = gaxi::grpc::Client;
 pub(crate) type GrpcStream = Streaming<BidiWriteSegmentResponse>;
 
@@ -181,7 +188,7 @@ pub(crate) mod tests {
     use crate::Error;
     use crate::request_options::RequestOptions;
     use crate::storage::info::X_GOOG_API_CLIENT_HEADER;
-    use gaxi::grpc::tonic::{GrpcMethod, Status as TonicStatus};
+    use gaxi::grpc::tonic::Status as TonicStatus;
     use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
     use google_cloud_gax::error::rpc::{Code, Status};
     use google_cloud_gax::retry_policy::NeverRetry;
@@ -224,12 +231,6 @@ pub(crate) mod tests {
             .expect("a valid backoff policy")
     }
 
-    fn method_extensions(method: &'static str) -> Extensions {
-        let mut extensions = Extensions::new();
-        extensions.insert(GrpcMethod::new("google.storage.v2.Storage", method));
-        extensions
-    }
-
     #[test]
     fn assertions() {
         assert_impl_all!(GrpcClient: Client, Clone, std::fmt::Debug, Send, Sync);
@@ -247,7 +248,7 @@ pub(crate) mod tests {
 
         let err = client
             .create_object_write_session(
-                method_extensions("CreateObjectWriteSession"),
+                transport::method("CreateObjectWriteSession"),
                 PathAndQuery::from_static("/google.storage.v2.Storage/CreateObjectWriteSession"),
                 CreateObjectWriteSessionRequest::default(),
                 options.gax(),
@@ -261,7 +262,7 @@ pub(crate) mod tests {
         let (_tx, rx) = tokio::sync::mpsc::channel(1);
         let err = client
             .bidi_write_segment(
-                method_extensions("BidiWriteSegment"),
+                transport::method("BidiWriteSegment"),
                 PathAndQuery::from_static("/google.storage.v2.Storage/BidiWriteSegment"),
                 rx,
                 options.gax(),
@@ -275,7 +276,7 @@ pub(crate) mod tests {
 
         let err = client
             .finalize_object_write_session(
-                method_extensions("FinalizeObjectWriteSession"),
+                transport::method("FinalizeObjectWriteSession"),
                 PathAndQuery::from_static("/google.storage.v2.Storage/FinalizeObjectWriteSession"),
                 FinalizeObjectWriteSessionRequest::default(),
                 options.gax(),
@@ -288,7 +289,7 @@ pub(crate) mod tests {
 
         let err = client
             .abort_object_write_session(
-                method_extensions("AbortObjectWriteSession"),
+                transport::method("AbortObjectWriteSession"),
                 PathAndQuery::from_static("/google.storage.v2.Storage/AbortObjectWriteSession"),
                 AbortObjectWriteSessionRequest::default(),
                 options.gax(),

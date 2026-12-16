@@ -27,6 +27,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::time::Instant;
 
+const HTTP_PORT: u16 = 80;
 const HTTPS_PORT: u16 = 443;
 
 tokio::task_local! {
@@ -369,14 +370,19 @@ impl ClientSnapshot {
 
     /// Returns the server port used in the last low-level request.
     ///
-    /// If no port is known, use the port implied by `info.default_host`.
+    /// If the URL has no explicit port, use the default port for its scheme:
+    /// 80 for `http`, and 443 otherwise. If no URL is known, use 443, as
+    /// Google Cloud services use HTTPS.
     ///
     /// Use with the "server.port" attribute after casting to `i64`.
     pub fn server_port(&self) -> u16 {
-        if let Some(uri) = self.sanitized_url().and_then(|u| u.parse::<Uri>().ok())
-            && let Some(host) = uri.authority().and_then(|a| a.port_u16())
-        {
-            return host;
+        if let Some(uri) = self.sanitized_url().and_then(|u| u.parse::<Uri>().ok()) {
+            if let Some(port) = uri.authority().and_then(|a| a.port_u16()) {
+                return port;
+            }
+            if uri.scheme_str() == Some("http") {
+                return HTTP_PORT;
+            }
         }
         HTTPS_PORT
     }
@@ -506,6 +512,7 @@ mod tests {
     use httptest::responders::status_code;
     use httptest::{Expectation, Server};
     use pretty_assertions::assert_eq;
+    use test_case::test_case;
 
     const TEST_METHOD_NAME: &str = "google.test.v1.Service/SomeMethod";
     const TEST_PATH_TEMPLATE: &str = "/v42/{parent}";
@@ -722,6 +729,20 @@ mod tests {
         );
         assert_eq!(snap.network_peer_port(), Some(234), "{snap:?}");
 
+        Ok(())
+    }
+
+    #[test_case("http://localhost/v42/unused", 80; "http default port")]
+    #[test_case("https://localhost/v42/unused", 443; "https default port")]
+    #[test_case("http://localhost:8080/v42/unused", 8080; "http explicit port")]
+    #[test_case("https://localhost:8443/v42/unused", 8443; "https explicit port")]
+    fn server_port_from_url(raw_url: &str, want: u16) -> anyhow::Result<()> {
+        let url = reqwest::Url::parse(raw_url)?;
+        let request = reqwest::Request::new(reqwest::Method::GET, url);
+        let recorder = RequestRecorder::new(TEST_INFO);
+        recorder.on_http_request(&request);
+        let snap = recorder.client_snapshot();
+        assert_eq!(snap.server_port(), want, "{snap:?}");
         Ok(())
     }
 

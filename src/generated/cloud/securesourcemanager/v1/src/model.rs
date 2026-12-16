@@ -1631,6 +1631,10 @@ pub mod repository {
         pub secret_scan_config:
             std::option::Option<crate::model::repository::scan_config::SecretScanConfig>,
 
+        /// Optional. Configuration for vulnerability scanning.
+        pub vulnerability_scan_config:
+            std::option::Option<crate::model::repository::scan_config::VulnerabilityScanConfig>,
+
         pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
     }
 
@@ -1670,6 +1674,42 @@ pub mod repository {
             T: std::convert::Into<crate::model::repository::scan_config::SecretScanConfig>,
         {
             self.secret_scan_config = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [vulnerability_scan_config][crate::model::repository::ScanConfig::vulnerability_scan_config].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_securesourcemanager_v1::model::repository::ScanConfig;
+        /// use google_cloud_securesourcemanager_v1::model::repository::scan_config::VulnerabilityScanConfig;
+        /// let x = ScanConfig::new().set_vulnerability_scan_config(VulnerabilityScanConfig::default()/* use setters */);
+        /// ```
+        pub fn set_vulnerability_scan_config<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<crate::model::repository::scan_config::VulnerabilityScanConfig>,
+        {
+            self.vulnerability_scan_config = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [vulnerability_scan_config][crate::model::repository::ScanConfig::vulnerability_scan_config].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_securesourcemanager_v1::model::repository::ScanConfig;
+        /// use google_cloud_securesourcemanager_v1::model::repository::scan_config::VulnerabilityScanConfig;
+        /// let x = ScanConfig::new().set_or_clear_vulnerability_scan_config(Some(VulnerabilityScanConfig::default()/* use setters */));
+        /// let x = ScanConfig::new().set_or_clear_vulnerability_scan_config(None::<VulnerabilityScanConfig>);
+        /// ```
+        pub fn set_or_clear_vulnerability_scan_config<T>(
+            mut self,
+            v: std::option::Option<T>,
+        ) -> Self
+        where
+            T: std::convert::Into<crate::model::repository::scan_config::VulnerabilityScanConfig>,
+        {
+            self.vulnerability_scan_config = v.map(|x| x.into());
             self
         }
     }
@@ -1737,6 +1777,41 @@ pub mod repository {
                 "type.googleapis.com/google.cloud.securesourcemanager.v1.Repository.ScanConfig.SecretScanConfig"
             }
         }
+
+        /// Configuration for vulnerability scanning.
+        #[derive(Clone, Default, PartialEq)]
+        #[non_exhaustive]
+        pub struct VulnerabilityScanConfig {
+            /// Optional. Enables vulnerability scanning for the repository.
+            pub enabled: bool,
+
+            pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+        }
+
+        impl VulnerabilityScanConfig {
+            /// Creates a new default instance.
+            pub fn new() -> Self {
+                std::default::Default::default()
+            }
+
+            /// Sets the value of [enabled][crate::model::repository::scan_config::VulnerabilityScanConfig::enabled].
+            ///
+            /// # Example
+            /// ```ignore,no_run
+            /// # use google_cloud_securesourcemanager_v1::model::repository::scan_config::VulnerabilityScanConfig;
+            /// let x = VulnerabilityScanConfig::new().set_enabled(true);
+            /// ```
+            pub fn set_enabled<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+                self.enabled = v.into();
+                self
+            }
+        }
+
+        impl wkt::message::Message for VulnerabilityScanConfig {
+            fn typename() -> &'static str {
+                "type.googleapis.com/google.cloud.securesourcemanager.v1.Repository.ScanConfig.VulnerabilityScanConfig"
+            }
+        }
     }
 }
 
@@ -1773,6 +1848,10 @@ pub struct Hook {
 
     /// Optional. The sensitive query string to be appended to the target URI.
     pub sensitive_query_string: std::string::String,
+
+    /// Optional. Determines if the hook uses the Repository Service Account to
+    /// generate an OIDC ID Token for webhook authentication.
+    pub service_account_auth: bool,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
@@ -1968,6 +2047,18 @@ impl Hook {
         v: T,
     ) -> Self {
         self.sensitive_query_string = v.into();
+        self
+    }
+
+    /// Sets the value of [service_account_auth][crate::model::Hook::service_account_auth].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_securesourcemanager_v1::model::Hook;
+    /// let x = Hook::new().set_service_account_auth(true);
+    /// ```
+    pub fn set_service_account_auth<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.service_account_auth = v.into();
         self
     }
 }

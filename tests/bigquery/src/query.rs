@@ -709,3 +709,52 @@ pub async fn query_client_collation(format: QueryResultsFormat) -> Result<()> {
 
     Ok(())
 }
+
+// Regression test for #7678: BigQuery may omit `pageToken` from a
+// `maxResults=0` poll response when the result set is large.
+pub async fn query_client_polled_large_result() -> Result<()> {
+    let project_id = project_id()?;
+    let bq = BigQuery::builder().build().await?;
+
+    let expected_rows: u64 = 5000;
+    // Use `jobs.query` with a short timeout and a brief compute CTE so the
+    // initial RPC returns `job_complete = false` and `until_done()` polls via
+    // `getQueryResults(maxResults=0)`.
+    let sql = format!(
+        "WITH heavy AS ( \
+           SELECT COUNT(*) AS c \
+           FROM UNNEST(GENERATE_ARRAY(1, 50000)) a \
+           CROSS JOIN UNNEST(GENERATE_ARRAY(1, 1000)) b \
+           WHERE MOD(a * b, 7) = 0 \
+         ) \
+         SELECT x, c, REPEAT('x', 200) AS pad \
+         FROM UNNEST(GENERATE_ARRAY(1, {expected_rows})) x \
+         CROSS JOIN heavy"
+    );
+    let running = bq
+        .query(sql)
+        .set_timeout_ms(1000u32)
+        .set_use_query_cache(false)
+        .with_project_id(project_id)
+        .set_labels(vec![(INSTANCE_LABEL, "true")])
+        .send()
+        .await?;
+
+    assert_eq!(
+        running.metadata().job_complete,
+        Some(false),
+        "expected jobs.query to return incomplete so until_done() polls"
+    );
+
+    let query = running.until_done().await?;
+    assert_eq!(query.metadata().total_rows, Some(expected_rows));
+
+    let mut rows = query.read();
+    let mut count = 0u64;
+    while let Some(_row) = rows.next().await.transpose()? {
+        count += 1;
+    }
+    assert_eq!(count, expected_rows);
+
+    Ok(())
+}

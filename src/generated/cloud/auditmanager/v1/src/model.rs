@@ -589,6 +589,10 @@ pub struct GenerateAuditReportRequest {
     ///   consuming resource quotas.
     pub validate_only: bool,
 
+    /// Optional. Formats in which to export the audit report, in addition to the
+    /// ODF report. Each format can be listed only once.
+    pub report_export_formats: std::vec::Vec<crate::model::ReportExportFormat>,
+
     /// Options for the report destination location.
     pub destination: std::option::Option<crate::model::generate_audit_report_request::Destination>,
 
@@ -693,6 +697,26 @@ impl GenerateAuditReportRequest {
     /// ```
     pub fn set_validate_only<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
         self.validate_only = v.into();
+        self
+    }
+
+    /// Sets the value of [report_export_formats][crate::model::GenerateAuditReportRequest::report_export_formats].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_auditmanager_v1::model::GenerateAuditReportRequest;
+    /// use google_cloud_auditmanager_v1::model::ReportExportFormat;
+    /// let x = GenerateAuditReportRequest::new().set_report_export_formats([
+    ///     ReportExportFormat::Pdf,
+    /// ]);
+    /// ```
+    pub fn set_report_export_formats<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::ReportExportFormat>,
+    {
+        use std::iter::Iterator;
+        self.report_export_formats = v.into_iter().map(|i| i.into()).collect();
         self
     }
 
@@ -2305,6 +2329,10 @@ pub struct AuditReport {
     pub cloud_control_parameter_states:
         std::collections::HashMap<std::string::String, crate::model::CloudControlParameterStates>,
 
+    /// Output only. Additional formats in which the audit report was requested to
+    /// be exported.
+    pub report_export_formats: std::vec::Vec<crate::model::ReportExportFormat>,
+
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
@@ -2559,6 +2587,26 @@ impl AuditReport {
             v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
         self
     }
+
+    /// Sets the value of [report_export_formats][crate::model::AuditReport::report_export_formats].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_auditmanager_v1::model::AuditReport;
+    /// use google_cloud_auditmanager_v1::model::ReportExportFormat;
+    /// let x = AuditReport::new().set_report_export_formats([
+    ///     ReportExportFormat::Pdf,
+    /// ]);
+    /// ```
+    pub fn set_report_export_formats<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::ReportExportFormat>,
+    {
+        use std::iter::Iterator;
+        self.report_export_formats = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
 }
 
 impl wkt::message::Message for AuditReport {
@@ -2604,6 +2652,10 @@ pub mod audit_report {
         /// The process completed, but the report summary's status is unknown. This
         /// state isn't used for new reports.
         SummaryUnknown,
+        /// The process completed and the mandatory report was generated, but an
+        /// optional additional report export (for example, PDF) failed. The
+        /// operation state is `OPERATION_STATE_DONE`.
+        DoneWithErrors,
         /// If set, the enum was initialized with an unknown value.
         ///
         /// Applications can examine the value using [ReportGenerationState::value] or
@@ -2631,6 +2683,7 @@ pub mod audit_report {
                 Self::Completed => std::option::Option::Some(2),
                 Self::Failed => std::option::Option::Some(3),
                 Self::SummaryUnknown => std::option::Option::Some(4),
+                Self::DoneWithErrors => std::option::Option::Some(5),
                 Self::UnknownValue(u) => u.0.value(),
             }
         }
@@ -2648,6 +2701,7 @@ pub mod audit_report {
                 Self::Completed => std::option::Option::Some("COMPLETED"),
                 Self::Failed => std::option::Option::Some("FAILED"),
                 Self::SummaryUnknown => std::option::Option::Some("SUMMARY_UNKNOWN"),
+                Self::DoneWithErrors => std::option::Option::Some("DONE_WITH_ERRORS"),
                 Self::UnknownValue(u) => u.0.name(),
             }
         }
@@ -2674,6 +2728,7 @@ pub mod audit_report {
                 2 => Self::Completed,
                 3 => Self::Failed,
                 4 => Self::SummaryUnknown,
+                5 => Self::DoneWithErrors,
                 _ => Self::UnknownValue(report_generation_state::UnknownValue(
                     wkt::internal::UnknownEnumValue::Integer(value),
                 )),
@@ -2690,6 +2745,7 @@ pub mod audit_report {
                 "COMPLETED" => Self::Completed,
                 "FAILED" => Self::Failed,
                 "SUMMARY_UNKNOWN" => Self::SummaryUnknown,
+                "DONE_WITH_ERRORS" => Self::DoneWithErrors,
                 _ => Self::UnknownValue(report_generation_state::UnknownValue(
                     wkt::internal::UnknownEnumValue::String(value.to_string()),
                 )),
@@ -2708,6 +2764,7 @@ pub mod audit_report {
                 Self::Completed => serializer.serialize_i32(2),
                 Self::Failed => serializer.serialize_i32(3),
                 Self::SummaryUnknown => serializer.serialize_i32(4),
+                Self::DoneWithErrors => serializer.serialize_i32(5),
                 Self::UnknownValue(u) => u.0.serialize(serializer),
             }
         }
@@ -3556,11 +3613,12 @@ impl wkt::message::Message for ControlDetails {
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct CreateAuditScheduleRequest {
-    /// Required. Project or folder that this audit schedule is for, in one of the
-    /// following formats:
+    /// Required. Project, folder, or organization that this audit schedule is for,
+    /// in one of the following formats:
     ///
     /// * `projects/{project}/locations/{location}`
     /// * `folders/{folder}/locations/{location}`
+    /// * `organizations/{organization}/locations/{location}`
     pub parent: std::string::String,
 
     /// Required. Audit schedule to create.
@@ -4025,6 +4083,7 @@ impl google_cloud_gax::paginator::internal::PageableResponse for ListAuditSchedu
 ///
 /// * `projects/{project}/locations/{location}/auditSchedules/{audit_schedule}`
 /// * `folders/{folder}/locations/{location}/auditSchedules/{audit_schedule}`
+/// * `organizations/{organization}/locations/{location}/auditSchedules/{audit_schedule}`
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct AuditSchedule {
@@ -4082,6 +4141,10 @@ pub struct AuditSchedule {
     /// {parameters: [...]}}`
     pub parameter_overrides:
         std::collections::HashMap<std::string::String, crate::model::ParameterOverrides>,
+
+    /// Optional. Formats in which to export each scheduled audit report, in
+    /// addition to the ODF report. Each format can be listed only once.
+    pub report_export_formats: std::vec::Vec<crate::model::ReportExportFormat>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
@@ -4375,6 +4438,26 @@ impl AuditSchedule {
     {
         use std::iter::Iterator;
         self.parameter_overrides = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [report_export_formats][crate::model::AuditSchedule::report_export_formats].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_auditmanager_v1::model::AuditSchedule;
+    /// use google_cloud_auditmanager_v1::model::ReportExportFormat;
+    /// let x = AuditSchedule::new().set_report_export_formats([
+    ///     ReportExportFormat::Pdf,
+    /// ]);
+    /// ```
+    pub fn set_report_export_formats<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::ReportExportFormat>,
+    {
+        use std::iter::Iterator;
+        self.report_export_formats = v.into_iter().map(|i| i.into()).collect();
         self
     }
 }
@@ -5819,6 +5902,131 @@ impl<'de> serde::de::Deserialize<'de> for ScheduleState {
     {
         deserializer.deserialize_any(wkt::internal::EnumVisitor::<ScheduleState>::new(
             ".google.cloud.auditmanager.v1.ScheduleState",
+        ))
+    }
+}
+
+/// Additional formats in which the audit report can be exported.
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum ReportExportFormat {
+    /// Default value. This value is unused.
+    Unspecified,
+    /// Portable Document Format (PDF).
+    Pdf,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [ReportExportFormat::value] or
+    /// [ReportExportFormat::name].
+    UnknownValue(report_export_format::UnknownValue),
+}
+
+#[doc(hidden)]
+pub mod report_export_format {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+impl ReportExportFormat {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::Pdf => std::option::Option::Some(1),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => std::option::Option::Some("REPORT_EXPORT_FORMAT_UNSPECIFIED"),
+            Self::Pdf => std::option::Option::Some("REPORT_EXPORT_FORMAT_PDF"),
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+impl std::default::Default for ReportExportFormat {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+impl std::fmt::Display for ReportExportFormat {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+impl std::convert::From<i32> for ReportExportFormat {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::Pdf,
+            _ => Self::UnknownValue(report_export_format::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+impl std::convert::From<&str> for ReportExportFormat {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "REPORT_EXPORT_FORMAT_UNSPECIFIED" => Self::Unspecified,
+            "REPORT_EXPORT_FORMAT_PDF" => Self::Pdf,
+            _ => Self::UnknownValue(report_export_format::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+impl serde::ser::Serialize for ReportExportFormat {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::Pdf => serializer.serialize_i32(1),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> serde::de::Deserialize<'de> for ReportExportFormat {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<ReportExportFormat>::new(
+            ".google.cloud.auditmanager.v1.ReportExportFormat",
         ))
     }
 }

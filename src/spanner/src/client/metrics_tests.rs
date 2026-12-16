@@ -383,6 +383,7 @@ async fn observability_init_invalid_database_name_with_custom_provider() -> Resu
         InstanceType::Omni,
         "invalid-database-name",
         false,
+        false,
         None,
         None,
         Some(SharedMeterProvider::from(provider)),

@@ -40,6 +40,7 @@ pub type SizeHint = http_body::SizeHint;
 /// assert_eq!(size, buffer.len());
 /// # Ok(()) }
 /// ```
+#[derive(Clone)]
 pub struct Payload<T> {
     payload: T,
 }
@@ -235,6 +236,7 @@ impl Seek for FileSource {
 /// println!("response details={response:?}");
 /// # Ok(()) }
 /// ```
+#[derive(Clone)]
 pub struct BytesSource {
     contents: bytes::Bytes,
     current: Option<bytes::Bytes>,
@@ -244,6 +246,15 @@ impl BytesSource {
     pub(crate) fn new(contents: bytes::Bytes) -> Self {
         let current = Some(contents.clone());
         Self { contents, current }
+    }
+}
+
+impl std::fmt::Debug for BytesSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BytesSource")
+            .field("len", &self.contents.len())
+            .field("remaining", &self.current.as_ref().map(bytes::Bytes::len))
+            .finish_non_exhaustive()
     }
 }
 
@@ -264,13 +275,15 @@ impl Seek for BytesSource {
     type Error = crate::Error;
 
     async fn seek(&mut self, offset: u64) -> Result<(), Self::Error> {
-        let pos = std::cmp::min(offset as usize, self.contents.len());
+        let pos =
+            usize::try_from(offset).map_or(self.contents.len(), |o| o.min(self.contents.len()));
         self.current = Some(self.contents.slice(pos..));
         Ok(())
     }
 }
 
 /// Implements [StreamingSource] for a sequence of [bytes::Bytes].
+#[derive(Clone)]
 pub(crate) struct IterSource {
     contents: Vec<bytes::Bytes>,
     current: VecDeque<bytes::Bytes>,
@@ -393,7 +406,7 @@ pub(crate) mod tests {
     }
 
     /// A helper function to simplify the tests.
-    async fn collect_mut<S>(source: &mut S) -> anyhow::Result<Vec<u8>>
+    pub(crate) async fn collect_mut<S>(source: &mut S) -> anyhow::Result<Vec<u8>>
     where
         S: StreamingSource,
     {
@@ -563,6 +576,73 @@ pub(crate) mod tests {
             assert_eq!(got[..], b[offset..(3 * N)]);
         }
 
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn clone_bytes() -> Result {
+        let mut original = Payload::from(bytes::Bytes::from_static(CONTENTS));
+        let mut cloned = original.clone();
+
+        original.seek(4).await?;
+        cloned.seek(13).await?;
+
+        assert_eq!(collect(original).await?, CONTENTS[4..]);
+        assert_eq!(collect(cloned).await?, CONTENTS[13..]);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn clone_iter_source() -> Result {
+        let mut original = Payload::from(vec![
+            bytes::Bytes::from_static(b"how vexingly "),
+            bytes::Bytes::from_static(b"quick daft "),
+            bytes::Bytes::from_static(b"zebras jump"),
+        ]);
+        let mut cloned = original.clone();
+
+        let first = original.next().await.transpose()?;
+        assert_eq!(first.as_deref(), Some(&b"how vexingly "[..]));
+        cloned.seek(24).await?;
+
+        assert_eq!(collect(original).await?, CONTENTS[13..]);
+        assert_eq!(collect(cloned).await?, CONTENTS[24..]);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn debug_bytes_source_redacts_contents() -> Result {
+        // Arrange.
+        let mut source = BytesSource::new(bytes::Bytes::from_static(b"sensitive-payload"));
+
+        // Act.
+        let before = format!("{source:?}");
+        let _ = source.next().await.transpose()?;
+        let after = format!("{source:?}");
+
+        // Assert.
+        assert!(before.contains("BytesSource"), "{before}");
+        assert!(before.contains("len: 17"), "{before}");
+        assert!(before.contains("remaining: Some(17)"), "{before}");
+        assert!(!before.contains("sensitive-payload"), "{before}");
+        assert!(after.contains("remaining: None"), "{after}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn seek_bytes_clamps_out_of_bounds() -> Result {
+        // Arrange.
+        let mut source = BytesSource::new(bytes::Bytes::from_static(CONTENTS));
+
+        // Act & Assert: offsets past end (including `u64::MAX`) clamp to the end.
+        for offset in [CONTENTS.len() as u64 + 10, u64::MAX] {
+            source.seek(offset).await?;
+            assert_eq!(collect_mut(&mut source).await?, b"");
+        }
+
+        // Rewinding back to 0 restores the full payload.
+        source.seek(0).await?;
+        assert_eq!(collect(source).await?, CONTENTS);
         Ok(())
     }
 }

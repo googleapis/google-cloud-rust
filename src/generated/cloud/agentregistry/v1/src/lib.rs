@@ -58,12 +58,11 @@ pub mod stub;
 /// # use google_cloud_agentregistry_v1::client::AgentRegistry;
 /// use google_cloud_gax::paginator::ItemPaginator as _;
 /// async fn sample(
-///    project_id: &str,
-///    location_id: &str,
+///    parent: &str,
 /// ) -> anyhow::Result<()> {
 ///     let client = AgentRegistry::builder().build().await?;
 ///     let mut list = client.list_agents()
-///         .set_parent(format!("projects/{project_id}/locations/{location_id}"))
+///         .set_parent(parent)
 ///         .by_item();
 ///     while let Some(item) = list.next().await.transpose()? {
 ///         println!("{:?}", item);

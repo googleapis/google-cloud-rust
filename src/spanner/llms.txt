@@ -9,7 +9,7 @@
    - **LIFECYCLE RULE**: `Spanner` MUST be created once at application startup and shared as a long-lived object for the lifetime of the process.
    - Built via `Spanner::builder().build().await?`.
    - **Clone Semantics**: Cloning a `Spanner` instance (`spanner.clone()`) is cheap because it shares the underlying gRPC channel pool, client configuration, and connection state via reference-counted pointers.
-   - Automatically detects and configures anonymous credentials when `SPANNER_EMULATOR_HOST` is set.
+   - Automatically detects and configures anonymous credentials when `SPANNER_EMULATOR_HOST` is set (taking higher precedence than programmatic `with_endpoint()`, `with_credentials()`, `with_universe_domain()`, and `with_omni_tls()`).
    - A single `Spanner` instance can create multiple `DatabaseClient` instances, as well as `DatabaseAdmin` and `InstanceAdmin` clients that automatically inherit its credentials, endpoints, and channel configurations.
    - Do NOT create multiple `Spanner` instances unless your application explicitly requires separate credentials or isolated channels.
 
@@ -550,7 +550,9 @@ docker run -d -p 9010:9010 -p 9020:9020 gcr.io/cloud-spanner-emulator/emulator
 export SPANNER_EMULATOR_HOST=localhost:9010
 ```
 
-When this variable is set, `Spanner::builder().build().await?` automatically:
+When this variable is set, `Spanner::builder().build().await?`:
+- Overrides `with_endpoint()`, `with_credentials()`, `with_universe_domain()`, and `with_omni_tls()`.
 - Points gRPC data requests to port `9010`.
 - Points REST admin requests to port `9020`.
-- Configures anonymous credentials.
+- Unconditionally configures anonymous credentials (and bypasses universe-domain validation).
+- Fails fast if `SPANNER_EMULATOR_HOST` is empty, malformed, or uses a non-`http://` scheme.

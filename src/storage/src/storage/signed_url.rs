@@ -144,54 +144,33 @@ enum SigningScope {
 }
 
 impl SigningScope {
-    fn check_bucket_name(&self) -> Result<(), SigningError> {
-        let bucket = match self {
+    fn raw_bucket(&self) -> &str {
+        match self {
             SigningScope::Bucket(bucket) => bucket,
             SigningScope::Object(bucket, _) => bucket,
-        };
-
-        bucket.strip_prefix("projects/_/buckets/").ok_or_else(|| {
-            SigningError::invalid_parameter(
-                "bucket",
-                format!(
-                    "malformed bucket name, it must start with `projects/_/buckets/`: {bucket}"
-                ),
-            )
-        })?;
-
-        Ok(())
-    }
-
-    fn bucket_name(&self) -> String {
-        let bucket = match self {
-            SigningScope::Bucket(bucket) => bucket,
-            SigningScope::Object(bucket, _) => bucket,
-        };
-
-        bucket.trim_start_matches("projects/_/buckets/").to_string()
-    }
-
-    fn bucket_host(&self, host: &str, url_style: UrlStyle) -> String {
-        match url_style {
-            UrlStyle::PathStyle => host.to_string(),
-            UrlStyle::BucketBoundHostname => host.to_string(),
-            UrlStyle::VirtualHostedStyle => format!("{}.{host}", self.bucket_name()),
         }
     }
 
-    fn bucket_endpoint(&self, scheme: &str, host: &str, url_style: UrlStyle) -> String {
-        let bucket_host = self.bucket_host(host, url_style);
+    fn bucket_host(bucket_id: &str, host: &str, url_style: UrlStyle) -> String {
+        match url_style {
+            UrlStyle::PathStyle => host.to_string(),
+            UrlStyle::BucketBoundHostname => host.to_string(),
+            UrlStyle::VirtualHostedStyle => format!("{bucket_id}.{host}"),
+        }
+    }
+
+    fn bucket_endpoint(bucket_id: &str, scheme: &str, host: &str, url_style: UrlStyle) -> String {
+        let bucket_host = Self::bucket_host(bucket_id, host, url_style);
         format!("{scheme}://{bucket_host}")
     }
 
-    fn canonical_uri(&self, url_style: UrlStyle) -> String {
-        let bucket_name = self.bucket_name();
+    fn canonical_uri(&self, bucket_id: &str, url_style: UrlStyle) -> String {
         match self {
             SigningScope::Object(_, object) => {
                 let encoded_object = utf8_percent_encode(object, &PATH_ENCODE_SET);
                 match url_style {
                     UrlStyle::PathStyle => {
-                        format!("/{bucket_name}/{encoded_object}")
+                        format!("/{bucket_id}/{encoded_object}")
                     }
                     UrlStyle::BucketBoundHostname => {
                         format!("/{encoded_object}")
@@ -203,7 +182,7 @@ impl SigningScope {
             }
             SigningScope::Bucket(_) => match url_style {
                 UrlStyle::PathStyle => {
-                    format!("/{bucket_name}")
+                    format!("/{bucket_id}")
                 }
                 UrlStyle::BucketBoundHostname => "".to_string(),
                 UrlStyle::VirtualHostedStyle => "".to_string(),
@@ -211,11 +190,91 @@ impl SigningScope {
         }
     }
 
-    fn canonical_url(&self, scheme: &str, host: &str, url_style: UrlStyle) -> String {
-        let bucket_endpoint = self.bucket_endpoint(scheme, host, url_style);
-        let uri = self.canonical_uri(url_style);
+    fn canonical_url(
+        &self,
+        bucket_id: &str,
+        scheme: &str,
+        host: &str,
+        url_style: UrlStyle,
+    ) -> String {
+        let bucket_endpoint = Self::bucket_endpoint(bucket_id, scheme, host, url_style);
+        let uri = self.canonical_uri(bucket_id, url_style);
         format!("{bucket_endpoint}{uri}")
     }
+}
+
+/// Expected prefix for bucket resource names (`projects/_/buckets/{bucket_id}`).
+const BUCKET_NAME_PREFIX: &str = "projects/_/buckets/";
+
+/// Validates that `bucket` has the `projects/_/buckets/{bucket_id}` format
+/// with a URL-safe bucket ID and returns the stripped `bucket_id`.
+///
+/// This validates URL safety (non-empty, not `.` or `..`, and only ASCII
+/// alphanumeric, `-`, `_`, or `.` bytes), leaving service-side
+/// [GCS bucket naming] rules—such as length limits, IP-address restrictions,
+/// and `goog`/`google` prefix restrictions—to the service.
+///
+/// For [`UrlStyle::VirtualHostedStyle`], the bucket ID must also be ASCII
+/// lowercase and must not contain `..` or leading/trailing `.` so the
+/// `{bucket_id}.{host}` DNS label remains well-formed and canonical.
+///
+/// [GCS bucket naming]: https://cloud.google.com/storage/docs/buckets#naming
+pub(crate) fn validate_bucket_name(
+    bucket: &str,
+    url_style: UrlStyle,
+) -> Result<&str, SigningError> {
+    let bucket_id = bucket.strip_prefix(BUCKET_NAME_PREFIX).ok_or_else(|| {
+        SigningError::invalid_parameter(
+            "bucket",
+            format!("malformed bucket name, it must start with `{BUCKET_NAME_PREFIX}`: {bucket}"),
+        )
+    })?;
+    // Reject empty IDs and bare `.` or `..` to prevent empty or dot-segment URL paths.
+    if bucket_id.is_empty() || matches!(bucket_id, "." | "..") {
+        return Err(SigningError::invalid_parameter(
+            "bucket",
+            format!(
+                "malformed bucket name, bucket ID must be non-empty and must not be `.` or `..`: \
+                 {bucket}"
+            ),
+        ));
+    }
+    if !bucket_id
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+    {
+        return Err(SigningError::invalid_parameter(
+            "bucket",
+            format!(
+                "malformed bucket name, bucket ID may only contain ASCII alphanumeric \
+                 characters, `-`, `_`, or `.`: {bucket}"
+            ),
+        ));
+    }
+    // In virtual-hosted URLs the bucket ID becomes a DNS label (`{bucket_id}.{host}`):
+    // require ASCII lowercase so URL host lowercasing matches the signed canonical host,
+    // and reject leading/trailing `.` or `..` to prevent empty DNS labels.
+    if matches!(url_style, UrlStyle::VirtualHostedStyle) {
+        if bucket_id.bytes().any(|b| b.is_ascii_uppercase()) {
+            return Err(SigningError::invalid_parameter(
+                "bucket",
+                format!(
+                    "malformed bucket name, bucket ID must be lowercase for virtual-hosted \
+                     style URLs: {bucket}"
+                ),
+            ));
+        }
+        if bucket_id.starts_with('.') || bucket_id.ends_with('.') || bucket_id.contains("..") {
+            return Err(SigningError::invalid_parameter(
+                "bucket",
+                format!(
+                    "malformed bucket name, bucket ID must not start or end with `.` or \
+                     contain `..` for virtual-hosted style URLs: {bucket}"
+                ),
+            ));
+        }
+    }
+    Ok(bucket_id)
 }
 
 // Used to check conformance test expectations.
@@ -245,6 +304,11 @@ impl SignedUrlBuilder {
 
     /// Creates a new `SignedUrlBuilder` for a specific object.
     ///
+    /// # Parameters
+    /// * `bucket` - the bucket name containing the object. In
+    ///   `projects/_/buckets/{bucket_id}` format.
+    /// * `object` - the object name.
+    ///
     /// # Example
     ///
     /// ```
@@ -266,6 +330,9 @@ impl SignedUrlBuilder {
     }
 
     /// Creates a new `SignedUrlBuilder` for a specific bucket.
+    ///
+    /// # Parameters
+    /// * `bucket` - the bucket name. In `projects/_/buckets/{bucket_id}` format.
     ///
     /// # Example
     ///
@@ -400,9 +467,18 @@ impl SignedUrlBuilder {
         self
     }
 
-    /// Sets the endpoint for the signed URL. The default is `"https://storage.googleapis.com"`.
+    /// Sets the endpoint for the signed URL.
     ///
-    /// This is useful when using a custom domain, or when testing with some Cloud Storage emulators.
+    /// Overrides the endpoint derived from the signer or
+    /// [`with_universe_domain`][Self::with_universe_domain], which is useful when
+    /// using a custom domain or testing with Cloud Storage emulators. If not set,
+    /// the endpoint is derived from the universe domain as
+    /// `https://storage.<universe_domain>`.
+    ///
+    /// If [`with_universe_domain`][Self::with_universe_domain] is not set,
+    /// [`sign_with`][Self::sign_with] uses this endpoint without querying
+    /// [`Signer::universe_domain`]. If both are set, universe domain validation
+    /// still runs before signing.
     ///
     /// # Example
     ///
@@ -422,10 +498,20 @@ impl SignedUrlBuilder {
         self
     }
 
-    /// Configure the universe domain.
+    /// Configures the expected universe domain.
     ///
-    /// The universe domain is the default service domain for a given cloud universe.
-    /// The default value is "googleapis.com".
+    /// The universe domain is the default service domain for a given cloud
+    /// universe. If neither this nor [`with_endpoint`][Self::with_endpoint] is set,
+    /// [`sign_with`][Self::sign_with] uses the signer's universe domain from
+    /// [`Signer::universe_domain`], defaulting to `"googleapis.com"` if the signer
+    /// is not associated with a universe domain.
+    ///
+    /// When set and the signer is associated with a universe domain,
+    /// [`sign_with`][Self::sign_with] returns a [`SigningError`] if the two
+    /// domains do not match. When the signer is not associated with a universe
+    /// domain, this value is used as the target universe domain unless
+    /// [`with_endpoint`][Self::with_endpoint] is set. The
+    /// `GOOGLE_CLOUD_UNIVERSE_DOMAIN` environment variable is ignored.
     ///
     /// # Example
     ///
@@ -467,38 +553,16 @@ impl SignedUrlBuilder {
         self
     }
 
-    fn resolve_endpoint_url(&self) -> Result<SignedUrlEndpoint, SigningError> {
-        let endpoint = self.resolve_endpoint();
-        let url = url::Url::parse(&endpoint)
-            .map_err(|e| SigningError::invalid_parameter("endpoint", e))?;
-        let host = url.host_str().ok_or_else(|| {
-            SigningError::invalid_parameter("endpoint", "Invalid endpoint, missing host.")
-        })?;
-
-        // Extract host and port exactly as they appear in the endpoint.
-        // We do this because the url crate omits default ports (80/443),
-        // but GCS requires them to be maintained if explicitly provided.
-        let path = url.path();
-        let scheme = format!("{}://", url.scheme());
-        let host_with_port = endpoint.trim_start_matches(&scheme).trim_end_matches(path);
-
-        Ok(SignedUrlEndpoint {
-            scheme: url.scheme().to_string(),
-            host_with_port: host_with_port.to_string(),
-            host: host.to_string(),
-        })
-    }
-
-    fn resolve_endpoint(&self) -> String {
-        match self.endpoint.as_ref() {
-            Some(e) if e.starts_with("http://") => e.clone(),
-            Some(e) if e.starts_with("https://") => e.clone(),
-            Some(e) => format!("https://{}", e),
-            None => {
-                let universe_domain = self.universe_domain.as_deref().unwrap_or("googleapis.com");
-                format!("https://storage.{universe_domain}")
-            }
-        }
+    async fn resolve_endpoint_url(
+        &self,
+        signer: &Signer,
+    ) -> Result<ResolvedEndpoint, SigningError> {
+        resolve_endpoint(
+            self.endpoint.as_deref(),
+            self.universe_domain.as_deref(),
+            signer,
+        )
+        .await
     }
 
     fn canonicalize_header_value(value: &str) -> String {
@@ -513,8 +577,9 @@ impl SignedUrlBuilder {
         self,
         signer: &Signer,
     ) -> std::result::Result<SigningComponents, SigningError> {
-        // Validate the bucket name.
-        self.scope.check_bucket_name()?;
+        // Validate the bucket name and resolve the endpoint before signing.
+        let bucket_id = validate_bucket_name(self.scope.raw_bucket(), self.url_style)?;
+        let endpoint = self.resolve_endpoint_url(signer).await?;
 
         let now = self.timestamp;
         let request_timestamp = now.strftime("%Y%m%dT%H%M%SZ").to_string();
@@ -527,9 +592,8 @@ impl SignedUrlBuilder {
         };
         let credential = format!("{client_email}/{credential_scope}");
 
-        let endpoint = self.resolve_endpoint_url()?;
-        let canonical_url = endpoint.canonical_url(&self.scope, self.url_style);
-        let canonical_host = endpoint.canonical_host(&self.scope, self.url_style);
+        let canonical_url = endpoint.canonical_url(bucket_id, &self.scope, self.url_style);
+        let canonical_host = endpoint.canonical_host(bucket_id, self.url_style);
 
         let mut headers = self.headers;
         headers.insert("host".to_string(), canonical_host);
@@ -574,7 +638,7 @@ impl SignedUrlBuilder {
             .cloned()
             .unwrap_or_else(|| "UNSIGNED-PAYLOAD".to_string());
 
-        let canonical_uri = self.scope.canonical_uri(self.url_style);
+        let canonical_uri = self.scope.canonical_uri(bucket_id, self.url_style);
         let canonical_request = [
             self.method.to_string(),
             canonical_uri.clone(),
@@ -586,7 +650,7 @@ impl SignedUrlBuilder {
         .join("\n");
 
         let canonical_request_hash = Sha256::digest(canonical_request.as_bytes());
-        let canonical_request_hash = hex::encode(canonical_request_hash);
+        let canonical_request_hash = base16ct::lower::encode_string(&canonical_request_hash);
 
         let string_to_sign = [
             "GOOG4-RSA-SHA256".to_string(),
@@ -601,7 +665,7 @@ impl SignedUrlBuilder {
             .await
             .map_err(SigningError::signing)?;
 
-        let signature = hex::encode(signature);
+        let signature = base16ct::lower::encode_string(&signature);
 
         let signed_url = format!(
             "{}?{}&X-Goog-Signature={}",
@@ -622,31 +686,139 @@ impl SignedUrlBuilder {
     /// # Returns
     ///
     /// A `Result` containing the signed URL as a `String` or a `SigningError`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SigningError`] if:
+    /// * `bucket` does not follow the `projects/_/buckets/{bucket_id}` format or
+    ///   contains a `bucket_id` incompatible with the configured [`UrlStyle`]
+    ///   (for example, empty, `.` / `..`, unsupported characters, or uppercase /
+    ///   empty DNS labels with [`UrlStyle::VirtualHostedStyle`]).
+    /// * The configured or signer universe domain is empty, or they do not match
+    ///   when both are specified.
+    /// * The configured or derived endpoint is not a valid URL or is missing a host.
+    /// * The `signer` fails to retrieve the universe domain, retrieve the client
+    ///   email, or sign the URL.
     pub async fn sign_with(self, signer: &Signer) -> std::result::Result<String, SigningError> {
         let components = self.sign_internal(signer).await?;
         Ok(components.signed_url)
     }
 }
 
-/// The resolved endpoint for a signed URL.
-struct SignedUrlEndpoint {
-    scheme: String,
-    host: String,
-    host_with_port: String,
+const DEFAULT_UNIVERSE_DOMAIN: &str = "googleapis.com";
+
+fn normalize_endpoint(endpoint: &str) -> String {
+    if endpoint.starts_with("http://") || endpoint.starts_with("https://") {
+        endpoint.to_string()
+    } else {
+        format!("https://{endpoint}")
+    }
 }
 
-impl SignedUrlEndpoint {
-    fn canonical_url(&self, scope: &SigningScope, url_style: UrlStyle) -> String {
-        scope.canonical_url(&self.scheme, &self.host_with_port, url_style)
+fn parse_endpoint_url(endpoint: &str) -> Result<ResolvedEndpoint, SigningError> {
+    let url =
+        url::Url::parse(endpoint).map_err(|e| SigningError::invalid_parameter("endpoint", e))?;
+    let host = url.host_str().ok_or_else(|| {
+        SigningError::invalid_parameter("endpoint", "Invalid endpoint, missing host.")
+    })?;
+
+    // Extract host and port exactly as they appear in the endpoint.
+    // We do this because the url crate omits default ports (80/443),
+    // but GCS requires them to be maintained if explicitly provided.
+    let path = url.path();
+    let scheme = format!("{}://", url.scheme());
+    let host_with_port = endpoint.trim_start_matches(&scheme).trim_end_matches(path);
+
+    Ok(ResolvedEndpoint {
+        scheme: url.scheme().to_string(),
+        host_with_port: host_with_port.to_string(),
+        host: host.to_string(),
+    })
+}
+
+async fn resolve_universe_domain(
+    configured: Option<&str>,
+    signer: &Signer,
+) -> Result<String, SigningError> {
+    if configured == Some("") {
+        return Err(SigningError::invalid_parameter(
+            "universe_domain",
+            "universe domain cannot be empty",
+        ));
     }
 
-    fn canonical_host(&self, scope: &SigningScope, url_style: UrlStyle) -> String {
-        scope.bucket_host(&self.host, url_style)
+    let signer_universe = signer
+        .universe_domain()
+        .await
+        .map_err(SigningError::signing)?;
+
+    if let (Some(configured), Some(signer_domain)) = (configured, signer_universe.as_deref())
+        && configured != signer_domain
+    {
+        return Err(SigningError::invalid_parameter(
+            "universe_domain",
+            format!(
+                "configured universe domain `{configured}` does not match signer universe domain \
+                 `{signer_domain}`"
+            ),
+        ));
+    }
+
+    let resolved = signer_universe
+        .unwrap_or_else(|| configured.unwrap_or(DEFAULT_UNIVERSE_DOMAIN).to_string());
+    if resolved.is_empty() {
+        return Err(SigningError::invalid_parameter(
+            "universe_domain",
+            "universe domain cannot be empty",
+        ));
+    }
+
+    Ok(resolved)
+}
+
+/// Resolves and parses the target endpoint from builder options and signer.
+///
+/// When `endpoint` is set, it is normalized and parsed before validating an
+/// optional `universe_domain`. When `endpoint` is unset, the endpoint is
+/// derived from the resolved universe domain as `https://storage.<domain>`.
+pub(crate) async fn resolve_endpoint(
+    endpoint: Option<&str>,
+    universe_domain: Option<&str>,
+    signer: &Signer,
+) -> Result<ResolvedEndpoint, SigningError> {
+    if let Some(endpoint) = endpoint {
+        let normalized = normalize_endpoint(endpoint);
+        let parsed = parse_endpoint_url(&normalized)?;
+        if let Some(configured) = universe_domain {
+            resolve_universe_domain(Some(configured), signer).await?;
+        }
+        return Ok(parsed);
+    }
+
+    let universe_domain = resolve_universe_domain(universe_domain, signer).await?;
+    let derived = format!("https://storage.{universe_domain}");
+    parse_endpoint_url(&derived)
+}
+
+/// The resolved endpoint for a signed URL or signed POST policy.
+pub(crate) struct ResolvedEndpoint {
+    pub(crate) scheme: String,
+    host: String,
+    pub(crate) host_with_port: String,
+}
+
+impl ResolvedEndpoint {
+    fn canonical_url(&self, bucket_id: &str, scope: &SigningScope, url_style: UrlStyle) -> String {
+        scope.canonical_url(bucket_id, &self.scheme, &self.host_with_port, url_style)
+    }
+
+    fn canonical_host(&self, bucket_id: &str, url_style: UrlStyle) -> String {
+        SigningScope::bucket_host(bucket_id, &self.host, url_style)
     }
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use google_cloud_auth::credentials::service_account::Builder as ServiceAccount;
     use google_cloud_auth::signer::{Result as SignResult, Signer, SigningError, SigningProvider};
@@ -665,6 +837,17 @@ mod tests {
         impl SigningProvider for Signer {
             async fn client_email(&self) -> SignResult<String>;
             async fn sign(&self, content: &[u8]) -> SignResult<bytes::Bytes>;
+        }
+    }
+
+    mockall::mock! {
+        #[derive(Debug)]
+        pub(crate) UniverseSigner {}
+
+        impl SigningProvider for UniverseSigner {
+            async fn client_email(&self) -> SignResult<String>;
+            async fn sign(&self, content: &[u8]) -> SignResult<bytes::Bytes>;
+            async fn universe_domain(&self) -> SignResult<Option<String>>;
         }
     }
 
@@ -720,43 +903,162 @@ mod tests {
 
     #[tokio::test]
     async fn test_signed_url_error_endpoint() -> TestResult {
-        let mut mock = MockSigner::new();
-        mock.expect_client_email()
-            .return_once(|| Ok("test@example.com".to_string()));
-        mock.expect_sign()
-            .return_once(|_content| Ok(bytes::Bytes::from("test-signature")));
+        // `MockUniverseSigner::new()` has no expectations, so any call into the
+        // signer fails the test.
+        let signer = Signer::from(MockUniverseSigner::new());
+        for universe_domain in [None, Some("my-universe.com")] {
+            let mut builder = SignedUrlBuilder::for_object("projects/_/buckets/b", "o")
+                .with_endpoint("invalid url");
+            if let Some(domain) = universe_domain {
+                builder = builder.with_universe_domain(domain);
+            }
+            let err = builder.sign_with(&signer).await.unwrap_err();
 
-        let signer = Signer::from(mock);
-        let err = SignedUrlBuilder::for_object("projects/_/buckets/b", "o")
-            .with_endpoint("invalid url")
-            .sign_with(&signer)
-            .await
-            .unwrap_err();
-
-        assert!(err.is_invalid_parameter());
-        assert!(err.to_string().contains("invalid `endpoint` parameter"));
+            assert!(err.is_invalid_parameter(), "err={err:?}");
+            assert!(
+                err.to_string().contains("invalid `endpoint` parameter"),
+                "err={err:?}"
+            );
+        }
 
         Ok(())
     }
 
     #[tokio::test]
-    async fn test_signed_url_error_bucket() -> TestResult {
-        let mut mock = MockSigner::new();
-        mock.expect_client_email()
-            .return_once(|| Ok("test@example.com".to_string()));
-        mock.expect_sign()
-            .return_once(|_content| Ok(bytes::Bytes::from("test-signature")));
+    async fn test_signed_url_error_bucket() {
+        // `MockUniverseSigner::new()` has no expectations, so any call into the
+        // signer fails the test.
+        let signer = Signer::from(MockUniverseSigner::new());
+        for (bucket, style, want_err) in [
+            ("invalid-bucket-name", UrlStyle::PathStyle, ERR_PREFIX),
+            ("projects/_/buckets/", UrlStyle::PathStyle, ERR_EMPTY_OR_DOT),
+            (
+                "projects/_/buckets/my-bucket/extra",
+                UrlStyle::PathStyle,
+                ERR_CHARS,
+            ),
+            (
+                "projects/_/buckets/My-Bucket",
+                UrlStyle::VirtualHostedStyle,
+                ERR_VH_LOWER,
+            ),
+        ] {
+            for builder in [
+                SignedUrlBuilder::for_bucket(bucket),
+                SignedUrlBuilder::for_object(bucket, "o"),
+            ] {
+                let err = builder
+                    .with_url_style(style)
+                    .sign_with(&signer)
+                    .await
+                    .expect_err("malformed bucket name should error");
+                assert!(
+                    err.is_invalid_parameter(),
+                    "bucket={bucket}, style={style:?}, err={err:?}"
+                );
+                assert!(
+                    err.to_string().contains(want_err),
+                    "bucket={bucket}, style={style:?}, want_err={want_err}, err={err:?}"
+                );
+            }
+        }
+    }
 
-        let signer = Signer::from(mock);
-        let err = SignedUrlBuilder::for_object("invalid-bucket-name", "o")
-            .sign_with(&signer)
-            .await
-            .unwrap_err();
-
-        assert!(err.is_invalid_parameter());
-        assert!(err.to_string().contains("malformed bucket name"));
-
+    #[test_case::test_case("projects/_/buckets/a", "a" ; "single char bucket id")]
+    #[test_case::test_case("projects/_/buckets/my-bucket", "my-bucket" ; "standard bucket id")]
+    #[test_case::test_case("projects/_/buckets/my.bucket_1", "my.bucket_1" ; "dotted and underscored bucket id")]
+    #[test_case::test_case("projects/_/buckets/1bucket", "1bucket" ; "leading digit bucket id")]
+    #[test_case::test_case("projects/_/buckets/-my-bucket", "-my-bucket" ; "bucket id with leading hyphen")]
+    #[test_case::test_case("projects/_/buckets/my-bucket-", "my-bucket-" ; "bucket id with trailing hyphen")]
+    #[test_case::test_case("projects/_/buckets/_my-bucket", "_my-bucket" ; "bucket id with leading underscore")]
+    #[test_case::test_case("projects/_/buckets/my-bucket_", "my-bucket_" ; "bucket id with trailing underscore")]
+    fn validate_bucket_name_accepts_valid_bucket_id(bucket: &str, want_id: &str) -> TestResult {
+        for style in [
+            UrlStyle::PathStyle,
+            UrlStyle::BucketBoundHostname,
+            UrlStyle::VirtualHostedStyle,
+        ] {
+            let got = validate_bucket_name(bucket, style)?;
+            assert_eq!(got, want_id, "bucket={bucket}, style={style:?}");
+        }
         Ok(())
+    }
+
+    #[test_case::test_case("projects/_/buckets/a..b", "a..b" ; "bucket id with consecutive dots")]
+    #[test_case::test_case("projects/_/buckets/.my-bucket", ".my-bucket" ; "bucket id with leading dot")]
+    #[test_case::test_case("projects/_/buckets/my-bucket.", "my-bucket." ; "bucket id with trailing dot")]
+    #[test_case::test_case("projects/_/buckets/My-Bucket", "My-Bucket" ; "bucket id with uppercase")]
+    fn validate_bucket_name_accepts_path_and_bucket_bound_styles(
+        bucket: &str,
+        want_id: &str,
+    ) -> TestResult {
+        for style in [UrlStyle::PathStyle, UrlStyle::BucketBoundHostname] {
+            let got = validate_bucket_name(bucket, style)?;
+            assert_eq!(got, want_id, "bucket={bucket}, style={style:?}");
+        }
+        Ok(())
+    }
+
+    const ERR_PREFIX: &str = "it must start with `projects/_/buckets/`";
+    const ERR_EMPTY_OR_DOT: &str = "bucket ID must be non-empty and must not be `.` or `..`";
+    const ERR_CHARS: &str =
+        "bucket ID may only contain ASCII alphanumeric characters, `-`, `_`, or `.`";
+
+    #[test_case::test_case("invalid-bucket-name", ERR_PREFIX ; "missing prefix")]
+    #[test_case::test_case("projects/_/buckets/", ERR_EMPTY_OR_DOT ; "empty bucket id")]
+    #[test_case::test_case("projects/_/buckets/.", ERR_EMPTY_OR_DOT ; "single dot bucket id")]
+    #[test_case::test_case("projects/_/buckets/..", ERR_EMPTY_OR_DOT ; "double dot bucket id")]
+    #[test_case::test_case("projects/_/buckets/my-bucket/extra", ERR_CHARS ; "bucket id with slash")]
+    #[test_case::test_case("projects/_/buckets/my-bucket\\extra", ERR_CHARS ; "bucket id with backslash")]
+    #[test_case::test_case("projects/_/buckets/my-bucket?k=v", ERR_CHARS ; "bucket id with query delimiter")]
+    #[test_case::test_case("projects/_/buckets/my-bucket#frag", ERR_CHARS ; "bucket id with fragment delimiter")]
+    #[test_case::test_case("projects/_/buckets/%2e%2e", ERR_CHARS ; "bucket id with percent encoding")]
+    #[test_case::test_case("projects/_/buckets/a%20b", ERR_CHARS ; "bucket id with interior percent")]
+    #[test_case::test_case("projects/_/buckets/my@bucket", ERR_CHARS ; "bucket id with at sign")]
+    #[test_case::test_case("projects/_/buckets/my:bucket", ERR_CHARS ; "bucket id with colon")]
+    #[test_case::test_case("projects/_/buckets/my bucket", ERR_CHARS ; "bucket id with space")]
+    #[test_case::test_case("projects/_/buckets/my\nbucket", ERR_CHARS ; "bucket id with newline")]
+    #[test_case::test_case("projects/_/buckets/test-\u{e9}", ERR_CHARS ; "bucket id with non-ascii")]
+    #[test_case::test_case("projects/_/buckets/projects/_/buckets/b", ERR_CHARS ; "doubled prefix")]
+    fn validate_bucket_name_rejects_malformed_bucket_id(bucket: &str, want_err: &str) {
+        for style in [
+            UrlStyle::PathStyle,
+            UrlStyle::BucketBoundHostname,
+            UrlStyle::VirtualHostedStyle,
+        ] {
+            let err = validate_bucket_name(bucket, style)
+                .expect_err("malformed bucket name should error");
+            assert!(
+                err.is_invalid_parameter(),
+                "bucket={bucket}, style={style:?}, err={err:?}"
+            );
+            assert!(
+                err.to_string().contains(want_err),
+                "bucket={bucket}, style={style:?}, want_err={want_err}, err={err:?}"
+            );
+        }
+    }
+
+    const ERR_VH_LOWER: &str = "bucket ID must be lowercase for virtual-hosted style URLs";
+    const ERR_VH_DOTS: &str =
+        "bucket ID must not start or end with `.` or contain `..` for virtual-hosted style URLs";
+
+    #[test_case::test_case("projects/_/buckets/My-Bucket", ERR_VH_LOWER ; "leading uppercase")]
+    #[test_case::test_case("projects/_/buckets/my-Bucket", ERR_VH_LOWER ; "interior uppercase")]
+    #[test_case::test_case("projects/_/buckets/a..b", ERR_VH_DOTS ; "consecutive dots")]
+    #[test_case::test_case("projects/_/buckets/.my-bucket", ERR_VH_DOTS ; "leading dot")]
+    #[test_case::test_case("projects/_/buckets/my-bucket.", ERR_VH_DOTS ; "trailing dot")]
+    fn validate_bucket_name_rejects_virtual_hosted_incompatible_bucket_id(
+        bucket: &str,
+        want_err: &str,
+    ) {
+        let err = validate_bucket_name(bucket, UrlStyle::VirtualHostedStyle)
+            .expect_err("virtual-hosted style should reject incompatible bucket ID");
+        assert!(err.is_invalid_parameter(), "bucket={bucket}, err={err:?}");
+        assert!(
+            err.to_string().contains(want_err),
+            "bucket={bucket}, want_err={want_err}, err={err:?}"
+        );
     }
 
     #[tokio::test]
@@ -831,13 +1133,15 @@ mod tests {
         UrlStyle::PathStyle,
         "https://storage.googleapis.com/test-bucket/folder/AZaz09-._~"
     ; "keep unreserved")]
-    fn test_signed_url_canonical_url(
+    #[tokio::test]
+    async fn test_signed_url_canonical_url(
         object: Option<&str>,
         endpoint: Option<&str>,
         url_style: UrlStyle,
         expected_url: &str,
     ) -> TestResult {
         // Arrange
+        let signer = Signer::from(MockSigner::new());
         let builder = if let Some(object) = object {
             SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", object)
         } else {
@@ -848,9 +1152,10 @@ mod tests {
             builder.with_endpoint(*endpoint)
         });
 
-        let endpoint = builder.resolve_endpoint_url()?;
+        let endpoint = builder.resolve_endpoint_url(&signer).await?;
         // Act
-        let url = endpoint.canonical_url(&builder.scope, builder.url_style);
+        let bucket_id = validate_bucket_name(builder.scope.raw_bucket(), builder.url_style)?;
+        let url = endpoint.canonical_url(bucket_id, &builder.scope, builder.url_style);
         // Assert
         assert_eq!(url, expected_url);
 
@@ -863,16 +1168,303 @@ mod tests {
     #[test_case::test_case(r#"folder/"<>\^`{|}"#; "special ascii")]
     #[test_case::test_case(r"tenant-a/uploads\..\..\tenant-b/secret"; "backslash dot segments")]
     #[test_case::test_case("tenant-a/uploads/.%2e/%2e%2e/tenant-b/secret"; "percent encoded dot segments")]
-    fn signed_url_path_survives_url_parsing(object: &str) -> TestResult {
+    #[tokio::test]
+    async fn signed_url_path_survives_url_parsing(object: &str) -> TestResult {
         // Arrange
+        let signer = Signer::from(MockSigner::new());
         let builder = SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", object);
-        let endpoint = builder.resolve_endpoint_url()?;
+        let bucket_id = validate_bucket_name(builder.scope.raw_bucket(), builder.url_style)?;
+        let endpoint = builder.resolve_endpoint_url(&signer).await?;
         // Act
-        let canonical_url = endpoint.canonical_url(&builder.scope, builder.url_style);
-        let canonical_uri = builder.scope.canonical_uri(builder.url_style);
+        let canonical_url = endpoint.canonical_url(bucket_id, &builder.scope, builder.url_style);
+        let canonical_uri = builder.scope.canonical_uri(bucket_id, builder.url_style);
         // Assert
         let parsed = url::Url::parse(&canonical_url)?;
         assert_eq!(parsed.path(), canonical_uri);
+        Ok(())
+    }
+
+    #[test_case::test_case(
+        Some("my-universe.com"),
+        None,
+        UrlStyle::PathStyle,
+        "https://storage.my-universe.com/test-bucket/test-object",
+        "host:storage.my-universe.com\n"
+    ; "signer custom universe path style")]
+    #[test_case::test_case(
+        Some("my-universe.com"),
+        None,
+        UrlStyle::VirtualHostedStyle,
+        "https://test-bucket.storage.my-universe.com/test-object",
+        "host:test-bucket.storage.my-universe.com\n"
+    ; "signer custom universe virtual hosted style")]
+    #[test_case::test_case(
+        Some("my-universe.com"),
+        Some("my-universe.com"),
+        UrlStyle::PathStyle,
+        "https://storage.my-universe.com/test-bucket/test-object",
+        "host:storage.my-universe.com\n"
+    ; "matching builder and signer universe")]
+    #[test_case::test_case(
+        Some("googleapis.com"),
+        None,
+        UrlStyle::PathStyle,
+        "https://storage.googleapis.com/test-bucket/test-object",
+        "host:storage.googleapis.com\n"
+    ; "signer default universe")]
+    #[test_case::test_case(
+        None,
+        None,
+        UrlStyle::PathStyle,
+        "https://storage.googleapis.com/test-bucket/test-object",
+        "host:storage.googleapis.com\n"
+    ; "custom signer without universe defaults to googleapis")]
+    #[test_case::test_case(
+        None,
+        Some("my-universe.com"),
+        UrlStyle::PathStyle,
+        "https://storage.my-universe.com/test-bucket/test-object",
+        "host:storage.my-universe.com\n"
+    ; "custom signer without universe uses builder universe")]
+    #[tokio::test]
+    async fn test_signed_url_universe_domain_resolution(
+        signer_universe: Option<&str>,
+        builder_universe: Option<&str>,
+        url_style: UrlStyle,
+        expected_url_prefix: &str,
+        expected_host_header: &str,
+    ) -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        let signer_universe = signer_universe.map(str::to_string);
+        mock.expect_universe_domain()
+            .times(1)
+            .return_once(move || Ok(signer_universe));
+        mock.expect_client_email()
+            .times(1)
+            .return_once(|| Ok("test@example.com".to_string()));
+        mock.expect_sign()
+            .times(1)
+            .return_once(|_content| Ok(bytes::Bytes::from("test-signature")));
+
+        let signer = Signer::from(mock);
+        let mut builder =
+            SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object")
+                .with_url_style(url_style);
+        if let Some(domain) = builder_universe {
+            builder = builder.with_universe_domain(domain);
+        }
+
+        let components = builder.sign_internal(&signer).await?;
+        assert!(
+            components
+                .signed_url
+                .starts_with(&format!("{expected_url_prefix}?")),
+            "signed_url={}",
+            components.signed_url
+        );
+        assert!(
+            components.canonical_request.contains(expected_host_header),
+            "canonical_request={}",
+            components.canonical_request
+        );
+        Ok(())
+    }
+
+    #[test_case::test_case(
+        "my-universe.com",
+        "googleapis.com",
+        None
+    ; "custom signer vs default builder")]
+    #[test_case::test_case(
+        "googleapis.com",
+        "my-universe.com",
+        None
+    ; "default signer vs custom builder")]
+    #[test_case::test_case(
+        "my-universe.com",
+        "other-universe.com",
+        None
+    ; "two different custom universes")]
+    #[test_case::test_case(
+        "my-universe.com",
+        "other-universe.com",
+        Some("https://custom.example.com")
+    ; "mismatch rejected even with custom endpoint")]
+    #[tokio::test]
+    async fn test_signed_url_universe_domain_mismatch(
+        signer_universe: &str,
+        builder_universe: &str,
+        endpoint: Option<&str>,
+    ) -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        let signer_universe_owned = signer_universe.to_string();
+        mock.expect_universe_domain()
+            .times(1)
+            .return_once(move || Ok(Some(signer_universe_owned)));
+        mock.expect_client_email().never();
+        mock.expect_sign().never();
+
+        let signer = Signer::from(mock);
+        let mut builder =
+            SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object")
+                .with_universe_domain(builder_universe);
+        if let Some(endpoint) = endpoint {
+            builder = builder.with_endpoint(endpoint);
+        }
+
+        let err = builder.sign_with(&signer).await.unwrap_err();
+        assert!(err.is_invalid_parameter(), "err={err:?}");
+        let msg = err.to_string();
+        assert!(msg.contains("universe_domain"), "msg={msg}");
+        assert!(
+            msg.contains(&format!("configured universe domain `{builder_universe}`")),
+            "msg={msg}"
+        );
+        assert!(
+            msg.contains(&format!("signer universe domain `{signer_universe}`")),
+            "msg={msg}"
+        );
+        Ok(())
+    }
+
+    #[test_case::test_case(None; "without endpoint")]
+    #[test_case::test_case(Some("https://custom.example.com"); "with custom endpoint")]
+    #[tokio::test]
+    async fn test_signed_url_empty_configured_universe_domain(
+        endpoint: Option<&str>,
+    ) -> TestResult {
+        // `MockUniverseSigner::new()` has no expectations, so any call into the
+        // signer fails the test.
+        let signer = Signer::from(MockUniverseSigner::new());
+        let mut builder =
+            SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object")
+                .with_universe_domain("");
+        if let Some(endpoint) = endpoint {
+            builder = builder.with_endpoint(endpoint);
+        }
+
+        let err = builder.sign_with(&signer).await.unwrap_err();
+        assert!(err.is_invalid_parameter(), "err={err:?}");
+        let msg = err.to_string();
+        assert!(msg.contains("universe_domain"), "msg={msg}");
+        assert!(msg.contains("cannot be empty"), "msg={msg}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_signed_url_empty_signer_universe_domain() -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        mock.expect_universe_domain()
+            .times(1)
+            .return_once(|| Ok(Some(String::new())));
+        mock.expect_client_email().never();
+        mock.expect_sign().never();
+
+        let signer = Signer::from(mock);
+        let err = SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object")
+            .sign_with(&signer)
+            .await
+            .unwrap_err();
+        assert!(err.is_invalid_parameter(), "err={err:?}");
+        let msg = err.to_string();
+        assert!(msg.contains("universe_domain"), "msg={msg}");
+        assert!(msg.contains("cannot be empty"), "msg={msg}");
+        Ok(())
+    }
+
+    #[test_case::test_case(None, None; "no builder universe")]
+    #[test_case::test_case(Some("my-universe.com"), None; "with builder universe")]
+    #[test_case::test_case(
+        Some("my-universe.com"),
+        Some("https://custom.example.com")
+    ; "with builder universe and custom endpoint")]
+    #[tokio::test]
+    async fn test_signed_url_universe_domain_signer_error(
+        builder_universe: Option<&str>,
+        endpoint: Option<&str>,
+    ) -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        mock.expect_universe_domain()
+            .times(1)
+            .return_once(|| Err(SigningError::from_msg("mds unavailable")));
+        mock.expect_client_email().never();
+        mock.expect_sign().never();
+
+        let signer = Signer::from(mock);
+        let mut builder =
+            SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object");
+        if let Some(domain) = builder_universe {
+            builder = builder.with_universe_domain(domain);
+        }
+        if let Some(endpoint) = endpoint {
+            builder = builder.with_endpoint(endpoint);
+        }
+
+        let err = builder.sign_with(&signer).await.unwrap_err();
+        assert!(err.is_signing(), "err={err:?}");
+        assert!(
+            std::error::Error::source(&err)
+                .and_then(|e| e.downcast_ref::<SigningError>())
+                .is_some(),
+            "err={err:?}"
+        );
+        assert!(err.to_string().contains("mds unavailable"), "err={err:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_signed_url_endpoint_overrides_signer_universe_domain() -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        mock.expect_universe_domain().never();
+        mock.expect_client_email()
+            .times(1)
+            .return_once(|| Ok("test@example.com".to_string()));
+        mock.expect_sign()
+            .times(1)
+            .return_once(|_content| Ok(bytes::Bytes::from("test-signature")));
+
+        let signer = Signer::from(mock);
+        let signed_url =
+            SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object")
+                .with_endpoint("https://custom.example.com")
+                .sign_with(&signer)
+                .await?;
+        assert!(
+            signed_url.starts_with("https://custom.example.com/test-bucket/test-object?"),
+            "signed_url={signed_url}"
+        );
+        Ok(())
+    }
+
+    #[test_case::test_case(Some("my-universe.com"); "matching signer universe")]
+    #[test_case::test_case(None; "signer without universe")]
+    #[tokio::test]
+    async fn test_signed_url_endpoint_with_valid_universe_domain(
+        signer_universe: Option<&str>,
+    ) -> TestResult {
+        let mut mock = MockUniverseSigner::new();
+        let signer_universe = signer_universe.map(str::to_string);
+        mock.expect_universe_domain()
+            .times(1)
+            .return_once(move || Ok(signer_universe));
+        mock.expect_client_email()
+            .times(1)
+            .return_once(|| Ok("test@example.com".to_string()));
+        mock.expect_sign()
+            .times(1)
+            .return_once(|_content| Ok(bytes::Bytes::from("test-signature")));
+
+        let signer = Signer::from(mock);
+        let signed_url =
+            SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object")
+                .with_universe_domain("my-universe.com")
+                .with_endpoint("https://custom.example.com")
+                .sign_with(&signer)
+                .await?;
+        assert!(
+            signed_url.starts_with("https://custom.example.com/test-bucket/test-object?"),
+            "signed_url={signed_url}"
+        );
         Ok(())
     }
 
@@ -905,13 +1497,27 @@ mod tests {
         universe_domain: Option<String>,
     }
 
+    pub(crate) fn conformance_signer(
+        service_account_key: &serde_json::Value,
+        default_signer: &Signer,
+        universe_domain: Option<&str>,
+    ) -> Signer {
+        match universe_domain {
+            Some(domain) => ServiceAccount::new(service_account_key.clone())
+                .with_universe_domain(domain)
+                .build_signer()
+                .expect("failed to build signer"),
+            None => default_signer.clone(),
+        }
+    }
+
     #[tokio::test]
     async fn signed_url_conformance() -> anyhow::Result<()> {
-        let service_account_key = serde_json::from_slice(include_bytes!(
+        let service_account_key: serde_json::Value = serde_json::from_slice(include_bytes!(
             "conformance/test_service_account.not-a-test.json"
         ))?;
 
-        let signer = ServiceAccount::new(service_account_key)
+        let default_signer = ServiceAccount::new(service_account_key.clone())
             .build_signer()
             .expect("failed to build signer");
 
@@ -945,6 +1551,12 @@ mod tests {
                 skipped_tests.push(test.description);
                 continue;
             }
+
+            let signer = conformance_signer(
+                &service_account_key,
+                &default_signer,
+                test.universe_domain.as_deref(),
+            );
 
             let builder = builder
                 .with_method(method)

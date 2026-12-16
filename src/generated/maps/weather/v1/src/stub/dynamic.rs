@@ -52,6 +52,12 @@ pub trait Weather: std::fmt::Debug + Send + Sync {
         req: crate::model::LookupForecastMinutesRequest,
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<crate::model::LookupForecastMinutesResponse>>;
+
+    async fn lookup_map_tile(
+        &self,
+        req: crate::model::LookupMapTileRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_api::model::HttpBody>>;
 }
 
 /// All implementations of [super::Weather] also implement [Weather].
@@ -109,5 +115,14 @@ impl<T: super::Weather> Weather for T {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<crate::model::LookupForecastMinutesResponse>> {
         T::lookup_forecast_minutes(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn lookup_map_tile(
+        &self,
+        req: crate::model::LookupMapTileRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_api::model::HttpBody>> {
+        T::lookup_map_tile(self, req, options).await
     }
 }

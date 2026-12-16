@@ -1441,6 +1441,7 @@ impl std::fmt::Debug for super::OvulationTest {
         let mut debug_struct = f.debug_struct("OvulationTest");
         debug_struct.field("sample_time", &self.sample_time);
         debug_struct.field("result", &self.result);
+        debug_struct.field("test_type", &self.test_type);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -1542,6 +1543,7 @@ impl std::fmt::Debug for super::ListDataPointsRequest {
         debug_struct.field("page_size", &self.page_size);
         debug_struct.field("page_token", &self.page_token);
         debug_struct.field("filter", &self.filter);
+        debug_struct.field("data_source_family", &self.data_source_family);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -1713,6 +1715,7 @@ impl std::fmt::Debug for super::DailyRollUpDataPointsResponse {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("DailyRollUpDataPointsResponse");
         debug_struct.field("rollup_data_points", &self.rollup_data_points);
+        debug_struct.field("next_page_token", &self.next_page_token);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }

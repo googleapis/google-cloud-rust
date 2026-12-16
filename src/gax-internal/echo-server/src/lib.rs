@@ -72,6 +72,7 @@ async fn start_internal(paused_time: bool) -> anyhow::Result<(String, JoinHandle
     let app = axum::Router::new()
         .route("/echo", axum::routing::get(echo))
         .route("/error", axum::routing::get(error))
+        .route("/stream", axum::routing::get(stream))
         .with_state(active_sleeps_tx);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let addr = listener.local_addr()?;
@@ -160,6 +161,29 @@ async fn echo_impl(
     });
     let body = serde_json::to_string(&object)?;
     Ok(body)
+}
+
+/// Streams `chunks` chunks, sleeping `interval_ms` between them.
+async fn stream(
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<axum::body::Body, (StatusCode, String)> {
+    stream_impl(query).map_err(internal_error)
+}
+
+fn stream_impl(query: HashMap<String, String>) -> anyhow::Result<axum::body::Body> {
+    use futures::StreamExt;
+
+    let parse = |k: &str| query.get(k).map(|v| v.parse::<u64>()).transpose();
+    let chunks = parse("chunks")?.unwrap_or(0);
+    let interval = tokio::time::Duration::from_millis(parse("interval_ms")?.unwrap_or(0));
+    let stream = futures::stream::iter(0..chunks).then(move |i| async move {
+        // Send the first chunk right away so response headers flush.
+        if i > 0 {
+            tokio::time::sleep(interval).await;
+        }
+        Ok::<_, std::convert::Infallible>(format!("chunk-{i}\n"))
+    });
+    Ok(axum::body::Body::from_stream(stream))
 }
 
 async fn error(

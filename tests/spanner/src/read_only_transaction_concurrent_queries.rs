@@ -201,10 +201,14 @@ pub async fn test_concurrent_explicit_begin_with_snapshot_consistency() -> anyho
     let proxy_server = proxy.start("127.0.0.1:0").await?;
 
     // 5. Build Client pointing to Interceptor
-    let intercepted_spanner = Spanner::builder()
-        .with_endpoint(proxy_server.uri())
-        .build()
-        .await?;
+    // Temporarily clear `SPANNER_EMULATOR_HOST` so it does not override the proxy endpoint.
+    let intercepted_spanner = {
+        let _emu = scoped_env::ScopedEnv::remove("SPANNER_EMULATOR_HOST");
+        Spanner::builder()
+            .with_endpoint(proxy_server.uri())
+            .build()
+            .await
+    }?;
     let intercepted_db = intercepted_spanner
         .database_client(&db_path)
         .build()

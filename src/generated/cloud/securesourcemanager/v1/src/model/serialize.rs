@@ -320,6 +320,9 @@ impl serde::ser::Serialize for super::repository::ScanConfig {
         if self.secret_scan_config.is_some() {
             state.serialize_entry("secretScanConfig", &self.secret_scan_config)?;
         }
+        if self.vulnerability_scan_config.is_some() {
+            state.serialize_entry("vulnerabilityScanConfig", &self.vulnerability_scan_config)?;
+        }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
                 state.serialize_entry(key, &value)?;
@@ -344,6 +347,28 @@ impl serde::ser::Serialize for super::repository::scan_config::SecretScanConfig 
         }
         if !self.inspect_template.is_empty() {
             state.serialize_entry("inspectTemplate", &self.inspect_template)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::repository::scan_config::VulnerabilityScanConfig {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !wkt::internal::is_default(&self.enabled) {
+            state.serialize_entry("enabled", &self.enabled)?;
         }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
@@ -390,6 +415,9 @@ impl serde::ser::Serialize for super::Hook {
         }
         if !self.sensitive_query_string.is_empty() {
             state.serialize_entry("sensitiveQueryString", &self.sensitive_query_string)?;
+        }
+        if !wkt::internal::is_default(&self.service_account_auth) {
+            state.serialize_entry("serviceAccountAuth", &self.service_account_auth)?;
         }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {

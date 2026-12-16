@@ -300,6 +300,10 @@ impl std::fmt::Debug for super::DatasetConfig {
             &self.skip_verification_and_ingest,
         );
         debug_struct.field("retention_period_days", &self.retention_period_days);
+        debug_struct.field(
+            "activity_data_retention_period_days",
+            &self.activity_data_retention_period_days,
+        );
         debug_struct.field("link", &self.link);
         debug_struct.field("identity", &self.identity);
         debug_struct.field("status", &self.status);
