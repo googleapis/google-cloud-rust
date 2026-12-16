@@ -106,6 +106,8 @@ fn public_file_payload_surface() -> anyhow::Result<()> {
 
 #[derive(Debug)]
 struct RecordingSession {
+    bucket: String,
+    name: String,
     seg_size: u64,
     segments: Arc<Mutex<BTreeMap<u32, Vec<u8>>>>,
 }
@@ -148,7 +150,8 @@ impl google_cloud_storage::stub::ParallelUploadSession for RecordingSession {
             .map(Vec::len)
             .sum();
         Ok(Object::new()
-            .set_name("uploaded-object")
+            .set_bucket(self.bucket.clone())
+            .set_name(self.name.clone())
             .set_size(total as i64))
     }
 }
@@ -162,10 +165,13 @@ struct FakeStorage {
 impl google_cloud_storage::stub::Storage for FakeStorage {
     async fn create_object_write_session(
         &self,
-        _request: CreateObjectWriteSessionRequest,
+        request: CreateObjectWriteSessionRequest,
         _options: RequestOptions,
     ) -> Result<ParallelUploadSession> {
+        let resource = request.resource.expect("resource set");
         Ok(ParallelUploadSession::new(RecordingSession {
+            bucket: resource.bucket,
+            name: resource.name,
             seg_size: self.seg_size,
             segments: Arc::clone(&self.segments),
         }))
@@ -189,6 +195,7 @@ async fn public_send_end_to_end() -> anyhow::Result<()> {
         .await?;
 
     // Assert.
+    assert_eq!(obj.bucket, "projects/_/buckets/b");
     assert_eq!(obj.name, "uploaded-object");
     assert_eq!(obj.size, 11);
     {
@@ -216,12 +223,14 @@ async fn public_send_end_to_end() -> anyhow::Result<()> {
         let fut = {
             let local_path = tmp.path().to_path_buf();
             file_client
-                .parallel_upload("projects/_/buckets/b", "uploaded-object")
+                .parallel_upload("projects/_/buckets/b", "uploaded-file-object")
                 .send(local_path.as_path())
         };
         let file_obj = tokio::spawn(fut).await??;
 
         // Assert.
+        assert_eq!(file_obj.bucket, "projects/_/buckets/b");
+        assert_eq!(file_obj.name, "uploaded-file-object");
         assert_eq!(file_obj.size, 7);
         let got_file = file_segments.lock().expect("never poisoned");
         assert_eq!(got_file.len(), 3);
