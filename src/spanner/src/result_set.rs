@@ -64,6 +64,11 @@ use futures::Stream;
 /// ```
 #[derive(Debug)]
 pub struct ResultSet {
+    inner: Box<ResultSetInner>,
+}
+
+#[derive(Debug)]
+struct ResultSetInner {
     stream: Option<PartialResultSetStream>,
     buffered_values: VecDeque<Value>,
     chunked: bool,
@@ -123,17 +128,19 @@ const DEFAULT_ATTEMPT_LIMIT: u32 = 10;
 impl ResultSet {
     /// Creates a new result set asynchronously, waiting for the first chunk to arrive.
     pub(crate) async fn create(params: ResultSetParams) -> crate::Result<Self> {
-        let mut result_set = Self::new(params);
-        if let Err(error) = result_set.init_stream().await {
-            result_set.record_if_aborted(&error);
-            result_set.record_current_attempt(Some(&error));
-            result_set.record_operation_complete(Some(&error));
+        let mut inner = Box::new(ResultSetInner::new(params));
+        if let Err(error) = inner.init_stream().await {
+            inner.record_if_aborted(&error);
+            inner.record_current_attempt(Some(&error));
+            inner.record_operation_complete(Some(&error));
             return Err(error);
         }
-        Ok(result_set)
+        Ok(Self { inner })
     }
+}
 
-    /// Creates a new result set.
+impl ResultSetInner {
+    /// Creates a new result set inner state.
     fn new(params: ResultSetParams) -> Self {
         let ResultSetParams {
             transaction_selector,
@@ -280,7 +287,9 @@ impl ResultSet {
             }
         }
     }
+}
 
+impl ResultSet {
     /// Returns the metadata of the result set.
     ///
     /// # Example
@@ -296,7 +305,8 @@ impl ResultSet {
     /// # }
     /// ```
     pub fn metadata(&self) -> &ResultSetMetadata {
-        self.local_metadata
+        self.inner
+            .local_metadata
             .as_ref()
             .expect("metadata is guaranteed on initialized ResultSet")
     }
@@ -322,7 +332,7 @@ impl ResultSet {
     /// Stats are only available after the results have been fully consumed
     /// and the query was run in PLAN or PROFILE mode.
     pub fn stats(&self) -> Option<&ResultSetStats> {
-        self.stats.as_ref()
+        self.inner.stats.as_ref()
     }
 
     /// Returns the number of rows modified by the DML statement, if available.
@@ -354,7 +364,7 @@ impl ResultSet {
     /// Returns the number of rows modified when this [`ResultSet`] was produced from a
     /// DML statement with a `THEN RETURN` clause.
     pub fn update_count(&self) -> Option<i64> {
-        self.stats.as_ref().and_then(|s| {
+        self.inner.stats.as_ref().and_then(|s| {
             s.row_count.as_ref().map(|rc| match rc {
                 RowCount::RowCountExact(c) => *c,
                 RowCount::RowCountLowerBound(c) => *c,
@@ -378,45 +388,46 @@ impl ResultSet {
     ///
     /// Returns `None` when all rows have been retrieved.
     pub async fn next(&mut self) -> Option<crate::Result<Row>> {
+        let inner = &mut *self.inner;
         loop {
-            if let Some(row) = self.ready_rows.pop_front() {
+            if let Some(row) = inner.ready_rows.pop_front() {
                 return Some(Ok(row));
             }
 
-            if self.seen_last {
-                let stream = self.stream.take();
-                if let Some(handle) = &self.tokio_handle
+            if inner.seen_last {
+                let stream = inner.stream.take();
+                if let Some(handle) = &inner.tokio_handle
                     && let Some(stream) = stream
                 {
                     drain_stream_in_background(handle, stream);
                 }
-                if let Err(error) = self.validate_stream_termination() {
-                    return self.record_error_and_return(error);
+                if let Err(error) = inner.validate_stream_termination() {
+                    return inner.record_error_and_return(error);
                 }
-                self.record_current_attempt(None);
-                self.record_operation_complete(None);
+                inner.record_current_attempt(None);
+                inner.record_operation_complete(None);
                 return None;
             }
 
-            if let Some(info) = self.aborted_info() {
-                return self.record_error_and_return(info.to_error());
+            if let Some(info) = inner.aborted_info() {
+                return inner.record_error_and_return(info.to_error());
             }
 
-            let Some(stream) = &mut self.stream else {
+            let Some(stream) = &mut inner.stream else {
                 return None;
             };
 
             let stream_result = stream.next_message().await;
 
             let result = match stream_result {
-                Some(Ok(partial_result_set)) => self.handle_partial_result_set(partial_result_set),
+                Some(Ok(partial_result_set)) => inner.handle_partial_result_set(partial_result_set),
                 // Keep stream recovery state out of the future for each row.
-                Some(Err(stream_error)) => Box::pin(self.handle_stream_error(stream_error)).await,
-                None => self.handle_stream_end(),
+                Some(Err(stream_error)) => Box::pin(inner.handle_stream_error(stream_error)).await,
+                None => inner.handle_stream_end(),
             };
 
             if let Err(error) = result {
-                return self.record_error_and_return(error);
+                return inner.record_error_and_return(error);
             }
         }
     }
@@ -500,7 +511,7 @@ impl ResultSet {
     }
 }
 
-impl ResultSet {
+impl ResultSetInner {
     fn handle_partial_result_set(
         &mut self,
         mut partial_result_set: PartialResultSet,
@@ -835,15 +846,17 @@ impl ResultSet {
         }
         Err(e)
     }
+}
 
+impl ResultSet {
     /// Returns a reference to the transaction affinity handle attached to this result set.
     #[allow(dead_code)]
     pub(crate) fn affinity(&self) -> &TransactionAffinity {
-        &self.affinity
+        &self.inner.affinity
     }
 }
 
-impl Drop for ResultSet {
+impl Drop for ResultSetInner {
     fn drop(&mut self) {
         if !self.attempt_recorded {
             self.record_current_attempt(None);
@@ -935,7 +948,7 @@ fn merge_values(target: &mut Value, source: Value) -> crate::Result<()> {
 #[cfg(test)]
 impl ResultSet {
     pub(crate) fn set_max_buffered_partial_result_sets(&mut self, limit: usize) {
-        self.max_buffered_partial_result_sets = limit;
+        self.inner.max_buffered_partial_result_sets = limit;
     }
 }
 
@@ -1103,6 +1116,15 @@ pub(crate) mod tests {
 
         let size = future_size(ResultSet::next);
         assert!(size < 1024, "ResultSet::next() future is {size} bytes");
+    }
+
+    #[test]
+    fn result_set_is_pointer_sized() {
+        assert_eq!(
+            std::mem::size_of::<ResultSet>(),
+            std::mem::size_of::<usize>(),
+            "ResultSet should stay a single Box pointer"
+        );
     }
 
     #[tokio_test_no_panics]
@@ -1470,28 +1492,34 @@ pub(crate) mod tests {
         assert!(response.is_err(), "Expected error response");
 
         assert!(
-            result_set.seen_last,
+            result_set.inner.seen_last,
             "seen_last must be true after terminal error"
         );
         assert!(
-            result_set.stream.is_none(),
+            result_set.inner.stream.is_none(),
             "stream must be dropped after terminal error"
         );
-        assert!(result_set.ready_rows.is_empty(), "ready_rows must be empty");
         assert!(
-            result_set.buffered_values.is_empty(),
+            result_set.inner.ready_rows.is_empty(),
+            "ready_rows must be empty"
+        );
+        assert!(
+            result_set.inner.buffered_values.is_empty(),
             "buffered_values must be empty"
         );
-        assert!(!result_set.chunked, "chunked must be false");
+        assert!(!result_set.inner.chunked, "chunked must be false");
         assert!(
-            result_set.partial_result_sets_buffer.is_empty(),
+            result_set.inner.partial_result_sets_buffer.is_empty(),
             "partial_result_sets_buffer must be empty"
         );
         assert!(
-            result_set.last_resume_token.is_empty(),
+            result_set.inner.last_resume_token.is_empty(),
             "last_resume_token must be empty"
         );
-        assert!(!result_set.safe_to_retry, "safe_to_retry must be false");
+        assert!(
+            !result_set.inner.safe_to_retry,
+            "safe_to_retry must be false"
+        );
         assert!(
             result_set.next().await.is_none(),
             "Stream must remain fused on first poll"
@@ -1852,11 +1880,11 @@ pub(crate) mod tests {
         .await;
 
         assert!(
-            rs.gax_options.retry_policy().is_some(),
+            rs.inner.gax_options.retry_policy().is_some(),
             "Default retry policy should be applied"
         );
         assert!(
-            rs.gax_options.backoff_policy().is_some(),
+            rs.inner.gax_options.backoff_policy().is_some(),
             "Default backoff policy should be applied"
         );
 
@@ -6137,8 +6165,8 @@ pub(crate) mod tests {
             .await
             .expect("stream should yield first row")?;
         assert_eq!(first_row.raw_values()[0].as_str(), Some("row1"));
-        assert!(!result_set.attempt_recorded);
-        assert!(!result_set.operation_recorded);
+        assert!(!result_set.inner.attempt_recorded);
+        assert!(!result_set.inner.operation_recorded);
 
         // Second item encounters the Aborted stream error
         let second_result = result_set
@@ -6147,15 +6175,21 @@ pub(crate) mod tests {
             .expect("stream should yield error result");
         assert!(second_result.is_err(), "expected error result");
         assert!(
-            result_set.attempt_recorded,
+            result_set.inner.attempt_recorded,
             "attempt must be recorded after stream error"
         );
         assert!(
-            result_set.operation_recorded,
+            result_set.inner.operation_recorded,
             "operation must be recorded after stream error"
         );
-        assert!(result_set.seen_last, "stream must be marked seen_last");
-        assert!(result_set.stream.is_none(), "stream must be fused to None");
+        assert!(
+            result_set.inner.seen_last,
+            "stream must be marked seen_last"
+        );
+        assert!(
+            result_set.inner.stream.is_none(),
+            "stream must be fused to None"
+        );
 
         // Third poll on fused stream returns None
         let third_poll = result_set.next().await;
@@ -6164,11 +6198,11 @@ pub(crate) mod tests {
             "subsequent poll on fused stream must return None"
         );
         assert!(
-            result_set.attempt_recorded,
+            result_set.inner.attempt_recorded,
             "attempt_recorded must remain true and not be reset"
         );
         assert!(
-            result_set.operation_recorded,
+            result_set.inner.operation_recorded,
             "operation_recorded must remain true and not be reset"
         );
 
@@ -6212,7 +6246,7 @@ pub(crate) mod tests {
         let transaction = db_client.single_use().build();
         let mut result_set = transaction.execute_query("SELECT 1").await?;
 
-        result_set.aborted_state = AbortedState::new();
+        result_set.inner.aborted_state = AbortedState::new();
 
         let first_row = result_set
             .next()
@@ -6225,9 +6259,9 @@ pub(crate) mod tests {
         );
 
         let aborted_error = Error::service(GaxStatus::default().set_code(GaxCode::Aborted));
-        result_set.record_if_aborted(&aborted_error);
+        result_set.inner.record_if_aborted(&aborted_error);
 
-        let restart_result = result_set.restart_stream().await;
+        let restart_result = result_set.inner.restart_stream().await;
         let restart_error = restart_result.expect_err("restart_stream must fail fast when aborted");
         assert!(
             is_aborted(&restart_error),

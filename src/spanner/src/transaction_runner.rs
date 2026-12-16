@@ -555,11 +555,12 @@ impl TransactionRunnerBuilder {
     /// ```
     pub fn build(self) -> TransactionRunner {
         TransactionRunner {
-            builder: self
-                .builder
-                .with_begin_transaction_request_options(self.begin_gax_options)
-                .with_commit_request_options(self.commit_gax_options)
-                .with_rollback_request_options(self.rollback_gax_options),
+            builder: Box::new(
+                self.builder
+                    .with_begin_transaction_request_options(self.begin_gax_options)
+                    .with_commit_request_options(self.commit_gax_options)
+                    .with_rollback_request_options(self.rollback_gax_options),
+            ),
             retry_policy: self.retry_policy,
             timeout: self.timeout,
         }
@@ -636,7 +637,7 @@ impl<T> TransactionResult<T> {
 /// A runner for read/write transactions. Aborted transactions are automatically retried.
 #[derive(Debug)]
 pub struct TransactionRunner {
-    builder: ReadWriteTransactionBuilder,
+    builder: Box<ReadWriteTransactionBuilder>,
     retry_policy: Box<dyn TransactionRetryPolicy>,
     timeout: Option<Duration>,
 }
@@ -700,8 +701,7 @@ impl TransactionRunner {
             // became degraded during the previous attempt.
             let channel_pool_affinity = Arc::new(TransactionAffinity::new_read_write());
             let attempt_result = async {
-                let mut builder = self
-                    .builder
+                let mut builder = (*self.builder)
                     .clone()
                     .with_affinity(Arc::clone(&channel_pool_affinity));
                 if force_explicit_begin {
@@ -788,7 +788,7 @@ impl TransactionRunner {
         transaction: &ReadWriteTransaction,
         error: Error,
     ) -> AttemptError {
-        let selector = &transaction.context.transaction_selector;
+        let selector = &transaction.context().transaction_selector;
         // Genuine server abort: Spanner aborted during statement execution or streaming.
         // The server already released locks, so do not roll back.
         // Inherit wound-wait priority by carrying transaction_id into retry.
@@ -842,7 +842,7 @@ impl TransactionRunner {
             .and_then(|info| info.retry_delay)
             .or_else(|| extract_retry_delay(&error));
         self.build_aborted_attempt_error(
-            &transaction.context.transaction_selector,
+            &transaction.context().transaction_selector,
             error,
             retry_delay,
             TransactionIdInheritance::Inherit,
@@ -926,13 +926,10 @@ impl TransactionRunner {
                 // 1. Update transaction selector state for the retry attempt.
                 match previous_transaction_id {
                     PreviousTransactionIdAction::Set(id) => {
-                        self.builder = self.builder.clone().set_previous_transaction_id(id);
+                        self.builder.set_previous_transaction_id(id);
                     }
                     PreviousTransactionIdAction::Clear => {
-                        self.builder = self
-                            .builder
-                            .clone()
-                            .set_previous_transaction_id(Bytes::new());
+                        self.builder.set_previous_transaction_id(Bytes::new());
                     }
                     PreviousTransactionIdAction::Keep => {}
                 }
@@ -1139,6 +1136,15 @@ mod tests {
             PartialEq,
             Send,
             Sync
+        );
+    }
+
+    #[test]
+    fn transaction_runner_stays_compact() {
+        assert!(
+            std::mem::size_of::<TransactionRunner>() <= 128,
+            "TransactionRunner grew to {} bytes; keep large builder state boxed",
+            std::mem::size_of::<TransactionRunner>()
         );
     }
 
@@ -4121,7 +4127,7 @@ mod tests {
                         .expect("channel must be pinned after first statement");
                     let entry = {
                         let active_guard = transaction
-                            .context
+                            .context()
                             .client
                             .spanner()
                             .channel_pool()
@@ -4324,7 +4330,7 @@ mod tests {
                         .pinned_entry_id()
                         .expect("channel must be pinned after first statement");
 
-                    let pool = transaction.context.client.spanner().channel_pool();
+                    let pool = transaction.context().client.spanner().channel_pool();
                     if current_attempt == 0 {
                         // Locate the pinned channel entry from Attempt 1 and transition it to Draining
                         let pinned_entry = {
@@ -4482,7 +4488,7 @@ mod tests {
                         .expect("channel must be pinned after first statement");
                     let entry = {
                         let active_guard = transaction
-                            .context
+                            .context()
                             .client
                             .spanner()
                             .channel_pool()
