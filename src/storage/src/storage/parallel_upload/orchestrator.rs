@@ -18,8 +18,10 @@ use crate::model::Object;
 use crate::model_ext::Segment;
 use crate::parallel_upload_session::ParallelUploadSession;
 use crate::{Error, Result};
+use google_cloud_gax::retry_policy::NeverRetry;
 use std::future::Future;
 use tokio::task::{JoinError, JoinSet};
+use tracing::Instrument as _;
 
 // Base and cap for default segment upload concurrency (`min(4 + cpus / 2, 16)`).
 //
@@ -44,14 +46,58 @@ fn unpack_worker_result(res: std::result::Result<Result<Segment>, JoinError>) ->
     }
 }
 
-async fn abort_and_drain(
+async fn upload_segments<Src>(
     session: &ParallelUploadSession,
+    source: &Src,
+    seg_size: u64,
+    concurrency: usize,
     join_set: &mut JoinSet<Result<Segment>>,
-    err: Error,
-) -> Error {
-    join_set.shutdown().await;
-    let _ = session.abort().send().await;
-    err
+) -> Result<()>
+where
+    Src: ParallelUploadSource,
+{
+    let total_size = source.total_size();
+    let total_segments_u64 = if total_size == 0 {
+        1
+    } else {
+        total_size.div_ceil(seg_size)
+    };
+    let total_segments = i32::try_from(total_segments_u64).map_err(|err| {
+        Error::binding(format!(
+            "payload requires {total_segments_u64} segments, exceeding {}: {err}",
+            i32::MAX
+        ))
+    })? as u32;
+
+    for seg_num in 1..=total_segments {
+        while join_set.len() >= concurrency {
+            if let Some(res) = join_set.join_next().await {
+                unpack_worker_result(res)?;
+            }
+        }
+        while let Some(res) = join_set.try_join_next() {
+            unpack_worker_result(res)?;
+        }
+
+        // Invariant: `total_segments = ceil(total_size / seg_size)`, so
+        // `(seg_num - 1) * seg_size <= total_size` holds without overflow.
+        let offset = u64::from(seg_num - 1) * seg_size;
+        let len = seg_size.min(total_size - offset);
+        let segment = source.slice(offset, len).map_err(Error::ser)?;
+        // TODO: propagate `gaxi::observability::RequestRecorder` task-locals
+        // when parallel upload tracing lands in `storage/transport.rs`.
+        join_set.spawn(
+            session
+                .write_segment(seg_num, segment)
+                .send()
+                .in_current_span(),
+        );
+    }
+
+    while let Some(res) = join_set.join_next().await {
+        unpack_worker_result(res)?;
+    }
+    Ok(())
 }
 
 impl<S> ParallelUpload<S>
@@ -63,11 +109,14 @@ where
     ///
     /// Splits `payload` into server-sized segments, uploads them concurrently
     /// up to [`with_max_concurrency`][Self::with_max_concurrency], and
-    /// finalizes the session once all segments complete. If slicing or
-    /// uploading a segment fails, in-flight segment tasks are cancelled and a
-    /// best-effort abort is issued before returning the original error.
-    /// Dropping the returned future cancels in-flight segment tasks without
-    /// aborting the session.
+    /// finalizes the session once all segments complete. If segment count
+    /// validation, slicing, or uploading a segment fails, in-flight segment
+    /// tasks are cancelled and a best-effort abort is issued without retries
+    /// before returning the original error. Failures during finalization or a
+    /// zero segment size do not abort the session: finalization may have
+    /// already committed the object on the server, and a zero segment size
+    /// indicates a malformed session response. Dropping the returned future
+    /// cancels in-flight segment tasks without aborting the session.
     ///
     /// # Errors
     ///
@@ -98,64 +147,30 @@ where
             .max_concurrency
             .map(|c| c.max(1))
             .unwrap_or_else(default_concurrency);
-        let total_size = source.total_size();
 
         let session = self.create_session().await?;
         let seg_size = session.segment_size_bytes();
         if seg_size == 0 {
+            // Skip abort on a malformed session response; the default transport
+            // rejects zero segment sizes during session creation.
             return Err(Error::deser("the service returned a zero segment size"));
         }
 
-        let total_segments_u64 = if total_size == 0 {
-            1
-        } else {
-            total_size.div_ceil(seg_size)
-        };
-        let total_segments = match i32::try_from(total_segments_u64) {
-            Ok(n) => n as u32,
-            Err(err) => {
-                let _ = session.abort().send().await;
-                return Err(Error::binding(format!(
-                    "payload requires {total_segments_u64} segments, exceeding {}: {err}",
-                    i32::MAX
-                )));
-            }
-        };
-
         let mut join_set = JoinSet::new();
-        for seg_num in 1..=total_segments {
-            while join_set.len() >= concurrency {
-                if let Some(res) = join_set.join_next().await
-                    && let Err(err) = unpack_worker_result(res)
-                {
-                    return Err(abort_and_drain(&session, &mut join_set, err).await);
-                }
+        if let Err(err) =
+            upload_segments(&session, &source, seg_size, concurrency, &mut join_set).await
+        {
+            join_set.shutdown().await;
+            if let Err(abort_err) = session.abort().with_retry_policy(NeverRetry).send().await {
+                tracing::debug!(
+                    "best-effort abort of parallel upload session failed: {abort_err:?}"
+                );
             }
-            while let Some(res) = join_set.try_join_next() {
-                if let Err(err) = unpack_worker_result(res) {
-                    return Err(abort_and_drain(&session, &mut join_set, err).await);
-                }
-            }
-
-            // Invariant: `total_segments = ceil(total_size / seg_size)`, so
-            // `(seg_num - 1) * seg_size <= total_size` holds without overflow.
-            let offset = u64::from(seg_num - 1) * seg_size;
-            let len = seg_size.min(total_size - offset);
-            let segment = match source.slice(offset, len) {
-                Ok(seg) => seg,
-                Err(err) => {
-                    return Err(abort_and_drain(&session, &mut join_set, Error::ser(err)).await);
-                }
-            };
-            join_set.spawn(session.write_segment(seg_num, segment).send());
+            return Err(err);
         }
 
-        while let Some(res) = join_set.join_next().await {
-            if let Err(err) = unpack_worker_result(res) {
-                return Err(abort_and_drain(&session, &mut join_set, err).await);
-            }
-        }
-
+        // Do not abort on finalize failure: the RPC may have already committed
+        // the object on the server.
         session.finalize().send().await
     }
 }
@@ -163,6 +178,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::super::mocks::{MockSession, MockStorageStub};
+    use super::super::source::BytesParallelUploadSource;
     use super::super::tests::permanent_error;
     use super::*;
     use crate::client::Storage;
@@ -346,15 +362,20 @@ mod tests {
         // Arrange.
         let captured = Arc::new(Mutex::new(BTreeMap::new()));
         let captured_clone = Arc::clone(&captured);
+        let captured_finalize = Arc::clone(&captured);
+        let want_segments = want.len();
 
         let mut mock = MockSession::new();
         mock.expect_segment_size_bytes().return_const(seg_size);
         mock.expect_finalize().times(1).returning(move |_, opts| {
             assert_eq!(opts.user_agent.as_deref(), Some("test-agent"));
+            let guard = captured_finalize.lock().expect("never poisoned");
+            assert_eq!(guard.len(), want_segments);
+            let total: usize = guard.values().map(Vec::len).sum();
             Ok(Object::new()
                 .set_bucket(BUCKET)
                 .set_name(OBJECT)
-                .set_size(input.len() as i64))
+                .set_size(total as i64))
         });
         mock.expect_abort().times(0);
 
@@ -662,10 +683,11 @@ mod tests {
         session.expect_segment_size_bytes().return_const(4_u64);
         session.expect_write_segment().times(0);
         session.expect_finalize().times(0);
-        session
-            .expect_abort()
-            .times(1)
-            .returning(|_, _| Ok(AbortSessionResponse::new()));
+        session.expect_abort().times(1).returning(|_, opts| {
+            let gax_debug = format!("{:?}", opts.gax());
+            assert!(gax_debug.contains("NeverRetry"), "{gax_debug}");
+            Ok(AbortSessionResponse::new())
+        });
         let client = storage_returning_session(session);
         let source = HugeSource((i32::MAX as u64 + 1) * 4);
 
@@ -780,7 +802,9 @@ mod tests {
         let mut mock = MockSession::new();
         mock.expect_segment_size_bytes().return_const(4_u64);
         mock.expect_finalize().times(0);
-        mock.expect_abort().times(1).returning(move |_, _| {
+        mock.expect_abort().times(1).returning(move |_, opts| {
+            let gax_debug = format!("{:?}", opts.gax());
+            assert!(gax_debug.contains("NeverRetry"), "{gax_debug}");
             assert!(
                 dropped_in_abort.load(Ordering::SeqCst),
                 "in-flight segment task was not cancelled before abort"
@@ -826,11 +850,45 @@ mod tests {
 
     #[tokio::test]
     async fn send_drains_sibling_failure_before_next_spawn() {
-        // Arrange: 4 segments with `max_concurrency = 2`. Segment 1 succeeds and segment 2 fails
-        // immediately so both complete before `seg_num = 3`; after `join_next().await` pops
-        // segment 1, `try_join_next()` must drain segment 2's failure before spawning segment 3.
+        // Arrange: 4 segments with `max_concurrency = 2`. Pause segments 1 and 2,
+        // then complete both while `send_source` is not being polled so both sit
+        // ready in `JoinSet`. After `join_next().await` pops segment 1's `Ok`,
+        // `try_join_next()` must drain segment 2's error before slicing segment 3.
+        struct RecordingSource {
+            inner: BytesParallelUploadSource,
+            slice_calls: Arc<AtomicUsize>,
+        }
+
+        impl ParallelUploadSource for RecordingSource {
+            type SegmentSource = BytesSource;
+            type Error = IoError;
+
+            fn total_size(&self) -> u64 {
+                self.inner.total_size()
+            }
+
+            fn slice(&self, offset: u64, len: u64) -> std::result::Result<BytesSource, IoError> {
+                self.slice_calls.fetch_add(1, Ordering::SeqCst);
+                self.inner.slice(offset, len)
+            }
+        }
+
+        let slice_calls = Arc::new(AtomicUsize::new(0));
         let write_calls = Arc::new(AtomicUsize::new(0));
+        let seg1_started = Arc::new(Notify::new());
+        let seg2_started = Arc::new(Notify::new());
+        let seg1_release = Arc::new(Notify::new());
+        let seg2_release = Arc::new(Notify::new());
+        let seg1_done = Arc::new(Notify::new());
+        let seg2_done = Arc::new(Notify::new());
+
         let calls_clone = Arc::clone(&write_calls);
+        let s1_start = Arc::clone(&seg1_started);
+        let s2_start = Arc::clone(&seg2_started);
+        let s1_rel = Arc::clone(&seg1_release);
+        let s2_rel = Arc::clone(&seg2_release);
+        let s1_done = Arc::clone(&seg1_done);
+        let s2_done = Arc::clone(&seg2_done);
 
         let mut mock = MockSession::new();
         mock.expect_segment_size_bytes().return_const(4_u64);
@@ -842,27 +900,99 @@ mod tests {
         let session = AsyncTestSession::new(mock, move |_, req, _| {
             calls_clone.fetch_add(1, Ordering::SeqCst);
             let num = req.segment_number;
+            let s1_start = Arc::clone(&s1_start);
+            let s2_start = Arc::clone(&s2_start);
+            let s1_rel = Arc::clone(&s1_rel);
+            let s2_rel = Arc::clone(&s2_rel);
+            let s1_done = Arc::clone(&s1_done);
+            let s2_done = Arc::clone(&s2_done);
             Box::pin(async move {
                 if num == 1 {
+                    s1_start.notify_one();
+                    s1_rel.notified().await;
+                    s1_done.notify_one();
                     Ok(Segment::new().set_name("seg-1"))
                 } else {
+                    s2_start.notify_one();
+                    s2_rel.notified().await;
+                    s2_done.notify_one();
                     Err(permanent_error())
                 }
             })
         });
         let client = storage_returning_session(session);
+        let source = RecordingSource {
+            inner: BytesParallelUploadSource::new(Bytes::from_static(b"0123456789abcdef")),
+            slice_calls: Arc::clone(&slice_calls),
+        };
 
-        // Act.
-        let err = client
-            .parallel_upload(BUCKET, OBJECT)
-            .with_max_concurrency(2)
-            .send(b"0123456789abcdef")
-            .await
-            .unwrap_err();
+        // Act: drive `send_source` until segments 1 and 2 are both in flight, then
+        // complete segment 1 (`Ok`) and segment 2 (`Err`) before resuming `fut`.
+        let mut fut = Box::pin(
+            client
+                .parallel_upload(BUCKET, OBJECT)
+                .with_max_concurrency(2)
+                .send_source(source),
+        );
+        tokio::select! {
+            _ = &mut fut => panic!("send completed while segments 1 and 2 were parked"),
+            _ = async {
+                seg1_started.notified().await;
+                seg2_started.notified().await;
+            } => {}
+        }
+        seg1_release.notify_one();
+        seg1_done.notified().await;
+        seg2_release.notify_one();
+        seg2_done.notified().await;
+        let err = fut.await.unwrap_err();
 
-        // Assert.
+        // Assert: segment 3 was never sliced or started.
+        assert_eq!(slice_calls.load(Ordering::SeqCst), 2);
         assert_eq!(write_calls.load(Ordering::SeqCst), 2);
         assert_eq!(err.status(), permanent_error().status());
+    }
+
+    #[tokio::test]
+    async fn send_propagates_current_tracing_span_to_segment_writes() -> anyhow::Result<()> {
+        // Arrange: install a per-thread tracing subscriber and wrap `send()` in a parent span.
+        let _guard = google_cloud_test_utils::test_layer::TestLayer::initialize();
+        let parent_span = tracing::info_span!("caller_parallel_upload");
+        let want_id = parent_span.id().expect("subscriber active");
+        let seen_ids = Arc::new(Mutex::new(Vec::new()));
+        let seen_clone = Arc::clone(&seen_ids);
+
+        let mut mock = MockSession::new();
+        mock.expect_segment_size_bytes().return_const(4_u64);
+        mock.expect_finalize()
+            .times(1)
+            .returning(|_, _| Ok(Object::new().set_name(OBJECT)));
+        mock.expect_abort().times(0);
+
+        let session = AsyncTestSession::new(mock, move |_, req, _| {
+            let seen = Arc::clone(&seen_clone);
+            let num = req.segment_number;
+            Box::pin(async move {
+                seen.lock()
+                    .expect("never poisoned")
+                    .push(tracing::Span::current().id());
+                Ok(Segment::new().set_name(format!("seg-{num}")))
+            })
+        });
+        let client = storage_returning_session(session);
+
+        // Act.
+        let _obj = client
+            .parallel_upload(BUCKET, OBJECT)
+            .with_max_concurrency(2)
+            .send(b"01234567")
+            .instrument(parent_span)
+            .await?;
+
+        // Assert: every spawned segment task observed the caller's span.
+        let ids = seen_ids.lock().expect("never poisoned");
+        assert_eq!(*ids, vec![Some(want_id.clone()), Some(want_id)]);
+        Ok(())
     }
 
     #[tokio::test]
