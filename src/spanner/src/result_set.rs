@@ -213,7 +213,7 @@ impl ResultSet {
         self.attempt_recorded = true;
         let elapsed = self.attempt_start_time.elapsed();
         self.client
-            .o11y
+            .o11y()
             .record_attempt(self.method_name, elapsed, error, Some(&self.headers));
     }
 
@@ -224,7 +224,7 @@ impl ResultSet {
         self.operation_recorded = true;
         let elapsed = self.operation_start_time.elapsed();
         self.client
-            .o11y
+            .o11y()
             .record_operation(self.method_name, elapsed, error);
     }
 
@@ -4171,7 +4171,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let tx = db_client.single_use().build();
         let mut result_set = tx.execute_query("SELECT 1").await?;
@@ -4278,7 +4278,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let tx = db_client.single_use().build();
         let mut mock_backoff = MockBackoffPolicy::new();
@@ -4404,7 +4404,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let tx = db_client.single_use().build();
         let read = ReadRequest::builder("Singers", ["SingerId"])
@@ -4524,7 +4524,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let tx = db_client.single_use().build();
         let mut mock_backoff = MockBackoffPolicy::new();
@@ -4642,7 +4642,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let tx = db_client.single_use().build();
         let result = tx.execute_query("SELECT 1").await;
@@ -4752,7 +4752,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let tx = db_client.single_use().build();
         let mut result_set = tx.execute_query("SELECT 1").await?;
@@ -4828,7 +4828,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let tx = db_client.single_use().build();
         let result = tx.execute_query("SELECT 1").await;
@@ -4946,7 +4946,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let tx = db_client.single_use().build();
         let mut mock_backoff = MockBackoffPolicy::new();
@@ -5037,7 +5037,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let mut mock_backoff = MockBackoffPolicy::new();
         mock_backoff
@@ -5186,7 +5186,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let tx = db_client.single_use().build();
         let result_set = tx.execute_query("SELECT 1").await?;

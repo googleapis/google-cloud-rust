@@ -1666,18 +1666,34 @@ pub(crate) mod tests {
     pub(crate) async fn setup_db_client(
         mock: spanner_grpc_mock::MockSpanner,
     ) -> (DatabaseClient, tokio::task::JoinHandle<()>) {
+        setup_db_client_with_emulator(mock, false).await
+    }
+
+    pub(crate) async fn setup_emulator_db_client(
+        mock: spanner_grpc_mock::MockSpanner,
+    ) -> (DatabaseClient, tokio::task::JoinHandle<()>) {
+        setup_db_client_with_emulator(mock, true).await
+    }
+
+    async fn setup_db_client_with_emulator(
+        mock: spanner_grpc_mock::MockSpanner,
+        is_emulator: bool,
+    ) -> (DatabaseClient, tokio::task::JoinHandle<()>) {
         use crate::client::Spanner;
         use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
         let (address, server) = spanner_grpc_mock::start("0.0.0.0:0", mock)
             .await
             .expect("Failed to start mock server");
 
-        let spanner = Spanner::builder()
+        let mut spanner = Spanner::builder()
             .with_endpoint(address)
             .with_credentials(Anonymous::new().build())
             .build()
             .await
             .expect("Failed to build client");
+        if is_emulator {
+            spanner.set_emulator_for_test(true);
+        }
 
         let db_client = spanner
             .database_client("projects/p/instances/i/databases/d")

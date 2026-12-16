@@ -288,7 +288,7 @@ impl PartitionedDmlTransaction {
 
     fn amend_gax_options(&self, options: &mut GaxRequestOptions) {
         *options = amend_request_options_for_lar(
-            self.client.leader_aware_routing_enabled,
+            self.client.leader_aware_routing_enabled(),
             options.clone(),
         );
     }

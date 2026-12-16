@@ -215,7 +215,7 @@ impl ReadWriteTransactionBuilder {
             BeginTransactionOption::ExplicitBegin => {
                 let mut options = self.begin_gax_options.clone().unwrap_or_default();
                 amend_gax_options(
-                    self.client.leader_aware_routing_enabled,
+                    self.client.leader_aware_routing_enabled(),
                     deadline,
                     &mut options,
                 );
@@ -502,7 +502,7 @@ impl Drop for ReadWriteTransactionDropGuard {
         let session_name = take(&mut self.session_name);
         let affinity = self.affinity.take();
         let mut gax_options = self.rollback_gax_options.take().unwrap_or_default();
-        amend_gax_options_for_rollback(client.leader_aware_routing_enabled, &mut gax_options);
+        amend_gax_options_for_rollback(client.leader_aware_routing_enabled(), &mut gax_options);
 
         let cleanup_guard = AffinityCleanupGuard {
             client: client.clone(),
@@ -896,7 +896,7 @@ impl ReadWriteTransaction {
             .clone()
             .unwrap_or_default();
         amend_gax_options_for_rollback(
-            self.context.client.leader_aware_routing_enabled,
+            self.context.client.leader_aware_routing_enabled(),
             &mut gax_options,
         );
 
@@ -910,7 +910,7 @@ impl ReadWriteTransaction {
 
     fn amend_gax_options(&self, options: &mut GaxRequestOptions) {
         amend_gax_options(
-            self.context.client.leader_aware_routing_enabled,
+            self.context.client.leader_aware_routing_enabled(),
             self.deadline,
             options,
         );
@@ -1022,7 +1022,9 @@ mod tests {
     use crate::key;
     use crate::key::KeySet;
     use crate::read::ReadRequest;
-    use crate::read_only_transaction::tests::{create_session_mock, setup_db_client};
+    use crate::read_only_transaction::tests::{
+        create_session_mock, setup_db_client, setup_emulator_db_client,
+    };
     use crate::result_set::tests::{adapt, string_val};
     use crate::transaction_retry_policy::BasicTransactionRetryPolicy;
     use crate::transaction_retry_policy::is_aborted;
@@ -9763,8 +9765,7 @@ mod tests {
             ))
         });
 
-        let (mut database_client, _server) = setup_db_client(mock).await;
-        database_client.spanner.is_emulator = true;
+        let (database_client, _server) = setup_emulator_db_client(mock).await;
         let transaction = ReadWriteTransactionBuilder::new(database_client)
             .build(None)
             .await?;

@@ -1001,7 +1001,7 @@ mod tests {
     use crate::mutation::Mutation;
     use crate::read::ReadRequest;
     use crate::read_only_transaction::tests::{
-        create_session_mock, setup_db_client, setup_select1,
+        create_session_mock, setup_db_client, setup_emulator_db_client, setup_select1,
     };
     use crate::result_set::tests::adapt;
     use crate::statement::Statement;
@@ -3795,7 +3795,7 @@ mod tests {
         assert_all_rpcs_use_same_channel(&addresses, 2);
 
         let total_active_rw: u32 = pool_client
-            .spanner
+            .spanner()
             .channel_pool()
             .inner
             .active_entries
@@ -4123,7 +4123,7 @@ mod tests {
                         let active_guard = transaction
                             .context
                             .client
-                            .spanner
+                            .spanner()
                             .channel_pool()
                             .inner
                             .active_entries
@@ -4324,7 +4324,7 @@ mod tests {
                         .pinned_entry_id()
                         .expect("channel must be pinned after first statement");
 
-                    let pool = transaction.context.client.spanner.channel_pool();
+                    let pool = transaction.context.client.spanner().channel_pool();
                     if current_attempt == 0 {
                         // Locate the pinned channel entry from Attempt 1 and transition it to Draining
                         let pinned_entry = {
@@ -4412,7 +4412,7 @@ mod tests {
 
         // Sweeping draining channels must now immediately close the drained channel
         sweep_draining_channels(
-            &pool_client.spanner.channel_pool().inner,
+            &pool_client.spanner().channel_pool().inner,
             StdDuration::from_millis(0),
         );
         assert!(
@@ -4420,7 +4420,10 @@ mod tests {
             "Drained channel from attempt 1 must transition to Closed on sweep"
         );
         assert_eq!(
-            pool_client.spanner.channel_pool().draining_channel_count(),
+            pool_client
+                .spanner()
+                .channel_pool()
+                .draining_channel_count(),
             0,
             "Draining channel pool must be empty after sweep"
         );
@@ -4481,7 +4484,7 @@ mod tests {
                         let active_guard = transaction
                             .context
                             .client
-                            .spanner
+                            .spanner()
                             .channel_pool()
                             .inner
                             .active_entries
@@ -9388,8 +9391,7 @@ mod tests {
                 commit_response()
             });
 
-        let (mut database_client, _server) = setup_db_client(mock).await;
-        database_client.spanner.is_emulator = true;
+        let (database_client, _server) = setup_emulator_db_client(mock).await;
         let runner = database_client
             .read_write_transaction()
             .with_retry_policy(BasicTransactionRetryPolicy::new().with_max_attempts(3))

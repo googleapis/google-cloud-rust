@@ -717,11 +717,15 @@ mod tests {
 
         let spanner = builder.build().await?;
         assert!(
-            !spanner.is_emulator,
+            !spanner.is_emulator(),
             "emulator configuration must not strip Omni TLS in this test"
         );
         assert!(
-            spanner.config.extensions.get::<ClientTlsConfig>().is_some(),
+            spanner
+                .config()
+                .extensions
+                .get::<ClientTlsConfig>()
+                .is_some(),
             "expected ClientTlsConfig to remain configured on built Spanner client"
         );
 
@@ -857,7 +861,11 @@ mod tests {
             .expect("build client");
         assert_eq!(spanner.instance_type(), InstanceType::Omni);
         assert!(
-            spanner.config.extensions.get::<ClientTlsConfig>().is_some(),
+            spanner
+                .config()
+                .extensions
+                .get::<ClientTlsConfig>()
+                .is_some(),
             "expected ClientTlsConfig to be inserted into extensions for transport channel"
         );
     }

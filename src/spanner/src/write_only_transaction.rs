@@ -576,14 +576,14 @@ impl WriteOnlyTransaction {
 
     fn begin_gax_options(&self) -> GaxRequestOptions {
         amend_request_options_for_lar(
-            self.client.leader_aware_routing_enabled,
+            self.client.leader_aware_routing_enabled(),
             self.begin_gax_options.clone(),
         )
     }
 
     fn commit_gax_options(&self) -> GaxRequestOptions {
         amend_request_options_for_lar(
-            self.client.leader_aware_routing_enabled,
+            self.client.leader_aware_routing_enabled(),
             self.commit_gax_options.clone(),
         )
     }

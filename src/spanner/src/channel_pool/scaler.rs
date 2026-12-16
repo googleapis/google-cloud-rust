@@ -2184,7 +2184,7 @@ mod tests {
             .await
             .expect("build client");
 
-        let client_config = spanner.config.clone();
+        let client_config = spanner.config().clone();
 
         let channel = Arc::new(ChannelEntry::new(1, 1, create_mock_channel()));
         channel.in_flight_rpcs.store(100, Ordering::Relaxed);
@@ -2285,7 +2285,7 @@ mod tests {
             .expect("Failed to build client");
 
         let result = dial_and_prime_channel(
-            spanner.config.clone(),
+            spanner.config().clone(),
             test_prime_session("projects/p/instances/i/databases/d/sessions/s1"),
             Duration::from_secs(5),
             3,
@@ -2322,7 +2322,7 @@ mod tests {
             .expect("Failed to build client");
 
         let result = dial_and_prime_channel(
-            spanner.config.clone(),
+            spanner.config().clone(),
             test_prime_session("projects/p/instances/i/databases/d/sessions/s1"),
             Duration::from_secs(5),
             2,
@@ -2349,7 +2349,7 @@ mod tests {
             .expect("Failed to build client");
 
         let result = dial_and_prime_channel(
-            spanner.config.clone(),
+            spanner.config().clone(),
             test_prime_session("projects/p/instances/i/databases/d/sessions/s1"),
             Duration::from_millis(10),
             1,
@@ -2395,7 +2395,7 @@ mod tests {
                 prime_max_attempts: 1,
                 ..Default::default()
             }),
-            client_config: spanner.config.clone(),
+            client_config: spanner.config().clone(),
             active_entries: RwLock::new(Vec::new()),
             draining_entries: RwLock::new(Vec::new()),
             next_entry_id: AtomicU64::new(1),
@@ -2420,7 +2420,7 @@ mod tests {
         let weak_inner = Arc::downgrade(&inner);
         dial_prime_and_publish_channels_parallel(
             &weak_inner,
-            spanner.config.clone(),
+            spanner.config().clone(),
             test_prime_session("projects/p/instances/i/databases/d/sessions/s1"),
             2,
             &config,
@@ -2470,7 +2470,7 @@ mod tests {
                 prime_max_attempts: 1,
                 ..Default::default()
             }),
-            client_config: spanner.config.clone(),
+            client_config: spanner.config().clone(),
             active_entries: RwLock::new(Vec::new()),
             draining_entries: RwLock::new(Vec::new()),
             next_entry_id: AtomicU64::new(1),
@@ -2496,7 +2496,7 @@ mod tests {
         let priming_task = tokio::spawn(async move {
             dial_prime_and_publish_channels_parallel(
                 &weak_inner,
-                spanner.config.clone(),
+                spanner.config().clone(),
                 test_prime_session("projects/p/instances/i/databases/d/sessions/s1"),
                 1,
                 &config,
@@ -2656,7 +2656,7 @@ mod tests {
                 prime_timeout: Duration::from_secs(2),
                 ..Default::default()
             }),
-            client_config: spanner.config.clone(),
+            client_config: spanner.config().clone(),
             active_entries: RwLock::new(vec![channel]),
             draining_entries: RwLock::new(Vec::new()),
             next_entry_id: AtomicU64::new(2),
@@ -2743,7 +2743,7 @@ mod tests {
                 prime_timeout: Duration::from_secs(2),
                 ..Default::default()
             }),
-            client_config: spanner.config.clone(),
+            client_config: spanner.config().clone(),
             active_entries: RwLock::new(vec![channel]),
             draining_entries: RwLock::new(Vec::new()),
             next_entry_id: AtomicU64::new(2),
@@ -2833,7 +2833,7 @@ mod tests {
                 prime_timeout: Duration::from_secs(5),
                 ..Default::default()
             }),
-            client_config: spanner.config.clone(),
+            client_config: spanner.config().clone(),
             active_entries: RwLock::new(vec![channel]),
             draining_entries: RwLock::new(Vec::new()),
             next_entry_id: AtomicU64::new(2),
@@ -3010,7 +3010,7 @@ mod tests {
                 prime_timeout: Duration::from_secs(5),
                 ..Default::default()
             }),
-            client_config: spanner.config.clone(),
+            client_config: spanner.config().clone(),
             active_entries: RwLock::new(vec![channel]),
             draining_entries: RwLock::new(Vec::new()),
             next_entry_id: AtomicU64::new(2),
@@ -3169,7 +3169,7 @@ mod tests {
                 prime_timeout: Duration::from_secs(5),
                 ..Default::default()
             }),
-            client_config: spanner.config.clone(),
+            client_config: spanner.config().clone(),
             active_entries: RwLock::new(vec![Arc::clone(&channel_1), Arc::clone(&channel_2)]),
             draining_entries: RwLock::new(Vec::new()),
             next_entry_id: AtomicU64::new(3),
@@ -3355,7 +3355,7 @@ mod tests {
                 prime_timeout: Duration::from_secs(5),
                 ..Default::default()
             }),
-            client_config: spanner.config.clone(),
+            client_config: spanner.config().clone(),
             active_entries: RwLock::new(vec![
                 Arc::clone(&channel_1),
                 Arc::clone(&channel_2),
