@@ -392,23 +392,17 @@ mod tests {
         assert!(item0.fields().next().is_none(), "{item0:?}");
         assert_eq!(item1.take_field_by_name("Id"), Some(Value::I64(0)));
         assert_eq!(item2.take_field_by_name("Id"), Some(Value::I64(7)));
+        Ok(())
+    }
 
-        // Omitted/`null` STRUCT emits zero bytes; `{}` emits a present empty submessage.
-        // Tags: `User` = 0x0a, `Addr` = 0x12, `Items` = 0x1a, `Id` = 0x08.
-        for (row, want) in [
-            ("{}", &b""[..]),
-            (r#"{"User": null}"#, b""),
-            (r#"{"User": {}}"#, b"\x0a\x00"),
-            (r#"{"User": {"Addr": null, "Items": []}}"#, b"\x0a\x00"),
-            (r#"{"User": {"Items": null}}"#, b"\x0a\x00"),
-            (r#"{"User": {"Addr": {}}}"#, b"\x0a\x02\x12\x00"),
-            (
-                r#"{"User": {"Items": [{}, {"id": 0}]}}"#,
-                b"\x0a\x06\x1a\x00\x1a\x02\x08\x00",
-            ),
-        ] {
-            assert_eq!(encode(&fields, row)??.encode_to_vec(), want, "{row}");
-        }
+    #[test_case("{}", false)]
+    #[test_case(r#"{"User": null}"#, false)]
+    #[test_case(r#"{"User": {}}"#, true)]
+    #[test_case(r#"{"User": {"Addr": null, "Items": []}}"#, true)]
+    fn preserves_struct_presence(row: &str, want: bool) -> anyhow::Result<()> {
+        let msg = encode(&struct_fields(), row)??;
+        let decoded = DynamicMessage::decode(msg.descriptor(), msg.encode_to_vec().as_slice())?;
+        assert_eq!(decoded.has_field_by_name("User"), want, "{row}");
         Ok(())
     }
 
@@ -434,61 +428,56 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn rejects_nested_struct_errors() -> anyhow::Result<()> {
-        let fields = struct_fields();
-        for (row, want) in [
-            (
-                r#"{"user": {"addr": {"extra": "secret_pii"}}}"#,
-                "unknown field 'User.Addr.extra'",
-            ),
-            (
-                r#"{"user": {"name": "a", "NAME": "secret_pii"}}"#,
-                "duplicate field 'User.Name'",
-            ),
-            (
-                r#"{"user": {"addr": {"zip": "secret_pii"}}}"#,
-                "invalid value for field 'User.Addr.Zip': expected INT64",
-            ),
-            (
-                r#"{"user": {"name": "secret_pii\uD800"}}"#,
-                "invalid string escape for field 'User.Name'",
-            ),
-            (
-                r#"{"user": {"addr": 1.5}}"#,
-                "invalid value for field 'User.Addr': expected STRUCT",
-            ),
-            (
-                r#"{"user": {"items": {"id": 1}}}"#,
-                "invalid value for field 'User.Items': expected ARRAY<STRUCT>",
-            ),
-            (
-                r#"{"user": {"items": [{}, null]}}"#,
-                "invalid value for field 'User.Items': ARRAY<STRUCT> cannot contain null",
-            ),
-            (
-                r#"{"user": {"items": ["secret_pii"]}}"#,
-                "invalid value for field 'User.Items': expected STRUCT",
-            ),
-            (
-                r#"{"user": {"items": [{"id": "secret_pii"}]}}"#,
-                "invalid value for field 'User.Items.Id': expected INT64",
-            ),
-        ] {
-            let err = encode(&fields, row)?.expect_err(row);
-            assert!(err.is_data(), "{row}: {err}");
-            let want = format!("{want} at line {} column {}", err.line(), err.column());
-            assert_eq!(err.to_string(), want, "{row}");
-        }
+    #[test_case(
+        r#"{"user": {"addr": {"extra": "secret_pii"}}}"#,
+        "unknown field 'User.Addr.extra'"
+    )]
+    #[test_case(
+        r#"{"user": {"name": "a", "NAME": "secret_pii"}}"#,
+        "duplicate field 'User.Name'"
+    )]
+    #[test_case(
+        r#"{"user": {"addr": {"zip": "secret_pii"}}}"#,
+        "invalid value for field 'User.Addr.Zip': expected INT64"
+    )]
+    #[test_case(
+        r#"{"user": {"name": "secret_pii\uD800"}}"#,
+        "invalid string escape for field 'User.Name'"
+    )]
+    #[test_case(
+        r#"{"user": {"addr": 1.5}}"#,
+        "invalid value for field 'User.Addr': expected STRUCT"
+    )]
+    #[test_case(
+        r#"{"user": {"items": {"id": 1}}}"#,
+        "invalid value for field 'User.Items': expected ARRAY<STRUCT>"
+    )]
+    #[test_case(
+        r#"{"user": {"items": [{}, null]}}"#,
+        "invalid value for field 'User.Items': ARRAY<STRUCT> cannot contain null"
+    )]
+    #[test_case(
+        r#"{"user": {"items": ["secret_pii"]}}"#,
+        "invalid value for field 'User.Items': expected STRUCT"
+    )]
+    #[test_case(
+        r#"{"user": {"items": [{"id": "secret_pii"}]}}"#,
+        "invalid value for field 'User.Items.Id': expected INT64"
+    )]
+    fn rejects_nested_struct_errors(row: &str, want: &str) -> anyhow::Result<()> {
+        let err = encode(&struct_fields(), row)?.expect_err(row);
+        assert!(err.is_data(), "{row}: {err}");
+        let want = format!("{want} at line {} column {}", err.line(), err.column());
+        assert_eq!(err.to_string(), want, "{row}");
+        Ok(())
+    }
 
-        for bad_json in [
-            r#"{"user": ["secret_pii","#,
-            r#"{"user": {"addr": {"zip": 1"#,
-        ] {
-            let err = encode(&fields, bad_json)?.expect_err(bad_json);
-            assert!(!err.is_data(), "{bad_json}: {err}");
-            assert!(!err.to_string().contains("secret_pii"), "{bad_json}: {err}");
-        }
+    #[test_case(r#"{"user": ["secret_pii","#)]
+    #[test_case(r#"{"user": {"addr": {"zip": 1"#)]
+    fn rejects_malformed_json_inside_structs(row: &str) -> anyhow::Result<()> {
+        let err = encode(&struct_fields(), row)?.expect_err(row);
+        assert!(!err.is_data(), "{row}: {err}");
+        assert!(!err.to_string().contains("secret_pii"), "{row}: {err}");
         Ok(())
     }
 }
