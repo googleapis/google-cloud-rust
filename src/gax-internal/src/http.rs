@@ -987,6 +987,35 @@ mod tests {
         assert_eq!(info.default_host, "test.googleapis.com");
     }
 
+    #[test_case(Some("true"), true, Some(false), false; "override false wins over env and config")]
+    #[test_case(None, false, Some(true), true; "override true wins over unset env and config")]
+    #[test_case(Some("false"), false, Some(true), true; "override true wins over false env")]
+    #[test_case(None, true, None, true; "no override uses config")]
+    #[test_case(Some("true"), false, None, true; "no override uses env")]
+    #[test_case(None, false, None, false; "no override default")]
+    #[serial]
+    #[tokio::test]
+    async fn reqwest_client_tracing_override(
+        env: Option<&str>,
+        tracing: bool,
+        tracing_override: Option<bool>,
+        want: bool,
+    ) -> anyhow::Result<()> {
+        let _env = match env {
+            None => ScopedEnv::remove(crate::options::LOGGING_VAR),
+            Some(v) => ScopedEnv::set(crate::options::LOGGING_VAR, v),
+        };
+        let mut config = ClientConfig::default();
+        config.cred = Some(Anonymous::new().build());
+        config.tracing = tracing;
+        if let Some(v) = tracing_override {
+            config.extensions.insert(crate::options::TracingOverride(v));
+        }
+        let client = ReqwestClient::new(config, "https://test.googleapis.com").await?;
+        assert_eq!(client._tracing_enabled, want, "{client:?}");
+        Ok(())
+    }
+
     #[test_case(None, "test.googleapis.com"; "default")]
     #[test_case(Some("http://www.googleapis.com"), "test.googleapis.com"; "global")]
     #[test_case(Some("http://private.googleapis.com"), "test.googleapis.com"; "VPC-SC private")]
