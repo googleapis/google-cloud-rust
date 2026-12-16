@@ -1149,6 +1149,7 @@ pub(crate) mod tests {
         impl crate::credentials::CredentialsProvider for Credentials {
             async fn headers(&self, extensions: http::Extensions) -> std::result::Result<crate::credentials::CacheableResource<http::HeaderMap>, crate::errors::CredentialsError>;
             async fn universe_domain(&self) -> Option<String>;
+            fn requires_transport_security(&self) -> bool;
         }
 
         impl crate::credentials::AccessTokenCredentialsProvider for Credentials {
@@ -1773,8 +1774,8 @@ pub(crate) mod tests {
         Ok(())
     }
 
-    #[tokio::test]
-    async fn requires_transport_security_defaults_and_overrides() -> TestResult {
+    #[test]
+    fn requires_transport_security_defaults_to_true() {
         #[derive(Debug)]
         struct DefaultProvider;
 
@@ -1787,50 +1788,37 @@ pub(crate) mod tests {
             }
         }
 
-        impl AccessTokenCredentialsProvider for DefaultProvider {
-            async fn access_token(&self) -> Result<AccessToken> {
-                unreachable!()
-            }
-        }
-
-        #[derive(Debug)]
-        struct PlaintextOptOutProvider;
-
-        impl CredentialsProvider for PlaintextOptOutProvider {
-            async fn headers(
-                &self,
-                _extensions: Extensions,
-            ) -> Result<CacheableResource<HeaderMap>> {
-                unreachable!()
-            }
-
-            fn requires_transport_security(&self) -> bool {
-                false
-            }
-        }
-
-        impl AccessTokenCredentialsProvider for PlaintextOptOutProvider {
-            async fn access_token(&self) -> Result<AccessToken> {
-                unreachable!()
-            }
-        }
-
         assert!(Credentials::from(DefaultProvider).requires_transport_security());
-        assert!(!Credentials::from(PlaintextOptOutProvider).requires_transport_security());
-
-        let default_access_token_credentials = AccessTokenCredentials::from(DefaultProvider);
-        assert!(default_access_token_credentials.requires_transport_security());
-        assert!(Credentials::from(default_access_token_credentials).requires_transport_security());
-
-        let plaintext_access_token_credentials =
-            AccessTokenCredentials::from(PlaintextOptOutProvider);
-        assert!(!plaintext_access_token_credentials.requires_transport_security());
-        assert!(
-            !Credentials::from(plaintext_access_token_credentials).requires_transport_security()
-        );
-
         assert!(!super::testing::error_credentials(false).requires_transport_security());
         assert!(!super::testing::error_credentials(true).requires_transport_security());
-        Ok(())
+    }
+
+    #[test_case(true; "requires transport security")]
+    #[test_case(false; "does not require transport security")]
+    fn requires_transport_security_delegates_through_wrappers(expected: bool) {
+        let mut credentials_mock = MockCredentials::new();
+        credentials_mock
+            .expect_requires_transport_security()
+            .once()
+            .return_const(expected);
+        assert_eq!(
+            Credentials::from(credentials_mock).requires_transport_security(),
+            expected
+        );
+
+        let mut access_token_mock = MockCredentials::new();
+        access_token_mock
+            .expect_requires_transport_security()
+            .times(2)
+            .return_const(expected);
+        let access_token_credentials = AccessTokenCredentials::from(access_token_mock);
+        assert_eq!(
+            access_token_credentials.requires_transport_security(),
+            expected
+        );
+        assert_eq!(
+            Credentials::from(access_token_credentials).requires_transport_security(),
+            expected
+        );
     }
 }

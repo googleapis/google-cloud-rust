@@ -1140,6 +1140,7 @@ struct GenerateAccessTokenResponse {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::credentials::anonymous;
     use crate::credentials::tests::MockCredentials;
     use crate::credentials::tests::PKCS8_PK;
     use crate::credentials::tests::{
@@ -3735,10 +3736,9 @@ mod tests {
 
     #[tokio::test]
     async fn requires_transport_security_is_true() -> TestResult {
-        let credentials =
-            Builder::from_source_credentials(crate::credentials::anonymous::Builder::new().build())
-                .with_target_principal("test-principal@example.iam.gserviceaccount.com")
-                .build()?;
+        let credentials = Builder::from_source_credentials(anonymous::Builder::new().build())
+            .with_target_principal("test-principal@example.iam.gserviceaccount.com")
+            .build()?;
         assert!(credentials.requires_transport_security());
         Ok(())
     }

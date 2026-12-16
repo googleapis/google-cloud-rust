@@ -1925,36 +1925,16 @@ pub(crate) mod tests {
         Ok(())
     }
 
-    #[test]
+    #[test_case(true; "requires transport security")]
+    #[test_case(false; "does not require transport security")]
     #[parallel]
-    fn requires_transport_security_delegates_to_inner_credentials() {
-        #[derive(Debug)]
-        struct ConfigurableCredentials(bool);
-
-        impl CredentialsProvider for ConfigurableCredentials {
-            async fn headers(
-                &self,
-                _extensions: Extensions,
-            ) -> Result<CacheableResource<HeaderMap>> {
-                unreachable!()
-            }
-
-            fn requires_transport_security(&self) -> bool {
-                self.0
-            }
-        }
-
-        impl AccessTokenCredentialsProvider for ConfigurableCredentials {
-            async fn access_token(&self) -> Result<AccessToken> {
-                unreachable!()
-            }
-        }
-
-        let secure = CredentialsWithAccessBoundary::new_no_op(ConfigurableCredentials(true));
-        assert!(secure.requires_transport_security());
-
-        let insecure = CredentialsWithAccessBoundary::new_no_op(ConfigurableCredentials(false));
-        assert!(!insecure.requires_transport_security());
+    fn requires_transport_security_delegates_to_inner_credentials(expected: bool) {
+        let mut mock = MockCredentials::new();
+        mock.expect_requires_transport_security()
+            .once()
+            .return_const(expected);
+        let credentials = CredentialsWithAccessBoundary::new_no_op(mock);
+        assert_eq!(credentials.requires_transport_security(), expected);
     }
 
     /// Makes the tests go faster.
