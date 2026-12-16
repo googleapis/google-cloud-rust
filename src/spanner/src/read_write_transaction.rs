@@ -324,11 +324,7 @@ macro_rules! execute_with_retry {
             .inner
             .context
             .client
-            .$rpc_method(
-                $request.clone(),
-                $gax_options.clone(),
-                $self.inner.context.affinity(),
-            )
+            .$rpc_method($request, $gax_options, $self.inner.context.affinity())
             .await;
 
         let response = match response_result {
@@ -584,27 +580,47 @@ impl ReadWriteTransaction {
 
     /// Executes a query using this transaction.
     pub async fn execute_query(&self, statement: impl Into<Statement>) -> Result<ResultSet> {
-        let stmt = statement.into();
-        let mut gax_options = stmt.gax_options().clone();
-        self.amend_gax_options(&mut gax_options);
-        let stmt = stmt.with_gax_options(gax_options);
+        self.execute_query_future(statement).await
+    }
+
+    // Prepare the statement synchronously outside the `async fn` so the outer future does
+    // not retain both the `impl Into<Statement>` argument and a converted `Statement` local.
+    fn execute_query_future(
+        &self,
+        statement: impl Into<Statement>,
+    ) -> impl Future<Output = Result<ResultSet>> + Send {
+        let mut statement = statement.into();
+        self.amend_gax_options(&mut statement.gax_options);
         let seqno = self.inner.seqno.fetch_add(1, Ordering::SeqCst);
-        self.inner.context.execute_query(stmt, Some(seqno)).await
+        self.inner.context.execute_query(statement, Some(seqno))
     }
 
     /// Reads rows from the database using key lookups and scans, as a simple key/value style alternative to execute_query.
     pub async fn execute_read(&self, read: impl Into<ReadRequest>) -> Result<ResultSet> {
-        let mut req = read.into();
-        self.amend_gax_options(&mut req.gax_options);
-        self.inner.context.execute_read(req).await
+        self.execute_read_future(read).await
+    }
+
+    // Prepare the request synchronously outside the `async fn` so the outer future does
+    // not retain both the `impl Into<ReadRequest>` argument and a converted `ReadRequest` local.
+    fn execute_read_future(
+        &self,
+        read: impl Into<ReadRequest>,
+    ) -> impl Future<Output = Result<ResultSet>> + Send {
+        let mut request = read.into();
+        self.amend_gax_options(&mut request.gax_options);
+        self.inner.context.execute_read(request)
     }
 
     /// Executes an update using this transaction.
     pub async fn execute_update(&self, statement: impl Into<Statement>) -> Result<i64> {
+        // Box the DML body so callers do not inline `ExecuteSqlRequest` and retry state.
+        Box::pin(self.execute_update_inner(statement.into())).await
+    }
+
+    async fn execute_update_inner(&self, statement: Statement) -> Result<i64> {
         if let Some(info) = self.aborted_info() {
             return Err(info.to_error());
         }
-        let statement = statement.into();
         let mut gax_options = statement.gax_options().clone();
         self.amend_gax_options(&mut gax_options);
         let seqno = self.inner.seqno.fetch_add(1, Ordering::SeqCst);
@@ -713,10 +729,14 @@ impl ReadWriteTransaction {
     /// # }
     /// ```
     pub async fn execute_batch_update(&self, batch: impl Into<BatchDml>) -> Result<Vec<i64>> {
+        // Box the batch DML body so callers do not inline `ExecuteBatchDmlRequest` and retry state.
+        Box::pin(self.execute_batch_update_inner(batch.into())).await
+    }
+
+    async fn execute_batch_update_inner(&self, mut batch: BatchDml) -> Result<Vec<i64>> {
         if let Some(info) = self.aborted_info() {
             return Err(info.to_error());
         }
-        let mut batch = batch.into();
         self.amend_gax_options(&mut batch.gax_options);
         let seqno = self.inner.seqno.fetch_add(1, Ordering::SeqCst);
 

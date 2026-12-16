@@ -110,44 +110,48 @@ macro_rules! define_db_rpc {
         $pre_route:path,
         $post_hook:path
     ) => {
-        pub(crate) async fn $method<'a>(
+        // Box the unary RPC future so callers do not inline tonic/gRPC transport state.
+        pub(crate) fn $method<'a>(
             &self,
             mut request: $request_type,
             options: RequestOptions,
             channel_target: impl Into<ChannelTarget<'a>>,
-        ) -> Result<$response_type> {
-            let options = Self::attach_resource_prefix_header(&self.inner.resource_prefix, options);
+        ) -> impl Future<Output = Result<$response_type>> + Send {
             let channel_target = channel_target.into();
-            let (connection, routing_context) = $pre_route(self, &mut request);
-            let lease = connection
-                .is_none()
-                .then(|| self.inner.spanner.pick_channel_for_target(&channel_target));
-            let channel = match &connection {
-                Some(connection) => connection.channel(),
-                None => lease
+            Box::pin(async move {
+                let options =
+                    Self::attach_resource_prefix_header(&self.inner.resource_prefix, options);
+                let (connection, routing_context) = $pre_route(self, &mut request);
+                let lease = connection
+                    .is_none()
+                    .then(|| self.inner.spanner.pick_channel_for_target(&channel_target));
+                let channel = match &connection {
+                    Some(connection) => connection.channel(),
+                    None => lease
+                        .as_ref()
+                        .expect("lease must be present when connection is None")
+                        .channel(),
+                };
+                let _request_guard = connection
                     .as_ref()
-                    .expect("lease must be present when connection is None")
-                    .channel(),
-            };
-            let _request_guard = connection
-                .as_ref()
-                .map(ServerConnection::acquire_request_guard);
-            let group_uid = request.routing_group_uid();
-            let start = Instant::now();
-            let result = self
-                .inner
-                .spanner
-                .$method(request, options, channel, &self.inner.o11y)
-                .await;
-            if let Some(lease) = &lease {
-                lease.record_call_result(&result);
-            }
-            let latency = start.elapsed();
-            self.record_routing_feedback(connection.as_ref(), group_uid, latency, &result);
-            $post_hook(self, routing_context, connection.as_ref(), &result);
-            let response = result?;
-            response.observe(self);
-            Ok(response)
+                    .map(ServerConnection::acquire_request_guard);
+                let group_uid = request.routing_group_uid();
+                let start = Instant::now();
+                let result = self
+                    .inner
+                    .spanner
+                    .$method(request, options, channel, &self.inner.o11y)
+                    .await;
+                if let Some(lease) = &lease {
+                    lease.record_call_result(&result);
+                }
+                let latency = start.elapsed();
+                self.record_routing_feedback(connection.as_ref(), group_uid, latency, &result);
+                $post_hook(self, routing_context, connection.as_ref(), &result);
+                let response = result?;
+                response.observe(self);
+                Ok(response)
+            })
         }
     };
 }
@@ -1397,9 +1401,10 @@ impl DatabaseClientBuilder {
         };
         let resource_prefix = HeaderValue::from_str(&database_name).map_err(Error::ser)?;
 
+        // Box one-time observability setup so `DatabaseClientBuilder::build` stays compact.
         #[cfg(feature = "_internal-metrics")]
         let o11y = Arc::new(
-            Observability::init(
+            Box::pin(Observability::init(
                 self.spanner.config(),
                 self.spanner.instance_type(),
                 &database_name,
@@ -1408,7 +1413,7 @@ impl DatabaseClientBuilder {
                 self.spanner.export_builtin_metrics_to_cloud_monitoring(),
                 self.spanner.export_builtin_metrics_to_custom_provider(),
                 self.spanner.meter_provider(),
-            )
+            ))
             .await,
         );
         #[cfg(not(feature = "_internal-metrics"))]
@@ -1435,13 +1440,14 @@ impl DatabaseClientBuilder {
             &resource_prefix,
             self.options.unwrap_or_default(),
         );
-        let session_maintainer = ManagedSessionMaintainer::create_and_start_maintenance(
+        // Box one-time session creation so `DatabaseClientBuilder::build` stays compact.
+        let session_maintainer = Box::pin(ManagedSessionMaintainer::create_and_start_maintenance(
             self.spanner.clone(),
             database_name,
             self.database_role.unwrap_or_default(),
             session_options,
             Arc::clone(&o11y),
-        )
+        ))
         .await?;
 
         let location_routing = location_aware_routing_enabled.then(|| {
@@ -1758,6 +1764,7 @@ mod tests {
     use std::fmt::Debug;
     use std::mem::size_of;
     use std::sync::Mutex;
+    use tokio::sync::mpsc;
 
     #[test]
     fn database_client_is_pointer_sized() {
@@ -1767,7 +1774,6 @@ mod tests {
             "DatabaseClient should stay a single Arc pointer"
         );
     }
-    use tokio::sync::mpsc;
 
     #[test]
     fn request_routing_group_uid_with_and_without_hint() {

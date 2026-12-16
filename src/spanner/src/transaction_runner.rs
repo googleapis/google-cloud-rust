@@ -701,27 +701,25 @@ impl TransactionRunner {
             // became degraded during the previous attempt.
             let channel_pool_affinity = Arc::new(TransactionAffinity::new_read_write());
             let attempt_result = async {
-                let mut builder = (*self.builder)
-                    .clone()
-                    .with_affinity(Arc::clone(&channel_pool_affinity));
-                if force_explicit_begin {
-                    builder =
-                        builder.set_begin_transaction_option(BeginTransactionOption::ExplicitBegin);
-                }
-                let transaction = builder
-                    .build(deadline)
+                let transaction = self
+                    .start_transaction(
+                        Arc::clone(&channel_pool_affinity),
+                        force_explicit_begin,
+                        deadline,
+                    )
                     .await
                     .map_err(|error| self.handle_explicit_begin_error(error))?;
 
                 let result = match work(transaction.clone()).await {
                     Ok(result) => result,
                     Err(error) => {
-                        return Err(self.handle_work_error(&transaction, error).await);
+                        // Box error handling so rollback state stays off the happy-path future.
+                        return Err(Box::pin(self.handle_work_error(&transaction, error)).await);
                     }
                 };
 
-                let commit_response = transaction
-                    .commit()
+                // Box commit so `CommitRequest` and precommit-retry state stay off `run`'s future.
+                let commit_response = Box::pin(transaction.commit())
                     .await
                     .map_err(|error| self.handle_commit_error(&transaction, error))?;
 
@@ -745,16 +743,32 @@ impl TransactionRunner {
                 Err(error) => error,
             };
 
-            self.handle_attempt_error(
+            // Box abort retry/backoff handling so sleep and error state stay off `run`'s future.
+            Box::pin(self.handle_attempt_error(
                 error,
                 attempts,
                 start_time.elapsed(),
                 &backoff,
                 deadline,
                 &mut force_explicit_begin,
-            )
+            ))
             .await?;
         }
+    }
+
+    // Clone the builder synchronously and box `build()` so `ReadWriteTransactionBuilder`
+    // does not sit on `TransactionRunner::run`'s stack frame.
+    fn start_transaction(
+        &self,
+        affinity: Arc<TransactionAffinity>,
+        force_explicit_begin: bool,
+        deadline: Option<Instant>,
+    ) -> impl Future<Output = Result<ReadWriteTransaction>> + Send + use<> {
+        let mut builder = (*self.builder).clone().with_affinity(affinity);
+        if force_explicit_begin {
+            builder = builder.set_begin_transaction_option(BeginTransactionOption::ExplicitBegin);
+        }
+        Box::pin(builder.build(deadline))
     }
 
     fn is_aborted_error(&self, error: &Error) -> bool {

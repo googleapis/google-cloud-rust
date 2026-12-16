@@ -288,12 +288,6 @@ impl Statement {
         &self.gax_options
     }
 
-    /// Returns a new `Statement` with the given `GaxRequestOptions`.
-    pub(crate) fn with_gax_options(mut self, options: GaxRequestOptions) -> Self {
-        self.gax_options = options;
-        self
-    }
-
     /// Sets the query mode to use for this statement.
     ///
     /// # Example
@@ -419,6 +413,15 @@ impl From<String> for Statement {
 impl From<&str> for Statement {
     fn from(sql: &str) -> Self {
         Statement::builder(sql).build()
+    }
+}
+
+#[cfg(test)]
+impl Statement {
+    /// Returns a new `Statement` with the given `GaxRequestOptions`.
+    pub(crate) fn with_gax_options(mut self, options: GaxRequestOptions) -> Self {
+        self.gax_options = options;
+        self
     }
 }
 

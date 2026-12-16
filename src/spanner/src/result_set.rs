@@ -251,7 +251,8 @@ impl ResultSetInner {
 
     async fn init_stream(&mut self) -> crate::Result<()> {
         if let Err(error) = self.restart_stream().await {
-            self.handle_stream_error(error).await?;
+            // Box the cold error-recovery path so `init_stream` stays compact.
+            Box::pin(self.handle_stream_error(error)).await?;
         }
 
         // We loop here because if an initial stream failure occurs and is retriable (e.g., UNAVAILABLE),
@@ -278,11 +279,11 @@ impl ResultSetInner {
                     return Ok(());
                 }
                 Some(Err(e)) => {
-                    self.handle_stream_error(e).await?;
+                    Box::pin(self.handle_stream_error(e)).await?;
                 }
                 None => {
                     let err = internal_error("Query stream ended without metadata or error");
-                    self.handle_stream_error(err).await?;
+                    Box::pin(self.handle_stream_error(err)).await?;
                 }
             }
         }
