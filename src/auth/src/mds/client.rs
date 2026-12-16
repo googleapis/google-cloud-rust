@@ -260,9 +260,11 @@ impl AccessTokenRequest {
         Ok(Token {
             token: response.access_token,
             token_type: response.token_type,
+            // An `expires_in` too large to represent means the token does not
+            // expire.
             expires_at: response
                 .expires_in
-                .map(|d| Instant::now() + Duration::from_secs(d)),
+                .and_then(|d| Instant::now().checked_add(Duration::from_secs(d))),
             metadata: None,
         })
     }
@@ -439,6 +441,28 @@ mod tests {
             .await?;
         assert_eq!(token.token, "test-token");
         assert_eq!(token.token_type, "Bearer");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn test_access_token_expires_in_overflow() -> TestResult {
+        let server = Server::run();
+        let client = Client::new(Some(format!("http://{}", server.addr())));
+        let response = MDSTokenResponse {
+            access_token: "test-token".to_string(),
+            expires_in: Some(u64::MAX),
+            token_type: "Bearer".to_string(),
+        };
+        server.expect(
+            Expectation::matching(request::path(format!("{}/token", MDS_DEFAULT_URI)))
+                .respond_with(mds_json(&response)),
+        );
+
+        let token = client.access_token(None).send().await?;
+        assert_eq!(token.token, "test-token");
+        assert_eq!(token.expires_at, None);
 
         Ok(())
     }

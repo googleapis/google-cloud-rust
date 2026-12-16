@@ -444,7 +444,9 @@ impl TokenProvider for ExternalAccountAuthorizedUserTokenProvider {
         Ok(Token {
             token: response.access_token,
             token_type: response.token_type,
-            expires_at: Some(Instant::now() + Duration::from_secs(response.expires_in)),
+            // An `expires_in` too large to represent means the token does not
+            // expire.
+            expires_at: Instant::now().checked_add(Duration::from_secs(response.expires_in)),
             metadata: None,
         })
     }
@@ -717,6 +719,31 @@ mod tests {
         assert_eq!(token.token, "test-access-token");
         assert_eq!(token.token_type, "Bearer");
         assert_eq!(token.expires_at, Some(now + Duration::from_secs(3600)));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn token_provider_expires_in_overflow() -> TestResult {
+        let server = Server::run();
+        let response = RefreshResponse {
+            expires_in: u64::MAX,
+            ..response(None)
+        };
+        server.expect(
+            Expectation::matching(request::method_path("POST", "/token"))
+                .respond_with(json_encoded(response)),
+        );
+
+        let tp = ExternalAccountAuthorizedUserTokenProvider {
+            client: Client::new(),
+            client_id: "test-client-id".to_string(),
+            client_secret: "test-client-secret".to_string(),
+            refresh_token: Mutex::new("test-refresh-token".to_string()),
+            token_url: server.url("/token").to_string(),
+        };
+        let token = tp.token().await?;
+        assert_eq!(token.token, "test-access-token");
+        assert_eq!(token.expires_at, None);
         Ok(())
     }
 
