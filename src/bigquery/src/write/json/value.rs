@@ -14,7 +14,7 @@
 
 //! Encodes individual column JSON values into [`prost_reflect::Value`]s.
 
-use super::row::StructEncoder;
+use super::row::MessageEncoder;
 use super::timestamp::parse_timestamp;
 use super::{Column, JsonVisitor, deserialize_json};
 use crate::model::table_field_schema::Type;
@@ -151,7 +151,7 @@ impl<'de> DeserializeSeed<'de> for ValueEncoder<'_> {
             Type::String => self.encode_string(deserializer),
             Type::Numeric | Type::Bignumeric => self.encode_numeric(deserializer),
             Type::Json => self.encode_json(deserializer),
-            Type::Struct => StructEncoder::new(self.0).deserialize(deserializer),
+            Type::Struct | Type::Range => MessageEncoder::new(self.0).deserialize(deserializer),
             Type::Bool
             | Type::Int64
             | Type::Double
@@ -246,7 +246,6 @@ impl<'de> JsonVisitor<'de> for ValueEncoder<'_> {
 mod tests {
     use super::super::ColumnMap;
     use super::*;
-    use crate::model::table_field_schema::FieldElementType;
     use crate::model::{TableFieldSchema, TableSchema};
     use crate::write::schema::{build_message_descriptor, table_schema_to_descriptor};
     use anyhow::Context;
@@ -320,19 +319,21 @@ mod tests {
 
     #[test]
     fn unsupported_type() -> anyhow::Result<()> {
-        let schema = TableSchema::new().set_fields([TableFieldSchema::new()
-            .set_name("r")
-            .set_type(Type::Range)
-            .set_range_element_type(FieldElementType::new().set_type(Type::Date))]);
-        let proto = table_schema_to_descriptor(&schema)?;
-        let root = build_message_descriptor(proto)?;
-        let map = ColumnMap::new(root, &schema.fields);
-        let col = map.get("r").context("column present")?;
-        let err = encode(col, "{}").expect_err("unsupported type should fail");
-        assert!(
-            err.to_string()
-                .starts_with("unsupported type 'RANGE' for field 'r'"),
-            "{err}"
+        // Every `Type` accepted by `table_schema_to_descriptor` is supported,
+        // so construct a `Column` directly to cover the fallback arm.
+        let map = column_map("u", Type::Int64)?;
+        let base = map.get("u").context("column present")?;
+        let col = Column {
+            path: base.path.clone(),
+            proto: base.proto.clone(),
+            r#type: Type::Unspecified,
+            fields: None,
+        };
+        let err = encode(&col, "{}").expect_err("unsupported type should fail");
+        assert!(err.is_data(), "{err}");
+        assert_eq!(
+            err.to_string(),
+            "unsupported type 'TYPE_UNSPECIFIED' for field 'u'"
         );
         Ok(())
     }

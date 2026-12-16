@@ -12,7 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Encodes JSON row and `STRUCT` objects into [`prost_reflect::DynamicMessage`]s.
+//! Encodes JSON row, `STRUCT`, and `RANGE` objects into
+//! [`prost_reflect::DynamicMessage`]s.
 
 use super::repeated::RepeatedEncoder;
 use super::value::ValueEncoder;
@@ -54,22 +55,29 @@ impl<'de> JsonVisitor<'de> for RowEncoder<'_> {
     }
 }
 
-/// Encodes a JSON object (or `null`) for a `STRUCT` [`Column`] into an
-/// optional [`Value::Message`].
+/// Encodes a JSON object (or `null`) for a `STRUCT` or `RANGE` [`Column`] into
+/// an optional [`Value::Message`].
 #[derive(Debug)]
-pub(super) struct StructEncoder<'a>(&'a Column);
+pub(super) struct MessageEncoder<'a> {
+    column: &'a Column,
+    fields: &'a ColumnMap,
+}
 
-impl<'a> StructEncoder<'a> {
+impl<'a> MessageEncoder<'a> {
     pub(super) fn new(column: &'a Column) -> Self {
         debug_assert!(
-            column.r#type == Type::Struct && column.fields.is_some(),
-            "StructEncoder requires a STRUCT column with nested fields"
+            matches!(column.r#type, Type::Struct | Type::Range),
+            "MessageEncoder requires a STRUCT or RANGE column"
         );
-        Self(column)
+        let fields = column
+            .fields
+            .as_deref()
+            .expect("message column built from schema has nested fields");
+        Self { column, fields }
     }
 }
 
-impl<'de> DeserializeSeed<'de> for StructEncoder<'_> {
+impl<'de> DeserializeSeed<'de> for MessageEncoder<'_> {
     type Value = Option<Value>;
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
@@ -77,11 +85,11 @@ impl<'de> DeserializeSeed<'de> for StructEncoder<'_> {
     }
 }
 
-impl<'de> JsonVisitor<'de> for StructEncoder<'_> {
+impl<'de> JsonVisitor<'de> for MessageEncoder<'_> {
     type Value = Option<Value>;
 
     fn unexpected<E: de::Error>(self) -> E {
-        self.0.invalid_value()
+        self.column.invalid_value()
     }
 
     fn visit_null<E: de::Error>(self) -> Result<Self::Value, E> {
@@ -89,18 +97,13 @@ impl<'de> JsonVisitor<'de> for StructEncoder<'_> {
     }
 
     fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-        let fields = self
-            .0
-            .fields
-            .as_deref()
-            .expect("STRUCT column built from schema has nested fields");
-        let msg = encode_object(fields, Some(&self.0.path), map)?;
+        let msg = encode_object(self.fields, Some(&self.column.path), map)?;
         Ok(Some(Value::Message(msg)))
     }
 }
 
-/// Encodes the entries of an already-opened JSON object (root row or nested
-/// `STRUCT`) into a [`DynamicMessage`].
+/// Encodes the entries of an already-opened JSON object (root row, nested
+/// `STRUCT`, or `RANGE`) into a [`DynamicMessage`].
 ///
 /// `prefix` is the parent column's dotted path (`None` for the root row) and is
 /// used only when formatting unknown-field errors; known fields already carry
@@ -146,7 +149,7 @@ fn encode_object<'de, A: MapAccess<'de>>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::table_field_schema::Mode;
+    use crate::model::table_field_schema::{FieldElementType, Mode};
     use crate::model::{TableFieldSchema, TableSchema};
     use crate::write::schema::{build_message_descriptor, table_schema_to_descriptor};
     use prost::Message;
@@ -175,11 +178,39 @@ mod tests {
         )]
     }
 
+    fn range_col(name: &str, element: Type) -> TableFieldSchema {
+        col(name, Type::Range).set_range_element_type(FieldElementType::new().set_type(element))
+    }
+
+    fn range_fields() -> [TableFieldSchema; 4] {
+        [
+            range_col("Dates", Type::Date),
+            range_col("Dt", Type::Datetime),
+            range_col("Ts", Type::Timestamp),
+            struct_col(
+                "Event",
+                [range_col("Windows", Type::Date).set_mode(Mode::Repeated)],
+            ),
+        ]
+    }
+
     fn take_message(msg: &mut DynamicMessage, name: &str) -> anyhow::Result<DynamicMessage> {
         match msg.take_field_by_name(name) {
             Some(Value::Message(inner)) => Ok(inner),
             other => anyhow::bail!("expected message for '{name}', got {other:?}"),
         }
+    }
+
+    #[track_caller]
+    fn assert_bounds(msg: &mut DynamicMessage, start: Option<Value>, end: Option<Value>) {
+        assert_eq!(
+            (
+                msg.take_field_by_name("start"),
+                msg.take_field_by_name("end"),
+            ),
+            (start, end),
+        );
+        assert!(msg.fields().next().is_none(), "{msg:?}");
     }
 
     fn encode(
@@ -488,6 +519,95 @@ mod tests {
         let err = encode(&struct_fields(), row)?.expect_err(row);
         assert!(!err.is_data(), "{row}: {err}");
         assert!(!err.to_string().contains("secret_pii"), "{row}: {err}");
+        Ok(())
+    }
+
+    #[test]
+    fn encodes_ranges() -> anyhow::Result<()> {
+        // `ts.start = 0` checks proto2 keeps zero bounds set.
+        let msg = encode(
+            &range_fields(),
+            r#"{
+                "dates": {"\u0073tart": "2026-01-01", "END": "2026-01-02"},
+                "DT": {"start": "2026-01-01T12:00:00", "end": "2026-01-02T12:00:00"},
+                "ts": {"start": 0, "end": "2026-10-30T12:00:00Z"},
+                "event": {"windows": [{}, {"start": "2026-02-01"}, {"end": "2026-02-02"}]}
+            }"#,
+        )??;
+        let mut decoded = DynamicMessage::decode(msg.descriptor(), msg.encode_to_vec().as_slice())?;
+
+        assert_bounds(
+            &mut take_message(&mut decoded, "Dates")?,
+            Some(Value::String("2026-01-01".into())),
+            Some(Value::String("2026-01-02".into())),
+        );
+        assert_bounds(
+            &mut take_message(&mut decoded, "Dt")?,
+            Some(Value::String("2026-01-01T12:00:00".into())),
+            Some(Value::String("2026-01-02T12:00:00".into())),
+        );
+        assert_bounds(
+            &mut take_message(&mut decoded, "Ts")?,
+            Some(Value::I64(0)),
+            Some(Value::I64(1_793_361_600_000_000)),
+        );
+
+        let mut event = take_message(&mut decoded, "Event")?;
+        let mut windows = match event.take_field_by_name("Windows") {
+            Some(Value::List(windows)) => windows,
+            other => anyhow::bail!("expected Windows list, got {other:?}"),
+        };
+        let [Value::Message(w0), Value::Message(w1), Value::Message(w2)] = windows.as_mut_slice()
+        else {
+            anyhow::bail!("expected 3 range items, got {windows:?}");
+        };
+        assert_bounds(w0, None, None);
+        assert_bounds(w1, Some(Value::String("2026-02-01".into())), None);
+        assert_bounds(w2, None, Some(Value::String("2026-02-02".into())));
+        Ok(())
+    }
+
+    #[test_case("{}", false)]
+    #[test_case(r#"{"Dates": null}"#, false)]
+    #[test_case(r#"{"Dates": {}}"#, true)]
+    #[test_case(r#"{"Dates": {"start": null, "end": null}}"#, true)]
+    fn preserves_range_presence(row: &str, want: bool) -> anyhow::Result<()> {
+        let msg = encode(&range_fields(), row)??;
+        let mut decoded = DynamicMessage::decode(msg.descriptor(), msg.encode_to_vec().as_slice())?;
+        if want {
+            assert_bounds(&mut take_message(&mut decoded, "Dates")?, None, None);
+        } else {
+            assert_eq!(decoded.take_field_by_name("Dates"), None, "{row}");
+        }
+        Ok(())
+    }
+
+    #[test_case(
+        r#"{"dates": "[2026-01-01, 2026-01-02)"}"#,
+        "invalid value for field 'Dates': expected RANGE"
+    )]
+    #[test_case(r#"{"dates": {"extra": "secret_pii"}}"#, "unknown field 'Dates.extra'")]
+    #[test_case(
+        r#"{"dates": {"start": 123}}"#,
+        "invalid value for field 'Dates.start': expected DATE"
+    )]
+    #[test_case(
+        r#"{"dt": {"end": true}}"#,
+        "invalid value for field 'Dt.end': expected DATETIME"
+    )]
+    #[test_case(
+        r#"{"ts": {"start": "secret_pii"}}"#,
+        "invalid value for field 'Ts.start': expected TIMESTAMP"
+    )]
+    #[test_case(
+        r#"{"event": {"windows": [{}, null]}}"#,
+        "invalid value for field 'Event.Windows': ARRAY<RANGE> cannot contain null"
+    )]
+    fn rejects_range_errors(row: &str, want: &str) -> anyhow::Result<()> {
+        let err = encode(&range_fields(), row)?.expect_err(row);
+        assert!(err.is_data(), "{row}: {err}");
+        let want = format!("{want} at line {} column {}", err.line(), err.column());
+        assert_eq!(err.to_string(), want, "{row}");
         Ok(())
     }
 }
