@@ -29,8 +29,7 @@ use crate::transaction_retry_policy::{
     default_retry_backoff, extract_retry_delay, is_aborted_or_emulator_error,
 };
 use bytes::Bytes;
-use google_cloud_gax::backoff_policy::BackoffPolicyArg;
-use google_cloud_gax::exponential_backoff::ExponentialBackoff;
+use google_cloud_gax::backoff_policy::{BackoffPolicy, BackoffPolicyArg};
 use google_cloud_gax::retry_policy::RetryPolicyArg;
 use std::ops::AsyncFnMut;
 use std::sync::Arc;
@@ -63,6 +62,7 @@ use wkt::Timestamp;
 pub struct TransactionRunnerBuilder {
     builder: ReadWriteTransactionBuilder,
     retry_policy: Box<dyn TransactionRetryPolicy>,
+    backoff_policy: Arc<dyn BackoffPolicy>,
     timeout: Option<Duration>,
     begin_gax_options: Option<crate::RequestOptions>,
     commit_gax_options: Option<crate::RequestOptions>,
@@ -74,6 +74,7 @@ impl TransactionRunnerBuilder {
         Self {
             builder: ReadWriteTransactionBuilder::new(client),
             retry_policy: Box::new(BasicTransactionRetryPolicy::default()),
+            backoff_policy: Arc::new(default_retry_backoff()),
             timeout: None,
             begin_gax_options: None,
             commit_gax_options: None,
@@ -535,6 +536,13 @@ impl TransactionRunnerBuilder {
         self
     }
 
+    /// Sets the backoff for retrying an aborted transaction when Spanner does
+    /// not provide a retry delay. This does not affect individual RPC retries.
+    pub fn with_transaction_backoff_policy(mut self, policy: impl Into<BackoffPolicyArg>) -> Self {
+        self.backoff_policy = policy.into().into();
+        self
+    }
+
     /// Builds a [TransactionRunner] for a read/write transaction.
     ///
     /// # Example
@@ -561,6 +569,7 @@ impl TransactionRunnerBuilder {
                 .with_commit_request_options(self.commit_gax_options)
                 .with_rollback_request_options(self.rollback_gax_options),
             retry_policy: self.retry_policy,
+            backoff_policy: self.backoff_policy,
             timeout: self.timeout,
         }
     }
@@ -638,6 +647,7 @@ impl<T> TransactionResult<T> {
 pub struct TransactionRunner {
     builder: ReadWriteTransactionBuilder,
     retry_policy: Box<dyn TransactionRetryPolicy>,
+    backoff_policy: Arc<dyn BackoffPolicy>,
     timeout: Option<Duration>,
 }
 
@@ -685,7 +695,6 @@ impl TransactionRunner {
     {
         let start_time = Instant::now();
         let mut attempts: u32 = 0;
-        let backoff = default_retry_backoff();
         let deadline = self.timeout.map(|timeout| start_time + timeout);
 
         let mut force_explicit_begin = false;
@@ -745,12 +754,19 @@ impl TransactionRunner {
                 Err(error) => error,
             };
 
-            self.handle_attempt_error(
+            let is_emulator = self.builder.client.is_emulator();
+            Self::handle_attempt_error(
+                &mut self.builder,
                 error,
-                attempts,
-                start_time.elapsed(),
-                &backoff,
-                deadline,
+                AbortBackoffParams {
+                    retry_delay: None,
+                    attempts,
+                    elapsed: start_time.elapsed(),
+                    policy: self.retry_policy.as_ref(),
+                    backoff: self.backoff_policy.as_ref(),
+                    is_emulator,
+                    deadline,
+                },
                 &mut force_explicit_begin,
             )
             .await?;
@@ -905,12 +921,9 @@ impl TransactionRunner {
     /// - Returns `Ok(())` if the attempt should be retried.
     /// - Returns `Err(error)` if the attempt failed permanently or retries are exhausted.
     async fn handle_attempt_error(
-        &mut self,
+        builder: &mut ReadWriteTransactionBuilder,
         attempt_error: AttemptError,
-        attempts: u32,
-        elapsed: Duration,
-        backoff: &ExponentialBackoff,
-        deadline: Option<Instant>,
+        backoff_params: AbortBackoffParams<'_>,
         force_explicit_begin: &mut bool,
     ) -> Result<()> {
         match attempt_error {
@@ -926,13 +939,10 @@ impl TransactionRunner {
                 // 1. Update transaction selector state for the retry attempt.
                 match previous_transaction_id {
                     PreviousTransactionIdAction::Set(id) => {
-                        self.builder = self.builder.clone().set_previous_transaction_id(id);
+                        *builder = builder.clone().set_previous_transaction_id(id);
                     }
                     PreviousTransactionIdAction::Clear => {
-                        self.builder = self
-                            .builder
-                            .clone()
-                            .set_previous_transaction_id(Bytes::new());
+                        *builder = builder.clone().set_previous_transaction_id(Bytes::new());
                     }
                     PreviousTransactionIdAction::Keep => {}
                 }
@@ -949,12 +959,7 @@ impl TransactionRunner {
                     spanner_error,
                     AbortBackoffParams {
                         retry_delay,
-                        attempts,
-                        elapsed,
-                        policy: self.retry_policy.as_ref(),
-                        backoff,
-                        is_emulator: self.builder.client.is_emulator(),
-                        deadline,
+                        ..backoff_params
                     },
                 )
                 .await
@@ -2007,6 +2012,55 @@ mod tests {
             "expected simulated user failure, got: {:?}",
             error
         );
+    }
+
+    #[tokio_test_no_panics]
+    async fn transaction_runner_uses_custom_backoff_only_without_server_hint() {
+        #[derive(Debug)]
+        struct FixedBackoff;
+
+        impl BackoffPolicy for FixedBackoff {
+            fn on_failure(&self, _: &google_cloud_gax::retry_state::RetryState) -> Duration {
+                Duration::from_secs(60)
+            }
+        }
+
+        for (retry_delay, expected_code) in [
+            (None, GaxCode::Aborted),
+            (Some(Duration::from_nanos(1)), GaxCode::PermissionDenied),
+        ] {
+            let mut mock = create_session_mock();
+            let mut seq = Sequence::new();
+            mock.expect_begin_transaction()
+                .once()
+                .in_sequence(&mut seq)
+                .returning(move |_| {
+                    Err(retry_delay
+                        .map(create_aborted_status)
+                        .unwrap_or_else(|| Status::aborted("no retry hint")))
+                });
+            if retry_delay.is_some() {
+                mock.expect_begin_transaction()
+                    .once()
+                    .in_sequence(&mut seq)
+                    .returning(|_| Err(Status::permission_denied("end retry")));
+            }
+
+            let (client, _server) = setup_db_client(mock).await;
+            let error = client
+                .read_write_transaction()
+                .set_begin_transaction_option(BeginTransactionOption::ExplicitBegin)
+                .with_transaction_timeout(Duration::from_secs(10))
+                .with_transaction_backoff_policy(FixedBackoff)
+                .build()
+                .run(async move |_| Ok(()))
+                .await
+                .unwrap_err();
+            assert_eq!(
+                error.status().map(|status| status.code),
+                Some(expected_code)
+            );
+        }
     }
 
     #[tokio_test_no_panics]
@@ -10920,10 +10974,19 @@ mod tests {
             .with_retry_policy(BasicTransactionRetryPolicy::new().with_max_attempts(3))
             .build();
 
-        let backoff = default_retry_backoff();
         // Set a deadline in the past. If backoff were evaluated, it would immediately fail
         // with the expired deadline error.
         let expired_deadline = Some(Instant::now() - Duration::from_secs(60));
+        let is_emulator = runner.builder.client.is_emulator();
+        let backoff_params = || AbortBackoffParams {
+            retry_delay: None,
+            attempts: 1,
+            elapsed: Duration::from_secs(100),
+            policy: runner.retry_policy.as_ref(),
+            backoff: runner.backoff_policy.as_ref(),
+            is_emulator,
+            deadline: expired_deadline,
+        };
 
         let mut force_explicit_begin = false;
         let attempt_error = AttemptError::Aborted {
@@ -10935,16 +10998,13 @@ mod tests {
 
         // When is_first_statement_failed is true, it MUST bypass handle_aborted_retry (ignoring the
         // expired deadline) and set force_explicit_begin to true.
-        let result = runner
-            .handle_attempt_error(
-                attempt_error,
-                1,
-                Duration::from_secs(100),
-                &backoff,
-                expired_deadline,
-                &mut force_explicit_begin,
-            )
-            .await;
+        let result = TransactionRunner::handle_attempt_error(
+            &mut runner.builder,
+            attempt_error,
+            backoff_params(),
+            &mut force_explicit_begin,
+        )
+        .await;
 
         assert!(
             result.is_ok(),
@@ -10965,16 +11025,13 @@ mod tests {
             is_first_statement_failed: false,
         };
 
-        let result = runner
-            .handle_attempt_error(
-                normal_aborted,
-                1,
-                Duration::from_secs(100),
-                &backoff,
-                expired_deadline,
-                &mut force_explicit_begin,
-            )
-            .await;
+        let result = TransactionRunner::handle_attempt_error(
+            &mut runner.builder,
+            normal_aborted,
+            backoff_params(),
+            &mut force_explicit_begin,
+        )
+        .await;
 
         assert!(
             result.is_err(),
