@@ -7958,7 +7958,7 @@ pub struct Hub {
     /// Output only. The current lifecycle state of this hub.
     pub state: crate::model::State,
 
-    /// The VPC networks associated with this hub's spokes.
+    /// Output only. The VPC networks associated with this hub's spokes.
     ///
     /// This field is read-only. Network Connectivity Center automatically
     /// populates it based on the set of spokes attached to the hub.
@@ -7996,6 +7996,10 @@ pub struct Hub {
     /// attached to the hub are made accessible to other VPC spokes attached to the
     /// hub. The default value is false.
     pub export_psc: std::option::Option<bool>,
+
+    /// Optional. Config for more granular control of Private Service Connect
+    /// transitivity.
+    pub export_psc_config: std::option::Option<crate::model::hub::ExportPscConfig>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
@@ -8242,6 +8246,7 @@ impl Hub {
     /// use google_cloud_networkconnectivity_v1::model::PresetTopology;
     /// let x0 = Hub::new().set_preset_topology(PresetTopology::Mesh);
     /// let x1 = Hub::new().set_preset_topology(PresetTopology::Star);
+    /// let x2 = Hub::new().set_preset_topology(PresetTopology::HybridInspection);
     /// ```
     pub fn set_preset_topology<T: std::convert::Into<crate::model::PresetTopology>>(
         mut self,
@@ -8281,11 +8286,147 @@ impl Hub {
         self.export_psc = v.map(|x| x.into());
         self
     }
+
+    /// Sets the value of [export_psc_config][crate::model::Hub::export_psc_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::Hub;
+    /// use google_cloud_networkconnectivity_v1::model::hub::ExportPscConfig;
+    /// let x = Hub::new().set_export_psc_config(ExportPscConfig::default()/* use setters */);
+    /// ```
+    pub fn set_export_psc_config<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::hub::ExportPscConfig>,
+    {
+        self.export_psc_config = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [export_psc_config][crate::model::Hub::export_psc_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::Hub;
+    /// use google_cloud_networkconnectivity_v1::model::hub::ExportPscConfig;
+    /// let x = Hub::new().set_or_clear_export_psc_config(Some(ExportPscConfig::default()/* use setters */));
+    /// let x = Hub::new().set_or_clear_export_psc_config(None::<ExportPscConfig>);
+    /// ```
+    pub fn set_or_clear_export_psc_config<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::hub::ExportPscConfig>,
+    {
+        self.export_psc_config = v.map(|x| x.into());
+        self
+    }
 }
 
 impl wkt::message::Message for Hub {
     fn typename() -> &'static str {
         "type.googleapis.com/google.cloud.networkconnectivity.v1.Hub"
+    }
+}
+
+/// Defines additional types related to [Hub].
+pub mod hub {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Configuration for more granular control of Private Service Connect
+    /// connection propagation.
+    /// This allows enabling or disabling connection propagation for specific types
+    /// of Private Service Connect endpoints.
+    #[derive(Clone, Default, PartialEq)]
+    #[non_exhaustive]
+    pub struct ExportPscConfig {
+        /// Optional. Controls whether Private Service Connect endpoints for regional
+        /// ILBs and regional Google APIs should be propagated. Default value is true
+        /// if export_psc is true. Otherwise, the default value is false.
+        pub published_services_and_regional_google_apis: std::option::Option<bool>,
+
+        /// Optional. Controls whether Private Service Connect endpoints for global
+        /// Google APIs should be propagated. The default value is false.
+        pub global_google_apis: std::option::Option<bool>,
+
+        pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+    }
+
+    impl ExportPscConfig {
+        /// Creates a new default instance.
+        pub fn new() -> Self {
+            std::default::Default::default()
+        }
+
+        /// Sets the value of [published_services_and_regional_google_apis][crate::model::hub::ExportPscConfig::published_services_and_regional_google_apis].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_networkconnectivity_v1::model::hub::ExportPscConfig;
+        /// let x = ExportPscConfig::new().set_published_services_and_regional_google_apis(true);
+        /// ```
+        pub fn set_published_services_and_regional_google_apis<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<bool>,
+        {
+            self.published_services_and_regional_google_apis = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [published_services_and_regional_google_apis][crate::model::hub::ExportPscConfig::published_services_and_regional_google_apis].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_networkconnectivity_v1::model::hub::ExportPscConfig;
+        /// let x = ExportPscConfig::new().set_or_clear_published_services_and_regional_google_apis(Some(false));
+        /// let x = ExportPscConfig::new().set_or_clear_published_services_and_regional_google_apis(None::<bool>);
+        /// ```
+        pub fn set_or_clear_published_services_and_regional_google_apis<T>(
+            mut self,
+            v: std::option::Option<T>,
+        ) -> Self
+        where
+            T: std::convert::Into<bool>,
+        {
+            self.published_services_and_regional_google_apis = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [global_google_apis][crate::model::hub::ExportPscConfig::global_google_apis].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_networkconnectivity_v1::model::hub::ExportPscConfig;
+        /// let x = ExportPscConfig::new().set_global_google_apis(true);
+        /// ```
+        pub fn set_global_google_apis<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<bool>,
+        {
+            self.global_google_apis = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [global_google_apis][crate::model::hub::ExportPscConfig::global_google_apis].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_networkconnectivity_v1::model::hub::ExportPscConfig;
+        /// let x = ExportPscConfig::new().set_or_clear_global_google_apis(Some(false));
+        /// let x = ExportPscConfig::new().set_or_clear_global_google_apis(None::<bool>);
+        /// ```
+        pub fn set_or_clear_global_google_apis<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<bool>,
+        {
+            self.global_google_apis = v.map(|x| x.into());
+            self
+        }
+    }
+
+    impl wkt::message::Message for ExportPscConfig {
+        fn typename() -> &'static str {
+            "type.googleapis.com/google.cloud.networkconnectivity.v1.Hub.ExportPscConfig"
+        }
     }
 }
 
@@ -8399,6 +8540,10 @@ pub struct Spoke {
     /// Optional. VPC network that is associated with the spoke.
     pub linked_vpc_network: std::option::Option<crate::model::LinkedVpcNetwork>,
 
+    /// Optional. This is a gateway that can apply specialized processing to
+    /// traffic going through it.
+    pub gateway: std::option::Option<crate::model::Gateway>,
+
     /// Optional. The linked producer VPC that is associated with the spoke.
     pub linked_producer_vpc_network: std::option::Option<crate::model::LinkedProducerVpcNetwork>,
 
@@ -8421,7 +8566,7 @@ pub struct Spoke {
     /// client has an up-to-date value before proceeding.
     pub etag: std::string::String,
 
-    /// Optional. The list of fields waiting for hub administration's approval.
+    /// Output only. The list of fields waiting for hub administrator's approval.
     pub field_paths_pending_update: std::vec::Vec<std::string::String>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -8714,6 +8859,39 @@ impl Spoke {
         self
     }
 
+    /// Sets the value of [gateway][crate::model::Spoke::gateway].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::Spoke;
+    /// use google_cloud_networkconnectivity_v1::model::Gateway;
+    /// let x = Spoke::new().set_gateway(Gateway::default()/* use setters */);
+    /// ```
+    pub fn set_gateway<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Gateway>,
+    {
+        self.gateway = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [gateway][crate::model::Spoke::gateway].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::Spoke;
+    /// use google_cloud_networkconnectivity_v1::model::Gateway;
+    /// let x = Spoke::new().set_or_clear_gateway(Some(Gateway::default()/* use setters */));
+    /// let x = Spoke::new().set_or_clear_gateway(None::<Gateway>);
+    /// ```
+    pub fn set_or_clear_gateway<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Gateway>,
+    {
+        self.gateway = v.map(|x| x.into());
+        self
+    }
+
     /// Sets the value of [linked_producer_vpc_network][crate::model::Spoke::linked_producer_vpc_network].
     ///
     /// # Example
@@ -8852,7 +9030,7 @@ pub mod spoke {
     #[allow(unused_imports)]
     use super::*;
 
-    /// The reason a spoke is inactive.
+    /// The reason for the current state of the spoke.
     #[derive(Clone, Default, PartialEq)]
     #[non_exhaustive]
     pub struct StateReason {
@@ -8931,7 +9109,7 @@ pub mod spoke {
         #[allow(unused_imports)]
         use super::*;
 
-        /// The Code enum represents the various reasons a state can be `INACTIVE`.
+        /// The Code enum represents the various reasons for the state of the spoke.
         ///
         /// # Working with unknown values
         ///
@@ -9363,6 +9541,9 @@ pub struct Route {
     pub next_hop_interconnect_attachment:
         std::option::Option<crate::model::NextHopInterconnectAttachment>,
 
+    /// Immutable. The next-hop spoke for packets on this route.
+    pub next_hop_spoke: std::option::Option<crate::model::NextHopSpoke>,
+
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
@@ -9717,6 +9898,39 @@ impl Route {
         self.next_hop_interconnect_attachment = v.map(|x| x.into());
         self
     }
+
+    /// Sets the value of [next_hop_spoke][crate::model::Route::next_hop_spoke].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::Route;
+    /// use google_cloud_networkconnectivity_v1::model::NextHopSpoke;
+    /// let x = Route::new().set_next_hop_spoke(NextHopSpoke::default()/* use setters */);
+    /// ```
+    pub fn set_next_hop_spoke<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::NextHopSpoke>,
+    {
+        self.next_hop_spoke = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [next_hop_spoke][crate::model::Route::next_hop_spoke].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::Route;
+    /// use google_cloud_networkconnectivity_v1::model::NextHopSpoke;
+    /// let x = Route::new().set_or_clear_next_hop_spoke(Some(NextHopSpoke::default()/* use setters */));
+    /// let x = Route::new().set_or_clear_next_hop_spoke(None::<NextHopSpoke>);
+    /// ```
+    pub fn set_or_clear_next_hop_spoke<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::NextHopSpoke>,
+    {
+        self.next_hop_spoke = v.map(|x| x.into());
+        self
+    }
 }
 
 impl wkt::message::Message for Route {
@@ -9953,7 +10167,10 @@ impl Group {
     /// # Example
     /// ```ignore,no_run
     /// # use google_cloud_networkconnectivity_v1::model::Group;
-    /// let x = Group::new().set_route_table("example");
+    /// # let project_id = "project_id";
+    /// # let hub_id = "hub_id";
+    /// # let route_table_id = "route_table_id";
+    /// let x = Group::new().set_route_table(format!("projects/{project_id}/locations/global/hubs/{hub_id}/routeTables/{route_table_id}"));
     /// ```
     pub fn set_route_table<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
         self.route_table = v.into();
@@ -13494,10 +13711,37 @@ pub struct LinkedVpnTunnels {
     /// Output only. The VPC network where these VPN tunnels are located.
     pub vpc_network: std::string::String,
 
-    /// Optional. IP ranges allowed to be included during import from hub (does not
-    /// control transit connectivity). The only allowed value for now is
-    /// "ALL_IPV4_RANGES".
+    /// Optional. Hub routes fully encompassed by include import ranges are
+    /// included during import from hub.
     pub include_import_ranges: std::vec::Vec<std::string::String>,
+
+    /// Output only. The proposed include import IP ranges waiting for hub
+    /// administrator's approval.
+    pub proposed_include_import_ranges: std::vec::Vec<std::string::String>,
+
+    /// Optional. Hub routes overlapped/encompassed by exclude import ranges are
+    /// excluded during import from hub.
+    pub exclude_import_ranges: std::vec::Vec<std::string::String>,
+
+    /// Output only. The proposed exclude import IP ranges waiting for hub
+    /// administrator's approval.
+    pub proposed_exclude_import_ranges: std::vec::Vec<std::string::String>,
+
+    /// Optional. Dynamic routes fully encompassed by include export ranges are
+    /// included during export to hub.
+    pub include_export_ranges: std::vec::Vec<std::string::String>,
+
+    /// Output only. The proposed include export IP ranges waiting for hub
+    /// administrator's approval.
+    pub proposed_include_export_ranges: std::vec::Vec<std::string::String>,
+
+    /// Optional. Dynamic routes overlapped/encompassed by exclude export ranges
+    /// are excluded during export to hub.
+    pub exclude_export_ranges: std::vec::Vec<std::string::String>,
+
+    /// Output only. The proposed exclude export IP ranges waiting for hub
+    /// administrator's approval.
+    pub proposed_exclude_export_ranges: std::vec::Vec<std::string::String>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
@@ -13565,6 +13809,125 @@ impl LinkedVpnTunnels {
         self.include_import_ranges = v.into_iter().map(|i| i.into()).collect();
         self
     }
+
+    /// Sets the value of [proposed_include_import_ranges][crate::model::LinkedVpnTunnels::proposed_include_import_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedVpnTunnels;
+    /// let x = LinkedVpnTunnels::new().set_proposed_include_import_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_proposed_include_import_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.proposed_include_import_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [exclude_import_ranges][crate::model::LinkedVpnTunnels::exclude_import_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedVpnTunnels;
+    /// let x = LinkedVpnTunnels::new().set_exclude_import_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_exclude_import_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.exclude_import_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [proposed_exclude_import_ranges][crate::model::LinkedVpnTunnels::proposed_exclude_import_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedVpnTunnels;
+    /// let x = LinkedVpnTunnels::new().set_proposed_exclude_import_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_proposed_exclude_import_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.proposed_exclude_import_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [include_export_ranges][crate::model::LinkedVpnTunnels::include_export_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedVpnTunnels;
+    /// let x = LinkedVpnTunnels::new().set_include_export_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_include_export_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.include_export_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [proposed_include_export_ranges][crate::model::LinkedVpnTunnels::proposed_include_export_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedVpnTunnels;
+    /// let x = LinkedVpnTunnels::new().set_proposed_include_export_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_proposed_include_export_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.proposed_include_export_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [exclude_export_ranges][crate::model::LinkedVpnTunnels::exclude_export_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedVpnTunnels;
+    /// let x = LinkedVpnTunnels::new().set_exclude_export_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_exclude_export_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.exclude_export_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [proposed_exclude_export_ranges][crate::model::LinkedVpnTunnels::proposed_exclude_export_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedVpnTunnels;
+    /// let x = LinkedVpnTunnels::new().set_proposed_exclude_export_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_proposed_exclude_export_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.proposed_exclude_export_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
 }
 
 impl wkt::message::Message for LinkedVpnTunnels {
@@ -13591,10 +13954,37 @@ pub struct LinkedInterconnectAttachments {
     /// Output only. The VPC network where these VLAN attachments are located.
     pub vpc_network: std::string::String,
 
-    /// Optional. IP ranges allowed to be included during import from hub (does not
-    /// control transit connectivity). The only allowed value for now is
-    /// "ALL_IPV4_RANGES".
+    /// Optional. Hub routes fully encompassed by include import ranges are
+    /// included during import from hub.
     pub include_import_ranges: std::vec::Vec<std::string::String>,
+
+    /// Output only. The proposed include import IP ranges waiting for hub
+    /// administrator's approval.
+    pub proposed_include_import_ranges: std::vec::Vec<std::string::String>,
+
+    /// Optional. Hub routes overlapped/encompassed by exclude import ranges are
+    /// excluded during import from hub.
+    pub exclude_import_ranges: std::vec::Vec<std::string::String>,
+
+    /// Output only. The proposed exclude import IP ranges waiting for hub
+    /// administrator's approval.
+    pub proposed_exclude_import_ranges: std::vec::Vec<std::string::String>,
+
+    /// Optional. Dynamic routes fully encompassed by include export ranges are
+    /// included during export to hub.
+    pub include_export_ranges: std::vec::Vec<std::string::String>,
+
+    /// Output only. The proposed include export IP ranges waiting for hub
+    /// administrator's approval.
+    pub proposed_include_export_ranges: std::vec::Vec<std::string::String>,
+
+    /// Optional. Dynamic routes overlapped/encompassed by exclude export ranges
+    /// are excluded during export to hub.
+    pub exclude_export_ranges: std::vec::Vec<std::string::String>,
+
+    /// Output only. The proposed exclude export IP ranges waiting for hub
+    /// administrator's approval.
+    pub proposed_exclude_export_ranges: std::vec::Vec<std::string::String>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
@@ -13662,6 +14052,125 @@ impl LinkedInterconnectAttachments {
         self.include_import_ranges = v.into_iter().map(|i| i.into()).collect();
         self
     }
+
+    /// Sets the value of [proposed_include_import_ranges][crate::model::LinkedInterconnectAttachments::proposed_include_import_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedInterconnectAttachments;
+    /// let x = LinkedInterconnectAttachments::new().set_proposed_include_import_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_proposed_include_import_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.proposed_include_import_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [exclude_import_ranges][crate::model::LinkedInterconnectAttachments::exclude_import_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedInterconnectAttachments;
+    /// let x = LinkedInterconnectAttachments::new().set_exclude_import_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_exclude_import_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.exclude_import_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [proposed_exclude_import_ranges][crate::model::LinkedInterconnectAttachments::proposed_exclude_import_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedInterconnectAttachments;
+    /// let x = LinkedInterconnectAttachments::new().set_proposed_exclude_import_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_proposed_exclude_import_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.proposed_exclude_import_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [include_export_ranges][crate::model::LinkedInterconnectAttachments::include_export_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedInterconnectAttachments;
+    /// let x = LinkedInterconnectAttachments::new().set_include_export_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_include_export_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.include_export_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [proposed_include_export_ranges][crate::model::LinkedInterconnectAttachments::proposed_include_export_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedInterconnectAttachments;
+    /// let x = LinkedInterconnectAttachments::new().set_proposed_include_export_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_proposed_include_export_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.proposed_include_export_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [exclude_export_ranges][crate::model::LinkedInterconnectAttachments::exclude_export_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedInterconnectAttachments;
+    /// let x = LinkedInterconnectAttachments::new().set_exclude_export_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_exclude_export_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.exclude_export_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [proposed_exclude_export_ranges][crate::model::LinkedInterconnectAttachments::proposed_exclude_export_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedInterconnectAttachments;
+    /// let x = LinkedInterconnectAttachments::new().set_proposed_exclude_export_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_proposed_exclude_export_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.proposed_exclude_export_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
 }
 
 impl wkt::message::Message for LinkedInterconnectAttachments {
@@ -13689,10 +14198,37 @@ pub struct LinkedRouterApplianceInstances {
     /// located.
     pub vpc_network: std::string::String,
 
-    /// Optional. IP ranges allowed to be included during import from hub (does not
-    /// control transit connectivity). The only allowed value for now is
-    /// "ALL_IPV4_RANGES".
+    /// Optional. Hub routes fully encompassed by include import ranges are
+    /// included during import from hub.
     pub include_import_ranges: std::vec::Vec<std::string::String>,
+
+    /// Output only. The proposed include import IP ranges waiting for hub
+    /// administrator's approval.
+    pub proposed_include_import_ranges: std::vec::Vec<std::string::String>,
+
+    /// Optional. Hub routes overlapped/encompassed by exclude import ranges are
+    /// excluded during import from hub.
+    pub exclude_import_ranges: std::vec::Vec<std::string::String>,
+
+    /// Output only. The proposed exclude import IP ranges waiting for hub
+    /// administrator's approval.
+    pub proposed_exclude_import_ranges: std::vec::Vec<std::string::String>,
+
+    /// Optional. Dynamic routes fully encompassed by include export ranges are
+    /// included during export to hub.
+    pub include_export_ranges: std::vec::Vec<std::string::String>,
+
+    /// Output only. The proposed include export IP ranges waiting for hub
+    /// administrator's approval.
+    pub proposed_include_export_ranges: std::vec::Vec<std::string::String>,
+
+    /// Optional. Dynamic routes overlapped/encompassed by exclude export ranges
+    /// are excluded during export to hub.
+    pub exclude_export_ranges: std::vec::Vec<std::string::String>,
+
+    /// Output only. The proposed exclude export IP ranges waiting for hub
+    /// administrator's approval.
+    pub proposed_exclude_export_ranges: std::vec::Vec<std::string::String>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
@@ -13765,6 +14301,125 @@ impl LinkedRouterApplianceInstances {
         self.include_import_ranges = v.into_iter().map(|i| i.into()).collect();
         self
     }
+
+    /// Sets the value of [proposed_include_import_ranges][crate::model::LinkedRouterApplianceInstances::proposed_include_import_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedRouterApplianceInstances;
+    /// let x = LinkedRouterApplianceInstances::new().set_proposed_include_import_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_proposed_include_import_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.proposed_include_import_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [exclude_import_ranges][crate::model::LinkedRouterApplianceInstances::exclude_import_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedRouterApplianceInstances;
+    /// let x = LinkedRouterApplianceInstances::new().set_exclude_import_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_exclude_import_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.exclude_import_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [proposed_exclude_import_ranges][crate::model::LinkedRouterApplianceInstances::proposed_exclude_import_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedRouterApplianceInstances;
+    /// let x = LinkedRouterApplianceInstances::new().set_proposed_exclude_import_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_proposed_exclude_import_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.proposed_exclude_import_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [include_export_ranges][crate::model::LinkedRouterApplianceInstances::include_export_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedRouterApplianceInstances;
+    /// let x = LinkedRouterApplianceInstances::new().set_include_export_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_include_export_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.include_export_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [proposed_include_export_ranges][crate::model::LinkedRouterApplianceInstances::proposed_include_export_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedRouterApplianceInstances;
+    /// let x = LinkedRouterApplianceInstances::new().set_proposed_include_export_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_proposed_include_export_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.proposed_include_export_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [exclude_export_ranges][crate::model::LinkedRouterApplianceInstances::exclude_export_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedRouterApplianceInstances;
+    /// let x = LinkedRouterApplianceInstances::new().set_exclude_export_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_exclude_export_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.exclude_export_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [proposed_exclude_export_ranges][crate::model::LinkedRouterApplianceInstances::proposed_exclude_export_ranges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::LinkedRouterApplianceInstances;
+    /// let x = LinkedRouterApplianceInstances::new().set_proposed_exclude_export_ranges(["a", "b", "c"]);
+    /// ```
+    pub fn set_proposed_exclude_export_ranges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.proposed_exclude_export_ranges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
 }
 
 impl wkt::message::Message for LinkedRouterApplianceInstances {
@@ -13786,18 +14441,18 @@ pub struct LinkedVpcNetwork {
     /// Optional. IP ranges allowed to be included from peering.
     pub include_export_ranges: std::vec::Vec<std::string::String>,
 
-    /// Optional. The proposed include export IP ranges waiting for hub
-    /// administration's approval.
+    /// Output only. The proposed include export IP ranges waiting for hub
+    /// administrator's approval.
     pub proposed_include_export_ranges: std::vec::Vec<std::string::String>,
 
     /// Output only. The proposed exclude export IP ranges waiting for hub
-    /// administration's approval.
+    /// administrator's approval.
     pub proposed_exclude_export_ranges: std::vec::Vec<std::string::String>,
 
     /// Output only. The list of Producer VPC spokes that this VPC spoke is a
     /// service consumer VPC spoke for. These producer VPCs are connected through
     /// VPC peering to this spoke's backing VPC network. Because they are directly
-    /// connected throuh VPC peering, NCC export filters do not apply between the
+    /// connected through VPC peering, NCC export filters do not apply between the
     /// service consumer VPC spoke and any of its producer VPC spokes. This VPC
     /// spoke cannot be deleted as long as any of these producer VPC spokes are
     /// connected to the NCC Hub.
@@ -13916,6 +14571,1263 @@ impl wkt::message::Message for LinkedVpcNetwork {
     }
 }
 
+/// A gateway that can apply specialized traffic processing.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct Gateway {
+    /// Optional. A list of IP ranges that are reserved for this gateway's internal
+    /// intfrastructure.
+    pub ip_range_reservations: std::vec::Vec<crate::model::gateway::IpRangeReservation>,
+
+    /// Optional. The aggregate processing capacity of this gateway.
+    pub capacity: crate::model::gateway::GatewayCapacity,
+
+    /// Output only. The list of Cloud Routers that are connected to this gateway.
+    /// Should be in the form:
+    /// <https://www.googleapis.com/compute/v1/projects/{project}/regions/{region}/routers/{router}>
+    pub cloud_routers: std::vec::Vec<std::string::String>,
+
+    /// Output only. The URI of the connected SACAttachment.
+    /// Should be in the form:
+    /// projects/{project}/locations/{location}/sacAttachments/{sac_attachment}
+    pub sac_attachment: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl Gateway {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [ip_range_reservations][crate::model::Gateway::ip_range_reservations].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::Gateway;
+    /// use google_cloud_networkconnectivity_v1::model::gateway::IpRangeReservation;
+    /// let x = Gateway::new()
+    ///     .set_ip_range_reservations([
+    ///         IpRangeReservation::default()/* use setters */,
+    ///         IpRangeReservation::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_ip_range_reservations<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::gateway::IpRangeReservation>,
+    {
+        use std::iter::Iterator;
+        self.ip_range_reservations = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [capacity][crate::model::Gateway::capacity].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::Gateway;
+    /// use google_cloud_networkconnectivity_v1::model::gateway::GatewayCapacity;
+    /// let x0 = Gateway::new().set_capacity(GatewayCapacity::Capacity1Gbps);
+    /// let x1 = Gateway::new().set_capacity(GatewayCapacity::Capacity10Gbps);
+    /// ```
+    pub fn set_capacity<T: std::convert::Into<crate::model::gateway::GatewayCapacity>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.capacity = v.into();
+        self
+    }
+
+    /// Sets the value of [cloud_routers][crate::model::Gateway::cloud_routers].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::Gateway;
+    /// let x = Gateway::new().set_cloud_routers(["a", "b", "c"]);
+    /// ```
+    pub fn set_cloud_routers<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.cloud_routers = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [sac_attachment][crate::model::Gateway::sac_attachment].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::Gateway;
+    /// let x = Gateway::new().set_sac_attachment("example");
+    /// ```
+    pub fn set_sac_attachment<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.sac_attachment = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for Gateway {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.networkconnectivity.v1.Gateway"
+    }
+}
+
+/// Defines additional types related to [Gateway].
+pub mod gateway {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// A list of IP ranges that are reserved for this gateway's internal
+    /// intfrastructure.
+    #[derive(Clone, Default, PartialEq)]
+    #[non_exhaustive]
+    pub struct IpRangeReservation {
+        /// Required. A block of IP addresses used to allocate supporting
+        /// infrastructure for this gateway. This block must not overlap with subnets
+        /// in any spokes or peer VPC networks that the gateway can communicate with.
+        /// Example: "10.1.2.0/24"
+        pub ip_range: std::string::String,
+
+        pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+    }
+
+    impl IpRangeReservation {
+        /// Creates a new default instance.
+        pub fn new() -> Self {
+            std::default::Default::default()
+        }
+
+        /// Sets the value of [ip_range][crate::model::gateway::IpRangeReservation::ip_range].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_networkconnectivity_v1::model::gateway::IpRangeReservation;
+        /// let x = IpRangeReservation::new().set_ip_range("example");
+        /// ```
+        pub fn set_ip_range<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+            self.ip_range = v.into();
+            self
+        }
+    }
+
+    impl wkt::message::Message for IpRangeReservation {
+        fn typename() -> &'static str {
+            "type.googleapis.com/google.cloud.networkconnectivity.v1.Gateway.IpRangeReservation"
+        }
+    }
+
+    /// The aggregate processing capacity of this gateway.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum GatewayCapacity {
+        /// The gateway capacity is unspecified.
+        Unspecified,
+        /// The gateway has 1 Gbps of aggregate processing capacity
+        Capacity1Gbps,
+        /// The gateway has 10 Gbps of aggregate processing capacity
+        Capacity10Gbps,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [GatewayCapacity::value] or
+        /// [GatewayCapacity::name].
+        UnknownValue(gateway_capacity::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod gateway_capacity {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl GatewayCapacity {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Capacity1Gbps => std::option::Option::Some(5),
+                Self::Capacity10Gbps => std::option::Option::Some(1),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("GATEWAY_CAPACITY_UNSPECIFIED"),
+                Self::Capacity1Gbps => std::option::Option::Some("CAPACITY_1_GBPS"),
+                Self::Capacity10Gbps => std::option::Option::Some("CAPACITY_10_GBPS"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for GatewayCapacity {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for GatewayCapacity {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for GatewayCapacity {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Capacity10Gbps,
+                5 => Self::Capacity1Gbps,
+                _ => Self::UnknownValue(gateway_capacity::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for GatewayCapacity {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "GATEWAY_CAPACITY_UNSPECIFIED" => Self::Unspecified,
+                "CAPACITY_1_GBPS" => Self::Capacity1Gbps,
+                "CAPACITY_10_GBPS" => Self::Capacity10Gbps,
+                _ => Self::UnknownValue(gateway_capacity::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for GatewayCapacity {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Capacity1Gbps => serializer.serialize_i32(5),
+                Self::Capacity10Gbps => serializer.serialize_i32(1),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for GatewayCapacity {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<GatewayCapacity>::new(
+                ".google.cloud.networkconnectivity.v1.Gateway.GatewayCapacity",
+            ))
+        }
+    }
+}
+
+/// A gateway advertised route is a route that a gateway spoke advertises
+/// somewhere.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GatewayAdvertisedRoute {
+    /// Identifier. The name of the gateway advertised route. Route names must be
+    /// unique and use the following form:
+    /// `projects/{project_number}/locations/{region}/spokes/{spoke}/gatewayAdvertisedRoutes/{gateway_advertised_route_id}`
+    pub name: std::string::String,
+
+    /// Output only. The time the gateway advertised route was created.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. The time the gateway advertised route was last updated.
+    pub update_time: std::option::Option<wkt::Timestamp>,
+
+    /// Optional labels in key-value pair format. For more information about
+    /// labels, see [Requirements for
+    /// labels](https://cloud.google.com/resource-manager/docs/creating-managing-labels#requirements).
+    pub labels: std::collections::HashMap<std::string::String, std::string::String>,
+
+    /// An optional description of the gateway advertised route.
+    pub description: std::string::String,
+
+    /// Output only. The Google-generated UUID for the gateway advertised route.
+    /// This value is unique across all gateway advertised route resources. If a
+    /// gateway advertised route is deleted and another with the same name is
+    /// created, the new route is assigned a different `unique_id`.
+    pub unique_id: std::string::String,
+
+    /// Output only. The current lifecycle state of this gateway advertised route.
+    pub state: crate::model::State,
+
+    /// Immutable. This route's advertised IP address range. Must be a valid
+    /// CIDR-formatted prefix. If an IP address is provided without a subnet mask,
+    /// it is interpreted as, for IPv4, a `/32` singular IP address range, and, for
+    /// IPv6,
+    /// `/128`.
+    pub ip_range: std::string::String,
+
+    /// Optional. The priority of this advertised route. You can choose a value
+    /// from `0` to `65335`. If you don't provide a value, Google Cloud assigns a
+    /// priority of `100` to the ranges.
+    pub priority: std::option::Option<i32>,
+
+    /// Optional. The recipient of this advertised route.
+    pub recipient: crate::model::gateway_advertised_route::Recipient,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GatewayAdvertisedRoute {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GatewayAdvertisedRoute::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let spoke_id = "spoke_id";
+    /// # let gateway_advertised_route_id = "gateway_advertised_route_id";
+    /// let x = GatewayAdvertisedRoute::new().set_name(format!("projects/{project_id}/locations/{location_id}/spokes/{spoke_id}/gatewayAdvertisedRoutes/{gateway_advertised_route_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::GatewayAdvertisedRoute::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// use wkt::Timestamp;
+    /// let x = GatewayAdvertisedRoute::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::GatewayAdvertisedRoute::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// use wkt::Timestamp;
+    /// let x = GatewayAdvertisedRoute::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = GatewayAdvertisedRoute::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_time][crate::model::GatewayAdvertisedRoute::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// use wkt::Timestamp;
+    /// let x = GatewayAdvertisedRoute::new().set_update_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_update_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_time][crate::model::GatewayAdvertisedRoute::update_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// use wkt::Timestamp;
+    /// let x = GatewayAdvertisedRoute::new().set_or_clear_update_time(Some(Timestamp::default()/* use setters */));
+    /// let x = GatewayAdvertisedRoute::new().set_or_clear_update_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_update_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.update_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [labels][crate::model::GatewayAdvertisedRoute::labels].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// let x = GatewayAdvertisedRoute::new().set_labels([
+    ///     ("key0", "abc"),
+    ///     ("key1", "xyz"),
+    /// ]);
+    /// ```
+    pub fn set_labels<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.labels = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [description][crate::model::GatewayAdvertisedRoute::description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// let x = GatewayAdvertisedRoute::new().set_description("example");
+    /// ```
+    pub fn set_description<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.description = v.into();
+        self
+    }
+
+    /// Sets the value of [unique_id][crate::model::GatewayAdvertisedRoute::unique_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// let x = GatewayAdvertisedRoute::new().set_unique_id("example");
+    /// ```
+    pub fn set_unique_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.unique_id = v.into();
+        self
+    }
+
+    /// Sets the value of [state][crate::model::GatewayAdvertisedRoute::state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// use google_cloud_networkconnectivity_v1::model::State;
+    /// let x0 = GatewayAdvertisedRoute::new().set_state(State::Creating);
+    /// let x1 = GatewayAdvertisedRoute::new().set_state(State::Active);
+    /// let x2 = GatewayAdvertisedRoute::new().set_state(State::Deleting);
+    /// ```
+    pub fn set_state<T: std::convert::Into<crate::model::State>>(mut self, v: T) -> Self {
+        self.state = v.into();
+        self
+    }
+
+    /// Sets the value of [ip_range][crate::model::GatewayAdvertisedRoute::ip_range].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// let x = GatewayAdvertisedRoute::new().set_ip_range("example");
+    /// ```
+    pub fn set_ip_range<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.ip_range = v.into();
+        self
+    }
+
+    /// Sets the value of [priority][crate::model::GatewayAdvertisedRoute::priority].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// let x = GatewayAdvertisedRoute::new().set_priority(42);
+    /// ```
+    pub fn set_priority<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.priority = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [priority][crate::model::GatewayAdvertisedRoute::priority].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// let x = GatewayAdvertisedRoute::new().set_or_clear_priority(Some(42));
+    /// let x = GatewayAdvertisedRoute::new().set_or_clear_priority(None::<i32>);
+    /// ```
+    pub fn set_or_clear_priority<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.priority = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [recipient][crate::model::GatewayAdvertisedRoute::recipient].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// use google_cloud_networkconnectivity_v1::model::gateway_advertised_route::Recipient;
+    /// let x0 = GatewayAdvertisedRoute::new().set_recipient(Recipient::AdvertiseToHub);
+    /// ```
+    pub fn set_recipient<
+        T: std::convert::Into<crate::model::gateway_advertised_route::Recipient>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.recipient = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for GatewayAdvertisedRoute {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.networkconnectivity.v1.GatewayAdvertisedRoute"
+    }
+}
+
+/// Defines additional types related to [GatewayAdvertisedRoute].
+pub mod gateway_advertised_route {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// The recipient of an advertised route.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Recipient {
+        /// No recipient specified. By default routes are advertised to the hub.
+        Unspecified,
+        /// Advertises a route toward the hub. Other spokes reachable from this spoke
+        /// will receive the route.
+        AdvertiseToHub,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [Recipient::value] or
+        /// [Recipient::name].
+        UnknownValue(recipient::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod recipient {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl Recipient {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::AdvertiseToHub => std::option::Option::Some(1),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("RECIPIENT_UNSPECIFIED"),
+                Self::AdvertiseToHub => std::option::Option::Some("ADVERTISE_TO_HUB"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for Recipient {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for Recipient {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for Recipient {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::AdvertiseToHub,
+                _ => Self::UnknownValue(recipient::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for Recipient {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "RECIPIENT_UNSPECIFIED" => Self::Unspecified,
+                "ADVERTISE_TO_HUB" => Self::AdvertiseToHub,
+                _ => Self::UnknownValue(recipient::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for Recipient {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::AdvertiseToHub => serializer.serialize_i32(1),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for Recipient {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<Recipient>::new(
+                ".google.cloud.networkconnectivity.v1.GatewayAdvertisedRoute.Recipient",
+            ))
+        }
+    }
+}
+
+/// The request for
+/// [HubService.CreateGatewayAdvertisedRoute][google.cloud.networkconnectivity.v1.HubService.CreateGatewayAdvertisedRoute].
+///
+/// [google.cloud.networkconnectivity.v1.HubService.CreateGatewayAdvertisedRoute]: crate::client::HubService::create_gateway_advertised_route
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct CreateGatewayAdvertisedRouteRequest {
+    /// Required. The parent resource.
+    pub parent: std::string::String,
+
+    /// Required. Unique id for the route to create.
+    pub gateway_advertised_route_id: std::string::String,
+
+    /// Required. Initial values for the new gateway advertised route.
+    pub gateway_advertised_route: std::option::Option<crate::model::GatewayAdvertisedRoute>,
+
+    /// Optional. A request ID to identify requests. Specify a unique request ID so
+    /// that if you must retry your request, the server knows to ignore the request
+    /// if it has already been completed. The server guarantees that a request
+    /// doesn't result in creation of duplicate commitments for at least 60
+    /// minutes.
+    ///
+    /// For example, consider a situation where you make an initial request and
+    /// the request times out. If you make the request again with the same request
+    /// ID, the server can check to see whether the original operation
+    /// was received. If it was, the server ignores the second request. This
+    /// behavior prevents clients from mistakenly creating duplicate commitments.
+    ///
+    /// The request ID must be a valid UUID, with the exception that zero UUID is
+    /// not supported (00000000-0000-0000-0000-000000000000).
+    pub request_id: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl CreateGatewayAdvertisedRouteRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::CreateGatewayAdvertisedRouteRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::CreateGatewayAdvertisedRouteRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let spoke_id = "spoke_id";
+    /// let x = CreateGatewayAdvertisedRouteRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/spokes/{spoke_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [gateway_advertised_route_id][crate::model::CreateGatewayAdvertisedRouteRequest::gateway_advertised_route_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::CreateGatewayAdvertisedRouteRequest;
+    /// let x = CreateGatewayAdvertisedRouteRequest::new().set_gateway_advertised_route_id("example");
+    /// ```
+    pub fn set_gateway_advertised_route_id<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.gateway_advertised_route_id = v.into();
+        self
+    }
+
+    /// Sets the value of [gateway_advertised_route][crate::model::CreateGatewayAdvertisedRouteRequest::gateway_advertised_route].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::CreateGatewayAdvertisedRouteRequest;
+    /// use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// let x = CreateGatewayAdvertisedRouteRequest::new().set_gateway_advertised_route(GatewayAdvertisedRoute::default()/* use setters */);
+    /// ```
+    pub fn set_gateway_advertised_route<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::GatewayAdvertisedRoute>,
+    {
+        self.gateway_advertised_route = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [gateway_advertised_route][crate::model::CreateGatewayAdvertisedRouteRequest::gateway_advertised_route].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::CreateGatewayAdvertisedRouteRequest;
+    /// use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// let x = CreateGatewayAdvertisedRouteRequest::new().set_or_clear_gateway_advertised_route(Some(GatewayAdvertisedRoute::default()/* use setters */));
+    /// let x = CreateGatewayAdvertisedRouteRequest::new().set_or_clear_gateway_advertised_route(None::<GatewayAdvertisedRoute>);
+    /// ```
+    pub fn set_or_clear_gateway_advertised_route<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::GatewayAdvertisedRoute>,
+    {
+        self.gateway_advertised_route = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [request_id][crate::model::CreateGatewayAdvertisedRouteRequest::request_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::CreateGatewayAdvertisedRouteRequest;
+    /// let x = CreateGatewayAdvertisedRouteRequest::new().set_request_id("example");
+    /// ```
+    pub fn set_request_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.request_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for CreateGatewayAdvertisedRouteRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.networkconnectivity.v1.CreateGatewayAdvertisedRouteRequest"
+    }
+}
+
+/// The request for
+/// [HubService.GetGatewayAdvertisedRoute][google.cloud.networkconnectivity.v1.HubService.GetGatewayAdvertisedRoute].
+///
+/// [google.cloud.networkconnectivity.v1.HubService.GetGatewayAdvertisedRoute]: crate::client::HubService::get_gateway_advertised_route
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetGatewayAdvertisedRouteRequest {
+    /// Required. The name of the gateway advertised route to get.
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GetGatewayAdvertisedRouteRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetGatewayAdvertisedRouteRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::GetGatewayAdvertisedRouteRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let spoke_id = "spoke_id";
+    /// # let gateway_advertised_route_id = "gateway_advertised_route_id";
+    /// let x = GetGatewayAdvertisedRouteRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/spokes/{spoke_id}/gatewayAdvertisedRoutes/{gateway_advertised_route_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for GetGatewayAdvertisedRouteRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.networkconnectivity.v1.GetGatewayAdvertisedRouteRequest"
+    }
+}
+
+/// The request for
+/// [HubService.ListGatewayAdvertisedRoutes][google.cloud.networkconnectivity.v1.HubService.ListGatewayAdvertisedRoutes].
+///
+/// [google.cloud.networkconnectivity.v1.HubService.ListGatewayAdvertisedRoutes]: crate::client::HubService::list_gateway_advertised_routes
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListGatewayAdvertisedRoutesRequest {
+    /// Required. The parent resource's name.
+    pub parent: std::string::String,
+
+    /// Optional. The maximum number of results per page that should be returned.
+    pub page_size: i32,
+
+    /// Optional. A page token, received from a previous
+    /// `ListGatewayAdvertisedRoutes` call. Provide this to retrieve the subsequent
+    /// page.
+    ///
+    /// When paginating, all other parameters provided to
+    /// `ListGatewayAdvertisedRoutes` must match the call that provided the page
+    /// token.
+    pub page_token: std::string::String,
+
+    /// An expression that filters the list of results.
+    pub filter: std::string::String,
+
+    /// Sort the results by a certain order.
+    pub order_by: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListGatewayAdvertisedRoutesRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListGatewayAdvertisedRoutesRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::ListGatewayAdvertisedRoutesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let spoke_id = "spoke_id";
+    /// let x = ListGatewayAdvertisedRoutesRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/spokes/{spoke_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListGatewayAdvertisedRoutesRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::ListGatewayAdvertisedRoutesRequest;
+    /// let x = ListGatewayAdvertisedRoutesRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListGatewayAdvertisedRoutesRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::ListGatewayAdvertisedRoutesRequest;
+    /// let x = ListGatewayAdvertisedRoutesRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [filter][crate::model::ListGatewayAdvertisedRoutesRequest::filter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::ListGatewayAdvertisedRoutesRequest;
+    /// let x = ListGatewayAdvertisedRoutesRequest::new().set_filter("example");
+    /// ```
+    pub fn set_filter<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.filter = v.into();
+        self
+    }
+
+    /// Sets the value of [order_by][crate::model::ListGatewayAdvertisedRoutesRequest::order_by].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::ListGatewayAdvertisedRoutesRequest;
+    /// let x = ListGatewayAdvertisedRoutesRequest::new().set_order_by("example");
+    /// ```
+    pub fn set_order_by<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.order_by = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListGatewayAdvertisedRoutesRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.networkconnectivity.v1.ListGatewayAdvertisedRoutesRequest"
+    }
+}
+
+/// Response for
+/// [HubService.ListGatewayAdvertisedRoutes][google.cloud.networkconnectivity.v1.HubService.ListGatewayAdvertisedRoutes]
+/// method.
+///
+/// [google.cloud.networkconnectivity.v1.HubService.ListGatewayAdvertisedRoutes]: crate::client::HubService::list_gateway_advertised_routes
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListGatewayAdvertisedRoutesResponse {
+    /// The requested gateway advertised routes.
+    pub gateway_advertised_routes: std::vec::Vec<crate::model::GatewayAdvertisedRoute>,
+
+    /// The token for the next page of the response. To see more results,
+    /// use this value as the page_token for your next request. If this value
+    /// is empty, there are no more results.
+    pub next_page_token: std::string::String,
+
+    /// Hubs that could not be reached.
+    pub unreachable: std::vec::Vec<std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListGatewayAdvertisedRoutesResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [gateway_advertised_routes][crate::model::ListGatewayAdvertisedRoutesResponse::gateway_advertised_routes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::ListGatewayAdvertisedRoutesResponse;
+    /// use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// let x = ListGatewayAdvertisedRoutesResponse::new()
+    ///     .set_gateway_advertised_routes([
+    ///         GatewayAdvertisedRoute::default()/* use setters */,
+    ///         GatewayAdvertisedRoute::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_gateway_advertised_routes<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::GatewayAdvertisedRoute>,
+    {
+        use std::iter::Iterator;
+        self.gateway_advertised_routes = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListGatewayAdvertisedRoutesResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::ListGatewayAdvertisedRoutesResponse;
+    /// let x = ListGatewayAdvertisedRoutesResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [unreachable][crate::model::ListGatewayAdvertisedRoutesResponse::unreachable].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::ListGatewayAdvertisedRoutesResponse;
+    /// let x = ListGatewayAdvertisedRoutesResponse::new().set_unreachable(["a", "b", "c"]);
+    /// ```
+    pub fn set_unreachable<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.unreachable = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for ListGatewayAdvertisedRoutesResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.networkconnectivity.v1.ListGatewayAdvertisedRoutesResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for ListGatewayAdvertisedRoutesResponse
+{
+    type PageItem = crate::model::GatewayAdvertisedRoute;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.gateway_advertised_routes
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// The request for
+/// [HubService.UpdateGatewayAdvertisedRoute][google.cloud.networkconnectivity.v1.HubService.UpdateGatewayAdvertisedRoute].
+///
+/// [google.cloud.networkconnectivity.v1.HubService.UpdateGatewayAdvertisedRoute]: crate::client::HubService::update_gateway_advertised_route
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct UpdateGatewayAdvertisedRouteRequest {
+    /// Optional. In the case of an update to an existing group, field mask is used
+    /// to specify the fields to be overwritten. The fields specified in the
+    /// update_mask are relative to the resource, not the full request. A field is
+    /// overwritten if it is in the mask. If the user does not provide a mask, then
+    /// all fields are overwritten.
+    pub update_mask: std::option::Option<wkt::FieldMask>,
+
+    /// Required. The gateway advertised route to update.
+    ///
+    /// The gateway advertised route's `name` field is used to identify the gateway
+    /// advertised route to update. Format:
+    /// `projects/{project}/locations/{location}/spokes/{spoke}/gatewayAdvertisedRoutes/{gatewayAdvertisedRoute}`
+    pub gateway_advertised_route: std::option::Option<crate::model::GatewayAdvertisedRoute>,
+
+    /// Optional. A request ID to identify requests. Specify a unique request ID so
+    /// that if you must retry your request, the server knows to ignore the request
+    /// if it has already been completed. The server guarantees that a request
+    /// doesn't result in creation of duplicate commitments for at least 60
+    /// minutes.
+    ///
+    /// For example, consider a situation where you make an initial request and
+    /// the request times out. If you make the request again with the same request
+    /// ID, the server can check to see whether the original operation
+    /// was received. If it was, the server ignores the second request. This
+    /// behavior prevents clients from mistakenly creating duplicate commitments.
+    ///
+    /// The request ID must be a valid UUID, with the exception that zero UUID is
+    /// not supported (00000000-0000-0000-0000-000000000000).
+    pub request_id: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl UpdateGatewayAdvertisedRouteRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [update_mask][crate::model::UpdateGatewayAdvertisedRouteRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::UpdateGatewayAdvertisedRouteRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateGatewayAdvertisedRouteRequest::new().set_update_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_update_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_mask][crate::model::UpdateGatewayAdvertisedRouteRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::UpdateGatewayAdvertisedRouteRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateGatewayAdvertisedRouteRequest::new().set_or_clear_update_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = UpdateGatewayAdvertisedRouteRequest::new().set_or_clear_update_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [gateway_advertised_route][crate::model::UpdateGatewayAdvertisedRouteRequest::gateway_advertised_route].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::UpdateGatewayAdvertisedRouteRequest;
+    /// use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// let x = UpdateGatewayAdvertisedRouteRequest::new().set_gateway_advertised_route(GatewayAdvertisedRoute::default()/* use setters */);
+    /// ```
+    pub fn set_gateway_advertised_route<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::GatewayAdvertisedRoute>,
+    {
+        self.gateway_advertised_route = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [gateway_advertised_route][crate::model::UpdateGatewayAdvertisedRouteRequest::gateway_advertised_route].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::UpdateGatewayAdvertisedRouteRequest;
+    /// use google_cloud_networkconnectivity_v1::model::GatewayAdvertisedRoute;
+    /// let x = UpdateGatewayAdvertisedRouteRequest::new().set_or_clear_gateway_advertised_route(Some(GatewayAdvertisedRoute::default()/* use setters */));
+    /// let x = UpdateGatewayAdvertisedRouteRequest::new().set_or_clear_gateway_advertised_route(None::<GatewayAdvertisedRoute>);
+    /// ```
+    pub fn set_or_clear_gateway_advertised_route<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::GatewayAdvertisedRoute>,
+    {
+        self.gateway_advertised_route = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [request_id][crate::model::UpdateGatewayAdvertisedRouteRequest::request_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::UpdateGatewayAdvertisedRouteRequest;
+    /// let x = UpdateGatewayAdvertisedRouteRequest::new().set_request_id("example");
+    /// ```
+    pub fn set_request_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.request_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for UpdateGatewayAdvertisedRouteRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.networkconnectivity.v1.UpdateGatewayAdvertisedRouteRequest"
+    }
+}
+
+/// Request for
+/// [HubService.DeleteGatewayAdvertisedRoute][google.cloud.networkconnectivity.v1.HubService.DeleteGatewayAdvertisedRoute]
+/// method.
+///
+/// [google.cloud.networkconnectivity.v1.HubService.DeleteGatewayAdvertisedRoute]: crate::client::HubService::delete_gateway_advertised_route
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DeleteGatewayAdvertisedRouteRequest {
+    /// Required. The name of the gateway advertised route to delete.
+    pub name: std::string::String,
+
+    /// Optional. A request ID to identify requests. Specify a unique request ID so
+    /// that if you must retry your request, the server knows to ignore the request
+    /// if it has already been completed. The server guarantees that a request
+    /// doesn't result in creation of duplicate commitments for at least 60
+    /// minutes.
+    ///
+    /// For example, consider a situation where you make an initial request and
+    /// the request times out. If you make the request again with the same request
+    /// ID, the server can check to see whether the original operation
+    /// was received. If it was, the server ignores the second request. This
+    /// behavior prevents clients from mistakenly creating duplicate commitments.
+    ///
+    /// The request ID must be a valid UUID, with the exception that zero UUID is
+    /// not supported (00000000-0000-0000-0000-000000000000).
+    pub request_id: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl DeleteGatewayAdvertisedRouteRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::DeleteGatewayAdvertisedRouteRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::DeleteGatewayAdvertisedRouteRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let spoke_id = "spoke_id";
+    /// # let gateway_advertised_route_id = "gateway_advertised_route_id";
+    /// let x = DeleteGatewayAdvertisedRouteRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/spokes/{spoke_id}/gatewayAdvertisedRoutes/{gateway_advertised_route_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [request_id][crate::model::DeleteGatewayAdvertisedRouteRequest::request_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::DeleteGatewayAdvertisedRouteRequest;
+    /// let x = DeleteGatewayAdvertisedRouteRequest::new().set_request_id("example");
+    /// ```
+    pub fn set_request_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.request_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for DeleteGatewayAdvertisedRouteRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.networkconnectivity.v1.DeleteGatewayAdvertisedRouteRequest"
+    }
+}
+
 #[allow(missing_docs)]
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
@@ -13941,12 +15853,12 @@ pub struct LinkedProducerVpcNetwork {
     /// Optional. IP ranges allowed to be included from peering.
     pub include_export_ranges: std::vec::Vec<std::string::String>,
 
-    /// Optional. The proposed include export IP ranges waiting for hub
-    /// administration's approval.
+    /// Output only. The proposed include export IP ranges waiting for hub
+    /// administrator's approval.
     pub proposed_include_export_ranges: std::vec::Vec<std::string::String>,
 
     /// Output only. The proposed exclude export IP ranges waiting for hub
-    /// administration's approval.
+    /// administrator's approval.
     pub proposed_exclude_export_ranges: std::vec::Vec<std::string::String>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -14168,6 +16080,7 @@ impl LocationMetadata {
     /// let x = LocationMetadata::new().set_location_features([
     ///     LocationFeature::SiteToCloudSpokes,
     ///     LocationFeature::SiteToSiteSpokes,
+    ///     LocationFeature::GatewaySpokes,
     /// ]);
     /// ```
     pub fn set_location_features<T, V>(mut self, v: T) -> Self
@@ -14421,6 +16334,65 @@ impl NextHopInterconnectAttachment {
 impl wkt::message::Message for NextHopInterconnectAttachment {
     fn typename() -> &'static str {
         "type.googleapis.com/google.cloud.networkconnectivity.v1.NextHopInterconnectAttachment"
+    }
+}
+
+/// A route next hop that leads to a spoke resource.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct NextHopSpoke {
+    /// The URI of the spoke resource.
+    pub uri: std::string::String,
+
+    /// Indicates whether site-to-site data transfer is allowed for this
+    /// spoke resource. Data transfer is available only in
+    /// [supported
+    /// locations](https://cloud.google.com/network-connectivity/docs/network-connectivity-center/concepts/locations).
+    /// Whether this route is accessible to other hybrid spokes with site-to-site
+    /// data transfer enabled. If this is false, the route is only accessible to
+    /// VPC spokes of the connected Hub.
+    pub site_to_site_data_transfer: bool,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl NextHopSpoke {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [uri][crate::model::NextHopSpoke::uri].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::NextHopSpoke;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let spoke_id = "spoke_id";
+    /// let x = NextHopSpoke::new().set_uri(format!("projects/{project_id}/locations/{location_id}/spokes/{spoke_id}"));
+    /// ```
+    pub fn set_uri<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.uri = v.into();
+        self
+    }
+
+    /// Sets the value of [site_to_site_data_transfer][crate::model::NextHopSpoke::site_to_site_data_transfer].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_networkconnectivity_v1::model::NextHopSpoke;
+    /// let x = NextHopSpoke::new().set_site_to_site_data_transfer(true);
+    /// ```
+    pub fn set_site_to_site_data_transfer<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.site_to_site_data_transfer = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for NextHopSpoke {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.networkconnectivity.v1.NextHopSpoke"
     }
 }
 
@@ -18607,138 +20579,6 @@ impl<'de> serde::de::Deserialize<'de> for IPVersion {
     }
 }
 
-/// Supported features for a location
-///
-/// # Working with unknown values
-///
-/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
-/// additional enum variants at any time. Adding new variants is not considered
-/// a breaking change. Applications should write their code in anticipation of:
-///
-/// - New values appearing in future releases of the client library, **and**
-/// - New values received dynamically, without application changes.
-///
-/// Please consult the [Working with enums] section in the user guide for some
-/// guidelines.
-///
-/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub enum LocationFeature {
-    /// No publicly supported feature in this location
-    Unspecified,
-    /// Site-to-cloud spokes are supported in this location
-    SiteToCloudSpokes,
-    /// Site-to-site spokes are supported in this location
-    SiteToSiteSpokes,
-    /// If set, the enum was initialized with an unknown value.
-    ///
-    /// Applications can examine the value using [LocationFeature::value] or
-    /// [LocationFeature::name].
-    UnknownValue(location_feature::UnknownValue),
-}
-
-#[doc(hidden)]
-pub mod location_feature {
-    #[allow(unused_imports)]
-    use super::*;
-    #[derive(Clone, Debug, PartialEq)]
-    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
-}
-
-impl LocationFeature {
-    /// Gets the enum value.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the string representation of enums.
-    pub fn value(&self) -> std::option::Option<i32> {
-        match self {
-            Self::Unspecified => std::option::Option::Some(0),
-            Self::SiteToCloudSpokes => std::option::Option::Some(1),
-            Self::SiteToSiteSpokes => std::option::Option::Some(2),
-            Self::UnknownValue(u) => u.0.value(),
-        }
-    }
-
-    /// Gets the enum value as a string.
-    ///
-    /// Returns `None` if the enum contains an unknown value deserialized from
-    /// the integer representation of enums.
-    pub fn name(&self) -> std::option::Option<&str> {
-        match self {
-            Self::Unspecified => std::option::Option::Some("LOCATION_FEATURE_UNSPECIFIED"),
-            Self::SiteToCloudSpokes => std::option::Option::Some("SITE_TO_CLOUD_SPOKES"),
-            Self::SiteToSiteSpokes => std::option::Option::Some("SITE_TO_SITE_SPOKES"),
-            Self::UnknownValue(u) => u.0.name(),
-        }
-    }
-}
-
-impl std::default::Default for LocationFeature {
-    fn default() -> Self {
-        use std::convert::From;
-        Self::from(0)
-    }
-}
-
-impl std::fmt::Display for LocationFeature {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
-        wkt::internal::display_enum(f, self.name(), self.value())
-    }
-}
-
-impl std::convert::From<i32> for LocationFeature {
-    fn from(value: i32) -> Self {
-        match value {
-            0 => Self::Unspecified,
-            1 => Self::SiteToCloudSpokes,
-            2 => Self::SiteToSiteSpokes,
-            _ => Self::UnknownValue(location_feature::UnknownValue(
-                wkt::internal::UnknownEnumValue::Integer(value),
-            )),
-        }
-    }
-}
-
-impl std::convert::From<&str> for LocationFeature {
-    fn from(value: &str) -> Self {
-        use std::string::ToString;
-        match value {
-            "LOCATION_FEATURE_UNSPECIFIED" => Self::Unspecified,
-            "SITE_TO_CLOUD_SPOKES" => Self::SiteToCloudSpokes,
-            "SITE_TO_SITE_SPOKES" => Self::SiteToSiteSpokes,
-            _ => Self::UnknownValue(location_feature::UnknownValue(
-                wkt::internal::UnknownEnumValue::String(value.to_string()),
-            )),
-        }
-    }
-}
-
-impl serde::ser::Serialize for LocationFeature {
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        match self {
-            Self::Unspecified => serializer.serialize_i32(0),
-            Self::SiteToCloudSpokes => serializer.serialize_i32(1),
-            Self::SiteToSiteSpokes => serializer.serialize_i32(2),
-            Self::UnknownValue(u) => u.0.serialize(serializer),
-        }
-    }
-}
-
-impl<'de> serde::de::Deserialize<'de> for LocationFeature {
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        deserializer.deserialize_any(wkt::internal::EnumVisitor::<LocationFeature>::new(
-            ".google.cloud.networkconnectivity.v1.LocationFeature",
-        ))
-    }
-}
-
 /// The route's type
 ///
 /// # Working with unknown values
@@ -18769,6 +20609,9 @@ pub enum RouteType {
     /// derived from Border Gateway Protocol (BGP) advertisements received from an
     /// NCC hybrid spoke.
     DynamicRoute,
+    /// The route leads to a destination within the Private Service Connect
+    /// Global Google API range of the VPC network.
+    PscGlobalGapi,
     /// If set, the enum was initialized with an unknown value.
     ///
     /// Applications can examine the value using [RouteType::value] or
@@ -18795,6 +20638,7 @@ impl RouteType {
             Self::VpcPrimarySubnet => std::option::Option::Some(1),
             Self::VpcSecondarySubnet => std::option::Option::Some(2),
             Self::DynamicRoute => std::option::Option::Some(3),
+            Self::PscGlobalGapi => std::option::Option::Some(4),
             Self::UnknownValue(u) => u.0.value(),
         }
     }
@@ -18809,6 +20653,7 @@ impl RouteType {
             Self::VpcPrimarySubnet => std::option::Option::Some("VPC_PRIMARY_SUBNET"),
             Self::VpcSecondarySubnet => std::option::Option::Some("VPC_SECONDARY_SUBNET"),
             Self::DynamicRoute => std::option::Option::Some("DYNAMIC_ROUTE"),
+            Self::PscGlobalGapi => std::option::Option::Some("PSC_GLOBAL_GAPI"),
             Self::UnknownValue(u) => u.0.name(),
         }
     }
@@ -18834,6 +20679,7 @@ impl std::convert::From<i32> for RouteType {
             1 => Self::VpcPrimarySubnet,
             2 => Self::VpcSecondarySubnet,
             3 => Self::DynamicRoute,
+            4 => Self::PscGlobalGapi,
             _ => Self::UnknownValue(route_type::UnknownValue(
                 wkt::internal::UnknownEnumValue::Integer(value),
             )),
@@ -18849,6 +20695,7 @@ impl std::convert::From<&str> for RouteType {
             "VPC_PRIMARY_SUBNET" => Self::VpcPrimarySubnet,
             "VPC_SECONDARY_SUBNET" => Self::VpcSecondarySubnet,
             "DYNAMIC_ROUTE" => Self::DynamicRoute,
+            "PSC_GLOBAL_GAPI" => Self::PscGlobalGapi,
             _ => Self::UnknownValue(route_type::UnknownValue(
                 wkt::internal::UnknownEnumValue::String(value.to_string()),
             )),
@@ -18866,6 +20713,7 @@ impl serde::ser::Serialize for RouteType {
             Self::VpcPrimarySubnet => serializer.serialize_i32(1),
             Self::VpcSecondarySubnet => serializer.serialize_i32(2),
             Self::DynamicRoute => serializer.serialize_i32(3),
+            Self::PscGlobalGapi => serializer.serialize_i32(4),
             Self::UnknownValue(u) => u.0.serialize(serializer),
         }
     }
@@ -19096,6 +20944,8 @@ pub enum SpokeType {
     RouterAppliance,
     /// Spokes associated with VPC networks.
     VpcNetwork,
+    /// Spokes that are NCC gateways.
+    Gateway,
     /// Spokes that are backed by a producer VPC network.
     ProducerVpcNetwork,
     /// If set, the enum was initialized with an unknown value.
@@ -19125,6 +20975,7 @@ impl SpokeType {
             Self::InterconnectAttachment => std::option::Option::Some(2),
             Self::RouterAppliance => std::option::Option::Some(3),
             Self::VpcNetwork => std::option::Option::Some(4),
+            Self::Gateway => std::option::Option::Some(5),
             Self::ProducerVpcNetwork => std::option::Option::Some(7),
             Self::UnknownValue(u) => u.0.value(),
         }
@@ -19141,6 +20992,7 @@ impl SpokeType {
             Self::InterconnectAttachment => std::option::Option::Some("INTERCONNECT_ATTACHMENT"),
             Self::RouterAppliance => std::option::Option::Some("ROUTER_APPLIANCE"),
             Self::VpcNetwork => std::option::Option::Some("VPC_NETWORK"),
+            Self::Gateway => std::option::Option::Some("GATEWAY"),
             Self::ProducerVpcNetwork => std::option::Option::Some("PRODUCER_VPC_NETWORK"),
             Self::UnknownValue(u) => u.0.name(),
         }
@@ -19168,6 +21020,7 @@ impl std::convert::From<i32> for SpokeType {
             2 => Self::InterconnectAttachment,
             3 => Self::RouterAppliance,
             4 => Self::VpcNetwork,
+            5 => Self::Gateway,
             7 => Self::ProducerVpcNetwork,
             _ => Self::UnknownValue(spoke_type::UnknownValue(
                 wkt::internal::UnknownEnumValue::Integer(value),
@@ -19185,6 +21038,7 @@ impl std::convert::From<&str> for SpokeType {
             "INTERCONNECT_ATTACHMENT" => Self::InterconnectAttachment,
             "ROUTER_APPLIANCE" => Self::RouterAppliance,
             "VPC_NETWORK" => Self::VpcNetwork,
+            "GATEWAY" => Self::Gateway,
             "PRODUCER_VPC_NETWORK" => Self::ProducerVpcNetwork,
             _ => Self::UnknownValue(spoke_type::UnknownValue(
                 wkt::internal::UnknownEnumValue::String(value.to_string()),
@@ -19204,6 +21058,7 @@ impl serde::ser::Serialize for SpokeType {
             Self::InterconnectAttachment => serializer.serialize_i32(2),
             Self::RouterAppliance => serializer.serialize_i32(3),
             Self::VpcNetwork => serializer.serialize_i32(4),
+            Self::Gateway => serializer.serialize_i32(5),
             Self::ProducerVpcNetwork => serializer.serialize_i32(7),
             Self::UnknownValue(u) => u.0.serialize(serializer),
         }
@@ -19375,6 +21230,9 @@ pub enum PresetTopology {
     /// automatically created along with hub creation. Spokes have to join one of
     /// the groups during creation.
     Star,
+    /// Hybrid inspection has 4 groups ('non-prod', 'prod', 'services', and
+    /// 'untrusted') that are automatically created along with hub creation.
+    HybridInspection,
     /// If set, the enum was initialized with an unknown value.
     ///
     /// Applications can examine the value using [PresetTopology::value] or
@@ -19400,6 +21258,7 @@ impl PresetTopology {
             Self::Unspecified => std::option::Option::Some(0),
             Self::Mesh => std::option::Option::Some(2),
             Self::Star => std::option::Option::Some(3),
+            Self::HybridInspection => std::option::Option::Some(4),
             Self::UnknownValue(u) => u.0.value(),
         }
     }
@@ -19413,6 +21272,7 @@ impl PresetTopology {
             Self::Unspecified => std::option::Option::Some("PRESET_TOPOLOGY_UNSPECIFIED"),
             Self::Mesh => std::option::Option::Some("MESH"),
             Self::Star => std::option::Option::Some("STAR"),
+            Self::HybridInspection => std::option::Option::Some("HYBRID_INSPECTION"),
             Self::UnknownValue(u) => u.0.name(),
         }
     }
@@ -19437,6 +21297,7 @@ impl std::convert::From<i32> for PresetTopology {
             0 => Self::Unspecified,
             2 => Self::Mesh,
             3 => Self::Star,
+            4 => Self::HybridInspection,
             _ => Self::UnknownValue(preset_topology::UnknownValue(
                 wkt::internal::UnknownEnumValue::Integer(value),
             )),
@@ -19451,6 +21312,7 @@ impl std::convert::From<&str> for PresetTopology {
             "PRESET_TOPOLOGY_UNSPECIFIED" => Self::Unspecified,
             "MESH" => Self::Mesh,
             "STAR" => Self::Star,
+            "HYBRID_INSPECTION" => Self::HybridInspection,
             _ => Self::UnknownValue(preset_topology::UnknownValue(
                 wkt::internal::UnknownEnumValue::String(value.to_string()),
             )),
@@ -19467,6 +21329,7 @@ impl serde::ser::Serialize for PresetTopology {
             Self::Unspecified => serializer.serialize_i32(0),
             Self::Mesh => serializer.serialize_i32(2),
             Self::Star => serializer.serialize_i32(3),
+            Self::HybridInspection => serializer.serialize_i32(4),
             Self::UnknownValue(u) => u.0.serialize(serializer),
         }
     }
@@ -19479,6 +21342,152 @@ impl<'de> serde::de::Deserialize<'de> for PresetTopology {
     {
         deserializer.deserialize_any(wkt::internal::EnumVisitor::<PresetTopology>::new(
             ".google.cloud.networkconnectivity.v1.PresetTopology",
+        ))
+    }
+}
+
+/// Supported features for a location
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum LocationFeature {
+    /// No publicly supported feature in this location
+    Unspecified,
+    /// Site-to-cloud spokes are supported in this location
+    SiteToCloudSpokes,
+    /// Site-to-site spokes are supported in this location
+    SiteToSiteSpokes,
+    /// Gateway spokes are supported in this location.
+    GatewaySpokes,
+    /// Supports transports in this location.
+    Transports,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [LocationFeature::value] or
+    /// [LocationFeature::name].
+    UnknownValue(location_feature::UnknownValue),
+}
+
+#[doc(hidden)]
+pub mod location_feature {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+impl LocationFeature {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::SiteToCloudSpokes => std::option::Option::Some(1),
+            Self::SiteToSiteSpokes => std::option::Option::Some(2),
+            Self::GatewaySpokes => std::option::Option::Some(3),
+            Self::Transports => std::option::Option::Some(4),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => std::option::Option::Some("LOCATION_FEATURE_UNSPECIFIED"),
+            Self::SiteToCloudSpokes => std::option::Option::Some("SITE_TO_CLOUD_SPOKES"),
+            Self::SiteToSiteSpokes => std::option::Option::Some("SITE_TO_SITE_SPOKES"),
+            Self::GatewaySpokes => std::option::Option::Some("GATEWAY_SPOKES"),
+            Self::Transports => std::option::Option::Some("TRANSPORTS"),
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+impl std::default::Default for LocationFeature {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+impl std::fmt::Display for LocationFeature {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+impl std::convert::From<i32> for LocationFeature {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::SiteToCloudSpokes,
+            2 => Self::SiteToSiteSpokes,
+            3 => Self::GatewaySpokes,
+            4 => Self::Transports,
+            _ => Self::UnknownValue(location_feature::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+impl std::convert::From<&str> for LocationFeature {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "LOCATION_FEATURE_UNSPECIFIED" => Self::Unspecified,
+            "SITE_TO_CLOUD_SPOKES" => Self::SiteToCloudSpokes,
+            "SITE_TO_SITE_SPOKES" => Self::SiteToSiteSpokes,
+            "GATEWAY_SPOKES" => Self::GatewaySpokes,
+            "TRANSPORTS" => Self::Transports,
+            _ => Self::UnknownValue(location_feature::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+impl serde::ser::Serialize for LocationFeature {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::SiteToCloudSpokes => serializer.serialize_i32(1),
+            Self::SiteToSiteSpokes => serializer.serialize_i32(2),
+            Self::GatewaySpokes => serializer.serialize_i32(3),
+            Self::Transports => serializer.serialize_i32(4),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> serde::de::Deserialize<'de> for LocationFeature {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<LocationFeature>::new(
+            ".google.cloud.networkconnectivity.v1.LocationFeature",
         ))
     }
 }

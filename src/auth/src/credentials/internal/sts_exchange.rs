@@ -15,6 +15,7 @@
 use crate::{
     constants::{ACCESS_TOKEN_TYPE, TOKEN_EXCHANGE_GRANT_TYPE},
     credentials::errors::{self, CredentialsError},
+    http_client::client_builder,
 };
 use base64::Engine;
 use serde::Deserialize;
@@ -104,7 +105,7 @@ impl STSHandler {
         headers: http::HeaderMap,
         params: HashMap<&str, String>,
     ) -> Result<TokenResponse> {
-        let mut client_builder = reqwest::Client::builder();
+        let mut client_builder = client_builder();
 
         if let Some(path) = self.ca_cert_path {
             client_builder = add_root_cert(client_builder, path).await?;

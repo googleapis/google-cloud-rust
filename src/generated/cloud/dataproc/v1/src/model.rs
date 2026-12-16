@@ -3184,6 +3184,3582 @@ impl wkt::message::Message for PySparkNotebookBatch {
     }
 }
 
+/// A request to get the summary of Spark Applications
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSparkApplicationsRequest {
+    /// Required. The fully qualified name of the batch to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID"
+    pub parent: std::string::String,
+
+    /// Optional. Maximum number of applications to return in each response.
+    /// The service may return fewer than this.
+    /// The default page size is 10; the maximum page size is 100.
+    pub page_size: i32,
+
+    /// Optional. A page token received from a previous `SearchSparkApplications`
+    /// call. Provide this token to retrieve the subsequent page.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSparkApplicationsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::SearchSparkApplicationsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = SearchSparkApplicationsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::SearchSparkApplicationsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationsRequest;
+    /// let x = SearchSparkApplicationsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::SearchSparkApplicationsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationsRequest;
+    /// let x = SearchSparkApplicationsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSparkApplicationsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSparkApplicationsRequest"
+    }
+}
+
+/// A list of summary of Spark Applications
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSparkApplicationsResponse {
+    /// Output only. High level information corresponding to an application.
+    pub spark_applications: std::vec::Vec<crate::model::SparkApplication>,
+
+    /// This token is included in the response if there are more
+    /// results to fetch. To fetch additional results, provide this value as the
+    /// page_token in a subsequent SearchSparkApplicationsRequest.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSparkApplicationsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_applications][crate::model::SearchSparkApplicationsResponse::spark_applications].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationsResponse;
+    /// use google_cloud_dataproc_v1::model::SparkApplication;
+    /// let x = SearchSparkApplicationsResponse::new()
+    ///     .set_spark_applications([
+    ///         SparkApplication::default()/* use setters */,
+    ///         SparkApplication::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_spark_applications<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::SparkApplication>,
+    {
+        use std::iter::Iterator;
+        self.spark_applications = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::SearchSparkApplicationsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationsResponse;
+    /// let x = SearchSparkApplicationsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSparkApplicationsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSparkApplicationsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse for SearchSparkApplicationsResponse {
+    type PageItem = crate::model::SparkApplication;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.spark_applications
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// A request to get the summary of a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSparkApplicationRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSparkApplicationRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AccessSparkApplicationRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = AccessSparkApplicationRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::AccessSparkApplicationRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = AccessSparkApplicationRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSparkApplicationRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSparkApplicationRequest"
+    }
+}
+
+/// A summary of Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSparkApplicationResponse {
+    /// Output only. High level information corresponding to an application.
+    pub application: std::option::Option<crate::model::ApplicationInfo>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSparkApplicationResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [application][crate::model::AccessSparkApplicationResponse::application].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationResponse;
+    /// use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// let x = AccessSparkApplicationResponse::new().set_application(ApplicationInfo::default()/* use setters */);
+    /// ```
+    pub fn set_application<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ApplicationInfo>,
+    {
+        self.application = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [application][crate::model::AccessSparkApplicationResponse::application].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationResponse;
+    /// use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// let x = AccessSparkApplicationResponse::new().set_or_clear_application(Some(ApplicationInfo::default()/* use setters */));
+    /// let x = AccessSparkApplicationResponse::new().set_or_clear_application(None::<ApplicationInfo>);
+    /// ```
+    pub fn set_or_clear_application<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ApplicationInfo>,
+    {
+        self.application = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSparkApplicationResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSparkApplicationResponse"
+    }
+}
+
+/// A request to get the Jobs of a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSparkApplicationJobsRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    /// Optional. List only jobs in the specific state.
+    pub job_status: std::option::Option<crate::model::JobExecutionStatus>,
+
+    /// Optional. Maximum number of jobs to return in each response.
+    /// The service may return fewer than this.
+    /// The default page size is 10; the maximum page size is 100.
+    pub page_size: i32,
+
+    /// Optional. A page token received from a previous SearchSparkApplicationJobs
+    /// call. Provide this token to retrieve the subsequent page.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSparkApplicationJobsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SearchSparkApplicationJobsRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationJobsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SearchSparkApplicationJobsRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SearchSparkApplicationJobsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationJobsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = SearchSparkApplicationJobsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [job_status][crate::model::SearchSparkApplicationJobsRequest::job_status].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationJobsRequest;
+    /// use google_cloud_dataproc_v1::model::JobExecutionStatus;
+    /// let x0 = SearchSparkApplicationJobsRequest::new().set_job_status(JobExecutionStatus::Running);
+    /// let x1 = SearchSparkApplicationJobsRequest::new().set_job_status(JobExecutionStatus::Succeeded);
+    /// let x2 = SearchSparkApplicationJobsRequest::new().set_job_status(JobExecutionStatus::Failed);
+    /// ```
+    pub fn set_job_status<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::JobExecutionStatus>,
+    {
+        self.job_status = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [job_status][crate::model::SearchSparkApplicationJobsRequest::job_status].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationJobsRequest;
+    /// use google_cloud_dataproc_v1::model::JobExecutionStatus;
+    /// let x0 = SearchSparkApplicationJobsRequest::new().set_or_clear_job_status(Some(JobExecutionStatus::Running));
+    /// let x1 = SearchSparkApplicationJobsRequest::new().set_or_clear_job_status(Some(JobExecutionStatus::Succeeded));
+    /// let x2 = SearchSparkApplicationJobsRequest::new().set_or_clear_job_status(Some(JobExecutionStatus::Failed));
+    /// let x_none = SearchSparkApplicationJobsRequest::new().set_or_clear_job_status(None::<JobExecutionStatus>);
+    /// ```
+    pub fn set_or_clear_job_status<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::JobExecutionStatus>,
+    {
+        self.job_status = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::SearchSparkApplicationJobsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationJobsRequest;
+    /// let x = SearchSparkApplicationJobsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::SearchSparkApplicationJobsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationJobsRequest;
+    /// let x = SearchSparkApplicationJobsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSparkApplicationJobsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSparkApplicationJobsRequest"
+    }
+}
+
+/// A list of Jobs associated with a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSparkApplicationJobsResponse {
+    /// Output only. Data corresponding to a spark job.
+    pub spark_application_jobs: std::vec::Vec<crate::model::JobData>,
+
+    /// This token is included in the response if there are more
+    /// results to fetch. To fetch additional results, provide this value as the
+    /// page_token in a subsequent SearchSparkApplicationJobsRequest.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSparkApplicationJobsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_application_jobs][crate::model::SearchSparkApplicationJobsResponse::spark_application_jobs].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationJobsResponse;
+    /// use google_cloud_dataproc_v1::model::JobData;
+    /// let x = SearchSparkApplicationJobsResponse::new()
+    ///     .set_spark_application_jobs([
+    ///         JobData::default()/* use setters */,
+    ///         JobData::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_spark_application_jobs<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::JobData>,
+    {
+        use std::iter::Iterator;
+        self.spark_application_jobs = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::SearchSparkApplicationJobsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationJobsResponse;
+    /// let x = SearchSparkApplicationJobsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSparkApplicationJobsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSparkApplicationJobsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for SearchSparkApplicationJobsResponse
+{
+    type PageItem = crate::model::JobData;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.spark_application_jobs
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// A request to get details of a particular job associated with a Spark
+/// Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSparkApplicationJobRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Job ID to fetch data for.
+    pub job_id: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSparkApplicationJobRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AccessSparkApplicationJobRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationJobRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = AccessSparkApplicationJobRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::AccessSparkApplicationJobRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationJobRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = AccessSparkApplicationJobRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [job_id][crate::model::AccessSparkApplicationJobRequest::job_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationJobRequest;
+    /// let x = AccessSparkApplicationJobRequest::new().set_job_id(42);
+    /// ```
+    pub fn set_job_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.job_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSparkApplicationJobRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSparkApplicationJobRequest"
+    }
+}
+
+/// Details of a particular job associated with Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSparkApplicationJobResponse {
+    /// Output only. Data corresponding to a spark job.
+    pub job_data: std::option::Option<crate::model::JobData>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSparkApplicationJobResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [job_data][crate::model::AccessSparkApplicationJobResponse::job_data].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationJobResponse;
+    /// use google_cloud_dataproc_v1::model::JobData;
+    /// let x = AccessSparkApplicationJobResponse::new().set_job_data(JobData::default()/* use setters */);
+    /// ```
+    pub fn set_job_data<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::JobData>,
+    {
+        self.job_data = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [job_data][crate::model::AccessSparkApplicationJobResponse::job_data].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationJobResponse;
+    /// use google_cloud_dataproc_v1::model::JobData;
+    /// let x = AccessSparkApplicationJobResponse::new().set_or_clear_job_data(Some(JobData::default()/* use setters */));
+    /// let x = AccessSparkApplicationJobResponse::new().set_or_clear_job_data(None::<JobData>);
+    /// ```
+    pub fn set_or_clear_job_data<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::JobData>,
+    {
+        self.job_data = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSparkApplicationJobResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSparkApplicationJobResponse"
+    }
+}
+
+/// A request to get the Stages of a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSparkApplicationStagesRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    /// Optional. List only stages in the given state.
+    pub stage_status: crate::model::StageStatus,
+
+    /// Optional. Maximum number of stages (paging based on stage_id) to return in
+    /// each response. The service may return fewer than this. The default page
+    /// size is 10; the maximum page size is 100.
+    pub page_size: i32,
+
+    /// Optional. A page token received from a previous
+    /// `SearchSparkApplicationStages` call. Provide this token to retrieve the
+    /// subsequent page.
+    pub page_token: std::string::String,
+
+    /// Optional. The list of summary metrics fields to include. Empty list will
+    /// default to skip all summary metrics fields. Example, if the response should
+    /// include TaskQuantileMetrics, the request should have
+    /// `task_quantile_metrics` in summary_metrics_mask field
+    pub summary_metrics_mask: std::option::Option<wkt::FieldMask>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSparkApplicationStagesRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SearchSparkApplicationStagesRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStagesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SearchSparkApplicationStagesRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SearchSparkApplicationStagesRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStagesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = SearchSparkApplicationStagesRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_status][crate::model::SearchSparkApplicationStagesRequest::stage_status].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStagesRequest;
+    /// use google_cloud_dataproc_v1::model::StageStatus;
+    /// let x0 = SearchSparkApplicationStagesRequest::new().set_stage_status(StageStatus::Active);
+    /// let x1 = SearchSparkApplicationStagesRequest::new().set_stage_status(StageStatus::Complete);
+    /// let x2 = SearchSparkApplicationStagesRequest::new().set_stage_status(StageStatus::Failed);
+    /// ```
+    pub fn set_stage_status<T: std::convert::Into<crate::model::StageStatus>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.stage_status = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::SearchSparkApplicationStagesRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStagesRequest;
+    /// let x = SearchSparkApplicationStagesRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::SearchSparkApplicationStagesRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStagesRequest;
+    /// let x = SearchSparkApplicationStagesRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [summary_metrics_mask][crate::model::SearchSparkApplicationStagesRequest::summary_metrics_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStagesRequest;
+    /// use wkt::FieldMask;
+    /// let x = SearchSparkApplicationStagesRequest::new().set_summary_metrics_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_summary_metrics_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.summary_metrics_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [summary_metrics_mask][crate::model::SearchSparkApplicationStagesRequest::summary_metrics_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStagesRequest;
+    /// use wkt::FieldMask;
+    /// let x = SearchSparkApplicationStagesRequest::new().set_or_clear_summary_metrics_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = SearchSparkApplicationStagesRequest::new().set_or_clear_summary_metrics_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_summary_metrics_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.summary_metrics_mask = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSparkApplicationStagesRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSparkApplicationStagesRequest"
+    }
+}
+
+/// A list of stages associated with a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSparkApplicationStagesResponse {
+    /// Output only. Data corresponding to a stage.
+    pub spark_application_stages: std::vec::Vec<crate::model::StageData>,
+
+    /// This token is included in the response if there are more
+    /// results to fetch. To fetch additional results, provide this value as the
+    /// `page_token` in a subsequent `SearchSparkApplicationStagesRequest`.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSparkApplicationStagesResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_application_stages][crate::model::SearchSparkApplicationStagesResponse::spark_application_stages].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStagesResponse;
+    /// use google_cloud_dataproc_v1::model::StageData;
+    /// let x = SearchSparkApplicationStagesResponse::new()
+    ///     .set_spark_application_stages([
+    ///         StageData::default()/* use setters */,
+    ///         StageData::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_spark_application_stages<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::StageData>,
+    {
+        use std::iter::Iterator;
+        self.spark_application_stages = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::SearchSparkApplicationStagesResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStagesResponse;
+    /// let x = SearchSparkApplicationStagesResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSparkApplicationStagesResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSparkApplicationStagesResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for SearchSparkApplicationStagesResponse
+{
+    type PageItem = crate::model::StageData;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.spark_application_stages
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// A request to get a list of Stage Attempts for a stage of a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSparkApplicationStageAttemptsRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Stage ID for which attempts are to be fetched
+    pub stage_id: i64,
+
+    /// Optional. Maximum number of stage attempts (paging based on
+    /// stage_attempt_id) to return in each response. The service may return fewer
+    /// than this. The default page size is 10; the maximum page size is 100.
+    pub page_size: i32,
+
+    /// Optional. A page token received from a previous
+    /// `SearchSparkApplicationStageAttempts` call. Provide this token to
+    /// retrieve the subsequent page.
+    pub page_token: std::string::String,
+
+    /// Optional. The list of summary metrics fields to include. Empty list will
+    /// default to skip all summary metrics fields. Example, if the response should
+    /// include TaskQuantileMetrics, the request should have
+    /// `task_quantile_metrics` in summary_metrics_mask field
+    pub summary_metrics_mask: std::option::Option<wkt::FieldMask>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSparkApplicationStageAttemptsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SearchSparkApplicationStageAttemptsRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStageAttemptsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SearchSparkApplicationStageAttemptsRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SearchSparkApplicationStageAttemptsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStageAttemptsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = SearchSparkApplicationStageAttemptsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_id][crate::model::SearchSparkApplicationStageAttemptsRequest::stage_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStageAttemptsRequest;
+    /// let x = SearchSparkApplicationStageAttemptsRequest::new().set_stage_id(42);
+    /// ```
+    pub fn set_stage_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.stage_id = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::SearchSparkApplicationStageAttemptsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStageAttemptsRequest;
+    /// let x = SearchSparkApplicationStageAttemptsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::SearchSparkApplicationStageAttemptsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStageAttemptsRequest;
+    /// let x = SearchSparkApplicationStageAttemptsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [summary_metrics_mask][crate::model::SearchSparkApplicationStageAttemptsRequest::summary_metrics_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStageAttemptsRequest;
+    /// use wkt::FieldMask;
+    /// let x = SearchSparkApplicationStageAttemptsRequest::new().set_summary_metrics_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_summary_metrics_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.summary_metrics_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [summary_metrics_mask][crate::model::SearchSparkApplicationStageAttemptsRequest::summary_metrics_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStageAttemptsRequest;
+    /// use wkt::FieldMask;
+    /// let x = SearchSparkApplicationStageAttemptsRequest::new().set_or_clear_summary_metrics_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = SearchSparkApplicationStageAttemptsRequest::new().set_or_clear_summary_metrics_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_summary_metrics_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.summary_metrics_mask = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSparkApplicationStageAttemptsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSparkApplicationStageAttemptsRequest"
+    }
+}
+
+/// A list of Stage Attempts for a Stage of a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSparkApplicationStageAttemptsResponse {
+    /// Output only. Data corresponding to a stage attempts
+    pub spark_application_stage_attempts: std::vec::Vec<crate::model::StageData>,
+
+    /// This token is included in the response if there are more
+    /// results to fetch. To fetch additional results, provide this value as the
+    /// `page_token` in a subsequent
+    /// `SearchSparkApplicationStageAttemptsRequest`.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSparkApplicationStageAttemptsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_application_stage_attempts][crate::model::SearchSparkApplicationStageAttemptsResponse::spark_application_stage_attempts].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStageAttemptsResponse;
+    /// use google_cloud_dataproc_v1::model::StageData;
+    /// let x = SearchSparkApplicationStageAttemptsResponse::new()
+    ///     .set_spark_application_stage_attempts([
+    ///         StageData::default()/* use setters */,
+    ///         StageData::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_spark_application_stage_attempts<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::StageData>,
+    {
+        use std::iter::Iterator;
+        self.spark_application_stage_attempts = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::SearchSparkApplicationStageAttemptsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStageAttemptsResponse;
+    /// let x = SearchSparkApplicationStageAttemptsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSparkApplicationStageAttemptsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSparkApplicationStageAttemptsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for SearchSparkApplicationStageAttemptsResponse
+{
+    type PageItem = crate::model::StageData;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.spark_application_stage_attempts
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// A request to get a Stage Attempt for a stage of a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSparkApplicationStageAttemptRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Stage ID
+    pub stage_id: i64,
+
+    /// Required. Stage Attempt ID
+    pub stage_attempt_id: i32,
+
+    /// Optional. The list of summary metrics fields to include. Empty list will
+    /// default to skip all summary metrics fields. Example, if the response should
+    /// include TaskQuantileMetrics, the request should have
+    /// `task_quantile_metrics` in summary_metrics_mask field
+    pub summary_metrics_mask: std::option::Option<wkt::FieldMask>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSparkApplicationStageAttemptRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AccessSparkApplicationStageAttemptRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationStageAttemptRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = AccessSparkApplicationStageAttemptRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::AccessSparkApplicationStageAttemptRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationStageAttemptRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = AccessSparkApplicationStageAttemptRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_id][crate::model::AccessSparkApplicationStageAttemptRequest::stage_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationStageAttemptRequest;
+    /// let x = AccessSparkApplicationStageAttemptRequest::new().set_stage_id(42);
+    /// ```
+    pub fn set_stage_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.stage_id = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_attempt_id][crate::model::AccessSparkApplicationStageAttemptRequest::stage_attempt_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationStageAttemptRequest;
+    /// let x = AccessSparkApplicationStageAttemptRequest::new().set_stage_attempt_id(42);
+    /// ```
+    pub fn set_stage_attempt_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.stage_attempt_id = v.into();
+        self
+    }
+
+    /// Sets the value of [summary_metrics_mask][crate::model::AccessSparkApplicationStageAttemptRequest::summary_metrics_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationStageAttemptRequest;
+    /// use wkt::FieldMask;
+    /// let x = AccessSparkApplicationStageAttemptRequest::new().set_summary_metrics_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_summary_metrics_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.summary_metrics_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [summary_metrics_mask][crate::model::AccessSparkApplicationStageAttemptRequest::summary_metrics_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationStageAttemptRequest;
+    /// use wkt::FieldMask;
+    /// let x = AccessSparkApplicationStageAttemptRequest::new().set_or_clear_summary_metrics_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = AccessSparkApplicationStageAttemptRequest::new().set_or_clear_summary_metrics_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_summary_metrics_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.summary_metrics_mask = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSparkApplicationStageAttemptRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSparkApplicationStageAttemptRequest"
+    }
+}
+
+/// Stage Attempt for a Stage of a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSparkApplicationStageAttemptResponse {
+    /// Output only. Data corresponding to a stage.
+    pub stage_data: std::option::Option<crate::model::StageData>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSparkApplicationStageAttemptResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [stage_data][crate::model::AccessSparkApplicationStageAttemptResponse::stage_data].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationStageAttemptResponse;
+    /// use google_cloud_dataproc_v1::model::StageData;
+    /// let x = AccessSparkApplicationStageAttemptResponse::new().set_stage_data(StageData::default()/* use setters */);
+    /// ```
+    pub fn set_stage_data<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::StageData>,
+    {
+        self.stage_data = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [stage_data][crate::model::AccessSparkApplicationStageAttemptResponse::stage_data].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationStageAttemptResponse;
+    /// use google_cloud_dataproc_v1::model::StageData;
+    /// let x = AccessSparkApplicationStageAttemptResponse::new().set_or_clear_stage_data(Some(StageData::default()/* use setters */));
+    /// let x = AccessSparkApplicationStageAttemptResponse::new().set_or_clear_stage_data(None::<StageData>);
+    /// ```
+    pub fn set_or_clear_stage_data<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::StageData>,
+    {
+        self.stage_data = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSparkApplicationStageAttemptResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSparkApplicationStageAttemptResponse"
+    }
+}
+
+/// Request to get tasks for a stage of a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSparkApplicationStageAttemptTasksRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Stage ID
+    pub stage_id: i64,
+
+    /// Required. Stage Attempt ID
+    pub stage_attempt_id: i32,
+
+    /// Optional. Maximum number of tasks to return in each response.
+    /// The service may return fewer than this.
+    /// The default page size is 10; the maximum page size is 1000.
+    pub page_size: i32,
+
+    /// Optional. A page token received from a previous
+    /// `SearchSparkApplicationStageAttemptTasks` call. Provide this token to
+    /// retrieve the subsequent page.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSparkApplicationStageAttemptTasksRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SearchSparkApplicationStageAttemptTasksRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStageAttemptTasksRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SearchSparkApplicationStageAttemptTasksRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SearchSparkApplicationStageAttemptTasksRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStageAttemptTasksRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = SearchSparkApplicationStageAttemptTasksRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_id][crate::model::SearchSparkApplicationStageAttemptTasksRequest::stage_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStageAttemptTasksRequest;
+    /// let x = SearchSparkApplicationStageAttemptTasksRequest::new().set_stage_id(42);
+    /// ```
+    pub fn set_stage_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.stage_id = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_attempt_id][crate::model::SearchSparkApplicationStageAttemptTasksRequest::stage_attempt_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStageAttemptTasksRequest;
+    /// let x = SearchSparkApplicationStageAttemptTasksRequest::new().set_stage_attempt_id(42);
+    /// ```
+    pub fn set_stage_attempt_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.stage_attempt_id = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::SearchSparkApplicationStageAttemptTasksRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStageAttemptTasksRequest;
+    /// let x = SearchSparkApplicationStageAttemptTasksRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::SearchSparkApplicationStageAttemptTasksRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStageAttemptTasksRequest;
+    /// let x = SearchSparkApplicationStageAttemptTasksRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSparkApplicationStageAttemptTasksRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSparkApplicationStageAttemptTasksRequest"
+    }
+}
+
+/// List of tasks for a stage of a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSparkApplicationStageAttemptTasksResponse {
+    /// Output only. Data corresponding to tasks created by spark.
+    pub spark_application_stage_attempt_tasks: std::vec::Vec<crate::model::TaskData>,
+
+    /// This token is included in the response if there are more
+    /// results to fetch. To fetch additional results, provide this value as the
+    /// `page_token` in a subsequent
+    /// `SearchSparkApplicationStageAttemptTasksRequest`.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSparkApplicationStageAttemptTasksResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_application_stage_attempt_tasks][crate::model::SearchSparkApplicationStageAttemptTasksResponse::spark_application_stage_attempt_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStageAttemptTasksResponse;
+    /// use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = SearchSparkApplicationStageAttemptTasksResponse::new()
+    ///     .set_spark_application_stage_attempt_tasks([
+    ///         TaskData::default()/* use setters */,
+    ///         TaskData::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_spark_application_stage_attempt_tasks<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::TaskData>,
+    {
+        use std::iter::Iterator;
+        self.spark_application_stage_attempt_tasks = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::SearchSparkApplicationStageAttemptTasksResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationStageAttemptTasksResponse;
+    /// let x = SearchSparkApplicationStageAttemptTasksResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSparkApplicationStageAttemptTasksResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSparkApplicationStageAttemptTasksResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for SearchSparkApplicationStageAttemptTasksResponse
+{
+    type PageItem = crate::model::TaskData;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.spark_application_stage_attempt_tasks
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Request to get executors for a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSparkApplicationExecutorsRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    /// Optional. Filter to select whether active/ dead or all executors should be
+    /// selected.
+    pub executor_status: crate::model::ExecutorStatus,
+
+    /// Optional. Maximum number of executors to return in each response.
+    /// The service may return fewer than this.
+    /// The default page size is 10; the maximum page size is 100.
+    pub page_size: i32,
+
+    /// Optional. A page token received from a previous
+    /// `SearchSparkApplicationExecutors` call. Provide this token to
+    /// retrieve the subsequent page.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSparkApplicationExecutorsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SearchSparkApplicationExecutorsRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationExecutorsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SearchSparkApplicationExecutorsRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SearchSparkApplicationExecutorsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationExecutorsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = SearchSparkApplicationExecutorsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [executor_status][crate::model::SearchSparkApplicationExecutorsRequest::executor_status].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationExecutorsRequest;
+    /// use google_cloud_dataproc_v1::model::ExecutorStatus;
+    /// let x0 = SearchSparkApplicationExecutorsRequest::new().set_executor_status(ExecutorStatus::Active);
+    /// let x1 = SearchSparkApplicationExecutorsRequest::new().set_executor_status(ExecutorStatus::Dead);
+    /// ```
+    pub fn set_executor_status<T: std::convert::Into<crate::model::ExecutorStatus>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.executor_status = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::SearchSparkApplicationExecutorsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationExecutorsRequest;
+    /// let x = SearchSparkApplicationExecutorsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::SearchSparkApplicationExecutorsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationExecutorsRequest;
+    /// let x = SearchSparkApplicationExecutorsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSparkApplicationExecutorsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSparkApplicationExecutorsRequest"
+    }
+}
+
+/// List of Executors associated with a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSparkApplicationExecutorsResponse {
+    /// Details about executors used by the application.
+    pub spark_application_executors: std::vec::Vec<crate::model::ExecutorSummary>,
+
+    /// This token is included in the response if there are more
+    /// results to fetch. To fetch additional results, provide this value as the
+    /// `page_token` in a subsequent `SearchSparkApplicationExecutorsRequest`.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSparkApplicationExecutorsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_application_executors][crate::model::SearchSparkApplicationExecutorsResponse::spark_application_executors].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationExecutorsResponse;
+    /// use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = SearchSparkApplicationExecutorsResponse::new()
+    ///     .set_spark_application_executors([
+    ///         ExecutorSummary::default()/* use setters */,
+    ///         ExecutorSummary::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_spark_application_executors<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::ExecutorSummary>,
+    {
+        use std::iter::Iterator;
+        self.spark_application_executors = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::SearchSparkApplicationExecutorsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationExecutorsResponse;
+    /// let x = SearchSparkApplicationExecutorsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSparkApplicationExecutorsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSparkApplicationExecutorsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for SearchSparkApplicationExecutorsResponse
+{
+    type PageItem = crate::model::ExecutorSummary;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.spark_application_executors
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Request to get executor summary with respect to a spark stage attempt.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSparkApplicationExecutorStageSummaryRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Stage ID
+    pub stage_id: i64,
+
+    /// Required. Stage Attempt ID
+    pub stage_attempt_id: i32,
+
+    /// Optional. Maximum number of executors to return in each response.
+    /// The service may return fewer than this.
+    /// The default page size is 10; the maximum page size is 100.
+    pub page_size: i32,
+
+    /// Optional. A page token received from a previous
+    /// `SearchSparkApplicationExecutorStageSummary` call. Provide this token to
+    /// retrieve the subsequent page.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSparkApplicationExecutorStageSummaryRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SearchSparkApplicationExecutorStageSummaryRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationExecutorStageSummaryRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SearchSparkApplicationExecutorStageSummaryRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SearchSparkApplicationExecutorStageSummaryRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationExecutorStageSummaryRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = SearchSparkApplicationExecutorStageSummaryRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_id][crate::model::SearchSparkApplicationExecutorStageSummaryRequest::stage_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationExecutorStageSummaryRequest;
+    /// let x = SearchSparkApplicationExecutorStageSummaryRequest::new().set_stage_id(42);
+    /// ```
+    pub fn set_stage_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.stage_id = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_attempt_id][crate::model::SearchSparkApplicationExecutorStageSummaryRequest::stage_attempt_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationExecutorStageSummaryRequest;
+    /// let x = SearchSparkApplicationExecutorStageSummaryRequest::new().set_stage_attempt_id(42);
+    /// ```
+    pub fn set_stage_attempt_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.stage_attempt_id = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::SearchSparkApplicationExecutorStageSummaryRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationExecutorStageSummaryRequest;
+    /// let x = SearchSparkApplicationExecutorStageSummaryRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::SearchSparkApplicationExecutorStageSummaryRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationExecutorStageSummaryRequest;
+    /// let x = SearchSparkApplicationExecutorStageSummaryRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSparkApplicationExecutorStageSummaryRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSparkApplicationExecutorStageSummaryRequest"
+    }
+}
+
+/// List of Executors associated with a Spark Application Stage.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSparkApplicationExecutorStageSummaryResponse {
+    /// Details about executors used by the application stage.
+    pub spark_application_stage_executors: std::vec::Vec<crate::model::ExecutorStageSummary>,
+
+    /// This token is included in the response if there are more
+    /// results to fetch. To fetch additional results, provide this value as the
+    /// `page_token` in a subsequent
+    /// `SearchSparkApplicationExecutorStageSummaryRequest`.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSparkApplicationExecutorStageSummaryResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_application_stage_executors][crate::model::SearchSparkApplicationExecutorStageSummaryResponse::spark_application_stage_executors].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationExecutorStageSummaryResponse;
+    /// use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = SearchSparkApplicationExecutorStageSummaryResponse::new()
+    ///     .set_spark_application_stage_executors([
+    ///         ExecutorStageSummary::default()/* use setters */,
+    ///         ExecutorStageSummary::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_spark_application_stage_executors<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::ExecutorStageSummary>,
+    {
+        use std::iter::Iterator;
+        self.spark_application_stage_executors = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::SearchSparkApplicationExecutorStageSummaryResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationExecutorStageSummaryResponse;
+    /// let x = SearchSparkApplicationExecutorStageSummaryResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSparkApplicationExecutorStageSummaryResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSparkApplicationExecutorStageSummaryResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for SearchSparkApplicationExecutorStageSummaryResponse
+{
+    type PageItem = crate::model::ExecutorStageSummary;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.spark_application_stage_executors
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Request to get all queries for a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSparkApplicationSqlQueriesRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    /// Optional. Lists/ hides details of Spark plan nodes. True is set to list and
+    /// false to hide.
+    pub details: bool,
+
+    /// Optional. Enables/ disables physical plan description on demand
+    pub plan_description: bool,
+
+    /// Optional. Maximum number of queries to return in each response.
+    /// The service may return fewer than this.
+    /// The default page size is 10; the maximum page size is 100.
+    pub page_size: i32,
+
+    /// Optional. A page token received from a previous
+    /// `SearchSparkApplicationSqlQueries` call. Provide this token to
+    /// retrieve the subsequent page.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSparkApplicationSqlQueriesRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SearchSparkApplicationSqlQueriesRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationSqlQueriesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SearchSparkApplicationSqlQueriesRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SearchSparkApplicationSqlQueriesRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationSqlQueriesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = SearchSparkApplicationSqlQueriesRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [details][crate::model::SearchSparkApplicationSqlQueriesRequest::details].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationSqlQueriesRequest;
+    /// let x = SearchSparkApplicationSqlQueriesRequest::new().set_details(true);
+    /// ```
+    pub fn set_details<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.details = v.into();
+        self
+    }
+
+    /// Sets the value of [plan_description][crate::model::SearchSparkApplicationSqlQueriesRequest::plan_description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationSqlQueriesRequest;
+    /// let x = SearchSparkApplicationSqlQueriesRequest::new().set_plan_description(true);
+    /// ```
+    pub fn set_plan_description<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.plan_description = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::SearchSparkApplicationSqlQueriesRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationSqlQueriesRequest;
+    /// let x = SearchSparkApplicationSqlQueriesRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::SearchSparkApplicationSqlQueriesRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationSqlQueriesRequest;
+    /// let x = SearchSparkApplicationSqlQueriesRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSparkApplicationSqlQueriesRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSparkApplicationSqlQueriesRequest"
+    }
+}
+
+/// List of all queries for a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSparkApplicationSqlQueriesResponse {
+    /// Output only. SQL Execution Data
+    pub spark_application_sql_queries: std::vec::Vec<crate::model::SqlExecutionUiData>,
+
+    /// This token is included in the response if there are more
+    /// results to fetch. To fetch additional results, provide this value as the
+    /// `page_token` in a subsequent `SearchSparkApplicationSqlQueriesRequest`.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSparkApplicationSqlQueriesResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_application_sql_queries][crate::model::SearchSparkApplicationSqlQueriesResponse::spark_application_sql_queries].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationSqlQueriesResponse;
+    /// use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = SearchSparkApplicationSqlQueriesResponse::new()
+    ///     .set_spark_application_sql_queries([
+    ///         SqlExecutionUiData::default()/* use setters */,
+    ///         SqlExecutionUiData::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_spark_application_sql_queries<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::SqlExecutionUiData>,
+    {
+        use std::iter::Iterator;
+        self.spark_application_sql_queries = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::SearchSparkApplicationSqlQueriesResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationSqlQueriesResponse;
+    /// let x = SearchSparkApplicationSqlQueriesResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSparkApplicationSqlQueriesResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSparkApplicationSqlQueriesResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for SearchSparkApplicationSqlQueriesResponse
+{
+    type PageItem = crate::model::SqlExecutionUiData;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.spark_application_sql_queries
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Request to get a specific query for a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSparkApplicationSqlQueryRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Execution ID
+    pub execution_id: i64,
+
+    /// Optional. Lists/ hides details of Spark plan nodes. True is set to list and
+    /// false to hide.
+    pub details: bool,
+
+    /// Optional. Enables/ disables physical plan description on demand
+    pub plan_description: bool,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSparkApplicationSqlQueryRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AccessSparkApplicationSqlQueryRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationSqlQueryRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = AccessSparkApplicationSqlQueryRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::AccessSparkApplicationSqlQueryRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationSqlQueryRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = AccessSparkApplicationSqlQueryRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [execution_id][crate::model::AccessSparkApplicationSqlQueryRequest::execution_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationSqlQueryRequest;
+    /// let x = AccessSparkApplicationSqlQueryRequest::new().set_execution_id(42);
+    /// ```
+    pub fn set_execution_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.execution_id = v.into();
+        self
+    }
+
+    /// Sets the value of [details][crate::model::AccessSparkApplicationSqlQueryRequest::details].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationSqlQueryRequest;
+    /// let x = AccessSparkApplicationSqlQueryRequest::new().set_details(true);
+    /// ```
+    pub fn set_details<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.details = v.into();
+        self
+    }
+
+    /// Sets the value of [plan_description][crate::model::AccessSparkApplicationSqlQueryRequest::plan_description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationSqlQueryRequest;
+    /// let x = AccessSparkApplicationSqlQueryRequest::new().set_plan_description(true);
+    /// ```
+    pub fn set_plan_description<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.plan_description = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSparkApplicationSqlQueryRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSparkApplicationSqlQueryRequest"
+    }
+}
+
+/// Details of a query for a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSparkApplicationSqlQueryResponse {
+    /// SQL Execution Data
+    pub execution_data: std::option::Option<crate::model::SqlExecutionUiData>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSparkApplicationSqlQueryResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [execution_data][crate::model::AccessSparkApplicationSqlQueryResponse::execution_data].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationSqlQueryResponse;
+    /// use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = AccessSparkApplicationSqlQueryResponse::new().set_execution_data(SqlExecutionUiData::default()/* use setters */);
+    /// ```
+    pub fn set_execution_data<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::SqlExecutionUiData>,
+    {
+        self.execution_data = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [execution_data][crate::model::AccessSparkApplicationSqlQueryResponse::execution_data].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationSqlQueryResponse;
+    /// use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = AccessSparkApplicationSqlQueryResponse::new().set_or_clear_execution_data(Some(SqlExecutionUiData::default()/* use setters */));
+    /// let x = AccessSparkApplicationSqlQueryResponse::new().set_or_clear_execution_data(None::<SqlExecutionUiData>);
+    /// ```
+    pub fn set_or_clear_execution_data<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::SqlExecutionUiData>,
+    {
+        self.execution_data = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSparkApplicationSqlQueryResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSparkApplicationSqlQueryResponse"
+    }
+}
+
+/// Request SparkPlanGraph for an execution
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSparkApplicationSqlSparkPlanGraphRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Execution ID
+    pub execution_id: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSparkApplicationSqlSparkPlanGraphRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AccessSparkApplicationSqlSparkPlanGraphRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationSqlSparkPlanGraphRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = AccessSparkApplicationSqlSparkPlanGraphRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::AccessSparkApplicationSqlSparkPlanGraphRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationSqlSparkPlanGraphRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = AccessSparkApplicationSqlSparkPlanGraphRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [execution_id][crate::model::AccessSparkApplicationSqlSparkPlanGraphRequest::execution_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationSqlSparkPlanGraphRequest;
+    /// let x = AccessSparkApplicationSqlSparkPlanGraphRequest::new().set_execution_id(42);
+    /// ```
+    pub fn set_execution_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.execution_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSparkApplicationSqlSparkPlanGraphRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSparkApplicationSqlSparkPlanGraphRequest"
+    }
+}
+
+/// SparkPlanGraph for a Spark Application execution limited to maximum 10000
+/// clusters.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSparkApplicationSqlSparkPlanGraphResponse {
+    /// SparkPlanGraph for a Spark Application execution.
+    pub spark_plan_graph: std::option::Option<crate::model::SparkPlanGraph>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSparkApplicationSqlSparkPlanGraphResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_plan_graph][crate::model::AccessSparkApplicationSqlSparkPlanGraphResponse::spark_plan_graph].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationSqlSparkPlanGraphResponse;
+    /// use google_cloud_dataproc_v1::model::SparkPlanGraph;
+    /// let x = AccessSparkApplicationSqlSparkPlanGraphResponse::new().set_spark_plan_graph(SparkPlanGraph::default()/* use setters */);
+    /// ```
+    pub fn set_spark_plan_graph<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::SparkPlanGraph>,
+    {
+        self.spark_plan_graph = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [spark_plan_graph][crate::model::AccessSparkApplicationSqlSparkPlanGraphResponse::spark_plan_graph].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationSqlSparkPlanGraphResponse;
+    /// use google_cloud_dataproc_v1::model::SparkPlanGraph;
+    /// let x = AccessSparkApplicationSqlSparkPlanGraphResponse::new().set_or_clear_spark_plan_graph(Some(SparkPlanGraph::default()/* use setters */));
+    /// let x = AccessSparkApplicationSqlSparkPlanGraphResponse::new().set_or_clear_spark_plan_graph(None::<SparkPlanGraph>);
+    /// ```
+    pub fn set_or_clear_spark_plan_graph<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::SparkPlanGraph>,
+    {
+        self.spark_plan_graph = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSparkApplicationSqlSparkPlanGraphResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSparkApplicationSqlSparkPlanGraphResponse"
+    }
+}
+
+/// Request to get RDD operation graph for a Spark Application Stage
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSparkApplicationStageRddOperationGraphRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Stage ID
+    pub stage_id: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSparkApplicationStageRddOperationGraphRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AccessSparkApplicationStageRddOperationGraphRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationStageRddOperationGraphRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = AccessSparkApplicationStageRddOperationGraphRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::AccessSparkApplicationStageRddOperationGraphRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationStageRddOperationGraphRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = AccessSparkApplicationStageRddOperationGraphRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_id][crate::model::AccessSparkApplicationStageRddOperationGraphRequest::stage_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationStageRddOperationGraphRequest;
+    /// let x = AccessSparkApplicationStageRddOperationGraphRequest::new().set_stage_id(42);
+    /// ```
+    pub fn set_stage_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.stage_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSparkApplicationStageRddOperationGraphRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSparkApplicationStageRddOperationGraphRequest"
+    }
+}
+
+/// RDD operation graph for a Spark Application Stage limited to maximum 10000
+/// clusters.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSparkApplicationStageRddOperationGraphResponse {
+    /// RDD operation graph for a Spark Application Stage.
+    pub rdd_operation_graph: std::option::Option<crate::model::RddOperationGraph>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSparkApplicationStageRddOperationGraphResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [rdd_operation_graph][crate::model::AccessSparkApplicationStageRddOperationGraphResponse::rdd_operation_graph].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationStageRddOperationGraphResponse;
+    /// use google_cloud_dataproc_v1::model::RddOperationGraph;
+    /// let x = AccessSparkApplicationStageRddOperationGraphResponse::new().set_rdd_operation_graph(RddOperationGraph::default()/* use setters */);
+    /// ```
+    pub fn set_rdd_operation_graph<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::RddOperationGraph>,
+    {
+        self.rdd_operation_graph = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [rdd_operation_graph][crate::model::AccessSparkApplicationStageRddOperationGraphResponse::rdd_operation_graph].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationStageRddOperationGraphResponse;
+    /// use google_cloud_dataproc_v1::model::RddOperationGraph;
+    /// let x = AccessSparkApplicationStageRddOperationGraphResponse::new().set_or_clear_rdd_operation_graph(Some(RddOperationGraph::default()/* use setters */));
+    /// let x = AccessSparkApplicationStageRddOperationGraphResponse::new().set_or_clear_rdd_operation_graph(None::<RddOperationGraph>);
+    /// ```
+    pub fn set_or_clear_rdd_operation_graph<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::RddOperationGraph>,
+    {
+        self.rdd_operation_graph = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSparkApplicationStageRddOperationGraphResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSparkApplicationStageRddOperationGraphResponse"
+    }
+}
+
+/// Request to get environment details of a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSparkApplicationEnvironmentInfoRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSparkApplicationEnvironmentInfoRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AccessSparkApplicationEnvironmentInfoRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationEnvironmentInfoRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = AccessSparkApplicationEnvironmentInfoRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::AccessSparkApplicationEnvironmentInfoRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationEnvironmentInfoRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = AccessSparkApplicationEnvironmentInfoRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSparkApplicationEnvironmentInfoRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSparkApplicationEnvironmentInfoRequest"
+    }
+}
+
+/// Environment details of a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSparkApplicationEnvironmentInfoResponse {
+    /// Details about the Environment that the application is running in.
+    pub application_environment_info: std::option::Option<crate::model::ApplicationEnvironmentInfo>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSparkApplicationEnvironmentInfoResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [application_environment_info][crate::model::AccessSparkApplicationEnvironmentInfoResponse::application_environment_info].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationEnvironmentInfoResponse;
+    /// use google_cloud_dataproc_v1::model::ApplicationEnvironmentInfo;
+    /// let x = AccessSparkApplicationEnvironmentInfoResponse::new().set_application_environment_info(ApplicationEnvironmentInfo::default()/* use setters */);
+    /// ```
+    pub fn set_application_environment_info<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ApplicationEnvironmentInfo>,
+    {
+        self.application_environment_info = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [application_environment_info][crate::model::AccessSparkApplicationEnvironmentInfoResponse::application_environment_info].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationEnvironmentInfoResponse;
+    /// use google_cloud_dataproc_v1::model::ApplicationEnvironmentInfo;
+    /// let x = AccessSparkApplicationEnvironmentInfoResponse::new().set_or_clear_application_environment_info(Some(ApplicationEnvironmentInfo::default()/* use setters */));
+    /// let x = AccessSparkApplicationEnvironmentInfoResponse::new().set_or_clear_application_environment_info(None::<ApplicationEnvironmentInfo>);
+    /// ```
+    pub fn set_or_clear_application_environment_info<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ApplicationEnvironmentInfo>,
+    {
+        self.application_environment_info = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSparkApplicationEnvironmentInfoResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSparkApplicationEnvironmentInfoResponse"
+    }
+}
+
+/// Request to get summary of a Spark Application Jobs.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SummarizeSparkApplicationJobsRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SummarizeSparkApplicationJobsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SummarizeSparkApplicationJobsRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationJobsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SummarizeSparkApplicationJobsRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SummarizeSparkApplicationJobsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationJobsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = SummarizeSparkApplicationJobsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SummarizeSparkApplicationJobsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SummarizeSparkApplicationJobsRequest"
+    }
+}
+
+/// Summary of a Spark Application jobs.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SummarizeSparkApplicationJobsResponse {
+    /// Summary of a Spark Application Jobs
+    pub jobs_summary: std::option::Option<crate::model::JobsSummary>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SummarizeSparkApplicationJobsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [jobs_summary][crate::model::SummarizeSparkApplicationJobsResponse::jobs_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationJobsResponse;
+    /// use google_cloud_dataproc_v1::model::JobsSummary;
+    /// let x = SummarizeSparkApplicationJobsResponse::new().set_jobs_summary(JobsSummary::default()/* use setters */);
+    /// ```
+    pub fn set_jobs_summary<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::JobsSummary>,
+    {
+        self.jobs_summary = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [jobs_summary][crate::model::SummarizeSparkApplicationJobsResponse::jobs_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationJobsResponse;
+    /// use google_cloud_dataproc_v1::model::JobsSummary;
+    /// let x = SummarizeSparkApplicationJobsResponse::new().set_or_clear_jobs_summary(Some(JobsSummary::default()/* use setters */));
+    /// let x = SummarizeSparkApplicationJobsResponse::new().set_or_clear_jobs_summary(None::<JobsSummary>);
+    /// ```
+    pub fn set_or_clear_jobs_summary<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::JobsSummary>,
+    {
+        self.jobs_summary = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for SummarizeSparkApplicationJobsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SummarizeSparkApplicationJobsResponse"
+    }
+}
+
+/// Request to get summary of a Spark Application Stages.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SummarizeSparkApplicationStagesRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SummarizeSparkApplicationStagesRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SummarizeSparkApplicationStagesRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationStagesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SummarizeSparkApplicationStagesRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SummarizeSparkApplicationStagesRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationStagesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = SummarizeSparkApplicationStagesRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SummarizeSparkApplicationStagesRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SummarizeSparkApplicationStagesRequest"
+    }
+}
+
+/// Summary of a Spark Application stages.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SummarizeSparkApplicationStagesResponse {
+    /// Summary of a Spark Application Stages
+    pub stages_summary: std::option::Option<crate::model::StagesSummary>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SummarizeSparkApplicationStagesResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [stages_summary][crate::model::SummarizeSparkApplicationStagesResponse::stages_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationStagesResponse;
+    /// use google_cloud_dataproc_v1::model::StagesSummary;
+    /// let x = SummarizeSparkApplicationStagesResponse::new().set_stages_summary(StagesSummary::default()/* use setters */);
+    /// ```
+    pub fn set_stages_summary<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::StagesSummary>,
+    {
+        self.stages_summary = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [stages_summary][crate::model::SummarizeSparkApplicationStagesResponse::stages_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationStagesResponse;
+    /// use google_cloud_dataproc_v1::model::StagesSummary;
+    /// let x = SummarizeSparkApplicationStagesResponse::new().set_or_clear_stages_summary(Some(StagesSummary::default()/* use setters */));
+    /// let x = SummarizeSparkApplicationStagesResponse::new().set_or_clear_stages_summary(None::<StagesSummary>);
+    /// ```
+    pub fn set_or_clear_stages_summary<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::StagesSummary>,
+    {
+        self.stages_summary = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for SummarizeSparkApplicationStagesResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SummarizeSparkApplicationStagesResponse"
+    }
+}
+
+/// Request to get summary of tasks for a Spark Application Stage Attempt.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SummarizeSparkApplicationStageAttemptTasksRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Stage ID
+    pub stage_id: i64,
+
+    /// Required. Stage Attempt ID
+    pub stage_attempt_id: i32,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SummarizeSparkApplicationStageAttemptTasksRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SummarizeSparkApplicationStageAttemptTasksRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationStageAttemptTasksRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SummarizeSparkApplicationStageAttemptTasksRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SummarizeSparkApplicationStageAttemptTasksRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationStageAttemptTasksRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = SummarizeSparkApplicationStageAttemptTasksRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_id][crate::model::SummarizeSparkApplicationStageAttemptTasksRequest::stage_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationStageAttemptTasksRequest;
+    /// let x = SummarizeSparkApplicationStageAttemptTasksRequest::new().set_stage_id(42);
+    /// ```
+    pub fn set_stage_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.stage_id = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_attempt_id][crate::model::SummarizeSparkApplicationStageAttemptTasksRequest::stage_attempt_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationStageAttemptTasksRequest;
+    /// let x = SummarizeSparkApplicationStageAttemptTasksRequest::new().set_stage_attempt_id(42);
+    /// ```
+    pub fn set_stage_attempt_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.stage_attempt_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SummarizeSparkApplicationStageAttemptTasksRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SummarizeSparkApplicationStageAttemptTasksRequest"
+    }
+}
+
+/// Summary of tasks for a Spark Application stage attempt.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SummarizeSparkApplicationStageAttemptTasksResponse {
+    /// Summary of tasks for a Spark Application Stage Attempt
+    pub stage_attempt_tasks_summary: std::option::Option<crate::model::StageAttemptTasksSummary>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SummarizeSparkApplicationStageAttemptTasksResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [stage_attempt_tasks_summary][crate::model::SummarizeSparkApplicationStageAttemptTasksResponse::stage_attempt_tasks_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationStageAttemptTasksResponse;
+    /// use google_cloud_dataproc_v1::model::StageAttemptTasksSummary;
+    /// let x = SummarizeSparkApplicationStageAttemptTasksResponse::new().set_stage_attempt_tasks_summary(StageAttemptTasksSummary::default()/* use setters */);
+    /// ```
+    pub fn set_stage_attempt_tasks_summary<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::StageAttemptTasksSummary>,
+    {
+        self.stage_attempt_tasks_summary = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [stage_attempt_tasks_summary][crate::model::SummarizeSparkApplicationStageAttemptTasksResponse::stage_attempt_tasks_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationStageAttemptTasksResponse;
+    /// use google_cloud_dataproc_v1::model::StageAttemptTasksSummary;
+    /// let x = SummarizeSparkApplicationStageAttemptTasksResponse::new().set_or_clear_stage_attempt_tasks_summary(Some(StageAttemptTasksSummary::default()/* use setters */));
+    /// let x = SummarizeSparkApplicationStageAttemptTasksResponse::new().set_or_clear_stage_attempt_tasks_summary(None::<StageAttemptTasksSummary>);
+    /// ```
+    pub fn set_or_clear_stage_attempt_tasks_summary<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::StageAttemptTasksSummary>,
+    {
+        self.stage_attempt_tasks_summary = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for SummarizeSparkApplicationStageAttemptTasksResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SummarizeSparkApplicationStageAttemptTasksResponse"
+    }
+}
+
+/// Request to get consolidated summary of executors for a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SummarizeSparkApplicationExecutorsRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SummarizeSparkApplicationExecutorsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SummarizeSparkApplicationExecutorsRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationExecutorsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SummarizeSparkApplicationExecutorsRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SummarizeSparkApplicationExecutorsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationExecutorsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = SummarizeSparkApplicationExecutorsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SummarizeSparkApplicationExecutorsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SummarizeSparkApplicationExecutorsRequest"
+    }
+}
+
+/// Consolidated summary of executors for a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SummarizeSparkApplicationExecutorsResponse {
+    /// Spark Application Id
+    pub application_id: std::string::String,
+
+    /// Consolidated summary for active executors.
+    pub active_executor_summary: std::option::Option<crate::model::ConsolidatedExecutorSummary>,
+
+    /// Consolidated summary for dead executors.
+    pub dead_executor_summary: std::option::Option<crate::model::ConsolidatedExecutorSummary>,
+
+    /// Overall consolidated summary for all executors.
+    pub total_executor_summary: std::option::Option<crate::model::ConsolidatedExecutorSummary>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SummarizeSparkApplicationExecutorsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [application_id][crate::model::SummarizeSparkApplicationExecutorsResponse::application_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationExecutorsResponse;
+    /// let x = SummarizeSparkApplicationExecutorsResponse::new().set_application_id("example");
+    /// ```
+    pub fn set_application_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.application_id = v.into();
+        self
+    }
+
+    /// Sets the value of [active_executor_summary][crate::model::SummarizeSparkApplicationExecutorsResponse::active_executor_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationExecutorsResponse;
+    /// use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = SummarizeSparkApplicationExecutorsResponse::new().set_active_executor_summary(ConsolidatedExecutorSummary::default()/* use setters */);
+    /// ```
+    pub fn set_active_executor_summary<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ConsolidatedExecutorSummary>,
+    {
+        self.active_executor_summary = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [active_executor_summary][crate::model::SummarizeSparkApplicationExecutorsResponse::active_executor_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationExecutorsResponse;
+    /// use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = SummarizeSparkApplicationExecutorsResponse::new().set_or_clear_active_executor_summary(Some(ConsolidatedExecutorSummary::default()/* use setters */));
+    /// let x = SummarizeSparkApplicationExecutorsResponse::new().set_or_clear_active_executor_summary(None::<ConsolidatedExecutorSummary>);
+    /// ```
+    pub fn set_or_clear_active_executor_summary<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ConsolidatedExecutorSummary>,
+    {
+        self.active_executor_summary = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [dead_executor_summary][crate::model::SummarizeSparkApplicationExecutorsResponse::dead_executor_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationExecutorsResponse;
+    /// use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = SummarizeSparkApplicationExecutorsResponse::new().set_dead_executor_summary(ConsolidatedExecutorSummary::default()/* use setters */);
+    /// ```
+    pub fn set_dead_executor_summary<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ConsolidatedExecutorSummary>,
+    {
+        self.dead_executor_summary = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [dead_executor_summary][crate::model::SummarizeSparkApplicationExecutorsResponse::dead_executor_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationExecutorsResponse;
+    /// use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = SummarizeSparkApplicationExecutorsResponse::new().set_or_clear_dead_executor_summary(Some(ConsolidatedExecutorSummary::default()/* use setters */));
+    /// let x = SummarizeSparkApplicationExecutorsResponse::new().set_or_clear_dead_executor_summary(None::<ConsolidatedExecutorSummary>);
+    /// ```
+    pub fn set_or_clear_dead_executor_summary<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ConsolidatedExecutorSummary>,
+    {
+        self.dead_executor_summary = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [total_executor_summary][crate::model::SummarizeSparkApplicationExecutorsResponse::total_executor_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationExecutorsResponse;
+    /// use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = SummarizeSparkApplicationExecutorsResponse::new().set_total_executor_summary(ConsolidatedExecutorSummary::default()/* use setters */);
+    /// ```
+    pub fn set_total_executor_summary<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ConsolidatedExecutorSummary>,
+    {
+        self.total_executor_summary = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [total_executor_summary][crate::model::SummarizeSparkApplicationExecutorsResponse::total_executor_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSparkApplicationExecutorsResponse;
+    /// use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = SummarizeSparkApplicationExecutorsResponse::new().set_or_clear_total_executor_summary(Some(ConsolidatedExecutorSummary::default()/* use setters */));
+    /// let x = SummarizeSparkApplicationExecutorsResponse::new().set_or_clear_total_executor_summary(None::<ConsolidatedExecutorSummary>);
+    /// ```
+    pub fn set_or_clear_total_executor_summary<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ConsolidatedExecutorSummary>,
+    {
+        self.total_executor_summary = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for SummarizeSparkApplicationExecutorsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SummarizeSparkApplicationExecutorsResponse"
+    }
+}
+
+/// Request to get all Native queries for a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSparkApplicationNativeSqlQueriesRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    /// Optional. Maximum number of queries to return in each response.
+    /// The service may return fewer than this.
+    /// The default page size is 10; the maximum page size is 100.
+    pub page_size: i32,
+
+    /// Optional. A page token received from a previous
+    /// `SearchSparkApplicationNativeSqlQueries` call. Provide this token to
+    /// retrieve the subsequent page.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSparkApplicationNativeSqlQueriesRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SearchSparkApplicationNativeSqlQueriesRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationNativeSqlQueriesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SearchSparkApplicationNativeSqlQueriesRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SearchSparkApplicationNativeSqlQueriesRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationNativeSqlQueriesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = SearchSparkApplicationNativeSqlQueriesRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::SearchSparkApplicationNativeSqlQueriesRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationNativeSqlQueriesRequest;
+    /// let x = SearchSparkApplicationNativeSqlQueriesRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::SearchSparkApplicationNativeSqlQueriesRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationNativeSqlQueriesRequest;
+    /// let x = SearchSparkApplicationNativeSqlQueriesRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSparkApplicationNativeSqlQueriesRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSparkApplicationNativeSqlQueriesRequest"
+    }
+}
+
+/// List of all Native SQL queries details for a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSparkApplicationNativeSqlQueriesResponse {
+    /// Output only. Native SQL Execution Data
+    pub spark_application_native_sql_queries: std::vec::Vec<crate::model::NativeSqlExecutionUiData>,
+
+    /// This token is included in the response if there are more
+    /// results to fetch. To fetch additional results, provide this value as the
+    /// `page_token` in a subsequent
+    /// `SearchSparkApplicationNativeSqlQueriesRequest`.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSparkApplicationNativeSqlQueriesResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_application_native_sql_queries][crate::model::SearchSparkApplicationNativeSqlQueriesResponse::spark_application_native_sql_queries].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationNativeSqlQueriesResponse;
+    /// use google_cloud_dataproc_v1::model::NativeSqlExecutionUiData;
+    /// let x = SearchSparkApplicationNativeSqlQueriesResponse::new()
+    ///     .set_spark_application_native_sql_queries([
+    ///         NativeSqlExecutionUiData::default()/* use setters */,
+    ///         NativeSqlExecutionUiData::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_spark_application_native_sql_queries<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::NativeSqlExecutionUiData>,
+    {
+        use std::iter::Iterator;
+        self.spark_application_native_sql_queries = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::SearchSparkApplicationNativeSqlQueriesResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSparkApplicationNativeSqlQueriesResponse;
+    /// let x = SearchSparkApplicationNativeSqlQueriesResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSparkApplicationNativeSqlQueriesResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSparkApplicationNativeSqlQueriesResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for SearchSparkApplicationNativeSqlQueriesResponse
+{
+    type PageItem = crate::model::NativeSqlExecutionUiData;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.spark_application_native_sql_queries
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Request to get a specific Native query for a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSparkApplicationNativeSqlQueryRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Execution ID
+    pub execution_id: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSparkApplicationNativeSqlQueryRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AccessSparkApplicationNativeSqlQueryRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationNativeSqlQueryRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = AccessSparkApplicationNativeSqlQueryRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::AccessSparkApplicationNativeSqlQueryRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationNativeSqlQueryRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = AccessSparkApplicationNativeSqlQueryRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [execution_id][crate::model::AccessSparkApplicationNativeSqlQueryRequest::execution_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationNativeSqlQueryRequest;
+    /// let x = AccessSparkApplicationNativeSqlQueryRequest::new().set_execution_id(42);
+    /// ```
+    pub fn set_execution_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.execution_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSparkApplicationNativeSqlQueryRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSparkApplicationNativeSqlQueryRequest"
+    }
+}
+
+/// Details of a query for a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSparkApplicationNativeSqlQueryResponse {
+    /// Native SQL Execution Data
+    pub execution_data: std::option::Option<crate::model::NativeSqlExecutionUiData>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSparkApplicationNativeSqlQueryResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [execution_data][crate::model::AccessSparkApplicationNativeSqlQueryResponse::execution_data].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationNativeSqlQueryResponse;
+    /// use google_cloud_dataproc_v1::model::NativeSqlExecutionUiData;
+    /// let x = AccessSparkApplicationNativeSqlQueryResponse::new().set_execution_data(NativeSqlExecutionUiData::default()/* use setters */);
+    /// ```
+    pub fn set_execution_data<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::NativeSqlExecutionUiData>,
+    {
+        self.execution_data = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [execution_data][crate::model::AccessSparkApplicationNativeSqlQueryResponse::execution_data].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationNativeSqlQueryResponse;
+    /// use google_cloud_dataproc_v1::model::NativeSqlExecutionUiData;
+    /// let x = AccessSparkApplicationNativeSqlQueryResponse::new().set_or_clear_execution_data(Some(NativeSqlExecutionUiData::default()/* use setters */));
+    /// let x = AccessSparkApplicationNativeSqlQueryResponse::new().set_or_clear_execution_data(None::<NativeSqlExecutionUiData>);
+    /// ```
+    pub fn set_or_clear_execution_data<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::NativeSqlExecutionUiData>,
+    {
+        self.execution_data = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSparkApplicationNativeSqlQueryResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSparkApplicationNativeSqlQueryResponse"
+    }
+}
+
+/// Request to get a Native build info for a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSparkApplicationNativeBuildInfoRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/batches/BATCH_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Batch) resource reference.
+    pub parent: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSparkApplicationNativeBuildInfoRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AccessSparkApplicationNativeBuildInfoRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationNativeBuildInfoRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = AccessSparkApplicationNativeBuildInfoRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::AccessSparkApplicationNativeBuildInfoRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationNativeBuildInfoRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// let x = AccessSparkApplicationNativeBuildInfoRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSparkApplicationNativeBuildInfoRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSparkApplicationNativeBuildInfoRequest"
+    }
+}
+
+/// Details of Native Build Info for a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSparkApplicationNativeBuildInfoResponse {
+    /// Native Build Info Data
+    pub build_info: std::option::Option<crate::model::NativeBuildInfoUiData>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSparkApplicationNativeBuildInfoResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [build_info][crate::model::AccessSparkApplicationNativeBuildInfoResponse::build_info].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationNativeBuildInfoResponse;
+    /// use google_cloud_dataproc_v1::model::NativeBuildInfoUiData;
+    /// let x = AccessSparkApplicationNativeBuildInfoResponse::new().set_build_info(NativeBuildInfoUiData::default()/* use setters */);
+    /// ```
+    pub fn set_build_info<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::NativeBuildInfoUiData>,
+    {
+        self.build_info = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [build_info][crate::model::AccessSparkApplicationNativeBuildInfoResponse::build_info].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSparkApplicationNativeBuildInfoResponse;
+    /// use google_cloud_dataproc_v1::model::NativeBuildInfoUiData;
+    /// let x = AccessSparkApplicationNativeBuildInfoResponse::new().set_or_clear_build_info(Some(NativeBuildInfoUiData::default()/* use setters */));
+    /// let x = AccessSparkApplicationNativeBuildInfoResponse::new().set_or_clear_build_info(None::<NativeBuildInfoUiData>);
+    /// ```
+    pub fn set_or_clear_build_info<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::NativeBuildInfoUiData>,
+    {
+        self.build_info = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSparkApplicationNativeBuildInfoResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSparkApplicationNativeBuildInfoResponse"
+    }
+}
+
 /// Describes the identifying information, config, and status of
 /// a Dataproc cluster
 #[derive(Clone, Default, PartialEq)]
@@ -3633,6 +7209,9 @@ pub struct ClusterConfig {
     /// [google.cloud.dataproc.v1.ClusterConfig.secondary_worker_config]: crate::model::ClusterConfig::secondary_worker_config
     pub secondary_worker_flexible_config:
         std::option::Option<crate::model::FlexibleInstanceGroupConfig>,
+
+    /// Config for provisioning the Compute Engine resources.
+    pub provisioning_config: std::option::Option<crate::model::cluster_config::ProvisioningConfig>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
@@ -4260,6 +7839,68 @@ impl ClusterConfig {
         self.secondary_worker_flexible_config = v.map(|x| x.into());
         self
     }
+
+    /// Sets the value of [provisioning_config][crate::model::ClusterConfig::provisioning_config].
+    ///
+    /// Note that all the setters affecting `provisioning_config` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ClusterConfig;
+    /// use google_cloud_dataproc_v1::model::SchedulingConfig;
+    /// let x = ClusterConfig::new().set_provisioning_config(Some(
+    ///     google_cloud_dataproc_v1::model::cluster_config::ProvisioningConfig::SchedulingConfig(SchedulingConfig::default().into())));
+    /// ```
+    pub fn set_provisioning_config<
+        T: std::convert::Into<std::option::Option<crate::model::cluster_config::ProvisioningConfig>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.provisioning_config = v.into();
+        self
+    }
+
+    /// The value of [provisioning_config][crate::model::ClusterConfig::provisioning_config]
+    /// if it holds a `SchedulingConfig`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn scheduling_config(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::SchedulingConfig>> {
+        #[allow(unreachable_patterns)]
+        self.provisioning_config.as_ref().and_then(|v| match v {
+            crate::model::cluster_config::ProvisioningConfig::SchedulingConfig(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [provisioning_config][crate::model::ClusterConfig::provisioning_config]
+    /// to hold a `SchedulingConfig`.
+    ///
+    /// Note that all the setters affecting `provisioning_config` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ClusterConfig;
+    /// use google_cloud_dataproc_v1::model::SchedulingConfig;
+    /// let x = ClusterConfig::new().set_scheduling_config(SchedulingConfig::default()/* use setters */);
+    /// assert!(x.scheduling_config().is_some());
+    /// ```
+    pub fn set_scheduling_config<
+        T: std::convert::Into<std::boxed::Box<crate::model::SchedulingConfig>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.provisioning_config = std::option::Option::Some(
+            crate::model::cluster_config::ProvisioningConfig::SchedulingConfig(v.into()),
+        );
+        self
+    }
 }
 
 impl wkt::message::Message for ClusterConfig {
@@ -4675,6 +8316,15 @@ pub mod cluster_config {
                 ".google.cloud.dataproc.v1.ClusterConfig.Engine",
             ))
         }
+    }
+
+    /// Config for provisioning the Compute Engine resources.
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum ProvisioningConfig {
+        /// Optional. Config for scheduling the resources to be allocated when
+        /// available.
+        SchedulingConfig(std::boxed::Box<crate::model::SchedulingConfig>),
     }
 }
 
@@ -10565,6 +14215,104 @@ pub mod dataproc_metric_config {
                 ".google.cloud.dataproc.v1.DataprocMetricConfig.MetricSource",
             ))
         }
+    }
+}
+
+/// Config for scheduling the request to create Compute Engine resources for the
+/// cluster, when available.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SchedulingConfig {
+    /// Optional. How long to wait for worker resources to be allocated before
+    /// failing the cluster creation request. Max/Default value: 13 days.
+    pub scheduling_timeout: std::option::Option<wkt::Duration>,
+
+    /// Optional. Required lifetime of the resources, once provisioned.
+    /// Min 10 mins, Max/Default 7 days.
+    /// Note that the cluster can still be deleted before reaching this time.
+    /// This time is a maximum amount of time before the cluster is forcibly
+    /// deleted. Lower times are more likely to start running sooner.
+    pub requested_run_duration: std::option::Option<wkt::Duration>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SchedulingConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [scheduling_timeout][crate::model::SchedulingConfig::scheduling_timeout].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SchedulingConfig;
+    /// use wkt::Duration;
+    /// let x = SchedulingConfig::new().set_scheduling_timeout(Duration::default()/* use setters */);
+    /// ```
+    pub fn set_scheduling_timeout<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Duration>,
+    {
+        self.scheduling_timeout = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [scheduling_timeout][crate::model::SchedulingConfig::scheduling_timeout].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SchedulingConfig;
+    /// use wkt::Duration;
+    /// let x = SchedulingConfig::new().set_or_clear_scheduling_timeout(Some(Duration::default()/* use setters */));
+    /// let x = SchedulingConfig::new().set_or_clear_scheduling_timeout(None::<Duration>);
+    /// ```
+    pub fn set_or_clear_scheduling_timeout<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Duration>,
+    {
+        self.scheduling_timeout = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [requested_run_duration][crate::model::SchedulingConfig::requested_run_duration].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SchedulingConfig;
+    /// use wkt::Duration;
+    /// let x = SchedulingConfig::new().set_requested_run_duration(Duration::default()/* use setters */);
+    /// ```
+    pub fn set_requested_run_duration<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Duration>,
+    {
+        self.requested_run_duration = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [requested_run_duration][crate::model::SchedulingConfig::requested_run_duration].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SchedulingConfig;
+    /// use wkt::Duration;
+    /// let x = SchedulingConfig::new().set_or_clear_requested_run_duration(Some(Duration::default()/* use setters */));
+    /// let x = SchedulingConfig::new().set_or_clear_requested_run_duration(None::<Duration>);
+    /// ```
+    pub fn set_or_clear_requested_run_duration<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Duration>,
+    {
+        self.requested_run_duration = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for SchedulingConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SchedulingConfig"
     }
 }
 
@@ -21602,6 +25350,3688 @@ impl wkt::message::Message for SparkConnectConfig {
     }
 }
 
+/// A request to get the summary of Spark Applications
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSessionSparkApplicationsRequest {
+    /// Required. The fully qualified name of the session to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID"
+    pub parent: std::string::String,
+
+    /// Optional. Maximum number of applications to return in each response.
+    /// The service may return fewer than this.
+    /// The default page size is 10; the maximum page size is 100.
+    pub page_size: i32,
+
+    /// Optional. A page token received from a previous
+    /// `SearchSessionSparkApplications` call. Provide this token to retrieve the
+    /// subsequent page.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSessionSparkApplicationsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::SearchSessionSparkApplicationsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = SearchSessionSparkApplicationsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::SearchSessionSparkApplicationsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationsRequest;
+    /// let x = SearchSessionSparkApplicationsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::SearchSessionSparkApplicationsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationsRequest;
+    /// let x = SearchSessionSparkApplicationsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSessionSparkApplicationsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSessionSparkApplicationsRequest"
+    }
+}
+
+/// A list of summary of Spark Applications
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSessionSparkApplicationsResponse {
+    /// Output only. High level information corresponding to an application.
+    pub spark_applications: std::vec::Vec<crate::model::SparkApplication>,
+
+    /// This token is included in the response if there are more
+    /// results to fetch. To fetch additional results, provide this value as the
+    /// page_token in a subsequent SearchSessionSparkApplicationsRequest.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSessionSparkApplicationsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_applications][crate::model::SearchSessionSparkApplicationsResponse::spark_applications].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationsResponse;
+    /// use google_cloud_dataproc_v1::model::SparkApplication;
+    /// let x = SearchSessionSparkApplicationsResponse::new()
+    ///     .set_spark_applications([
+    ///         SparkApplication::default()/* use setters */,
+    ///         SparkApplication::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_spark_applications<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::SparkApplication>,
+    {
+        use std::iter::Iterator;
+        self.spark_applications = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::SearchSessionSparkApplicationsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationsResponse;
+    /// let x = SearchSessionSparkApplicationsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSessionSparkApplicationsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSessionSparkApplicationsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for SearchSessionSparkApplicationsResponse
+{
+    type PageItem = crate::model::SparkApplication;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.spark_applications
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// A request to get the summary of a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSessionSparkApplicationRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSessionSparkApplicationRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AccessSessionSparkApplicationRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = AccessSessionSparkApplicationRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::AccessSessionSparkApplicationRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = AccessSessionSparkApplicationRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSessionSparkApplicationRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSessionSparkApplicationRequest"
+    }
+}
+
+/// A summary of Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSessionSparkApplicationResponse {
+    /// Output only. High level information corresponding to an application.
+    pub application: std::option::Option<crate::model::ApplicationInfo>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSessionSparkApplicationResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [application][crate::model::AccessSessionSparkApplicationResponse::application].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationResponse;
+    /// use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// let x = AccessSessionSparkApplicationResponse::new().set_application(ApplicationInfo::default()/* use setters */);
+    /// ```
+    pub fn set_application<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ApplicationInfo>,
+    {
+        self.application = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [application][crate::model::AccessSessionSparkApplicationResponse::application].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationResponse;
+    /// use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// let x = AccessSessionSparkApplicationResponse::new().set_or_clear_application(Some(ApplicationInfo::default()/* use setters */));
+    /// let x = AccessSessionSparkApplicationResponse::new().set_or_clear_application(None::<ApplicationInfo>);
+    /// ```
+    pub fn set_or_clear_application<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ApplicationInfo>,
+    {
+        self.application = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSessionSparkApplicationResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSessionSparkApplicationResponse"
+    }
+}
+
+/// A request to get the Jobs of a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSessionSparkApplicationJobsRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    /// Optional. List only jobs in the specific state.
+    pub job_status: std::option::Option<crate::model::JobExecutionStatus>,
+
+    /// Optional. Maximum number of jobs to return in each response.
+    /// The service may return fewer than this.
+    /// The default page size is 10; the maximum page size is 100.
+    pub page_size: i32,
+
+    /// Optional. A page token received from a previous
+    /// SearchSessionSparkApplicationJobs call. Provide this token to retrieve the
+    /// subsequent page.
+    pub page_token: std::string::String,
+
+    /// Optional. List of Job IDs to filter by if provided.
+    pub job_ids: std::vec::Vec<i64>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSessionSparkApplicationJobsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SearchSessionSparkApplicationJobsRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationJobsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SearchSessionSparkApplicationJobsRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SearchSessionSparkApplicationJobsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationJobsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = SearchSessionSparkApplicationJobsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [job_status][crate::model::SearchSessionSparkApplicationJobsRequest::job_status].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationJobsRequest;
+    /// use google_cloud_dataproc_v1::model::JobExecutionStatus;
+    /// let x0 = SearchSessionSparkApplicationJobsRequest::new().set_job_status(JobExecutionStatus::Running);
+    /// let x1 = SearchSessionSparkApplicationJobsRequest::new().set_job_status(JobExecutionStatus::Succeeded);
+    /// let x2 = SearchSessionSparkApplicationJobsRequest::new().set_job_status(JobExecutionStatus::Failed);
+    /// ```
+    pub fn set_job_status<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::JobExecutionStatus>,
+    {
+        self.job_status = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [job_status][crate::model::SearchSessionSparkApplicationJobsRequest::job_status].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationJobsRequest;
+    /// use google_cloud_dataproc_v1::model::JobExecutionStatus;
+    /// let x0 = SearchSessionSparkApplicationJobsRequest::new().set_or_clear_job_status(Some(JobExecutionStatus::Running));
+    /// let x1 = SearchSessionSparkApplicationJobsRequest::new().set_or_clear_job_status(Some(JobExecutionStatus::Succeeded));
+    /// let x2 = SearchSessionSparkApplicationJobsRequest::new().set_or_clear_job_status(Some(JobExecutionStatus::Failed));
+    /// let x_none = SearchSessionSparkApplicationJobsRequest::new().set_or_clear_job_status(None::<JobExecutionStatus>);
+    /// ```
+    pub fn set_or_clear_job_status<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::JobExecutionStatus>,
+    {
+        self.job_status = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::SearchSessionSparkApplicationJobsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationJobsRequest;
+    /// let x = SearchSessionSparkApplicationJobsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::SearchSessionSparkApplicationJobsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationJobsRequest;
+    /// let x = SearchSessionSparkApplicationJobsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [job_ids][crate::model::SearchSessionSparkApplicationJobsRequest::job_ids].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationJobsRequest;
+    /// let x = SearchSessionSparkApplicationJobsRequest::new().set_job_ids([1, 2, 3]);
+    /// ```
+    pub fn set_job_ids<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<i64>,
+    {
+        use std::iter::Iterator;
+        self.job_ids = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSessionSparkApplicationJobsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSessionSparkApplicationJobsRequest"
+    }
+}
+
+/// A list of Jobs associated with a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSessionSparkApplicationJobsResponse {
+    /// Output only. Data corresponding to a spark job.
+    pub spark_application_jobs: std::vec::Vec<crate::model::JobData>,
+
+    /// This token is included in the response if there are more
+    /// results to fetch. To fetch additional results, provide this value as the
+    /// page_token in a subsequent SearchSessionSparkApplicationJobsRequest.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSessionSparkApplicationJobsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_application_jobs][crate::model::SearchSessionSparkApplicationJobsResponse::spark_application_jobs].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationJobsResponse;
+    /// use google_cloud_dataproc_v1::model::JobData;
+    /// let x = SearchSessionSparkApplicationJobsResponse::new()
+    ///     .set_spark_application_jobs([
+    ///         JobData::default()/* use setters */,
+    ///         JobData::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_spark_application_jobs<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::JobData>,
+    {
+        use std::iter::Iterator;
+        self.spark_application_jobs = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::SearchSessionSparkApplicationJobsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationJobsResponse;
+    /// let x = SearchSessionSparkApplicationJobsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSessionSparkApplicationJobsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSessionSparkApplicationJobsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for SearchSessionSparkApplicationJobsResponse
+{
+    type PageItem = crate::model::JobData;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.spark_application_jobs
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// A request to get details of a particular job associated with a Spark
+/// Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSessionSparkApplicationJobRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Job ID to fetch data for.
+    pub job_id: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSessionSparkApplicationJobRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AccessSessionSparkApplicationJobRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationJobRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = AccessSessionSparkApplicationJobRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::AccessSessionSparkApplicationJobRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationJobRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = AccessSessionSparkApplicationJobRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [job_id][crate::model::AccessSessionSparkApplicationJobRequest::job_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationJobRequest;
+    /// let x = AccessSessionSparkApplicationJobRequest::new().set_job_id(42);
+    /// ```
+    pub fn set_job_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.job_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSessionSparkApplicationJobRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSessionSparkApplicationJobRequest"
+    }
+}
+
+/// Details of a particular job associated with Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSessionSparkApplicationJobResponse {
+    /// Output only. Data corresponding to a spark job.
+    pub job_data: std::option::Option<crate::model::JobData>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSessionSparkApplicationJobResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [job_data][crate::model::AccessSessionSparkApplicationJobResponse::job_data].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationJobResponse;
+    /// use google_cloud_dataproc_v1::model::JobData;
+    /// let x = AccessSessionSparkApplicationJobResponse::new().set_job_data(JobData::default()/* use setters */);
+    /// ```
+    pub fn set_job_data<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::JobData>,
+    {
+        self.job_data = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [job_data][crate::model::AccessSessionSparkApplicationJobResponse::job_data].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationJobResponse;
+    /// use google_cloud_dataproc_v1::model::JobData;
+    /// let x = AccessSessionSparkApplicationJobResponse::new().set_or_clear_job_data(Some(JobData::default()/* use setters */));
+    /// let x = AccessSessionSparkApplicationJobResponse::new().set_or_clear_job_data(None::<JobData>);
+    /// ```
+    pub fn set_or_clear_job_data<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::JobData>,
+    {
+        self.job_data = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSessionSparkApplicationJobResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSessionSparkApplicationJobResponse"
+    }
+}
+
+/// A request to get the Stages of a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSessionSparkApplicationStagesRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    /// Optional. List only stages in the given state.
+    pub stage_status: crate::model::StageStatus,
+
+    /// Optional. Maximum number of stages (paging based on stage_id) to return in
+    /// each response. The service may return fewer than this. The default page
+    /// size is 10; the maximum page size is 100.
+    pub page_size: i32,
+
+    /// Optional. A page token received from a previous
+    /// `SearchSessionSparkApplicationStages` call. Provide this token to retrieve
+    /// the subsequent page.
+    pub page_token: std::string::String,
+
+    /// Optional. The list of summary metrics fields to include. Empty list will
+    /// default to skip all summary metrics fields. Example, if the response should
+    /// include TaskQuantileMetrics, the request should have
+    /// `task_quantile_metrics` in summary_metrics_mask field
+    pub summary_metrics_mask: std::option::Option<wkt::FieldMask>,
+
+    /// Optional. List of Stage IDs to filter by if provided.
+    pub stage_ids: std::vec::Vec<i64>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSessionSparkApplicationStagesRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SearchSessionSparkApplicationStagesRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStagesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SearchSessionSparkApplicationStagesRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SearchSessionSparkApplicationStagesRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStagesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = SearchSessionSparkApplicationStagesRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_status][crate::model::SearchSessionSparkApplicationStagesRequest::stage_status].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStagesRequest;
+    /// use google_cloud_dataproc_v1::model::StageStatus;
+    /// let x0 = SearchSessionSparkApplicationStagesRequest::new().set_stage_status(StageStatus::Active);
+    /// let x1 = SearchSessionSparkApplicationStagesRequest::new().set_stage_status(StageStatus::Complete);
+    /// let x2 = SearchSessionSparkApplicationStagesRequest::new().set_stage_status(StageStatus::Failed);
+    /// ```
+    pub fn set_stage_status<T: std::convert::Into<crate::model::StageStatus>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.stage_status = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::SearchSessionSparkApplicationStagesRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStagesRequest;
+    /// let x = SearchSessionSparkApplicationStagesRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::SearchSessionSparkApplicationStagesRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStagesRequest;
+    /// let x = SearchSessionSparkApplicationStagesRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [summary_metrics_mask][crate::model::SearchSessionSparkApplicationStagesRequest::summary_metrics_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStagesRequest;
+    /// use wkt::FieldMask;
+    /// let x = SearchSessionSparkApplicationStagesRequest::new().set_summary_metrics_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_summary_metrics_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.summary_metrics_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [summary_metrics_mask][crate::model::SearchSessionSparkApplicationStagesRequest::summary_metrics_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStagesRequest;
+    /// use wkt::FieldMask;
+    /// let x = SearchSessionSparkApplicationStagesRequest::new().set_or_clear_summary_metrics_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = SearchSessionSparkApplicationStagesRequest::new().set_or_clear_summary_metrics_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_summary_metrics_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.summary_metrics_mask = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [stage_ids][crate::model::SearchSessionSparkApplicationStagesRequest::stage_ids].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStagesRequest;
+    /// let x = SearchSessionSparkApplicationStagesRequest::new().set_stage_ids([1, 2, 3]);
+    /// ```
+    pub fn set_stage_ids<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<i64>,
+    {
+        use std::iter::Iterator;
+        self.stage_ids = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSessionSparkApplicationStagesRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSessionSparkApplicationStagesRequest"
+    }
+}
+
+/// A list of stages associated with a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSessionSparkApplicationStagesResponse {
+    /// Output only. Data corresponding to a stage.
+    pub spark_application_stages: std::vec::Vec<crate::model::StageData>,
+
+    /// This token is included in the response if there are more
+    /// results to fetch. To fetch additional results, provide this value as the
+    /// `page_token` in a subsequent `SearchSessionSparkApplicationStagesRequest`.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSessionSparkApplicationStagesResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_application_stages][crate::model::SearchSessionSparkApplicationStagesResponse::spark_application_stages].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStagesResponse;
+    /// use google_cloud_dataproc_v1::model::StageData;
+    /// let x = SearchSessionSparkApplicationStagesResponse::new()
+    ///     .set_spark_application_stages([
+    ///         StageData::default()/* use setters */,
+    ///         StageData::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_spark_application_stages<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::StageData>,
+    {
+        use std::iter::Iterator;
+        self.spark_application_stages = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::SearchSessionSparkApplicationStagesResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStagesResponse;
+    /// let x = SearchSessionSparkApplicationStagesResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSessionSparkApplicationStagesResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSessionSparkApplicationStagesResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for SearchSessionSparkApplicationStagesResponse
+{
+    type PageItem = crate::model::StageData;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.spark_application_stages
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// A request to get a list of Stage Attempts for a stage of a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSessionSparkApplicationStageAttemptsRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Stage ID for which attempts are to be fetched
+    pub stage_id: i64,
+
+    /// Optional. Maximum number of stage attempts (paging based on
+    /// stage_attempt_id) to return in each response. The service may return fewer
+    /// than this. The default page size is 10; the maximum page size is 100.
+    pub page_size: i32,
+
+    /// Optional. A page token received from a previous
+    /// `SearchSessionSparkApplicationStageAttempts` call. Provide this token to
+    /// retrieve the subsequent page.
+    pub page_token: std::string::String,
+
+    /// Optional. The list of summary metrics fields to include. Empty list will
+    /// default to skip all summary metrics fields. Example, if the response should
+    /// include TaskQuantileMetrics, the request should have
+    /// `task_quantile_metrics` in summary_metrics_mask field
+    pub summary_metrics_mask: std::option::Option<wkt::FieldMask>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSessionSparkApplicationStageAttemptsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SearchSessionSparkApplicationStageAttemptsRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStageAttemptsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SearchSessionSparkApplicationStageAttemptsRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SearchSessionSparkApplicationStageAttemptsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStageAttemptsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = SearchSessionSparkApplicationStageAttemptsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_id][crate::model::SearchSessionSparkApplicationStageAttemptsRequest::stage_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStageAttemptsRequest;
+    /// let x = SearchSessionSparkApplicationStageAttemptsRequest::new().set_stage_id(42);
+    /// ```
+    pub fn set_stage_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.stage_id = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::SearchSessionSparkApplicationStageAttemptsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStageAttemptsRequest;
+    /// let x = SearchSessionSparkApplicationStageAttemptsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::SearchSessionSparkApplicationStageAttemptsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStageAttemptsRequest;
+    /// let x = SearchSessionSparkApplicationStageAttemptsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [summary_metrics_mask][crate::model::SearchSessionSparkApplicationStageAttemptsRequest::summary_metrics_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStageAttemptsRequest;
+    /// use wkt::FieldMask;
+    /// let x = SearchSessionSparkApplicationStageAttemptsRequest::new().set_summary_metrics_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_summary_metrics_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.summary_metrics_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [summary_metrics_mask][crate::model::SearchSessionSparkApplicationStageAttemptsRequest::summary_metrics_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStageAttemptsRequest;
+    /// use wkt::FieldMask;
+    /// let x = SearchSessionSparkApplicationStageAttemptsRequest::new().set_or_clear_summary_metrics_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = SearchSessionSparkApplicationStageAttemptsRequest::new().set_or_clear_summary_metrics_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_summary_metrics_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.summary_metrics_mask = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSessionSparkApplicationStageAttemptsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSessionSparkApplicationStageAttemptsRequest"
+    }
+}
+
+/// A list of Stage Attempts for a Stage of a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSessionSparkApplicationStageAttemptsResponse {
+    /// Output only. Data corresponding to a stage attempts
+    pub spark_application_stage_attempts: std::vec::Vec<crate::model::StageData>,
+
+    /// This token is included in the response if there are more
+    /// results to fetch. To fetch additional results, provide this value as the
+    /// `page_token` in a subsequent
+    /// `SearchSessionSparkApplicationStageAttemptsRequest`.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSessionSparkApplicationStageAttemptsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_application_stage_attempts][crate::model::SearchSessionSparkApplicationStageAttemptsResponse::spark_application_stage_attempts].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStageAttemptsResponse;
+    /// use google_cloud_dataproc_v1::model::StageData;
+    /// let x = SearchSessionSparkApplicationStageAttemptsResponse::new()
+    ///     .set_spark_application_stage_attempts([
+    ///         StageData::default()/* use setters */,
+    ///         StageData::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_spark_application_stage_attempts<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::StageData>,
+    {
+        use std::iter::Iterator;
+        self.spark_application_stage_attempts = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::SearchSessionSparkApplicationStageAttemptsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStageAttemptsResponse;
+    /// let x = SearchSessionSparkApplicationStageAttemptsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSessionSparkApplicationStageAttemptsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSessionSparkApplicationStageAttemptsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for SearchSessionSparkApplicationStageAttemptsResponse
+{
+    type PageItem = crate::model::StageData;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.spark_application_stage_attempts
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// A request to get a Stage Attempt for a stage of a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSessionSparkApplicationStageAttemptRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Stage ID
+    pub stage_id: i64,
+
+    /// Required. Stage Attempt ID
+    pub stage_attempt_id: i32,
+
+    /// Optional. The list of summary metrics fields to include. Empty list will
+    /// default to skip all summary metrics fields. Example, if the response should
+    /// include TaskQuantileMetrics, the request should have
+    /// `task_quantile_metrics` in summary_metrics_mask field
+    pub summary_metrics_mask: std::option::Option<wkt::FieldMask>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSessionSparkApplicationStageAttemptRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AccessSessionSparkApplicationStageAttemptRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationStageAttemptRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = AccessSessionSparkApplicationStageAttemptRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::AccessSessionSparkApplicationStageAttemptRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationStageAttemptRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = AccessSessionSparkApplicationStageAttemptRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_id][crate::model::AccessSessionSparkApplicationStageAttemptRequest::stage_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationStageAttemptRequest;
+    /// let x = AccessSessionSparkApplicationStageAttemptRequest::new().set_stage_id(42);
+    /// ```
+    pub fn set_stage_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.stage_id = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_attempt_id][crate::model::AccessSessionSparkApplicationStageAttemptRequest::stage_attempt_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationStageAttemptRequest;
+    /// let x = AccessSessionSparkApplicationStageAttemptRequest::new().set_stage_attempt_id(42);
+    /// ```
+    pub fn set_stage_attempt_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.stage_attempt_id = v.into();
+        self
+    }
+
+    /// Sets the value of [summary_metrics_mask][crate::model::AccessSessionSparkApplicationStageAttemptRequest::summary_metrics_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationStageAttemptRequest;
+    /// use wkt::FieldMask;
+    /// let x = AccessSessionSparkApplicationStageAttemptRequest::new().set_summary_metrics_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_summary_metrics_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.summary_metrics_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [summary_metrics_mask][crate::model::AccessSessionSparkApplicationStageAttemptRequest::summary_metrics_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationStageAttemptRequest;
+    /// use wkt::FieldMask;
+    /// let x = AccessSessionSparkApplicationStageAttemptRequest::new().set_or_clear_summary_metrics_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = AccessSessionSparkApplicationStageAttemptRequest::new().set_or_clear_summary_metrics_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_summary_metrics_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.summary_metrics_mask = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSessionSparkApplicationStageAttemptRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSessionSparkApplicationStageAttemptRequest"
+    }
+}
+
+/// Stage Attempt for a Stage of a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSessionSparkApplicationStageAttemptResponse {
+    /// Output only. Data corresponding to a stage.
+    pub stage_data: std::option::Option<crate::model::StageData>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSessionSparkApplicationStageAttemptResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [stage_data][crate::model::AccessSessionSparkApplicationStageAttemptResponse::stage_data].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationStageAttemptResponse;
+    /// use google_cloud_dataproc_v1::model::StageData;
+    /// let x = AccessSessionSparkApplicationStageAttemptResponse::new().set_stage_data(StageData::default()/* use setters */);
+    /// ```
+    pub fn set_stage_data<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::StageData>,
+    {
+        self.stage_data = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [stage_data][crate::model::AccessSessionSparkApplicationStageAttemptResponse::stage_data].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationStageAttemptResponse;
+    /// use google_cloud_dataproc_v1::model::StageData;
+    /// let x = AccessSessionSparkApplicationStageAttemptResponse::new().set_or_clear_stage_data(Some(StageData::default()/* use setters */));
+    /// let x = AccessSessionSparkApplicationStageAttemptResponse::new().set_or_clear_stage_data(None::<StageData>);
+    /// ```
+    pub fn set_or_clear_stage_data<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::StageData>,
+    {
+        self.stage_data = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSessionSparkApplicationStageAttemptResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSessionSparkApplicationStageAttemptResponse"
+    }
+}
+
+/// Request to get tasks for a stage of a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSessionSparkApplicationStageAttemptTasksRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Stage ID
+    pub stage_id: i64,
+
+    /// Required. Stage Attempt ID
+    pub stage_attempt_id: i32,
+
+    /// Optional. Maximum number of tasks to return in each response.
+    /// The service may return fewer than this.
+    /// The default page size is 10; the maximum page size is 1000.
+    pub page_size: i32,
+
+    /// Optional. A page token received from a previous
+    /// `SearchSessionSparkApplicationStageAttemptTasks` call. Provide this token
+    /// to retrieve the subsequent page.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSessionSparkApplicationStageAttemptTasksRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SearchSessionSparkApplicationStageAttemptTasksRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStageAttemptTasksRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SearchSessionSparkApplicationStageAttemptTasksRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SearchSessionSparkApplicationStageAttemptTasksRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStageAttemptTasksRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = SearchSessionSparkApplicationStageAttemptTasksRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_id][crate::model::SearchSessionSparkApplicationStageAttemptTasksRequest::stage_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStageAttemptTasksRequest;
+    /// let x = SearchSessionSparkApplicationStageAttemptTasksRequest::new().set_stage_id(42);
+    /// ```
+    pub fn set_stage_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.stage_id = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_attempt_id][crate::model::SearchSessionSparkApplicationStageAttemptTasksRequest::stage_attempt_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStageAttemptTasksRequest;
+    /// let x = SearchSessionSparkApplicationStageAttemptTasksRequest::new().set_stage_attempt_id(42);
+    /// ```
+    pub fn set_stage_attempt_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.stage_attempt_id = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::SearchSessionSparkApplicationStageAttemptTasksRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStageAttemptTasksRequest;
+    /// let x = SearchSessionSparkApplicationStageAttemptTasksRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::SearchSessionSparkApplicationStageAttemptTasksRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStageAttemptTasksRequest;
+    /// let x = SearchSessionSparkApplicationStageAttemptTasksRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSessionSparkApplicationStageAttemptTasksRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSessionSparkApplicationStageAttemptTasksRequest"
+    }
+}
+
+/// List of tasks for a stage of a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSessionSparkApplicationStageAttemptTasksResponse {
+    /// Output only. Data corresponding to tasks created by spark.
+    pub spark_application_stage_attempt_tasks: std::vec::Vec<crate::model::TaskData>,
+
+    /// This token is included in the response if there are more
+    /// results to fetch. To fetch additional results, provide this value as the
+    /// `page_token` in a subsequent
+    /// `SearchSessionSparkApplicationStageAttemptTasksRequest`.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSessionSparkApplicationStageAttemptTasksResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_application_stage_attempt_tasks][crate::model::SearchSessionSparkApplicationStageAttemptTasksResponse::spark_application_stage_attempt_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStageAttemptTasksResponse;
+    /// use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = SearchSessionSparkApplicationStageAttemptTasksResponse::new()
+    ///     .set_spark_application_stage_attempt_tasks([
+    ///         TaskData::default()/* use setters */,
+    ///         TaskData::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_spark_application_stage_attempt_tasks<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::TaskData>,
+    {
+        use std::iter::Iterator;
+        self.spark_application_stage_attempt_tasks = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::SearchSessionSparkApplicationStageAttemptTasksResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationStageAttemptTasksResponse;
+    /// let x = SearchSessionSparkApplicationStageAttemptTasksResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSessionSparkApplicationStageAttemptTasksResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSessionSparkApplicationStageAttemptTasksResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for SearchSessionSparkApplicationStageAttemptTasksResponse
+{
+    type PageItem = crate::model::TaskData;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.spark_application_stage_attempt_tasks
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Request to get executors for a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSessionSparkApplicationExecutorsRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    /// Optional. Filter to select whether active/ dead or all executors should be
+    /// selected.
+    pub executor_status: crate::model::ExecutorStatus,
+
+    /// Optional. Maximum number of executors to return in each response.
+    /// The service may return fewer than this.
+    /// The default page size is 10; the maximum page size is 100.
+    pub page_size: i32,
+
+    /// Optional. A page token received from a previous
+    /// `SearchSessionSparkApplicationExecutors` call. Provide this token to
+    /// retrieve the subsequent page.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSessionSparkApplicationExecutorsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SearchSessionSparkApplicationExecutorsRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationExecutorsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SearchSessionSparkApplicationExecutorsRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SearchSessionSparkApplicationExecutorsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationExecutorsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = SearchSessionSparkApplicationExecutorsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [executor_status][crate::model::SearchSessionSparkApplicationExecutorsRequest::executor_status].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationExecutorsRequest;
+    /// use google_cloud_dataproc_v1::model::ExecutorStatus;
+    /// let x0 = SearchSessionSparkApplicationExecutorsRequest::new().set_executor_status(ExecutorStatus::Active);
+    /// let x1 = SearchSessionSparkApplicationExecutorsRequest::new().set_executor_status(ExecutorStatus::Dead);
+    /// ```
+    pub fn set_executor_status<T: std::convert::Into<crate::model::ExecutorStatus>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.executor_status = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::SearchSessionSparkApplicationExecutorsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationExecutorsRequest;
+    /// let x = SearchSessionSparkApplicationExecutorsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::SearchSessionSparkApplicationExecutorsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationExecutorsRequest;
+    /// let x = SearchSessionSparkApplicationExecutorsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSessionSparkApplicationExecutorsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSessionSparkApplicationExecutorsRequest"
+    }
+}
+
+/// List of Executors associated with a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSessionSparkApplicationExecutorsResponse {
+    /// Details about executors used by the application.
+    pub spark_application_executors: std::vec::Vec<crate::model::ExecutorSummary>,
+
+    /// This token is included in the response if there are more
+    /// results to fetch. To fetch additional results, provide this value as the
+    /// `page_token` in a subsequent
+    /// `SearchSessionSparkApplicationExecutorsRequest`.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSessionSparkApplicationExecutorsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_application_executors][crate::model::SearchSessionSparkApplicationExecutorsResponse::spark_application_executors].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationExecutorsResponse;
+    /// use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = SearchSessionSparkApplicationExecutorsResponse::new()
+    ///     .set_spark_application_executors([
+    ///         ExecutorSummary::default()/* use setters */,
+    ///         ExecutorSummary::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_spark_application_executors<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::ExecutorSummary>,
+    {
+        use std::iter::Iterator;
+        self.spark_application_executors = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::SearchSessionSparkApplicationExecutorsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationExecutorsResponse;
+    /// let x = SearchSessionSparkApplicationExecutorsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSessionSparkApplicationExecutorsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSessionSparkApplicationExecutorsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for SearchSessionSparkApplicationExecutorsResponse
+{
+    type PageItem = crate::model::ExecutorSummary;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.spark_application_executors
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Request to get executor summary with respect to a spark stage attempt.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSessionSparkApplicationExecutorStageSummaryRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Stage ID
+    pub stage_id: i64,
+
+    /// Required. Stage Attempt ID
+    pub stage_attempt_id: i32,
+
+    /// Optional. Maximum number of executors to return in each response.
+    /// The service may return fewer than this.
+    /// The default page size is 10; the maximum page size is 100.
+    pub page_size: i32,
+
+    /// Optional. A page token received from a previous
+    /// `SearchSessionSparkApplicationExecutorStageSummary` call. Provide this
+    /// token to retrieve the subsequent page.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSessionSparkApplicationExecutorStageSummaryRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SearchSessionSparkApplicationExecutorStageSummaryRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationExecutorStageSummaryRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SearchSessionSparkApplicationExecutorStageSummaryRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SearchSessionSparkApplicationExecutorStageSummaryRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationExecutorStageSummaryRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = SearchSessionSparkApplicationExecutorStageSummaryRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_id][crate::model::SearchSessionSparkApplicationExecutorStageSummaryRequest::stage_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationExecutorStageSummaryRequest;
+    /// let x = SearchSessionSparkApplicationExecutorStageSummaryRequest::new().set_stage_id(42);
+    /// ```
+    pub fn set_stage_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.stage_id = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_attempt_id][crate::model::SearchSessionSparkApplicationExecutorStageSummaryRequest::stage_attempt_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationExecutorStageSummaryRequest;
+    /// let x = SearchSessionSparkApplicationExecutorStageSummaryRequest::new().set_stage_attempt_id(42);
+    /// ```
+    pub fn set_stage_attempt_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.stage_attempt_id = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::SearchSessionSparkApplicationExecutorStageSummaryRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationExecutorStageSummaryRequest;
+    /// let x = SearchSessionSparkApplicationExecutorStageSummaryRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::SearchSessionSparkApplicationExecutorStageSummaryRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationExecutorStageSummaryRequest;
+    /// let x = SearchSessionSparkApplicationExecutorStageSummaryRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSessionSparkApplicationExecutorStageSummaryRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSessionSparkApplicationExecutorStageSummaryRequest"
+    }
+}
+
+/// List of Executors associated with a Spark Application Stage.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSessionSparkApplicationExecutorStageSummaryResponse {
+    /// Details about executors used by the application stage.
+    pub spark_application_stage_executors: std::vec::Vec<crate::model::ExecutorStageSummary>,
+
+    /// This token is included in the response if there are more
+    /// results to fetch. To fetch additional results, provide this value as the
+    /// `page_token` in a subsequent
+    /// `SearchSessionSparkApplicationExecutorStageSummaryRequest`.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSessionSparkApplicationExecutorStageSummaryResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_application_stage_executors][crate::model::SearchSessionSparkApplicationExecutorStageSummaryResponse::spark_application_stage_executors].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationExecutorStageSummaryResponse;
+    /// use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = SearchSessionSparkApplicationExecutorStageSummaryResponse::new()
+    ///     .set_spark_application_stage_executors([
+    ///         ExecutorStageSummary::default()/* use setters */,
+    ///         ExecutorStageSummary::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_spark_application_stage_executors<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::ExecutorStageSummary>,
+    {
+        use std::iter::Iterator;
+        self.spark_application_stage_executors = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::SearchSessionSparkApplicationExecutorStageSummaryResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationExecutorStageSummaryResponse;
+    /// let x = SearchSessionSparkApplicationExecutorStageSummaryResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSessionSparkApplicationExecutorStageSummaryResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSessionSparkApplicationExecutorStageSummaryResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for SearchSessionSparkApplicationExecutorStageSummaryResponse
+{
+    type PageItem = crate::model::ExecutorStageSummary;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.spark_application_stage_executors
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Request to get all queries for a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSessionSparkApplicationSqlQueriesRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    /// Optional. Lists/ hides details of Spark plan nodes. True is set to list and
+    /// false to hide.
+    pub details: bool,
+
+    /// Optional. Enables/ disables physical plan description on demand
+    pub plan_description: bool,
+
+    /// Optional. Maximum number of queries to return in each response.
+    /// The service may return fewer than this.
+    /// The default page size is 10; the maximum page size is 100.
+    pub page_size: i32,
+
+    /// Optional. A page token received from a previous
+    /// `SearchSessionSparkApplicationSqlQueries` call. Provide this token to
+    /// retrieve the subsequent page.
+    pub page_token: std::string::String,
+
+    /// Optional. List of Spark Connect operation IDs to filter by if provided.
+    pub operation_ids: std::vec::Vec<std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSessionSparkApplicationSqlQueriesRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SearchSessionSparkApplicationSqlQueriesRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationSqlQueriesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SearchSessionSparkApplicationSqlQueriesRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SearchSessionSparkApplicationSqlQueriesRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationSqlQueriesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = SearchSessionSparkApplicationSqlQueriesRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [details][crate::model::SearchSessionSparkApplicationSqlQueriesRequest::details].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationSqlQueriesRequest;
+    /// let x = SearchSessionSparkApplicationSqlQueriesRequest::new().set_details(true);
+    /// ```
+    pub fn set_details<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.details = v.into();
+        self
+    }
+
+    /// Sets the value of [plan_description][crate::model::SearchSessionSparkApplicationSqlQueriesRequest::plan_description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationSqlQueriesRequest;
+    /// let x = SearchSessionSparkApplicationSqlQueriesRequest::new().set_plan_description(true);
+    /// ```
+    pub fn set_plan_description<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.plan_description = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::SearchSessionSparkApplicationSqlQueriesRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationSqlQueriesRequest;
+    /// let x = SearchSessionSparkApplicationSqlQueriesRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::SearchSessionSparkApplicationSqlQueriesRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationSqlQueriesRequest;
+    /// let x = SearchSessionSparkApplicationSqlQueriesRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+
+    /// Sets the value of [operation_ids][crate::model::SearchSessionSparkApplicationSqlQueriesRequest::operation_ids].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationSqlQueriesRequest;
+    /// let x = SearchSessionSparkApplicationSqlQueriesRequest::new().set_operation_ids(["a", "b", "c"]);
+    /// ```
+    pub fn set_operation_ids<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.operation_ids = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSessionSparkApplicationSqlQueriesRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSessionSparkApplicationSqlQueriesRequest"
+    }
+}
+
+/// List of all queries for a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSessionSparkApplicationSqlQueriesResponse {
+    /// Output only. SQL Execution Data
+    pub spark_application_sql_queries: std::vec::Vec<crate::model::SqlExecutionUiData>,
+
+    /// This token is included in the response if there are more
+    /// results to fetch. To fetch additional results, provide this value as the
+    /// `page_token` in a subsequent
+    /// `SearchSessionSparkApplicationSqlQueriesRequest`.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSessionSparkApplicationSqlQueriesResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_application_sql_queries][crate::model::SearchSessionSparkApplicationSqlQueriesResponse::spark_application_sql_queries].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationSqlQueriesResponse;
+    /// use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = SearchSessionSparkApplicationSqlQueriesResponse::new()
+    ///     .set_spark_application_sql_queries([
+    ///         SqlExecutionUiData::default()/* use setters */,
+    ///         SqlExecutionUiData::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_spark_application_sql_queries<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::SqlExecutionUiData>,
+    {
+        use std::iter::Iterator;
+        self.spark_application_sql_queries = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::SearchSessionSparkApplicationSqlQueriesResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationSqlQueriesResponse;
+    /// let x = SearchSessionSparkApplicationSqlQueriesResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSessionSparkApplicationSqlQueriesResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSessionSparkApplicationSqlQueriesResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for SearchSessionSparkApplicationSqlQueriesResponse
+{
+    type PageItem = crate::model::SqlExecutionUiData;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.spark_application_sql_queries
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Request to get a specific query for a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSessionSparkApplicationSqlQueryRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Execution ID
+    pub execution_id: i64,
+
+    /// Optional. Lists/ hides details of Spark plan nodes. True is set to list and
+    /// false to hide.
+    pub details: bool,
+
+    /// Optional. Enables/ disables physical plan description on demand
+    pub plan_description: bool,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSessionSparkApplicationSqlQueryRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AccessSessionSparkApplicationSqlQueryRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationSqlQueryRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = AccessSessionSparkApplicationSqlQueryRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::AccessSessionSparkApplicationSqlQueryRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationSqlQueryRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = AccessSessionSparkApplicationSqlQueryRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [execution_id][crate::model::AccessSessionSparkApplicationSqlQueryRequest::execution_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationSqlQueryRequest;
+    /// let x = AccessSessionSparkApplicationSqlQueryRequest::new().set_execution_id(42);
+    /// ```
+    pub fn set_execution_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.execution_id = v.into();
+        self
+    }
+
+    /// Sets the value of [details][crate::model::AccessSessionSparkApplicationSqlQueryRequest::details].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationSqlQueryRequest;
+    /// let x = AccessSessionSparkApplicationSqlQueryRequest::new().set_details(true);
+    /// ```
+    pub fn set_details<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.details = v.into();
+        self
+    }
+
+    /// Sets the value of [plan_description][crate::model::AccessSessionSparkApplicationSqlQueryRequest::plan_description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationSqlQueryRequest;
+    /// let x = AccessSessionSparkApplicationSqlQueryRequest::new().set_plan_description(true);
+    /// ```
+    pub fn set_plan_description<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.plan_description = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSessionSparkApplicationSqlQueryRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSessionSparkApplicationSqlQueryRequest"
+    }
+}
+
+/// Details of a query for a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSessionSparkApplicationSqlQueryResponse {
+    /// SQL Execution Data
+    pub execution_data: std::option::Option<crate::model::SqlExecutionUiData>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSessionSparkApplicationSqlQueryResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [execution_data][crate::model::AccessSessionSparkApplicationSqlQueryResponse::execution_data].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationSqlQueryResponse;
+    /// use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = AccessSessionSparkApplicationSqlQueryResponse::new().set_execution_data(SqlExecutionUiData::default()/* use setters */);
+    /// ```
+    pub fn set_execution_data<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::SqlExecutionUiData>,
+    {
+        self.execution_data = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [execution_data][crate::model::AccessSessionSparkApplicationSqlQueryResponse::execution_data].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationSqlQueryResponse;
+    /// use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = AccessSessionSparkApplicationSqlQueryResponse::new().set_or_clear_execution_data(Some(SqlExecutionUiData::default()/* use setters */));
+    /// let x = AccessSessionSparkApplicationSqlQueryResponse::new().set_or_clear_execution_data(None::<SqlExecutionUiData>);
+    /// ```
+    pub fn set_or_clear_execution_data<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::SqlExecutionUiData>,
+    {
+        self.execution_data = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSessionSparkApplicationSqlQueryResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSessionSparkApplicationSqlQueryResponse"
+    }
+}
+
+/// Request SparkPlanGraph for an execution
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSessionSparkApplicationSqlSparkPlanGraphRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Execution ID
+    pub execution_id: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSessionSparkApplicationSqlSparkPlanGraphRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AccessSessionSparkApplicationSqlSparkPlanGraphRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationSqlSparkPlanGraphRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = AccessSessionSparkApplicationSqlSparkPlanGraphRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::AccessSessionSparkApplicationSqlSparkPlanGraphRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationSqlSparkPlanGraphRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = AccessSessionSparkApplicationSqlSparkPlanGraphRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [execution_id][crate::model::AccessSessionSparkApplicationSqlSparkPlanGraphRequest::execution_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationSqlSparkPlanGraphRequest;
+    /// let x = AccessSessionSparkApplicationSqlSparkPlanGraphRequest::new().set_execution_id(42);
+    /// ```
+    pub fn set_execution_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.execution_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSessionSparkApplicationSqlSparkPlanGraphRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSessionSparkApplicationSqlSparkPlanGraphRequest"
+    }
+}
+
+/// SparkPlanGraph for a Spark Application execution limited to maximum 10000
+/// clusters.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSessionSparkApplicationSqlSparkPlanGraphResponse {
+    /// SparkPlanGraph for a Spark Application execution.
+    pub spark_plan_graph: std::option::Option<crate::model::SparkPlanGraph>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSessionSparkApplicationSqlSparkPlanGraphResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_plan_graph][crate::model::AccessSessionSparkApplicationSqlSparkPlanGraphResponse::spark_plan_graph].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationSqlSparkPlanGraphResponse;
+    /// use google_cloud_dataproc_v1::model::SparkPlanGraph;
+    /// let x = AccessSessionSparkApplicationSqlSparkPlanGraphResponse::new().set_spark_plan_graph(SparkPlanGraph::default()/* use setters */);
+    /// ```
+    pub fn set_spark_plan_graph<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::SparkPlanGraph>,
+    {
+        self.spark_plan_graph = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [spark_plan_graph][crate::model::AccessSessionSparkApplicationSqlSparkPlanGraphResponse::spark_plan_graph].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationSqlSparkPlanGraphResponse;
+    /// use google_cloud_dataproc_v1::model::SparkPlanGraph;
+    /// let x = AccessSessionSparkApplicationSqlSparkPlanGraphResponse::new().set_or_clear_spark_plan_graph(Some(SparkPlanGraph::default()/* use setters */));
+    /// let x = AccessSessionSparkApplicationSqlSparkPlanGraphResponse::new().set_or_clear_spark_plan_graph(None::<SparkPlanGraph>);
+    /// ```
+    pub fn set_or_clear_spark_plan_graph<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::SparkPlanGraph>,
+    {
+        self.spark_plan_graph = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSessionSparkApplicationSqlSparkPlanGraphResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSessionSparkApplicationSqlSparkPlanGraphResponse"
+    }
+}
+
+/// Request to get RDD operation graph for a Spark Application Stage
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSessionSparkApplicationStageRddOperationGraphRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Stage ID
+    pub stage_id: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSessionSparkApplicationStageRddOperationGraphRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AccessSessionSparkApplicationStageRddOperationGraphRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationStageRddOperationGraphRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = AccessSessionSparkApplicationStageRddOperationGraphRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::AccessSessionSparkApplicationStageRddOperationGraphRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationStageRddOperationGraphRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = AccessSessionSparkApplicationStageRddOperationGraphRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_id][crate::model::AccessSessionSparkApplicationStageRddOperationGraphRequest::stage_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationStageRddOperationGraphRequest;
+    /// let x = AccessSessionSparkApplicationStageRddOperationGraphRequest::new().set_stage_id(42);
+    /// ```
+    pub fn set_stage_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.stage_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSessionSparkApplicationStageRddOperationGraphRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSessionSparkApplicationStageRddOperationGraphRequest"
+    }
+}
+
+/// RDD operation graph for a Spark Application Stage limited to maximum 10000
+/// clusters.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSessionSparkApplicationStageRddOperationGraphResponse {
+    /// RDD operation graph for a Spark Application Stage.
+    pub rdd_operation_graph: std::option::Option<crate::model::RddOperationGraph>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSessionSparkApplicationStageRddOperationGraphResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [rdd_operation_graph][crate::model::AccessSessionSparkApplicationStageRddOperationGraphResponse::rdd_operation_graph].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationStageRddOperationGraphResponse;
+    /// use google_cloud_dataproc_v1::model::RddOperationGraph;
+    /// let x = AccessSessionSparkApplicationStageRddOperationGraphResponse::new().set_rdd_operation_graph(RddOperationGraph::default()/* use setters */);
+    /// ```
+    pub fn set_rdd_operation_graph<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::RddOperationGraph>,
+    {
+        self.rdd_operation_graph = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [rdd_operation_graph][crate::model::AccessSessionSparkApplicationStageRddOperationGraphResponse::rdd_operation_graph].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationStageRddOperationGraphResponse;
+    /// use google_cloud_dataproc_v1::model::RddOperationGraph;
+    /// let x = AccessSessionSparkApplicationStageRddOperationGraphResponse::new().set_or_clear_rdd_operation_graph(Some(RddOperationGraph::default()/* use setters */));
+    /// let x = AccessSessionSparkApplicationStageRddOperationGraphResponse::new().set_or_clear_rdd_operation_graph(None::<RddOperationGraph>);
+    /// ```
+    pub fn set_or_clear_rdd_operation_graph<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::RddOperationGraph>,
+    {
+        self.rdd_operation_graph = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSessionSparkApplicationStageRddOperationGraphResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSessionSparkApplicationStageRddOperationGraphResponse"
+    }
+}
+
+/// Request to get environment details of a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSessionSparkApplicationEnvironmentInfoRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSessionSparkApplicationEnvironmentInfoRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AccessSessionSparkApplicationEnvironmentInfoRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationEnvironmentInfoRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = AccessSessionSparkApplicationEnvironmentInfoRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::AccessSessionSparkApplicationEnvironmentInfoRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationEnvironmentInfoRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = AccessSessionSparkApplicationEnvironmentInfoRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSessionSparkApplicationEnvironmentInfoRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSessionSparkApplicationEnvironmentInfoRequest"
+    }
+}
+
+/// Environment details of a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSessionSparkApplicationEnvironmentInfoResponse {
+    /// Details about the Environment that the application is running in.
+    pub application_environment_info: std::option::Option<crate::model::ApplicationEnvironmentInfo>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSessionSparkApplicationEnvironmentInfoResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [application_environment_info][crate::model::AccessSessionSparkApplicationEnvironmentInfoResponse::application_environment_info].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationEnvironmentInfoResponse;
+    /// use google_cloud_dataproc_v1::model::ApplicationEnvironmentInfo;
+    /// let x = AccessSessionSparkApplicationEnvironmentInfoResponse::new().set_application_environment_info(ApplicationEnvironmentInfo::default()/* use setters */);
+    /// ```
+    pub fn set_application_environment_info<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ApplicationEnvironmentInfo>,
+    {
+        self.application_environment_info = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [application_environment_info][crate::model::AccessSessionSparkApplicationEnvironmentInfoResponse::application_environment_info].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationEnvironmentInfoResponse;
+    /// use google_cloud_dataproc_v1::model::ApplicationEnvironmentInfo;
+    /// let x = AccessSessionSparkApplicationEnvironmentInfoResponse::new().set_or_clear_application_environment_info(Some(ApplicationEnvironmentInfo::default()/* use setters */));
+    /// let x = AccessSessionSparkApplicationEnvironmentInfoResponse::new().set_or_clear_application_environment_info(None::<ApplicationEnvironmentInfo>);
+    /// ```
+    pub fn set_or_clear_application_environment_info<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ApplicationEnvironmentInfo>,
+    {
+        self.application_environment_info = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSessionSparkApplicationEnvironmentInfoResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSessionSparkApplicationEnvironmentInfoResponse"
+    }
+}
+
+/// Request to get summary of a Spark Application Jobs.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SummarizeSessionSparkApplicationJobsRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    /// Optional. List of Job IDs to filter by if provided.
+    pub job_ids: std::vec::Vec<i64>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SummarizeSessionSparkApplicationJobsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SummarizeSessionSparkApplicationJobsRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationJobsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SummarizeSessionSparkApplicationJobsRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SummarizeSessionSparkApplicationJobsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationJobsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = SummarizeSessionSparkApplicationJobsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [job_ids][crate::model::SummarizeSessionSparkApplicationJobsRequest::job_ids].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationJobsRequest;
+    /// let x = SummarizeSessionSparkApplicationJobsRequest::new().set_job_ids([1, 2, 3]);
+    /// ```
+    pub fn set_job_ids<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<i64>,
+    {
+        use std::iter::Iterator;
+        self.job_ids = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for SummarizeSessionSparkApplicationJobsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SummarizeSessionSparkApplicationJobsRequest"
+    }
+}
+
+/// Summary of a Spark Application jobs.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SummarizeSessionSparkApplicationJobsResponse {
+    /// Summary of a Spark Application Jobs
+    pub jobs_summary: std::option::Option<crate::model::JobsSummary>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SummarizeSessionSparkApplicationJobsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [jobs_summary][crate::model::SummarizeSessionSparkApplicationJobsResponse::jobs_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationJobsResponse;
+    /// use google_cloud_dataproc_v1::model::JobsSummary;
+    /// let x = SummarizeSessionSparkApplicationJobsResponse::new().set_jobs_summary(JobsSummary::default()/* use setters */);
+    /// ```
+    pub fn set_jobs_summary<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::JobsSummary>,
+    {
+        self.jobs_summary = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [jobs_summary][crate::model::SummarizeSessionSparkApplicationJobsResponse::jobs_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationJobsResponse;
+    /// use google_cloud_dataproc_v1::model::JobsSummary;
+    /// let x = SummarizeSessionSparkApplicationJobsResponse::new().set_or_clear_jobs_summary(Some(JobsSummary::default()/* use setters */));
+    /// let x = SummarizeSessionSparkApplicationJobsResponse::new().set_or_clear_jobs_summary(None::<JobsSummary>);
+    /// ```
+    pub fn set_or_clear_jobs_summary<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::JobsSummary>,
+    {
+        self.jobs_summary = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for SummarizeSessionSparkApplicationJobsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SummarizeSessionSparkApplicationJobsResponse"
+    }
+}
+
+/// Request to get summary of a Spark Application Stages.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SummarizeSessionSparkApplicationStagesRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    /// Optional. List of Stage IDs to filter by if provided.
+    pub stage_ids: std::vec::Vec<i64>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SummarizeSessionSparkApplicationStagesRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SummarizeSessionSparkApplicationStagesRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationStagesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SummarizeSessionSparkApplicationStagesRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SummarizeSessionSparkApplicationStagesRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationStagesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = SummarizeSessionSparkApplicationStagesRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_ids][crate::model::SummarizeSessionSparkApplicationStagesRequest::stage_ids].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationStagesRequest;
+    /// let x = SummarizeSessionSparkApplicationStagesRequest::new().set_stage_ids([1, 2, 3]);
+    /// ```
+    pub fn set_stage_ids<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<i64>,
+    {
+        use std::iter::Iterator;
+        self.stage_ids = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for SummarizeSessionSparkApplicationStagesRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SummarizeSessionSparkApplicationStagesRequest"
+    }
+}
+
+/// Summary of a Spark Application stages.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SummarizeSessionSparkApplicationStagesResponse {
+    /// Summary of a Spark Application Stages
+    pub stages_summary: std::option::Option<crate::model::StagesSummary>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SummarizeSessionSparkApplicationStagesResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [stages_summary][crate::model::SummarizeSessionSparkApplicationStagesResponse::stages_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationStagesResponse;
+    /// use google_cloud_dataproc_v1::model::StagesSummary;
+    /// let x = SummarizeSessionSparkApplicationStagesResponse::new().set_stages_summary(StagesSummary::default()/* use setters */);
+    /// ```
+    pub fn set_stages_summary<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::StagesSummary>,
+    {
+        self.stages_summary = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [stages_summary][crate::model::SummarizeSessionSparkApplicationStagesResponse::stages_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationStagesResponse;
+    /// use google_cloud_dataproc_v1::model::StagesSummary;
+    /// let x = SummarizeSessionSparkApplicationStagesResponse::new().set_or_clear_stages_summary(Some(StagesSummary::default()/* use setters */));
+    /// let x = SummarizeSessionSparkApplicationStagesResponse::new().set_or_clear_stages_summary(None::<StagesSummary>);
+    /// ```
+    pub fn set_or_clear_stages_summary<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::StagesSummary>,
+    {
+        self.stages_summary = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for SummarizeSessionSparkApplicationStagesResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SummarizeSessionSparkApplicationStagesResponse"
+    }
+}
+
+/// Request to get summary of tasks for a Spark Application Stage Attempt.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SummarizeSessionSparkApplicationStageAttemptTasksRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Stage ID
+    pub stage_id: i64,
+
+    /// Required. Stage Attempt ID
+    pub stage_attempt_id: i32,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SummarizeSessionSparkApplicationStageAttemptTasksRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SummarizeSessionSparkApplicationStageAttemptTasksRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationStageAttemptTasksRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SummarizeSessionSparkApplicationStageAttemptTasksRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SummarizeSessionSparkApplicationStageAttemptTasksRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationStageAttemptTasksRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = SummarizeSessionSparkApplicationStageAttemptTasksRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_id][crate::model::SummarizeSessionSparkApplicationStageAttemptTasksRequest::stage_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationStageAttemptTasksRequest;
+    /// let x = SummarizeSessionSparkApplicationStageAttemptTasksRequest::new().set_stage_id(42);
+    /// ```
+    pub fn set_stage_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.stage_id = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_attempt_id][crate::model::SummarizeSessionSparkApplicationStageAttemptTasksRequest::stage_attempt_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationStageAttemptTasksRequest;
+    /// let x = SummarizeSessionSparkApplicationStageAttemptTasksRequest::new().set_stage_attempt_id(42);
+    /// ```
+    pub fn set_stage_attempt_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.stage_attempt_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SummarizeSessionSparkApplicationStageAttemptTasksRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SummarizeSessionSparkApplicationStageAttemptTasksRequest"
+    }
+}
+
+/// Summary of tasks for a Spark Application stage attempt.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SummarizeSessionSparkApplicationStageAttemptTasksResponse {
+    /// Summary of tasks for a Spark Application Stage Attempt
+    pub stage_attempt_tasks_summary: std::option::Option<crate::model::StageAttemptTasksSummary>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SummarizeSessionSparkApplicationStageAttemptTasksResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [stage_attempt_tasks_summary][crate::model::SummarizeSessionSparkApplicationStageAttemptTasksResponse::stage_attempt_tasks_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationStageAttemptTasksResponse;
+    /// use google_cloud_dataproc_v1::model::StageAttemptTasksSummary;
+    /// let x = SummarizeSessionSparkApplicationStageAttemptTasksResponse::new().set_stage_attempt_tasks_summary(StageAttemptTasksSummary::default()/* use setters */);
+    /// ```
+    pub fn set_stage_attempt_tasks_summary<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::StageAttemptTasksSummary>,
+    {
+        self.stage_attempt_tasks_summary = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [stage_attempt_tasks_summary][crate::model::SummarizeSessionSparkApplicationStageAttemptTasksResponse::stage_attempt_tasks_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationStageAttemptTasksResponse;
+    /// use google_cloud_dataproc_v1::model::StageAttemptTasksSummary;
+    /// let x = SummarizeSessionSparkApplicationStageAttemptTasksResponse::new().set_or_clear_stage_attempt_tasks_summary(Some(StageAttemptTasksSummary::default()/* use setters */));
+    /// let x = SummarizeSessionSparkApplicationStageAttemptTasksResponse::new().set_or_clear_stage_attempt_tasks_summary(None::<StageAttemptTasksSummary>);
+    /// ```
+    pub fn set_or_clear_stage_attempt_tasks_summary<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::StageAttemptTasksSummary>,
+    {
+        self.stage_attempt_tasks_summary = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for SummarizeSessionSparkApplicationStageAttemptTasksResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SummarizeSessionSparkApplicationStageAttemptTasksResponse"
+    }
+}
+
+/// Request to get consolidated summary of executors for a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SummarizeSessionSparkApplicationExecutorsRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SummarizeSessionSparkApplicationExecutorsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SummarizeSessionSparkApplicationExecutorsRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationExecutorsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SummarizeSessionSparkApplicationExecutorsRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SummarizeSessionSparkApplicationExecutorsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationExecutorsRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = SummarizeSessionSparkApplicationExecutorsRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SummarizeSessionSparkApplicationExecutorsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SummarizeSessionSparkApplicationExecutorsRequest"
+    }
+}
+
+/// Consolidated summary of executors for a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SummarizeSessionSparkApplicationExecutorsResponse {
+    /// Spark Application Id
+    pub application_id: std::string::String,
+
+    /// Consolidated summary for active executors.
+    pub active_executor_summary: std::option::Option<crate::model::ConsolidatedExecutorSummary>,
+
+    /// Consolidated summary for dead executors.
+    pub dead_executor_summary: std::option::Option<crate::model::ConsolidatedExecutorSummary>,
+
+    /// Overall consolidated summary for all executors.
+    pub total_executor_summary: std::option::Option<crate::model::ConsolidatedExecutorSummary>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SummarizeSessionSparkApplicationExecutorsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [application_id][crate::model::SummarizeSessionSparkApplicationExecutorsResponse::application_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationExecutorsResponse;
+    /// let x = SummarizeSessionSparkApplicationExecutorsResponse::new().set_application_id("example");
+    /// ```
+    pub fn set_application_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.application_id = v.into();
+        self
+    }
+
+    /// Sets the value of [active_executor_summary][crate::model::SummarizeSessionSparkApplicationExecutorsResponse::active_executor_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationExecutorsResponse;
+    /// use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = SummarizeSessionSparkApplicationExecutorsResponse::new().set_active_executor_summary(ConsolidatedExecutorSummary::default()/* use setters */);
+    /// ```
+    pub fn set_active_executor_summary<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ConsolidatedExecutorSummary>,
+    {
+        self.active_executor_summary = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [active_executor_summary][crate::model::SummarizeSessionSparkApplicationExecutorsResponse::active_executor_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationExecutorsResponse;
+    /// use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = SummarizeSessionSparkApplicationExecutorsResponse::new().set_or_clear_active_executor_summary(Some(ConsolidatedExecutorSummary::default()/* use setters */));
+    /// let x = SummarizeSessionSparkApplicationExecutorsResponse::new().set_or_clear_active_executor_summary(None::<ConsolidatedExecutorSummary>);
+    /// ```
+    pub fn set_or_clear_active_executor_summary<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ConsolidatedExecutorSummary>,
+    {
+        self.active_executor_summary = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [dead_executor_summary][crate::model::SummarizeSessionSparkApplicationExecutorsResponse::dead_executor_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationExecutorsResponse;
+    /// use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = SummarizeSessionSparkApplicationExecutorsResponse::new().set_dead_executor_summary(ConsolidatedExecutorSummary::default()/* use setters */);
+    /// ```
+    pub fn set_dead_executor_summary<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ConsolidatedExecutorSummary>,
+    {
+        self.dead_executor_summary = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [dead_executor_summary][crate::model::SummarizeSessionSparkApplicationExecutorsResponse::dead_executor_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationExecutorsResponse;
+    /// use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = SummarizeSessionSparkApplicationExecutorsResponse::new().set_or_clear_dead_executor_summary(Some(ConsolidatedExecutorSummary::default()/* use setters */));
+    /// let x = SummarizeSessionSparkApplicationExecutorsResponse::new().set_or_clear_dead_executor_summary(None::<ConsolidatedExecutorSummary>);
+    /// ```
+    pub fn set_or_clear_dead_executor_summary<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ConsolidatedExecutorSummary>,
+    {
+        self.dead_executor_summary = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [total_executor_summary][crate::model::SummarizeSessionSparkApplicationExecutorsResponse::total_executor_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationExecutorsResponse;
+    /// use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = SummarizeSessionSparkApplicationExecutorsResponse::new().set_total_executor_summary(ConsolidatedExecutorSummary::default()/* use setters */);
+    /// ```
+    pub fn set_total_executor_summary<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ConsolidatedExecutorSummary>,
+    {
+        self.total_executor_summary = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [total_executor_summary][crate::model::SummarizeSessionSparkApplicationExecutorsResponse::total_executor_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SummarizeSessionSparkApplicationExecutorsResponse;
+    /// use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = SummarizeSessionSparkApplicationExecutorsResponse::new().set_or_clear_total_executor_summary(Some(ConsolidatedExecutorSummary::default()/* use setters */));
+    /// let x = SummarizeSessionSparkApplicationExecutorsResponse::new().set_or_clear_total_executor_summary(None::<ConsolidatedExecutorSummary>);
+    /// ```
+    pub fn set_or_clear_total_executor_summary<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ConsolidatedExecutorSummary>,
+    {
+        self.total_executor_summary = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for SummarizeSessionSparkApplicationExecutorsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SummarizeSessionSparkApplicationExecutorsResponse"
+    }
+}
+
+/// Request to get all Native queries for a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSessionSparkApplicationNativeSqlQueriesRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    /// Optional. Maximum number of queries to return in each response.
+    /// The service may return fewer than this.
+    /// The default page size is 10; the maximum page size is 100.
+    pub page_size: i32,
+
+    /// Optional. A page token received from a previous
+    /// `SearchSessionSparkApplicationNativeSqlQueries` call. Provide this token to
+    /// retrieve the subsequent page.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSessionSparkApplicationNativeSqlQueriesRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SearchSessionSparkApplicationNativeSqlQueriesRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationNativeSqlQueriesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SearchSessionSparkApplicationNativeSqlQueriesRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::SearchSessionSparkApplicationNativeSqlQueriesRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationNativeSqlQueriesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = SearchSessionSparkApplicationNativeSqlQueriesRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::SearchSessionSparkApplicationNativeSqlQueriesRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationNativeSqlQueriesRequest;
+    /// let x = SearchSessionSparkApplicationNativeSqlQueriesRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::SearchSessionSparkApplicationNativeSqlQueriesRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationNativeSqlQueriesRequest;
+    /// let x = SearchSessionSparkApplicationNativeSqlQueriesRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSessionSparkApplicationNativeSqlQueriesRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSessionSparkApplicationNativeSqlQueriesRequest"
+    }
+}
+
+/// List of all Native queries for a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SearchSessionSparkApplicationNativeSqlQueriesResponse {
+    /// Output only. Native SQL Execution Data
+    pub spark_application_native_sql_queries: std::vec::Vec<crate::model::NativeSqlExecutionUiData>,
+
+    /// This token is included in the response if there are more
+    /// results to fetch. To fetch additional results, provide this value as the
+    /// `page_token` in a subsequent
+    /// `SearchSessionSparkApplicationNativeSqlQueriesRequest`.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SearchSessionSparkApplicationNativeSqlQueriesResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_application_native_sql_queries][crate::model::SearchSessionSparkApplicationNativeSqlQueriesResponse::spark_application_native_sql_queries].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationNativeSqlQueriesResponse;
+    /// use google_cloud_dataproc_v1::model::NativeSqlExecutionUiData;
+    /// let x = SearchSessionSparkApplicationNativeSqlQueriesResponse::new()
+    ///     .set_spark_application_native_sql_queries([
+    ///         NativeSqlExecutionUiData::default()/* use setters */,
+    ///         NativeSqlExecutionUiData::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_spark_application_native_sql_queries<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::NativeSqlExecutionUiData>,
+    {
+        use std::iter::Iterator;
+        self.spark_application_native_sql_queries = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::SearchSessionSparkApplicationNativeSqlQueriesResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SearchSessionSparkApplicationNativeSqlQueriesResponse;
+    /// let x = SearchSessionSparkApplicationNativeSqlQueriesResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SearchSessionSparkApplicationNativeSqlQueriesResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SearchSessionSparkApplicationNativeSqlQueriesResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for SearchSessionSparkApplicationNativeSqlQueriesResponse
+{
+    type PageItem = crate::model::NativeSqlExecutionUiData;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.spark_application_native_sql_queries
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// Request to get a specific native query for a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSessionSparkApplicationNativeSqlQueryRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    /// Required. Execution ID
+    pub execution_id: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSessionSparkApplicationNativeSqlQueryRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AccessSessionSparkApplicationNativeSqlQueryRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationNativeSqlQueryRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = AccessSessionSparkApplicationNativeSqlQueryRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::AccessSessionSparkApplicationNativeSqlQueryRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationNativeSqlQueryRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = AccessSessionSparkApplicationNativeSqlQueryRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [execution_id][crate::model::AccessSessionSparkApplicationNativeSqlQueryRequest::execution_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationNativeSqlQueryRequest;
+    /// let x = AccessSessionSparkApplicationNativeSqlQueryRequest::new().set_execution_id(42);
+    /// ```
+    pub fn set_execution_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.execution_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSessionSparkApplicationNativeSqlQueryRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSessionSparkApplicationNativeSqlQueryRequest"
+    }
+}
+
+/// Details of a native query for a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSessionSparkApplicationNativeSqlQueryResponse {
+    /// Native SQL Execution Data
+    pub execution_data: std::option::Option<crate::model::NativeSqlExecutionUiData>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSessionSparkApplicationNativeSqlQueryResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [execution_data][crate::model::AccessSessionSparkApplicationNativeSqlQueryResponse::execution_data].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationNativeSqlQueryResponse;
+    /// use google_cloud_dataproc_v1::model::NativeSqlExecutionUiData;
+    /// let x = AccessSessionSparkApplicationNativeSqlQueryResponse::new().set_execution_data(NativeSqlExecutionUiData::default()/* use setters */);
+    /// ```
+    pub fn set_execution_data<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::NativeSqlExecutionUiData>,
+    {
+        self.execution_data = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [execution_data][crate::model::AccessSessionSparkApplicationNativeSqlQueryResponse::execution_data].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationNativeSqlQueryResponse;
+    /// use google_cloud_dataproc_v1::model::NativeSqlExecutionUiData;
+    /// let x = AccessSessionSparkApplicationNativeSqlQueryResponse::new().set_or_clear_execution_data(Some(NativeSqlExecutionUiData::default()/* use setters */));
+    /// let x = AccessSessionSparkApplicationNativeSqlQueryResponse::new().set_or_clear_execution_data(None::<NativeSqlExecutionUiData>);
+    /// ```
+    pub fn set_or_clear_execution_data<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::NativeSqlExecutionUiData>,
+    {
+        self.execution_data = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSessionSparkApplicationNativeSqlQueryResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSessionSparkApplicationNativeSqlQueryResponse"
+    }
+}
+
+/// Request to get a specific native build information for a Spark Application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSessionSparkApplicationNativeBuildInfoRequest {
+    /// Required. The fully qualified name of the spark application to retrieve
+    /// in the format
+    /// "projects/PROJECT_ID/locations/DATAPROC_REGION/sessions/SESSION_ID/sparkApplications/APPLICATION_ID"
+    pub name: std::string::String,
+
+    /// Required. Parent (Session) resource reference.
+    pub parent: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSessionSparkApplicationNativeBuildInfoRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AccessSessionSparkApplicationNativeBuildInfoRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationNativeBuildInfoRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = AccessSessionSparkApplicationNativeBuildInfoRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::AccessSessionSparkApplicationNativeBuildInfoRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationNativeBuildInfoRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let session_id = "session_id";
+    /// let x = AccessSessionSparkApplicationNativeBuildInfoRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/sessions/{session_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSessionSparkApplicationNativeBuildInfoRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSessionSparkApplicationNativeBuildInfoRequest"
+    }
+}
+
+/// Details of a native build info for a Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccessSessionSparkApplicationNativeBuildInfoResponse {
+    /// Native Build Info Data
+    pub execution_data: std::option::Option<crate::model::NativeBuildInfoUiData>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccessSessionSparkApplicationNativeBuildInfoResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [execution_data][crate::model::AccessSessionSparkApplicationNativeBuildInfoResponse::execution_data].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationNativeBuildInfoResponse;
+    /// use google_cloud_dataproc_v1::model::NativeBuildInfoUiData;
+    /// let x = AccessSessionSparkApplicationNativeBuildInfoResponse::new().set_execution_data(NativeBuildInfoUiData::default()/* use setters */);
+    /// ```
+    pub fn set_execution_data<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::NativeBuildInfoUiData>,
+    {
+        self.execution_data = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [execution_data][crate::model::AccessSessionSparkApplicationNativeBuildInfoResponse::execution_data].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccessSessionSparkApplicationNativeBuildInfoResponse;
+    /// use google_cloud_dataproc_v1::model::NativeBuildInfoUiData;
+    /// let x = AccessSessionSparkApplicationNativeBuildInfoResponse::new().set_or_clear_execution_data(Some(NativeBuildInfoUiData::default()/* use setters */));
+    /// let x = AccessSessionSparkApplicationNativeBuildInfoResponse::new().set_or_clear_execution_data(None::<NativeBuildInfoUiData>);
+    /// ```
+    pub fn set_or_clear_execution_data<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::NativeBuildInfoUiData>,
+    {
+        self.execution_data = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccessSessionSparkApplicationNativeBuildInfoResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccessSessionSparkApplicationNativeBuildInfoResponse"
+    }
+}
+
 /// Runtime configuration for a workload.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
@@ -24282,6 +31712,11238 @@ impl PyPiRepositoryConfig {
 impl wkt::message::Message for PyPiRepositoryConfig {
     fn typename() -> &'static str {
         "type.googleapis.com/google.cloud.dataproc.v1.PyPiRepositoryConfig"
+    }
+}
+
+/// A summary of Spark Application
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SparkApplication {
+    /// Identifier. Name of the Spark application. Note: `SearchSparkApplications`
+    /// and `SearchSessionSparkApplications` populate this field with the
+    /// human-readable Spark application display name; construct the full resource
+    /// name for per-application RPCs as
+    /// `{parent}/sparkApplications/{application.application_id}`.
+    pub name: std::string::String,
+
+    /// Output only. High level information corresponding to an application.
+    pub application: std::option::Option<crate::model::ApplicationInfo>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SparkApplication {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SparkApplication::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkApplication;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let batch_id = "batch_id";
+    /// # let application_id = "application_id";
+    /// let x = SparkApplication::new().set_name(format!("projects/{project_id}/locations/{location_id}/batches/{batch_id}/sparkApplications/{application_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [application][crate::model::SparkApplication::application].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkApplication;
+    /// use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// let x = SparkApplication::new().set_application(ApplicationInfo::default()/* use setters */);
+    /// ```
+    pub fn set_application<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ApplicationInfo>,
+    {
+        self.application = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [application][crate::model::SparkApplication::application].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkApplication;
+    /// use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// let x = SparkApplication::new().set_or_clear_application(Some(ApplicationInfo::default()/* use setters */));
+    /// let x = SparkApplication::new().set_or_clear_application(None::<ApplicationInfo>);
+    /// ```
+    pub fn set_or_clear_application<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ApplicationInfo>,
+    {
+        self.application = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for SparkApplication {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SparkApplication"
+    }
+}
+
+/// Specific attempt of an application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ApplicationAttemptInfo {
+    #[allow(missing_docs)]
+    pub attempt_id: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub start_time: std::option::Option<wkt::Timestamp>,
+
+    #[allow(missing_docs)]
+    pub end_time: std::option::Option<wkt::Timestamp>,
+
+    #[allow(missing_docs)]
+    pub last_updated: std::option::Option<wkt::Timestamp>,
+
+    #[allow(missing_docs)]
+    pub duration_millis: i64,
+
+    #[allow(missing_docs)]
+    pub spark_user: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub completed: bool,
+
+    #[allow(missing_docs)]
+    pub app_spark_version: std::option::Option<std::string::String>,
+
+    /// Output only. The event log path for the application attempt.
+    pub event_log_path: std::option::Option<std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ApplicationAttemptInfo {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [attempt_id][crate::model::ApplicationAttemptInfo::attempt_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationAttemptInfo;
+    /// let x = ApplicationAttemptInfo::new().set_attempt_id("example");
+    /// ```
+    pub fn set_attempt_id<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.attempt_id = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [attempt_id][crate::model::ApplicationAttemptInfo::attempt_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationAttemptInfo;
+    /// let x = ApplicationAttemptInfo::new().set_or_clear_attempt_id(Some("example"));
+    /// let x = ApplicationAttemptInfo::new().set_or_clear_attempt_id(None::<String>);
+    /// ```
+    pub fn set_or_clear_attempt_id<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.attempt_id = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [start_time][crate::model::ApplicationAttemptInfo::start_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationAttemptInfo;
+    /// use wkt::Timestamp;
+    /// let x = ApplicationAttemptInfo::new().set_start_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_start_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.start_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [start_time][crate::model::ApplicationAttemptInfo::start_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationAttemptInfo;
+    /// use wkt::Timestamp;
+    /// let x = ApplicationAttemptInfo::new().set_or_clear_start_time(Some(Timestamp::default()/* use setters */));
+    /// let x = ApplicationAttemptInfo::new().set_or_clear_start_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_start_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.start_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [end_time][crate::model::ApplicationAttemptInfo::end_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationAttemptInfo;
+    /// use wkt::Timestamp;
+    /// let x = ApplicationAttemptInfo::new().set_end_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_end_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.end_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [end_time][crate::model::ApplicationAttemptInfo::end_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationAttemptInfo;
+    /// use wkt::Timestamp;
+    /// let x = ApplicationAttemptInfo::new().set_or_clear_end_time(Some(Timestamp::default()/* use setters */));
+    /// let x = ApplicationAttemptInfo::new().set_or_clear_end_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_end_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.end_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [last_updated][crate::model::ApplicationAttemptInfo::last_updated].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationAttemptInfo;
+    /// use wkt::Timestamp;
+    /// let x = ApplicationAttemptInfo::new().set_last_updated(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_last_updated<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.last_updated = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [last_updated][crate::model::ApplicationAttemptInfo::last_updated].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationAttemptInfo;
+    /// use wkt::Timestamp;
+    /// let x = ApplicationAttemptInfo::new().set_or_clear_last_updated(Some(Timestamp::default()/* use setters */));
+    /// let x = ApplicationAttemptInfo::new().set_or_clear_last_updated(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_last_updated<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.last_updated = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [duration_millis][crate::model::ApplicationAttemptInfo::duration_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationAttemptInfo;
+    /// let x = ApplicationAttemptInfo::new().set_duration_millis(42);
+    /// ```
+    pub fn set_duration_millis<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.duration_millis = v.into();
+        self
+    }
+
+    /// Sets the value of [spark_user][crate::model::ApplicationAttemptInfo::spark_user].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationAttemptInfo;
+    /// let x = ApplicationAttemptInfo::new().set_spark_user("example");
+    /// ```
+    pub fn set_spark_user<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.spark_user = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [spark_user][crate::model::ApplicationAttemptInfo::spark_user].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationAttemptInfo;
+    /// let x = ApplicationAttemptInfo::new().set_or_clear_spark_user(Some("example"));
+    /// let x = ApplicationAttemptInfo::new().set_or_clear_spark_user(None::<String>);
+    /// ```
+    pub fn set_or_clear_spark_user<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.spark_user = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [completed][crate::model::ApplicationAttemptInfo::completed].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationAttemptInfo;
+    /// let x = ApplicationAttemptInfo::new().set_completed(true);
+    /// ```
+    pub fn set_completed<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.completed = v.into();
+        self
+    }
+
+    /// Sets the value of [app_spark_version][crate::model::ApplicationAttemptInfo::app_spark_version].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationAttemptInfo;
+    /// let x = ApplicationAttemptInfo::new().set_app_spark_version("example");
+    /// ```
+    pub fn set_app_spark_version<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.app_spark_version = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [app_spark_version][crate::model::ApplicationAttemptInfo::app_spark_version].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationAttemptInfo;
+    /// let x = ApplicationAttemptInfo::new().set_or_clear_app_spark_version(Some("example"));
+    /// let x = ApplicationAttemptInfo::new().set_or_clear_app_spark_version(None::<String>);
+    /// ```
+    pub fn set_or_clear_app_spark_version<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.app_spark_version = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [event_log_path][crate::model::ApplicationAttemptInfo::event_log_path].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationAttemptInfo;
+    /// let x = ApplicationAttemptInfo::new().set_event_log_path("example");
+    /// ```
+    pub fn set_event_log_path<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.event_log_path = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [event_log_path][crate::model::ApplicationAttemptInfo::event_log_path].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationAttemptInfo;
+    /// let x = ApplicationAttemptInfo::new().set_or_clear_event_log_path(Some("example"));
+    /// let x = ApplicationAttemptInfo::new().set_or_clear_event_log_path(None::<String>);
+    /// ```
+    pub fn set_or_clear_event_log_path<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.event_log_path = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for ApplicationAttemptInfo {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.ApplicationAttemptInfo"
+    }
+}
+
+/// High level information corresponding to an application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ApplicationInfo {
+    #[allow(missing_docs)]
+    pub application_id: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub name: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub cores_granted: std::option::Option<i32>,
+
+    #[allow(missing_docs)]
+    pub max_cores: std::option::Option<i32>,
+
+    #[allow(missing_docs)]
+    pub cores_per_executor: std::option::Option<i32>,
+
+    #[allow(missing_docs)]
+    pub memory_per_executor_mb: std::option::Option<i32>,
+
+    #[allow(missing_docs)]
+    pub attempts: std::vec::Vec<crate::model::ApplicationAttemptInfo>,
+
+    #[allow(missing_docs)]
+    pub application_context_ingestion_status:
+        std::option::Option<crate::model::ApplicationContextIngestionStatus>,
+
+    #[allow(missing_docs)]
+    pub quantile_data_status: std::option::Option<crate::model::QuantileDataStatus>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ApplicationInfo {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [application_id][crate::model::ApplicationInfo::application_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// let x = ApplicationInfo::new().set_application_id("example");
+    /// ```
+    pub fn set_application_id<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.application_id = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [application_id][crate::model::ApplicationInfo::application_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// let x = ApplicationInfo::new().set_or_clear_application_id(Some("example"));
+    /// let x = ApplicationInfo::new().set_or_clear_application_id(None::<String>);
+    /// ```
+    pub fn set_or_clear_application_id<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.application_id = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [name][crate::model::ApplicationInfo::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// let x = ApplicationInfo::new().set_name("example");
+    /// ```
+    pub fn set_name<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [name][crate::model::ApplicationInfo::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// let x = ApplicationInfo::new().set_or_clear_name(Some("example"));
+    /// let x = ApplicationInfo::new().set_or_clear_name(None::<String>);
+    /// ```
+    pub fn set_or_clear_name<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [cores_granted][crate::model::ApplicationInfo::cores_granted].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// let x = ApplicationInfo::new().set_cores_granted(42);
+    /// ```
+    pub fn set_cores_granted<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.cores_granted = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [cores_granted][crate::model::ApplicationInfo::cores_granted].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// let x = ApplicationInfo::new().set_or_clear_cores_granted(Some(42));
+    /// let x = ApplicationInfo::new().set_or_clear_cores_granted(None::<i32>);
+    /// ```
+    pub fn set_or_clear_cores_granted<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.cores_granted = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [max_cores][crate::model::ApplicationInfo::max_cores].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// let x = ApplicationInfo::new().set_max_cores(42);
+    /// ```
+    pub fn set_max_cores<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.max_cores = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [max_cores][crate::model::ApplicationInfo::max_cores].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// let x = ApplicationInfo::new().set_or_clear_max_cores(Some(42));
+    /// let x = ApplicationInfo::new().set_or_clear_max_cores(None::<i32>);
+    /// ```
+    pub fn set_or_clear_max_cores<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.max_cores = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [cores_per_executor][crate::model::ApplicationInfo::cores_per_executor].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// let x = ApplicationInfo::new().set_cores_per_executor(42);
+    /// ```
+    pub fn set_cores_per_executor<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.cores_per_executor = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [cores_per_executor][crate::model::ApplicationInfo::cores_per_executor].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// let x = ApplicationInfo::new().set_or_clear_cores_per_executor(Some(42));
+    /// let x = ApplicationInfo::new().set_or_clear_cores_per_executor(None::<i32>);
+    /// ```
+    pub fn set_or_clear_cores_per_executor<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.cores_per_executor = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [memory_per_executor_mb][crate::model::ApplicationInfo::memory_per_executor_mb].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// let x = ApplicationInfo::new().set_memory_per_executor_mb(42);
+    /// ```
+    pub fn set_memory_per_executor_mb<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.memory_per_executor_mb = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [memory_per_executor_mb][crate::model::ApplicationInfo::memory_per_executor_mb].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// let x = ApplicationInfo::new().set_or_clear_memory_per_executor_mb(Some(42));
+    /// let x = ApplicationInfo::new().set_or_clear_memory_per_executor_mb(None::<i32>);
+    /// ```
+    pub fn set_or_clear_memory_per_executor_mb<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.memory_per_executor_mb = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [attempts][crate::model::ApplicationInfo::attempts].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// use google_cloud_dataproc_v1::model::ApplicationAttemptInfo;
+    /// let x = ApplicationInfo::new()
+    ///     .set_attempts([
+    ///         ApplicationAttemptInfo::default()/* use setters */,
+    ///         ApplicationAttemptInfo::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_attempts<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::ApplicationAttemptInfo>,
+    {
+        use std::iter::Iterator;
+        self.attempts = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [application_context_ingestion_status][crate::model::ApplicationInfo::application_context_ingestion_status].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// use google_cloud_dataproc_v1::model::ApplicationContextIngestionStatus;
+    /// let x0 = ApplicationInfo::new().set_application_context_ingestion_status(ApplicationContextIngestionStatus::Completed);
+    /// ```
+    pub fn set_application_context_ingestion_status<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ApplicationContextIngestionStatus>,
+    {
+        self.application_context_ingestion_status = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [application_context_ingestion_status][crate::model::ApplicationInfo::application_context_ingestion_status].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// use google_cloud_dataproc_v1::model::ApplicationContextIngestionStatus;
+    /// let x0 = ApplicationInfo::new().set_or_clear_application_context_ingestion_status(Some(ApplicationContextIngestionStatus::Completed));
+    /// let x_none = ApplicationInfo::new().set_or_clear_application_context_ingestion_status(None::<ApplicationContextIngestionStatus>);
+    /// ```
+    pub fn set_or_clear_application_context_ingestion_status<T>(
+        mut self,
+        v: std::option::Option<T>,
+    ) -> Self
+    where
+        T: std::convert::Into<crate::model::ApplicationContextIngestionStatus>,
+    {
+        self.application_context_ingestion_status = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [quantile_data_status][crate::model::ApplicationInfo::quantile_data_status].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// use google_cloud_dataproc_v1::model::QuantileDataStatus;
+    /// let x0 = ApplicationInfo::new().set_quantile_data_status(QuantileDataStatus::Completed);
+    /// let x1 = ApplicationInfo::new().set_quantile_data_status(QuantileDataStatus::Failed);
+    /// ```
+    pub fn set_quantile_data_status<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::QuantileDataStatus>,
+    {
+        self.quantile_data_status = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [quantile_data_status][crate::model::ApplicationInfo::quantile_data_status].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationInfo;
+    /// use google_cloud_dataproc_v1::model::QuantileDataStatus;
+    /// let x0 = ApplicationInfo::new().set_or_clear_quantile_data_status(Some(QuantileDataStatus::Completed));
+    /// let x1 = ApplicationInfo::new().set_or_clear_quantile_data_status(Some(QuantileDataStatus::Failed));
+    /// let x_none = ApplicationInfo::new().set_or_clear_quantile_data_status(None::<QuantileDataStatus>);
+    /// ```
+    pub fn set_or_clear_quantile_data_status<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::QuantileDataStatus>,
+    {
+        self.quantile_data_status = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for ApplicationInfo {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.ApplicationInfo"
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SparkRuntimeInfo {
+    #[allow(missing_docs)]
+    pub java_version: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub java_home: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub scala_version: std::option::Option<std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SparkRuntimeInfo {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [java_version][crate::model::SparkRuntimeInfo::java_version].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkRuntimeInfo;
+    /// let x = SparkRuntimeInfo::new().set_java_version("example");
+    /// ```
+    pub fn set_java_version<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.java_version = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [java_version][crate::model::SparkRuntimeInfo::java_version].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkRuntimeInfo;
+    /// let x = SparkRuntimeInfo::new().set_or_clear_java_version(Some("example"));
+    /// let x = SparkRuntimeInfo::new().set_or_clear_java_version(None::<String>);
+    /// ```
+    pub fn set_or_clear_java_version<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.java_version = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [java_home][crate::model::SparkRuntimeInfo::java_home].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkRuntimeInfo;
+    /// let x = SparkRuntimeInfo::new().set_java_home("example");
+    /// ```
+    pub fn set_java_home<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.java_home = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [java_home][crate::model::SparkRuntimeInfo::java_home].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkRuntimeInfo;
+    /// let x = SparkRuntimeInfo::new().set_or_clear_java_home(Some("example"));
+    /// let x = SparkRuntimeInfo::new().set_or_clear_java_home(None::<String>);
+    /// ```
+    pub fn set_or_clear_java_home<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.java_home = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [scala_version][crate::model::SparkRuntimeInfo::scala_version].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkRuntimeInfo;
+    /// let x = SparkRuntimeInfo::new().set_scala_version("example");
+    /// ```
+    pub fn set_scala_version<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.scala_version = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [scala_version][crate::model::SparkRuntimeInfo::scala_version].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkRuntimeInfo;
+    /// let x = SparkRuntimeInfo::new().set_or_clear_scala_version(Some("example"));
+    /// let x = SparkRuntimeInfo::new().set_or_clear_scala_version(None::<String>);
+    /// ```
+    pub fn set_or_clear_scala_version<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.scala_version = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for SparkRuntimeInfo {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SparkRuntimeInfo"
+    }
+}
+
+/// Resources used per executor used by the application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ExecutorResourceRequest {
+    #[allow(missing_docs)]
+    pub resource_name: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub amount: i64,
+
+    #[allow(missing_docs)]
+    pub discovery_script: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub vendor: std::option::Option<std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ExecutorResourceRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [resource_name][crate::model::ExecutorResourceRequest::resource_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorResourceRequest;
+    /// let x = ExecutorResourceRequest::new().set_resource_name("example");
+    /// ```
+    pub fn set_resource_name<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.resource_name = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [resource_name][crate::model::ExecutorResourceRequest::resource_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorResourceRequest;
+    /// let x = ExecutorResourceRequest::new().set_or_clear_resource_name(Some("example"));
+    /// let x = ExecutorResourceRequest::new().set_or_clear_resource_name(None::<String>);
+    /// ```
+    pub fn set_or_clear_resource_name<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.resource_name = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [amount][crate::model::ExecutorResourceRequest::amount].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorResourceRequest;
+    /// let x = ExecutorResourceRequest::new().set_amount(42);
+    /// ```
+    pub fn set_amount<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.amount = v.into();
+        self
+    }
+
+    /// Sets the value of [discovery_script][crate::model::ExecutorResourceRequest::discovery_script].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorResourceRequest;
+    /// let x = ExecutorResourceRequest::new().set_discovery_script("example");
+    /// ```
+    pub fn set_discovery_script<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.discovery_script = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [discovery_script][crate::model::ExecutorResourceRequest::discovery_script].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorResourceRequest;
+    /// let x = ExecutorResourceRequest::new().set_or_clear_discovery_script(Some("example"));
+    /// let x = ExecutorResourceRequest::new().set_or_clear_discovery_script(None::<String>);
+    /// ```
+    pub fn set_or_clear_discovery_script<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.discovery_script = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [vendor][crate::model::ExecutorResourceRequest::vendor].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorResourceRequest;
+    /// let x = ExecutorResourceRequest::new().set_vendor("example");
+    /// ```
+    pub fn set_vendor<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.vendor = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [vendor][crate::model::ExecutorResourceRequest::vendor].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorResourceRequest;
+    /// let x = ExecutorResourceRequest::new().set_or_clear_vendor(Some("example"));
+    /// let x = ExecutorResourceRequest::new().set_or_clear_vendor(None::<String>);
+    /// ```
+    pub fn set_or_clear_vendor<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.vendor = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for ExecutorResourceRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.ExecutorResourceRequest"
+    }
+}
+
+/// Resources used per task created by the application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct TaskResourceRequest {
+    #[allow(missing_docs)]
+    pub resource_name: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub amount: f64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl TaskResourceRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [resource_name][crate::model::TaskResourceRequest::resource_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskResourceRequest;
+    /// let x = TaskResourceRequest::new().set_resource_name("example");
+    /// ```
+    pub fn set_resource_name<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.resource_name = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [resource_name][crate::model::TaskResourceRequest::resource_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskResourceRequest;
+    /// let x = TaskResourceRequest::new().set_or_clear_resource_name(Some("example"));
+    /// let x = TaskResourceRequest::new().set_or_clear_resource_name(None::<String>);
+    /// ```
+    pub fn set_or_clear_resource_name<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.resource_name = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [amount][crate::model::TaskResourceRequest::amount].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskResourceRequest;
+    /// let x = TaskResourceRequest::new().set_amount(42.0);
+    /// ```
+    pub fn set_amount<T: std::convert::Into<f64>>(mut self, v: T) -> Self {
+        self.amount = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for TaskResourceRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.TaskResourceRequest"
+    }
+}
+
+/// Resource profile that contains information about all the resources required
+/// by executors and tasks.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ResourceProfileInfo {
+    #[allow(missing_docs)]
+    pub resource_profile_id: i32,
+
+    #[allow(missing_docs)]
+    pub executor_resources:
+        std::collections::HashMap<std::string::String, crate::model::ExecutorResourceRequest>,
+
+    #[allow(missing_docs)]
+    pub task_resources:
+        std::collections::HashMap<std::string::String, crate::model::TaskResourceRequest>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ResourceProfileInfo {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [resource_profile_id][crate::model::ResourceProfileInfo::resource_profile_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ResourceProfileInfo;
+    /// let x = ResourceProfileInfo::new().set_resource_profile_id(42);
+    /// ```
+    pub fn set_resource_profile_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.resource_profile_id = v.into();
+        self
+    }
+
+    /// Sets the value of [executor_resources][crate::model::ResourceProfileInfo::executor_resources].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ResourceProfileInfo;
+    /// use google_cloud_dataproc_v1::model::ExecutorResourceRequest;
+    /// let x = ResourceProfileInfo::new().set_executor_resources([
+    ///     ("key0", ExecutorResourceRequest::default()/* use setters */),
+    ///     ("key1", ExecutorResourceRequest::default()/* use (different) setters */),
+    /// ]);
+    /// ```
+    pub fn set_executor_resources<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<crate::model::ExecutorResourceRequest>,
+    {
+        use std::iter::Iterator;
+        self.executor_resources = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [task_resources][crate::model::ResourceProfileInfo::task_resources].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ResourceProfileInfo;
+    /// use google_cloud_dataproc_v1::model::TaskResourceRequest;
+    /// let x = ResourceProfileInfo::new().set_task_resources([
+    ///     ("key0", TaskResourceRequest::default()/* use setters */),
+    ///     ("key1", TaskResourceRequest::default()/* use (different) setters */),
+    /// ]);
+    /// ```
+    pub fn set_task_resources<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<crate::model::TaskResourceRequest>,
+    {
+        use std::iter::Iterator;
+        self.task_resources = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for ResourceProfileInfo {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.ResourceProfileInfo"
+    }
+}
+
+/// Details about the Environment that the application is running in.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ApplicationEnvironmentInfo {
+    #[allow(missing_docs)]
+    pub runtime: std::option::Option<crate::model::SparkRuntimeInfo>,
+
+    #[allow(missing_docs)]
+    pub spark_properties: std::collections::HashMap<std::string::String, std::string::String>,
+
+    #[allow(missing_docs)]
+    pub hadoop_properties: std::collections::HashMap<std::string::String, std::string::String>,
+
+    #[allow(missing_docs)]
+    pub system_properties: std::collections::HashMap<std::string::String, std::string::String>,
+
+    #[allow(missing_docs)]
+    pub metrics_properties: std::collections::HashMap<std::string::String, std::string::String>,
+
+    #[allow(missing_docs)]
+    pub classpath_entries: std::collections::HashMap<std::string::String, std::string::String>,
+
+    #[allow(missing_docs)]
+    pub resource_profiles: std::vec::Vec<crate::model::ResourceProfileInfo>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ApplicationEnvironmentInfo {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [runtime][crate::model::ApplicationEnvironmentInfo::runtime].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationEnvironmentInfo;
+    /// use google_cloud_dataproc_v1::model::SparkRuntimeInfo;
+    /// let x = ApplicationEnvironmentInfo::new().set_runtime(SparkRuntimeInfo::default()/* use setters */);
+    /// ```
+    pub fn set_runtime<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::SparkRuntimeInfo>,
+    {
+        self.runtime = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [runtime][crate::model::ApplicationEnvironmentInfo::runtime].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationEnvironmentInfo;
+    /// use google_cloud_dataproc_v1::model::SparkRuntimeInfo;
+    /// let x = ApplicationEnvironmentInfo::new().set_or_clear_runtime(Some(SparkRuntimeInfo::default()/* use setters */));
+    /// let x = ApplicationEnvironmentInfo::new().set_or_clear_runtime(None::<SparkRuntimeInfo>);
+    /// ```
+    pub fn set_or_clear_runtime<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::SparkRuntimeInfo>,
+    {
+        self.runtime = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [spark_properties][crate::model::ApplicationEnvironmentInfo::spark_properties].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationEnvironmentInfo;
+    /// let x = ApplicationEnvironmentInfo::new().set_spark_properties([
+    ///     ("key0", "abc"),
+    ///     ("key1", "xyz"),
+    /// ]);
+    /// ```
+    pub fn set_spark_properties<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.spark_properties = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [hadoop_properties][crate::model::ApplicationEnvironmentInfo::hadoop_properties].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationEnvironmentInfo;
+    /// let x = ApplicationEnvironmentInfo::new().set_hadoop_properties([
+    ///     ("key0", "abc"),
+    ///     ("key1", "xyz"),
+    /// ]);
+    /// ```
+    pub fn set_hadoop_properties<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.hadoop_properties = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [system_properties][crate::model::ApplicationEnvironmentInfo::system_properties].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationEnvironmentInfo;
+    /// let x = ApplicationEnvironmentInfo::new().set_system_properties([
+    ///     ("key0", "abc"),
+    ///     ("key1", "xyz"),
+    /// ]);
+    /// ```
+    pub fn set_system_properties<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.system_properties = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [metrics_properties][crate::model::ApplicationEnvironmentInfo::metrics_properties].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationEnvironmentInfo;
+    /// let x = ApplicationEnvironmentInfo::new().set_metrics_properties([
+    ///     ("key0", "abc"),
+    ///     ("key1", "xyz"),
+    /// ]);
+    /// ```
+    pub fn set_metrics_properties<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.metrics_properties = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [classpath_entries][crate::model::ApplicationEnvironmentInfo::classpath_entries].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationEnvironmentInfo;
+    /// let x = ApplicationEnvironmentInfo::new().set_classpath_entries([
+    ///     ("key0", "abc"),
+    ///     ("key1", "xyz"),
+    /// ]);
+    /// ```
+    pub fn set_classpath_entries<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.classpath_entries = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [resource_profiles][crate::model::ApplicationEnvironmentInfo::resource_profiles].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ApplicationEnvironmentInfo;
+    /// use google_cloud_dataproc_v1::model::ResourceProfileInfo;
+    /// let x = ApplicationEnvironmentInfo::new()
+    ///     .set_resource_profiles([
+    ///         ResourceProfileInfo::default()/* use setters */,
+    ///         ResourceProfileInfo::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_resource_profiles<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::ResourceProfileInfo>,
+    {
+        use std::iter::Iterator;
+        self.resource_profiles = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for ApplicationEnvironmentInfo {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.ApplicationEnvironmentInfo"
+    }
+}
+
+/// Data corresponding to a spark job.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct JobData {
+    #[allow(missing_docs)]
+    pub job_id: i64,
+
+    #[allow(missing_docs)]
+    pub name: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub description: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub submission_time: std::option::Option<wkt::Timestamp>,
+
+    #[allow(missing_docs)]
+    pub completion_time: std::option::Option<wkt::Timestamp>,
+
+    #[allow(missing_docs)]
+    pub stage_ids: std::vec::Vec<i64>,
+
+    #[allow(missing_docs)]
+    pub job_group: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub status: crate::model::JobExecutionStatus,
+
+    #[allow(missing_docs)]
+    pub num_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_active_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_completed_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_skipped_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_failed_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_killed_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_completed_indices: i32,
+
+    #[allow(missing_docs)]
+    pub num_active_stages: i32,
+
+    #[allow(missing_docs)]
+    pub num_completed_stages: i32,
+
+    #[allow(missing_docs)]
+    pub num_skipped_stages: i32,
+
+    #[allow(missing_docs)]
+    pub num_failed_stages: i32,
+
+    #[allow(missing_docs)]
+    pub kill_tasks_summary: std::collections::HashMap<std::string::String, i32>,
+
+    #[allow(missing_docs)]
+    pub skipped_stages: std::vec::Vec<i32>,
+
+    #[allow(missing_docs)]
+    pub sql_execution_id: std::option::Option<i64>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl JobData {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [job_id][crate::model::JobData::job_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_job_id(42);
+    /// ```
+    pub fn set_job_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.job_id = v.into();
+        self
+    }
+
+    /// Sets the value of [name][crate::model::JobData::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_name("example");
+    /// ```
+    pub fn set_name<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [name][crate::model::JobData::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_or_clear_name(Some("example"));
+    /// let x = JobData::new().set_or_clear_name(None::<String>);
+    /// ```
+    pub fn set_or_clear_name<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [description][crate::model::JobData::description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_description("example");
+    /// ```
+    pub fn set_description<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.description = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [description][crate::model::JobData::description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_or_clear_description(Some("example"));
+    /// let x = JobData::new().set_or_clear_description(None::<String>);
+    /// ```
+    pub fn set_or_clear_description<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.description = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [submission_time][crate::model::JobData::submission_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// use wkt::Timestamp;
+    /// let x = JobData::new().set_submission_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_submission_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.submission_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [submission_time][crate::model::JobData::submission_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// use wkt::Timestamp;
+    /// let x = JobData::new().set_or_clear_submission_time(Some(Timestamp::default()/* use setters */));
+    /// let x = JobData::new().set_or_clear_submission_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_submission_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.submission_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [completion_time][crate::model::JobData::completion_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// use wkt::Timestamp;
+    /// let x = JobData::new().set_completion_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_completion_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.completion_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [completion_time][crate::model::JobData::completion_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// use wkt::Timestamp;
+    /// let x = JobData::new().set_or_clear_completion_time(Some(Timestamp::default()/* use setters */));
+    /// let x = JobData::new().set_or_clear_completion_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_completion_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.completion_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [stage_ids][crate::model::JobData::stage_ids].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_stage_ids([1, 2, 3]);
+    /// ```
+    pub fn set_stage_ids<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<i64>,
+    {
+        use std::iter::Iterator;
+        self.stage_ids = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [job_group][crate::model::JobData::job_group].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_job_group("example");
+    /// ```
+    pub fn set_job_group<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.job_group = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [job_group][crate::model::JobData::job_group].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_or_clear_job_group(Some("example"));
+    /// let x = JobData::new().set_or_clear_job_group(None::<String>);
+    /// ```
+    pub fn set_or_clear_job_group<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.job_group = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [status][crate::model::JobData::status].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// use google_cloud_dataproc_v1::model::JobExecutionStatus;
+    /// let x0 = JobData::new().set_status(JobExecutionStatus::Running);
+    /// let x1 = JobData::new().set_status(JobExecutionStatus::Succeeded);
+    /// let x2 = JobData::new().set_status(JobExecutionStatus::Failed);
+    /// ```
+    pub fn set_status<T: std::convert::Into<crate::model::JobExecutionStatus>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.status = v.into();
+        self
+    }
+
+    /// Sets the value of [num_tasks][crate::model::JobData::num_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_num_tasks(42);
+    /// ```
+    pub fn set_num_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_active_tasks][crate::model::JobData::num_active_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_num_active_tasks(42);
+    /// ```
+    pub fn set_num_active_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_active_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_completed_tasks][crate::model::JobData::num_completed_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_num_completed_tasks(42);
+    /// ```
+    pub fn set_num_completed_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_completed_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_skipped_tasks][crate::model::JobData::num_skipped_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_num_skipped_tasks(42);
+    /// ```
+    pub fn set_num_skipped_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_skipped_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_failed_tasks][crate::model::JobData::num_failed_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_num_failed_tasks(42);
+    /// ```
+    pub fn set_num_failed_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_failed_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_killed_tasks][crate::model::JobData::num_killed_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_num_killed_tasks(42);
+    /// ```
+    pub fn set_num_killed_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_killed_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_completed_indices][crate::model::JobData::num_completed_indices].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_num_completed_indices(42);
+    /// ```
+    pub fn set_num_completed_indices<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_completed_indices = v.into();
+        self
+    }
+
+    /// Sets the value of [num_active_stages][crate::model::JobData::num_active_stages].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_num_active_stages(42);
+    /// ```
+    pub fn set_num_active_stages<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_active_stages = v.into();
+        self
+    }
+
+    /// Sets the value of [num_completed_stages][crate::model::JobData::num_completed_stages].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_num_completed_stages(42);
+    /// ```
+    pub fn set_num_completed_stages<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_completed_stages = v.into();
+        self
+    }
+
+    /// Sets the value of [num_skipped_stages][crate::model::JobData::num_skipped_stages].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_num_skipped_stages(42);
+    /// ```
+    pub fn set_num_skipped_stages<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_skipped_stages = v.into();
+        self
+    }
+
+    /// Sets the value of [num_failed_stages][crate::model::JobData::num_failed_stages].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_num_failed_stages(42);
+    /// ```
+    pub fn set_num_failed_stages<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_failed_stages = v.into();
+        self
+    }
+
+    /// Sets the value of [kill_tasks_summary][crate::model::JobData::kill_tasks_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_kill_tasks_summary([
+    ///     ("key0", 123),
+    ///     ("key1", 456),
+    /// ]);
+    /// ```
+    pub fn set_kill_tasks_summary<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<i32>,
+    {
+        use std::iter::Iterator;
+        self.kill_tasks_summary = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [skipped_stages][crate::model::JobData::skipped_stages].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_skipped_stages([1, 2, 3]);
+    /// ```
+    pub fn set_skipped_stages<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<i32>,
+    {
+        use std::iter::Iterator;
+        self.skipped_stages = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [sql_execution_id][crate::model::JobData::sql_execution_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_sql_execution_id(42);
+    /// ```
+    pub fn set_sql_execution_id<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<i64>,
+    {
+        self.sql_execution_id = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [sql_execution_id][crate::model::JobData::sql_execution_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobData;
+    /// let x = JobData::new().set_or_clear_sql_execution_id(Some(42));
+    /// let x = JobData::new().set_or_clear_sql_execution_id(None::<i32>);
+    /// ```
+    pub fn set_or_clear_sql_execution_id<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<i64>,
+    {
+        self.sql_execution_id = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for JobData {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.JobData"
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AccumulableInfo {
+    #[allow(missing_docs)]
+    pub accumullable_info_id: std::option::Option<i64>,
+
+    #[allow(missing_docs)]
+    pub name: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub update: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub value: std::option::Option<std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AccumulableInfo {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [accumullable_info_id][crate::model::AccumulableInfo::accumullable_info_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccumulableInfo;
+    /// let x = AccumulableInfo::new().set_accumullable_info_id(42);
+    /// ```
+    pub fn set_accumullable_info_id<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<i64>,
+    {
+        self.accumullable_info_id = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [accumullable_info_id][crate::model::AccumulableInfo::accumullable_info_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccumulableInfo;
+    /// let x = AccumulableInfo::new().set_or_clear_accumullable_info_id(Some(42));
+    /// let x = AccumulableInfo::new().set_or_clear_accumullable_info_id(None::<i32>);
+    /// ```
+    pub fn set_or_clear_accumullable_info_id<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<i64>,
+    {
+        self.accumullable_info_id = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [name][crate::model::AccumulableInfo::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccumulableInfo;
+    /// let x = AccumulableInfo::new().set_name("example");
+    /// ```
+    pub fn set_name<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [name][crate::model::AccumulableInfo::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccumulableInfo;
+    /// let x = AccumulableInfo::new().set_or_clear_name(Some("example"));
+    /// let x = AccumulableInfo::new().set_or_clear_name(None::<String>);
+    /// ```
+    pub fn set_or_clear_name<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update][crate::model::AccumulableInfo::update].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccumulableInfo;
+    /// let x = AccumulableInfo::new().set_update("example");
+    /// ```
+    pub fn set_update<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.update = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update][crate::model::AccumulableInfo::update].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccumulableInfo;
+    /// let x = AccumulableInfo::new().set_or_clear_update(Some("example"));
+    /// let x = AccumulableInfo::new().set_or_clear_update(None::<String>);
+    /// ```
+    pub fn set_or_clear_update<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.update = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [value][crate::model::AccumulableInfo::value].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccumulableInfo;
+    /// let x = AccumulableInfo::new().set_value("example");
+    /// ```
+    pub fn set_value<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.value = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [value][crate::model::AccumulableInfo::value].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::AccumulableInfo;
+    /// let x = AccumulableInfo::new().set_or_clear_value(Some("example"));
+    /// let x = AccumulableInfo::new().set_or_clear_value(None::<String>);
+    /// ```
+    pub fn set_or_clear_value<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.value = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for AccumulableInfo {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.AccumulableInfo"
+    }
+}
+
+/// Data related to Jobs page summary
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct JobsSummary {
+    /// Spark Application Id
+    pub application_id: std::option::Option<std::string::String>,
+
+    /// Spark Scheduling mode
+    pub scheduling_mode: std::option::Option<std::string::String>,
+
+    /// Number of active jobs
+    pub active_jobs: std::option::Option<i32>,
+
+    /// Number of completed jobs
+    pub completed_jobs: std::option::Option<i32>,
+
+    /// Number of failed jobs
+    pub failed_jobs: std::option::Option<i32>,
+
+    /// Attempts info
+    pub attempts: std::vec::Vec<crate::model::ApplicationAttemptInfo>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl JobsSummary {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [application_id][crate::model::JobsSummary::application_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobsSummary;
+    /// let x = JobsSummary::new().set_application_id("example");
+    /// ```
+    pub fn set_application_id<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.application_id = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [application_id][crate::model::JobsSummary::application_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobsSummary;
+    /// let x = JobsSummary::new().set_or_clear_application_id(Some("example"));
+    /// let x = JobsSummary::new().set_or_clear_application_id(None::<String>);
+    /// ```
+    pub fn set_or_clear_application_id<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.application_id = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [scheduling_mode][crate::model::JobsSummary::scheduling_mode].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobsSummary;
+    /// let x = JobsSummary::new().set_scheduling_mode("example");
+    /// ```
+    pub fn set_scheduling_mode<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.scheduling_mode = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [scheduling_mode][crate::model::JobsSummary::scheduling_mode].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobsSummary;
+    /// let x = JobsSummary::new().set_or_clear_scheduling_mode(Some("example"));
+    /// let x = JobsSummary::new().set_or_clear_scheduling_mode(None::<String>);
+    /// ```
+    pub fn set_or_clear_scheduling_mode<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.scheduling_mode = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [active_jobs][crate::model::JobsSummary::active_jobs].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobsSummary;
+    /// let x = JobsSummary::new().set_active_jobs(42);
+    /// ```
+    pub fn set_active_jobs<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.active_jobs = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [active_jobs][crate::model::JobsSummary::active_jobs].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobsSummary;
+    /// let x = JobsSummary::new().set_or_clear_active_jobs(Some(42));
+    /// let x = JobsSummary::new().set_or_clear_active_jobs(None::<i32>);
+    /// ```
+    pub fn set_or_clear_active_jobs<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.active_jobs = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [completed_jobs][crate::model::JobsSummary::completed_jobs].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobsSummary;
+    /// let x = JobsSummary::new().set_completed_jobs(42);
+    /// ```
+    pub fn set_completed_jobs<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.completed_jobs = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [completed_jobs][crate::model::JobsSummary::completed_jobs].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobsSummary;
+    /// let x = JobsSummary::new().set_or_clear_completed_jobs(Some(42));
+    /// let x = JobsSummary::new().set_or_clear_completed_jobs(None::<i32>);
+    /// ```
+    pub fn set_or_clear_completed_jobs<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.completed_jobs = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [failed_jobs][crate::model::JobsSummary::failed_jobs].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobsSummary;
+    /// let x = JobsSummary::new().set_failed_jobs(42);
+    /// ```
+    pub fn set_failed_jobs<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.failed_jobs = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [failed_jobs][crate::model::JobsSummary::failed_jobs].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobsSummary;
+    /// let x = JobsSummary::new().set_or_clear_failed_jobs(Some(42));
+    /// let x = JobsSummary::new().set_or_clear_failed_jobs(None::<i32>);
+    /// ```
+    pub fn set_or_clear_failed_jobs<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.failed_jobs = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [attempts][crate::model::JobsSummary::attempts].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::JobsSummary;
+    /// use google_cloud_dataproc_v1::model::ApplicationAttemptInfo;
+    /// let x = JobsSummary::new()
+    ///     .set_attempts([
+    ///         ApplicationAttemptInfo::default()/* use setters */,
+    ///         ApplicationAttemptInfo::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_attempts<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::ApplicationAttemptInfo>,
+    {
+        use std::iter::Iterator;
+        self.attempts = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for JobsSummary {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.JobsSummary"
+    }
+}
+
+/// Data related to Stages page summary
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct StagesSummary {
+    #[allow(missing_docs)]
+    pub application_id: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub num_active_stages: std::option::Option<i32>,
+
+    #[allow(missing_docs)]
+    pub num_completed_stages: std::option::Option<i32>,
+
+    #[allow(missing_docs)]
+    pub num_skipped_stages: std::option::Option<i32>,
+
+    #[allow(missing_docs)]
+    pub num_failed_stages: std::option::Option<i32>,
+
+    #[allow(missing_docs)]
+    pub num_pending_stages: std::option::Option<i32>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl StagesSummary {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [application_id][crate::model::StagesSummary::application_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StagesSummary;
+    /// let x = StagesSummary::new().set_application_id("example");
+    /// ```
+    pub fn set_application_id<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.application_id = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [application_id][crate::model::StagesSummary::application_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StagesSummary;
+    /// let x = StagesSummary::new().set_or_clear_application_id(Some("example"));
+    /// let x = StagesSummary::new().set_or_clear_application_id(None::<String>);
+    /// ```
+    pub fn set_or_clear_application_id<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.application_id = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [num_active_stages][crate::model::StagesSummary::num_active_stages].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StagesSummary;
+    /// let x = StagesSummary::new().set_num_active_stages(42);
+    /// ```
+    pub fn set_num_active_stages<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.num_active_stages = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [num_active_stages][crate::model::StagesSummary::num_active_stages].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StagesSummary;
+    /// let x = StagesSummary::new().set_or_clear_num_active_stages(Some(42));
+    /// let x = StagesSummary::new().set_or_clear_num_active_stages(None::<i32>);
+    /// ```
+    pub fn set_or_clear_num_active_stages<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.num_active_stages = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [num_completed_stages][crate::model::StagesSummary::num_completed_stages].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StagesSummary;
+    /// let x = StagesSummary::new().set_num_completed_stages(42);
+    /// ```
+    pub fn set_num_completed_stages<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.num_completed_stages = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [num_completed_stages][crate::model::StagesSummary::num_completed_stages].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StagesSummary;
+    /// let x = StagesSummary::new().set_or_clear_num_completed_stages(Some(42));
+    /// let x = StagesSummary::new().set_or_clear_num_completed_stages(None::<i32>);
+    /// ```
+    pub fn set_or_clear_num_completed_stages<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.num_completed_stages = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [num_skipped_stages][crate::model::StagesSummary::num_skipped_stages].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StagesSummary;
+    /// let x = StagesSummary::new().set_num_skipped_stages(42);
+    /// ```
+    pub fn set_num_skipped_stages<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.num_skipped_stages = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [num_skipped_stages][crate::model::StagesSummary::num_skipped_stages].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StagesSummary;
+    /// let x = StagesSummary::new().set_or_clear_num_skipped_stages(Some(42));
+    /// let x = StagesSummary::new().set_or_clear_num_skipped_stages(None::<i32>);
+    /// ```
+    pub fn set_or_clear_num_skipped_stages<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.num_skipped_stages = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [num_failed_stages][crate::model::StagesSummary::num_failed_stages].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StagesSummary;
+    /// let x = StagesSummary::new().set_num_failed_stages(42);
+    /// ```
+    pub fn set_num_failed_stages<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.num_failed_stages = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [num_failed_stages][crate::model::StagesSummary::num_failed_stages].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StagesSummary;
+    /// let x = StagesSummary::new().set_or_clear_num_failed_stages(Some(42));
+    /// let x = StagesSummary::new().set_or_clear_num_failed_stages(None::<i32>);
+    /// ```
+    pub fn set_or_clear_num_failed_stages<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.num_failed_stages = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [num_pending_stages][crate::model::StagesSummary::num_pending_stages].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StagesSummary;
+    /// let x = StagesSummary::new().set_num_pending_stages(42);
+    /// ```
+    pub fn set_num_pending_stages<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.num_pending_stages = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [num_pending_stages][crate::model::StagesSummary::num_pending_stages].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StagesSummary;
+    /// let x = StagesSummary::new().set_or_clear_num_pending_stages(Some(42));
+    /// let x = StagesSummary::new().set_or_clear_num_pending_stages(None::<i32>);
+    /// ```
+    pub fn set_or_clear_num_pending_stages<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.num_pending_stages = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for StagesSummary {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.StagesSummary"
+    }
+}
+
+/// Data corresponding to a stage.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct StageData {
+    #[allow(missing_docs)]
+    pub status: crate::model::StageStatus,
+
+    #[allow(missing_docs)]
+    pub stage_id: i64,
+
+    #[allow(missing_docs)]
+    pub stage_attempt_id: i32,
+
+    #[allow(missing_docs)]
+    pub num_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_active_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_complete_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_failed_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_killed_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_completed_indices: i32,
+
+    #[allow(missing_docs)]
+    pub submission_time: std::option::Option<wkt::Timestamp>,
+
+    #[allow(missing_docs)]
+    pub first_task_launched_time: std::option::Option<wkt::Timestamp>,
+
+    #[allow(missing_docs)]
+    pub completion_time: std::option::Option<wkt::Timestamp>,
+
+    #[allow(missing_docs)]
+    pub failure_reason: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub stage_metrics: std::option::Option<crate::model::StageMetrics>,
+
+    #[allow(missing_docs)]
+    pub name: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub description: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub details: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub scheduling_pool: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub rdd_ids: std::vec::Vec<i64>,
+
+    #[allow(missing_docs)]
+    pub accumulator_updates: std::vec::Vec<crate::model::AccumulableInfo>,
+
+    #[allow(missing_docs)]
+    pub tasks: std::collections::HashMap<i64, crate::model::TaskData>,
+
+    #[allow(missing_docs)]
+    pub executor_summary:
+        std::collections::HashMap<std::string::String, crate::model::ExecutorStageSummary>,
+
+    #[allow(missing_docs)]
+    pub speculation_summary: std::option::Option<crate::model::SpeculationStageSummary>,
+
+    #[allow(missing_docs)]
+    pub killed_tasks_summary: std::collections::HashMap<std::string::String, i32>,
+
+    #[allow(missing_docs)]
+    pub resource_profile_id: i32,
+
+    #[allow(missing_docs)]
+    pub peak_executor_metrics: std::option::Option<crate::model::ExecutorMetrics>,
+
+    #[allow(missing_docs)]
+    pub executor_metrics_distributions:
+        std::option::Option<crate::model::ExecutorMetricsDistributions>,
+
+    #[allow(missing_docs)]
+    pub is_shuffle_push_enabled: bool,
+
+    #[allow(missing_docs)]
+    pub shuffle_mergers_count: i32,
+
+    #[allow(missing_docs)]
+    pub job_ids: std::vec::Vec<i64>,
+
+    #[allow(missing_docs)]
+    pub locality: std::collections::HashMap<std::string::String, i64>,
+
+    #[allow(missing_docs)]
+    pub parent_stage_ids: std::vec::Vec<i64>,
+
+    /// Summary metrics fields. These are included in response only if present in
+    /// summary_metrics_mask field in request
+    pub task_quantile_metrics: std::option::Option<crate::model::TaskQuantileMetrics>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl StageData {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [status][crate::model::StageData::status].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use google_cloud_dataproc_v1::model::StageStatus;
+    /// let x0 = StageData::new().set_status(StageStatus::Active);
+    /// let x1 = StageData::new().set_status(StageStatus::Complete);
+    /// let x2 = StageData::new().set_status(StageStatus::Failed);
+    /// ```
+    pub fn set_status<T: std::convert::Into<crate::model::StageStatus>>(mut self, v: T) -> Self {
+        self.status = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_id][crate::model::StageData::stage_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_stage_id(42);
+    /// ```
+    pub fn set_stage_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.stage_id = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_attempt_id][crate::model::StageData::stage_attempt_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_stage_attempt_id(42);
+    /// ```
+    pub fn set_stage_attempt_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.stage_attempt_id = v.into();
+        self
+    }
+
+    /// Sets the value of [num_tasks][crate::model::StageData::num_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_num_tasks(42);
+    /// ```
+    pub fn set_num_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_active_tasks][crate::model::StageData::num_active_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_num_active_tasks(42);
+    /// ```
+    pub fn set_num_active_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_active_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_complete_tasks][crate::model::StageData::num_complete_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_num_complete_tasks(42);
+    /// ```
+    pub fn set_num_complete_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_complete_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_failed_tasks][crate::model::StageData::num_failed_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_num_failed_tasks(42);
+    /// ```
+    pub fn set_num_failed_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_failed_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_killed_tasks][crate::model::StageData::num_killed_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_num_killed_tasks(42);
+    /// ```
+    pub fn set_num_killed_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_killed_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_completed_indices][crate::model::StageData::num_completed_indices].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_num_completed_indices(42);
+    /// ```
+    pub fn set_num_completed_indices<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_completed_indices = v.into();
+        self
+    }
+
+    /// Sets the value of [submission_time][crate::model::StageData::submission_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use wkt::Timestamp;
+    /// let x = StageData::new().set_submission_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_submission_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.submission_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [submission_time][crate::model::StageData::submission_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use wkt::Timestamp;
+    /// let x = StageData::new().set_or_clear_submission_time(Some(Timestamp::default()/* use setters */));
+    /// let x = StageData::new().set_or_clear_submission_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_submission_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.submission_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [first_task_launched_time][crate::model::StageData::first_task_launched_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use wkt::Timestamp;
+    /// let x = StageData::new().set_first_task_launched_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_first_task_launched_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.first_task_launched_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [first_task_launched_time][crate::model::StageData::first_task_launched_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use wkt::Timestamp;
+    /// let x = StageData::new().set_or_clear_first_task_launched_time(Some(Timestamp::default()/* use setters */));
+    /// let x = StageData::new().set_or_clear_first_task_launched_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_first_task_launched_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.first_task_launched_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [completion_time][crate::model::StageData::completion_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use wkt::Timestamp;
+    /// let x = StageData::new().set_completion_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_completion_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.completion_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [completion_time][crate::model::StageData::completion_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use wkt::Timestamp;
+    /// let x = StageData::new().set_or_clear_completion_time(Some(Timestamp::default()/* use setters */));
+    /// let x = StageData::new().set_or_clear_completion_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_completion_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.completion_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [failure_reason][crate::model::StageData::failure_reason].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_failure_reason("example");
+    /// ```
+    pub fn set_failure_reason<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.failure_reason = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [failure_reason][crate::model::StageData::failure_reason].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_or_clear_failure_reason(Some("example"));
+    /// let x = StageData::new().set_or_clear_failure_reason(None::<String>);
+    /// ```
+    pub fn set_or_clear_failure_reason<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.failure_reason = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [stage_metrics][crate::model::StageData::stage_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use google_cloud_dataproc_v1::model::StageMetrics;
+    /// let x = StageData::new().set_stage_metrics(StageMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_stage_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::StageMetrics>,
+    {
+        self.stage_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [stage_metrics][crate::model::StageData::stage_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use google_cloud_dataproc_v1::model::StageMetrics;
+    /// let x = StageData::new().set_or_clear_stage_metrics(Some(StageMetrics::default()/* use setters */));
+    /// let x = StageData::new().set_or_clear_stage_metrics(None::<StageMetrics>);
+    /// ```
+    pub fn set_or_clear_stage_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::StageMetrics>,
+    {
+        self.stage_metrics = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [name][crate::model::StageData::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_name("example");
+    /// ```
+    pub fn set_name<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [name][crate::model::StageData::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_or_clear_name(Some("example"));
+    /// let x = StageData::new().set_or_clear_name(None::<String>);
+    /// ```
+    pub fn set_or_clear_name<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [description][crate::model::StageData::description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_description("example");
+    /// ```
+    pub fn set_description<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.description = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [description][crate::model::StageData::description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_or_clear_description(Some("example"));
+    /// let x = StageData::new().set_or_clear_description(None::<String>);
+    /// ```
+    pub fn set_or_clear_description<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.description = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [details][crate::model::StageData::details].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_details("example");
+    /// ```
+    pub fn set_details<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.details = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [details][crate::model::StageData::details].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_or_clear_details(Some("example"));
+    /// let x = StageData::new().set_or_clear_details(None::<String>);
+    /// ```
+    pub fn set_or_clear_details<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.details = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [scheduling_pool][crate::model::StageData::scheduling_pool].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_scheduling_pool("example");
+    /// ```
+    pub fn set_scheduling_pool<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.scheduling_pool = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [scheduling_pool][crate::model::StageData::scheduling_pool].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_or_clear_scheduling_pool(Some("example"));
+    /// let x = StageData::new().set_or_clear_scheduling_pool(None::<String>);
+    /// ```
+    pub fn set_or_clear_scheduling_pool<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.scheduling_pool = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [rdd_ids][crate::model::StageData::rdd_ids].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_rdd_ids([1, 2, 3]);
+    /// ```
+    pub fn set_rdd_ids<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<i64>,
+    {
+        use std::iter::Iterator;
+        self.rdd_ids = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [accumulator_updates][crate::model::StageData::accumulator_updates].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use google_cloud_dataproc_v1::model::AccumulableInfo;
+    /// let x = StageData::new()
+    ///     .set_accumulator_updates([
+    ///         AccumulableInfo::default()/* use setters */,
+    ///         AccumulableInfo::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_accumulator_updates<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::AccumulableInfo>,
+    {
+        use std::iter::Iterator;
+        self.accumulator_updates = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [tasks][crate::model::StageData::tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = StageData::new().set_tasks([
+    ///     (0, TaskData::default()/* use setters */),
+    ///     (1, TaskData::default()/* use (different) setters */),
+    /// ]);
+    /// ```
+    pub fn set_tasks<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<i64>,
+        V: std::convert::Into<crate::model::TaskData>,
+    {
+        use std::iter::Iterator;
+        self.tasks = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [executor_summary][crate::model::StageData::executor_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = StageData::new().set_executor_summary([
+    ///     ("key0", ExecutorStageSummary::default()/* use setters */),
+    ///     ("key1", ExecutorStageSummary::default()/* use (different) setters */),
+    /// ]);
+    /// ```
+    pub fn set_executor_summary<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<crate::model::ExecutorStageSummary>,
+    {
+        use std::iter::Iterator;
+        self.executor_summary = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [speculation_summary][crate::model::StageData::speculation_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use google_cloud_dataproc_v1::model::SpeculationStageSummary;
+    /// let x = StageData::new().set_speculation_summary(SpeculationStageSummary::default()/* use setters */);
+    /// ```
+    pub fn set_speculation_summary<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::SpeculationStageSummary>,
+    {
+        self.speculation_summary = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [speculation_summary][crate::model::StageData::speculation_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use google_cloud_dataproc_v1::model::SpeculationStageSummary;
+    /// let x = StageData::new().set_or_clear_speculation_summary(Some(SpeculationStageSummary::default()/* use setters */));
+    /// let x = StageData::new().set_or_clear_speculation_summary(None::<SpeculationStageSummary>);
+    /// ```
+    pub fn set_or_clear_speculation_summary<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::SpeculationStageSummary>,
+    {
+        self.speculation_summary = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [killed_tasks_summary][crate::model::StageData::killed_tasks_summary].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_killed_tasks_summary([
+    ///     ("key0", 123),
+    ///     ("key1", 456),
+    /// ]);
+    /// ```
+    pub fn set_killed_tasks_summary<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<i32>,
+    {
+        use std::iter::Iterator;
+        self.killed_tasks_summary = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [resource_profile_id][crate::model::StageData::resource_profile_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_resource_profile_id(42);
+    /// ```
+    pub fn set_resource_profile_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.resource_profile_id = v.into();
+        self
+    }
+
+    /// Sets the value of [peak_executor_metrics][crate::model::StageData::peak_executor_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use google_cloud_dataproc_v1::model::ExecutorMetrics;
+    /// let x = StageData::new().set_peak_executor_metrics(ExecutorMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_peak_executor_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ExecutorMetrics>,
+    {
+        self.peak_executor_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [peak_executor_metrics][crate::model::StageData::peak_executor_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use google_cloud_dataproc_v1::model::ExecutorMetrics;
+    /// let x = StageData::new().set_or_clear_peak_executor_metrics(Some(ExecutorMetrics::default()/* use setters */));
+    /// let x = StageData::new().set_or_clear_peak_executor_metrics(None::<ExecutorMetrics>);
+    /// ```
+    pub fn set_or_clear_peak_executor_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ExecutorMetrics>,
+    {
+        self.peak_executor_metrics = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [executor_metrics_distributions][crate::model::StageData::executor_metrics_distributions].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use google_cloud_dataproc_v1::model::ExecutorMetricsDistributions;
+    /// let x = StageData::new().set_executor_metrics_distributions(ExecutorMetricsDistributions::default()/* use setters */);
+    /// ```
+    pub fn set_executor_metrics_distributions<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ExecutorMetricsDistributions>,
+    {
+        self.executor_metrics_distributions = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [executor_metrics_distributions][crate::model::StageData::executor_metrics_distributions].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use google_cloud_dataproc_v1::model::ExecutorMetricsDistributions;
+    /// let x = StageData::new().set_or_clear_executor_metrics_distributions(Some(ExecutorMetricsDistributions::default()/* use setters */));
+    /// let x = StageData::new().set_or_clear_executor_metrics_distributions(None::<ExecutorMetricsDistributions>);
+    /// ```
+    pub fn set_or_clear_executor_metrics_distributions<T>(
+        mut self,
+        v: std::option::Option<T>,
+    ) -> Self
+    where
+        T: std::convert::Into<crate::model::ExecutorMetricsDistributions>,
+    {
+        self.executor_metrics_distributions = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [is_shuffle_push_enabled][crate::model::StageData::is_shuffle_push_enabled].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_is_shuffle_push_enabled(true);
+    /// ```
+    pub fn set_is_shuffle_push_enabled<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.is_shuffle_push_enabled = v.into();
+        self
+    }
+
+    /// Sets the value of [shuffle_mergers_count][crate::model::StageData::shuffle_mergers_count].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_shuffle_mergers_count(42);
+    /// ```
+    pub fn set_shuffle_mergers_count<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.shuffle_mergers_count = v.into();
+        self
+    }
+
+    /// Sets the value of [job_ids][crate::model::StageData::job_ids].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_job_ids([1, 2, 3]);
+    /// ```
+    pub fn set_job_ids<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<i64>,
+    {
+        use std::iter::Iterator;
+        self.job_ids = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [locality][crate::model::StageData::locality].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_locality([
+    ///     ("key0", 123),
+    ///     ("key1", 456),
+    /// ]);
+    /// ```
+    pub fn set_locality<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<i64>,
+    {
+        use std::iter::Iterator;
+        self.locality = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [parent_stage_ids][crate::model::StageData::parent_stage_ids].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// let x = StageData::new().set_parent_stage_ids([1, 2, 3]);
+    /// ```
+    pub fn set_parent_stage_ids<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<i64>,
+    {
+        use std::iter::Iterator;
+        self.parent_stage_ids = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [task_quantile_metrics][crate::model::StageData::task_quantile_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// let x = StageData::new().set_task_quantile_metrics(TaskQuantileMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_task_quantile_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::TaskQuantileMetrics>,
+    {
+        self.task_quantile_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [task_quantile_metrics][crate::model::StageData::task_quantile_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageData;
+    /// use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// let x = StageData::new().set_or_clear_task_quantile_metrics(Some(TaskQuantileMetrics::default()/* use setters */));
+    /// let x = StageData::new().set_or_clear_task_quantile_metrics(None::<TaskQuantileMetrics>);
+    /// ```
+    pub fn set_or_clear_task_quantile_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::TaskQuantileMetrics>,
+    {
+        self.task_quantile_metrics = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for StageData {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.StageData"
+    }
+}
+
+/// Data related to tasks summary for a Spark Stage Attempt
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct StageAttemptTasksSummary {
+    #[allow(missing_docs)]
+    pub application_id: std::string::String,
+
+    #[allow(missing_docs)]
+    pub stage_id: i64,
+
+    #[allow(missing_docs)]
+    pub stage_attempt_id: i32,
+
+    #[allow(missing_docs)]
+    pub num_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_running_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_success_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_failed_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_killed_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_pending_tasks: i32,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl StageAttemptTasksSummary {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [application_id][crate::model::StageAttemptTasksSummary::application_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageAttemptTasksSummary;
+    /// let x = StageAttemptTasksSummary::new().set_application_id("example");
+    /// ```
+    pub fn set_application_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.application_id = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_id][crate::model::StageAttemptTasksSummary::stage_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageAttemptTasksSummary;
+    /// let x = StageAttemptTasksSummary::new().set_stage_id(42);
+    /// ```
+    pub fn set_stage_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.stage_id = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_attempt_id][crate::model::StageAttemptTasksSummary::stage_attempt_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageAttemptTasksSummary;
+    /// let x = StageAttemptTasksSummary::new().set_stage_attempt_id(42);
+    /// ```
+    pub fn set_stage_attempt_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.stage_attempt_id = v.into();
+        self
+    }
+
+    /// Sets the value of [num_tasks][crate::model::StageAttemptTasksSummary::num_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageAttemptTasksSummary;
+    /// let x = StageAttemptTasksSummary::new().set_num_tasks(42);
+    /// ```
+    pub fn set_num_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_running_tasks][crate::model::StageAttemptTasksSummary::num_running_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageAttemptTasksSummary;
+    /// let x = StageAttemptTasksSummary::new().set_num_running_tasks(42);
+    /// ```
+    pub fn set_num_running_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_running_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_success_tasks][crate::model::StageAttemptTasksSummary::num_success_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageAttemptTasksSummary;
+    /// let x = StageAttemptTasksSummary::new().set_num_success_tasks(42);
+    /// ```
+    pub fn set_num_success_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_success_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_failed_tasks][crate::model::StageAttemptTasksSummary::num_failed_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageAttemptTasksSummary;
+    /// let x = StageAttemptTasksSummary::new().set_num_failed_tasks(42);
+    /// ```
+    pub fn set_num_failed_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_failed_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_killed_tasks][crate::model::StageAttemptTasksSummary::num_killed_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageAttemptTasksSummary;
+    /// let x = StageAttemptTasksSummary::new().set_num_killed_tasks(42);
+    /// ```
+    pub fn set_num_killed_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_killed_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_pending_tasks][crate::model::StageAttemptTasksSummary::num_pending_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageAttemptTasksSummary;
+    /// let x = StageAttemptTasksSummary::new().set_num_pending_tasks(42);
+    /// ```
+    pub fn set_num_pending_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_pending_tasks = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for StageAttemptTasksSummary {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.StageAttemptTasksSummary"
+    }
+}
+
+/// Data corresponding to tasks created by spark.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct TaskData {
+    #[allow(missing_docs)]
+    pub stage_id: i64,
+
+    #[allow(missing_docs)]
+    pub stage_attempt_id: i32,
+
+    #[allow(missing_docs)]
+    pub task_id: i64,
+
+    #[allow(missing_docs)]
+    pub index: i32,
+
+    #[allow(missing_docs)]
+    pub attempt: i32,
+
+    #[allow(missing_docs)]
+    pub partition_id: i32,
+
+    #[allow(missing_docs)]
+    pub launch_time: std::option::Option<wkt::Timestamp>,
+
+    #[allow(missing_docs)]
+    pub result_fetch_start: std::option::Option<wkt::Timestamp>,
+
+    #[allow(missing_docs)]
+    pub duration_millis: std::option::Option<i64>,
+
+    #[allow(missing_docs)]
+    pub executor_id: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub host: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub status: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub task_locality: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub speculative: bool,
+
+    #[allow(missing_docs)]
+    pub accumulator_updates: std::vec::Vec<crate::model::AccumulableInfo>,
+
+    #[allow(missing_docs)]
+    pub error_message: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub has_metrics: bool,
+
+    #[allow(missing_docs)]
+    pub task_metrics: std::option::Option<crate::model::TaskMetrics>,
+
+    #[allow(missing_docs)]
+    pub executor_logs: std::collections::HashMap<std::string::String, std::string::String>,
+
+    #[allow(missing_docs)]
+    pub scheduler_delay_millis: i64,
+
+    #[allow(missing_docs)]
+    pub getting_result_time_millis: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl TaskData {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [stage_id][crate::model::TaskData::stage_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_stage_id(42);
+    /// ```
+    pub fn set_stage_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.stage_id = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_attempt_id][crate::model::TaskData::stage_attempt_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_stage_attempt_id(42);
+    /// ```
+    pub fn set_stage_attempt_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.stage_attempt_id = v.into();
+        self
+    }
+
+    /// Sets the value of [task_id][crate::model::TaskData::task_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_task_id(42);
+    /// ```
+    pub fn set_task_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.task_id = v.into();
+        self
+    }
+
+    /// Sets the value of [index][crate::model::TaskData::index].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_index(42);
+    /// ```
+    pub fn set_index<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.index = v.into();
+        self
+    }
+
+    /// Sets the value of [attempt][crate::model::TaskData::attempt].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_attempt(42);
+    /// ```
+    pub fn set_attempt<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.attempt = v.into();
+        self
+    }
+
+    /// Sets the value of [partition_id][crate::model::TaskData::partition_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_partition_id(42);
+    /// ```
+    pub fn set_partition_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.partition_id = v.into();
+        self
+    }
+
+    /// Sets the value of [launch_time][crate::model::TaskData::launch_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// use wkt::Timestamp;
+    /// let x = TaskData::new().set_launch_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_launch_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.launch_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [launch_time][crate::model::TaskData::launch_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// use wkt::Timestamp;
+    /// let x = TaskData::new().set_or_clear_launch_time(Some(Timestamp::default()/* use setters */));
+    /// let x = TaskData::new().set_or_clear_launch_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_launch_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.launch_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [result_fetch_start][crate::model::TaskData::result_fetch_start].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// use wkt::Timestamp;
+    /// let x = TaskData::new().set_result_fetch_start(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_result_fetch_start<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.result_fetch_start = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [result_fetch_start][crate::model::TaskData::result_fetch_start].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// use wkt::Timestamp;
+    /// let x = TaskData::new().set_or_clear_result_fetch_start(Some(Timestamp::default()/* use setters */));
+    /// let x = TaskData::new().set_or_clear_result_fetch_start(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_result_fetch_start<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.result_fetch_start = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [duration_millis][crate::model::TaskData::duration_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_duration_millis(42);
+    /// ```
+    pub fn set_duration_millis<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<i64>,
+    {
+        self.duration_millis = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [duration_millis][crate::model::TaskData::duration_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_or_clear_duration_millis(Some(42));
+    /// let x = TaskData::new().set_or_clear_duration_millis(None::<i32>);
+    /// ```
+    pub fn set_or_clear_duration_millis<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<i64>,
+    {
+        self.duration_millis = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [executor_id][crate::model::TaskData::executor_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_executor_id("example");
+    /// ```
+    pub fn set_executor_id<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.executor_id = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [executor_id][crate::model::TaskData::executor_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_or_clear_executor_id(Some("example"));
+    /// let x = TaskData::new().set_or_clear_executor_id(None::<String>);
+    /// ```
+    pub fn set_or_clear_executor_id<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.executor_id = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [host][crate::model::TaskData::host].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_host("example");
+    /// ```
+    pub fn set_host<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.host = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [host][crate::model::TaskData::host].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_or_clear_host(Some("example"));
+    /// let x = TaskData::new().set_or_clear_host(None::<String>);
+    /// ```
+    pub fn set_or_clear_host<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.host = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [status][crate::model::TaskData::status].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_status("example");
+    /// ```
+    pub fn set_status<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.status = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [status][crate::model::TaskData::status].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_or_clear_status(Some("example"));
+    /// let x = TaskData::new().set_or_clear_status(None::<String>);
+    /// ```
+    pub fn set_or_clear_status<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.status = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [task_locality][crate::model::TaskData::task_locality].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_task_locality("example");
+    /// ```
+    pub fn set_task_locality<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.task_locality = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [task_locality][crate::model::TaskData::task_locality].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_or_clear_task_locality(Some("example"));
+    /// let x = TaskData::new().set_or_clear_task_locality(None::<String>);
+    /// ```
+    pub fn set_or_clear_task_locality<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.task_locality = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [speculative][crate::model::TaskData::speculative].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_speculative(true);
+    /// ```
+    pub fn set_speculative<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.speculative = v.into();
+        self
+    }
+
+    /// Sets the value of [accumulator_updates][crate::model::TaskData::accumulator_updates].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// use google_cloud_dataproc_v1::model::AccumulableInfo;
+    /// let x = TaskData::new()
+    ///     .set_accumulator_updates([
+    ///         AccumulableInfo::default()/* use setters */,
+    ///         AccumulableInfo::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_accumulator_updates<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::AccumulableInfo>,
+    {
+        use std::iter::Iterator;
+        self.accumulator_updates = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [error_message][crate::model::TaskData::error_message].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_error_message("example");
+    /// ```
+    pub fn set_error_message<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.error_message = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [error_message][crate::model::TaskData::error_message].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_or_clear_error_message(Some("example"));
+    /// let x = TaskData::new().set_or_clear_error_message(None::<String>);
+    /// ```
+    pub fn set_or_clear_error_message<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.error_message = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [has_metrics][crate::model::TaskData::has_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_has_metrics(true);
+    /// ```
+    pub fn set_has_metrics<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.has_metrics = v.into();
+        self
+    }
+
+    /// Sets the value of [task_metrics][crate::model::TaskData::task_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// let x = TaskData::new().set_task_metrics(TaskMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_task_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::TaskMetrics>,
+    {
+        self.task_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [task_metrics][crate::model::TaskData::task_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// let x = TaskData::new().set_or_clear_task_metrics(Some(TaskMetrics::default()/* use setters */));
+    /// let x = TaskData::new().set_or_clear_task_metrics(None::<TaskMetrics>);
+    /// ```
+    pub fn set_or_clear_task_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::TaskMetrics>,
+    {
+        self.task_metrics = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [executor_logs][crate::model::TaskData::executor_logs].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_executor_logs([
+    ///     ("key0", "abc"),
+    ///     ("key1", "xyz"),
+    /// ]);
+    /// ```
+    pub fn set_executor_logs<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.executor_logs = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [scheduler_delay_millis][crate::model::TaskData::scheduler_delay_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_scheduler_delay_millis(42);
+    /// ```
+    pub fn set_scheduler_delay_millis<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.scheduler_delay_millis = v.into();
+        self
+    }
+
+    /// Sets the value of [getting_result_time_millis][crate::model::TaskData::getting_result_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskData;
+    /// let x = TaskData::new().set_getting_result_time_millis(42);
+    /// ```
+    pub fn set_getting_result_time_millis<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.getting_result_time_millis = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for TaskData {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.TaskData"
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ExecutorMetrics {
+    #[allow(missing_docs)]
+    pub metrics: std::collections::HashMap<std::string::String, i64>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ExecutorMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [metrics][crate::model::ExecutorMetrics::metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorMetrics;
+    /// let x = ExecutorMetrics::new().set_metrics([
+    ///     ("key0", 123),
+    ///     ("key1", 456),
+    /// ]);
+    /// ```
+    pub fn set_metrics<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<i64>,
+    {
+        use std::iter::Iterator;
+        self.metrics = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for ExecutorMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.ExecutorMetrics"
+    }
+}
+
+/// Executor resources consumed by a stage.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ExecutorStageSummary {
+    #[allow(missing_docs)]
+    pub stage_id: i64,
+
+    #[allow(missing_docs)]
+    pub stage_attempt_id: i32,
+
+    #[allow(missing_docs)]
+    pub executor_id: std::string::String,
+
+    #[allow(missing_docs)]
+    pub task_time_millis: i64,
+
+    #[allow(missing_docs)]
+    pub failed_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub succeeded_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub killed_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub input_bytes: i64,
+
+    #[allow(missing_docs)]
+    pub input_records: i64,
+
+    #[allow(missing_docs)]
+    pub output_bytes: i64,
+
+    #[allow(missing_docs)]
+    pub output_records: i64,
+
+    #[allow(missing_docs)]
+    pub shuffle_read: i64,
+
+    #[allow(missing_docs)]
+    pub shuffle_read_records: i64,
+
+    #[allow(missing_docs)]
+    pub shuffle_write: i64,
+
+    #[allow(missing_docs)]
+    pub shuffle_write_records: i64,
+
+    #[allow(missing_docs)]
+    pub memory_bytes_spilled: i64,
+
+    #[allow(missing_docs)]
+    pub disk_bytes_spilled: i64,
+
+    #[allow(missing_docs)]
+    pub is_excluded_for_stage: bool,
+
+    #[allow(missing_docs)]
+    pub peak_memory_metrics: std::option::Option<crate::model::ExecutorMetrics>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ExecutorStageSummary {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [stage_id][crate::model::ExecutorStageSummary::stage_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = ExecutorStageSummary::new().set_stage_id(42);
+    /// ```
+    pub fn set_stage_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.stage_id = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_attempt_id][crate::model::ExecutorStageSummary::stage_attempt_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = ExecutorStageSummary::new().set_stage_attempt_id(42);
+    /// ```
+    pub fn set_stage_attempt_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.stage_attempt_id = v.into();
+        self
+    }
+
+    /// Sets the value of [executor_id][crate::model::ExecutorStageSummary::executor_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = ExecutorStageSummary::new().set_executor_id("example");
+    /// ```
+    pub fn set_executor_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.executor_id = v.into();
+        self
+    }
+
+    /// Sets the value of [task_time_millis][crate::model::ExecutorStageSummary::task_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = ExecutorStageSummary::new().set_task_time_millis(42);
+    /// ```
+    pub fn set_task_time_millis<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.task_time_millis = v.into();
+        self
+    }
+
+    /// Sets the value of [failed_tasks][crate::model::ExecutorStageSummary::failed_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = ExecutorStageSummary::new().set_failed_tasks(42);
+    /// ```
+    pub fn set_failed_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.failed_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [succeeded_tasks][crate::model::ExecutorStageSummary::succeeded_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = ExecutorStageSummary::new().set_succeeded_tasks(42);
+    /// ```
+    pub fn set_succeeded_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.succeeded_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [killed_tasks][crate::model::ExecutorStageSummary::killed_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = ExecutorStageSummary::new().set_killed_tasks(42);
+    /// ```
+    pub fn set_killed_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.killed_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [input_bytes][crate::model::ExecutorStageSummary::input_bytes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = ExecutorStageSummary::new().set_input_bytes(42);
+    /// ```
+    pub fn set_input_bytes<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.input_bytes = v.into();
+        self
+    }
+
+    /// Sets the value of [input_records][crate::model::ExecutorStageSummary::input_records].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = ExecutorStageSummary::new().set_input_records(42);
+    /// ```
+    pub fn set_input_records<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.input_records = v.into();
+        self
+    }
+
+    /// Sets the value of [output_bytes][crate::model::ExecutorStageSummary::output_bytes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = ExecutorStageSummary::new().set_output_bytes(42);
+    /// ```
+    pub fn set_output_bytes<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.output_bytes = v.into();
+        self
+    }
+
+    /// Sets the value of [output_records][crate::model::ExecutorStageSummary::output_records].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = ExecutorStageSummary::new().set_output_records(42);
+    /// ```
+    pub fn set_output_records<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.output_records = v.into();
+        self
+    }
+
+    /// Sets the value of [shuffle_read][crate::model::ExecutorStageSummary::shuffle_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = ExecutorStageSummary::new().set_shuffle_read(42);
+    /// ```
+    pub fn set_shuffle_read<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.shuffle_read = v.into();
+        self
+    }
+
+    /// Sets the value of [shuffle_read_records][crate::model::ExecutorStageSummary::shuffle_read_records].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = ExecutorStageSummary::new().set_shuffle_read_records(42);
+    /// ```
+    pub fn set_shuffle_read_records<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.shuffle_read_records = v.into();
+        self
+    }
+
+    /// Sets the value of [shuffle_write][crate::model::ExecutorStageSummary::shuffle_write].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = ExecutorStageSummary::new().set_shuffle_write(42);
+    /// ```
+    pub fn set_shuffle_write<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.shuffle_write = v.into();
+        self
+    }
+
+    /// Sets the value of [shuffle_write_records][crate::model::ExecutorStageSummary::shuffle_write_records].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = ExecutorStageSummary::new().set_shuffle_write_records(42);
+    /// ```
+    pub fn set_shuffle_write_records<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.shuffle_write_records = v.into();
+        self
+    }
+
+    /// Sets the value of [memory_bytes_spilled][crate::model::ExecutorStageSummary::memory_bytes_spilled].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = ExecutorStageSummary::new().set_memory_bytes_spilled(42);
+    /// ```
+    pub fn set_memory_bytes_spilled<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.memory_bytes_spilled = v.into();
+        self
+    }
+
+    /// Sets the value of [disk_bytes_spilled][crate::model::ExecutorStageSummary::disk_bytes_spilled].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = ExecutorStageSummary::new().set_disk_bytes_spilled(42);
+    /// ```
+    pub fn set_disk_bytes_spilled<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.disk_bytes_spilled = v.into();
+        self
+    }
+
+    /// Sets the value of [is_excluded_for_stage][crate::model::ExecutorStageSummary::is_excluded_for_stage].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// let x = ExecutorStageSummary::new().set_is_excluded_for_stage(true);
+    /// ```
+    pub fn set_is_excluded_for_stage<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.is_excluded_for_stage = v.into();
+        self
+    }
+
+    /// Sets the value of [peak_memory_metrics][crate::model::ExecutorStageSummary::peak_memory_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// use google_cloud_dataproc_v1::model::ExecutorMetrics;
+    /// let x = ExecutorStageSummary::new().set_peak_memory_metrics(ExecutorMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_peak_memory_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ExecutorMetrics>,
+    {
+        self.peak_memory_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [peak_memory_metrics][crate::model::ExecutorStageSummary::peak_memory_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorStageSummary;
+    /// use google_cloud_dataproc_v1::model::ExecutorMetrics;
+    /// let x = ExecutorStageSummary::new().set_or_clear_peak_memory_metrics(Some(ExecutorMetrics::default()/* use setters */));
+    /// let x = ExecutorStageSummary::new().set_or_clear_peak_memory_metrics(None::<ExecutorMetrics>);
+    /// ```
+    pub fn set_or_clear_peak_memory_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ExecutorMetrics>,
+    {
+        self.peak_memory_metrics = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for ExecutorStageSummary {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.ExecutorStageSummary"
+    }
+}
+
+/// Details of the speculation task when speculative execution is enabled.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SpeculationStageSummary {
+    #[allow(missing_docs)]
+    pub stage_id: i64,
+
+    #[allow(missing_docs)]
+    pub stage_attempt_id: i32,
+
+    #[allow(missing_docs)]
+    pub num_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_active_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_completed_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_failed_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub num_killed_tasks: i32,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SpeculationStageSummary {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [stage_id][crate::model::SpeculationStageSummary::stage_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SpeculationStageSummary;
+    /// let x = SpeculationStageSummary::new().set_stage_id(42);
+    /// ```
+    pub fn set_stage_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.stage_id = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_attempt_id][crate::model::SpeculationStageSummary::stage_attempt_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SpeculationStageSummary;
+    /// let x = SpeculationStageSummary::new().set_stage_attempt_id(42);
+    /// ```
+    pub fn set_stage_attempt_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.stage_attempt_id = v.into();
+        self
+    }
+
+    /// Sets the value of [num_tasks][crate::model::SpeculationStageSummary::num_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SpeculationStageSummary;
+    /// let x = SpeculationStageSummary::new().set_num_tasks(42);
+    /// ```
+    pub fn set_num_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_active_tasks][crate::model::SpeculationStageSummary::num_active_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SpeculationStageSummary;
+    /// let x = SpeculationStageSummary::new().set_num_active_tasks(42);
+    /// ```
+    pub fn set_num_active_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_active_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_completed_tasks][crate::model::SpeculationStageSummary::num_completed_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SpeculationStageSummary;
+    /// let x = SpeculationStageSummary::new().set_num_completed_tasks(42);
+    /// ```
+    pub fn set_num_completed_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_completed_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_failed_tasks][crate::model::SpeculationStageSummary::num_failed_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SpeculationStageSummary;
+    /// let x = SpeculationStageSummary::new().set_num_failed_tasks(42);
+    /// ```
+    pub fn set_num_failed_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_failed_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [num_killed_tasks][crate::model::SpeculationStageSummary::num_killed_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SpeculationStageSummary;
+    /// let x = SpeculationStageSummary::new().set_num_killed_tasks(42);
+    /// ```
+    pub fn set_num_killed_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_killed_tasks = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SpeculationStageSummary {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SpeculationStageSummary"
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct MemoryMetrics {
+    #[allow(missing_docs)]
+    pub used_on_heap_storage_memory: i64,
+
+    #[allow(missing_docs)]
+    pub used_off_heap_storage_memory: i64,
+
+    #[allow(missing_docs)]
+    pub total_on_heap_storage_memory: i64,
+
+    #[allow(missing_docs)]
+    pub total_off_heap_storage_memory: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl MemoryMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [used_on_heap_storage_memory][crate::model::MemoryMetrics::used_on_heap_storage_memory].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::MemoryMetrics;
+    /// let x = MemoryMetrics::new().set_used_on_heap_storage_memory(42);
+    /// ```
+    pub fn set_used_on_heap_storage_memory<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.used_on_heap_storage_memory = v.into();
+        self
+    }
+
+    /// Sets the value of [used_off_heap_storage_memory][crate::model::MemoryMetrics::used_off_heap_storage_memory].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::MemoryMetrics;
+    /// let x = MemoryMetrics::new().set_used_off_heap_storage_memory(42);
+    /// ```
+    pub fn set_used_off_heap_storage_memory<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.used_off_heap_storage_memory = v.into();
+        self
+    }
+
+    /// Sets the value of [total_on_heap_storage_memory][crate::model::MemoryMetrics::total_on_heap_storage_memory].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::MemoryMetrics;
+    /// let x = MemoryMetrics::new().set_total_on_heap_storage_memory(42);
+    /// ```
+    pub fn set_total_on_heap_storage_memory<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.total_on_heap_storage_memory = v.into();
+        self
+    }
+
+    /// Sets the value of [total_off_heap_storage_memory][crate::model::MemoryMetrics::total_off_heap_storage_memory].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::MemoryMetrics;
+    /// let x = MemoryMetrics::new().set_total_off_heap_storage_memory(42);
+    /// ```
+    pub fn set_total_off_heap_storage_memory<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.total_off_heap_storage_memory = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for MemoryMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.MemoryMetrics"
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ResourceInformation {
+    #[allow(missing_docs)]
+    pub name: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub addresses: std::vec::Vec<std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ResourceInformation {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::ResourceInformation::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ResourceInformation;
+    /// let x = ResourceInformation::new().set_name("example");
+    /// ```
+    pub fn set_name<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [name][crate::model::ResourceInformation::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ResourceInformation;
+    /// let x = ResourceInformation::new().set_or_clear_name(Some("example"));
+    /// let x = ResourceInformation::new().set_or_clear_name(None::<String>);
+    /// ```
+    pub fn set_or_clear_name<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [addresses][crate::model::ResourceInformation::addresses].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ResourceInformation;
+    /// let x = ResourceInformation::new().set_addresses(["a", "b", "c"]);
+    /// ```
+    pub fn set_addresses<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.addresses = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for ResourceInformation {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.ResourceInformation"
+    }
+}
+
+/// Details about executors used by the application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ExecutorSummary {
+    #[allow(missing_docs)]
+    pub executor_id: std::string::String,
+
+    #[allow(missing_docs)]
+    pub host_port: std::string::String,
+
+    #[allow(missing_docs)]
+    pub is_active: bool,
+
+    #[allow(missing_docs)]
+    pub rdd_blocks: i32,
+
+    #[allow(missing_docs)]
+    pub memory_used: i64,
+
+    #[allow(missing_docs)]
+    pub disk_used: i64,
+
+    #[allow(missing_docs)]
+    pub total_cores: i32,
+
+    #[allow(missing_docs)]
+    pub max_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub active_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub failed_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub completed_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub total_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub total_duration_millis: i64,
+
+    #[allow(missing_docs)]
+    pub total_gc_time_millis: i64,
+
+    #[allow(missing_docs)]
+    pub total_input_bytes: i64,
+
+    #[allow(missing_docs)]
+    pub total_shuffle_read: i64,
+
+    #[allow(missing_docs)]
+    pub total_shuffle_write: i64,
+
+    #[allow(missing_docs)]
+    pub is_excluded: bool,
+
+    #[allow(missing_docs)]
+    pub max_memory: i64,
+
+    #[allow(missing_docs)]
+    pub add_time: std::option::Option<wkt::Timestamp>,
+
+    #[allow(missing_docs)]
+    pub remove_time: std::option::Option<wkt::Timestamp>,
+
+    #[allow(missing_docs)]
+    pub remove_reason: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub executor_logs: std::collections::HashMap<std::string::String, std::string::String>,
+
+    #[allow(missing_docs)]
+    pub memory_metrics: std::option::Option<crate::model::MemoryMetrics>,
+
+    #[allow(missing_docs)]
+    pub excluded_in_stages: std::vec::Vec<i64>,
+
+    #[allow(missing_docs)]
+    pub peak_memory_metrics: std::option::Option<crate::model::ExecutorMetrics>,
+
+    #[allow(missing_docs)]
+    pub attributes: std::collections::HashMap<std::string::String, std::string::String>,
+
+    #[allow(missing_docs)]
+    pub resources:
+        std::collections::HashMap<std::string::String, crate::model::ResourceInformation>,
+
+    #[allow(missing_docs)]
+    pub resource_profile_id: i32,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ExecutorSummary {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [executor_id][crate::model::ExecutorSummary::executor_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_executor_id("example");
+    /// ```
+    pub fn set_executor_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.executor_id = v.into();
+        self
+    }
+
+    /// Sets the value of [host_port][crate::model::ExecutorSummary::host_port].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_host_port("example");
+    /// ```
+    pub fn set_host_port<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.host_port = v.into();
+        self
+    }
+
+    /// Sets the value of [is_active][crate::model::ExecutorSummary::is_active].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_is_active(true);
+    /// ```
+    pub fn set_is_active<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.is_active = v.into();
+        self
+    }
+
+    /// Sets the value of [rdd_blocks][crate::model::ExecutorSummary::rdd_blocks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_rdd_blocks(42);
+    /// ```
+    pub fn set_rdd_blocks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.rdd_blocks = v.into();
+        self
+    }
+
+    /// Sets the value of [memory_used][crate::model::ExecutorSummary::memory_used].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_memory_used(42);
+    /// ```
+    pub fn set_memory_used<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.memory_used = v.into();
+        self
+    }
+
+    /// Sets the value of [disk_used][crate::model::ExecutorSummary::disk_used].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_disk_used(42);
+    /// ```
+    pub fn set_disk_used<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.disk_used = v.into();
+        self
+    }
+
+    /// Sets the value of [total_cores][crate::model::ExecutorSummary::total_cores].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_total_cores(42);
+    /// ```
+    pub fn set_total_cores<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.total_cores = v.into();
+        self
+    }
+
+    /// Sets the value of [max_tasks][crate::model::ExecutorSummary::max_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_max_tasks(42);
+    /// ```
+    pub fn set_max_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.max_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [active_tasks][crate::model::ExecutorSummary::active_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_active_tasks(42);
+    /// ```
+    pub fn set_active_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.active_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [failed_tasks][crate::model::ExecutorSummary::failed_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_failed_tasks(42);
+    /// ```
+    pub fn set_failed_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.failed_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [completed_tasks][crate::model::ExecutorSummary::completed_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_completed_tasks(42);
+    /// ```
+    pub fn set_completed_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.completed_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [total_tasks][crate::model::ExecutorSummary::total_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_total_tasks(42);
+    /// ```
+    pub fn set_total_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.total_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [total_duration_millis][crate::model::ExecutorSummary::total_duration_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_total_duration_millis(42);
+    /// ```
+    pub fn set_total_duration_millis<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.total_duration_millis = v.into();
+        self
+    }
+
+    /// Sets the value of [total_gc_time_millis][crate::model::ExecutorSummary::total_gc_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_total_gc_time_millis(42);
+    /// ```
+    pub fn set_total_gc_time_millis<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.total_gc_time_millis = v.into();
+        self
+    }
+
+    /// Sets the value of [total_input_bytes][crate::model::ExecutorSummary::total_input_bytes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_total_input_bytes(42);
+    /// ```
+    pub fn set_total_input_bytes<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.total_input_bytes = v.into();
+        self
+    }
+
+    /// Sets the value of [total_shuffle_read][crate::model::ExecutorSummary::total_shuffle_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_total_shuffle_read(42);
+    /// ```
+    pub fn set_total_shuffle_read<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.total_shuffle_read = v.into();
+        self
+    }
+
+    /// Sets the value of [total_shuffle_write][crate::model::ExecutorSummary::total_shuffle_write].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_total_shuffle_write(42);
+    /// ```
+    pub fn set_total_shuffle_write<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.total_shuffle_write = v.into();
+        self
+    }
+
+    /// Sets the value of [is_excluded][crate::model::ExecutorSummary::is_excluded].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_is_excluded(true);
+    /// ```
+    pub fn set_is_excluded<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.is_excluded = v.into();
+        self
+    }
+
+    /// Sets the value of [max_memory][crate::model::ExecutorSummary::max_memory].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_max_memory(42);
+    /// ```
+    pub fn set_max_memory<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.max_memory = v.into();
+        self
+    }
+
+    /// Sets the value of [add_time][crate::model::ExecutorSummary::add_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// use wkt::Timestamp;
+    /// let x = ExecutorSummary::new().set_add_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_add_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.add_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [add_time][crate::model::ExecutorSummary::add_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// use wkt::Timestamp;
+    /// let x = ExecutorSummary::new().set_or_clear_add_time(Some(Timestamp::default()/* use setters */));
+    /// let x = ExecutorSummary::new().set_or_clear_add_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_add_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.add_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [remove_time][crate::model::ExecutorSummary::remove_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// use wkt::Timestamp;
+    /// let x = ExecutorSummary::new().set_remove_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_remove_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.remove_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [remove_time][crate::model::ExecutorSummary::remove_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// use wkt::Timestamp;
+    /// let x = ExecutorSummary::new().set_or_clear_remove_time(Some(Timestamp::default()/* use setters */));
+    /// let x = ExecutorSummary::new().set_or_clear_remove_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_remove_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.remove_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [remove_reason][crate::model::ExecutorSummary::remove_reason].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_remove_reason("example");
+    /// ```
+    pub fn set_remove_reason<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.remove_reason = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [remove_reason][crate::model::ExecutorSummary::remove_reason].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_or_clear_remove_reason(Some("example"));
+    /// let x = ExecutorSummary::new().set_or_clear_remove_reason(None::<String>);
+    /// ```
+    pub fn set_or_clear_remove_reason<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.remove_reason = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [executor_logs][crate::model::ExecutorSummary::executor_logs].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_executor_logs([
+    ///     ("key0", "abc"),
+    ///     ("key1", "xyz"),
+    /// ]);
+    /// ```
+    pub fn set_executor_logs<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.executor_logs = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [memory_metrics][crate::model::ExecutorSummary::memory_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// use google_cloud_dataproc_v1::model::MemoryMetrics;
+    /// let x = ExecutorSummary::new().set_memory_metrics(MemoryMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_memory_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::MemoryMetrics>,
+    {
+        self.memory_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [memory_metrics][crate::model::ExecutorSummary::memory_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// use google_cloud_dataproc_v1::model::MemoryMetrics;
+    /// let x = ExecutorSummary::new().set_or_clear_memory_metrics(Some(MemoryMetrics::default()/* use setters */));
+    /// let x = ExecutorSummary::new().set_or_clear_memory_metrics(None::<MemoryMetrics>);
+    /// ```
+    pub fn set_or_clear_memory_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::MemoryMetrics>,
+    {
+        self.memory_metrics = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [excluded_in_stages][crate::model::ExecutorSummary::excluded_in_stages].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_excluded_in_stages([1, 2, 3]);
+    /// ```
+    pub fn set_excluded_in_stages<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<i64>,
+    {
+        use std::iter::Iterator;
+        self.excluded_in_stages = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [peak_memory_metrics][crate::model::ExecutorSummary::peak_memory_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// use google_cloud_dataproc_v1::model::ExecutorMetrics;
+    /// let x = ExecutorSummary::new().set_peak_memory_metrics(ExecutorMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_peak_memory_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ExecutorMetrics>,
+    {
+        self.peak_memory_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [peak_memory_metrics][crate::model::ExecutorSummary::peak_memory_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// use google_cloud_dataproc_v1::model::ExecutorMetrics;
+    /// let x = ExecutorSummary::new().set_or_clear_peak_memory_metrics(Some(ExecutorMetrics::default()/* use setters */));
+    /// let x = ExecutorSummary::new().set_or_clear_peak_memory_metrics(None::<ExecutorMetrics>);
+    /// ```
+    pub fn set_or_clear_peak_memory_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ExecutorMetrics>,
+    {
+        self.peak_memory_metrics = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [attributes][crate::model::ExecutorSummary::attributes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_attributes([
+    ///     ("key0", "abc"),
+    ///     ("key1", "xyz"),
+    /// ]);
+    /// ```
+    pub fn set_attributes<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.attributes = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [resources][crate::model::ExecutorSummary::resources].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// use google_cloud_dataproc_v1::model::ResourceInformation;
+    /// let x = ExecutorSummary::new().set_resources([
+    ///     ("key0", ResourceInformation::default()/* use setters */),
+    ///     ("key1", ResourceInformation::default()/* use (different) setters */),
+    /// ]);
+    /// ```
+    pub fn set_resources<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<crate::model::ResourceInformation>,
+    {
+        use std::iter::Iterator;
+        self.resources = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [resource_profile_id][crate::model::ExecutorSummary::resource_profile_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorSummary;
+    /// let x = ExecutorSummary::new().set_resource_profile_id(42);
+    /// ```
+    pub fn set_resource_profile_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.resource_profile_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ExecutorSummary {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.ExecutorSummary"
+    }
+}
+
+/// Consolidated summary about executors used by the application.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ConsolidatedExecutorSummary {
+    #[allow(missing_docs)]
+    pub count: i32,
+
+    #[allow(missing_docs)]
+    pub rdd_blocks: i32,
+
+    #[allow(missing_docs)]
+    pub memory_used: i64,
+
+    #[allow(missing_docs)]
+    pub disk_used: i64,
+
+    #[allow(missing_docs)]
+    pub total_cores: i32,
+
+    #[allow(missing_docs)]
+    pub active_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub failed_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub completed_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub total_tasks: i32,
+
+    #[allow(missing_docs)]
+    pub total_duration_millis: i64,
+
+    #[allow(missing_docs)]
+    pub total_gc_time_millis: i64,
+
+    #[allow(missing_docs)]
+    pub total_input_bytes: i64,
+
+    #[allow(missing_docs)]
+    pub total_shuffle_read: i64,
+
+    #[allow(missing_docs)]
+    pub total_shuffle_write: i64,
+
+    #[allow(missing_docs)]
+    pub is_excluded: i32,
+
+    #[allow(missing_docs)]
+    pub max_memory: i64,
+
+    #[allow(missing_docs)]
+    pub memory_metrics: std::option::Option<crate::model::MemoryMetrics>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ConsolidatedExecutorSummary {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [count][crate::model::ConsolidatedExecutorSummary::count].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = ConsolidatedExecutorSummary::new().set_count(42);
+    /// ```
+    pub fn set_count<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.count = v.into();
+        self
+    }
+
+    /// Sets the value of [rdd_blocks][crate::model::ConsolidatedExecutorSummary::rdd_blocks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = ConsolidatedExecutorSummary::new().set_rdd_blocks(42);
+    /// ```
+    pub fn set_rdd_blocks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.rdd_blocks = v.into();
+        self
+    }
+
+    /// Sets the value of [memory_used][crate::model::ConsolidatedExecutorSummary::memory_used].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = ConsolidatedExecutorSummary::new().set_memory_used(42);
+    /// ```
+    pub fn set_memory_used<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.memory_used = v.into();
+        self
+    }
+
+    /// Sets the value of [disk_used][crate::model::ConsolidatedExecutorSummary::disk_used].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = ConsolidatedExecutorSummary::new().set_disk_used(42);
+    /// ```
+    pub fn set_disk_used<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.disk_used = v.into();
+        self
+    }
+
+    /// Sets the value of [total_cores][crate::model::ConsolidatedExecutorSummary::total_cores].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = ConsolidatedExecutorSummary::new().set_total_cores(42);
+    /// ```
+    pub fn set_total_cores<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.total_cores = v.into();
+        self
+    }
+
+    /// Sets the value of [active_tasks][crate::model::ConsolidatedExecutorSummary::active_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = ConsolidatedExecutorSummary::new().set_active_tasks(42);
+    /// ```
+    pub fn set_active_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.active_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [failed_tasks][crate::model::ConsolidatedExecutorSummary::failed_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = ConsolidatedExecutorSummary::new().set_failed_tasks(42);
+    /// ```
+    pub fn set_failed_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.failed_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [completed_tasks][crate::model::ConsolidatedExecutorSummary::completed_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = ConsolidatedExecutorSummary::new().set_completed_tasks(42);
+    /// ```
+    pub fn set_completed_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.completed_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [total_tasks][crate::model::ConsolidatedExecutorSummary::total_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = ConsolidatedExecutorSummary::new().set_total_tasks(42);
+    /// ```
+    pub fn set_total_tasks<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.total_tasks = v.into();
+        self
+    }
+
+    /// Sets the value of [total_duration_millis][crate::model::ConsolidatedExecutorSummary::total_duration_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = ConsolidatedExecutorSummary::new().set_total_duration_millis(42);
+    /// ```
+    pub fn set_total_duration_millis<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.total_duration_millis = v.into();
+        self
+    }
+
+    /// Sets the value of [total_gc_time_millis][crate::model::ConsolidatedExecutorSummary::total_gc_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = ConsolidatedExecutorSummary::new().set_total_gc_time_millis(42);
+    /// ```
+    pub fn set_total_gc_time_millis<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.total_gc_time_millis = v.into();
+        self
+    }
+
+    /// Sets the value of [total_input_bytes][crate::model::ConsolidatedExecutorSummary::total_input_bytes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = ConsolidatedExecutorSummary::new().set_total_input_bytes(42);
+    /// ```
+    pub fn set_total_input_bytes<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.total_input_bytes = v.into();
+        self
+    }
+
+    /// Sets the value of [total_shuffle_read][crate::model::ConsolidatedExecutorSummary::total_shuffle_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = ConsolidatedExecutorSummary::new().set_total_shuffle_read(42);
+    /// ```
+    pub fn set_total_shuffle_read<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.total_shuffle_read = v.into();
+        self
+    }
+
+    /// Sets the value of [total_shuffle_write][crate::model::ConsolidatedExecutorSummary::total_shuffle_write].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = ConsolidatedExecutorSummary::new().set_total_shuffle_write(42);
+    /// ```
+    pub fn set_total_shuffle_write<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.total_shuffle_write = v.into();
+        self
+    }
+
+    /// Sets the value of [is_excluded][crate::model::ConsolidatedExecutorSummary::is_excluded].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = ConsolidatedExecutorSummary::new().set_is_excluded(42);
+    /// ```
+    pub fn set_is_excluded<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.is_excluded = v.into();
+        self
+    }
+
+    /// Sets the value of [max_memory][crate::model::ConsolidatedExecutorSummary::max_memory].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// let x = ConsolidatedExecutorSummary::new().set_max_memory(42);
+    /// ```
+    pub fn set_max_memory<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.max_memory = v.into();
+        self
+    }
+
+    /// Sets the value of [memory_metrics][crate::model::ConsolidatedExecutorSummary::memory_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// use google_cloud_dataproc_v1::model::MemoryMetrics;
+    /// let x = ConsolidatedExecutorSummary::new().set_memory_metrics(MemoryMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_memory_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::MemoryMetrics>,
+    {
+        self.memory_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [memory_metrics][crate::model::ConsolidatedExecutorSummary::memory_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ConsolidatedExecutorSummary;
+    /// use google_cloud_dataproc_v1::model::MemoryMetrics;
+    /// let x = ConsolidatedExecutorSummary::new().set_or_clear_memory_metrics(Some(MemoryMetrics::default()/* use setters */));
+    /// let x = ConsolidatedExecutorSummary::new().set_or_clear_memory_metrics(None::<MemoryMetrics>);
+    /// ```
+    pub fn set_or_clear_memory_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::MemoryMetrics>,
+    {
+        self.memory_metrics = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for ConsolidatedExecutorSummary {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.ConsolidatedExecutorSummary"
+    }
+}
+
+/// A directed edge representing dependency between two RDDs.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct RddOperationEdge {
+    #[allow(missing_docs)]
+    pub from_id: i32,
+
+    #[allow(missing_docs)]
+    pub to_id: i32,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl RddOperationEdge {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [from_id][crate::model::RddOperationEdge::from_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationEdge;
+    /// let x = RddOperationEdge::new().set_from_id(42);
+    /// ```
+    pub fn set_from_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.from_id = v.into();
+        self
+    }
+
+    /// Sets the value of [to_id][crate::model::RddOperationEdge::to_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationEdge;
+    /// let x = RddOperationEdge::new().set_to_id(42);
+    /// ```
+    pub fn set_to_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.to_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for RddOperationEdge {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.RddOperationEdge"
+    }
+}
+
+/// A node in the RDD operation graph. Corresponds to a single RDD.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct RddOperationNode {
+    #[allow(missing_docs)]
+    pub node_id: i32,
+
+    #[allow(missing_docs)]
+    pub name: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub cached: bool,
+
+    #[allow(missing_docs)]
+    pub barrier: bool,
+
+    #[allow(missing_docs)]
+    pub callsite: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub output_deterministic_level: crate::model::DeterministicLevel,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl RddOperationNode {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [node_id][crate::model::RddOperationNode::node_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationNode;
+    /// let x = RddOperationNode::new().set_node_id(42);
+    /// ```
+    pub fn set_node_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.node_id = v.into();
+        self
+    }
+
+    /// Sets the value of [name][crate::model::RddOperationNode::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationNode;
+    /// let x = RddOperationNode::new().set_name("example");
+    /// ```
+    pub fn set_name<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [name][crate::model::RddOperationNode::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationNode;
+    /// let x = RddOperationNode::new().set_or_clear_name(Some("example"));
+    /// let x = RddOperationNode::new().set_or_clear_name(None::<String>);
+    /// ```
+    pub fn set_or_clear_name<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [cached][crate::model::RddOperationNode::cached].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationNode;
+    /// let x = RddOperationNode::new().set_cached(true);
+    /// ```
+    pub fn set_cached<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.cached = v.into();
+        self
+    }
+
+    /// Sets the value of [barrier][crate::model::RddOperationNode::barrier].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationNode;
+    /// let x = RddOperationNode::new().set_barrier(true);
+    /// ```
+    pub fn set_barrier<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.barrier = v.into();
+        self
+    }
+
+    /// Sets the value of [callsite][crate::model::RddOperationNode::callsite].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationNode;
+    /// let x = RddOperationNode::new().set_callsite("example");
+    /// ```
+    pub fn set_callsite<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.callsite = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [callsite][crate::model::RddOperationNode::callsite].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationNode;
+    /// let x = RddOperationNode::new().set_or_clear_callsite(Some("example"));
+    /// let x = RddOperationNode::new().set_or_clear_callsite(None::<String>);
+    /// ```
+    pub fn set_or_clear_callsite<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.callsite = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [output_deterministic_level][crate::model::RddOperationNode::output_deterministic_level].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationNode;
+    /// use google_cloud_dataproc_v1::model::DeterministicLevel;
+    /// let x0 = RddOperationNode::new().set_output_deterministic_level(DeterministicLevel::Determinate);
+    /// let x1 = RddOperationNode::new().set_output_deterministic_level(DeterministicLevel::Unordered);
+    /// let x2 = RddOperationNode::new().set_output_deterministic_level(DeterministicLevel::Indeterminate);
+    /// ```
+    pub fn set_output_deterministic_level<
+        T: std::convert::Into<crate::model::DeterministicLevel>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.output_deterministic_level = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for RddOperationNode {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.RddOperationNode"
+    }
+}
+
+/// A grouping of nodes representing higher level constructs (stage, job etc.).
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct RddOperationCluster {
+    #[allow(missing_docs)]
+    pub rdd_cluster_id: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub name: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub child_nodes: std::vec::Vec<crate::model::RddOperationNode>,
+
+    #[allow(missing_docs)]
+    pub child_clusters: std::vec::Vec<crate::model::RddOperationCluster>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl RddOperationCluster {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [rdd_cluster_id][crate::model::RddOperationCluster::rdd_cluster_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationCluster;
+    /// let x = RddOperationCluster::new().set_rdd_cluster_id("example");
+    /// ```
+    pub fn set_rdd_cluster_id<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.rdd_cluster_id = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [rdd_cluster_id][crate::model::RddOperationCluster::rdd_cluster_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationCluster;
+    /// let x = RddOperationCluster::new().set_or_clear_rdd_cluster_id(Some("example"));
+    /// let x = RddOperationCluster::new().set_or_clear_rdd_cluster_id(None::<String>);
+    /// ```
+    pub fn set_or_clear_rdd_cluster_id<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.rdd_cluster_id = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [name][crate::model::RddOperationCluster::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationCluster;
+    /// let x = RddOperationCluster::new().set_name("example");
+    /// ```
+    pub fn set_name<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [name][crate::model::RddOperationCluster::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationCluster;
+    /// let x = RddOperationCluster::new().set_or_clear_name(Some("example"));
+    /// let x = RddOperationCluster::new().set_or_clear_name(None::<String>);
+    /// ```
+    pub fn set_or_clear_name<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [child_nodes][crate::model::RddOperationCluster::child_nodes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationCluster;
+    /// use google_cloud_dataproc_v1::model::RddOperationNode;
+    /// let x = RddOperationCluster::new()
+    ///     .set_child_nodes([
+    ///         RddOperationNode::default()/* use setters */,
+    ///         RddOperationNode::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_child_nodes<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::RddOperationNode>,
+    {
+        use std::iter::Iterator;
+        self.child_nodes = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [child_clusters][crate::model::RddOperationCluster::child_clusters].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationCluster;
+    /// let x = RddOperationCluster::new()
+    ///     .set_child_clusters([
+    ///         RddOperationCluster::default()/* use setters */,
+    ///         RddOperationCluster::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_child_clusters<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::RddOperationCluster>,
+    {
+        use std::iter::Iterator;
+        self.child_clusters = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for RddOperationCluster {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.RddOperationCluster"
+    }
+}
+
+/// Graph representing RDD dependencies. Consists of edges and a root cluster.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct RddOperationGraph {
+    #[allow(missing_docs)]
+    pub stage_id: i64,
+
+    #[allow(missing_docs)]
+    pub edges: std::vec::Vec<crate::model::RddOperationEdge>,
+
+    #[allow(missing_docs)]
+    pub outgoing_edges: std::vec::Vec<crate::model::RddOperationEdge>,
+
+    #[allow(missing_docs)]
+    pub incoming_edges: std::vec::Vec<crate::model::RddOperationEdge>,
+
+    #[allow(missing_docs)]
+    pub root_cluster: std::option::Option<crate::model::RddOperationCluster>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl RddOperationGraph {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [stage_id][crate::model::RddOperationGraph::stage_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationGraph;
+    /// let x = RddOperationGraph::new().set_stage_id(42);
+    /// ```
+    pub fn set_stage_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.stage_id = v.into();
+        self
+    }
+
+    /// Sets the value of [edges][crate::model::RddOperationGraph::edges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationGraph;
+    /// use google_cloud_dataproc_v1::model::RddOperationEdge;
+    /// let x = RddOperationGraph::new()
+    ///     .set_edges([
+    ///         RddOperationEdge::default()/* use setters */,
+    ///         RddOperationEdge::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_edges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::RddOperationEdge>,
+    {
+        use std::iter::Iterator;
+        self.edges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [outgoing_edges][crate::model::RddOperationGraph::outgoing_edges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationGraph;
+    /// use google_cloud_dataproc_v1::model::RddOperationEdge;
+    /// let x = RddOperationGraph::new()
+    ///     .set_outgoing_edges([
+    ///         RddOperationEdge::default()/* use setters */,
+    ///         RddOperationEdge::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_outgoing_edges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::RddOperationEdge>,
+    {
+        use std::iter::Iterator;
+        self.outgoing_edges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [incoming_edges][crate::model::RddOperationGraph::incoming_edges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationGraph;
+    /// use google_cloud_dataproc_v1::model::RddOperationEdge;
+    /// let x = RddOperationGraph::new()
+    ///     .set_incoming_edges([
+    ///         RddOperationEdge::default()/* use setters */,
+    ///         RddOperationEdge::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_incoming_edges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::RddOperationEdge>,
+    {
+        use std::iter::Iterator;
+        self.incoming_edges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [root_cluster][crate::model::RddOperationGraph::root_cluster].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationGraph;
+    /// use google_cloud_dataproc_v1::model::RddOperationCluster;
+    /// let x = RddOperationGraph::new().set_root_cluster(RddOperationCluster::default()/* use setters */);
+    /// ```
+    pub fn set_root_cluster<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::RddOperationCluster>,
+    {
+        self.root_cluster = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [root_cluster][crate::model::RddOperationGraph::root_cluster].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::RddOperationGraph;
+    /// use google_cloud_dataproc_v1::model::RddOperationCluster;
+    /// let x = RddOperationGraph::new().set_or_clear_root_cluster(Some(RddOperationCluster::default()/* use setters */));
+    /// let x = RddOperationGraph::new().set_or_clear_root_cluster(None::<RddOperationCluster>);
+    /// ```
+    pub fn set_or_clear_root_cluster<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::RddOperationCluster>,
+    {
+        self.root_cluster = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for RddOperationGraph {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.RddOperationGraph"
+    }
+}
+
+/// Metrics related to SQL execution.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SqlPlanMetric {
+    #[allow(missing_docs)]
+    pub name: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub accumulator_id: i64,
+
+    #[allow(missing_docs)]
+    pub metric_type: std::option::Option<std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SqlPlanMetric {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::SqlPlanMetric::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlPlanMetric;
+    /// let x = SqlPlanMetric::new().set_name("example");
+    /// ```
+    pub fn set_name<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [name][crate::model::SqlPlanMetric::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlPlanMetric;
+    /// let x = SqlPlanMetric::new().set_or_clear_name(Some("example"));
+    /// let x = SqlPlanMetric::new().set_or_clear_name(None::<String>);
+    /// ```
+    pub fn set_or_clear_name<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [accumulator_id][crate::model::SqlPlanMetric::accumulator_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlPlanMetric;
+    /// let x = SqlPlanMetric::new().set_accumulator_id(42);
+    /// ```
+    pub fn set_accumulator_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.accumulator_id = v.into();
+        self
+    }
+
+    /// Sets the value of [metric_type][crate::model::SqlPlanMetric::metric_type].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlPlanMetric;
+    /// let x = SqlPlanMetric::new().set_metric_type("example");
+    /// ```
+    pub fn set_metric_type<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.metric_type = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [metric_type][crate::model::SqlPlanMetric::metric_type].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlPlanMetric;
+    /// let x = SqlPlanMetric::new().set_or_clear_metric_type(Some("example"));
+    /// let x = SqlPlanMetric::new().set_or_clear_metric_type(None::<String>);
+    /// ```
+    pub fn set_or_clear_metric_type<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.metric_type = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for SqlPlanMetric {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SqlPlanMetric"
+    }
+}
+
+/// SQL Execution Data
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SqlExecutionUiData {
+    #[allow(missing_docs)]
+    pub execution_id: i64,
+
+    #[allow(missing_docs)]
+    pub root_execution_id: i64,
+
+    #[allow(missing_docs)]
+    pub description: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub details: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub physical_plan_description: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub modified_configs: std::collections::HashMap<std::string::String, std::string::String>,
+
+    #[allow(missing_docs)]
+    pub metrics: std::vec::Vec<crate::model::SqlPlanMetric>,
+
+    #[allow(missing_docs)]
+    pub submission_time: std::option::Option<wkt::Timestamp>,
+
+    #[allow(missing_docs)]
+    pub completion_time: std::option::Option<wkt::Timestamp>,
+
+    #[allow(missing_docs)]
+    pub error_message: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub jobs: std::collections::HashMap<i64, crate::model::JobExecutionStatus>,
+
+    #[allow(missing_docs)]
+    pub stages: std::vec::Vec<i64>,
+
+    #[allow(missing_docs)]
+    pub metric_values_is_null: bool,
+
+    #[allow(missing_docs)]
+    pub metric_values: std::collections::HashMap<i64, std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SqlExecutionUiData {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [execution_id][crate::model::SqlExecutionUiData::execution_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = SqlExecutionUiData::new().set_execution_id(42);
+    /// ```
+    pub fn set_execution_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.execution_id = v.into();
+        self
+    }
+
+    /// Sets the value of [root_execution_id][crate::model::SqlExecutionUiData::root_execution_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = SqlExecutionUiData::new().set_root_execution_id(42);
+    /// ```
+    pub fn set_root_execution_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.root_execution_id = v.into();
+        self
+    }
+
+    /// Sets the value of [description][crate::model::SqlExecutionUiData::description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = SqlExecutionUiData::new().set_description("example");
+    /// ```
+    pub fn set_description<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.description = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [description][crate::model::SqlExecutionUiData::description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = SqlExecutionUiData::new().set_or_clear_description(Some("example"));
+    /// let x = SqlExecutionUiData::new().set_or_clear_description(None::<String>);
+    /// ```
+    pub fn set_or_clear_description<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.description = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [details][crate::model::SqlExecutionUiData::details].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = SqlExecutionUiData::new().set_details("example");
+    /// ```
+    pub fn set_details<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.details = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [details][crate::model::SqlExecutionUiData::details].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = SqlExecutionUiData::new().set_or_clear_details(Some("example"));
+    /// let x = SqlExecutionUiData::new().set_or_clear_details(None::<String>);
+    /// ```
+    pub fn set_or_clear_details<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.details = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [physical_plan_description][crate::model::SqlExecutionUiData::physical_plan_description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = SqlExecutionUiData::new().set_physical_plan_description("example");
+    /// ```
+    pub fn set_physical_plan_description<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.physical_plan_description = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [physical_plan_description][crate::model::SqlExecutionUiData::physical_plan_description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = SqlExecutionUiData::new().set_or_clear_physical_plan_description(Some("example"));
+    /// let x = SqlExecutionUiData::new().set_or_clear_physical_plan_description(None::<String>);
+    /// ```
+    pub fn set_or_clear_physical_plan_description<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.physical_plan_description = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [modified_configs][crate::model::SqlExecutionUiData::modified_configs].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = SqlExecutionUiData::new().set_modified_configs([
+    ///     ("key0", "abc"),
+    ///     ("key1", "xyz"),
+    /// ]);
+    /// ```
+    pub fn set_modified_configs<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.modified_configs = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [metrics][crate::model::SqlExecutionUiData::metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// use google_cloud_dataproc_v1::model::SqlPlanMetric;
+    /// let x = SqlExecutionUiData::new()
+    ///     .set_metrics([
+    ///         SqlPlanMetric::default()/* use setters */,
+    ///         SqlPlanMetric::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_metrics<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::SqlPlanMetric>,
+    {
+        use std::iter::Iterator;
+        self.metrics = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [submission_time][crate::model::SqlExecutionUiData::submission_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// use wkt::Timestamp;
+    /// let x = SqlExecutionUiData::new().set_submission_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_submission_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.submission_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [submission_time][crate::model::SqlExecutionUiData::submission_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// use wkt::Timestamp;
+    /// let x = SqlExecutionUiData::new().set_or_clear_submission_time(Some(Timestamp::default()/* use setters */));
+    /// let x = SqlExecutionUiData::new().set_or_clear_submission_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_submission_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.submission_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [completion_time][crate::model::SqlExecutionUiData::completion_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// use wkt::Timestamp;
+    /// let x = SqlExecutionUiData::new().set_completion_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_completion_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.completion_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [completion_time][crate::model::SqlExecutionUiData::completion_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// use wkt::Timestamp;
+    /// let x = SqlExecutionUiData::new().set_or_clear_completion_time(Some(Timestamp::default()/* use setters */));
+    /// let x = SqlExecutionUiData::new().set_or_clear_completion_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_completion_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.completion_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [error_message][crate::model::SqlExecutionUiData::error_message].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = SqlExecutionUiData::new().set_error_message("example");
+    /// ```
+    pub fn set_error_message<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.error_message = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [error_message][crate::model::SqlExecutionUiData::error_message].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = SqlExecutionUiData::new().set_or_clear_error_message(Some("example"));
+    /// let x = SqlExecutionUiData::new().set_or_clear_error_message(None::<String>);
+    /// ```
+    pub fn set_or_clear_error_message<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.error_message = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [jobs][crate::model::SqlExecutionUiData::jobs].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// use google_cloud_dataproc_v1::model::JobExecutionStatus;
+    /// let x = SqlExecutionUiData::new().set_jobs([
+    ///     (0, JobExecutionStatus::Running),
+    ///     (1, JobExecutionStatus::Succeeded),
+    ///     (2, JobExecutionStatus::Failed),
+    /// ]);
+    /// ```
+    pub fn set_jobs<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<i64>,
+        V: std::convert::Into<crate::model::JobExecutionStatus>,
+    {
+        use std::iter::Iterator;
+        self.jobs = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [stages][crate::model::SqlExecutionUiData::stages].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = SqlExecutionUiData::new().set_stages([1, 2, 3]);
+    /// ```
+    pub fn set_stages<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<i64>,
+    {
+        use std::iter::Iterator;
+        self.stages = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [metric_values_is_null][crate::model::SqlExecutionUiData::metric_values_is_null].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = SqlExecutionUiData::new().set_metric_values_is_null(true);
+    /// ```
+    pub fn set_metric_values_is_null<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
+        self.metric_values_is_null = v.into();
+        self
+    }
+
+    /// Sets the value of [metric_values][crate::model::SqlExecutionUiData::metric_values].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SqlExecutionUiData;
+    /// let x = SqlExecutionUiData::new().set_metric_values([
+    ///     (0, "abc"),
+    ///     (1, "xyz"),
+    /// ]);
+    /// ```
+    pub fn set_metric_values<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<i64>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.metric_values = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for SqlExecutionUiData {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SqlExecutionUiData"
+    }
+}
+
+/// Represents a node in the spark plan tree.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SparkPlanGraphNode {
+    #[allow(missing_docs)]
+    pub spark_plan_graph_node_id: i64,
+
+    #[allow(missing_docs)]
+    pub name: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub desc: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub metrics: std::vec::Vec<crate::model::SqlPlanMetric>,
+
+    /// Optional. Additional metadata for the spark plan graph node.
+    pub metadata: std::collections::HashMap<std::string::String, std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SparkPlanGraphNode {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_plan_graph_node_id][crate::model::SparkPlanGraphNode::spark_plan_graph_node_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphNode;
+    /// let x = SparkPlanGraphNode::new().set_spark_plan_graph_node_id(42);
+    /// ```
+    pub fn set_spark_plan_graph_node_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.spark_plan_graph_node_id = v.into();
+        self
+    }
+
+    /// Sets the value of [name][crate::model::SparkPlanGraphNode::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphNode;
+    /// let x = SparkPlanGraphNode::new().set_name("example");
+    /// ```
+    pub fn set_name<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [name][crate::model::SparkPlanGraphNode::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphNode;
+    /// let x = SparkPlanGraphNode::new().set_or_clear_name(Some("example"));
+    /// let x = SparkPlanGraphNode::new().set_or_clear_name(None::<String>);
+    /// ```
+    pub fn set_or_clear_name<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [desc][crate::model::SparkPlanGraphNode::desc].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphNode;
+    /// let x = SparkPlanGraphNode::new().set_desc("example");
+    /// ```
+    pub fn set_desc<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.desc = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [desc][crate::model::SparkPlanGraphNode::desc].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphNode;
+    /// let x = SparkPlanGraphNode::new().set_or_clear_desc(Some("example"));
+    /// let x = SparkPlanGraphNode::new().set_or_clear_desc(None::<String>);
+    /// ```
+    pub fn set_or_clear_desc<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.desc = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [metrics][crate::model::SparkPlanGraphNode::metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphNode;
+    /// use google_cloud_dataproc_v1::model::SqlPlanMetric;
+    /// let x = SparkPlanGraphNode::new()
+    ///     .set_metrics([
+    ///         SqlPlanMetric::default()/* use setters */,
+    ///         SqlPlanMetric::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_metrics<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::SqlPlanMetric>,
+    {
+        use std::iter::Iterator;
+        self.metrics = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [metadata][crate::model::SparkPlanGraphNode::metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphNode;
+    /// let x = SparkPlanGraphNode::new().set_metadata([
+    ///     ("key0", "abc"),
+    ///     ("key1", "xyz"),
+    /// ]);
+    /// ```
+    pub fn set_metadata<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.metadata = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for SparkPlanGraphNode {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SparkPlanGraphNode"
+    }
+}
+
+/// Represents a tree of spark plan.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SparkPlanGraphCluster {
+    #[allow(missing_docs)]
+    pub spark_plan_graph_cluster_id: i64,
+
+    #[allow(missing_docs)]
+    pub name: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub desc: std::option::Option<std::string::String>,
+
+    #[allow(missing_docs)]
+    pub nodes: std::vec::Vec<crate::model::SparkPlanGraphNodeWrapper>,
+
+    #[allow(missing_docs)]
+    pub metrics: std::vec::Vec<crate::model::SqlPlanMetric>,
+
+    /// Optional. Additional metadata for the spark plan graph cluster.
+    pub metadata: std::collections::HashMap<std::string::String, std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SparkPlanGraphCluster {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [spark_plan_graph_cluster_id][crate::model::SparkPlanGraphCluster::spark_plan_graph_cluster_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphCluster;
+    /// let x = SparkPlanGraphCluster::new().set_spark_plan_graph_cluster_id(42);
+    /// ```
+    pub fn set_spark_plan_graph_cluster_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.spark_plan_graph_cluster_id = v.into();
+        self
+    }
+
+    /// Sets the value of [name][crate::model::SparkPlanGraphCluster::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphCluster;
+    /// let x = SparkPlanGraphCluster::new().set_name("example");
+    /// ```
+    pub fn set_name<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [name][crate::model::SparkPlanGraphCluster::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphCluster;
+    /// let x = SparkPlanGraphCluster::new().set_or_clear_name(Some("example"));
+    /// let x = SparkPlanGraphCluster::new().set_or_clear_name(None::<String>);
+    /// ```
+    pub fn set_or_clear_name<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.name = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [desc][crate::model::SparkPlanGraphCluster::desc].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphCluster;
+    /// let x = SparkPlanGraphCluster::new().set_desc("example");
+    /// ```
+    pub fn set_desc<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.desc = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [desc][crate::model::SparkPlanGraphCluster::desc].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphCluster;
+    /// let x = SparkPlanGraphCluster::new().set_or_clear_desc(Some("example"));
+    /// let x = SparkPlanGraphCluster::new().set_or_clear_desc(None::<String>);
+    /// ```
+    pub fn set_or_clear_desc<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.desc = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [nodes][crate::model::SparkPlanGraphCluster::nodes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphCluster;
+    /// use google_cloud_dataproc_v1::model::SparkPlanGraphNodeWrapper;
+    /// let x = SparkPlanGraphCluster::new()
+    ///     .set_nodes([
+    ///         SparkPlanGraphNodeWrapper::default()/* use setters */,
+    ///         SparkPlanGraphNodeWrapper::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_nodes<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::SparkPlanGraphNodeWrapper>,
+    {
+        use std::iter::Iterator;
+        self.nodes = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [metrics][crate::model::SparkPlanGraphCluster::metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphCluster;
+    /// use google_cloud_dataproc_v1::model::SqlPlanMetric;
+    /// let x = SparkPlanGraphCluster::new()
+    ///     .set_metrics([
+    ///         SqlPlanMetric::default()/* use setters */,
+    ///         SqlPlanMetric::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_metrics<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::SqlPlanMetric>,
+    {
+        use std::iter::Iterator;
+        self.metrics = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [metadata][crate::model::SparkPlanGraphCluster::metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphCluster;
+    /// let x = SparkPlanGraphCluster::new().set_metadata([
+    ///     ("key0", "abc"),
+    ///     ("key1", "xyz"),
+    /// ]);
+    /// ```
+    pub fn set_metadata<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.metadata = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for SparkPlanGraphCluster {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SparkPlanGraphCluster"
+    }
+}
+
+/// Wrapper used to represent either a node or a cluster.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SparkPlanGraphNodeWrapper {
+    #[allow(missing_docs)]
+    pub wrapper: std::option::Option<crate::model::spark_plan_graph_node_wrapper::Wrapper>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SparkPlanGraphNodeWrapper {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [wrapper][crate::model::SparkPlanGraphNodeWrapper::wrapper].
+    ///
+    /// Note that all the setters affecting `wrapper` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphNodeWrapper;
+    /// use google_cloud_dataproc_v1::model::SparkPlanGraphNode;
+    /// let x = SparkPlanGraphNodeWrapper::new().set_wrapper(Some(
+    ///     google_cloud_dataproc_v1::model::spark_plan_graph_node_wrapper::Wrapper::Node(SparkPlanGraphNode::default().into())));
+    /// ```
+    pub fn set_wrapper<
+        T: std::convert::Into<
+                std::option::Option<crate::model::spark_plan_graph_node_wrapper::Wrapper>,
+            >,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.wrapper = v.into();
+        self
+    }
+
+    /// The value of [wrapper][crate::model::SparkPlanGraphNodeWrapper::wrapper]
+    /// if it holds a `Node`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn node(&self) -> std::option::Option<&std::boxed::Box<crate::model::SparkPlanGraphNode>> {
+        #[allow(unreachable_patterns)]
+        self.wrapper.as_ref().and_then(|v| match v {
+            crate::model::spark_plan_graph_node_wrapper::Wrapper::Node(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [wrapper][crate::model::SparkPlanGraphNodeWrapper::wrapper]
+    /// to hold a `Node`.
+    ///
+    /// Note that all the setters affecting `wrapper` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphNodeWrapper;
+    /// use google_cloud_dataproc_v1::model::SparkPlanGraphNode;
+    /// let x = SparkPlanGraphNodeWrapper::new().set_node(SparkPlanGraphNode::default()/* use setters */);
+    /// assert!(x.node().is_some());
+    /// assert!(x.cluster().is_none());
+    /// ```
+    pub fn set_node<T: std::convert::Into<std::boxed::Box<crate::model::SparkPlanGraphNode>>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.wrapper = std::option::Option::Some(
+            crate::model::spark_plan_graph_node_wrapper::Wrapper::Node(v.into()),
+        );
+        self
+    }
+
+    /// The value of [wrapper][crate::model::SparkPlanGraphNodeWrapper::wrapper]
+    /// if it holds a `Cluster`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn cluster(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::SparkPlanGraphCluster>> {
+        #[allow(unreachable_patterns)]
+        self.wrapper.as_ref().and_then(|v| match v {
+            crate::model::spark_plan_graph_node_wrapper::Wrapper::Cluster(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [wrapper][crate::model::SparkPlanGraphNodeWrapper::wrapper]
+    /// to hold a `Cluster`.
+    ///
+    /// Note that all the setters affecting `wrapper` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphNodeWrapper;
+    /// use google_cloud_dataproc_v1::model::SparkPlanGraphCluster;
+    /// let x = SparkPlanGraphNodeWrapper::new().set_cluster(SparkPlanGraphCluster::default()/* use setters */);
+    /// assert!(x.cluster().is_some());
+    /// assert!(x.node().is_none());
+    /// ```
+    pub fn set_cluster<
+        T: std::convert::Into<std::boxed::Box<crate::model::SparkPlanGraphCluster>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.wrapper = std::option::Option::Some(
+            crate::model::spark_plan_graph_node_wrapper::Wrapper::Cluster(v.into()),
+        );
+        self
+    }
+}
+
+impl wkt::message::Message for SparkPlanGraphNodeWrapper {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SparkPlanGraphNodeWrapper"
+    }
+}
+
+/// Defines additional types related to [SparkPlanGraphNodeWrapper].
+pub mod spark_plan_graph_node_wrapper {
+    #[allow(unused_imports)]
+    use super::*;
+
+    #[allow(missing_docs)]
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Wrapper {
+        #[allow(missing_docs)]
+        Node(std::boxed::Box<crate::model::SparkPlanGraphNode>),
+        #[allow(missing_docs)]
+        Cluster(std::boxed::Box<crate::model::SparkPlanGraphCluster>),
+    }
+}
+
+/// Represents a directed edge in the spark plan tree from child to parent.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SparkPlanGraphEdge {
+    #[allow(missing_docs)]
+    pub from_id: i64,
+
+    #[allow(missing_docs)]
+    pub to_id: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SparkPlanGraphEdge {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [from_id][crate::model::SparkPlanGraphEdge::from_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphEdge;
+    /// let x = SparkPlanGraphEdge::new().set_from_id(42);
+    /// ```
+    pub fn set_from_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.from_id = v.into();
+        self
+    }
+
+    /// Sets the value of [to_id][crate::model::SparkPlanGraphEdge::to_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraphEdge;
+    /// let x = SparkPlanGraphEdge::new().set_to_id(42);
+    /// ```
+    pub fn set_to_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.to_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for SparkPlanGraphEdge {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SparkPlanGraphEdge"
+    }
+}
+
+/// A graph used for storing information of an executionPlan of DataFrame.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SparkPlanGraph {
+    #[allow(missing_docs)]
+    pub execution_id: i64,
+
+    #[allow(missing_docs)]
+    pub nodes: std::vec::Vec<crate::model::SparkPlanGraphNodeWrapper>,
+
+    #[allow(missing_docs)]
+    pub edges: std::vec::Vec<crate::model::SparkPlanGraphEdge>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SparkPlanGraph {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [execution_id][crate::model::SparkPlanGraph::execution_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraph;
+    /// let x = SparkPlanGraph::new().set_execution_id(42);
+    /// ```
+    pub fn set_execution_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.execution_id = v.into();
+        self
+    }
+
+    /// Sets the value of [nodes][crate::model::SparkPlanGraph::nodes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraph;
+    /// use google_cloud_dataproc_v1::model::SparkPlanGraphNodeWrapper;
+    /// let x = SparkPlanGraph::new()
+    ///     .set_nodes([
+    ///         SparkPlanGraphNodeWrapper::default()/* use setters */,
+    ///         SparkPlanGraphNodeWrapper::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_nodes<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::SparkPlanGraphNodeWrapper>,
+    {
+        use std::iter::Iterator;
+        self.nodes = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [edges][crate::model::SparkPlanGraph::edges].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::SparkPlanGraph;
+    /// use google_cloud_dataproc_v1::model::SparkPlanGraphEdge;
+    /// let x = SparkPlanGraph::new()
+    ///     .set_edges([
+    ///         SparkPlanGraphEdge::default()/* use setters */,
+    ///         SparkPlanGraphEdge::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_edges<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::SparkPlanGraphEdge>,
+    {
+        use std::iter::Iterator;
+        self.edges = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for SparkPlanGraph {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.SparkPlanGraph"
+    }
+}
+
+/// Stage Level Aggregated Metrics
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct StageMetrics {
+    #[allow(missing_docs)]
+    pub executor_deserialize_time_millis: i64,
+
+    #[allow(missing_docs)]
+    pub executor_deserialize_cpu_time_nanos: i64,
+
+    #[allow(missing_docs)]
+    pub executor_run_time_millis: i64,
+
+    #[allow(missing_docs)]
+    pub executor_cpu_time_nanos: i64,
+
+    #[allow(missing_docs)]
+    pub result_size: i64,
+
+    #[allow(missing_docs)]
+    pub jvm_gc_time_millis: i64,
+
+    #[allow(missing_docs)]
+    pub result_serialization_time_millis: i64,
+
+    #[allow(missing_docs)]
+    pub memory_bytes_spilled: i64,
+
+    #[allow(missing_docs)]
+    pub disk_bytes_spilled: i64,
+
+    #[allow(missing_docs)]
+    pub peak_execution_memory_bytes: i64,
+
+    #[allow(missing_docs)]
+    pub stage_input_metrics: std::option::Option<crate::model::StageInputMetrics>,
+
+    #[allow(missing_docs)]
+    pub stage_output_metrics: std::option::Option<crate::model::StageOutputMetrics>,
+
+    #[allow(missing_docs)]
+    pub stage_shuffle_read_metrics: std::option::Option<crate::model::StageShuffleReadMetrics>,
+
+    #[allow(missing_docs)]
+    pub stage_shuffle_write_metrics: std::option::Option<crate::model::StageShuffleWriteMetrics>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl StageMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [executor_deserialize_time_millis][crate::model::StageMetrics::executor_deserialize_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageMetrics;
+    /// let x = StageMetrics::new().set_executor_deserialize_time_millis(42);
+    /// ```
+    pub fn set_executor_deserialize_time_millis<T: std::convert::Into<i64>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.executor_deserialize_time_millis = v.into();
+        self
+    }
+
+    /// Sets the value of [executor_deserialize_cpu_time_nanos][crate::model::StageMetrics::executor_deserialize_cpu_time_nanos].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageMetrics;
+    /// let x = StageMetrics::new().set_executor_deserialize_cpu_time_nanos(42);
+    /// ```
+    pub fn set_executor_deserialize_cpu_time_nanos<T: std::convert::Into<i64>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.executor_deserialize_cpu_time_nanos = v.into();
+        self
+    }
+
+    /// Sets the value of [executor_run_time_millis][crate::model::StageMetrics::executor_run_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageMetrics;
+    /// let x = StageMetrics::new().set_executor_run_time_millis(42);
+    /// ```
+    pub fn set_executor_run_time_millis<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.executor_run_time_millis = v.into();
+        self
+    }
+
+    /// Sets the value of [executor_cpu_time_nanos][crate::model::StageMetrics::executor_cpu_time_nanos].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageMetrics;
+    /// let x = StageMetrics::new().set_executor_cpu_time_nanos(42);
+    /// ```
+    pub fn set_executor_cpu_time_nanos<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.executor_cpu_time_nanos = v.into();
+        self
+    }
+
+    /// Sets the value of [result_size][crate::model::StageMetrics::result_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageMetrics;
+    /// let x = StageMetrics::new().set_result_size(42);
+    /// ```
+    pub fn set_result_size<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.result_size = v.into();
+        self
+    }
+
+    /// Sets the value of [jvm_gc_time_millis][crate::model::StageMetrics::jvm_gc_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageMetrics;
+    /// let x = StageMetrics::new().set_jvm_gc_time_millis(42);
+    /// ```
+    pub fn set_jvm_gc_time_millis<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.jvm_gc_time_millis = v.into();
+        self
+    }
+
+    /// Sets the value of [result_serialization_time_millis][crate::model::StageMetrics::result_serialization_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageMetrics;
+    /// let x = StageMetrics::new().set_result_serialization_time_millis(42);
+    /// ```
+    pub fn set_result_serialization_time_millis<T: std::convert::Into<i64>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.result_serialization_time_millis = v.into();
+        self
+    }
+
+    /// Sets the value of [memory_bytes_spilled][crate::model::StageMetrics::memory_bytes_spilled].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageMetrics;
+    /// let x = StageMetrics::new().set_memory_bytes_spilled(42);
+    /// ```
+    pub fn set_memory_bytes_spilled<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.memory_bytes_spilled = v.into();
+        self
+    }
+
+    /// Sets the value of [disk_bytes_spilled][crate::model::StageMetrics::disk_bytes_spilled].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageMetrics;
+    /// let x = StageMetrics::new().set_disk_bytes_spilled(42);
+    /// ```
+    pub fn set_disk_bytes_spilled<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.disk_bytes_spilled = v.into();
+        self
+    }
+
+    /// Sets the value of [peak_execution_memory_bytes][crate::model::StageMetrics::peak_execution_memory_bytes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageMetrics;
+    /// let x = StageMetrics::new().set_peak_execution_memory_bytes(42);
+    /// ```
+    pub fn set_peak_execution_memory_bytes<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.peak_execution_memory_bytes = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_input_metrics][crate::model::StageMetrics::stage_input_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageMetrics;
+    /// use google_cloud_dataproc_v1::model::StageInputMetrics;
+    /// let x = StageMetrics::new().set_stage_input_metrics(StageInputMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_stage_input_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::StageInputMetrics>,
+    {
+        self.stage_input_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [stage_input_metrics][crate::model::StageMetrics::stage_input_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageMetrics;
+    /// use google_cloud_dataproc_v1::model::StageInputMetrics;
+    /// let x = StageMetrics::new().set_or_clear_stage_input_metrics(Some(StageInputMetrics::default()/* use setters */));
+    /// let x = StageMetrics::new().set_or_clear_stage_input_metrics(None::<StageInputMetrics>);
+    /// ```
+    pub fn set_or_clear_stage_input_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::StageInputMetrics>,
+    {
+        self.stage_input_metrics = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [stage_output_metrics][crate::model::StageMetrics::stage_output_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageMetrics;
+    /// use google_cloud_dataproc_v1::model::StageOutputMetrics;
+    /// let x = StageMetrics::new().set_stage_output_metrics(StageOutputMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_stage_output_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::StageOutputMetrics>,
+    {
+        self.stage_output_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [stage_output_metrics][crate::model::StageMetrics::stage_output_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageMetrics;
+    /// use google_cloud_dataproc_v1::model::StageOutputMetrics;
+    /// let x = StageMetrics::new().set_or_clear_stage_output_metrics(Some(StageOutputMetrics::default()/* use setters */));
+    /// let x = StageMetrics::new().set_or_clear_stage_output_metrics(None::<StageOutputMetrics>);
+    /// ```
+    pub fn set_or_clear_stage_output_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::StageOutputMetrics>,
+    {
+        self.stage_output_metrics = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [stage_shuffle_read_metrics][crate::model::StageMetrics::stage_shuffle_read_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageMetrics;
+    /// use google_cloud_dataproc_v1::model::StageShuffleReadMetrics;
+    /// let x = StageMetrics::new().set_stage_shuffle_read_metrics(StageShuffleReadMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_stage_shuffle_read_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::StageShuffleReadMetrics>,
+    {
+        self.stage_shuffle_read_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [stage_shuffle_read_metrics][crate::model::StageMetrics::stage_shuffle_read_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageMetrics;
+    /// use google_cloud_dataproc_v1::model::StageShuffleReadMetrics;
+    /// let x = StageMetrics::new().set_or_clear_stage_shuffle_read_metrics(Some(StageShuffleReadMetrics::default()/* use setters */));
+    /// let x = StageMetrics::new().set_or_clear_stage_shuffle_read_metrics(None::<StageShuffleReadMetrics>);
+    /// ```
+    pub fn set_or_clear_stage_shuffle_read_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::StageShuffleReadMetrics>,
+    {
+        self.stage_shuffle_read_metrics = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [stage_shuffle_write_metrics][crate::model::StageMetrics::stage_shuffle_write_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageMetrics;
+    /// use google_cloud_dataproc_v1::model::StageShuffleWriteMetrics;
+    /// let x = StageMetrics::new().set_stage_shuffle_write_metrics(StageShuffleWriteMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_stage_shuffle_write_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::StageShuffleWriteMetrics>,
+    {
+        self.stage_shuffle_write_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [stage_shuffle_write_metrics][crate::model::StageMetrics::stage_shuffle_write_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageMetrics;
+    /// use google_cloud_dataproc_v1::model::StageShuffleWriteMetrics;
+    /// let x = StageMetrics::new().set_or_clear_stage_shuffle_write_metrics(Some(StageShuffleWriteMetrics::default()/* use setters */));
+    /// let x = StageMetrics::new().set_or_clear_stage_shuffle_write_metrics(None::<StageShuffleWriteMetrics>);
+    /// ```
+    pub fn set_or_clear_stage_shuffle_write_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::StageShuffleWriteMetrics>,
+    {
+        self.stage_shuffle_write_metrics = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for StageMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.StageMetrics"
+    }
+}
+
+/// Metrics about the input read by the stage.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct StageInputMetrics {
+    #[allow(missing_docs)]
+    pub bytes_read: i64,
+
+    #[allow(missing_docs)]
+    pub records_read: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl StageInputMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [bytes_read][crate::model::StageInputMetrics::bytes_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageInputMetrics;
+    /// let x = StageInputMetrics::new().set_bytes_read(42);
+    /// ```
+    pub fn set_bytes_read<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.bytes_read = v.into();
+        self
+    }
+
+    /// Sets the value of [records_read][crate::model::StageInputMetrics::records_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageInputMetrics;
+    /// let x = StageInputMetrics::new().set_records_read(42);
+    /// ```
+    pub fn set_records_read<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.records_read = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for StageInputMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.StageInputMetrics"
+    }
+}
+
+/// Metrics about the output written by the stage.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct StageOutputMetrics {
+    #[allow(missing_docs)]
+    pub bytes_written: i64,
+
+    #[allow(missing_docs)]
+    pub records_written: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl StageOutputMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [bytes_written][crate::model::StageOutputMetrics::bytes_written].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageOutputMetrics;
+    /// let x = StageOutputMetrics::new().set_bytes_written(42);
+    /// ```
+    pub fn set_bytes_written<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.bytes_written = v.into();
+        self
+    }
+
+    /// Sets the value of [records_written][crate::model::StageOutputMetrics::records_written].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageOutputMetrics;
+    /// let x = StageOutputMetrics::new().set_records_written(42);
+    /// ```
+    pub fn set_records_written<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.records_written = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for StageOutputMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.StageOutputMetrics"
+    }
+}
+
+/// Shuffle data read for the stage.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct StageShuffleReadMetrics {
+    #[allow(missing_docs)]
+    pub remote_blocks_fetched: i64,
+
+    #[allow(missing_docs)]
+    pub local_blocks_fetched: i64,
+
+    #[allow(missing_docs)]
+    pub fetch_wait_time_millis: i64,
+
+    #[allow(missing_docs)]
+    pub remote_bytes_read: i64,
+
+    #[allow(missing_docs)]
+    pub remote_bytes_read_to_disk: i64,
+
+    #[allow(missing_docs)]
+    pub local_bytes_read: i64,
+
+    #[allow(missing_docs)]
+    pub records_read: i64,
+
+    #[allow(missing_docs)]
+    pub bytes_read: i64,
+
+    #[allow(missing_docs)]
+    pub remote_reqs_duration: i64,
+
+    #[allow(missing_docs)]
+    pub stage_shuffle_push_read_metrics:
+        std::option::Option<crate::model::StageShufflePushReadMetrics>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl StageShuffleReadMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [remote_blocks_fetched][crate::model::StageShuffleReadMetrics::remote_blocks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShuffleReadMetrics;
+    /// let x = StageShuffleReadMetrics::new().set_remote_blocks_fetched(42);
+    /// ```
+    pub fn set_remote_blocks_fetched<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.remote_blocks_fetched = v.into();
+        self
+    }
+
+    /// Sets the value of [local_blocks_fetched][crate::model::StageShuffleReadMetrics::local_blocks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShuffleReadMetrics;
+    /// let x = StageShuffleReadMetrics::new().set_local_blocks_fetched(42);
+    /// ```
+    pub fn set_local_blocks_fetched<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.local_blocks_fetched = v.into();
+        self
+    }
+
+    /// Sets the value of [fetch_wait_time_millis][crate::model::StageShuffleReadMetrics::fetch_wait_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShuffleReadMetrics;
+    /// let x = StageShuffleReadMetrics::new().set_fetch_wait_time_millis(42);
+    /// ```
+    pub fn set_fetch_wait_time_millis<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.fetch_wait_time_millis = v.into();
+        self
+    }
+
+    /// Sets the value of [remote_bytes_read][crate::model::StageShuffleReadMetrics::remote_bytes_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShuffleReadMetrics;
+    /// let x = StageShuffleReadMetrics::new().set_remote_bytes_read(42);
+    /// ```
+    pub fn set_remote_bytes_read<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.remote_bytes_read = v.into();
+        self
+    }
+
+    /// Sets the value of [remote_bytes_read_to_disk][crate::model::StageShuffleReadMetrics::remote_bytes_read_to_disk].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShuffleReadMetrics;
+    /// let x = StageShuffleReadMetrics::new().set_remote_bytes_read_to_disk(42);
+    /// ```
+    pub fn set_remote_bytes_read_to_disk<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.remote_bytes_read_to_disk = v.into();
+        self
+    }
+
+    /// Sets the value of [local_bytes_read][crate::model::StageShuffleReadMetrics::local_bytes_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShuffleReadMetrics;
+    /// let x = StageShuffleReadMetrics::new().set_local_bytes_read(42);
+    /// ```
+    pub fn set_local_bytes_read<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.local_bytes_read = v.into();
+        self
+    }
+
+    /// Sets the value of [records_read][crate::model::StageShuffleReadMetrics::records_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShuffleReadMetrics;
+    /// let x = StageShuffleReadMetrics::new().set_records_read(42);
+    /// ```
+    pub fn set_records_read<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.records_read = v.into();
+        self
+    }
+
+    /// Sets the value of [bytes_read][crate::model::StageShuffleReadMetrics::bytes_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShuffleReadMetrics;
+    /// let x = StageShuffleReadMetrics::new().set_bytes_read(42);
+    /// ```
+    pub fn set_bytes_read<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.bytes_read = v.into();
+        self
+    }
+
+    /// Sets the value of [remote_reqs_duration][crate::model::StageShuffleReadMetrics::remote_reqs_duration].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShuffleReadMetrics;
+    /// let x = StageShuffleReadMetrics::new().set_remote_reqs_duration(42);
+    /// ```
+    pub fn set_remote_reqs_duration<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.remote_reqs_duration = v.into();
+        self
+    }
+
+    /// Sets the value of [stage_shuffle_push_read_metrics][crate::model::StageShuffleReadMetrics::stage_shuffle_push_read_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShuffleReadMetrics;
+    /// use google_cloud_dataproc_v1::model::StageShufflePushReadMetrics;
+    /// let x = StageShuffleReadMetrics::new().set_stage_shuffle_push_read_metrics(StageShufflePushReadMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_stage_shuffle_push_read_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::StageShufflePushReadMetrics>,
+    {
+        self.stage_shuffle_push_read_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [stage_shuffle_push_read_metrics][crate::model::StageShuffleReadMetrics::stage_shuffle_push_read_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShuffleReadMetrics;
+    /// use google_cloud_dataproc_v1::model::StageShufflePushReadMetrics;
+    /// let x = StageShuffleReadMetrics::new().set_or_clear_stage_shuffle_push_read_metrics(Some(StageShufflePushReadMetrics::default()/* use setters */));
+    /// let x = StageShuffleReadMetrics::new().set_or_clear_stage_shuffle_push_read_metrics(None::<StageShufflePushReadMetrics>);
+    /// ```
+    pub fn set_or_clear_stage_shuffle_push_read_metrics<T>(
+        mut self,
+        v: std::option::Option<T>,
+    ) -> Self
+    where
+        T: std::convert::Into<crate::model::StageShufflePushReadMetrics>,
+    {
+        self.stage_shuffle_push_read_metrics = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for StageShuffleReadMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.StageShuffleReadMetrics"
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct StageShufflePushReadMetrics {
+    #[allow(missing_docs)]
+    pub corrupt_merged_block_chunks: i64,
+
+    #[allow(missing_docs)]
+    pub merged_fetch_fallback_count: i64,
+
+    #[allow(missing_docs)]
+    pub remote_merged_blocks_fetched: i64,
+
+    #[allow(missing_docs)]
+    pub local_merged_blocks_fetched: i64,
+
+    #[allow(missing_docs)]
+    pub remote_merged_chunks_fetched: i64,
+
+    #[allow(missing_docs)]
+    pub local_merged_chunks_fetched: i64,
+
+    #[allow(missing_docs)]
+    pub remote_merged_bytes_read: i64,
+
+    #[allow(missing_docs)]
+    pub local_merged_bytes_read: i64,
+
+    #[allow(missing_docs)]
+    pub remote_merged_reqs_duration: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl StageShufflePushReadMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [corrupt_merged_block_chunks][crate::model::StageShufflePushReadMetrics::corrupt_merged_block_chunks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShufflePushReadMetrics;
+    /// let x = StageShufflePushReadMetrics::new().set_corrupt_merged_block_chunks(42);
+    /// ```
+    pub fn set_corrupt_merged_block_chunks<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.corrupt_merged_block_chunks = v.into();
+        self
+    }
+
+    /// Sets the value of [merged_fetch_fallback_count][crate::model::StageShufflePushReadMetrics::merged_fetch_fallback_count].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShufflePushReadMetrics;
+    /// let x = StageShufflePushReadMetrics::new().set_merged_fetch_fallback_count(42);
+    /// ```
+    pub fn set_merged_fetch_fallback_count<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.merged_fetch_fallback_count = v.into();
+        self
+    }
+
+    /// Sets the value of [remote_merged_blocks_fetched][crate::model::StageShufflePushReadMetrics::remote_merged_blocks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShufflePushReadMetrics;
+    /// let x = StageShufflePushReadMetrics::new().set_remote_merged_blocks_fetched(42);
+    /// ```
+    pub fn set_remote_merged_blocks_fetched<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.remote_merged_blocks_fetched = v.into();
+        self
+    }
+
+    /// Sets the value of [local_merged_blocks_fetched][crate::model::StageShufflePushReadMetrics::local_merged_blocks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShufflePushReadMetrics;
+    /// let x = StageShufflePushReadMetrics::new().set_local_merged_blocks_fetched(42);
+    /// ```
+    pub fn set_local_merged_blocks_fetched<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.local_merged_blocks_fetched = v.into();
+        self
+    }
+
+    /// Sets the value of [remote_merged_chunks_fetched][crate::model::StageShufflePushReadMetrics::remote_merged_chunks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShufflePushReadMetrics;
+    /// let x = StageShufflePushReadMetrics::new().set_remote_merged_chunks_fetched(42);
+    /// ```
+    pub fn set_remote_merged_chunks_fetched<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.remote_merged_chunks_fetched = v.into();
+        self
+    }
+
+    /// Sets the value of [local_merged_chunks_fetched][crate::model::StageShufflePushReadMetrics::local_merged_chunks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShufflePushReadMetrics;
+    /// let x = StageShufflePushReadMetrics::new().set_local_merged_chunks_fetched(42);
+    /// ```
+    pub fn set_local_merged_chunks_fetched<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.local_merged_chunks_fetched = v.into();
+        self
+    }
+
+    /// Sets the value of [remote_merged_bytes_read][crate::model::StageShufflePushReadMetrics::remote_merged_bytes_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShufflePushReadMetrics;
+    /// let x = StageShufflePushReadMetrics::new().set_remote_merged_bytes_read(42);
+    /// ```
+    pub fn set_remote_merged_bytes_read<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.remote_merged_bytes_read = v.into();
+        self
+    }
+
+    /// Sets the value of [local_merged_bytes_read][crate::model::StageShufflePushReadMetrics::local_merged_bytes_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShufflePushReadMetrics;
+    /// let x = StageShufflePushReadMetrics::new().set_local_merged_bytes_read(42);
+    /// ```
+    pub fn set_local_merged_bytes_read<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.local_merged_bytes_read = v.into();
+        self
+    }
+
+    /// Sets the value of [remote_merged_reqs_duration][crate::model::StageShufflePushReadMetrics::remote_merged_reqs_duration].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShufflePushReadMetrics;
+    /// let x = StageShufflePushReadMetrics::new().set_remote_merged_reqs_duration(42);
+    /// ```
+    pub fn set_remote_merged_reqs_duration<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.remote_merged_reqs_duration = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for StageShufflePushReadMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.StageShufflePushReadMetrics"
+    }
+}
+
+/// Shuffle data written for the stage.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct StageShuffleWriteMetrics {
+    #[allow(missing_docs)]
+    pub bytes_written: i64,
+
+    #[allow(missing_docs)]
+    pub write_time_nanos: i64,
+
+    #[allow(missing_docs)]
+    pub records_written: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl StageShuffleWriteMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [bytes_written][crate::model::StageShuffleWriteMetrics::bytes_written].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShuffleWriteMetrics;
+    /// let x = StageShuffleWriteMetrics::new().set_bytes_written(42);
+    /// ```
+    pub fn set_bytes_written<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.bytes_written = v.into();
+        self
+    }
+
+    /// Sets the value of [write_time_nanos][crate::model::StageShuffleWriteMetrics::write_time_nanos].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShuffleWriteMetrics;
+    /// let x = StageShuffleWriteMetrics::new().set_write_time_nanos(42);
+    /// ```
+    pub fn set_write_time_nanos<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.write_time_nanos = v.into();
+        self
+    }
+
+    /// Sets the value of [records_written][crate::model::StageShuffleWriteMetrics::records_written].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::StageShuffleWriteMetrics;
+    /// let x = StageShuffleWriteMetrics::new().set_records_written(42);
+    /// ```
+    pub fn set_records_written<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.records_written = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for StageShuffleWriteMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.StageShuffleWriteMetrics"
+    }
+}
+
+/// Executor Task Metrics
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct TaskMetrics {
+    #[allow(missing_docs)]
+    pub executor_deserialize_time_millis: i64,
+
+    #[allow(missing_docs)]
+    pub executor_deserialize_cpu_time_nanos: i64,
+
+    #[allow(missing_docs)]
+    pub executor_run_time_millis: i64,
+
+    #[allow(missing_docs)]
+    pub executor_cpu_time_nanos: i64,
+
+    #[allow(missing_docs)]
+    pub result_size: i64,
+
+    #[allow(missing_docs)]
+    pub jvm_gc_time_millis: i64,
+
+    #[allow(missing_docs)]
+    pub result_serialization_time_millis: i64,
+
+    #[allow(missing_docs)]
+    pub memory_bytes_spilled: i64,
+
+    #[allow(missing_docs)]
+    pub disk_bytes_spilled: i64,
+
+    #[allow(missing_docs)]
+    pub peak_execution_memory_bytes: i64,
+
+    #[allow(missing_docs)]
+    pub input_metrics: std::option::Option<crate::model::InputMetrics>,
+
+    #[allow(missing_docs)]
+    pub output_metrics: std::option::Option<crate::model::OutputMetrics>,
+
+    #[allow(missing_docs)]
+    pub shuffle_read_metrics: std::option::Option<crate::model::ShuffleReadMetrics>,
+
+    #[allow(missing_docs)]
+    pub shuffle_write_metrics: std::option::Option<crate::model::ShuffleWriteMetrics>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl TaskMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [executor_deserialize_time_millis][crate::model::TaskMetrics::executor_deserialize_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// let x = TaskMetrics::new().set_executor_deserialize_time_millis(42);
+    /// ```
+    pub fn set_executor_deserialize_time_millis<T: std::convert::Into<i64>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.executor_deserialize_time_millis = v.into();
+        self
+    }
+
+    /// Sets the value of [executor_deserialize_cpu_time_nanos][crate::model::TaskMetrics::executor_deserialize_cpu_time_nanos].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// let x = TaskMetrics::new().set_executor_deserialize_cpu_time_nanos(42);
+    /// ```
+    pub fn set_executor_deserialize_cpu_time_nanos<T: std::convert::Into<i64>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.executor_deserialize_cpu_time_nanos = v.into();
+        self
+    }
+
+    /// Sets the value of [executor_run_time_millis][crate::model::TaskMetrics::executor_run_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// let x = TaskMetrics::new().set_executor_run_time_millis(42);
+    /// ```
+    pub fn set_executor_run_time_millis<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.executor_run_time_millis = v.into();
+        self
+    }
+
+    /// Sets the value of [executor_cpu_time_nanos][crate::model::TaskMetrics::executor_cpu_time_nanos].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// let x = TaskMetrics::new().set_executor_cpu_time_nanos(42);
+    /// ```
+    pub fn set_executor_cpu_time_nanos<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.executor_cpu_time_nanos = v.into();
+        self
+    }
+
+    /// Sets the value of [result_size][crate::model::TaskMetrics::result_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// let x = TaskMetrics::new().set_result_size(42);
+    /// ```
+    pub fn set_result_size<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.result_size = v.into();
+        self
+    }
+
+    /// Sets the value of [jvm_gc_time_millis][crate::model::TaskMetrics::jvm_gc_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// let x = TaskMetrics::new().set_jvm_gc_time_millis(42);
+    /// ```
+    pub fn set_jvm_gc_time_millis<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.jvm_gc_time_millis = v.into();
+        self
+    }
+
+    /// Sets the value of [result_serialization_time_millis][crate::model::TaskMetrics::result_serialization_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// let x = TaskMetrics::new().set_result_serialization_time_millis(42);
+    /// ```
+    pub fn set_result_serialization_time_millis<T: std::convert::Into<i64>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.result_serialization_time_millis = v.into();
+        self
+    }
+
+    /// Sets the value of [memory_bytes_spilled][crate::model::TaskMetrics::memory_bytes_spilled].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// let x = TaskMetrics::new().set_memory_bytes_spilled(42);
+    /// ```
+    pub fn set_memory_bytes_spilled<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.memory_bytes_spilled = v.into();
+        self
+    }
+
+    /// Sets the value of [disk_bytes_spilled][crate::model::TaskMetrics::disk_bytes_spilled].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// let x = TaskMetrics::new().set_disk_bytes_spilled(42);
+    /// ```
+    pub fn set_disk_bytes_spilled<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.disk_bytes_spilled = v.into();
+        self
+    }
+
+    /// Sets the value of [peak_execution_memory_bytes][crate::model::TaskMetrics::peak_execution_memory_bytes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// let x = TaskMetrics::new().set_peak_execution_memory_bytes(42);
+    /// ```
+    pub fn set_peak_execution_memory_bytes<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.peak_execution_memory_bytes = v.into();
+        self
+    }
+
+    /// Sets the value of [input_metrics][crate::model::TaskMetrics::input_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// use google_cloud_dataproc_v1::model::InputMetrics;
+    /// let x = TaskMetrics::new().set_input_metrics(InputMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_input_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::InputMetrics>,
+    {
+        self.input_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [input_metrics][crate::model::TaskMetrics::input_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// use google_cloud_dataproc_v1::model::InputMetrics;
+    /// let x = TaskMetrics::new().set_or_clear_input_metrics(Some(InputMetrics::default()/* use setters */));
+    /// let x = TaskMetrics::new().set_or_clear_input_metrics(None::<InputMetrics>);
+    /// ```
+    pub fn set_or_clear_input_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::InputMetrics>,
+    {
+        self.input_metrics = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [output_metrics][crate::model::TaskMetrics::output_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// use google_cloud_dataproc_v1::model::OutputMetrics;
+    /// let x = TaskMetrics::new().set_output_metrics(OutputMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_output_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::OutputMetrics>,
+    {
+        self.output_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [output_metrics][crate::model::TaskMetrics::output_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// use google_cloud_dataproc_v1::model::OutputMetrics;
+    /// let x = TaskMetrics::new().set_or_clear_output_metrics(Some(OutputMetrics::default()/* use setters */));
+    /// let x = TaskMetrics::new().set_or_clear_output_metrics(None::<OutputMetrics>);
+    /// ```
+    pub fn set_or_clear_output_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::OutputMetrics>,
+    {
+        self.output_metrics = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [shuffle_read_metrics][crate::model::TaskMetrics::shuffle_read_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// use google_cloud_dataproc_v1::model::ShuffleReadMetrics;
+    /// let x = TaskMetrics::new().set_shuffle_read_metrics(ShuffleReadMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_shuffle_read_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ShuffleReadMetrics>,
+    {
+        self.shuffle_read_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [shuffle_read_metrics][crate::model::TaskMetrics::shuffle_read_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// use google_cloud_dataproc_v1::model::ShuffleReadMetrics;
+    /// let x = TaskMetrics::new().set_or_clear_shuffle_read_metrics(Some(ShuffleReadMetrics::default()/* use setters */));
+    /// let x = TaskMetrics::new().set_or_clear_shuffle_read_metrics(None::<ShuffleReadMetrics>);
+    /// ```
+    pub fn set_or_clear_shuffle_read_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ShuffleReadMetrics>,
+    {
+        self.shuffle_read_metrics = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [shuffle_write_metrics][crate::model::TaskMetrics::shuffle_write_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// use google_cloud_dataproc_v1::model::ShuffleWriteMetrics;
+    /// let x = TaskMetrics::new().set_shuffle_write_metrics(ShuffleWriteMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_shuffle_write_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ShuffleWriteMetrics>,
+    {
+        self.shuffle_write_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [shuffle_write_metrics][crate::model::TaskMetrics::shuffle_write_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskMetrics;
+    /// use google_cloud_dataproc_v1::model::ShuffleWriteMetrics;
+    /// let x = TaskMetrics::new().set_or_clear_shuffle_write_metrics(Some(ShuffleWriteMetrics::default()/* use setters */));
+    /// let x = TaskMetrics::new().set_or_clear_shuffle_write_metrics(None::<ShuffleWriteMetrics>);
+    /// ```
+    pub fn set_or_clear_shuffle_write_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ShuffleWriteMetrics>,
+    {
+        self.shuffle_write_metrics = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for TaskMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.TaskMetrics"
+    }
+}
+
+/// Metrics about the input data read by the task.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct InputMetrics {
+    #[allow(missing_docs)]
+    pub bytes_read: i64,
+
+    #[allow(missing_docs)]
+    pub records_read: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl InputMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [bytes_read][crate::model::InputMetrics::bytes_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::InputMetrics;
+    /// let x = InputMetrics::new().set_bytes_read(42);
+    /// ```
+    pub fn set_bytes_read<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.bytes_read = v.into();
+        self
+    }
+
+    /// Sets the value of [records_read][crate::model::InputMetrics::records_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::InputMetrics;
+    /// let x = InputMetrics::new().set_records_read(42);
+    /// ```
+    pub fn set_records_read<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.records_read = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for InputMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.InputMetrics"
+    }
+}
+
+/// Metrics about the data written by the task.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct OutputMetrics {
+    #[allow(missing_docs)]
+    pub bytes_written: i64,
+
+    #[allow(missing_docs)]
+    pub records_written: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl OutputMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [bytes_written][crate::model::OutputMetrics::bytes_written].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::OutputMetrics;
+    /// let x = OutputMetrics::new().set_bytes_written(42);
+    /// ```
+    pub fn set_bytes_written<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.bytes_written = v.into();
+        self
+    }
+
+    /// Sets the value of [records_written][crate::model::OutputMetrics::records_written].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::OutputMetrics;
+    /// let x = OutputMetrics::new().set_records_written(42);
+    /// ```
+    pub fn set_records_written<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.records_written = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for OutputMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.OutputMetrics"
+    }
+}
+
+/// Shuffle data read by the task.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ShuffleReadMetrics {
+    #[allow(missing_docs)]
+    pub remote_blocks_fetched: i64,
+
+    #[allow(missing_docs)]
+    pub local_blocks_fetched: i64,
+
+    #[allow(missing_docs)]
+    pub fetch_wait_time_millis: i64,
+
+    #[allow(missing_docs)]
+    pub remote_bytes_read: i64,
+
+    #[allow(missing_docs)]
+    pub remote_bytes_read_to_disk: i64,
+
+    #[allow(missing_docs)]
+    pub local_bytes_read: i64,
+
+    #[allow(missing_docs)]
+    pub records_read: i64,
+
+    #[allow(missing_docs)]
+    pub remote_reqs_duration: i64,
+
+    #[allow(missing_docs)]
+    pub shuffle_push_read_metrics: std::option::Option<crate::model::ShufflePushReadMetrics>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ShuffleReadMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [remote_blocks_fetched][crate::model::ShuffleReadMetrics::remote_blocks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadMetrics;
+    /// let x = ShuffleReadMetrics::new().set_remote_blocks_fetched(42);
+    /// ```
+    pub fn set_remote_blocks_fetched<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.remote_blocks_fetched = v.into();
+        self
+    }
+
+    /// Sets the value of [local_blocks_fetched][crate::model::ShuffleReadMetrics::local_blocks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadMetrics;
+    /// let x = ShuffleReadMetrics::new().set_local_blocks_fetched(42);
+    /// ```
+    pub fn set_local_blocks_fetched<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.local_blocks_fetched = v.into();
+        self
+    }
+
+    /// Sets the value of [fetch_wait_time_millis][crate::model::ShuffleReadMetrics::fetch_wait_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadMetrics;
+    /// let x = ShuffleReadMetrics::new().set_fetch_wait_time_millis(42);
+    /// ```
+    pub fn set_fetch_wait_time_millis<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.fetch_wait_time_millis = v.into();
+        self
+    }
+
+    /// Sets the value of [remote_bytes_read][crate::model::ShuffleReadMetrics::remote_bytes_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadMetrics;
+    /// let x = ShuffleReadMetrics::new().set_remote_bytes_read(42);
+    /// ```
+    pub fn set_remote_bytes_read<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.remote_bytes_read = v.into();
+        self
+    }
+
+    /// Sets the value of [remote_bytes_read_to_disk][crate::model::ShuffleReadMetrics::remote_bytes_read_to_disk].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadMetrics;
+    /// let x = ShuffleReadMetrics::new().set_remote_bytes_read_to_disk(42);
+    /// ```
+    pub fn set_remote_bytes_read_to_disk<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.remote_bytes_read_to_disk = v.into();
+        self
+    }
+
+    /// Sets the value of [local_bytes_read][crate::model::ShuffleReadMetrics::local_bytes_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadMetrics;
+    /// let x = ShuffleReadMetrics::new().set_local_bytes_read(42);
+    /// ```
+    pub fn set_local_bytes_read<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.local_bytes_read = v.into();
+        self
+    }
+
+    /// Sets the value of [records_read][crate::model::ShuffleReadMetrics::records_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadMetrics;
+    /// let x = ShuffleReadMetrics::new().set_records_read(42);
+    /// ```
+    pub fn set_records_read<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.records_read = v.into();
+        self
+    }
+
+    /// Sets the value of [remote_reqs_duration][crate::model::ShuffleReadMetrics::remote_reqs_duration].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadMetrics;
+    /// let x = ShuffleReadMetrics::new().set_remote_reqs_duration(42);
+    /// ```
+    pub fn set_remote_reqs_duration<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.remote_reqs_duration = v.into();
+        self
+    }
+
+    /// Sets the value of [shuffle_push_read_metrics][crate::model::ShuffleReadMetrics::shuffle_push_read_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadMetrics;
+    /// use google_cloud_dataproc_v1::model::ShufflePushReadMetrics;
+    /// let x = ShuffleReadMetrics::new().set_shuffle_push_read_metrics(ShufflePushReadMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_shuffle_push_read_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ShufflePushReadMetrics>,
+    {
+        self.shuffle_push_read_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [shuffle_push_read_metrics][crate::model::ShuffleReadMetrics::shuffle_push_read_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadMetrics;
+    /// use google_cloud_dataproc_v1::model::ShufflePushReadMetrics;
+    /// let x = ShuffleReadMetrics::new().set_or_clear_shuffle_push_read_metrics(Some(ShufflePushReadMetrics::default()/* use setters */));
+    /// let x = ShuffleReadMetrics::new().set_or_clear_shuffle_push_read_metrics(None::<ShufflePushReadMetrics>);
+    /// ```
+    pub fn set_or_clear_shuffle_push_read_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ShufflePushReadMetrics>,
+    {
+        self.shuffle_push_read_metrics = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for ShuffleReadMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.ShuffleReadMetrics"
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ShufflePushReadMetrics {
+    #[allow(missing_docs)]
+    pub corrupt_merged_block_chunks: i64,
+
+    #[allow(missing_docs)]
+    pub merged_fetch_fallback_count: i64,
+
+    #[allow(missing_docs)]
+    pub remote_merged_blocks_fetched: i64,
+
+    #[allow(missing_docs)]
+    pub local_merged_blocks_fetched: i64,
+
+    #[allow(missing_docs)]
+    pub remote_merged_chunks_fetched: i64,
+
+    #[allow(missing_docs)]
+    pub local_merged_chunks_fetched: i64,
+
+    #[allow(missing_docs)]
+    pub remote_merged_bytes_read: i64,
+
+    #[allow(missing_docs)]
+    pub local_merged_bytes_read: i64,
+
+    #[allow(missing_docs)]
+    pub remote_merged_reqs_duration: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ShufflePushReadMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [corrupt_merged_block_chunks][crate::model::ShufflePushReadMetrics::corrupt_merged_block_chunks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadMetrics;
+    /// let x = ShufflePushReadMetrics::new().set_corrupt_merged_block_chunks(42);
+    /// ```
+    pub fn set_corrupt_merged_block_chunks<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.corrupt_merged_block_chunks = v.into();
+        self
+    }
+
+    /// Sets the value of [merged_fetch_fallback_count][crate::model::ShufflePushReadMetrics::merged_fetch_fallback_count].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadMetrics;
+    /// let x = ShufflePushReadMetrics::new().set_merged_fetch_fallback_count(42);
+    /// ```
+    pub fn set_merged_fetch_fallback_count<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.merged_fetch_fallback_count = v.into();
+        self
+    }
+
+    /// Sets the value of [remote_merged_blocks_fetched][crate::model::ShufflePushReadMetrics::remote_merged_blocks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadMetrics;
+    /// let x = ShufflePushReadMetrics::new().set_remote_merged_blocks_fetched(42);
+    /// ```
+    pub fn set_remote_merged_blocks_fetched<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.remote_merged_blocks_fetched = v.into();
+        self
+    }
+
+    /// Sets the value of [local_merged_blocks_fetched][crate::model::ShufflePushReadMetrics::local_merged_blocks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadMetrics;
+    /// let x = ShufflePushReadMetrics::new().set_local_merged_blocks_fetched(42);
+    /// ```
+    pub fn set_local_merged_blocks_fetched<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.local_merged_blocks_fetched = v.into();
+        self
+    }
+
+    /// Sets the value of [remote_merged_chunks_fetched][crate::model::ShufflePushReadMetrics::remote_merged_chunks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadMetrics;
+    /// let x = ShufflePushReadMetrics::new().set_remote_merged_chunks_fetched(42);
+    /// ```
+    pub fn set_remote_merged_chunks_fetched<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.remote_merged_chunks_fetched = v.into();
+        self
+    }
+
+    /// Sets the value of [local_merged_chunks_fetched][crate::model::ShufflePushReadMetrics::local_merged_chunks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadMetrics;
+    /// let x = ShufflePushReadMetrics::new().set_local_merged_chunks_fetched(42);
+    /// ```
+    pub fn set_local_merged_chunks_fetched<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.local_merged_chunks_fetched = v.into();
+        self
+    }
+
+    /// Sets the value of [remote_merged_bytes_read][crate::model::ShufflePushReadMetrics::remote_merged_bytes_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadMetrics;
+    /// let x = ShufflePushReadMetrics::new().set_remote_merged_bytes_read(42);
+    /// ```
+    pub fn set_remote_merged_bytes_read<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.remote_merged_bytes_read = v.into();
+        self
+    }
+
+    /// Sets the value of [local_merged_bytes_read][crate::model::ShufflePushReadMetrics::local_merged_bytes_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadMetrics;
+    /// let x = ShufflePushReadMetrics::new().set_local_merged_bytes_read(42);
+    /// ```
+    pub fn set_local_merged_bytes_read<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.local_merged_bytes_read = v.into();
+        self
+    }
+
+    /// Sets the value of [remote_merged_reqs_duration][crate::model::ShufflePushReadMetrics::remote_merged_reqs_duration].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadMetrics;
+    /// let x = ShufflePushReadMetrics::new().set_remote_merged_reqs_duration(42);
+    /// ```
+    pub fn set_remote_merged_reqs_duration<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.remote_merged_reqs_duration = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ShufflePushReadMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.ShufflePushReadMetrics"
+    }
+}
+
+/// Shuffle data written by task.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ShuffleWriteMetrics {
+    #[allow(missing_docs)]
+    pub bytes_written: i64,
+
+    #[allow(missing_docs)]
+    pub write_time_nanos: i64,
+
+    #[allow(missing_docs)]
+    pub records_written: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ShuffleWriteMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [bytes_written][crate::model::ShuffleWriteMetrics::bytes_written].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleWriteMetrics;
+    /// let x = ShuffleWriteMetrics::new().set_bytes_written(42);
+    /// ```
+    pub fn set_bytes_written<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.bytes_written = v.into();
+        self
+    }
+
+    /// Sets the value of [write_time_nanos][crate::model::ShuffleWriteMetrics::write_time_nanos].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleWriteMetrics;
+    /// let x = ShuffleWriteMetrics::new().set_write_time_nanos(42);
+    /// ```
+    pub fn set_write_time_nanos<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.write_time_nanos = v.into();
+        self
+    }
+
+    /// Sets the value of [records_written][crate::model::ShuffleWriteMetrics::records_written].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleWriteMetrics;
+    /// let x = ShuffleWriteMetrics::new().set_records_written(42);
+    /// ```
+    pub fn set_records_written<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.records_written = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ShuffleWriteMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.ShuffleWriteMetrics"
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ExecutorMetricsDistributions {
+    #[allow(missing_docs)]
+    pub quantiles: std::vec::Vec<f64>,
+
+    #[allow(missing_docs)]
+    pub task_time_millis: std::vec::Vec<f64>,
+
+    #[allow(missing_docs)]
+    pub failed_tasks: std::vec::Vec<f64>,
+
+    #[allow(missing_docs)]
+    pub succeeded_tasks: std::vec::Vec<f64>,
+
+    #[allow(missing_docs)]
+    pub killed_tasks: std::vec::Vec<f64>,
+
+    #[allow(missing_docs)]
+    pub input_bytes: std::vec::Vec<f64>,
+
+    #[allow(missing_docs)]
+    pub input_records: std::vec::Vec<f64>,
+
+    #[allow(missing_docs)]
+    pub output_bytes: std::vec::Vec<f64>,
+
+    #[allow(missing_docs)]
+    pub output_records: std::vec::Vec<f64>,
+
+    #[allow(missing_docs)]
+    pub shuffle_read: std::vec::Vec<f64>,
+
+    #[allow(missing_docs)]
+    pub shuffle_read_records: std::vec::Vec<f64>,
+
+    #[allow(missing_docs)]
+    pub shuffle_write: std::vec::Vec<f64>,
+
+    #[allow(missing_docs)]
+    pub shuffle_write_records: std::vec::Vec<f64>,
+
+    #[allow(missing_docs)]
+    pub memory_bytes_spilled: std::vec::Vec<f64>,
+
+    #[allow(missing_docs)]
+    pub disk_bytes_spilled: std::vec::Vec<f64>,
+
+    #[allow(missing_docs)]
+    pub peak_memory_metrics: std::option::Option<crate::model::ExecutorPeakMetricsDistributions>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ExecutorMetricsDistributions {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [quantiles][crate::model::ExecutorMetricsDistributions::quantiles].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorMetricsDistributions;
+    /// let x = ExecutorMetricsDistributions::new().set_quantiles([1.0, 2.0, 3.0]);
+    /// ```
+    pub fn set_quantiles<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<f64>,
+    {
+        use std::iter::Iterator;
+        self.quantiles = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [task_time_millis][crate::model::ExecutorMetricsDistributions::task_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorMetricsDistributions;
+    /// let x = ExecutorMetricsDistributions::new().set_task_time_millis([1.0, 2.0, 3.0]);
+    /// ```
+    pub fn set_task_time_millis<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<f64>,
+    {
+        use std::iter::Iterator;
+        self.task_time_millis = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [failed_tasks][crate::model::ExecutorMetricsDistributions::failed_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorMetricsDistributions;
+    /// let x = ExecutorMetricsDistributions::new().set_failed_tasks([1.0, 2.0, 3.0]);
+    /// ```
+    pub fn set_failed_tasks<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<f64>,
+    {
+        use std::iter::Iterator;
+        self.failed_tasks = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [succeeded_tasks][crate::model::ExecutorMetricsDistributions::succeeded_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorMetricsDistributions;
+    /// let x = ExecutorMetricsDistributions::new().set_succeeded_tasks([1.0, 2.0, 3.0]);
+    /// ```
+    pub fn set_succeeded_tasks<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<f64>,
+    {
+        use std::iter::Iterator;
+        self.succeeded_tasks = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [killed_tasks][crate::model::ExecutorMetricsDistributions::killed_tasks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorMetricsDistributions;
+    /// let x = ExecutorMetricsDistributions::new().set_killed_tasks([1.0, 2.0, 3.0]);
+    /// ```
+    pub fn set_killed_tasks<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<f64>,
+    {
+        use std::iter::Iterator;
+        self.killed_tasks = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [input_bytes][crate::model::ExecutorMetricsDistributions::input_bytes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorMetricsDistributions;
+    /// let x = ExecutorMetricsDistributions::new().set_input_bytes([1.0, 2.0, 3.0]);
+    /// ```
+    pub fn set_input_bytes<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<f64>,
+    {
+        use std::iter::Iterator;
+        self.input_bytes = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [input_records][crate::model::ExecutorMetricsDistributions::input_records].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorMetricsDistributions;
+    /// let x = ExecutorMetricsDistributions::new().set_input_records([1.0, 2.0, 3.0]);
+    /// ```
+    pub fn set_input_records<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<f64>,
+    {
+        use std::iter::Iterator;
+        self.input_records = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [output_bytes][crate::model::ExecutorMetricsDistributions::output_bytes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorMetricsDistributions;
+    /// let x = ExecutorMetricsDistributions::new().set_output_bytes([1.0, 2.0, 3.0]);
+    /// ```
+    pub fn set_output_bytes<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<f64>,
+    {
+        use std::iter::Iterator;
+        self.output_bytes = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [output_records][crate::model::ExecutorMetricsDistributions::output_records].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorMetricsDistributions;
+    /// let x = ExecutorMetricsDistributions::new().set_output_records([1.0, 2.0, 3.0]);
+    /// ```
+    pub fn set_output_records<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<f64>,
+    {
+        use std::iter::Iterator;
+        self.output_records = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [shuffle_read][crate::model::ExecutorMetricsDistributions::shuffle_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorMetricsDistributions;
+    /// let x = ExecutorMetricsDistributions::new().set_shuffle_read([1.0, 2.0, 3.0]);
+    /// ```
+    pub fn set_shuffle_read<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<f64>,
+    {
+        use std::iter::Iterator;
+        self.shuffle_read = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [shuffle_read_records][crate::model::ExecutorMetricsDistributions::shuffle_read_records].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorMetricsDistributions;
+    /// let x = ExecutorMetricsDistributions::new().set_shuffle_read_records([1.0, 2.0, 3.0]);
+    /// ```
+    pub fn set_shuffle_read_records<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<f64>,
+    {
+        use std::iter::Iterator;
+        self.shuffle_read_records = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [shuffle_write][crate::model::ExecutorMetricsDistributions::shuffle_write].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorMetricsDistributions;
+    /// let x = ExecutorMetricsDistributions::new().set_shuffle_write([1.0, 2.0, 3.0]);
+    /// ```
+    pub fn set_shuffle_write<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<f64>,
+    {
+        use std::iter::Iterator;
+        self.shuffle_write = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [shuffle_write_records][crate::model::ExecutorMetricsDistributions::shuffle_write_records].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorMetricsDistributions;
+    /// let x = ExecutorMetricsDistributions::new().set_shuffle_write_records([1.0, 2.0, 3.0]);
+    /// ```
+    pub fn set_shuffle_write_records<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<f64>,
+    {
+        use std::iter::Iterator;
+        self.shuffle_write_records = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [memory_bytes_spilled][crate::model::ExecutorMetricsDistributions::memory_bytes_spilled].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorMetricsDistributions;
+    /// let x = ExecutorMetricsDistributions::new().set_memory_bytes_spilled([1.0, 2.0, 3.0]);
+    /// ```
+    pub fn set_memory_bytes_spilled<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<f64>,
+    {
+        use std::iter::Iterator;
+        self.memory_bytes_spilled = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [disk_bytes_spilled][crate::model::ExecutorMetricsDistributions::disk_bytes_spilled].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorMetricsDistributions;
+    /// let x = ExecutorMetricsDistributions::new().set_disk_bytes_spilled([1.0, 2.0, 3.0]);
+    /// ```
+    pub fn set_disk_bytes_spilled<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<f64>,
+    {
+        use std::iter::Iterator;
+        self.disk_bytes_spilled = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [peak_memory_metrics][crate::model::ExecutorMetricsDistributions::peak_memory_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorMetricsDistributions;
+    /// use google_cloud_dataproc_v1::model::ExecutorPeakMetricsDistributions;
+    /// let x = ExecutorMetricsDistributions::new().set_peak_memory_metrics(ExecutorPeakMetricsDistributions::default()/* use setters */);
+    /// ```
+    pub fn set_peak_memory_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ExecutorPeakMetricsDistributions>,
+    {
+        self.peak_memory_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [peak_memory_metrics][crate::model::ExecutorMetricsDistributions::peak_memory_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorMetricsDistributions;
+    /// use google_cloud_dataproc_v1::model::ExecutorPeakMetricsDistributions;
+    /// let x = ExecutorMetricsDistributions::new().set_or_clear_peak_memory_metrics(Some(ExecutorPeakMetricsDistributions::default()/* use setters */));
+    /// let x = ExecutorMetricsDistributions::new().set_or_clear_peak_memory_metrics(None::<ExecutorPeakMetricsDistributions>);
+    /// ```
+    pub fn set_or_clear_peak_memory_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ExecutorPeakMetricsDistributions>,
+    {
+        self.peak_memory_metrics = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for ExecutorMetricsDistributions {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.ExecutorMetricsDistributions"
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ExecutorPeakMetricsDistributions {
+    #[allow(missing_docs)]
+    pub quantiles: std::vec::Vec<f64>,
+
+    #[allow(missing_docs)]
+    pub executor_metrics: std::vec::Vec<crate::model::ExecutorMetrics>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ExecutorPeakMetricsDistributions {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [quantiles][crate::model::ExecutorPeakMetricsDistributions::quantiles].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorPeakMetricsDistributions;
+    /// let x = ExecutorPeakMetricsDistributions::new().set_quantiles([1.0, 2.0, 3.0]);
+    /// ```
+    pub fn set_quantiles<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<f64>,
+    {
+        use std::iter::Iterator;
+        self.quantiles = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [executor_metrics][crate::model::ExecutorPeakMetricsDistributions::executor_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ExecutorPeakMetricsDistributions;
+    /// use google_cloud_dataproc_v1::model::ExecutorMetrics;
+    /// let x = ExecutorPeakMetricsDistributions::new()
+    ///     .set_executor_metrics([
+    ///         ExecutorMetrics::default()/* use setters */,
+    ///         ExecutorMetrics::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_executor_metrics<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::ExecutorMetrics>,
+    {
+        use std::iter::Iterator;
+        self.executor_metrics = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for ExecutorPeakMetricsDistributions {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.ExecutorPeakMetricsDistributions"
+    }
+}
+
+/// Quantile metrics data related to Tasks. Units can be seconds, bytes,
+/// milliseconds, etc depending on the message type.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct Quantiles {
+    #[allow(missing_docs)]
+    pub minimum: i64,
+
+    #[allow(missing_docs)]
+    pub percentile_25: i64,
+
+    #[allow(missing_docs)]
+    pub percentile_50: i64,
+
+    #[allow(missing_docs)]
+    pub percentile_75: i64,
+
+    #[allow(missing_docs)]
+    pub maximum: i64,
+
+    #[allow(missing_docs)]
+    pub sum: i64,
+
+    #[allow(missing_docs)]
+    pub count: i64,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl Quantiles {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [minimum][crate::model::Quantiles::minimum].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = Quantiles::new().set_minimum(42);
+    /// ```
+    pub fn set_minimum<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.minimum = v.into();
+        self
+    }
+
+    /// Sets the value of [percentile_25][crate::model::Quantiles::percentile_25].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = Quantiles::new().set_percentile_25(42);
+    /// ```
+    pub fn set_percentile_25<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.percentile_25 = v.into();
+        self
+    }
+
+    /// Sets the value of [percentile_50][crate::model::Quantiles::percentile_50].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = Quantiles::new().set_percentile_50(42);
+    /// ```
+    pub fn set_percentile_50<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.percentile_50 = v.into();
+        self
+    }
+
+    /// Sets the value of [percentile_75][crate::model::Quantiles::percentile_75].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = Quantiles::new().set_percentile_75(42);
+    /// ```
+    pub fn set_percentile_75<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.percentile_75 = v.into();
+        self
+    }
+
+    /// Sets the value of [maximum][crate::model::Quantiles::maximum].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = Quantiles::new().set_maximum(42);
+    /// ```
+    pub fn set_maximum<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.maximum = v.into();
+        self
+    }
+
+    /// Sets the value of [sum][crate::model::Quantiles::sum].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = Quantiles::new().set_sum(42);
+    /// ```
+    pub fn set_sum<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.sum = v.into();
+        self
+    }
+
+    /// Sets the value of [count][crate::model::Quantiles::count].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = Quantiles::new().set_count(42);
+    /// ```
+    pub fn set_count<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.count = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for Quantiles {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.Quantiles"
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct TaskQuantileMetrics {
+    #[allow(missing_docs)]
+    pub duration_millis: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub executor_deserialize_time_millis: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub executor_deserialize_cpu_time_nanos: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub executor_run_time_millis: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub executor_cpu_time_nanos: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub result_size: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub jvm_gc_time_millis: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub result_serialization_time_millis: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub getting_result_time_millis: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub scheduler_delay_millis: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub peak_execution_memory_bytes: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub memory_bytes_spilled: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub disk_bytes_spilled: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub input_metrics: std::option::Option<crate::model::InputQuantileMetrics>,
+
+    #[allow(missing_docs)]
+    pub output_metrics: std::option::Option<crate::model::OutputQuantileMetrics>,
+
+    #[allow(missing_docs)]
+    pub shuffle_read_metrics: std::option::Option<crate::model::ShuffleReadQuantileMetrics>,
+
+    #[allow(missing_docs)]
+    pub shuffle_write_metrics: std::option::Option<crate::model::ShuffleWriteQuantileMetrics>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl TaskQuantileMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [duration_millis][crate::model::TaskQuantileMetrics::duration_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_duration_millis(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_duration_millis<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.duration_millis = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [duration_millis][crate::model::TaskQuantileMetrics::duration_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_or_clear_duration_millis(Some(Quantiles::default()/* use setters */));
+    /// let x = TaskQuantileMetrics::new().set_or_clear_duration_millis(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_duration_millis<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.duration_millis = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [executor_deserialize_time_millis][crate::model::TaskQuantileMetrics::executor_deserialize_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_executor_deserialize_time_millis(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_executor_deserialize_time_millis<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.executor_deserialize_time_millis = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [executor_deserialize_time_millis][crate::model::TaskQuantileMetrics::executor_deserialize_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_or_clear_executor_deserialize_time_millis(Some(Quantiles::default()/* use setters */));
+    /// let x = TaskQuantileMetrics::new().set_or_clear_executor_deserialize_time_millis(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_executor_deserialize_time_millis<T>(
+        mut self,
+        v: std::option::Option<T>,
+    ) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.executor_deserialize_time_millis = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [executor_deserialize_cpu_time_nanos][crate::model::TaskQuantileMetrics::executor_deserialize_cpu_time_nanos].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_executor_deserialize_cpu_time_nanos(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_executor_deserialize_cpu_time_nanos<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.executor_deserialize_cpu_time_nanos = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [executor_deserialize_cpu_time_nanos][crate::model::TaskQuantileMetrics::executor_deserialize_cpu_time_nanos].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_or_clear_executor_deserialize_cpu_time_nanos(Some(Quantiles::default()/* use setters */));
+    /// let x = TaskQuantileMetrics::new().set_or_clear_executor_deserialize_cpu_time_nanos(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_executor_deserialize_cpu_time_nanos<T>(
+        mut self,
+        v: std::option::Option<T>,
+    ) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.executor_deserialize_cpu_time_nanos = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [executor_run_time_millis][crate::model::TaskQuantileMetrics::executor_run_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_executor_run_time_millis(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_executor_run_time_millis<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.executor_run_time_millis = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [executor_run_time_millis][crate::model::TaskQuantileMetrics::executor_run_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_or_clear_executor_run_time_millis(Some(Quantiles::default()/* use setters */));
+    /// let x = TaskQuantileMetrics::new().set_or_clear_executor_run_time_millis(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_executor_run_time_millis<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.executor_run_time_millis = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [executor_cpu_time_nanos][crate::model::TaskQuantileMetrics::executor_cpu_time_nanos].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_executor_cpu_time_nanos(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_executor_cpu_time_nanos<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.executor_cpu_time_nanos = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [executor_cpu_time_nanos][crate::model::TaskQuantileMetrics::executor_cpu_time_nanos].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_or_clear_executor_cpu_time_nanos(Some(Quantiles::default()/* use setters */));
+    /// let x = TaskQuantileMetrics::new().set_or_clear_executor_cpu_time_nanos(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_executor_cpu_time_nanos<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.executor_cpu_time_nanos = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [result_size][crate::model::TaskQuantileMetrics::result_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_result_size(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_result_size<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.result_size = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [result_size][crate::model::TaskQuantileMetrics::result_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_or_clear_result_size(Some(Quantiles::default()/* use setters */));
+    /// let x = TaskQuantileMetrics::new().set_or_clear_result_size(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_result_size<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.result_size = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [jvm_gc_time_millis][crate::model::TaskQuantileMetrics::jvm_gc_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_jvm_gc_time_millis(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_jvm_gc_time_millis<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.jvm_gc_time_millis = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [jvm_gc_time_millis][crate::model::TaskQuantileMetrics::jvm_gc_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_or_clear_jvm_gc_time_millis(Some(Quantiles::default()/* use setters */));
+    /// let x = TaskQuantileMetrics::new().set_or_clear_jvm_gc_time_millis(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_jvm_gc_time_millis<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.jvm_gc_time_millis = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [result_serialization_time_millis][crate::model::TaskQuantileMetrics::result_serialization_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_result_serialization_time_millis(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_result_serialization_time_millis<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.result_serialization_time_millis = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [result_serialization_time_millis][crate::model::TaskQuantileMetrics::result_serialization_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_or_clear_result_serialization_time_millis(Some(Quantiles::default()/* use setters */));
+    /// let x = TaskQuantileMetrics::new().set_or_clear_result_serialization_time_millis(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_result_serialization_time_millis<T>(
+        mut self,
+        v: std::option::Option<T>,
+    ) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.result_serialization_time_millis = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [getting_result_time_millis][crate::model::TaskQuantileMetrics::getting_result_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_getting_result_time_millis(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_getting_result_time_millis<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.getting_result_time_millis = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [getting_result_time_millis][crate::model::TaskQuantileMetrics::getting_result_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_or_clear_getting_result_time_millis(Some(Quantiles::default()/* use setters */));
+    /// let x = TaskQuantileMetrics::new().set_or_clear_getting_result_time_millis(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_getting_result_time_millis<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.getting_result_time_millis = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [scheduler_delay_millis][crate::model::TaskQuantileMetrics::scheduler_delay_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_scheduler_delay_millis(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_scheduler_delay_millis<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.scheduler_delay_millis = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [scheduler_delay_millis][crate::model::TaskQuantileMetrics::scheduler_delay_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_or_clear_scheduler_delay_millis(Some(Quantiles::default()/* use setters */));
+    /// let x = TaskQuantileMetrics::new().set_or_clear_scheduler_delay_millis(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_scheduler_delay_millis<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.scheduler_delay_millis = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [peak_execution_memory_bytes][crate::model::TaskQuantileMetrics::peak_execution_memory_bytes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_peak_execution_memory_bytes(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_peak_execution_memory_bytes<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.peak_execution_memory_bytes = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [peak_execution_memory_bytes][crate::model::TaskQuantileMetrics::peak_execution_memory_bytes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_or_clear_peak_execution_memory_bytes(Some(Quantiles::default()/* use setters */));
+    /// let x = TaskQuantileMetrics::new().set_or_clear_peak_execution_memory_bytes(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_peak_execution_memory_bytes<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.peak_execution_memory_bytes = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [memory_bytes_spilled][crate::model::TaskQuantileMetrics::memory_bytes_spilled].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_memory_bytes_spilled(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_memory_bytes_spilled<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.memory_bytes_spilled = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [memory_bytes_spilled][crate::model::TaskQuantileMetrics::memory_bytes_spilled].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_or_clear_memory_bytes_spilled(Some(Quantiles::default()/* use setters */));
+    /// let x = TaskQuantileMetrics::new().set_or_clear_memory_bytes_spilled(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_memory_bytes_spilled<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.memory_bytes_spilled = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [disk_bytes_spilled][crate::model::TaskQuantileMetrics::disk_bytes_spilled].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_disk_bytes_spilled(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_disk_bytes_spilled<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.disk_bytes_spilled = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [disk_bytes_spilled][crate::model::TaskQuantileMetrics::disk_bytes_spilled].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = TaskQuantileMetrics::new().set_or_clear_disk_bytes_spilled(Some(Quantiles::default()/* use setters */));
+    /// let x = TaskQuantileMetrics::new().set_or_clear_disk_bytes_spilled(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_disk_bytes_spilled<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.disk_bytes_spilled = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [input_metrics][crate::model::TaskQuantileMetrics::input_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::InputQuantileMetrics;
+    /// let x = TaskQuantileMetrics::new().set_input_metrics(InputQuantileMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_input_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::InputQuantileMetrics>,
+    {
+        self.input_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [input_metrics][crate::model::TaskQuantileMetrics::input_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::InputQuantileMetrics;
+    /// let x = TaskQuantileMetrics::new().set_or_clear_input_metrics(Some(InputQuantileMetrics::default()/* use setters */));
+    /// let x = TaskQuantileMetrics::new().set_or_clear_input_metrics(None::<InputQuantileMetrics>);
+    /// ```
+    pub fn set_or_clear_input_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::InputQuantileMetrics>,
+    {
+        self.input_metrics = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [output_metrics][crate::model::TaskQuantileMetrics::output_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::OutputQuantileMetrics;
+    /// let x = TaskQuantileMetrics::new().set_output_metrics(OutputQuantileMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_output_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::OutputQuantileMetrics>,
+    {
+        self.output_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [output_metrics][crate::model::TaskQuantileMetrics::output_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::OutputQuantileMetrics;
+    /// let x = TaskQuantileMetrics::new().set_or_clear_output_metrics(Some(OutputQuantileMetrics::default()/* use setters */));
+    /// let x = TaskQuantileMetrics::new().set_or_clear_output_metrics(None::<OutputQuantileMetrics>);
+    /// ```
+    pub fn set_or_clear_output_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::OutputQuantileMetrics>,
+    {
+        self.output_metrics = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [shuffle_read_metrics][crate::model::TaskQuantileMetrics::shuffle_read_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// let x = TaskQuantileMetrics::new().set_shuffle_read_metrics(ShuffleReadQuantileMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_shuffle_read_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ShuffleReadQuantileMetrics>,
+    {
+        self.shuffle_read_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [shuffle_read_metrics][crate::model::TaskQuantileMetrics::shuffle_read_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// let x = TaskQuantileMetrics::new().set_or_clear_shuffle_read_metrics(Some(ShuffleReadQuantileMetrics::default()/* use setters */));
+    /// let x = TaskQuantileMetrics::new().set_or_clear_shuffle_read_metrics(None::<ShuffleReadQuantileMetrics>);
+    /// ```
+    pub fn set_or_clear_shuffle_read_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ShuffleReadQuantileMetrics>,
+    {
+        self.shuffle_read_metrics = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [shuffle_write_metrics][crate::model::TaskQuantileMetrics::shuffle_write_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::ShuffleWriteQuantileMetrics;
+    /// let x = TaskQuantileMetrics::new().set_shuffle_write_metrics(ShuffleWriteQuantileMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_shuffle_write_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ShuffleWriteQuantileMetrics>,
+    {
+        self.shuffle_write_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [shuffle_write_metrics][crate::model::TaskQuantileMetrics::shuffle_write_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::TaskQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::ShuffleWriteQuantileMetrics;
+    /// let x = TaskQuantileMetrics::new().set_or_clear_shuffle_write_metrics(Some(ShuffleWriteQuantileMetrics::default()/* use setters */));
+    /// let x = TaskQuantileMetrics::new().set_or_clear_shuffle_write_metrics(None::<ShuffleWriteQuantileMetrics>);
+    /// ```
+    pub fn set_or_clear_shuffle_write_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ShuffleWriteQuantileMetrics>,
+    {
+        self.shuffle_write_metrics = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for TaskQuantileMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.TaskQuantileMetrics"
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct InputQuantileMetrics {
+    #[allow(missing_docs)]
+    pub bytes_read: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub records_read: std::option::Option<crate::model::Quantiles>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl InputQuantileMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [bytes_read][crate::model::InputQuantileMetrics::bytes_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::InputQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = InputQuantileMetrics::new().set_bytes_read(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_bytes_read<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.bytes_read = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [bytes_read][crate::model::InputQuantileMetrics::bytes_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::InputQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = InputQuantileMetrics::new().set_or_clear_bytes_read(Some(Quantiles::default()/* use setters */));
+    /// let x = InputQuantileMetrics::new().set_or_clear_bytes_read(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_bytes_read<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.bytes_read = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [records_read][crate::model::InputQuantileMetrics::records_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::InputQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = InputQuantileMetrics::new().set_records_read(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_records_read<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.records_read = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [records_read][crate::model::InputQuantileMetrics::records_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::InputQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = InputQuantileMetrics::new().set_or_clear_records_read(Some(Quantiles::default()/* use setters */));
+    /// let x = InputQuantileMetrics::new().set_or_clear_records_read(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_records_read<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.records_read = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for InputQuantileMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.InputQuantileMetrics"
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct OutputQuantileMetrics {
+    #[allow(missing_docs)]
+    pub bytes_written: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub records_written: std::option::Option<crate::model::Quantiles>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl OutputQuantileMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [bytes_written][crate::model::OutputQuantileMetrics::bytes_written].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::OutputQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = OutputQuantileMetrics::new().set_bytes_written(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_bytes_written<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.bytes_written = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [bytes_written][crate::model::OutputQuantileMetrics::bytes_written].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::OutputQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = OutputQuantileMetrics::new().set_or_clear_bytes_written(Some(Quantiles::default()/* use setters */));
+    /// let x = OutputQuantileMetrics::new().set_or_clear_bytes_written(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_bytes_written<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.bytes_written = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [records_written][crate::model::OutputQuantileMetrics::records_written].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::OutputQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = OutputQuantileMetrics::new().set_records_written(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_records_written<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.records_written = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [records_written][crate::model::OutputQuantileMetrics::records_written].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::OutputQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = OutputQuantileMetrics::new().set_or_clear_records_written(Some(Quantiles::default()/* use setters */));
+    /// let x = OutputQuantileMetrics::new().set_or_clear_records_written(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_records_written<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.records_written = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for OutputQuantileMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.OutputQuantileMetrics"
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ShuffleReadQuantileMetrics {
+    #[allow(missing_docs)]
+    pub read_bytes: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub read_records: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub remote_blocks_fetched: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub local_blocks_fetched: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub fetch_wait_time_millis: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub remote_bytes_read: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub remote_bytes_read_to_disk: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub total_blocks_fetched: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub remote_reqs_duration: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub shuffle_push_read_metrics:
+        std::option::Option<crate::model::ShufflePushReadQuantileMetrics>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ShuffleReadQuantileMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [read_bytes][crate::model::ShuffleReadQuantileMetrics::read_bytes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleReadQuantileMetrics::new().set_read_bytes(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_read_bytes<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.read_bytes = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [read_bytes][crate::model::ShuffleReadQuantileMetrics::read_bytes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_read_bytes(Some(Quantiles::default()/* use setters */));
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_read_bytes(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_read_bytes<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.read_bytes = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [read_records][crate::model::ShuffleReadQuantileMetrics::read_records].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleReadQuantileMetrics::new().set_read_records(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_read_records<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.read_records = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [read_records][crate::model::ShuffleReadQuantileMetrics::read_records].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_read_records(Some(Quantiles::default()/* use setters */));
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_read_records(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_read_records<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.read_records = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [remote_blocks_fetched][crate::model::ShuffleReadQuantileMetrics::remote_blocks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleReadQuantileMetrics::new().set_remote_blocks_fetched(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_remote_blocks_fetched<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.remote_blocks_fetched = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [remote_blocks_fetched][crate::model::ShuffleReadQuantileMetrics::remote_blocks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_remote_blocks_fetched(Some(Quantiles::default()/* use setters */));
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_remote_blocks_fetched(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_remote_blocks_fetched<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.remote_blocks_fetched = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [local_blocks_fetched][crate::model::ShuffleReadQuantileMetrics::local_blocks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleReadQuantileMetrics::new().set_local_blocks_fetched(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_local_blocks_fetched<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.local_blocks_fetched = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [local_blocks_fetched][crate::model::ShuffleReadQuantileMetrics::local_blocks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_local_blocks_fetched(Some(Quantiles::default()/* use setters */));
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_local_blocks_fetched(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_local_blocks_fetched<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.local_blocks_fetched = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [fetch_wait_time_millis][crate::model::ShuffleReadQuantileMetrics::fetch_wait_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleReadQuantileMetrics::new().set_fetch_wait_time_millis(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_fetch_wait_time_millis<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.fetch_wait_time_millis = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [fetch_wait_time_millis][crate::model::ShuffleReadQuantileMetrics::fetch_wait_time_millis].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_fetch_wait_time_millis(Some(Quantiles::default()/* use setters */));
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_fetch_wait_time_millis(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_fetch_wait_time_millis<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.fetch_wait_time_millis = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [remote_bytes_read][crate::model::ShuffleReadQuantileMetrics::remote_bytes_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleReadQuantileMetrics::new().set_remote_bytes_read(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_remote_bytes_read<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.remote_bytes_read = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [remote_bytes_read][crate::model::ShuffleReadQuantileMetrics::remote_bytes_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_remote_bytes_read(Some(Quantiles::default()/* use setters */));
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_remote_bytes_read(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_remote_bytes_read<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.remote_bytes_read = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [remote_bytes_read_to_disk][crate::model::ShuffleReadQuantileMetrics::remote_bytes_read_to_disk].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleReadQuantileMetrics::new().set_remote_bytes_read_to_disk(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_remote_bytes_read_to_disk<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.remote_bytes_read_to_disk = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [remote_bytes_read_to_disk][crate::model::ShuffleReadQuantileMetrics::remote_bytes_read_to_disk].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_remote_bytes_read_to_disk(Some(Quantiles::default()/* use setters */));
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_remote_bytes_read_to_disk(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_remote_bytes_read_to_disk<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.remote_bytes_read_to_disk = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [total_blocks_fetched][crate::model::ShuffleReadQuantileMetrics::total_blocks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleReadQuantileMetrics::new().set_total_blocks_fetched(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_total_blocks_fetched<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.total_blocks_fetched = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [total_blocks_fetched][crate::model::ShuffleReadQuantileMetrics::total_blocks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_total_blocks_fetched(Some(Quantiles::default()/* use setters */));
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_total_blocks_fetched(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_total_blocks_fetched<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.total_blocks_fetched = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [remote_reqs_duration][crate::model::ShuffleReadQuantileMetrics::remote_reqs_duration].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleReadQuantileMetrics::new().set_remote_reqs_duration(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_remote_reqs_duration<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.remote_reqs_duration = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [remote_reqs_duration][crate::model::ShuffleReadQuantileMetrics::remote_reqs_duration].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_remote_reqs_duration(Some(Quantiles::default()/* use setters */));
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_remote_reqs_duration(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_remote_reqs_duration<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.remote_reqs_duration = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [shuffle_push_read_metrics][crate::model::ShuffleReadQuantileMetrics::shuffle_push_read_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// let x = ShuffleReadQuantileMetrics::new().set_shuffle_push_read_metrics(ShufflePushReadQuantileMetrics::default()/* use setters */);
+    /// ```
+    pub fn set_shuffle_push_read_metrics<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ShufflePushReadQuantileMetrics>,
+    {
+        self.shuffle_push_read_metrics = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [shuffle_push_read_metrics][crate::model::ShuffleReadQuantileMetrics::shuffle_push_read_metrics].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_shuffle_push_read_metrics(Some(ShufflePushReadQuantileMetrics::default()/* use setters */));
+    /// let x = ShuffleReadQuantileMetrics::new().set_or_clear_shuffle_push_read_metrics(None::<ShufflePushReadQuantileMetrics>);
+    /// ```
+    pub fn set_or_clear_shuffle_push_read_metrics<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ShufflePushReadQuantileMetrics>,
+    {
+        self.shuffle_push_read_metrics = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for ShuffleReadQuantileMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.ShuffleReadQuantileMetrics"
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ShufflePushReadQuantileMetrics {
+    #[allow(missing_docs)]
+    pub corrupt_merged_block_chunks: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub merged_fetch_fallback_count: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub remote_merged_blocks_fetched: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub local_merged_blocks_fetched: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub remote_merged_chunks_fetched: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub local_merged_chunks_fetched: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub remote_merged_bytes_read: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub local_merged_bytes_read: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub remote_merged_reqs_duration: std::option::Option<crate::model::Quantiles>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ShufflePushReadQuantileMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [corrupt_merged_block_chunks][crate::model::ShufflePushReadQuantileMetrics::corrupt_merged_block_chunks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShufflePushReadQuantileMetrics::new().set_corrupt_merged_block_chunks(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_corrupt_merged_block_chunks<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.corrupt_merged_block_chunks = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [corrupt_merged_block_chunks][crate::model::ShufflePushReadQuantileMetrics::corrupt_merged_block_chunks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShufflePushReadQuantileMetrics::new().set_or_clear_corrupt_merged_block_chunks(Some(Quantiles::default()/* use setters */));
+    /// let x = ShufflePushReadQuantileMetrics::new().set_or_clear_corrupt_merged_block_chunks(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_corrupt_merged_block_chunks<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.corrupt_merged_block_chunks = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [merged_fetch_fallback_count][crate::model::ShufflePushReadQuantileMetrics::merged_fetch_fallback_count].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShufflePushReadQuantileMetrics::new().set_merged_fetch_fallback_count(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_merged_fetch_fallback_count<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.merged_fetch_fallback_count = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [merged_fetch_fallback_count][crate::model::ShufflePushReadQuantileMetrics::merged_fetch_fallback_count].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShufflePushReadQuantileMetrics::new().set_or_clear_merged_fetch_fallback_count(Some(Quantiles::default()/* use setters */));
+    /// let x = ShufflePushReadQuantileMetrics::new().set_or_clear_merged_fetch_fallback_count(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_merged_fetch_fallback_count<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.merged_fetch_fallback_count = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [remote_merged_blocks_fetched][crate::model::ShufflePushReadQuantileMetrics::remote_merged_blocks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShufflePushReadQuantileMetrics::new().set_remote_merged_blocks_fetched(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_remote_merged_blocks_fetched<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.remote_merged_blocks_fetched = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [remote_merged_blocks_fetched][crate::model::ShufflePushReadQuantileMetrics::remote_merged_blocks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShufflePushReadQuantileMetrics::new().set_or_clear_remote_merged_blocks_fetched(Some(Quantiles::default()/* use setters */));
+    /// let x = ShufflePushReadQuantileMetrics::new().set_or_clear_remote_merged_blocks_fetched(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_remote_merged_blocks_fetched<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.remote_merged_blocks_fetched = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [local_merged_blocks_fetched][crate::model::ShufflePushReadQuantileMetrics::local_merged_blocks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShufflePushReadQuantileMetrics::new().set_local_merged_blocks_fetched(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_local_merged_blocks_fetched<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.local_merged_blocks_fetched = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [local_merged_blocks_fetched][crate::model::ShufflePushReadQuantileMetrics::local_merged_blocks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShufflePushReadQuantileMetrics::new().set_or_clear_local_merged_blocks_fetched(Some(Quantiles::default()/* use setters */));
+    /// let x = ShufflePushReadQuantileMetrics::new().set_or_clear_local_merged_blocks_fetched(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_local_merged_blocks_fetched<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.local_merged_blocks_fetched = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [remote_merged_chunks_fetched][crate::model::ShufflePushReadQuantileMetrics::remote_merged_chunks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShufflePushReadQuantileMetrics::new().set_remote_merged_chunks_fetched(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_remote_merged_chunks_fetched<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.remote_merged_chunks_fetched = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [remote_merged_chunks_fetched][crate::model::ShufflePushReadQuantileMetrics::remote_merged_chunks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShufflePushReadQuantileMetrics::new().set_or_clear_remote_merged_chunks_fetched(Some(Quantiles::default()/* use setters */));
+    /// let x = ShufflePushReadQuantileMetrics::new().set_or_clear_remote_merged_chunks_fetched(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_remote_merged_chunks_fetched<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.remote_merged_chunks_fetched = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [local_merged_chunks_fetched][crate::model::ShufflePushReadQuantileMetrics::local_merged_chunks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShufflePushReadQuantileMetrics::new().set_local_merged_chunks_fetched(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_local_merged_chunks_fetched<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.local_merged_chunks_fetched = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [local_merged_chunks_fetched][crate::model::ShufflePushReadQuantileMetrics::local_merged_chunks_fetched].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShufflePushReadQuantileMetrics::new().set_or_clear_local_merged_chunks_fetched(Some(Quantiles::default()/* use setters */));
+    /// let x = ShufflePushReadQuantileMetrics::new().set_or_clear_local_merged_chunks_fetched(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_local_merged_chunks_fetched<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.local_merged_chunks_fetched = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [remote_merged_bytes_read][crate::model::ShufflePushReadQuantileMetrics::remote_merged_bytes_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShufflePushReadQuantileMetrics::new().set_remote_merged_bytes_read(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_remote_merged_bytes_read<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.remote_merged_bytes_read = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [remote_merged_bytes_read][crate::model::ShufflePushReadQuantileMetrics::remote_merged_bytes_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShufflePushReadQuantileMetrics::new().set_or_clear_remote_merged_bytes_read(Some(Quantiles::default()/* use setters */));
+    /// let x = ShufflePushReadQuantileMetrics::new().set_or_clear_remote_merged_bytes_read(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_remote_merged_bytes_read<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.remote_merged_bytes_read = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [local_merged_bytes_read][crate::model::ShufflePushReadQuantileMetrics::local_merged_bytes_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShufflePushReadQuantileMetrics::new().set_local_merged_bytes_read(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_local_merged_bytes_read<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.local_merged_bytes_read = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [local_merged_bytes_read][crate::model::ShufflePushReadQuantileMetrics::local_merged_bytes_read].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShufflePushReadQuantileMetrics::new().set_or_clear_local_merged_bytes_read(Some(Quantiles::default()/* use setters */));
+    /// let x = ShufflePushReadQuantileMetrics::new().set_or_clear_local_merged_bytes_read(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_local_merged_bytes_read<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.local_merged_bytes_read = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [remote_merged_reqs_duration][crate::model::ShufflePushReadQuantileMetrics::remote_merged_reqs_duration].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShufflePushReadQuantileMetrics::new().set_remote_merged_reqs_duration(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_remote_merged_reqs_duration<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.remote_merged_reqs_duration = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [remote_merged_reqs_duration][crate::model::ShufflePushReadQuantileMetrics::remote_merged_reqs_duration].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShufflePushReadQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShufflePushReadQuantileMetrics::new().set_or_clear_remote_merged_reqs_duration(Some(Quantiles::default()/* use setters */));
+    /// let x = ShufflePushReadQuantileMetrics::new().set_or_clear_remote_merged_reqs_duration(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_remote_merged_reqs_duration<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.remote_merged_reqs_duration = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for ShufflePushReadQuantileMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.ShufflePushReadQuantileMetrics"
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ShuffleWriteQuantileMetrics {
+    #[allow(missing_docs)]
+    pub write_bytes: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub write_records: std::option::Option<crate::model::Quantiles>,
+
+    #[allow(missing_docs)]
+    pub write_time_nanos: std::option::Option<crate::model::Quantiles>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ShuffleWriteQuantileMetrics {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [write_bytes][crate::model::ShuffleWriteQuantileMetrics::write_bytes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleWriteQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleWriteQuantileMetrics::new().set_write_bytes(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_write_bytes<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.write_bytes = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [write_bytes][crate::model::ShuffleWriteQuantileMetrics::write_bytes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleWriteQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleWriteQuantileMetrics::new().set_or_clear_write_bytes(Some(Quantiles::default()/* use setters */));
+    /// let x = ShuffleWriteQuantileMetrics::new().set_or_clear_write_bytes(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_write_bytes<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.write_bytes = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [write_records][crate::model::ShuffleWriteQuantileMetrics::write_records].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleWriteQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleWriteQuantileMetrics::new().set_write_records(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_write_records<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.write_records = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [write_records][crate::model::ShuffleWriteQuantileMetrics::write_records].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleWriteQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleWriteQuantileMetrics::new().set_or_clear_write_records(Some(Quantiles::default()/* use setters */));
+    /// let x = ShuffleWriteQuantileMetrics::new().set_or_clear_write_records(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_write_records<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.write_records = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [write_time_nanos][crate::model::ShuffleWriteQuantileMetrics::write_time_nanos].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleWriteQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleWriteQuantileMetrics::new().set_write_time_nanos(Quantiles::default()/* use setters */);
+    /// ```
+    pub fn set_write_time_nanos<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.write_time_nanos = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [write_time_nanos][crate::model::ShuffleWriteQuantileMetrics::write_time_nanos].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::ShuffleWriteQuantileMetrics;
+    /// use google_cloud_dataproc_v1::model::Quantiles;
+    /// let x = ShuffleWriteQuantileMetrics::new().set_or_clear_write_time_nanos(Some(Quantiles::default()/* use setters */));
+    /// let x = ShuffleWriteQuantileMetrics::new().set_or_clear_write_time_nanos(None::<Quantiles>);
+    /// ```
+    pub fn set_or_clear_write_time_nanos<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Quantiles>,
+    {
+        self.write_time_nanos = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for ShuffleWriteQuantileMetrics {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.ShuffleWriteQuantileMetrics"
+    }
+}
+
+/// Native Build Info
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct BuildInfo {
+    /// Optional. Build key.
+    pub build_key: std::string::String,
+
+    /// Optional. Build value.
+    pub build_value: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl BuildInfo {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [build_key][crate::model::BuildInfo::build_key].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::BuildInfo;
+    /// let x = BuildInfo::new().set_build_key("example");
+    /// ```
+    pub fn set_build_key<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.build_key = v.into();
+        self
+    }
+
+    /// Sets the value of [build_value][crate::model::BuildInfo::build_value].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::BuildInfo;
+    /// let x = BuildInfo::new().set_build_value("example");
+    /// ```
+    pub fn set_build_value<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.build_value = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for BuildInfo {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.BuildInfo"
+    }
+}
+
+#[allow(missing_docs)]
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct NativeBuildInfoUiData {
+    /// Optional. Build related details.
+    pub build_info: std::vec::Vec<crate::model::BuildInfo>,
+
+    /// Optional. Build class of Native.
+    pub build_class: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl NativeBuildInfoUiData {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [build_info][crate::model::NativeBuildInfoUiData::build_info].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::NativeBuildInfoUiData;
+    /// use google_cloud_dataproc_v1::model::BuildInfo;
+    /// let x = NativeBuildInfoUiData::new()
+    ///     .set_build_info([
+    ///         BuildInfo::default()/* use setters */,
+    ///         BuildInfo::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_build_info<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::BuildInfo>,
+    {
+        use std::iter::Iterator;
+        self.build_info = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [build_class][crate::model::NativeBuildInfoUiData::build_class].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::NativeBuildInfoUiData;
+    /// let x = NativeBuildInfoUiData::new().set_build_class("example");
+    /// ```
+    pub fn set_build_class<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.build_class = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for NativeBuildInfoUiData {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.NativeBuildInfoUiData"
+    }
+}
+
+/// Native SQL Execution Data
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct FallbackReason {
+    /// Optional. Fallback node information.
+    pub fallback_node: std::string::String,
+
+    /// Optional. Fallback to Spark reason.
+    pub fallback_reason: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl FallbackReason {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [fallback_node][crate::model::FallbackReason::fallback_node].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::FallbackReason;
+    /// let x = FallbackReason::new().set_fallback_node("example");
+    /// ```
+    pub fn set_fallback_node<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.fallback_node = v.into();
+        self
+    }
+
+    /// Sets the value of [fallback_reason][crate::model::FallbackReason::fallback_reason].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::FallbackReason;
+    /// let x = FallbackReason::new().set_fallback_reason("example");
+    /// ```
+    pub fn set_fallback_reason<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.fallback_reason = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for FallbackReason {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.FallbackReason"
+    }
+}
+
+/// Native SQL Execution Data
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct NativeSqlExecutionUiData {
+    /// Output only. Execution ID of the Native SQL Execution.
+    pub execution_id: i64,
+
+    /// Optional. Description of the execution.
+    pub description: std::string::String,
+
+    /// Optional. Number of nodes in Native.
+    pub num_native_nodes: i32,
+
+    /// Optional. Number of nodes fallen back to Spark.
+    pub num_fallback_nodes: i32,
+
+    /// Optional. Description of the fallback.
+    pub fallback_description: std::string::String,
+
+    /// Optional. Fallback node to reason.
+    pub fallback_node_to_reason: std::vec::Vec<crate::model::FallbackReason>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl NativeSqlExecutionUiData {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [execution_id][crate::model::NativeSqlExecutionUiData::execution_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::NativeSqlExecutionUiData;
+    /// let x = NativeSqlExecutionUiData::new().set_execution_id(42);
+    /// ```
+    pub fn set_execution_id<T: std::convert::Into<i64>>(mut self, v: T) -> Self {
+        self.execution_id = v.into();
+        self
+    }
+
+    /// Sets the value of [description][crate::model::NativeSqlExecutionUiData::description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::NativeSqlExecutionUiData;
+    /// let x = NativeSqlExecutionUiData::new().set_description("example");
+    /// ```
+    pub fn set_description<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.description = v.into();
+        self
+    }
+
+    /// Sets the value of [num_native_nodes][crate::model::NativeSqlExecutionUiData::num_native_nodes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::NativeSqlExecutionUiData;
+    /// let x = NativeSqlExecutionUiData::new().set_num_native_nodes(42);
+    /// ```
+    pub fn set_num_native_nodes<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_native_nodes = v.into();
+        self
+    }
+
+    /// Sets the value of [num_fallback_nodes][crate::model::NativeSqlExecutionUiData::num_fallback_nodes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::NativeSqlExecutionUiData;
+    /// let x = NativeSqlExecutionUiData::new().set_num_fallback_nodes(42);
+    /// ```
+    pub fn set_num_fallback_nodes<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.num_fallback_nodes = v.into();
+        self
+    }
+
+    /// Sets the value of [fallback_description][crate::model::NativeSqlExecutionUiData::fallback_description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::NativeSqlExecutionUiData;
+    /// let x = NativeSqlExecutionUiData::new().set_fallback_description("example");
+    /// ```
+    pub fn set_fallback_description<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.fallback_description = v.into();
+        self
+    }
+
+    /// Sets the value of [fallback_node_to_reason][crate::model::NativeSqlExecutionUiData::fallback_node_to_reason].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_dataproc_v1::model::NativeSqlExecutionUiData;
+    /// use google_cloud_dataproc_v1::model::FallbackReason;
+    /// let x = NativeSqlExecutionUiData::new()
+    ///     .set_fallback_node_to_reason([
+    ///         FallbackReason::default()/* use setters */,
+    ///         FallbackReason::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_fallback_node_to_reason<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::FallbackReason>,
+    {
+        use std::iter::Iterator;
+        self.fallback_node_to_reason = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for NativeSqlExecutionUiData {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.dataproc.v1.NativeSqlExecutionUiData"
     }
 }
 
@@ -28046,6 +46708,839 @@ impl<'de> serde::de::Deserialize<'de> for FailureAction {
     {
         deserializer.deserialize_any(wkt::internal::EnumVisitor::<FailureAction>::new(
             ".google.cloud.dataproc.v1.FailureAction",
+        ))
+    }
+}
+
+/// Enum for [ApplicationContextIngestionStatus].
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum ApplicationContextIngestionStatus {
+    #[allow(missing_docs)]
+    Unspecified,
+    #[allow(missing_docs)]
+    Completed,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [ApplicationContextIngestionStatus::value] or
+    /// [ApplicationContextIngestionStatus::name].
+    UnknownValue(application_context_ingestion_status::UnknownValue),
+}
+
+#[doc(hidden)]
+pub mod application_context_ingestion_status {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+impl ApplicationContextIngestionStatus {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::Completed => std::option::Option::Some(1),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => {
+                std::option::Option::Some("APPLICATION_CONTEXT_INGESTION_STATUS_UNSPECIFIED")
+            }
+            Self::Completed => {
+                std::option::Option::Some("APPLICATION_CONTEXT_INGESTION_STATUS_COMPLETED")
+            }
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+impl std::default::Default for ApplicationContextIngestionStatus {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+impl std::fmt::Display for ApplicationContextIngestionStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+impl std::convert::From<i32> for ApplicationContextIngestionStatus {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::Completed,
+            _ => Self::UnknownValue(application_context_ingestion_status::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+impl std::convert::From<&str> for ApplicationContextIngestionStatus {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "APPLICATION_CONTEXT_INGESTION_STATUS_UNSPECIFIED" => Self::Unspecified,
+            "APPLICATION_CONTEXT_INGESTION_STATUS_COMPLETED" => Self::Completed,
+            _ => Self::UnknownValue(application_context_ingestion_status::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+impl serde::ser::Serialize for ApplicationContextIngestionStatus {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::Completed => serializer.serialize_i32(1),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> serde::de::Deserialize<'de> for ApplicationContextIngestionStatus {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<
+            ApplicationContextIngestionStatus,
+        >::new(
+            ".google.cloud.dataproc.v1.ApplicationContextIngestionStatus",
+        ))
+    }
+}
+
+/// Enum for [QuantileDataStatus].
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum QuantileDataStatus {
+    #[allow(missing_docs)]
+    Unspecified,
+    #[allow(missing_docs)]
+    Completed,
+    #[allow(missing_docs)]
+    Failed,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [QuantileDataStatus::value] or
+    /// [QuantileDataStatus::name].
+    UnknownValue(quantile_data_status::UnknownValue),
+}
+
+#[doc(hidden)]
+pub mod quantile_data_status {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+impl QuantileDataStatus {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::Completed => std::option::Option::Some(1),
+            Self::Failed => std::option::Option::Some(2),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => std::option::Option::Some("QUANTILE_DATA_STATUS_UNSPECIFIED"),
+            Self::Completed => std::option::Option::Some("QUANTILE_DATA_STATUS_COMPLETED"),
+            Self::Failed => std::option::Option::Some("QUANTILE_DATA_STATUS_FAILED"),
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+impl std::default::Default for QuantileDataStatus {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+impl std::fmt::Display for QuantileDataStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+impl std::convert::From<i32> for QuantileDataStatus {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::Completed,
+            2 => Self::Failed,
+            _ => Self::UnknownValue(quantile_data_status::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+impl std::convert::From<&str> for QuantileDataStatus {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "QUANTILE_DATA_STATUS_UNSPECIFIED" => Self::Unspecified,
+            "QUANTILE_DATA_STATUS_COMPLETED" => Self::Completed,
+            "QUANTILE_DATA_STATUS_FAILED" => Self::Failed,
+            _ => Self::UnknownValue(quantile_data_status::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+impl serde::ser::Serialize for QuantileDataStatus {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::Completed => serializer.serialize_i32(1),
+            Self::Failed => serializer.serialize_i32(2),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> serde::de::Deserialize<'de> for QuantileDataStatus {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<QuantileDataStatus>::new(
+            ".google.cloud.dataproc.v1.QuantileDataStatus",
+        ))
+    }
+}
+
+/// Enum for [JobExecutionStatus].
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum JobExecutionStatus {
+    #[allow(missing_docs)]
+    Unspecified,
+    #[allow(missing_docs)]
+    Running,
+    #[allow(missing_docs)]
+    Succeeded,
+    #[allow(missing_docs)]
+    Failed,
+    #[allow(missing_docs)]
+    Unknown,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [JobExecutionStatus::value] or
+    /// [JobExecutionStatus::name].
+    UnknownValue(job_execution_status::UnknownValue),
+}
+
+#[doc(hidden)]
+pub mod job_execution_status {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+impl JobExecutionStatus {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::Running => std::option::Option::Some(1),
+            Self::Succeeded => std::option::Option::Some(2),
+            Self::Failed => std::option::Option::Some(3),
+            Self::Unknown => std::option::Option::Some(4),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => std::option::Option::Some("JOB_EXECUTION_STATUS_UNSPECIFIED"),
+            Self::Running => std::option::Option::Some("JOB_EXECUTION_STATUS_RUNNING"),
+            Self::Succeeded => std::option::Option::Some("JOB_EXECUTION_STATUS_SUCCEEDED"),
+            Self::Failed => std::option::Option::Some("JOB_EXECUTION_STATUS_FAILED"),
+            Self::Unknown => std::option::Option::Some("JOB_EXECUTION_STATUS_UNKNOWN"),
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+impl std::default::Default for JobExecutionStatus {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+impl std::fmt::Display for JobExecutionStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+impl std::convert::From<i32> for JobExecutionStatus {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::Running,
+            2 => Self::Succeeded,
+            3 => Self::Failed,
+            4 => Self::Unknown,
+            _ => Self::UnknownValue(job_execution_status::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+impl std::convert::From<&str> for JobExecutionStatus {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "JOB_EXECUTION_STATUS_UNSPECIFIED" => Self::Unspecified,
+            "JOB_EXECUTION_STATUS_RUNNING" => Self::Running,
+            "JOB_EXECUTION_STATUS_SUCCEEDED" => Self::Succeeded,
+            "JOB_EXECUTION_STATUS_FAILED" => Self::Failed,
+            "JOB_EXECUTION_STATUS_UNKNOWN" => Self::Unknown,
+            _ => Self::UnknownValue(job_execution_status::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+impl serde::ser::Serialize for JobExecutionStatus {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::Running => serializer.serialize_i32(1),
+            Self::Succeeded => serializer.serialize_i32(2),
+            Self::Failed => serializer.serialize_i32(3),
+            Self::Unknown => serializer.serialize_i32(4),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> serde::de::Deserialize<'de> for JobExecutionStatus {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<JobExecutionStatus>::new(
+            ".google.cloud.dataproc.v1.JobExecutionStatus",
+        ))
+    }
+}
+
+/// Enum for [StageStatus].
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum StageStatus {
+    #[allow(missing_docs)]
+    Unspecified,
+    #[allow(missing_docs)]
+    Active,
+    #[allow(missing_docs)]
+    Complete,
+    #[allow(missing_docs)]
+    Failed,
+    #[allow(missing_docs)]
+    Pending,
+    #[allow(missing_docs)]
+    Skipped,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [StageStatus::value] or
+    /// [StageStatus::name].
+    UnknownValue(stage_status::UnknownValue),
+}
+
+#[doc(hidden)]
+pub mod stage_status {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+impl StageStatus {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::Active => std::option::Option::Some(1),
+            Self::Complete => std::option::Option::Some(2),
+            Self::Failed => std::option::Option::Some(3),
+            Self::Pending => std::option::Option::Some(4),
+            Self::Skipped => std::option::Option::Some(5),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => std::option::Option::Some("STAGE_STATUS_UNSPECIFIED"),
+            Self::Active => std::option::Option::Some("STAGE_STATUS_ACTIVE"),
+            Self::Complete => std::option::Option::Some("STAGE_STATUS_COMPLETE"),
+            Self::Failed => std::option::Option::Some("STAGE_STATUS_FAILED"),
+            Self::Pending => std::option::Option::Some("STAGE_STATUS_PENDING"),
+            Self::Skipped => std::option::Option::Some("STAGE_STATUS_SKIPPED"),
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+impl std::default::Default for StageStatus {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+impl std::fmt::Display for StageStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+impl std::convert::From<i32> for StageStatus {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::Active,
+            2 => Self::Complete,
+            3 => Self::Failed,
+            4 => Self::Pending,
+            5 => Self::Skipped,
+            _ => Self::UnknownValue(stage_status::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+impl std::convert::From<&str> for StageStatus {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "STAGE_STATUS_UNSPECIFIED" => Self::Unspecified,
+            "STAGE_STATUS_ACTIVE" => Self::Active,
+            "STAGE_STATUS_COMPLETE" => Self::Complete,
+            "STAGE_STATUS_FAILED" => Self::Failed,
+            "STAGE_STATUS_PENDING" => Self::Pending,
+            "STAGE_STATUS_SKIPPED" => Self::Skipped,
+            _ => Self::UnknownValue(stage_status::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+impl serde::ser::Serialize for StageStatus {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::Active => serializer.serialize_i32(1),
+            Self::Complete => serializer.serialize_i32(2),
+            Self::Failed => serializer.serialize_i32(3),
+            Self::Pending => serializer.serialize_i32(4),
+            Self::Skipped => serializer.serialize_i32(5),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> serde::de::Deserialize<'de> for StageStatus {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<StageStatus>::new(
+            ".google.cloud.dataproc.v1.StageStatus",
+        ))
+    }
+}
+
+/// Enum for [ExecutorStatus].
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum ExecutorStatus {
+    #[allow(missing_docs)]
+    Unspecified,
+    #[allow(missing_docs)]
+    Active,
+    #[allow(missing_docs)]
+    Dead,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [ExecutorStatus::value] or
+    /// [ExecutorStatus::name].
+    UnknownValue(executor_status::UnknownValue),
+}
+
+#[doc(hidden)]
+pub mod executor_status {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+impl ExecutorStatus {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::Active => std::option::Option::Some(1),
+            Self::Dead => std::option::Option::Some(2),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => std::option::Option::Some("EXECUTOR_STATUS_UNSPECIFIED"),
+            Self::Active => std::option::Option::Some("EXECUTOR_STATUS_ACTIVE"),
+            Self::Dead => std::option::Option::Some("EXECUTOR_STATUS_DEAD"),
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+impl std::default::Default for ExecutorStatus {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+impl std::fmt::Display for ExecutorStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+impl std::convert::From<i32> for ExecutorStatus {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::Active,
+            2 => Self::Dead,
+            _ => Self::UnknownValue(executor_status::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+impl std::convert::From<&str> for ExecutorStatus {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "EXECUTOR_STATUS_UNSPECIFIED" => Self::Unspecified,
+            "EXECUTOR_STATUS_ACTIVE" => Self::Active,
+            "EXECUTOR_STATUS_DEAD" => Self::Dead,
+            _ => Self::UnknownValue(executor_status::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+impl serde::ser::Serialize for ExecutorStatus {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::Active => serializer.serialize_i32(1),
+            Self::Dead => serializer.serialize_i32(2),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> serde::de::Deserialize<'de> for ExecutorStatus {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<ExecutorStatus>::new(
+            ".google.cloud.dataproc.v1.ExecutorStatus",
+        ))
+    }
+}
+
+/// Enum for [DeterministicLevel].
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum DeterministicLevel {
+    #[allow(missing_docs)]
+    Unspecified,
+    #[allow(missing_docs)]
+    Determinate,
+    #[allow(missing_docs)]
+    Unordered,
+    #[allow(missing_docs)]
+    Indeterminate,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [DeterministicLevel::value] or
+    /// [DeterministicLevel::name].
+    UnknownValue(deterministic_level::UnknownValue),
+}
+
+#[doc(hidden)]
+pub mod deterministic_level {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+impl DeterministicLevel {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::Determinate => std::option::Option::Some(1),
+            Self::Unordered => std::option::Option::Some(2),
+            Self::Indeterminate => std::option::Option::Some(3),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => std::option::Option::Some("DETERMINISTIC_LEVEL_UNSPECIFIED"),
+            Self::Determinate => std::option::Option::Some("DETERMINISTIC_LEVEL_DETERMINATE"),
+            Self::Unordered => std::option::Option::Some("DETERMINISTIC_LEVEL_UNORDERED"),
+            Self::Indeterminate => std::option::Option::Some("DETERMINISTIC_LEVEL_INDETERMINATE"),
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+impl std::default::Default for DeterministicLevel {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+impl std::fmt::Display for DeterministicLevel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+impl std::convert::From<i32> for DeterministicLevel {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::Determinate,
+            2 => Self::Unordered,
+            3 => Self::Indeterminate,
+            _ => Self::UnknownValue(deterministic_level::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+impl std::convert::From<&str> for DeterministicLevel {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "DETERMINISTIC_LEVEL_UNSPECIFIED" => Self::Unspecified,
+            "DETERMINISTIC_LEVEL_DETERMINATE" => Self::Determinate,
+            "DETERMINISTIC_LEVEL_UNORDERED" => Self::Unordered,
+            "DETERMINISTIC_LEVEL_INDETERMINATE" => Self::Indeterminate,
+            _ => Self::UnknownValue(deterministic_level::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+impl serde::ser::Serialize for DeterministicLevel {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::Determinate => serializer.serialize_i32(1),
+            Self::Unordered => serializer.serialize_i32(2),
+            Self::Indeterminate => serializer.serialize_i32(3),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> serde::de::Deserialize<'de> for DeterministicLevel {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<DeterministicLevel>::new(
+            ".google.cloud.dataproc.v1.DeterministicLevel",
         ))
     }
 }

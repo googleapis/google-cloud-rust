@@ -462,6 +462,20 @@ where
     }
 
     #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn create_workspace_long_running(
+        &self,
+        req: crate::model::CreateWorkspaceRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::Dataform::create_workspace_long_running",
+            self.inner.create_workspace_long_running(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
     async fn delete_workspace(
         &self,
         req: crate::model::DeleteWorkspaceRequest,

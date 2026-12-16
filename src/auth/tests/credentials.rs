@@ -439,7 +439,9 @@ mod tests {
                 unreachable!("Expecting a header to be present");
             }
         };
-        assert_eq!(creds.universe_domain().await, None);
+        #[allow(deprecated)]
+        let ud = creds.universe_domain().await;
+        assert_eq!(ud, None);
 
         Ok(())
     }
@@ -463,6 +465,7 @@ mod tests {
 
     #[tokio::test]
     #[parallel]
+    #[allow(deprecated)]
     async fn mocking_with_custom_header() -> Result<()> {
         let mut mock = MockCredentials::new();
         let headers = HeaderMap::from_iter([(
@@ -490,6 +493,7 @@ mod tests {
 
     #[tokio::test]
     #[parallel]
+    #[allow(deprecated)]
     async fn mocking_with_custom_universe_domain() -> Result<()> {
         let mut mock = MockCredentials::new();
 
@@ -565,14 +569,18 @@ mod tests {
             Expectation::matching(request::path(
                 "/computeMetadata/v1/instance/service-accounts/default/token",
             ))
-            .respond_with(json_encoded(response)),
+            .respond_with(json_encoded(response).insert_header("Metadata-Flavor", "Google")),
         );
         server.expect(
             Expectation::matching(request::path(
                 "/computeMetadata/v1/instance/service-accounts/default/email",
             ))
             .times(0..)
-            .respond_with(status_code(200).body("some-client-email")),
+            .respond_with(
+                status_code(200)
+                    .insert_header("Metadata-Flavor", "Google")
+                    .body("some-client-email"),
+            ),
         ); // The access boundary background task might query the MDS for its email.
         server.expect(
             Expectation::matching(request::path(
@@ -947,6 +955,18 @@ mod tests {
         let signer = google_cloud_auth::credentials::Builder::default().build_signer()?;
         let fmt = format!("{signer:?}");
         assert!(fmt.contains("ServiceAccountSigner"));
+        assert_eq!(
+            signer.universe_domain().await?.as_deref(),
+            Some("test-universe-domain")
+        );
+
+        let signer = google_cloud_auth::credentials::Builder::default()
+            .with_universe_domain("override-universe.com")
+            .build_signer()?;
+        assert_eq!(
+            signer.universe_domain().await?.as_deref(),
+            Some("override-universe.com")
+        );
 
         Ok(())
     }
@@ -972,6 +992,10 @@ mod tests {
         let signer = google_cloud_auth::credentials::Builder::default().build_signer()?;
         let fmt = format!("{signer:?}");
         assert!(fmt.contains("IamSigner"));
+        assert_eq!(
+            signer.universe_domain().await?.as_deref(),
+            Some("googleapis.com")
+        );
 
         Ok(())
     }

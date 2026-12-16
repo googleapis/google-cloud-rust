@@ -197,6 +197,12 @@ pub trait Dataform: std::fmt::Debug + Send + Sync {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<crate::model::Workspace>>;
 
+    async fn create_workspace_long_running(
+        &self,
+        req: crate::model::CreateWorkspaceRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
+
     async fn delete_workspace(
         &self,
         req: crate::model::DeleteWorkspaceRequest,
@@ -786,6 +792,15 @@ impl<T: super::Dataform> Dataform for T {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<crate::model::Workspace>> {
         T::create_workspace(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn create_workspace_long_running(
+        &self,
+        req: crate::model::CreateWorkspaceRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        T::create_workspace_long_running(self, req, options).await
     }
 
     /// Forwards the call to the implementation provided by `T`.

@@ -32,6 +32,7 @@ impl std::fmt::Debug for super::AuthProvider {
         debug_struct.field("expire_time", &self.expire_time);
         debug_struct.field("state", &self.state);
         debug_struct.field("workload_ids", &self.workload_ids);
+        debug_struct.field("policy_member", &self.policy_member);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -60,6 +61,10 @@ impl std::fmt::Debug for super::ThreeLeggedOAuth {
         debug_struct.field("token_url", &self.token_url);
         debug_struct.field("enable_pkce", &self.enable_pkce);
         debug_struct.field("default_continue_uri", &self.default_continue_uri);
+        debug_struct.field(
+            "client_secret_secret_version",
+            &self.client_secret_secret_version,
+        );
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -73,6 +78,10 @@ impl std::fmt::Debug for super::TwoLeggedOAuth {
         debug_struct.field("client_secret", &self.client_secret);
         debug_struct.field("client_id", &self.client_id);
         debug_struct.field("token_url", &self.token_url);
+        debug_struct.field(
+            "client_secret_secret_version",
+            &self.client_secret_secret_version,
+        );
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -84,6 +93,7 @@ impl std::fmt::Debug for super::ApiKeyParams {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("ApiKeyParams");
         debug_struct.field("api_key", &self.api_key);
+        debug_struct.field("api_key_secret_version", &self.api_key_secret_version);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }

@@ -30,5 +30,6 @@ mod integration_tests;
 pub use config::{ChannelPoolConfig, DynamicChannelPoolConfig, StaticChannelPoolConfig};
 
 pub(crate) use affinity::{ChannelTarget, TransactionAffinity};
+pub(crate) use config::MAX_SUPPORTED_CHANNELS;
 pub(crate) use entry::ChannelLease;
 pub(crate) use pool::ChannelPool;

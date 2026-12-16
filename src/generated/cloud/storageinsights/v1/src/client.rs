@@ -90,7 +90,9 @@ impl StorageInsights {
     /// Creates a new client from the provided stub.
     ///
     /// The most common case for calling this function is in tests mocking the
-    /// client's behavior.
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
     pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
     where
         T: super::stub::StorageInsights + 'static,
@@ -128,7 +130,8 @@ impl StorageInsights {
             .map(super::tracing::StorageInsights::new)
     }
 
-    /// Lists ReportConfigs in a given project and location.
+    /// Lists the inventory report configurations in a given project for a given
+    /// location.
     ///
     /// # Example
     /// ```
@@ -151,7 +154,8 @@ impl StorageInsights {
         super::builder::storage_insights::ListReportConfigs::new(self.inner.clone())
     }
 
-    /// Gets details of a single ReportConfig.
+    /// Gets the inventory report configuration in a given project for a given
+    /// location.
     ///
     /// # Example
     /// ```
@@ -171,7 +175,8 @@ impl StorageInsights {
         super::builder::storage_insights::GetReportConfig::new(self.inner.clone())
     }
 
-    /// Creates a new ReportConfig in a given project and location.
+    /// Creates a new inventory report configuration in a given project for a given
+    /// location.
     ///
     /// # Example
     /// ```
@@ -195,7 +200,8 @@ impl StorageInsights {
         super::builder::storage_insights::CreateReportConfig::new(self.inner.clone())
     }
 
-    /// Updates the parameters of a single ReportConfig.
+    /// Updates an existing inventory report configuration in a given project for a
+    /// given location.
     ///
     /// # Example
     /// ```
@@ -221,7 +227,8 @@ impl StorageInsights {
         super::builder::storage_insights::UpdateReportConfig::new(self.inner.clone())
     }
 
-    /// Deletes a single ReportConfig.
+    /// Deletes an existing inventory report configuration in a given project for a
+    /// given location.
     ///
     /// # Example
     /// ```
@@ -240,7 +247,7 @@ impl StorageInsights {
         super::builder::storage_insights::DeleteReportConfig::new(self.inner.clone())
     }
 
-    /// Lists ReportDetails in a given project and location.
+    /// Lists the inventory reports in a given project for a given location.
     ///
     /// # Example
     /// ```
@@ -263,7 +270,7 @@ impl StorageInsights {
         super::builder::storage_insights::ListReportDetails::new(self.inner.clone())
     }
 
-    /// Gets details of a single ReportDetail.
+    /// Gets an existing inventory report in a given project for a given location.
     ///
     /// # Example
     /// ```
@@ -491,6 +498,23 @@ impl StorageInsights {
     }
 
     /// Lists information about the supported locations for this service.
+    ///
+    /// This method lists locations based on the resource scope provided in
+    /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+    /// **Global locations**: If `name` is empty, the method lists the
+    /// public locations available to all projects. * **Project-specific
+    /// locations**: If `name` follows the format
+    /// `projects/{project}`, the method lists locations visible to that
+    /// specific project. This includes public, private, or other
+    /// project-specific locations enabled for the project.
+    ///
+    /// For gRPC and client library implementations, the resource name is
+    /// passed as the `name` field. For direct service calls, the resource
+    /// name is
+    /// incorporated into the request path based on the specific service
+    /// implementation and version.
+    ///
+    /// [google.cloud.location.ListLocationsRequest.name]: google_cloud_location::model::ListLocationsRequest::name
     ///
     /// # Example
     /// ```

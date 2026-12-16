@@ -770,6 +770,20 @@ where
     }
 
     #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn update_odb_dns_zone(
+        &self,
+        req: crate::model::UpdateOdbDnsZoneRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::OracleDatabase::update_odb_dns_zone",
+            self.inner.update_odb_dns_zone(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
     async fn delete_odb_dns_zone(
         &self,
         req: crate::model::DeleteOdbDnsZoneRequest,
