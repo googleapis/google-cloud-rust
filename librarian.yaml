@@ -601,6 +601,13 @@ libraries:
     copyright_year: "2025"
     output: src/bigtable
     skip_release: true
+    rust:
+      modules:
+        - include_list:
+            - session.proto
+          output: src/bigtable/src/generated/protos/bigtable
+          api_path: google/bigtable/v2
+          template: prost
   - name: google-cloud-bigtable-admin-v2
     version: 1.16.0
     apis:
