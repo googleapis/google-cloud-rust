@@ -145,7 +145,7 @@ impl Builder {
     /// Returns a [Verifier] instance with the configured settings.
     pub fn build(self) -> Verifier {
         Verifier {
-            // TODO(#3591): Support TPC/REP that can have different issuers
+            // TODO(#3591): Support custom issuers
             inner: JwtVerifier::new(
                 ALLOWED_ALGORITHM,
                 ID_TOKEN_ISSUERS,

@@ -16,8 +16,7 @@
 //!
 //! [Verifier] validates the `X-Goog-IAP-JWT-Assertion` JSON Web Token (JWT)
 //! sent by Cloud IAP to backend applications. It verifies the `ES256` signature
-//! against the IAP JSON Web Key Set (JWKS) and validates the `iss`, `aud`,
-//! `exp`, `nbf`, and `iat` claims.
+//! against the IAP JSON Web Key Set (JWKS) and validates its claims.
 //!
 //! ## Example: Verifying an IAP signed header
 //!
@@ -40,7 +39,6 @@
 
 use super::{Error, JwtVerifier, Map, Value};
 use crate::BuildResult;
-use crate::build_errors::Error as BuilderError;
 use jsonwebtoken::Algorithm;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -144,16 +142,8 @@ impl Builder {
         self
     }
 
-    /// Builds a Cloud IAP [Verifier] with the configured settings.
-    ///
-    /// # Errors
-    ///
-    /// Returns a [BuilderError] if `audiences` is empty or contains an empty
-    /// or whitespace-only string.
+    /// Returns a Cloud IAP [Verifier] instance with the configured settings.
     pub fn build(self) -> BuildResult<Verifier> {
-        if self.audiences.is_empty() || self.audiences.iter().any(|a| a.trim().is_empty()) {
-            return Err(BuilderError::missing_field("audiences"));
-        }
         Ok(Verifier {
             inner: JwtVerifier::new(
                 IAP_SIGNING_ALGORITHM,
@@ -202,9 +192,8 @@ impl Verifier {
     ///
     /// Returns an [Error] if:
     /// - The token header cannot be decoded ([`Error::is_decode`]).
-    /// - The signing algorithm is not `ES256`, the `kid` header is missing or
-    ///   empty, the cryptographic signature is invalid, or the `iss`, `aud`,
-    ///   `exp`, `nbf`, or `iat` claims fail validation ([`Error::is_invalid`]).
+    /// - The signing algorithm, cryptographic signature, or any of the claims
+    ///   are invalid ([`Error::is_invalid`]).
     /// - Fetching or parsing the IAP JWKS fails ([`Error::is_load_cert`]).
     pub async fn verify(&self, token: &str) -> std::result::Result<Map<String, Value>, Error> {
         let claims = self.inner.verify(token).await?;
@@ -326,28 +315,25 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn test_build_empty_audiences_fails() {
-        let err = Builder::new::<[&str; 0], _>([]).build().unwrap_err();
-        assert!(err.is_missing_field(), "{err:?}");
-        assert!(err.to_string().contains("audiences"), "{err}");
-    }
+    #[tokio::test]
+    async fn test_verify_empty_audiences_rejected() -> TestResult {
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![request::path("/certs")])
+                .times(1)
+                .respond_with(json_encoded(create_es256_jwk_set_response())),
+        );
 
-    #[test]
-    fn test_build_blank_audience_fails() {
-        for audiences in [
-            vec![""],
-            vec!["   "],
-            vec![TEST_IAP_AUDIENCE, ""],
-            vec![TEST_IAP_AUDIENCE, " \t "],
-        ] {
-            let err = Builder::new(audiences.clone()).build().unwrap_err();
-            assert!(err.is_missing_field(), "{audiences:?}: {err:?}");
-            assert!(
-                err.to_string().contains("audiences"),
-                "{audiences:?}: {err}"
-            );
-        }
+        let token = generate_iap_token(TEST_IAP_AUDIENCE);
+        let verifier = Builder::new::<[&str; 0], _>([])
+            .with_jwks_url(format!("http://{}/certs", server.addr()))
+            .build()?;
+
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "{err:?}");
+        assert!(err.to_string().contains("`aud`"), "{err}");
+
+        Ok(())
     }
 
     #[tokio::test]
@@ -545,8 +531,12 @@ mod tests {
         Ok(())
     }
 
+    #[test_case("iss")]
+    #[test_case("aud")]
+    #[test_case("exp")]
+    #[test_case("iat")]
     #[tokio::test]
-    async fn test_verify_missing_required_claims() -> TestResult {
+    async fn test_verify_missing_required_claim(missing_claim: &str) -> TestResult {
         let server = Server::run();
         server.expect(
             Expectation::matching(all_of![request::path("/certs")])
@@ -559,34 +549,24 @@ mod tests {
             .build()?;
         let now = now_secs();
 
-        let cases = [
-            (
-                "iss",
-                json!({ "aud": TEST_IAP_AUDIENCE, "iat": now, "exp": now + 600 }),
-            ),
-            (
-                "aud",
-                json!({ "iss": IAP_ISSUER, "iat": now, "exp": now + 600 }),
-            ),
-            (
-                "exp",
-                json!({ "iss": IAP_ISSUER, "aud": TEST_IAP_AUDIENCE, "iat": now }),
-            ),
-            (
-                "iat",
-                json!({ "iss": IAP_ISSUER, "aud": TEST_IAP_AUDIENCE, "exp": now + 600 }),
-            ),
-        ];
+        let mut payload = json!({
+            "iss": IAP_ISSUER,
+            "aud": TEST_IAP_AUDIENCE,
+            "iat": now,
+            "exp": now + 600,
+        });
+        payload
+            .as_object_mut()
+            .expect("payload is a JSON object")
+            .remove(missing_claim);
 
-        for (missing_claim, payload) in cases {
-            let token = sign_es256_raw(Some(TEST_KEY_ID), &payload);
-            let err = verifier.verify(&token).await.unwrap_err();
-            assert!(err.is_invalid(), "missing {missing_claim}: {err:?}");
-            assert!(
-                err.to_string().contains(&format!("`{missing_claim}`")),
-                "missing {missing_claim}: {err}"
-            );
-        }
+        let token = sign_es256_raw(Some(TEST_KEY_ID), &payload);
+        let err = verifier.verify(&token).await.unwrap_err();
+        assert!(err.is_invalid(), "missing {missing_claim}: {err:?}");
+        assert!(
+            err.to_string().contains(&format!("`{missing_claim}`")),
+            "missing {missing_claim}: {err}"
+        );
 
         Ok(())
     }
