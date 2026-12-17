@@ -25,6 +25,7 @@ use google_cloud_gax::streaming::ResponseStream;
 use http::HeaderMap;
 use std::fmt::{Debug, Formatter, Result as FmtResult};
 use std::future::Future;
+use std::mem::take;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
@@ -90,6 +91,13 @@ impl<T> SpannerServerStream<T> {
     /// Returns the initial response headers for the stream.
     pub(crate) fn headers(&self) -> &HeaderMap {
         &self.headers
+    }
+
+    /// Takes ownership of the initial response headers for the stream.
+    ///
+    /// Subsequent calls to [`headers`](Self::headers) or `take_headers` return an empty [`HeaderMap`].
+    pub(crate) fn take_headers(&mut self) -> HeaderMap {
+        take(&mut self.headers)
     }
 }
 

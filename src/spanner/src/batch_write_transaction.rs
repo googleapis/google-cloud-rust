@@ -438,7 +438,8 @@ impl BatchWriteResponseStream {
             self.stream_started = true;
             // Collect the original indices and clones of all mutation groups that have not yet completed.
             self.current_stream_indices.clear();
-            let mut mutation_groups = Vec::new();
+            let mut mutation_groups =
+                Vec::with_capacity(self.total_count.saturating_sub(self.completed_count));
             for (index, group_opt) in self.original_groups.iter().enumerate() {
                 if let Some(group) = group_opt {
                     self.current_stream_indices.push(index);
@@ -466,8 +467,8 @@ impl BatchWriteResponseStream {
                 .await;
 
             match stream_result {
-                Ok(stream) => {
-                    self.headers = stream.headers().clone();
+                Ok(mut stream) => {
+                    self.headers = stream.take_headers();
                     self.stream = Some(stream);
                     return Ok(());
                 }

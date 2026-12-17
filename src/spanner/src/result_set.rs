@@ -95,8 +95,7 @@ struct ResultSetInner {
     operation_start_time: Instant,
     attempt_recorded: bool,
     operation_recorded: bool,
-    affinity: Arc<TransactionAffinity>,
-    affinity_configured: bool,
+    affinity: Option<Arc<TransactionAffinity>>,
     aborted_state: AbortedState,
 }
 
@@ -155,8 +154,6 @@ impl ResultSetInner {
 
         let gax_options = Self::apply_defaults(gax_options);
         let now = Instant::now();
-        let affinity_configured = affinity.is_some();
-        let affinity = affinity.unwrap_or_else(|| Arc::new(TransactionAffinity::new_read_only()));
 
         Self {
             stream: None,
@@ -184,7 +181,6 @@ impl ResultSetInner {
             attempt_recorded: false,
             operation_recorded: false,
             affinity,
-            affinity_configured,
             aborted_state,
         }
     }
@@ -563,7 +559,7 @@ impl ResultSetInner {
         // but the API contract is not explicitly guaranteeing that each of them will have
         // one.
         if !partial_result_set.resume_token.is_empty() {
-            self.last_resume_token = partial_result_set.resume_token.clone();
+            self.last_resume_token = take(&mut partial_result_set.resume_token);
             self.safe_to_retry = true;
             self.partial_result_sets_buffer
                 .push_back(partial_result_set);
@@ -786,12 +782,7 @@ impl ResultSetInner {
         self.attempt_recorded = false;
         self.headers.clear();
 
-        let affinity_target =
-            if self.affinity_configured || self.affinity.pinned_entry_id().is_some() {
-                Some(&*self.affinity)
-            } else {
-                None
-            };
+        let affinity_target = self.affinity.as_deref();
 
         if let Some(selector) = transaction_selector {
             match &mut self.operation {
@@ -805,7 +796,7 @@ impl ResultSetInner {
                 req.resume_token = self.last_resume_token.clone();
                 let builder = self.client.execute_streaming_sql(
                     req.clone(),
-                    self.gax_options.clone(),
+                    take(&mut self.gax_options),
                     affinity_target,
                 );
                 self.gax_options = builder.options().clone();
@@ -815,21 +806,21 @@ impl ResultSetInner {
                 req.resume_token = self.last_resume_token.clone();
                 let builder = self.client.streaming_read(
                     req.clone(),
-                    self.gax_options.clone(),
+                    take(&mut self.gax_options),
                     affinity_target,
                 );
                 self.gax_options = builder.options().clone();
                 builder.send().await
             }
         };
-        let stream = match stream_result {
+        let mut stream = match stream_result {
             Ok(s) => s,
             Err(e) => {
                 self.record_current_attempt(Some(&e));
                 return Err(e);
             }
         };
-        self.headers = stream.headers().clone();
+        self.headers = stream.take_headers();
         self.stream = Some(stream);
         Ok(())
     }
@@ -846,14 +837,6 @@ impl ResultSetInner {
             }
         }
         Err(e)
-    }
-}
-
-impl ResultSet {
-    /// Returns a reference to the transaction affinity handle attached to this result set.
-    #[allow(dead_code)]
-    pub(crate) fn affinity(&self) -> &TransactionAffinity {
-        &self.inner.affinity
     }
 }
 
@@ -948,6 +931,11 @@ fn merge_values(target: &mut Value, source: Value) -> crate::Result<()> {
 
 #[cfg(test)]
 impl ResultSet {
+    /// Returns a reference to the transaction affinity handle attached to this result set, if set.
+    pub(crate) fn affinity(&self) -> Option<&TransactionAffinity> {
+        self.inner.affinity.as_deref()
+    }
+
     pub(crate) fn set_max_buffered_partial_result_sets(&mut self, limit: usize) {
         self.inner.max_buffered_partial_result_sets = limit;
     }

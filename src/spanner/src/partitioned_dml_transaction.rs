@@ -40,6 +40,7 @@ use google_cloud_gax::exponential_backoff::{ExponentialBackoff, ExponentialBacko
 use google_cloud_gax::options::RequestOptions as GaxRequestOptions;
 use google_cloud_gax::retry_result::RetryResult;
 use google_cloud_gax::retry_state::RetryState;
+use std::mem::take;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::time::sleep;
@@ -206,9 +207,11 @@ impl PartitionedDmlTransaction {
         Box::pin(self.execute_update_inner(statement.into())).await
     }
 
-    async fn execute_update_inner(self, statement: Statement) -> Result<i64> {
-        let mut gax_options = statement.gax_options().clone();
-        self.amend_gax_options(&mut gax_options);
+    async fn execute_update_inner(self, mut statement: Statement) -> Result<i64> {
+        let gax_options = amend_request_options_for_lar(
+            self.client.leader_aware_routing_enabled(),
+            take(&mut statement.gax_options),
+        );
 
         let session_name = self.client.session_name();
         let transaction_options = TransactionOptions::default()
@@ -257,7 +260,7 @@ impl PartitionedDmlTransaction {
                 .clone()
                 .set_session(session_name.clone())
                 .set_transaction(TransactionSelector {
-                    selector: Some(transaction_selector::Selector::Id(transaction.id.clone())),
+                    selector: Some(transaction_selector::Selector::Id(transaction.id)),
                     ..Default::default()
                 });
 
@@ -288,13 +291,6 @@ impl PartitionedDmlTransaction {
                 }
             }
         }
-    }
-
-    fn amend_gax_options(&self, options: &mut GaxRequestOptions) {
-        *options = amend_request_options_for_lar(
-            self.client.leader_aware_routing_enabled(),
-            options.clone(),
-        );
     }
 }
 
@@ -375,7 +371,7 @@ impl PartitionedDmlStreamRunner {
     async fn start_stream(&mut self) -> crate::Result<PartialResultSetStream> {
         let builder = self.client.execute_streaming_sql(
             self.execute_request.clone(),
-            self.gax_options.clone(),
+            take(&mut self.gax_options),
             &self.affinity,
         );
         self.gax_options = builder.options().clone();

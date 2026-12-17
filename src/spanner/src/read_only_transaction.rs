@@ -36,7 +36,7 @@ use google_cloud_gax::options::internal::RequestOptionsExt as _;
 use google_cloud_gax::retry_policy::RetryPolicyArg;
 use http::HeaderMap;
 use std::error::Error as _;
-use std::mem::replace;
+use std::mem::{replace, take};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 use tokio::sync::Notify;
@@ -475,7 +475,7 @@ impl MultiUseReadOnlyTransactionBuilder {
                     options,
                     None,
                     &affinity,
-                    self.begin_gax_options.clone().unwrap_or_default(),
+                    self.begin_gax_options.unwrap_or_default(),
                     None,
                 )
                 .await?;
@@ -497,7 +497,7 @@ impl MultiUseReadOnlyTransactionBuilder {
                 transaction_selector: selector,
                 precommit_token_tracker: PrecommitTokenTracker::new_noop(),
                 transaction_tag: None,
-                begin_transaction_request_options: self.begin_gax_options,
+                begin_transaction_request_options: None,
                 affinity,
                 aborted_state: AbortedState::new_noop(),
             },
@@ -792,20 +792,14 @@ impl ReadContextTransactionSelector {
             return Ok(SelectorStatus::Ready(selector.clone()));
         }
 
-        // If the transaction has not started, extract options and transition the state to Starting.
-        let pending_options = if let TransactionState::NotStarted(options) = &*guard {
-            Some(options.clone())
-        } else {
-            // The state is either Starting or Failed. Concurrent threads will yield None here
-            // and fall through to either wait for the leader or fail immediately.
-            None
-        };
-        if let Some(options) = pending_options {
-            // This thread becomes the "leader" and will start the transaction.
-            let notify = Arc::new(Notify::new());
-            *guard = TransactionState::Starting(options.clone(), Arc::clone(&notify));
+        // If the transaction has not started, transition to Starting and let this caller
+        // become the "leader" that starts the transaction.
+        if let TransactionState::NotStarted(options) = &mut *guard {
+            let selector_options = options.clone();
+            let starting_options = take(options);
+            *guard = TransactionState::Starting(starting_options, Arc::new(Notify::new()));
             return Ok(SelectorStatus::Ready(
-                crate::model::TransactionSelector::default().set_begin(options),
+                TransactionSelector::default().set_begin(selector_options),
             ));
         }
 
@@ -933,7 +927,7 @@ impl ReadContextTransactionSelector {
 
     fn prepare_lazy_for_commit(lazy: &Arc<Mutex<TransactionState>>) -> Result<CommitAction> {
         let mut guard = lazy.lock().unwrap_or_else(PoisonError::into_inner);
-        match &*guard {
+        match &mut *guard {
             TransactionState::Started(selector, _) => Self::prepare_fixed_for_commit(selector),
             TransactionState::Starting(_, _) => Ok(CommitAction::Starting),
             TransactionState::Failed(failure) => Err(failure.to_error()),
@@ -941,10 +935,11 @@ impl ReadContextTransactionSelector {
                 Err(aborted_due_to_failed_initial_statement())
             }
             TransactionState::NotStarted(options) => {
-                let options = options.clone();
+                let begin_options = options.clone();
+                let starting_options = take(options);
                 let notify = Arc::new(Notify::new());
-                *guard = TransactionState::Starting(options.clone(), Arc::clone(&notify));
-                Ok(CommitAction::Begin(options, notify))
+                *guard = TransactionState::Starting(starting_options, Arc::clone(&notify));
+                Ok(CommitAction::Begin(begin_options, notify))
             }
         }
     }
@@ -962,16 +957,16 @@ impl ReadContextTransactionSelector {
             return;
         };
 
-        if let TransactionState::Starting(options, notify) = &*guard {
-            let notify = Arc::clone(notify);
-            let is_read_write = matches!(&options.mode, Some(Mode::ReadWrite(_)));
-            if is_read_write {
-                *guard = TransactionState::FirstStatementFailed;
+        if let TransactionState::Starting(options, _) = &mut *guard {
+            let next_state = if matches!(&options.mode, Some(Mode::ReadWrite(_))) {
+                TransactionState::FirstStatementFailed
             } else {
-                *guard = TransactionState::NotStarted(options.clone());
+                TransactionState::NotStarted(take(options))
+            };
+            if let TransactionState::Starting(_, notify) = replace(&mut *guard, next_state) {
+                drop(guard);
+                notify.notify_waiters();
             }
-            drop(guard);
-            notify.notify_waiters();
         }
     }
 
@@ -1046,10 +1041,8 @@ impl ReadContextTransactionSelector {
         let Some(mut guard) = self.lock_state() else {
             return;
         };
-        if let TransactionState::Starting(options, notify) = &*guard {
-            let notify = Arc::clone(notify);
-            let is_read_write = matches!(&options.mode, Some(Mode::ReadWrite(_)));
-            if is_read_write {
+        if let TransactionState::Starting(options, _) = &*guard {
+            let next_state = if matches!(&options.mode, Some(Mode::ReadWrite(_))) {
                 // If the initial statement in a ReadWrite transaction failed with a non-aborted error
                 // (e.g. InvalidArgument or syntax error), Spanner never started a transaction.
                 // Marking `FirstStatementFailed` ensures that if the application catches this error
@@ -1061,9 +1054,9 @@ impl ReadContextTransactionSelector {
                 // retrying with InlineBegin is still preferred to preserve single-hop efficiency, so
                 // we transition to `Failed` and let the runner perform a normal backoff retry.
                 if !is_aborted_or_emulator_error(error, is_emulator) {
-                    *guard = TransactionState::FirstStatementFailed;
+                    TransactionState::FirstStatementFailed
                 } else {
-                    *guard = TransactionState::Failed(TransactionStartFailure::from_error(error));
+                    TransactionState::Failed(TransactionStartFailure::from_error(error))
                 }
             } else {
                 tracing::debug!(
@@ -1073,10 +1066,12 @@ impl ReadContextTransactionSelector {
                     using the read-only transaction, configure `BeginTransactionOption::ExplicitBegin`. \
                     Error: {error:?}"
                 );
-                *guard = TransactionState::Failed(TransactionStartFailure::from_error(error));
+                TransactionState::Failed(TransactionStartFailure::from_error(error))
+            };
+            if let TransactionState::Starting(_, notify) = replace(&mut *guard, next_state) {
+                drop(guard);
+                notify.notify_waiters();
             }
-            drop(guard);
-            notify.notify_waiters();
         }
     }
 
@@ -1433,13 +1428,13 @@ impl ReadContext {
         statement: impl Into<Statement>,
         seqno: Option<i64>,
     ) -> impl Future<Output = Result<ResultSet>> + Send {
-        let statement = statement.into();
+        let mut statement = statement.into();
         Box::pin(async move {
             if let Some(info) = self.aborted_info() {
                 return Err(info.to_error());
             }
-            let gax_options = statement.gax_options().clone();
             let selector = self.selector().await?;
+            let gax_options = take(&mut statement.gax_options);
             let mut request = statement
                 .into_request()
                 .set_session(self.session_name.clone())
@@ -1463,13 +1458,13 @@ impl ReadContext {
         &self,
         read: impl Into<ReadRequest>,
     ) -> impl Future<Output = Result<ResultSet>> + Send {
-        let read = read.into();
+        let mut read = read.into();
         Box::pin(async move {
             if let Some(info) = self.aborted_info() {
                 return Err(info.to_error());
             }
-            let gax_options = read.gax_options.clone();
             let selector = self.selector().await?;
+            let gax_options = take(&mut read.gax_options);
             let mut request = read
                 .into_request()
                 .set_session(self.session_name.clone())
@@ -4673,7 +4668,10 @@ pub(crate) mod tests {
             .execute_query(Statement::builder("SELECT 1").build())
             .await?;
         assert_eq!(
-            result_set.affinity().pinned_entry_id(),
+            result_set
+                .affinity()
+                .expect("affinity present")
+                .pinned_entry_id(),
             Some(1),
             "ResultSet generated from MultiUse transaction must share the same pinned affinity"
         );
@@ -4708,7 +4706,7 @@ pub(crate) mod tests {
     }
 
     #[tokio_test_no_panics]
-    async fn single_use_read_only_transaction_affinity_present() -> crate::Result<()> {
+    async fn single_use_read_only_transaction_has_no_affinity() -> crate::Result<()> {
         use crate::statement::Statement;
         use gaxi::grpc::tonic::Response;
 
@@ -4724,24 +4722,9 @@ pub(crate) mod tests {
             .execute_query(Statement::builder("SELECT 1").build())
             .await?;
 
-        let affinity = result_set.affinity();
         assert!(
-            affinity.is_read_only(),
-            "SingleUse query ResultSet affinity must be ReadOnly"
-        );
-        assert_eq!(
-            affinity.pinned_entry_id(),
-            None,
-            "Initial pinned entry ID should be None"
-        );
-
-        affinity
-            .compare_and_set_entry_id(0, 505)
-            .expect("pin entry");
-        assert_eq!(
-            result_set.affinity().pinned_entry_id(),
-            Some(505),
-            "Pinned channel ID must be retained on the ResultSet for stream resumption"
+            result_set.affinity().is_none(),
+            "SingleUse query ResultSet must not allocate or pin channel affinity"
         );
 
         Ok(())

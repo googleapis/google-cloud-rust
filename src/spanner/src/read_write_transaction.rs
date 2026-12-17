@@ -180,6 +180,7 @@ impl ReadWriteTransactionBuilder {
     async fn begin<'a>(
         &self,
         session_name: String,
+        transaction_options: TransactionOptions,
         channel_target: impl Into<ChannelTarget<'a>>,
         request_options: RequestOptions,
         precommit_token_tracker: &PrecommitTokenTracker,
@@ -187,7 +188,7 @@ impl ReadWriteTransactionBuilder {
         let response = execute_begin_transaction(
             &self.client,
             session_name,
-            self.options.clone(),
+            transaction_options,
             self.transaction_tag.clone(),
             channel_target,
             request_options,
@@ -212,15 +213,17 @@ impl ReadWriteTransactionBuilder {
         let precommit_token_tracker = PrecommitTokenTracker::new();
         let transaction_selector = match self.begin_transaction_option {
             BeginTransactionOption::ExplicitBegin => {
-                let mut options = self.begin_gax_options.clone().unwrap_or_default();
+                let mut options = self.begin_gax_options.take().unwrap_or_default();
                 amend_gax_options(
                     self.client.leader_aware_routing_enabled(),
                     deadline,
                     &mut options,
                 );
 
+                let transaction_options = take(&mut self.options);
                 self.begin(
                     self.session_name.clone(),
+                    transaction_options,
                     &affinity,
                     options,
                     &precommit_token_tracker,
@@ -233,14 +236,6 @@ impl ReadWriteTransactionBuilder {
         };
 
         let tokio_handle = Handle::try_current().ok();
-        let drop_guard = ReadWriteTransactionDropGuard::new(
-            self.client.clone(),
-            self.session_name.clone(),
-            transaction_selector.clone(),
-            affinity.as_ref().map(Arc::clone),
-            self.rollback_gax_options,
-            tokio_handle,
-        );
 
         Ok(ReadWriteTransaction {
             inner: Arc::new(ReadWriteTransactionInner {
@@ -262,7 +257,9 @@ impl ReadWriteTransactionBuilder {
                 mutations: Mutex::new(Vec::new()),
                 begin_gax_options: self.begin_gax_options,
                 commit_gax_options: self.commit_gax_options,
-                drop_guard,
+                rollback_gax_options: self.rollback_gax_options,
+                tokio_handle,
+                rollback_disarmed: AtomicBool::new(false),
             }),
         })
     }
@@ -386,11 +383,17 @@ macro_rules! execute_with_retry {
     }};
 }
 
-/// RAII drop guard for read-write transactions.
+/// A read-write transaction.
+#[derive(Clone, Debug)]
+pub struct ReadWriteTransaction {
+    inner: Arc<ReadWriteTransactionInner>,
+}
+
+/// Shared state and RAII drop guard for [`ReadWriteTransaction`].
 ///
-/// When a [`ReadWriteTransaction`] is dropped without being committed or rolled back
-/// (for example, due to async cancellation via `tokio::time::timeout`, task abortion,
-/// early return, or panic), this guard releases held resources:
+/// When the last clone of a [`ReadWriteTransaction`] is dropped without being committed or
+/// rolled back (for example, due to async cancellation via `tokio::time::timeout`, task
+/// abortion, early return, or panic), its [`Drop`] implementation releases held resources:
 /// 1. Synchronously releases client-side channel pool active RW guard accounting, allowing
 ///    draining channels to close while preserving the pinned channel for routing.
 /// 2. Cleans up the transaction ID entry in [`LocationRouter`]'s affinity table.
@@ -419,38 +422,88 @@ macro_rules! execute_with_retry {
 ///      completes (commit, rollback, abort, or drop). Each retry attempt gets a new transaction ID from Spanner,
 ///      so location routing affinity is strictly scoped to a single transaction ID.
 #[derive(Debug)]
-struct ReadWriteTransactionDropGuard {
-    client: DatabaseClient,
-    session_name: String,
-    selector: ReadContextTransactionSelector,
-    affinity: Option<Arc<TransactionAffinity>>,
+struct ReadWriteTransactionInner {
+    context: ReadContext,
+    deadline: Option<Instant>,
+    seqno: AtomicI64,
+    max_commit_delay: Option<Duration>,
+    return_commit_stats: bool,
+    commit_priority: Priority,
+    mutations: Mutex<Vec<ProtoMutation>>,
+    begin_gax_options: Option<RequestOptions>,
+    commit_gax_options: Option<RequestOptions>,
     rollback_gax_options: Option<RequestOptions>,
     tokio_handle: Option<Handle>,
-    disarmed: AtomicBool,
+    rollback_disarmed: AtomicBool,
 }
 
-impl ReadWriteTransactionDropGuard {
-    fn new(
-        client: DatabaseClient,
-        session_name: String,
-        selector: ReadContextTransactionSelector,
-        affinity: Option<Arc<TransactionAffinity>>,
-        rollback_gax_options: Option<RequestOptions>,
-        tokio_handle: Option<Handle>,
-    ) -> Self {
-        Self {
-            client,
-            session_name,
-            selector,
-            affinity,
-            rollback_gax_options,
-            tokio_handle,
-            disarmed: AtomicBool::new(false),
+impl Drop for ReadWriteTransactionInner {
+    fn drop(&mut self) {
+        // Synchronously release client-side channel pool active RW guard accounting,
+        // allowing draining channels to close while preserving the pinned entry ID for routing.
+        // This runs unconditionally, even if the transaction never established a transaction ID
+        // (for example, if the initial statement failed or was cancelled before returning an ID).
+        if let Some(affinity) = &self.context.affinity {
+            affinity.release_rw_guard();
         }
-    }
 
-    fn disarm(&self) {
-        self.disarmed.store(true, Ordering::Release);
+        let Ok(Some(transaction_id)) = self.context.transaction_selector.get_id_no_wait() else {
+            return;
+        };
+
+        if *self.rollback_disarmed.get_mut() {
+            // Rollback was disarmed (e.g. committed, explicitly rolled back, or aborted).
+            // Location router affinity is cleaned up here if not already cleared.
+            self.context
+                .client
+                .clear_transaction_affinity_routing(Some(transaction_id.as_ref()));
+            return;
+        }
+
+        // We only reach this point if the transaction was not committed,
+        // rolled back, or aborted.
+        let handle = self
+            .tokio_handle
+            .take()
+            .or_else(|| Handle::try_current().ok());
+        let Some(handle) = handle else {
+            self.context
+                .client
+                .clear_transaction_affinity_routing(Some(transaction_id.as_ref()));
+            return;
+        };
+
+        let client = self.context.client.clone();
+        let session_name = take(&mut self.context.session_name);
+        let affinity = self.context.affinity.take();
+        let mut gax_options = self.rollback_gax_options.take().unwrap_or_default();
+        amend_gax_options_for_rollback(client.leader_aware_routing_enabled(), &mut gax_options);
+
+        let cleanup_guard = AffinityCleanupGuard {
+            client,
+            transaction_id,
+        };
+
+        let _ = catch_unwind(AssertUnwindSafe(move || {
+            handle.spawn(async move {
+                let cleanup_guard = cleanup_guard;
+                let request = RollbackRequest::default()
+                    .set_session(session_name)
+                    .set_transaction_id(cleanup_guard.transaction_id.clone());
+                // When location-aware routing is enabled, client.rollback calls pre_route_rollback
+                // (which routes to the tablet holding the locks using the transaction affinity)
+                // and post_route_rollback (which clears the transaction affinity upon completion).
+                // Channel pool affinity ensures routing over the same pinned channel.
+                let target = affinity.as_deref();
+                if let Err(error) = cleanup_guard
+                    .client
+                    .rollback(request, gax_options, target)
+                    .await
+                {
+                    debug!(%error, "Background rollback on drop failed");
+                }
+            });
+        }));
     }
 }
 
@@ -464,90 +517,6 @@ impl Drop for AffinityCleanupGuard {
         self.client
             .clear_transaction_affinity_routing(Some(self.transaction_id.as_ref()));
     }
-}
-
-impl Drop for ReadWriteTransactionDropGuard {
-    fn drop(&mut self) {
-        // Synchronously release client-side channel pool active RW guard accounting,
-        // allowing draining channels to close while preserving the pinned entry ID for routing.
-        // This runs unconditionally, even if the transaction never established a transaction ID
-        // (for example, if the initial statement failed or was cancelled before returning an ID).
-        if let Some(affinity) = &self.affinity {
-            affinity.release_rw_guard();
-        }
-
-        let Ok(Some(transaction_id)) = self.selector.get_id_no_wait() else {
-            return;
-        };
-
-        if *self.disarmed.get_mut() {
-            // Rollback was disarmed (e.g. committed, explicitly rolled back, or aborted).
-            // Location router affinity is cleaned up here if not already cleared.
-            self.client
-                .clear_transaction_affinity_routing(Some(transaction_id.as_ref()));
-            return;
-        }
-
-        // We only reach this point if the transaction was not committed,
-        // rolled back, or aborted.
-        let handle = self
-            .tokio_handle
-            .take()
-            .or_else(|| Handle::try_current().ok());
-        let Some(handle) = handle else {
-            self.client
-                .clear_transaction_affinity_routing(Some(transaction_id.as_ref()));
-            return;
-        };
-
-        let client = self.client.clone();
-        let session_name = take(&mut self.session_name);
-        let affinity = self.affinity.take();
-        let mut gax_options = self.rollback_gax_options.take().unwrap_or_default();
-        amend_gax_options_for_rollback(client.leader_aware_routing_enabled(), &mut gax_options);
-
-        let cleanup_guard = AffinityCleanupGuard {
-            client: client.clone(),
-            transaction_id,
-        };
-
-        let _ = catch_unwind(AssertUnwindSafe(move || {
-            handle.spawn(async move {
-                let _cleanup_guard = cleanup_guard;
-                let request = RollbackRequest::default()
-                    .set_session(session_name)
-                    .set_transaction_id(_cleanup_guard.transaction_id.clone());
-                // When location-aware routing is enabled, client.rollback calls pre_route_rollback
-                // (which routes to the tablet holding the locks using the transaction affinity)
-                // and post_route_rollback (which clears the transaction affinity upon completion).
-                // Channel pool affinity ensures routing over the same pinned channel.
-                let target = affinity.as_deref();
-                if let Err(error) = client.rollback(request, gax_options, target).await {
-                    debug!(%error, "Background rollback on drop failed");
-                }
-            });
-        }));
-    }
-}
-
-/// A read-write transaction.
-#[derive(Clone, Debug)]
-pub struct ReadWriteTransaction {
-    inner: Arc<ReadWriteTransactionInner>,
-}
-
-#[derive(Debug)]
-struct ReadWriteTransactionInner {
-    context: ReadContext,
-    deadline: Option<Instant>,
-    seqno: AtomicI64,
-    max_commit_delay: Option<Duration>,
-    return_commit_stats: bool,
-    commit_priority: Priority,
-    mutations: Mutex<Vec<ProtoMutation>>,
-    begin_gax_options: Option<crate::RequestOptions>,
-    commit_gax_options: Option<crate::RequestOptions>,
-    drop_guard: ReadWriteTransactionDropGuard,
 }
 
 impl ReadWriteTransaction {
@@ -617,14 +586,14 @@ impl ReadWriteTransaction {
         Box::pin(self.execute_update_inner(statement.into())).await
     }
 
-    async fn execute_update_inner(&self, statement: Statement) -> Result<i64> {
+    async fn execute_update_inner(&self, mut statement: Statement) -> Result<i64> {
         if let Some(info) = self.aborted_info() {
             return Err(info.to_error());
         }
-        let mut gax_options = statement.gax_options().clone();
-        self.amend_gax_options(&mut gax_options);
         let seqno = self.inner.seqno.fetch_add(1, Ordering::SeqCst);
         let selector = self.inner.context.selector().await?;
+        let mut gax_options = take(&mut statement.gax_options);
+        self.amend_gax_options(&mut gax_options);
         let mut request = statement
             .into_request()
             .set_session(self.inner.context.session_name.clone())
@@ -849,7 +818,7 @@ impl ReadWriteTransaction {
 
     /// Disarms the automatic rollback-on-drop guard.
     pub(crate) fn disarm_rollback(&self) {
-        self.inner.drop_guard.disarm();
+        self.inner.rollback_disarmed.store(true, Ordering::Release);
     }
 
     /// Commits the transaction.
@@ -895,8 +864,12 @@ impl ReadWriteTransaction {
 
         let request = self.build_commit_request(transaction_id.clone(), mutations, precommit_token);
 
-        let mut gax_options = self.inner.commit_gax_options.clone().unwrap_or_default();
-        self.amend_gax_options(&mut gax_options);
+        let build_commit_gax_options = || {
+            let mut gax_options = self.inner.commit_gax_options.clone().unwrap_or_default();
+            self.amend_gax_options(&mut gax_options);
+            gax_options
+        };
+        let gax_options = build_commit_gax_options();
 
         // Disarm rollback immediately before sending the commit RPC.
         // Once commit is dispatched, the transaction must not be rolled back.
@@ -909,7 +882,12 @@ impl ReadWriteTransaction {
             self.affinity(),
             &self.inner.context.precommit_token_tracker,
             |error| self.inner.context.record_if_aborted(error),
-            |token| self.build_retry_commit_request(transaction_id, token),
+            |token| {
+                (
+                    self.build_retry_commit_request(transaction_id, token),
+                    build_commit_gax_options(),
+                )
+            },
         )
         .await
     }
@@ -938,12 +916,7 @@ impl ReadWriteTransaction {
             .set_session(self.inner.context.session_name.clone())
             .set_transaction_id(transaction_id);
 
-        let mut gax_options = self
-            .inner
-            .drop_guard
-            .rollback_gax_options
-            .clone()
-            .unwrap_or_default();
+        let mut gax_options = self.inner.rollback_gax_options.clone().unwrap_or_default();
         amend_gax_options_for_rollback(
             self.inner.context.client.leader_aware_routing_enabled(),
             &mut gax_options,
@@ -5550,7 +5523,10 @@ mod tests {
             .execute_query(Statement::builder("SELECT 1").build())
             .await?;
         assert_eq!(
-            result_set.affinity().pinned_entry_id(),
+            result_set
+                .affinity()
+                .expect("affinity present")
+                .pinned_entry_id(),
             Some(1),
             "ResultSet generated from ReadWrite transaction must share the same pinned affinity"
         );
@@ -6491,7 +6467,7 @@ mod tests {
         }
         assert!(
             affinity_cleared,
-            "ReadWriteTransactionDropGuard must clear location router affinity after rollback completes"
+            "ReadWriteTransaction drop must clear location router affinity after rollback completes"
         );
         assert_eq!(
             router.affinity_count(),
@@ -6690,17 +6666,32 @@ mod tests {
         });
         drop(runtime);
 
-        // Construct guard with tokio_handle: None on a thread without Tokio runtime.
+        // Construct transaction inner state with tokio_handle: None on a thread without Tokio runtime.
         let join_result = thread::spawn(move || {
-            let guard = ReadWriteTransactionDropGuard::new(
-                database_client,
-                "test-session".to_string(),
-                selector,
-                Some(affinity),
-                None,
-                None,
-            );
-            drop(guard);
+            let transaction_inner = ReadWriteTransactionInner {
+                context: ReadContext {
+                    session_name: "test-session".to_string(),
+                    client: database_client,
+                    transaction_selector: selector,
+                    precommit_token_tracker: PrecommitTokenTracker::new(),
+                    transaction_tag: None,
+                    begin_transaction_request_options: None,
+                    affinity: Some(affinity),
+                    aborted_state: AbortedState::new(),
+                },
+                deadline: None,
+                seqno: AtomicI64::new(1),
+                max_commit_delay: None,
+                return_commit_stats: false,
+                commit_priority: Priority::Unspecified,
+                mutations: Mutex::new(Vec::new()),
+                begin_gax_options: None,
+                commit_gax_options: None,
+                rollback_gax_options: None,
+                tokio_handle: None,
+                rollback_disarmed: AtomicBool::new(false),
+            };
+            drop(transaction_inner);
         })
         .join();
 
@@ -7233,7 +7224,7 @@ mod tests {
         }
         assert!(
             affinity_cleared,
-            "ReadWriteTransactionDropGuard must clear location router affinity after rollback completes"
+            "ReadWriteTransaction drop must clear location router affinity after rollback completes"
         );
         assert_eq!(
             router.affinity_count(),
