@@ -13,8 +13,8 @@
 // limitations under the License.
 
 use super::csek_test_helpers::{
-    TEST_CSEK_KEY, assert_key_absent, assert_telemetry_omits_key, default_debug_targets,
-    summarize_events, summarize_spans,
+    TEST_CSEK_KEY, assert_error_omits_key, assert_key_absent, assert_span_request_omits_key,
+    assert_telemetry_omits_key, default_debug_targets, summarize_events, summarize_spans,
 };
 use base64::{
     Engine,
@@ -182,4 +182,114 @@ fn assert_recorded_key_panics(source: &str, field: &str, emit: impl FnOnce()) {
     assert!(msg.contains("key substring"), "{msg}");
     assert!(msg.contains(source), "{msg}");
     assert!(msg.contains(field), "{msg}");
+}
+
+#[test]
+fn assert_error_omits_key_checks_display_and_debug() {
+    struct DualFormatError {
+        display: String,
+        debug: String,
+    }
+    impl std::fmt::Display for DualFormatError {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str(&self.display)
+        }
+    }
+    impl std::fmt::Debug for DualFormatError {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str(&self.debug)
+        }
+    }
+
+    // Arrange
+    let encoded = BASE64_STANDARD.encode(TEST_CSEK_KEY);
+    let ok_err = DualFormatError {
+        display: "request failed".into(),
+        debug: "DualFormatError { code: 404 }".into(),
+    };
+    let display_key_err = DualFormatError {
+        display: format!("key={encoded}"),
+        debug: "DualFormatError { code: 404 }".into(),
+    };
+    let debug_key_err = DualFormatError {
+        display: "request failed".into(),
+        debug: format!("DualFormatError {{ key: \"{encoded}\" }}"),
+    };
+
+    // Act & Assert
+    assert_error_omits_key(&ok_err);
+
+    for (label, err) in [("Display", display_key_err), ("Debug", debug_key_err)] {
+        let panic = std::panic::catch_unwind(|| assert_error_omits_key(&err))
+            .expect_err("assert_error_omits_key should panic");
+        let msg = panic
+            .downcast_ref::<String>()
+            .expect("assert_error_omits_key should panic with a formatted String");
+        assert!(msg.contains("key substring"), "{label}: {msg}");
+    }
+}
+
+#[test]
+fn assert_span_request_omits_key_validates_request_field() {
+    let encoded = BASE64_STANDARD.encode(TEST_CSEK_KEY);
+    let guard = TestLayer::initialize_with_filter(default_debug_targets());
+
+    // 1. Valid request field with the censored placeholder passes.
+    let _span = tracing::debug_span!(
+        "valid_span",
+        request = "Request { encryption_key_bytes: \"[censored]\" }"
+    );
+    let spans = TestLayer::capture(&guard);
+    assert_span_request_omits_key(&spans[0]);
+
+    // 2. Missing `request` field panics.
+    let _span = tracing::debug_span!("missing_request_span");
+    let spans = TestLayer::capture(&guard);
+    let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        assert_span_request_omits_key(&spans[0])
+    }))
+    .expect_err("missing request field should panic");
+    let msg = panic
+        .downcast_ref::<String>()
+        .expect("missing request field should panic with a formatted String");
+    assert!(msg.contains("missing string `request` field"), "{msg}");
+    assert!(msg.contains("missing_request_span"), "{msg}");
+
+    // 3. Non-string `request` field panics.
+    let _span = tracing::debug_span!("non_string_request_span", request = 42_i64);
+    let spans = TestLayer::capture(&guard);
+    let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        assert_span_request_omits_key(&spans[0])
+    }))
+    .expect_err("non-string request field should panic");
+    let msg = panic
+        .downcast_ref::<String>()
+        .expect("non-string request field should panic with a formatted String");
+    assert!(msg.contains("missing string `request` field"), "{msg}");
+
+    // 4. Key present in `request` panics even when the placeholder is present.
+    let with_key =
+        format!("Request {{ encryption_key_bytes: \"[censored]\", extra: \"{encoded}\" }}");
+    let _span = tracing::debug_span!("key_in_request_span", request = %with_key);
+    let spans = TestLayer::capture(&guard);
+    let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        assert_span_request_omits_key(&spans[0])
+    }))
+    .expect_err("key in request field should panic");
+    let msg = panic
+        .downcast_ref::<String>()
+        .expect("key in request field should panic with a formatted String");
+    assert!(msg.contains("key substring"), "{msg}");
+
+    // 5. Missing placeholder panics.
+    let _span = tracing::debug_span!("no_placeholder_span", request = "Request {}");
+    let spans = TestLayer::capture(&guard);
+    let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        assert_span_request_omits_key(&spans[0])
+    }))
+    .expect_err("missing placeholder should panic");
+    let msg = panic
+        .downcast_ref::<String>()
+        .expect("missing placeholder should panic with a formatted String");
+    assert!(msg.contains("Request {}"), "{msg}");
 }
