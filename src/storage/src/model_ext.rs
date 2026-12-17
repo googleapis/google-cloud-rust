@@ -338,6 +338,83 @@ pub(crate) enum RequestedRange {
     Segment { offset: u64, limit: u64 },
 }
 
+/// Formats a [`CommonObjectRequestParams`][crate::model::CommonObjectRequestParams]
+/// with `"[censored]"` for the encryption key bytes.
+pub(crate) struct DebugCommonObjectRequestParams<'a>(
+    pub(crate) &'a crate::model::CommonObjectRequestParams,
+);
+
+impl std::fmt::Debug for DebugCommonObjectRequestParams<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let crate::model::CommonObjectRequestParams {
+            encryption_algorithm,
+            encryption_key_bytes: _,
+            encryption_key_sha256_bytes,
+            _unknown_fields,
+        } = self.0;
+        let mut debug_struct = f.debug_struct("CommonObjectRequestParams");
+        debug_struct
+            .field("encryption_algorithm", encryption_algorithm)
+            .field("encryption_key_bytes", &"[censored]")
+            .field("encryption_key_sha256_bytes", encryption_key_sha256_bytes);
+        if !_unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", _unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+/// Wraps optional request parameters so [`Debug`][std::fmt::Debug] formats the
+/// encryption key bytes as `"[censored]"`.
+pub(crate) fn debug_common_object_request_params(
+    params: &Option<crate::model::CommonObjectRequestParams>,
+) -> Option<DebugCommonObjectRequestParams<'_>> {
+    params.as_ref().map(DebugCommonObjectRequestParams)
+}
+
+/// Formats a [`ReadObjectRequest`][crate::model::ReadObjectRequest] with
+/// `"[censored]"` for its encryption key bytes.
+pub(crate) struct DebugReadObjectRequest<'a>(pub(crate) &'a crate::model::ReadObjectRequest);
+
+impl std::fmt::Debug for DebugReadObjectRequest<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let crate::model::ReadObjectRequest {
+            bucket,
+            object,
+            generation,
+            read_offset,
+            read_limit,
+            if_generation_match,
+            if_generation_not_match,
+            if_metageneration_match,
+            if_metageneration_not_match,
+            common_object_request_params,
+            read_mask,
+            _unknown_fields,
+        } = self.0;
+        let mut debug_struct = f.debug_struct("ReadObjectRequest");
+        debug_struct
+            .field("bucket", bucket)
+            .field("object", object)
+            .field("generation", generation)
+            .field("read_offset", read_offset)
+            .field("read_limit", read_limit)
+            .field("if_generation_match", if_generation_match)
+            .field("if_generation_not_match", if_generation_not_match)
+            .field("if_metageneration_match", if_metageneration_match)
+            .field("if_metageneration_not_match", if_metageneration_not_match)
+            .field(
+                "common_object_request_params",
+                &debug_common_object_request_params(common_object_request_params),
+            )
+            .field("read_mask", read_mask);
+        if !_unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", _unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
 /// Represents the parameters of a [WriteObject] request.
 ///
 /// This type is only used in mocks of the `Storage` client.
@@ -358,7 +435,7 @@ pub struct WriteObjectRequest {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::csek_test_helpers::{TEST_CSEK_KEY, assert_key_absent};
+    use crate::csek_test_helpers::{TEST_CSEK_KEY, assert_debug_omits_key, assert_key_absent};
     use crate::model::ReadObjectRequest;
     use base64::{Engine, prelude::BASE64_STANDARD};
     use test_case::test_case;
@@ -503,6 +580,95 @@ pub(crate) mod tests {
         assert_key_absent(&compact);
         assert_key_absent(&pretty);
         assert_eq!(key.to_string(), key_base64);
+        Ok(())
+    }
+
+    #[test]
+    fn test_read_object_request_debug_format() -> Result {
+        // Arrange
+        let params = crate::model::CommonObjectRequestParams::from(KeyAes256::new(&TEST_CSEK_KEY)?);
+        let plain_req = ReadObjectRequest::new()
+            .set_bucket("projects/_/buckets/test-bucket")
+            .set_object("test-object")
+            .set_generation(1)
+            .set_read_offset(2)
+            .set_read_limit(3)
+            .set_if_generation_match(4)
+            .set_if_generation_not_match(5)
+            .set_if_metageneration_match(6)
+            .set_if_metageneration_not_match(7)
+            .set_read_mask(wkt::FieldMask::default().set_paths(["name"]));
+        let encrypted_req = plain_req.clone().set_common_object_request_params(params);
+        let mut expected_req = encrypted_req.clone();
+        expected_req
+            .common_object_request_params
+            .as_mut()
+            .expect("common_object_request_params should be set")
+            .encryption_key_bytes = bytes::Bytes::new();
+
+        // Act & Assert
+        assert_eq!(
+            format!("{:?}", DebugReadObjectRequest(&plain_req)),
+            format!("{plain_req:?}")
+        );
+        assert_eq!(
+            format!("{:#?}", DebugReadObjectRequest(&plain_req)),
+            format!("{plain_req:#?}")
+        );
+
+        let formatted = DebugReadObjectRequest(&encrypted_req);
+        assert_debug_omits_key(&formatted);
+        assert_eq!(
+            format!("{formatted:?}"),
+            format!("{expected_req:?}").replace(
+                "encryption_key_bytes: b\"\"",
+                "encryption_key_bytes: \"[censored]\""
+            )
+        );
+        assert_eq!(
+            format!("{formatted:#?}"),
+            format!("{expected_req:#?}").replace(
+                "encryption_key_bytes: b\"\"",
+                "encryption_key_bytes: \"[censored]\""
+            )
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn test_debug_format_includes_unknown_fields() -> Result {
+        // Arrange
+        let key_b64 = BASE64_STANDARD.encode(TEST_CSEK_KEY);
+        let params: crate::model::CommonObjectRequestParams =
+            serde_json::from_value(serde_json::json!({
+                "encryptionAlgorithm": "AES256",
+                "encryptionKeyBytes": key_b64,
+                "extraParamField": "extra-param-value",
+            }))?;
+        let req: ReadObjectRequest = serde_json::from_value(serde_json::json!({
+            "bucket": "projects/_/buckets/test-bucket",
+            "object": "test-object",
+            "commonObjectRequestParams": {
+                "encryptionAlgorithm": "AES256",
+                "encryptionKeyBytes": key_b64,
+            },
+            "extraRequestField": "extra-request-value",
+        }))?;
+
+        // Act & Assert
+        let formatted_params = DebugCommonObjectRequestParams(&params);
+        assert_debug_omits_key(&formatted_params);
+        let params_debug = format!("{formatted_params:?}");
+        assert!(params_debug.contains("_unknown_fields"), "{params_debug}");
+        assert!(params_debug.contains("extraParamField"), "{params_debug}");
+        assert!(params_debug.contains("extra-param-value"), "{params_debug}");
+
+        let formatted_req = DebugReadObjectRequest(&req);
+        assert_debug_omits_key(&formatted_req);
+        let req_debug = format!("{formatted_req:?}");
+        assert!(req_debug.contains("_unknown_fields"), "{req_debug}");
+        assert!(req_debug.contains("extraRequestField"), "{req_debug}");
+        assert!(req_debug.contains("extra-request-value"), "{req_debug}");
         Ok(())
     }
 }

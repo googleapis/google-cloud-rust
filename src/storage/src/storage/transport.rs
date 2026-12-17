@@ -88,7 +88,14 @@ impl Storage {
         reader.response().await
     }
 
-    #[tracing::instrument(name = "read_object", level = tracing::Level::DEBUG, ret, err(Debug))]
+    #[tracing::instrument(
+        name = "read_object",
+        level = tracing::Level::DEBUG,
+        ret,
+        err(Debug),
+        skip(request),
+        fields(request = ?crate::model_ext::DebugReadObjectRequest(&request))
+    )]
     async fn read_object_tracing(
         &self,
         request: ReadObjectRequest,
