@@ -19,7 +19,7 @@ use crate::query::query_handle::CachedData;
 use crate::query::{CompleteQuery, Row, Schema};
 use arrow::record_batch::RecordBatch;
 use google_cloud_bigquery_v2::client::JobService;
-use google_cloud_bigquery_v2::model::{GetQueryResultsRequest, JobReference};
+use google_cloud_bigquery_v2::model::{GetQueryResultsRequest, JobReference, TableSchema};
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -74,6 +74,12 @@ enum PaginationState {
     PageToken(String),
     /// All pages have been fetched.
     Done,
+}
+
+struct FetchedPage {
+    rows: Vec<wkt::Struct>,
+    schema: Option<TableSchema>,
+    next_token: Option<String>,
 }
 
 impl RowIterator {
@@ -226,6 +232,10 @@ impl RowIterator {
             if let Some(ref mut arrow_reader) = self.arrow_reader {
                 match arrow_reader.next_record_batch().await {
                     Ok(Some(batch)) => {
+                        if self.schema.len() == 0 {
+                            self.schema =
+                                Arc::new(Schema::from_arrow_schema_ref(batch.schema_ref()));
+                        }
                         self.current_batch = Some(Arc::new(batch));
                         self.row_index = 0;
                         continue;
@@ -265,7 +275,7 @@ impl RowIterator {
             "only queries with a job reference should have page tokens and can fetch more pages",
         );
 
-        let (fetched_rows, next_token) = Self::fetch_page(
+        let page = Self::fetch_page(
             &self.job_service,
             &self.options,
             job_ref,
@@ -273,13 +283,18 @@ impl RowIterator {
             token,
         )
         .await?;
-        self.pagination = match next_token {
-            Some(next) if !(fetched_rows.is_empty() && Some(next.as_str()) == token) => {
+        if let Some(schema) = page.schema
+            && !schema.fields.is_empty()
+        {
+            self.schema = Arc::new(Schema::new(schema));
+        }
+        self.pagination = match page.next_token {
+            Some(next) if !(page.rows.is_empty() && Some(next.as_str()) == token) => {
                 PaginationState::PageToken(next)
             }
             _ => PaginationState::Done,
         };
-        self.rows.extend(fetched_rows);
+        self.rows.extend(page.rows);
         Ok(())
     }
 
@@ -290,7 +305,7 @@ impl RowIterator {
         job_ref: &JobReference,
         page_size: Option<u32>,
         token: Option<&str>,
-    ) -> Result<(Vec<wkt::Struct>, Option<String>)> {
+    ) -> Result<FetchedPage> {
         let mut req = GetQueryResultsRequest::new()
             .set_project_id(job_ref.project_id.clone())
             .set_or_clear_max_results(page_size)
@@ -313,13 +328,17 @@ impl RowIterator {
             .send()
             .await?;
 
-        let page_token = if res.page_token.is_empty() {
+        let next_token = if res.page_token.is_empty() {
             None
         } else {
             Some(res.page_token)
         };
 
-        Ok((res.rows, page_token))
+        Ok(FetchedPage {
+            rows: res.rows,
+            schema: res.schema,
+            next_token,
+        })
     }
 }
 
@@ -1295,6 +1314,92 @@ mod tests {
         q.metadata.total_rows = Some(10);
 
         let mut iter = q.read();
+        assert!(iter.next().await.is_none(), "{iter:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_row_iterator_updates_schema_from_rest_page() -> TestResult {
+        use crate::datatypes::Range;
+        use google_cloud_type::model::Date;
+
+        let rest_schema = TableSchema::new().set_fields([TableFieldSchema::new()
+            .set_name("r")
+            .set_type("RANGE")
+            .set_mode("NULLABLE")]);
+
+        let mut mock = MockJobService::new();
+        mock.expect_get_query_results()
+            .times(1)
+            .returning(move |req, _| {
+                assert_eq!(req.page_token, "tok_page_2");
+                let res = GetQueryResultsResponse::new()
+                    .set_schema(rest_schema.clone())
+                    .set_rows(vec![create_test_row("[2026-05-28, 2026-05-29)")]);
+                Ok(Response::from(res))
+            });
+
+        let mut q = create_test_complete_query(
+            create_job_service(mock),
+            Some(create_test_job_ref()),
+            vec![],
+            Some("tok_page_2".to_string()),
+        );
+        q.metadata.schema = None;
+
+        let mut iter = q.read();
+        let row = iter.next().await.expect("row 1")?;
+        let range: Range<Date> = row.get("r")?;
+        assert_eq!(
+            range,
+            Range::new()
+                .set_start(Date::new().set_year(2026).set_month(5).set_day(28))
+                .set_end(Date::new().set_year(2026).set_month(5).set_day(29))
+        );
+        assert!(iter.next().await.is_none(), "{iter:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_row_iterator_updates_schema_from_storage_read_batch() -> TestResult {
+        use crate::query::storage_reader::tests::{
+            arrow_batch_response, arrow_schema_response, encode_int64_schema_and_batch,
+        };
+        use crate::query::tests::MockRead;
+        use google_cloud_gax::streaming::ResponseStream;
+        use tokio::sync::mpsc;
+
+        let (schema_bytes, batch_bytes) =
+            encode_int64_schema_and_batch(vec![42, 43]).map_err(|e| anyhow::anyhow!("{e}"))?;
+        let (tx, rx) = mpsc::channel(2);
+        tx.send(Ok(arrow_schema_response(schema_bytes))).await?;
+        tx.send(Ok(arrow_batch_response(batch_bytes))).await?;
+        drop(tx);
+
+        let mut mock_job = MockJobService::new();
+        mock_job.expect_get_query_results().never();
+
+        let mut mock_read = MockRead::new();
+        mock_read
+            .expect_read_rows()
+            .times(1)
+            .return_once(move |_, _| Ok(ResponseStream::from(rx)));
+
+        let mut q = create_test_complete_query(
+            create_job_service(mock_job),
+            Some(create_test_job_ref()),
+            vec![],
+            Some("tok_1".to_string()),
+        );
+        q.metadata.schema = None;
+        q.metadata.total_rows = Some(20_000);
+        q.read_client = Some(Arc::new(crate::client::Read::from_stub(mock_read)));
+
+        let mut iter = q.read();
+        let row1 = iter.next().await.expect("row 1")?;
+        assert_eq!(row1.get::<i64>("number")?, 42);
+        let row2 = iter.next().await.expect("row 2")?;
+        assert_eq!(row2.get::<i64>("number")?, 43);
         assert!(iter.next().await.is_none(), "{iter:?}");
         Ok(())
     }

@@ -758,3 +758,50 @@ pub async fn query_client_polled_large_result() -> Result<()> {
 
     Ok(())
 }
+
+// Regression test for spilled inline results (>10 MB) where `jobs.query` omits
+// inline rows/batch and `RowIterator` must populate schema from subsequent pages.
+pub async fn query_client_spilled_result(format: QueryResultsFormat) -> Result<()> {
+    let project_id = project_id()?;
+    let bq = BigQuery::builder().build().await?;
+
+    let expected_rows: u64 = 35_000;
+    // Generate ~18 MB of incompressible data so even Zstd-compressed Arrow spills
+    // past the 10 MB inline response limit.
+    let sql = format!(
+        "SELECT x, \
+                CONCAT( \
+                    TO_HEX(SHA256(CONCAT(CAST(x AS STRING), 'a'))), \
+                    TO_HEX(SHA256(CONCAT(CAST(x AS STRING), 'b'))), \
+                    TO_HEX(SHA256(CONCAT(CAST(x AS STRING), 'c'))), \
+                    TO_HEX(SHA256(CONCAT(CAST(x AS STRING), 'd'))), \
+                    TO_HEX(SHA256(CONCAT(CAST(x AS STRING), 'e'))), \
+                    TO_HEX(SHA256(CONCAT(CAST(x AS STRING), 'f'))), \
+                    TO_HEX(SHA256(CONCAT(CAST(x AS STRING), 'g'))), \
+                    TO_HEX(SHA256(CONCAT(CAST(x AS STRING), 'h'))) \
+                ) AS pad \
+         FROM UNNEST(GENERATE_ARRAY(1, {expected_rows})) AS x"
+    );
+
+    let query = bq
+        .query(sql)
+        .with_project_id(project_id)
+        .with_format(format)
+        .set_use_query_cache(false)
+        .set_labels(vec![(INSTANCE_LABEL, "true")])
+        .until_done()
+        .await?;
+
+    assert_eq!(query.metadata().total_rows, Some(expected_rows));
+
+    let mut rows = query.read();
+    let first = rows.next().await.expect("first row must exist")?;
+    assert_eq!(first.get::<i64>("x")?, 1);
+    let mut count = 1u64;
+    while let Some(_row) = rows.next().await.transpose()? {
+        count += 1;
+    }
+    assert_eq!(count, expected_rows);
+
+    Ok(())
+}
