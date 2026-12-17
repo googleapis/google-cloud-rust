@@ -23,6 +23,7 @@ use crate::model::{
 use crate::query::query_handle::build_get_job;
 use google_cloud_bigquery_v2::client::JobService;
 use google_cloud_bigquery_v2::model::JobReference;
+use google_cloud_gax::options::RequestOptionsBuilder;
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct ReadSessionInfo {
@@ -66,6 +67,7 @@ pub(crate) async fn try_create_read_session(
     let session = read_client
         .create_read_session()
         .with_options(options.clone())
+        .with_idempotency(true)
         .set_parent(format!("projects/{}", job_ref.project_id))
         .set_read_session(
             ReadSession::new()
@@ -138,6 +140,7 @@ mod tests {
             .return_once(move |req, opts| {
                 assert_eq!(req.parent, "projects/billing-proj");
                 assert_eq!(opts.quota_project().as_deref(), Some("quota-proj"));
+                assert_eq!(opts.idempotent(), Some(true));
                 let session_req = req.read_session.expect("read_session must be set");
                 assert_eq!(
                     session_req.table,
