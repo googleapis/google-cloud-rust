@@ -379,17 +379,17 @@ members = [
   "tests/crypto-providers/auth-without-default",
   "tests/crypto-providers/gaxi-with-aws-lc-rs",
   "tests/crypto-providers/gaxi-with-default",
-  "tests/crypto-providers/gaxi-with-ring",
+  "tests/crypto-providers/gaxi-with-graviola",
   "tests/crypto-providers/idtoken-with-aws-lc-rs",
   "tests/crypto-providers/idtoken-with-default",
   # excluded because jsonwebtoken cannot have two backends:
   # "tests/crypto-providers/idtoken-with-rust-crypto",
   "tests/crypto-providers/secret-manager-with-aws-lc-rs",
   "tests/crypto-providers/secret-manager-with-default",
-  "tests/crypto-providers/secret-manager-with-ring",
+  "tests/crypto-providers/secret-manager-with-graviola",
   "tests/crypto-providers/storage-with-aws-lc-rs",
   "tests/crypto-providers/storage-with-default",
-  "tests/crypto-providers/storage-with-ring",
+  "tests/crypto-providers/storage-with-graviola",
   "tests/crypto-providers/test-auth",
   "tests/crypto-providers/test-gaxi",
   "tests/crypto-providers/test-metadata",
@@ -472,6 +472,7 @@ rand                  = { default-features = false, version = "0.10" }
 p256                  = { default-features = false, version = "0.14" }
 rust_decimal          = { default-features = false, version = "1.42.0", features = ["std"] }
 rustls                = { default-features = false, version = "0.23.38" }
+rustls-graviola       = { default-features = false, version = "0.4.6" }
 rustls-pki-types      = { default-features = false, version = "1.14" }
 semver                = { default-features = false, version = "1.0.28" }
 serde                 = { default-features = false, version = "1.0.228", features = ["serde_derive"] }
