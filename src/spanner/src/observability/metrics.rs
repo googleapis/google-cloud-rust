@@ -828,13 +828,11 @@ impl Observability {
     where
         Fut: Future<Output = crate::Result<T>>,
     {
-        if !self.is_enabled() {
-            return fut.await;
-        }
-        let start_time = Instant::now();
+        let start_time = self.is_enabled().then(Instant::now);
         let result = fut.await;
-        let elapsed = start_time.elapsed();
-        self.record_operation(method, elapsed, result.as_ref().err());
+        if let Some(start_time) = start_time {
+            self.record_operation(method, start_time.elapsed(), result.as_ref().err());
+        }
         result
     }
 

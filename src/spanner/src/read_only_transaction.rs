@@ -1400,7 +1400,7 @@ macro_rules! execute_stream_with_retry {
         // as an unexpected cancellation.
         let mut start_guard =
             LazyTransactionStartGuard::new(is_starting.then(|| $self.transaction_selector.clone()));
-        let result = Box::pin(ResultSet::create(ResultSetParams {
+        let result = ResultSet::create(ResultSetParams {
             transaction_selector: Some($self.transaction_selector.clone()),
             precommit_token_tracker: $self.precommit_token_tracker.clone(),
             client: $self.client.clone(),
@@ -1409,7 +1409,7 @@ macro_rules! execute_stream_with_retry {
             method_name: $method_name,
             affinity: $self.affinity.as_ref().map(Arc::clone),
             aborted_state: $self.aborted_state.clone(),
-        }))
+        })
         .await;
 
         if is_starting {
@@ -1426,53 +1426,64 @@ macro_rules! execute_stream_with_retry {
 }
 
 impl ReadContext {
-    pub(crate) async fn execute_query(
+    // Box stream initialization so `execute_query` callers do not inline `ExecuteSqlRequest`
+    // and `ResultSet::create` state.
+    pub(crate) fn execute_query(
         &self,
         statement: impl Into<Statement>,
         seqno: Option<i64>,
-    ) -> Result<ResultSet> {
-        if let Some(info) = self.aborted_info() {
-            return Err(info.to_error());
-        }
+    ) -> impl Future<Output = Result<ResultSet>> + Send {
         let statement = statement.into();
-        let gax_options = statement.gax_options().clone();
-        let selector = self.selector().await?;
-        let mut request = statement
-            .into_request()
-            .set_session(self.session_name.clone())
-            .set_transaction(selector)
-            .set_seqno(seqno.unwrap_or(0));
-        request.request_options = self.amend_request_options(request.request_options);
+        Box::pin(async move {
+            if let Some(info) = self.aborted_info() {
+                return Err(info.to_error());
+            }
+            let gax_options = statement.gax_options().clone();
+            let selector = self.selector().await?;
+            let mut request = statement
+                .into_request()
+                .set_session(self.session_name.clone())
+                .set_transaction(selector)
+                .set_seqno(seqno.unwrap_or(0));
+            request.request_options = self.amend_request_options(request.request_options);
 
-        execute_stream_with_retry!(
-            self,
-            request,
-            gax_options,
-            StreamOperation::Query,
-            "ExecuteStreamingSql"
-        )
+            execute_stream_with_retry!(
+                self,
+                request,
+                gax_options,
+                StreamOperation::Query,
+                "ExecuteStreamingSql"
+            )
+        })
     }
 
-    pub(crate) async fn execute_read(&self, read: impl Into<ReadRequest>) -> Result<ResultSet> {
-        if let Some(info) = self.aborted_info() {
-            return Err(info.to_error());
-        }
+    // Box stream initialization so `execute_read` callers do not inline `ReadRequest`
+    // and `ResultSet::create` state.
+    pub(crate) fn execute_read(
+        &self,
+        read: impl Into<ReadRequest>,
+    ) -> impl Future<Output = Result<ResultSet>> + Send {
         let read = read.into();
-        let gax_options = read.gax_options.clone();
-        let selector = self.selector().await?;
-        let mut request = read
-            .into_request()
-            .set_session(self.session_name.clone())
-            .set_transaction(selector);
-        request.request_options = self.amend_request_options(request.request_options);
+        Box::pin(async move {
+            if let Some(info) = self.aborted_info() {
+                return Err(info.to_error());
+            }
+            let gax_options = read.gax_options.clone();
+            let selector = self.selector().await?;
+            let mut request = read
+                .into_request()
+                .set_session(self.session_name.clone())
+                .set_transaction(selector);
+            request.request_options = self.amend_request_options(request.request_options);
 
-        execute_stream_with_retry!(
-            self,
-            request,
-            gax_options,
-            StreamOperation::Read,
-            "StreamingRead"
-        )
+            execute_stream_with_retry!(
+                self,
+                request,
+                gax_options,
+                StreamOperation::Read,
+                "StreamingRead"
+            )
+        })
     }
 }
 

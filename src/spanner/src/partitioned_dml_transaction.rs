@@ -202,7 +202,11 @@ impl PartitionedDmlTransaction {
     ///
     /// See also: <https://docs.cloud.google.com/spanner/docs/dml-partitioned>
     pub async fn execute_update(self, statement: impl Into<Statement>) -> Result<i64> {
-        let statement = statement.into();
+        // Box the PDML runner loop so callers do not inline retry and streaming state.
+        Box::pin(self.execute_update_inner(statement.into())).await
+    }
+
+    async fn execute_update_inner(self, statement: Statement) -> Result<i64> {
         let mut gax_options = statement.gax_options().clone();
         self.amend_gax_options(&mut gax_options);
 

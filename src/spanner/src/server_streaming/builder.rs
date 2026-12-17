@@ -97,37 +97,40 @@ impl ExecuteStreamingSql {
     }
 
     /// Start the server streaming request and receive the stream.
-    pub(crate) async fn send(self) -> Result<PartialResultSetStream> {
-        match self.target {
-            StreamingTarget::Grpc(grpc_client) => {
-                let request_params = format!("session={}", self.request.session);
-                let request = ToProto::<v1::ExecuteSqlRequest>::to_proto(self.request)
-                    .map_err(Error::deser)?;
-                let stream = make_server_streaming_request(
-                    &grpc_client,
-                    request,
-                    self.options,
-                    "ExecuteStreamingSql",
-                    "/google.spanner.v1.Spanner/ExecuteStreamingSql",
-                    &request_params,
-                    self.lifetime_guard,
-                )
-                .await?;
-                Ok(stream.with_transaction_id_callback(self.on_first_transaction_id))
+    // Box the gRPC streaming future so callers do not inline tonic transport state.
+    pub(crate) fn send(self) -> impl Future<Output = Result<PartialResultSetStream>> + Send {
+        Box::pin(async move {
+            match self.target {
+                StreamingTarget::Grpc(grpc_client) => {
+                    let request_params = format!("session={}", self.request.session);
+                    let request = ToProto::<v1::ExecuteSqlRequest>::to_proto(self.request)
+                        .map_err(Error::deser)?;
+                    let stream = make_server_streaming_request(
+                        &grpc_client,
+                        request,
+                        self.options,
+                        "ExecuteStreamingSql",
+                        "/google.spanner.v1.Spanner/ExecuteStreamingSql",
+                        &request_params,
+                        self.lifetime_guard,
+                    )
+                    .await?;
+                    Ok(stream.with_transaction_id_callback(self.on_first_transaction_id))
+                }
+                StreamingTarget::Stub(gapic_spanner) => {
+                    let stream = dispatch_stub_stream(
+                        gapic_spanner
+                            .execute_streaming_sql()
+                            .with_request(self.request)
+                            .with_options(self.options)
+                            .send(),
+                        self.lifetime_guard,
+                    )
+                    .await?;
+                    Ok(stream.with_transaction_id_callback(self.on_first_transaction_id))
+                }
             }
-            StreamingTarget::Stub(gapic_spanner) => {
-                let stream = dispatch_stub_stream(
-                    gapic_spanner
-                        .execute_streaming_sql()
-                        .with_request(self.request)
-                        .with_options(self.options)
-                        .send(),
-                    self.lifetime_guard,
-                )
-                .await?;
-                Ok(stream.with_transaction_id_callback(self.on_first_transaction_id))
-            }
-        }
+        })
     }
 }
 
@@ -191,37 +194,40 @@ impl StreamingRead {
     }
 
     /// Start the server streaming request and receive the stream.
-    pub(crate) async fn send(self) -> Result<PartialResultSetStream> {
-        match self.target {
-            StreamingTarget::Grpc(grpc_client) => {
-                let request_params = format!("session={}", self.request.session);
-                let request =
-                    ToProto::<v1::ReadRequest>::to_proto(self.request).map_err(Error::deser)?;
-                let stream = make_server_streaming_request(
-                    &grpc_client,
-                    request,
-                    self.options,
-                    "StreamingRead",
-                    "/google.spanner.v1.Spanner/StreamingRead",
-                    &request_params,
-                    self.lifetime_guard,
-                )
-                .await?;
-                Ok(stream.with_transaction_id_callback(self.on_first_transaction_id))
+    // Box the gRPC streaming future so callers do not inline tonic transport state.
+    pub(crate) fn send(self) -> impl Future<Output = Result<PartialResultSetStream>> + Send {
+        Box::pin(async move {
+            match self.target {
+                StreamingTarget::Grpc(grpc_client) => {
+                    let request_params = format!("session={}", self.request.session);
+                    let request =
+                        ToProto::<v1::ReadRequest>::to_proto(self.request).map_err(Error::deser)?;
+                    let stream = make_server_streaming_request(
+                        &grpc_client,
+                        request,
+                        self.options,
+                        "StreamingRead",
+                        "/google.spanner.v1.Spanner/StreamingRead",
+                        &request_params,
+                        self.lifetime_guard,
+                    )
+                    .await?;
+                    Ok(stream.with_transaction_id_callback(self.on_first_transaction_id))
+                }
+                StreamingTarget::Stub(gapic_spanner) => {
+                    let stream = dispatch_stub_stream(
+                        gapic_spanner
+                            .streaming_read()
+                            .with_request(self.request)
+                            .with_options(self.options)
+                            .send(),
+                        self.lifetime_guard,
+                    )
+                    .await?;
+                    Ok(stream.with_transaction_id_callback(self.on_first_transaction_id))
+                }
             }
-            StreamingTarget::Stub(gapic_spanner) => {
-                let stream = dispatch_stub_stream(
-                    gapic_spanner
-                        .streaming_read()
-                        .with_request(self.request)
-                        .with_options(self.options)
-                        .send(),
-                    self.lifetime_guard,
-                )
-                .await?;
-                Ok(stream.with_transaction_id_callback(self.on_first_transaction_id))
-            }
-        }
+        })
     }
 }
 
@@ -270,35 +276,38 @@ impl BatchWrite {
     }
 
     /// Start the server streaming request and receive the stream.
-    pub(crate) async fn send(self) -> Result<BatchWriteStream> {
-        match self.target {
-            StreamingTarget::Grpc(grpc_client) => {
-                let request_params = format!("session={}", self.request.session);
-                let request = ToProto::<v1::BatchWriteRequest>::to_proto(self.request)
-                    .map_err(Error::deser)?;
-                make_server_streaming_request(
-                    &grpc_client,
-                    request,
-                    self.options,
-                    "BatchWrite",
-                    "/google.spanner.v1.Spanner/BatchWrite",
-                    &request_params,
-                    self.lifetime_guard,
-                )
-                .await
+    // Box the gRPC streaming future so callers do not inline tonic transport state.
+    pub(crate) fn send(self) -> impl Future<Output = Result<BatchWriteStream>> + Send {
+        Box::pin(async move {
+            match self.target {
+                StreamingTarget::Grpc(grpc_client) => {
+                    let request_params = format!("session={}", self.request.session);
+                    let request = ToProto::<v1::BatchWriteRequest>::to_proto(self.request)
+                        .map_err(Error::deser)?;
+                    make_server_streaming_request(
+                        &grpc_client,
+                        request,
+                        self.options,
+                        "BatchWrite",
+                        "/google.spanner.v1.Spanner/BatchWrite",
+                        &request_params,
+                        self.lifetime_guard,
+                    )
+                    .await
+                }
+                StreamingTarget::Stub(gapic_spanner) => {
+                    dispatch_stub_stream(
+                        gapic_spanner
+                            .batch_write()
+                            .with_request(self.request)
+                            .with_options(self.options)
+                            .send(),
+                        self.lifetime_guard,
+                    )
+                    .await
+                }
             }
-            StreamingTarget::Stub(gapic_spanner) => {
-                dispatch_stub_stream(
-                    gapic_spanner
-                        .batch_write()
-                        .with_request(self.request)
-                        .with_options(self.options)
-                        .send(),
-                    self.lifetime_guard,
-                )
-                .await
-            }
-        }
+        })
     }
 }
 
@@ -346,35 +355,38 @@ impl FetchCacheUpdate {
     }
 
     /// Start the server streaming request and receive the stream.
-    pub(crate) async fn send(self) -> Result<CacheUpdateStream> {
-        match self.target {
-            StreamingTarget::Grpc(grpc_client) => {
-                let request_params = format!("database={}", self.request.database);
-                let request = ToProto::<v1::FetchCacheUpdateRequest>::to_proto(self.request)
-                    .map_err(Error::deser)?;
-                make_server_streaming_request(
-                    &grpc_client,
-                    request,
-                    self.options,
-                    "FetchCacheUpdate",
-                    "/google.spanner.v1.Spanner/FetchCacheUpdate",
-                    &request_params,
-                    self.lifetime_guard,
-                )
-                .await
+    // Box the gRPC streaming future so callers do not inline tonic transport state.
+    pub(crate) fn send(self) -> impl Future<Output = Result<CacheUpdateStream>> + Send {
+        Box::pin(async move {
+            match self.target {
+                StreamingTarget::Grpc(grpc_client) => {
+                    let request_params = format!("database={}", self.request.database);
+                    let request = ToProto::<v1::FetchCacheUpdateRequest>::to_proto(self.request)
+                        .map_err(Error::deser)?;
+                    make_server_streaming_request(
+                        &grpc_client,
+                        request,
+                        self.options,
+                        "FetchCacheUpdate",
+                        "/google.spanner.v1.Spanner/FetchCacheUpdate",
+                        &request_params,
+                        self.lifetime_guard,
+                    )
+                    .await
+                }
+                StreamingTarget::Stub(gapic_spanner) => {
+                    dispatch_stub_stream(
+                        gapic_spanner
+                            .fetch_cache_update()
+                            .with_request(self.request)
+                            .with_options(self.options)
+                            .send(),
+                        self.lifetime_guard,
+                    )
+                    .await
+                }
             }
-            StreamingTarget::Stub(gapic_spanner) => {
-                dispatch_stub_stream(
-                    gapic_spanner
-                        .fetch_cache_update()
-                        .with_request(self.request)
-                        .with_options(self.options)
-                        .send(),
-                    self.lifetime_guard,
-                )
-                .await
-            }
-        }
+        })
     }
 }
 
