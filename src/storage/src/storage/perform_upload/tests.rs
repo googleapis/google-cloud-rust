@@ -125,6 +125,12 @@ async fn start_resumable_upload_headers() -> Result {
             bytes::Bytes::from(value)
         );
     }
+    assert!(
+        request
+            .headers()
+            .get("x-goog-encryption-key")
+            .is_some_and(HeaderValue::is_sensitive)
+    );
     Ok(())
 }
 

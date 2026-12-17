@@ -1543,6 +1543,11 @@ mod tests {
                 Some(value.as_str())
             );
         }
+        assert!(
+            headers
+                .get("x-goog-encryption-key")
+                .is_some_and(HeaderValue::is_sensitive)
+        );
         Ok(())
     }
 

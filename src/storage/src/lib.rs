@@ -91,6 +91,60 @@ pub mod http {
 }
 
 mod control;
+#[cfg(test)]
+#[path = "../tests/common/csek.rs"]
+pub(crate) mod csek_test_helpers;
+#[cfg(test)]
+mod csek_test_helpers_tests {
+    use super::csek_test_helpers::{TEST_CSEK_KEY, assert_key_absent};
+    use base64::{
+        Engine,
+        prelude::{
+            BASE64_STANDARD, BASE64_STANDARD_NO_PAD, BASE64_URL_SAFE, BASE64_URL_SAFE_NO_PAD,
+        },
+    };
+
+    #[test]
+    fn assert_key_absent_catches_all_key_encodings() {
+        // Arrange
+        let bytes_debug = format!("{:?}", bytes::Bytes::copy_from_slice(&TEST_CSEK_KEY));
+        let cases = [
+            ("compact decimal", format!("{TEST_CSEK_KEY:?}")),
+            ("pretty decimal", format!("{TEST_CSEK_KEY:#?}")),
+            ("escaped Bytes Debug", bytes_debug.clone()),
+            ("double-escaped Bytes Debug", format!("{bytes_debug:?}")),
+            (
+                "lowercase hex",
+                TEST_CSEK_KEY.iter().map(|b| format!("{b:02x}")).collect(),
+            ),
+            (
+                "uppercase hex",
+                TEST_CSEK_KEY.iter().map(|b| format!("{b:02X}")).collect(),
+            ),
+            ("standard Base64", BASE64_STANDARD.encode(TEST_CSEK_KEY)),
+            (
+                "unpadded standard Base64",
+                BASE64_STANDARD_NO_PAD.encode(TEST_CSEK_KEY),
+            ),
+            ("URL-safe Base64", BASE64_URL_SAFE.encode(TEST_CSEK_KEY)),
+            (
+                "unpadded URL-safe Base64",
+                BASE64_URL_SAFE_NO_PAD.encode(TEST_CSEK_KEY),
+            ),
+        ];
+
+        // Act & Assert
+        assert_key_absent("unrelated safe text");
+        for (label, rendered) in cases {
+            let panic = std::panic::catch_unwind(|| assert_key_absent(&rendered))
+                .expect_err("assert_key_absent should panic");
+            let msg = panic
+                .downcast_ref::<String>()
+                .expect("assert_key_absent should panic with a formatted String");
+            assert!(msg.contains("key substring"), "{label}: {msg}");
+        }
+    }
+}
 mod idempotency;
 mod storage;
 
