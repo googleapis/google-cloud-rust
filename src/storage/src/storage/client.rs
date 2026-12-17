@@ -1556,7 +1556,7 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn csek_header_debug_omits_key() -> anyhow::Result<()> {
-        use crate::model_ext::tests::{TEST_CSEK_KEY, assert_key_absent};
+        use crate::csek_test_helpers::{TEST_CSEK_KEY, assert_key_absent};
 
         // Arrange
         let key = crate::model_ext::KeyAes256::new(&TEST_CSEK_KEY)?;

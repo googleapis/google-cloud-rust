@@ -358,7 +358,7 @@ pub struct WriteObjectRequest {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    pub(crate) use crate::csek_test_helpers::{TEST_CSEK_KEY, assert_key_absent};
+    use crate::csek_test_helpers::{TEST_CSEK_KEY, assert_key_absent};
     use crate::model::ReadObjectRequest;
     use base64::{Engine, prelude::BASE64_STANDARD};
     use test_case::test_case;

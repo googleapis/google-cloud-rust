@@ -136,14 +136,11 @@ mod csek_test_helpers_tests {
         // Act & Assert
         assert_key_absent("unrelated safe text");
         for (label, rendered) in cases {
-            let Err(panic) = std::panic::catch_unwind(|| assert_key_absent(&rendered)) else {
-                panic!("expected {label} to fail assert_key_absent");
-            };
+            let panic = std::panic::catch_unwind(|| assert_key_absent(&rendered))
+                .expect_err("assert_key_absent should panic");
             let msg = panic
                 .downcast_ref::<String>()
-                .map(String::as_str)
-                .or_else(|| panic.downcast_ref::<&str>().copied())
-                .unwrap_or_default();
+                .expect("assert_key_absent should panic with a formatted String");
             assert!(msg.contains("key substring"), "{label}: {msg}");
         }
     }
