@@ -28,7 +28,8 @@ mod value;
 use crate::model::TableFieldSchema;
 use crate::model::table_field_schema::Type;
 use prost_reflect::{FieldDescriptor, MessageDescriptor};
-use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
+use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt;
 
@@ -202,18 +203,31 @@ trait JsonVisitor<'de>: Sized {
         Err(self.unexpected())
     }
 
-    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-        while map
-            .next_entry::<de::IgnoredAny, de::IgnoredAny>()?
-            .is_some()
-        {}
+    /// `first_key` has already been read from `map` by [`deserialize_json`]
+    /// (`None` for `{}`). When `Some`, call `map.next_value()` for its value
+    /// before calling `map.next_key()` again.
+    fn visit_map<A: MapAccess<'de>>(
+        self,
+        first_key: Option<Cow<'de, str>>,
+        mut map: A,
+    ) -> Result<Self::Value, A::Error> {
+        if first_key.is_some() {
+            map.next_value::<de::IgnoredAny>()?;
+            while map
+                .next_entry::<de::IgnoredAny, de::IgnoredAny>()?
+                .is_some()
+            {}
+        }
         Err(self.unexpected())
     }
 }
 
-/// Deserializes a JSON value with [`JsonVisitor`], overriding every
-/// `serde_json::Deserializer::deserialize_any` callback so `serde`'s default
-/// error messages never quote customer input values.
+/// Deserializes a JSON value with [`JsonVisitor`].
+///
+/// Overrides every `serde_json::Deserializer::deserialize_any` callback so
+/// errors never quote customer values. Also unwraps `serde_json`'s
+/// `arbitrary_precision` number maps into [`JsonVisitor::visit_f64`]
+/// (rejecting overflowing numbers with [`JsonVisitor::unexpected`]).
 fn deserialize_json<'de, D, V>(deserializer: D, visitor: V) -> Result<V::Value, D::Error>
 where
     D: Deserializer<'de>,
@@ -258,12 +272,77 @@ where
             self.0.visit_seq(seq)
         }
 
-        fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-            self.0.visit_map(map)
+        fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+            match map.next_key::<FirstKey<'de>>()? {
+                None => self.0.visit_map(None, map),
+                Some(FirstKey::Field(key)) => self.0.visit_map(Some(key), map),
+                Some(FirstKey::ArbitraryPrecisionNumber) => {
+                    let raw: String = map.next_value()?;
+                    match raw.parse::<f64>() {
+                        Ok(v) if v.is_finite() => self.0.visit_f64(v),
+                        _ => Err(self.0.unexpected()),
+                    }
+                }
+            }
         }
     }
 
     deserializer.deserialize_any(Adapter(visitor))
+}
+
+/// Borrows unescaped JSON object keys from the input slice and allocates only
+/// when `serde_json` unescapes escape sequences.
+#[derive(serde::Deserialize)]
+#[serde(transparent)]
+struct ObjectKey<'a>(#[serde(borrow)] Cow<'a, str>);
+
+/// Distinguishes a real JSON object from a `serde_json/arbitrary_precision`
+/// number map (`{"$serde_json::private::Number": "..."}`) on its first key.
+enum FirstKey<'de> {
+    ArbitraryPrecisionNumber,
+    Field(Cow<'de, str>),
+}
+
+impl<'de> Deserialize<'de> for FirstKey<'de> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        // `serde_json` supports newtype map keys (like `struct Key(String)`),
+        // so real JSON keys call `visit_newtype_struct`. Its synthetic
+        // `arbitrary_precision` number key does not, so it falls through to
+        // `visit_str` with `"$serde_json::private::Number"`.
+        //
+        // This ensures a real object `{"$serde_json::private::Number": ...}`
+        // is still treated as `Field`, not as a number.
+        deserializer.deserialize_newtype_struct("FirstKey", FirstKeyVisitor)
+    }
+}
+
+struct FirstKeyVisitor;
+
+impl<'de> Visitor<'de> for FirstKeyVisitor {
+    type Value = FirstKey<'de>;
+
+    // Unreachable for `serde_json::Deserializer` map keys.
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a JSON object key")
+    }
+
+    // Real JSON object keys land here and are borrowed via `ObjectKey`.
+    fn visit_newtype_struct<D: Deserializer<'de>>(
+        self,
+        deserializer: D,
+    ) -> Result<Self::Value, D::Error> {
+        let ObjectKey(key) = ObjectKey::deserialize(deserializer)?;
+        Ok(FirstKey::Field(key))
+    }
+
+    // `arbitrary_precision` number keys land here (plus keys from any other
+    // deserializer that forwards `deserialize_newtype_struct`).
+    fn visit_str<E: de::Error>(self, v: &str) -> Result<Self::Value, E> {
+        if v == "$serde_json::private::Number" {
+            return Ok(FirstKey::ArbitraryPrecisionNumber);
+        }
+        Ok(FirstKey::Field(Cow::Owned(v.to_owned())))
+    }
 }
 
 #[cfg(test)]
@@ -275,11 +354,22 @@ mod tests {
     use anyhow::Context;
     use prost_reflect::Kind;
     use static_assertions::assert_impl_all;
+    use test_case::test_case;
 
     assert_impl_all!(ColumnMap: std::fmt::Debug, Send, Sync);
 
     fn col(name: &str, r#type: Type) -> TableFieldSchema {
         TableFieldSchema::new().set_name(name).set_type(r#type)
+    }
+
+    struct RejectAll;
+
+    impl<'de> JsonVisitor<'de> for RejectAll {
+        type Value = ();
+
+        fn unexpected<E: de::Error>(self) -> E {
+            de::Error::custom("rejected")
+        }
     }
 
     #[test]
@@ -417,44 +507,36 @@ mod tests {
         assert!(map.get("id").is_none());
     }
 
-    #[test]
-    fn json_visitor_rejects_tokens_without_leaking_values() {
-        struct RejectAll;
-
-        impl<'de> JsonVisitor<'de> for RejectAll {
-            type Value = ();
-
-            fn unexpected<E: de::Error>(self) -> E {
-                de::Error::custom("rejected")
-            }
+    #[test_case("null")]
+    #[test_case("true")]
+    #[test_case("false")]
+    #[test_case("12345")]
+    #[test_case("-12345")]
+    #[test_case("123.45")]
+    #[test_case(r#""secret_pii""#)]
+    #[test_case(r#"["secret_pii"]"#)]
+    #[test_case("{}")]
+    #[test_case(r#"{"k": "secret_pii"}"#)]
+    #[test_case(r#"{"a": 1, "b": "secret_pii"}"#)]
+    fn json_visitor_rejects_tokens_without_leaking_values(json: &str) {
+        let mut de = serde_json::Deserializer::from_str(json);
+        let err = deserialize_json(&mut de, RejectAll).expect_err(json);
+        assert!(err.is_data(), "{json}: {err}");
+        let msg = err.to_string();
+        assert!(msg.starts_with("rejected"), "{json}: {msg}");
+        for forbidden in ["secret_pii", "12345", "123.45", "true", "false"] {
+            assert!(!msg.contains(forbidden), "{json}: {msg}");
         }
+    }
 
-        for json in [
-            "null",
-            "true",
-            "false",
-            "12345",
-            "-12345",
-            "123.45",
-            r#""secret_pii""#,
-            r#"["secret_pii"]"#,
-            r#"{"k": "secret_pii"}"#,
-        ] {
-            let mut de = serde_json::Deserializer::from_str(json);
-            let err = deserialize_json(&mut de, RejectAll).expect_err(json);
-            assert!(err.is_data(), "{json}: {err}");
-            let msg = err.to_string();
-            assert!(msg.starts_with("rejected"), "{json}: {msg}");
-            for forbidden in ["secret_pii", "12345", "123.45", "true", "false"] {
-                assert!(!msg.contains(forbidden), "{json}: {msg}");
-            }
-        }
-
-        for bad_json in [r#"["secret_pii","#, r#"{"secret_pii": [1,"#] {
-            let mut de = serde_json::Deserializer::from_str(bad_json);
-            let err = deserialize_json(&mut de, RejectAll).expect_err(bad_json);
-            assert!(!err.is_data(), "{bad_json}: {err}");
-            assert!(!err.to_string().contains("secret_pii"), "{bad_json}: {err}");
-        }
+    #[test_case(r#"["secret_pii","#)]
+    #[test_case(r#"{"secret_pii": [1,"#)]
+    #[test_case(r#"{"a": 1, "b": 2, "secret_pii": [1,"#)]
+    #[test_case(r#"{"$serde_json::private::Number": ["secret_pii","#)]
+    fn json_visitor_rejects_malformed_containers(bad_json: &str) {
+        let mut de = serde_json::Deserializer::from_str(bad_json);
+        let err = deserialize_json(&mut de, RejectAll).expect_err(bad_json);
+        assert!(!err.is_data(), "{bad_json}: {err}");
+        assert!(!err.to_string().contains("secret_pii"), "{bad_json}: {err}");
     }
 }

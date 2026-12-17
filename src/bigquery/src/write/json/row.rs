@@ -17,17 +17,12 @@
 
 use super::repeated::RepeatedEncoder;
 use super::value::ValueEncoder;
-use super::{Column, ColumnMap, JsonVisitor, deserialize_json};
+use super::{Column, ColumnMap, JsonVisitor, ObjectKey, deserialize_json};
 use crate::model::table_field_schema::Type;
 use prost_reflect::{DynamicMessage, Value};
 use serde::de::{self, DeserializeSeed, Deserializer, MapAccess};
 use std::borrow::Cow;
 use std::collections::HashSet;
-
-/// Borrows unescaped JSON object keys from the input slice and allocates only
-/// when `serde_json` unescapes escape sequences.
-#[derive(Debug, serde::Deserialize)]
-struct ObjectKey<'a>(#[serde(borrow)] Cow<'a, str>);
 
 /// Encodes a single JSON row object into a [`DynamicMessage`].
 #[derive(Debug)]
@@ -50,8 +45,12 @@ impl<'de> JsonVisitor<'de> for RowEncoder<'_> {
         de::Error::custom("expected a JSON object")
     }
 
-    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-        encode_object(self.columns, None, map)
+    fn visit_map<A: MapAccess<'de>>(
+        self,
+        first_key: Option<Cow<'de, str>>,
+        map: A,
+    ) -> Result<Self::Value, A::Error> {
+        encode_object(self.columns, None, first_key, map)
     }
 }
 
@@ -96,8 +95,12 @@ impl<'de> JsonVisitor<'de> for MessageEncoder<'_> {
         Ok(None)
     }
 
-    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-        let msg = encode_object(self.fields, Some(&self.column.path), map)?;
+    fn visit_map<A: MapAccess<'de>>(
+        self,
+        first_key: Option<Cow<'de, str>>,
+        map: A,
+    ) -> Result<Self::Value, A::Error> {
+        let msg = encode_object(self.fields, Some(&self.column.path), first_key, map)?;
         Ok(Some(Value::Message(msg)))
     }
 }
@@ -107,16 +110,20 @@ impl<'de> JsonVisitor<'de> for MessageEncoder<'_> {
 ///
 /// `prefix` is the parent column's dotted path (`None` for the root row) and is
 /// used only when formatting unknown-field errors; known fields already carry
-/// their full dotted `column.path`.
+/// their full dotted `column.path`. `first_key` is the first key already read
+/// from `map` (`None` for `{}`), leaving `map` positioned at that key's value
+/// when `Some`.
 fn encode_object<'de, A: MapAccess<'de>>(
     columns: &ColumnMap,
     prefix: Option<&str>,
+    first_key: Option<Cow<'de, str>>,
     mut map: A,
 ) -> Result<DynamicMessage, A::Error> {
     let mut message = DynamicMessage::new(columns.descriptor.clone());
     // Track seen fields separately because `null` and `[]` leave fields unset on `message`.
     let mut seen_fields = HashSet::new();
-    while let Some(ObjectKey(key)) = map.next_key()? {
+    let mut next_key = first_key;
+    while let Some(key) = next_key {
         let Some(column) = columns.get(&key) else {
             // Drain the value first so malformed JSON inside it still
             // fails as a syntax/EOF error rather than an unknown field.
@@ -142,6 +149,7 @@ fn encode_object<'de, A: MapAccess<'de>>(
         if let Some(value) = value {
             message.set_field(&column.proto, value);
         }
+        next_key = map.next_key()?.map(|ObjectKey(k)| k);
     }
     Ok(message)
 }
@@ -242,6 +250,7 @@ mod tests {
     fn encodes_flat_rows_and_preserves_presence() -> anyhow::Result<()> {
         let fields = [
             col("active", Type::Bool).set_mode(Mode::Required),
+            col("score", Type::Double),
             col("CreatedDate", Type::Date),
             col("span", Type::Interval),
             col("omitted_req", Type::Bool).set_mode(Mode::Required),
@@ -249,9 +258,10 @@ mod tests {
 
         let mut row0 = encode(
             &fields,
-            r#"{"active": false, "createddate": "", "span": null}"#,
+            r#"{"active": false, "score": 12.5, "createddate": "", "span": null}"#,
         )??;
         assert_eq!(row0.take_field_by_name("active"), Some(Value::Bool(false)));
+        assert_eq!(row0.take_field_by_name("score"), Some(Value::F64(12.5)));
         assert_eq!(
             row0.take_field_by_name("CreatedDate"),
             Some(Value::String(String::new()))
@@ -264,6 +274,7 @@ mod tests {
             r#"{"\u0061ctive": "TRUE", "CreatedDate": "2026-11-23", "span": "1-2 3 4:5:6"}"#,
         )??;
         assert_eq!(row1.take_field_by_name("active"), Some(Value::Bool(true)));
+        assert_eq!(row1.take_field_by_name("score"), None);
         assert_eq!(
             row1.take_field_by_name("CreatedDate"),
             Some(Value::String("2026-11-23".to_owned()))
@@ -314,6 +325,10 @@ mod tests {
 
         for (row, want_prefix) in [
             (r#"{"unknown": "secret_pii"}"#, "unknown field 'unknown'"),
+            (
+                r#"{"$serde_json::private::Number": "secret_pii"}"#,
+                "unknown field '$serde_json::private::Number'",
+            ),
             (
                 r#"{"active": true, "unknown": {"nested": "secret_pii"}}"#,
                 "unknown field 'unknown'",
