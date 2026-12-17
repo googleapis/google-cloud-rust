@@ -325,8 +325,9 @@ hand-crafted code. The main directories are:
   conformance tests.
 - `doc/contributor`: contributor how-to guides (including generated code
   maintenance and development environment setup).
-- `guide/src`: the user guide, a "Rust Book" containing several tutorials for
-  `google-cloud-rust`.
+- `guide/src`: a minimal mdBook landing page (with redirects in
+  `guide/book.toml`) forwarding legacy `googleapis.github.io/google-cloud-rust`
+  links to the migrated user guide on `docs.cloud.google.com`.
 - `guide/samples`: the code samples for the user guide. In general, we want the
   code samples to be at least compiled.
 
