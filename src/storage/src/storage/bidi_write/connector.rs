@@ -64,7 +64,7 @@ impl<S> Connection<S> {
 ///
 /// # Parameters
 /// - `T`: a type implementing the [`Client`] trait (mocked in unit tests).
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Connector<T = GrpcClient> {
     spec: Arc<Mutex<AppendObjectSpecState>>,
     options: RequestOptions,
@@ -76,6 +76,33 @@ pub struct Connector<T = GrpcClient> {
     retry_redirect: Option<Arc<RetryRedirect<Arc<dyn RetryPolicy + 'static>>>>,
     /// Highest `persisted_size` acknowledged by the server; used to detect byte progress.
     last_persisted_size: i64,
+}
+
+impl<T: std::fmt::Debug> std::fmt::Debug for Connector<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            spec,
+            options,
+            client,
+            params,
+            retry_state,
+            retry_redirect,
+            last_persisted_size,
+        } = self;
+        f.debug_struct("Connector")
+            .field("spec", spec)
+            .field("options", options)
+            .field("client", client)
+            // The parameters may include an encryption key.
+            .field(
+                "params",
+                &crate::model_ext::debug_proto_common_object_request_params(params),
+            )
+            .field("retry_state", retry_state)
+            .field("retry_redirect", retry_redirect)
+            .field("last_persisted_size", last_persisted_size)
+            .finish()
+    }
 }
 
 impl<T> Connector<T>
@@ -2053,6 +2080,43 @@ mod tests {
             }
             (want, got) => panic!("unexpected spec state for generation={want:?}: {got:?}"),
         }
+        Ok(())
+    }
+
+    #[test]
+    fn connector_debug_formats_csek_params() -> Result<()> {
+        use crate::csek_test_helpers::{TEST_CSEK_KEY, assert_debug_omits_key};
+        use crate::model_ext::KeyAes256;
+
+        // Arrange
+        let mut connector =
+            Connector::new(test_options(), SharedMockClient::new(MockTestClient::new()));
+        connector.retry_state = Some(RetryState::new(true));
+        connector.last_persisted_size = 7;
+        let model_params =
+            crate::model::CommonObjectRequestParams::from(KeyAes256::new(&TEST_CSEK_KEY)?);
+        let proto_params = ToProto::<CommonObjectRequestParams>::to_proto(model_params)?;
+        let sha256 = proto_params.encryption_key_sha256_bytes.clone();
+
+        // Act & Assert
+        assert_eq!(
+            format!("{connector:?}"),
+            format!(
+                "Connector {{ spec: {:?}, options: {:?}, client: {:?}, params: None, retry_state: {:?}, retry_redirect: None, last_persisted_size: 7 }}",
+                connector.spec, connector.options, connector.client, connector.retry_state
+            )
+        );
+
+        connector.params = Some(proto_params);
+        assert_debug_omits_key(&connector);
+        assert_eq!(
+            format!("{connector:?}"),
+            format!(
+                r#"Connector {{ spec: {:?}, options: {:?}, client: {:?}, params: Some(CommonObjectRequestParams {{ encryption_algorithm: "AES256", encryption_key_bytes: "[censored]", encryption_key_sha256_bytes: {sha256:?} }}), retry_state: {:?}, retry_redirect: None, last_persisted_size: 7 }}"#,
+                connector.spec, connector.options, connector.client, connector.retry_state
+            )
+        );
+
         Ok(())
     }
 }
