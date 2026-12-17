@@ -777,7 +777,7 @@ impl ResultSetInner {
         // When retrying a streaming SQL/read RPC after a transient failure, we manually increment
         // the attempt number suffix on the existing `x-goog-spanner-request-id` header in `RequestOptions`.
         // When `gaxi` invokes `SpannerRequestIdInterceptor` with attempt 1 for the retried stream,
-        // the interceptor takes the maximum (`existing_attempt.max(attempt)`), preserving our bumped attempt number.
+        // the interceptor returns early without modifying the header, preserving our bumped attempt number.
         if self.retry_count > 0 {
             update_request_id_attempt(&mut self.gax_options, (self.retry_count + 1) as u32);
         }
