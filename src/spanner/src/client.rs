@@ -72,18 +72,23 @@ use opentelemetry::metrics::MeterProvider;
 /// [Spanner]: https://docs.cloud.google.com/spanner/docs
 #[derive(Clone, Debug)]
 pub struct Spanner {
+    inner: Arc<SpannerInner>,
+}
+
+#[derive(Debug)]
+struct SpannerInner {
     channel_pool: ChannelPool,
-    pub(crate) config: ClientConfig,
-    pub(crate) is_emulator: bool,
-    pub(crate) is_stub: bool,
-    pub(crate) instance_type: InstanceType,
-    pub(crate) request_id_creator: Arc<RequestIdCreator>,
+    config: ClientConfig,
+    is_emulator: bool,
+    is_stub: bool,
+    instance_type: InstanceType,
+    request_id_creator: RequestIdCreator,
     #[cfg(feature = "builtin-metrics")]
-    pub(crate) export_builtin_metrics_to_cloud_monitoring: Option<bool>,
+    export_builtin_metrics_to_cloud_monitoring: Option<bool>,
     #[cfg(feature = "_internal-metrics")]
-    pub(crate) export_builtin_metrics_to_custom_provider: Option<bool>,
+    export_builtin_metrics_to_custom_provider: Option<bool>,
     #[cfg(feature = "_internal-metrics")]
-    pub(crate) meter_provider: Option<SharedMeterProvider>,
+    meter_provider: Option<SharedMeterProvider>,
 }
 
 /// A factory for constructing `Spanner` clients.
@@ -136,18 +141,20 @@ impl google_cloud_gax::client_builder::internal::ClientFactory for Factory {
             extract_metrics_config(&config.extensions);
 
         Ok(Spanner {
-            channel_pool,
-            config,
-            is_emulator,
-            is_stub: false,
-            instance_type,
-            request_id_creator: Arc::new(RequestIdCreator::new()),
-            #[cfg(feature = "builtin-metrics")]
-            export_builtin_metrics_to_cloud_monitoring,
-            #[cfg(feature = "_internal-metrics")]
-            export_builtin_metrics_to_custom_provider,
-            #[cfg(feature = "_internal-metrics")]
-            meter_provider,
+            inner: Arc::new(SpannerInner {
+                channel_pool,
+                config,
+                is_emulator,
+                is_stub: false,
+                instance_type,
+                request_id_creator: RequestIdCreator::new(),
+                #[cfg(feature = "builtin-metrics")]
+                export_builtin_metrics_to_cloud_monitoring,
+                #[cfg(feature = "_internal-metrics")]
+                export_builtin_metrics_to_custom_provider,
+                #[cfg(feature = "_internal-metrics")]
+                meter_provider,
+            }),
         })
     }
 }
@@ -844,14 +851,14 @@ impl Spanner {
     where
         C: Clone + From<Credentials>,
     {
-        if let Some(ref endpoint) = self.config.endpoint {
-            let ep = map_emulator_admin_endpoint(endpoint, self.is_emulator);
+        if let Some(ref endpoint) = self.inner.config.endpoint {
+            let ep = map_emulator_admin_endpoint(endpoint, self.is_emulator());
             builder = builder.with_endpoint(ep);
         }
-        if let Some(ref cred) = self.config.cred {
+        if let Some(ref cred) = self.inner.config.cred {
             builder = builder.with_credentials(cred.clone());
         }
-        if let Some(ref ud) = self.config.universe_domain {
+        if let Some(ref ud) = self.inner.config.universe_domain {
             builder = builder.with_universe_domain(ud.clone());
         }
         builder
@@ -885,7 +892,7 @@ impl Spanner {
     /// Returns the number of currently active channels in the client's channel pool.
     #[cfg(test)]
     pub(crate) fn active_channel_count(&self) -> usize {
-        self.channel_pool.active_channel_count()
+        self.inner.channel_pool.active_channel_count()
     }
 
     /// Creates a new client from the provided stub.
@@ -911,24 +918,30 @@ impl Spanner {
             ClientConfig::default(),
         );
         Self {
-            channel_pool,
-            config: ClientConfig::default(),
-            is_emulator: false,
-            is_stub: true,
-            instance_type: InstanceType::Cloud,
-            request_id_creator: Arc::new(RequestIdCreator::new()),
-            #[cfg(feature = "builtin-metrics")]
-            export_builtin_metrics_to_cloud_monitoring: None,
-            #[cfg(feature = "_internal-metrics")]
-            export_builtin_metrics_to_custom_provider: None,
-            #[cfg(feature = "_internal-metrics")]
-            meter_provider: None,
+            inner: Arc::new(SpannerInner {
+                channel_pool,
+                config: ClientConfig::default(),
+                is_emulator: false,
+                is_stub: true,
+                instance_type: InstanceType::Cloud,
+                request_id_creator: RequestIdCreator::new(),
+                #[cfg(feature = "builtin-metrics")]
+                export_builtin_metrics_to_cloud_monitoring: None,
+                #[cfg(feature = "_internal-metrics")]
+                export_builtin_metrics_to_custom_provider: None,
+                #[cfg(feature = "_internal-metrics")]
+                meter_provider: None,
+            }),
         }
+    }
+
+    pub(crate) fn config(&self) -> &ClientConfig {
+        &self.inner.config
     }
 
     #[cfg(feature = "builtin-metrics")]
     pub(crate) fn export_builtin_metrics_to_cloud_monitoring(&self) -> Option<bool> {
-        self.export_builtin_metrics_to_cloud_monitoring
+        self.inner.export_builtin_metrics_to_cloud_monitoring
     }
 
     #[cfg(all(feature = "_internal-metrics", not(feature = "builtin-metrics")))]
@@ -938,29 +951,29 @@ impl Spanner {
 
     #[cfg(feature = "_internal-metrics")]
     pub(crate) fn export_builtin_metrics_to_custom_provider(&self) -> Option<bool> {
-        self.export_builtin_metrics_to_custom_provider
+        self.inner.export_builtin_metrics_to_custom_provider
     }
 
     #[cfg(feature = "_internal-metrics")]
     pub(crate) fn meter_provider(&self) -> Option<SharedMeterProvider> {
-        self.meter_provider.clone()
+        self.inner.meter_provider.clone()
     }
 
     pub(crate) fn is_emulator(&self) -> bool {
-        self.is_emulator
+        self.inner.is_emulator
     }
 
     pub(crate) fn is_stub(&self) -> bool {
-        self.is_stub
+        self.inner.is_stub
     }
 
     pub(crate) fn instance_type(&self) -> InstanceType {
-        self.instance_type
+        self.inner.instance_type
     }
 
     #[cfg(test)]
     pub(crate) fn channel_pool(&self) -> &ChannelPool {
-        &self.channel_pool
+        &self.inner.channel_pool
     }
 
     /// Returns the default primary channel from the pool.
@@ -969,24 +982,26 @@ impl Spanner {
     /// fallback server connection before dynamic node routing is resolved, as well
     /// as in test stubs to access the underlying gRPC client.
     pub(crate) fn default_channel(&self) -> Option<Channel> {
-        self.channel_pool.default_channel()
+        self.inner.channel_pool.default_channel()
     }
 
     pub(crate) fn pick_channel(&self) -> ChannelLease {
-        self.channel_pool
+        self.inner
+            .channel_pool
             .pick_channel()
             .expect("channel pool must have active channels")
     }
 
     pub(crate) fn pick_channel_for_target(&self, target: &ChannelTarget<'_>) -> ChannelLease {
-        self.channel_pool
+        self.inner
+            .channel_pool
             .pick_channel_for_target(target)
             .expect("channel pool must have active channels")
     }
 
     /// Sets the multiplexed session name used for scale-up channel priming.
     pub(crate) fn set_prime_session(&self, session_name: String) {
-        self.channel_pool.set_prime_session(session_name);
+        self.inner.channel_pool.set_prime_session(session_name);
     }
 
     pub(crate) fn attach_request_id(
@@ -995,7 +1010,7 @@ impl Spanner {
         channel_id: usize,
     ) -> RequestOptions {
         let generate_header_value = || {
-            let header_value_string = self.request_id_creator.next_id_prefix(channel_id);
+            let header_value_string = self.inner.request_id_creator.next_id_prefix(channel_id);
             HeaderValue::try_from(header_value_string).ok()
         };
 
@@ -1165,6 +1180,15 @@ impl Channel {
 }
 
 #[cfg(test)]
+impl Spanner {
+    pub(crate) fn set_emulator_for_test(&mut self, is_emulator: bool) {
+        Arc::get_mut(&mut self.inner)
+            .expect("Spanner must not be shared when overriding emulator mode for test")
+            .is_emulator = is_emulator;
+    }
+}
+
+#[cfg(test)]
 impl Channel {
     pub(crate) fn new_for_test<T>(stub: T) -> Self
     where
@@ -1204,10 +1228,20 @@ mod tests {
     use spanner_grpc_mock::{MockSpanner, start};
     use static_assertions::{assert_impl_all, assert_not_impl_any};
     use std::fmt::Debug;
+    use std::mem::size_of;
     use std::panic::{RefUnwindSafe, UnwindSafe};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::Duration;
+
+    #[test]
+    fn spanner_is_pointer_sized() {
+        assert_eq!(
+            size_of::<Spanner>(),
+            size_of::<usize>(),
+            "Spanner should stay a single Arc pointer"
+        );
+    }
 
     mockall::mock! {
         #[derive(Debug)]
@@ -3064,15 +3098,15 @@ mod tests {
             .expect("Failed to create DatabaseClient");
 
         assert!(
-            !db_client.o11y.is_enabled(),
+            !db_client.o11y().is_enabled(),
             "Observability should be disabled for built-in metrics on Cloud Spanner by default"
         );
         assert!(
-            db_client.o11y.caller_meter_provider.is_some(),
+            db_client.o11y().caller_meter_provider.is_some(),
             "caller_meter_provider should be preserved on the client"
         );
         assert_eq!(
-            db_client.o11y.metrics.len(),
+            db_client.o11y().metrics.len(),
             0,
             "Cloud Spanner default does not duplicate built-in metrics to caller provider"
         );
@@ -3131,11 +3165,11 @@ mod tests {
             .expect("Failed to create DatabaseClient");
 
         assert!(
-            db_client.o11y.is_enabled(),
+            db_client.o11y().is_enabled(),
             "Observability should be enabled when opting in to export built-in metrics"
         );
         assert_eq!(
-            db_client.o11y.metrics.len(),
+            db_client.o11y().metrics.len(),
             1,
             "expected 1 metrics sink for the custom provider"
         );
@@ -3193,11 +3227,11 @@ mod tests {
             .expect("Failed to create DatabaseClient");
 
         assert!(
-            db_client.o11y.is_enabled(),
+            db_client.o11y().is_enabled(),
             "Observability should be enabled on Omni by default when provider is supplied"
         );
         assert_eq!(
-            db_client.o11y.metrics.len(),
+            db_client.o11y().metrics.len(),
             1,
             "expected 1 metrics sink for Omni custom provider"
         );
@@ -4128,7 +4162,7 @@ mod tests {
 
         #[cfg(feature = "_internal-metrics")]
         assert!(
-            !database_client.o11y.is_enabled(),
+            !database_client.o11y().is_enabled(),
             "Stub client must disable built-in Cloud Monitoring metrics"
         );
 
@@ -4803,7 +4837,7 @@ mod tests {
             .expect("build client with with_extension override");
 
         assert_eq!(
-            spanner.channel_pool.active_channel_count(),
+            spanner.active_channel_count(),
             3,
             "Channel pool must have 3 channels from with_extension override"
         );
@@ -4818,7 +4852,7 @@ mod tests {
             .expect("build client with with_channel_pool override");
 
         assert_eq!(
-            spanner.channel_pool.active_channel_count(),
+            spanner.active_channel_count(),
             2,
             "Channel pool must have 2 channels from with_channel_pool override"
         );
@@ -4833,7 +4867,7 @@ mod tests {
             .expect("build client with StaticChannelPoolConfig extension");
 
         assert_eq!(
-            spanner.channel_pool.active_channel_count(),
+            spanner.active_channel_count(),
             3,
             "Channel pool must have 3 channels from StaticChannelPoolConfig extension"
         );
@@ -4852,7 +4886,7 @@ mod tests {
             .expect("build client with DynamicChannelPoolConfig extension");
 
         assert_eq!(
-            spanner.channel_pool.active_channel_count(),
+            spanner.active_channel_count(),
             2,
             "Channel pool must have 2 channels from DynamicChannelPoolConfig extension"
         );
@@ -4869,7 +4903,7 @@ mod tests {
             .expect("build client with Arc<ChannelPoolConfig> extension");
 
         assert_eq!(
-            spanner.channel_pool.active_channel_count(),
+            spanner.active_channel_count(),
             3,
             "Channel pool must have 3 channels from Arc<ChannelPoolConfig> extension"
         );
@@ -4886,11 +4920,11 @@ mod tests {
             .build()
             .await?;
         assert_eq!(
-            standard_client.config.endpoint.as_deref(),
+            standard_client.config().endpoint.as_deref(),
             Some("https://spanner.googleapis.com")
         );
         let decision = Observability::should_enable_cloud_monitoring_decision(
-            &standard_client.config,
+            standard_client.config(),
             standard_client.instance_type(),
             standard_client.is_emulator(),
             standard_client.is_stub(),
@@ -4911,11 +4945,11 @@ mod tests {
             .build()
             .await?;
         assert_eq!(
-            tpc_client.config.endpoint.as_deref(),
+            tpc_client.config().endpoint.as_deref(),
             Some("https://spanner.tpc.example")
         );
         let observability = Observability::init(
-            &tpc_client.config,
+            tpc_client.config(),
             tpc_client.instance_type(),
             "projects/p/instances/i/databases/d",
             tpc_client.is_emulator(),

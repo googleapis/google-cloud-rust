@@ -603,7 +603,7 @@ impl BatchWriteResponseStream {
         self.attempt_recorded = true;
         let elapsed = self.attempt_start_time.elapsed();
         self.client
-            .o11y
+            .o11y()
             .record_attempt(self.method_name, elapsed, error, Some(&self.headers));
     }
 
@@ -614,7 +614,7 @@ impl BatchWriteResponseStream {
         self.operation_recorded = true;
         let elapsed = self.operation_start_time.elapsed();
         self.client
-            .o11y
+            .o11y()
             .record_operation(self.method_name, elapsed, error);
     }
 
