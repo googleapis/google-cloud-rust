@@ -22,23 +22,18 @@
 //!
 //! ```
 //! # use google_cloud_auth::credentials::idtoken::verifier::iap;
-//! # async fn sample() -> anyhow::Result<()> {
 //! let audience = "/projects/123456789/global/backendServices/987654321";
-//! let verifier = iap::Builder::new([audience]).build()?;
+//! let verifier = iap::Builder::new([audience]).build();
 //!
 //! async fn verify_iap_header(verifier: &iap::Verifier, token: &str) -> anyhow::Result<()> {
 //!     let claims = verifier.verify(token).await?;
 //!     println!("Authenticated user: {:?}", claims.get("email"));
 //!     Ok(())
 //! }
-//! # let _ = verify_iap_header;
-//! # Ok(())
-//! # }
 //! ```
 //! [Cloud Identity-Aware Proxy (IAP) signed headers]: https://cloud.google.com/iap/docs/signed-headers-howto
 
 use super::{Error, JwtVerifier, Map, Value};
-use crate::BuildResult;
 use jsonwebtoken::Algorithm;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -75,12 +70,8 @@ impl Builder {
     ///
     /// ```
     /// # use google_cloud_auth::credentials::idtoken::verifier::iap::Builder;
-    /// # fn sample() -> anyhow::Result<()> {
     /// let verifier = Builder::new(["/projects/123456789/global/backendServices/987654321"])
-    ///     .build()?;
-    /// # let _ = verifier;
-    /// # Ok(())
-    /// # }
+    ///     .build();
     /// ```
     pub fn new<I, S>(audiences: I) -> Self
     where
@@ -105,13 +96,9 @@ impl Builder {
     ///
     /// ```
     /// # use google_cloud_auth::credentials::idtoken::verifier::iap::Builder;
-    /// # fn sample() -> anyhow::Result<()> {
     /// let verifier = Builder::new(["/projects/123456789/global/backendServices/987654321"])
     ///     .with_jwks_url("https://www.gstatic.com/iap/verify/public_key-jwk")
-    ///     .build()?;
-    /// # let _ = verifier;
-    /// # Ok(())
-    /// # }
+    ///     .build();
     /// ```
     pub fn with_jwks_url<S: Into<String>>(mut self, jwks_url: S) -> Self {
         self.jwks_url = Some(jwks_url.into());
@@ -129,13 +116,9 @@ impl Builder {
     /// ```
     /// # use google_cloud_auth::credentials::idtoken::verifier::iap::Builder;
     /// # use std::time::Duration;
-    /// # fn sample() -> anyhow::Result<()> {
     /// let verifier = Builder::new(["/projects/123456789/global/backendServices/987654321"])
     ///     .with_clock_skew(Duration::from_secs(60))
-    ///     .build()?;
-    /// # let _ = verifier;
-    /// # Ok(())
-    /// # }
+    ///     .build();
     /// ```
     pub fn with_clock_skew(mut self, clock_skew: Duration) -> Self {
         self.clock_skew = clock_skew;
@@ -143,8 +126,8 @@ impl Builder {
     }
 
     /// Returns a Cloud IAP [Verifier] instance with the configured settings.
-    pub fn build(self) -> BuildResult<Verifier> {
-        Ok(Verifier {
+    pub fn build(self) -> Verifier {
+        Verifier {
             inner: JwtVerifier::new(
                 IAP_SIGNING_ALGORITHM,
                 IAP_ISSUERS,
@@ -153,7 +136,7 @@ impl Builder {
                     .unwrap_or_else(|| DEFAULT_JWKS_URL.to_string()),
                 self.clock_skew,
             ),
-        })
+        }
     }
 }
 
@@ -166,11 +149,8 @@ impl Builder {
 ///
 /// ```
 /// # use google_cloud_auth::credentials::idtoken::verifier::iap::{Builder, Verifier};
-/// # fn build_verifier() -> anyhow::Result<Verifier> {
 /// let verifier = Builder::new(["/projects/123456789/global/backendServices/987654321"])
-///     .build()?;
-/// # Ok(verifier)
-/// # }
+///     .build();
 ///
 /// async fn verify_iap_jwt(verifier: &Verifier, token: &str) -> anyhow::Result<()> {
 ///     let claims = verifier.verify(token).await?;
@@ -302,17 +282,15 @@ mod tests {
     }
 
     #[test]
-    fn test_build_default_jwks_url_pinned() -> TestResult {
-        let verifier = Builder::new([TEST_IAP_AUDIENCE]).build()?;
+    fn test_build_default_jwks_url_pinned() {
+        let verifier = Builder::new([TEST_IAP_AUDIENCE]).build();
         assert_eq!(verifier.inner.jwks_url, DEFAULT_JWKS_URL);
 
         let custom = "https://example.com/jwks";
         let verifier = Builder::new([TEST_IAP_AUDIENCE])
             .with_jwks_url(custom)
-            .build()?;
+            .build();
         assert_eq!(verifier.inner.jwks_url, custom);
-
-        Ok(())
     }
 
     #[tokio::test]
@@ -327,7 +305,7 @@ mod tests {
         let token = generate_iap_token(TEST_IAP_AUDIENCE);
         let verifier = Builder::new::<[&str; 0], _>([])
             .with_jwks_url(format!("http://{}/certs", server.addr()))
-            .build()?;
+            .build();
 
         let err = verifier.verify(&token).await.unwrap_err();
         assert!(err.is_invalid(), "{err:?}");
@@ -348,7 +326,7 @@ mod tests {
         let token = generate_iap_token(TEST_IAP_AUDIENCE);
         let verifier = Builder::new([TEST_IAP_AUDIENCE])
             .with_jwks_url(format!("http://{}/certs", server.addr()))
-            .build()?;
+            .build();
 
         // Real IAP tokens omit `email_verified`; verify succeeds and caches key.
         let claims = verifier.verify(&token).await?;
@@ -385,7 +363,7 @@ mod tests {
         ];
         let verifier = Builder::new(audiences)
             .with_jwks_url(format!("http://{}/certs", server.addr()))
-            .build()?;
+            .build();
 
         for audience in audiences {
             let token = generate_iap_token(audience);
@@ -404,7 +382,7 @@ mod tests {
 
         let verifier = Builder::new([TEST_IAP_AUDIENCE])
             .with_jwks_url(format!("http://{}/certs", server.addr()))
-            .build()?;
+            .build();
 
         let err = verifier.verify(&token).await.unwrap_err();
         assert!(err.is_invalid(), "{err:?}");
@@ -428,7 +406,7 @@ mod tests {
         let server = Server::run();
         let verifier = Builder::new([TEST_IAP_AUDIENCE])
             .with_jwks_url(format!("http://{}/certs", server.addr()))
-            .build()?;
+            .build();
 
         let token = token_with_algorithm(alg, TEST_KEY_ID);
         let err = verifier.verify(&token).await.unwrap_err();
@@ -442,7 +420,7 @@ mod tests {
     #[test_case(Algorithm::HS256)]
     #[tokio::test]
     async fn test_verify_disallowed_algorithm_default_jwks_url(alg: Algorithm) -> TestResult {
-        let verifier = Builder::new([TEST_IAP_AUDIENCE]).build()?;
+        let verifier = Builder::new([TEST_IAP_AUDIENCE]).build();
         let token = token_with_algorithm(alg, TEST_KEY_ID);
 
         let err = verifier.verify(&token).await.unwrap_err();
@@ -463,7 +441,7 @@ mod tests {
 
         let verifier = Builder::new([TEST_IAP_AUDIENCE])
             .with_jwks_url(format!("http://{}/certs", server.addr()))
-            .build()?;
+            .build();
 
         // Populate cache with a valid ES256 IAP token.
         let valid_token = generate_iap_token(TEST_IAP_AUDIENCE);
@@ -501,7 +479,7 @@ mod tests {
 
         let verifier = Builder::new([TEST_IAP_AUDIENCE])
             .with_jwks_url(format!("http://{}/certs", server.addr()))
-            .build()?;
+            .build();
 
         let err = verifier.verify(&token).await.unwrap_err();
         assert!(err.is_invalid(), "{err:?}");
@@ -522,7 +500,7 @@ mod tests {
         let token = generate_iap_token(TEST_IAP_AUDIENCE);
         let verifier = Builder::new(["/projects/123456789/global/backendServices/other"])
             .with_jwks_url(format!("http://{}/certs", server.addr()))
-            .build()?;
+            .build();
 
         let err = verifier.verify(&token).await.unwrap_err();
         assert!(err.is_invalid(), "{err:?}");
@@ -546,7 +524,7 @@ mod tests {
 
         let verifier = Builder::new([TEST_IAP_AUDIENCE])
             .with_jwks_url(format!("http://{}/certs", server.addr()))
-            .build()?;
+            .build();
         let now = now_secs();
 
         let mut payload = json!({
@@ -597,7 +575,7 @@ mod tests {
 
         let verifier = Builder::new([TEST_IAP_AUDIENCE])
             .with_jwks_url(format!("http://{}/certs", server.addr()))
-            .build()?;
+            .build();
 
         let err = verifier.verify(&token).await.unwrap_err();
         assert!(err.is_invalid(), "{err:?}");
@@ -628,7 +606,7 @@ mod tests {
 
         let verifier = Builder::new([TEST_IAP_AUDIENCE])
             .with_jwks_url(format!("http://{}/certs", server.addr()))
-            .build()?;
+            .build();
 
         let err = verifier.verify(&token).await.unwrap_err();
         assert!(err.is_invalid(), "{err:?}");
@@ -659,7 +637,7 @@ mod tests {
 
         let verifier = Builder::new([TEST_IAP_AUDIENCE])
             .with_jwks_url(format!("http://{}/certs", server.addr()))
-            .build()?;
+            .build();
 
         let err = verifier.verify(&token).await.unwrap_err();
         assert!(err.is_invalid(), "{err:?}");
@@ -690,7 +668,7 @@ mod tests {
 
         let verifier = Builder::new([TEST_IAP_AUDIENCE])
             .with_jwks_url(format!("http://{}/certs", server.addr()))
-            .build()?;
+            .build();
 
         let err = verifier.verify(&token).await.unwrap_err();
         assert!(err.is_invalid(), "{err:?}");
@@ -709,7 +687,7 @@ mod tests {
 
         let verifier = Builder::new([TEST_IAP_AUDIENCE])
             .with_jwks_url(format!("http://{}/certs", server.addr()))
-            .build()?;
+            .build();
 
         // Tampered payload with original signature.
         let valid_token = generate_iap_token(TEST_IAP_AUDIENCE);
@@ -759,7 +737,7 @@ mod tests {
 
         let verifier = Builder::new([TEST_IAP_AUDIENCE])
             .with_jwks_url(format!("http://{}/certs", server.addr()))
-            .build()?;
+            .build();
         let now = now_secs();
 
         // Within default 30s skew: exp -15s, iat +15s, and nbf +15s are accepted.
@@ -834,7 +812,7 @@ mod tests {
         let verifier = Builder::new([TEST_IAP_AUDIENCE])
             .with_jwks_url(format!("http://{}/certs", server.addr()))
             .with_clock_skew(Duration::from_secs(60))
-            .build()?;
+            .build();
 
         // Custom 60s skew applies to exp, iat, and nbf.
         let cases = [
@@ -867,7 +845,7 @@ mod tests {
         let max_skew_verifier = Builder::new([TEST_IAP_AUDIENCE])
             .with_jwks_url(format!("http://{}/certs", server.addr()))
             .with_clock_skew(Duration::MAX)
-            .build()?;
+            .build();
         let token = generate_iap_token(TEST_IAP_AUDIENCE);
         max_skew_verifier.verify(&token).await?;
 
@@ -876,7 +854,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_verify_decode_error() -> TestResult {
-        let verifier = Builder::new([TEST_IAP_AUDIENCE]).build()?;
+        let verifier = Builder::new([TEST_IAP_AUDIENCE]).build();
         let err = verifier.verify("invalid.token.format").await.unwrap_err();
         assert!(err.is_decode(), "{err:?}");
 
@@ -890,7 +868,7 @@ mod tests {
         let now = now_secs();
         let verifier = Builder::new([TEST_IAP_AUDIENCE])
             .with_jwks_url(format!("http://{}/certs", server.addr()))
-            .build()?;
+            .build();
 
         for kid in [None, Some("")] {
             let token = sign_es256_raw(
@@ -923,7 +901,7 @@ mod tests {
         let token = generate_iap_token(TEST_IAP_AUDIENCE);
         let verifier = Builder::new([TEST_IAP_AUDIENCE])
             .with_jwks_url(format!("http://{}/certs", server.addr()))
-            .build()?;
+            .build();
 
         let err = verifier.verify(&token).await.unwrap_err();
         assert!(err.is_load_cert(), "{err:?}");
@@ -932,15 +910,14 @@ mod tests {
     }
 
     #[test]
-    fn test_auto_traits() -> TestResult {
+    fn test_auto_traits() {
         assert_impl_all!(Builder: Send, Sync, UnwindSafe, RefUnwindSafe);
         assert_impl_all!(Verifier: Send, Sync);
 
         fn assert_send<T: Send>(_: T) {}
-        let verifier = Builder::new([TEST_IAP_AUDIENCE]).build()?;
+        let verifier = Builder::new([TEST_IAP_AUDIENCE]).build();
         let _ = move || {
             assert_send(verifier.verify("token"));
         };
-        Ok(())
     }
 }
