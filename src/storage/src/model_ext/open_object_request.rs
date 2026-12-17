@@ -27,7 +27,7 @@ use gaxi::prost::ToProto;
 /// where the client library is being mocked.
 // Implementation note: this type exclude some fields from the proto, such as
 // the read handle and routing token, as these cannot be set by the application.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct OpenObjectRequest {
     /// The bucket containing the target object.
@@ -155,6 +155,36 @@ impl OpenObjectRequest {
     }
 }
 
+impl std::fmt::Debug for OpenObjectRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            bucket,
+            object,
+            generation,
+            if_generation_match,
+            if_generation_not_match,
+            if_metageneration_match,
+            if_metageneration_not_match,
+            common_object_request_params,
+            ranges,
+        } = self;
+        f.debug_struct("OpenObjectRequest")
+            .field("bucket", bucket)
+            .field("object", object)
+            .field("generation", generation)
+            .field("if_generation_match", if_generation_match)
+            .field("if_generation_not_match", if_generation_not_match)
+            .field("if_metageneration_match", if_metageneration_match)
+            .field("if_metageneration_not_match", if_metageneration_not_match)
+            .field(
+                "common_object_request_params",
+                &crate::model_ext::debug_common_object_request_params(common_object_request_params),
+            )
+            .field("ranges", ranges)
+            .finish()
+    }
+}
+
 impl From<OpenObjectRequest> for BidiReadObjectSpec {
     fn from(value: OpenObjectRequest) -> Self {
         let proto = value
@@ -271,5 +301,47 @@ mod tests {
             ..BidiReadObjectSpec::default()
         };
         assert_eq!(got, want);
+    }
+
+    #[test]
+    fn debug_formats_csek_placeholder() -> anyhow::Result<()> {
+        use crate::csek_test_helpers::{TEST_CSEK_KEY, assert_debug_omits_key};
+        use crate::model_ext::KeyAes256;
+
+        // Arrange
+        let params = CommonObjectRequestParams::from(KeyAes256::new(&TEST_CSEK_KEY)?);
+        let sha256 = params.encryption_key_sha256_bytes.clone();
+        let ranges = vec![ReadRange::all()];
+        let mut plain = OpenObjectRequest::default()
+            .set_bucket("projects/_/buckets/test-bucket")
+            .set_object("test-object")
+            .set_generation(1)
+            .set_if_generation_match(2)
+            .set_if_generation_not_match(3)
+            .set_if_metageneration_match(4)
+            .set_if_metageneration_not_match(5);
+        plain.ranges = ranges.clone();
+        let encrypted = plain.clone().set_common_object_request_params(params);
+        let expected_prefix = concat!(
+            r#"OpenObjectRequest { bucket: "projects/_/buckets/test-bucket", "#,
+            r#"object: "test-object", generation: 1, if_generation_match: Some(2), "#,
+            r#"if_generation_not_match: Some(3), if_metageneration_match: Some(4), "#,
+            r#"if_metageneration_not_match: Some(5), "#,
+        );
+
+        // Act & Assert
+        assert_eq!(
+            format!("{plain:?}"),
+            format!("{expected_prefix}common_object_request_params: None, ranges: {ranges:?} }}")
+        );
+
+        assert_debug_omits_key(&encrypted);
+        assert_eq!(
+            format!("{encrypted:?}"),
+            format!(
+                r#"{expected_prefix}common_object_request_params: Some(CommonObjectRequestParams {{ encryption_algorithm: "AES256", encryption_key_bytes: "[censored]", encryption_key_sha256_bytes: {sha256:?} }}), ranges: {ranges:?} }}"#
+            )
+        );
+        Ok(())
     }
 }

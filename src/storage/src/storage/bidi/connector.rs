@@ -57,13 +57,76 @@ impl<S> Connection<S> {
 ///
 /// # Parameters
 /// - `T`: a type implementing the [Client] trait, this is used in tests.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Connector<T = GrpcClient> {
     spec: Arc<Mutex<BidiReadObjectSpec>>,
     pub(crate) options: RequestOptions,
     // This is used in testing, the client library always uses `GrpcClient`.
     client: T,
     reconnect_attempts: u32,
+}
+
+/// Formats a proto `BidiReadObjectSpec` with `"[censored]"` for its key bytes.
+struct DebugBidiReadObjectSpec<'a>(&'a BidiReadObjectSpec);
+
+impl std::fmt::Debug for DebugBidiReadObjectSpec<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // `read_mask` is deprecated in the proto.
+        #[allow(deprecated)]
+        let BidiReadObjectSpec {
+            bucket,
+            object,
+            generation,
+            if_generation_match,
+            if_generation_not_match,
+            if_metageneration_match,
+            if_metageneration_not_match,
+            common_object_request_params,
+            read_mask,
+            read_handle,
+            routing_token,
+        } = self.0;
+        f.debug_struct("BidiReadObjectSpec")
+            .field("bucket", bucket)
+            .field("object", object)
+            .field("generation", generation)
+            .field("if_generation_match", if_generation_match)
+            .field("if_generation_not_match", if_generation_not_match)
+            .field("if_metageneration_match", if_metageneration_match)
+            .field("if_metageneration_not_match", if_metageneration_not_match)
+            .field(
+                "common_object_request_params",
+                &crate::model_ext::debug_proto_common_object_request_params(
+                    common_object_request_params,
+                ),
+            )
+            .field("read_mask", read_mask)
+            .field("read_handle", read_handle)
+            .field("routing_token", routing_token)
+            .finish()
+    }
+}
+
+impl<T: std::fmt::Debug> std::fmt::Debug for Connector<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            spec,
+            options,
+            client,
+            reconnect_attempts,
+        } = self;
+        let mut debug = f.debug_struct("Connector");
+        // The spec may include an encryption key.
+        match spec.try_lock() {
+            Ok(guard) => debug.field("spec", &DebugBidiReadObjectSpec(&guard)),
+            Err(_) => debug.field("spec", &"<locked>"),
+        };
+        debug
+            .field("options", options)
+            .field("client", client)
+            .field("reconnect_attempts", reconnect_attempts)
+            .finish()
+    }
 }
 
 impl<T> Connector<T>
@@ -816,5 +879,110 @@ mod tests {
 
     fn test_credentials() -> Credentials {
         Anonymous::new().build()
+    }
+
+    #[test]
+    fn connector_debug_formats_csek_spec() -> Result<()> {
+        use crate::csek_test_helpers::{TEST_CSEK_KEY, assert_debug_omits_key, assert_key_absent};
+
+        // Arrange
+        let key = crate::model_ext::KeyAes256::new(&TEST_CSEK_KEY)?;
+        let (key_spec, _) = crate::model_ext::OpenObjectRequest::default()
+            .set_common_object_request_params(crate::model::CommonObjectRequestParams::from(key))
+            .into_parts();
+        #[allow(deprecated)]
+        let plain_spec = BidiReadObjectSpec {
+            bucket: "projects/_/buckets/test-bucket".into(),
+            object: "test-object".into(),
+            generation: 1,
+            if_generation_match: Some(2),
+            if_generation_not_match: Some(3),
+            if_metageneration_match: Some(4),
+            if_metageneration_not_match: Some(5),
+            common_object_request_params: None,
+            read_mask: Some(prost_types::FieldMask {
+                paths: vec!["name".into()],
+            }),
+            read_handle: Some(crate::google::storage::v2::BidiReadHandle {
+                handle: bytes::Bytes::from_static(b"test-handle"),
+            }),
+            routing_token: Some("test-routing-token".into()),
+        };
+        let mut encrypted_spec = plain_spec.clone();
+        encrypted_spec.common_object_request_params = key_spec.common_object_request_params;
+        let mut expected_spec = encrypted_spec.clone();
+        expected_spec
+            .common_object_request_params
+            .as_mut()
+            .expect("common_object_request_params should be set")
+            .encryption_key_bytes = bytes::Bytes::new();
+
+        let client = SharedMockClient::new(MockTestClient::new());
+        let plain_connector = Connector::new(plain_spec.clone(), test_options(), client.clone());
+        let mut connector = Connector::new(encrypted_spec.clone(), test_options(), client);
+        connector.reconnect_attempts = 2;
+
+        // Act & Assert
+        assert_eq!(
+            format!("{:?}", DebugBidiReadObjectSpec(&plain_spec)),
+            format!("{plain_spec:?}")
+        );
+        assert_eq!(
+            format!("{:#?}", DebugBidiReadObjectSpec(&plain_spec)),
+            format!("{plain_spec:#?}")
+        );
+        let wrapped_spec = DebugBidiReadObjectSpec(&encrypted_spec);
+        assert_debug_omits_key(&wrapped_spec);
+        assert_eq!(
+            format!("{wrapped_spec:?}"),
+            format!("{expected_spec:?}").replace(
+                "encryption_key_bytes: b\"\"",
+                "encryption_key_bytes: \"[censored]\""
+            )
+        );
+        assert_eq!(
+            format!("{wrapped_spec:#?}"),
+            format!("{expected_spec:#?}").replace(
+                "encryption_key_bytes: b\"\"",
+                "encryption_key_bytes: \"[censored]\""
+            )
+        );
+
+        assert_eq!(
+            format!("{plain_connector:?}"),
+            format!(
+                "Connector {{ spec: {:?}, options: {:?}, client: {:?}, reconnect_attempts: 0 }}",
+                DebugBidiReadObjectSpec(&plain_spec),
+                plain_connector.options,
+                plain_connector.client
+            )
+        );
+        assert_debug_omits_key(&connector);
+        assert_eq!(
+            format!("{connector:?}"),
+            format!(
+                "Connector {{ spec: {:?}, options: {:?}, client: {:?}, reconnect_attempts: 2 }}",
+                wrapped_spec, connector.options, connector.client
+            )
+        );
+
+        // Formatting must not block while the spec mutex is held.
+        let _guard = connector.spec.lock().expect("never poisoned");
+        let locked = format!("{connector:?}");
+        assert_eq!(
+            locked,
+            format!(
+                "Connector {{ spec: \"<locked>\", options: {:?}, client: {:?}, reconnect_attempts: 2 }}",
+                connector.options, connector.client
+            )
+        );
+        assert_key_absent(&locked);
+        let locked_pretty = format!("{connector:#?}");
+        assert!(
+            locked_pretty.contains("spec: \"<locked>\""),
+            "{locked_pretty}"
+        );
+        assert_key_absent(&locked_pretty);
+        Ok(())
     }
 }
