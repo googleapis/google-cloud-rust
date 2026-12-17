@@ -136,7 +136,7 @@ impl AppendableObjectWriterStub
     #[tracing::instrument(
         parent = &self.parent,
         name = "append",
-        err,
+        err(level = tracing::Level::WARN),
         skip(self, chunk),
         fields(
             otel.kind = "Internal",
@@ -157,7 +157,7 @@ impl AppendableObjectWriterStub
     #[tracing::instrument(
         parent = &self.parent,
         name = "flush",
-        err,
+        err(level = tracing::Level::WARN),
         skip(self),
         fields(
             otel.kind = "Internal",
@@ -180,7 +180,7 @@ impl AppendableObjectWriterStub
     #[tracing::instrument(
         parent = &self.parent,
         name = "finalize",
-        err,
+        err(level = tracing::Level::WARN),
         skip(self),
         fields(
             otel.kind = "Internal",
@@ -203,7 +203,7 @@ impl AppendableObjectWriterStub
     #[tracing::instrument(
         parent = &self.parent,
         name = "close",
-        err,
+        err(level = tracing::Level::WARN),
         skip(self),
         fields(
             otel.kind = "Internal",
@@ -330,5 +330,102 @@ mod tests {
         assert_eq!(writer.close().await?, CLOSE_SIZE);
 
         Ok(())
+    }
+
+    #[cfg(google_cloud_unstable_storage_bidi)]
+    fn new_traced_writer(
+        mock: MockWriter,
+    ) -> crate::appendable_object_writer::AppendableObjectWriter {
+        use crate::appendable_object_writer::AppendableObjectWriter;
+
+        let writer = AppendableObjectWriter::new(mock);
+        AppendableObjectWriter::new(TracingAppendableObjectWriter::new(writer.into_parts()))
+    }
+
+    #[cfg(google_cloud_unstable_storage_bidi)]
+    #[track_caller]
+    fn check_writer_warn_error(
+        guard: &google_cloud_test_utils::test_layer::TestLayerGuard,
+        method: &str,
+    ) {
+        use google_cloud_test_utils::test_layer::TestLayer;
+
+        let spans = TestLayer::capture(guard);
+        assert_eq!(spans.len(), 1, "{spans:#?}");
+        assert_eq!(spans[0].name, method, "{spans:#?}");
+        assert_eq!(
+            spans[0].target, "google_cloud_storage::storage::tracing",
+            "{spans:#?}"
+        );
+        assert_eq!(spans[0].level, tracing::Level::INFO, "{spans:#?}");
+
+        let events = TestLayer::capture_events(guard);
+        assert!(
+            events.iter().all(|e| e.level != tracing::Level::ERROR),
+            "unexpected ERROR event for `{method}`: {events:#?}"
+        );
+        assert_eq!(events.len(), 1, "{events:#?}");
+        assert_eq!(
+            events[0].target, "google_cloud_storage::storage::tracing",
+            "{events:#?}"
+        );
+        assert_eq!(events[0].level, tracing::Level::WARN, "{events:#?}");
+        assert!(events[0].attributes.contains_key("error"), "{events:#?}");
+    }
+
+    #[cfg(google_cloud_unstable_storage_bidi)]
+    #[tokio::test]
+    async fn appendable_writer_append_logs_warn_on_error() {
+        let guard = google_cloud_test_utils::test_layer::TestLayer::initialize();
+        let mut mock = MockWriter::new();
+        mock.expect_generation().returning(|| 123);
+        mock.expect_append()
+            .returning(|_| Err(crate::Error::io("append failed")));
+
+        let mut writer = new_traced_writer(mock);
+        assert!(writer.append(bytes::Bytes::from("test")).await.is_err());
+        check_writer_warn_error(&guard, "append");
+    }
+
+    #[cfg(google_cloud_unstable_storage_bidi)]
+    #[tokio::test]
+    async fn appendable_writer_flush_logs_warn_on_error() {
+        let guard = google_cloud_test_utils::test_layer::TestLayer::initialize();
+        let mut mock = MockWriter::new();
+        mock.expect_generation().returning(|| 123);
+        mock.expect_flush()
+            .returning(|| Err(crate::Error::io("flush failed")));
+
+        let mut writer = new_traced_writer(mock);
+        assert!(writer.flush().await.is_err());
+        check_writer_warn_error(&guard, "flush");
+    }
+
+    #[cfg(google_cloud_unstable_storage_bidi)]
+    #[tokio::test]
+    async fn appendable_writer_finalize_logs_warn_on_error() {
+        let guard = google_cloud_test_utils::test_layer::TestLayer::initialize();
+        let mut mock = MockWriter::new();
+        mock.expect_generation().returning(|| 123);
+        mock.expect_finalize()
+            .returning(|| Err(crate::Error::io("finalize failed")));
+
+        let writer = new_traced_writer(mock);
+        assert!(writer.finalize().await.is_err());
+        check_writer_warn_error(&guard, "finalize");
+    }
+
+    #[cfg(google_cloud_unstable_storage_bidi)]
+    #[tokio::test]
+    async fn appendable_writer_close_logs_warn_on_error() {
+        let guard = google_cloud_test_utils::test_layer::TestLayer::initialize();
+        let mut mock = MockWriter::new();
+        mock.expect_generation().returning(|| 123);
+        mock.expect_close()
+            .returning(|| Err(crate::Error::io("close failed")));
+
+        let writer = new_traced_writer(mock);
+        assert!(writer.close().await.is_err());
+        check_writer_warn_error(&guard, "close");
     }
 }

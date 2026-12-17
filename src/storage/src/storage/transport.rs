@@ -89,10 +89,11 @@ impl Storage {
     }
 
     #[tracing::instrument(
+        target = "google_cloud_storage::tracing",
         name = "read_object",
         level = tracing::Level::DEBUG,
         ret,
-        err(Debug),
+        err(Debug, level = tracing::Level::DEBUG),
         skip(request),
         fields(request = ?crate::model_ext::DebugReadObjectRequest(&request))
     )]
@@ -142,7 +143,14 @@ impl Storage {
         .await
     }
 
-    #[tracing::instrument(name = "write_object_buffered", level = tracing::Level::DEBUG, ret, err(Debug), skip(payload))]
+    #[tracing::instrument(
+        target = "google_cloud_storage::tracing",
+        name = "write_object_buffered",
+        level = tracing::Level::DEBUG,
+        ret,
+        err(Debug, level = tracing::Level::DEBUG),
+        skip(payload)
+    )]
     async fn write_object_buffered_tracing<P>(
         &self,
         payload: P,
@@ -199,7 +207,14 @@ impl Storage {
         .await
     }
 
-    #[tracing::instrument(name = "write_object_unbuffered", level = tracing::Level::DEBUG, ret, err(Debug), skip(payload))]
+    #[tracing::instrument(
+        target = "google_cloud_storage::tracing",
+        name = "write_object_unbuffered",
+        level = tracing::Level::DEBUG,
+        ret,
+        err(Debug, level = tracing::Level::DEBUG),
+        skip(payload)
+    )]
     async fn write_object_unbuffered_tracing<P>(
         &self,
         payload: P,
@@ -247,7 +262,13 @@ impl Storage {
         Ok((ObjectDescriptor::new(transport), readers))
     }
 
-    #[tracing::instrument(name = "open_object", level = tracing::Level::DEBUG, ret, err(Debug))]
+    #[tracing::instrument(
+        target = "google_cloud_storage::tracing",
+        name = "open_object",
+        level = tracing::Level::DEBUG,
+        ret,
+        err(Debug, level = tracing::Level::DEBUG)
+    )]
     async fn open_object_tracing(
         &self,
         request: OpenObjectRequest,
@@ -295,7 +316,13 @@ impl Storage {
     }
 
     #[cfg(google_cloud_unstable_storage_bidi)]
-    #[tracing::instrument(name = "open_appendable_object", level = tracing::Level::DEBUG, ret, err(Debug))]
+    #[tracing::instrument(
+        target = "google_cloud_storage::tracing",
+        name = "open_appendable_object",
+        level = tracing::Level::DEBUG,
+        ret,
+        err(Debug, level = tracing::Level::DEBUG)
+    )]
     async fn open_appendable_object_tracing(
         &self,
         request: OpenAppendableObjectRequest,
@@ -344,7 +371,13 @@ impl Storage {
     }
 
     #[cfg(google_cloud_unstable_storage_bidi)]
-    #[tracing::instrument(name = "reopen_appendable_object", level = tracing::Level::DEBUG, ret, err(Debug))]
+    #[tracing::instrument(
+        target = "google_cloud_storage::tracing",
+        name = "reopen_appendable_object",
+        level = tracing::Level::DEBUG,
+        ret,
+        err(Debug, level = tracing::Level::DEBUG)
+    )]
     async fn reopen_appendable_object_tracing(
         &self,
         request: ReopenAppendableObjectRequest,
@@ -387,7 +420,14 @@ impl Storage {
     }
 
     #[cfg(google_cloud_unstable_storage_bidi)]
-    #[tracing::instrument(name = "open_appendable_object", level = tracing::Level::DEBUG, ret, err(Debug), skip(chunk))]
+    #[tracing::instrument(
+        target = "google_cloud_storage::tracing",
+        name = "open_appendable_object",
+        level = tracing::Level::DEBUG,
+        ret,
+        err(Debug, level = tracing::Level::DEBUG),
+        skip(chunk)
+    )]
     async fn open_appendable_object_and_append_tracing(
         &self,
         request: OpenAppendableObjectRequest,
@@ -562,7 +602,7 @@ mod tests {
     use crate::model_ext::KeyAes256;
     use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
     use google_cloud_test_utils::test_layer::AttributeValue;
-    use google_cloud_test_utils::test_layer::{CapturedSpan, TestLayer};
+    use google_cloud_test_utils::test_layer::{CapturedEvent, CapturedSpan, TestLayer};
     use httptest::{Expectation, Server, matchers::*, responders::status_code};
     use pretty_assertions::assert_eq;
     use std::collections::BTreeMap;
@@ -604,6 +644,7 @@ mod tests {
 
         let captured = TestLayer::capture(&guard);
         check_debug_log(&captured, "read_object");
+        check_debug_event(&TestLayer::capture_events(&guard), "error");
 
         client_request_span(&captured, "read_object", "404", "http");
 
@@ -694,6 +735,7 @@ mod tests {
         // Assert
         let captured = TestLayer::capture(&guard);
         check_debug_log(&captured, "read_object");
+        check_debug_event(&TestLayer::capture_events(&guard), "return");
         let span = captured
             .iter()
             .find(|s| s.name == "read_object")
@@ -743,6 +785,7 @@ mod tests {
 
         let captured = TestLayer::capture(&guard);
         check_debug_log(&captured, "write_object_buffered");
+        check_debug_event(&TestLayer::capture_events(&guard), "error");
 
         client_request_span(&captured, "write_object", "404", "http");
 
@@ -779,6 +822,7 @@ mod tests {
 
         let captured = TestLayer::capture(&guard);
         check_debug_log(&captured, "write_object_unbuffered");
+        check_debug_event(&TestLayer::capture_events(&guard), "error");
 
         client_request_span(&captured, "write_object", "404", "http");
 
@@ -815,6 +859,7 @@ mod tests {
 
         let captured = TestLayer::capture(&guard);
         check_debug_log(&captured, "open_object");
+        check_debug_event(&TestLayer::capture_events(&guard), "error");
 
         client_request_span(&captured, "open_object", "NOT_FOUND", "grpc");
         Ok(())
@@ -969,6 +1014,7 @@ mod tests {
         );
         let captured = TestLayer::capture(&guard);
         check_debug_log(&captured, "open_appendable_object");
+        check_debug_event(&TestLayer::capture_events(&guard), "error");
 
         client_request_span(&captured, "open_appendable_object", "NOT_FOUND", "grpc");
 
@@ -1182,6 +1228,7 @@ mod tests {
         );
         let captured = TestLayer::capture(&guard);
         check_debug_log(&captured, "open_appendable_object");
+        check_debug_event(&TestLayer::capture_events(&guard), "error");
 
         client_request_span(&captured, "open_appendable_object", "NOT_FOUND", "grpc");
 
@@ -1304,6 +1351,7 @@ mod tests {
         );
         let captured = TestLayer::capture(&guard);
         check_debug_log(&captured, "reopen_appendable_object");
+        check_debug_event(&TestLayer::capture_events(&guard), "error");
 
         client_request_span(&captured, "reopen_appendable_object", "NOT_FOUND", "grpc");
 
@@ -1553,6 +1601,8 @@ mod tests {
             .iter()
             .find(|s| s.name == method)
             .unwrap_or_else(|| panic!("missing `{method}` span in capture: {captured:#?}"));
+        assert_eq!(span.target, "google_cloud_storage::tracing", "{span:#?}");
+        assert_eq!(span.level, tracing::Level::DEBUG, "{span:#?}");
 
         let got = BTreeMap::from_iter(span.attributes.clone());
         let want = ["self", "options", "request"];
@@ -1565,6 +1615,18 @@ mod tests {
             "missing = {missing:?}\ngot  = {:?}\nwant = {want:?}\nfull = {got:#?}",
             got.keys().collect::<Vec<_>>(),
         );
+    }
+
+    #[track_caller]
+    fn check_debug_event(events: &[CapturedEvent], field: &'static str) {
+        let matched = events
+            .iter()
+            .filter(|e| e.target == "google_cloud_storage::tracing")
+            .collect::<Vec<_>>();
+        assert_eq!(matched.len(), 1, "{events:#?}");
+        let event = matched[0];
+        assert_eq!(event.level, tracing::Level::DEBUG, "{event:#?}");
+        assert!(event.attributes.contains_key(field), "{event:#?}");
     }
 
     #[track_caller]
