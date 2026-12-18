@@ -14,87 +14,75 @@
 
 //! An attempt interceptor that maintains the attempt counter suffix in `x-goog-spanner-request-id` headers.
 
+use crate::request_id::REQUEST_ID_BUFFER_CAPACITY;
 use gaxi::attempt_interceptor::AttemptInterceptor;
 use google_cloud_gax::options::RequestOptions;
 use google_cloud_gax::options::internal::RequestOptionsExt;
 use http::HeaderMap;
-use http::header::{HeaderName, HeaderValue};
+use http::header::{Entry, HeaderName, HeaderValue};
 use std::io::Write as _;
-use std::str::from_utf8;
 
 pub(crate) static REQUEST_ID_HEADER: HeaderName =
     HeaderName::from_static("x-goog-spanner-request-id");
 
-/// Intercepts outgoing Spanner RPC attempts and appends or updates the attempt suffix on the
+/// Maximum number of decimal ASCII digits in a `u32` attempt counter (`4_294_967_295`).
+const MAX_ATTEMPT_DIGITS: usize = 10;
+
+/// Intercepts outgoing Spanner RPC retry attempts and updates the attempt suffix on the
 /// `x-goog-spanner-request-id` header.
 ///
-/// This implementation uses stack-allocated formatting and ASCII byte slices to eliminate heap
-/// allocations on the hot path.
+/// Initial attempts (`attempt <= 1`) and headers that already carry an attempt greater than
+/// or equal to `attempt` return early without allocating or mutating the [`HeaderMap`].
+/// Retry rewrites format into a stack buffer before constructing the replacement [`HeaderValue`].
 #[derive(Debug, Clone, Default)]
 pub(crate) struct SpannerRequestIdInterceptor;
 
 impl AttemptInterceptor for SpannerRequestIdInterceptor {
     fn intercept(&self, headers: &mut HeaderMap, attempt: u32) {
-        let Some(val) = headers.get(&REQUEST_ID_HEADER) else {
+        // Fast path: newly generated request IDs already include `.1`, and streaming
+        // retries bump the attempt suffix in `RequestOptions` before transport dispatch.
+        // Returning immediately avoids even a `HeaderMap` lookup on initial attempts
+        // and pre-bumped streaming retries.
+        if attempt <= 1 {
+            return;
+        }
+        let Entry::Occupied(mut entry) = headers.entry(&REQUEST_ID_HEADER) else {
             return;
         };
-        let bytes = val.as_bytes();
-        if !bytes.is_ascii() {
-            return;
-        }
-        let Some(dot_index) = bytes.iter().rposition(|&byte| byte == b'.') else {
+        let Ok(header_value) = entry.get().to_str() else {
             return;
         };
-        let base_prefix = &bytes[..=dot_index];
-        let existing_attempt = from_utf8(&bytes[dot_index + 1..])
-            .ok()
-            .and_then(|s| s.parse::<u32>().ok())
-            .unwrap_or(0);
-        // We use `existing_attempt.max(attempt)` to handle both unary and streaming RPC retries:
-        // 1. For initial RPC calls or unary retries, `existing_attempt` is 0 (or smaller than `attempt`
-        //    passed by the gaxi retry loop), so we use the passed-in `attempt` number (1, 2, ...).
-        // 2. For streaming retries, `ResultSet` manually bumps the attempt number on the existing
-        //    Request ID header in `RequestOptions`. When `gaxi` calls this interceptor with `attempt = 1`
-        //    for the retried stream, taking the maximum preserves the higher attempt number set by `ResultSet`.
-        let effective_attempt = existing_attempt.max(attempt);
-
-        // We use a fixed-size 128-byte stack-allocated array as a scratch buffer to format
-        // the updated header value without heap allocation.
-        // A valid Spanner Request ID is at most ~84 ASCII bytes in practice. If `base_prefix`
-        // exceeds this buffer capacity (e.g., due to a malformed or oversized header), we safely
-        // return early without mutating the header.
-        let mut buffer = [0u8; 128];
-        let max_len = buffer.len();
-        if base_prefix.len() + 10 > max_len {
+        let Some((prefix, suffix)) = header_value.rsplit_once('.') else {
+            return;
+        };
+        // If the header already carries a numeric attempt >= `attempt`, keep the existing
+        // header value without reallocating.
+        if suffix
+            .parse::<u32>()
+            .is_ok_and(|existing| existing >= attempt)
+        {
             return;
         }
 
-        // `copy_from_slice` copies ASCII bytes from `base_prefix` into our stack buffer.
-        // Because `buffer` is stack-allocated, this is an inline byte copy with zero heap allocation.
-        buffer[..base_prefix.len()].copy_from_slice(base_prefix);
-
-        // `std::io::Write` implemented for `&mut [u8]` formats ASCII digits directly into the
-        // slice on the stack with zero heap allocation.
-        // Under the hood, Rust's standard library `core::fmt` integer formatting uses specialized
-        // lookup tables and inlined algorithms (similar to `itoa`), achieving the same zero-allocation
-        // efficiency without custom integer-to-ASCII division loops.
-        // Additionally, `write!` updates the slice cursor (`tail`) in place to point to the unwritten
-        // remainder, so `max_len - tail.len()` gives the exact total bytes written.
-        let mut tail = &mut buffer[base_prefix.len()..];
-        if write!(tail, "{effective_attempt}").is_err() {
+        // Guard against malformed or oversized custom headers before zeroing the stack buffer.
+        // Include `+ 1` for the `.` separator between `prefix` and `attempt`.
+        let prefix_len = prefix.len();
+        if prefix_len + 1 + MAX_ATTEMPT_DIGITS > REQUEST_ID_BUFFER_CAPACITY {
             return;
         }
-        let total_len = max_len - tail.len();
+        let mut buffer = [0u8; REQUEST_ID_BUFFER_CAPACITY];
+        buffer[..prefix_len].copy_from_slice(prefix.as_bytes());
+        buffer[prefix_len] = b'.';
 
-        // The `http` crate does not support in-place mutation of `HeaderValue` bytes because
-        // values may share underlying immutable storage (`Bytes`).
-        // Constructing a new `HeaderValue` from bytes uses an inline small-buffer optimization
-        // for short ASCII strings. Additionally, cloning `REQUEST_ID_HEADER` (a `from_static`
-        // header name) is a zero-allocation pointer copy, and `headers.insert(...)` replaces the
-        // existing map entry in place.
-        if let Ok(new_val) = HeaderValue::from_bytes(&buffer[..total_len]) {
-            headers.insert(REQUEST_ID_HEADER.clone(), new_val);
-        }
+        let mut tail = &mut buffer[prefix_len + 1..];
+        write!(tail, "{attempt}").expect("formatted attempt fits in REQUEST_ID_BUFFER_CAPACITY");
+        let total_len = REQUEST_ID_BUFFER_CAPACITY - tail.len();
+
+        // `HeaderValue` stores immutable bytes, so updating the suffix constructs a new
+        // `HeaderValue` from the formatted stack slice and replaces the occupied entry in place.
+        let new_value = HeaderValue::from_bytes(&buffer[..total_len])
+            .expect("ASCII header prefix and decimal attempt are valid HeaderValue bytes");
+        entry.insert(new_value);
     }
 }
 
@@ -126,22 +114,34 @@ mod tests {
     }
 
     #[test]
-    fn initial_attempt_append() {
+    fn initial_attempt_and_zero_avoid_reallocation() {
         let interceptor = SpannerRequestIdInterceptor;
         let mut headers = HeaderMap::new();
         headers.insert(
             REQUEST_ID_HEADER.clone(),
-            HeaderValue::from_static("1.a1b2c3d4e5f60718.1.1.42."),
+            HeaderValue::from_static("1.a1b2c3d4e5f60718.1.1.42.1"),
         );
-
-        interceptor.intercept(&mut headers, 1);
-
-        let value = headers
+        let original_pointer = headers
             .get(&REQUEST_ID_HEADER)
             .expect("header should be present")
-            .to_str()
-            .expect("header should be valid ASCII");
-        assert_eq!(value, "1.a1b2c3d4e5f60718.1.1.42.1");
+            .as_bytes()
+            .as_ptr();
+
+        interceptor.intercept(&mut headers, 0);
+        interceptor.intercept(&mut headers, 1);
+
+        let updated = headers
+            .get(&REQUEST_ID_HEADER)
+            .expect("header should be present");
+        assert_eq!(
+            updated.to_str().expect("valid ASCII"),
+            "1.a1b2c3d4e5f60718.1.1.42.1"
+        );
+        assert_eq!(
+            updated.as_bytes().as_ptr(),
+            original_pointer,
+            "attempt 0 and 1 must not reallocate or mutate the header"
+        );
     }
 
     #[test]
@@ -169,10 +169,76 @@ mod tests {
         let mut headers = HeaderMap::new();
         headers.insert(
             REQUEST_ID_HEADER.clone(),
-            HeaderValue::from_static("1.a1b2c3d4e5f60718.1.1.42.2"),
+            HeaderValue::from_static("1.a1b2c3d4e5f60718.1.1.42.3"),
+        );
+        let original_pointer = headers
+            .get(&REQUEST_ID_HEADER)
+            .expect("header should be present")
+            .as_bytes()
+            .as_ptr();
+
+        for attempt in [1, 2, 3] {
+            interceptor.intercept(&mut headers, attempt);
+            let current = headers
+                .get(&REQUEST_ID_HEADER)
+                .expect("header should be present");
+            assert_eq!(
+                current.to_str().expect("valid ASCII"),
+                "1.a1b2c3d4e5f60718.1.1.42.3"
+            );
+            assert_eq!(
+                current.as_bytes().as_ptr(),
+                original_pointer,
+                "existing attempt >= {attempt} must not be reallocated"
+            );
+        }
+    }
+
+    #[test]
+    fn multiple_retries_sequence() {
+        let interceptor = SpannerRequestIdInterceptor;
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            REQUEST_ID_HEADER.clone(),
+            HeaderValue::from_static("1.a1b2c3d4e5f60718.1.1.42.1"),
         );
 
         interceptor.intercept(&mut headers, 1);
+        let attempt_one = headers
+            .get(&REQUEST_ID_HEADER)
+            .expect("header should be present")
+            .to_str()
+            .expect("header should be valid ASCII");
+        assert_eq!(attempt_one, "1.a1b2c3d4e5f60718.1.1.42.1");
+
+        interceptor.intercept(&mut headers, 2);
+        let attempt_two = headers
+            .get(&REQUEST_ID_HEADER)
+            .expect("header should be present")
+            .to_str()
+            .expect("header should be valid ASCII");
+        assert_eq!(attempt_two, "1.a1b2c3d4e5f60718.1.1.42.2");
+
+        interceptor.intercept(&mut headers, 10);
+        let attempt_ten = headers
+            .get(&REQUEST_ID_HEADER)
+            .expect("header should be present")
+            .to_str()
+            .expect("header should be valid ASCII");
+        assert_eq!(attempt_ten, "1.a1b2c3d4e5f60718.1.1.42.10");
+    }
+
+    #[test]
+    fn non_numeric_suffix_overwritten_on_retry() {
+        let interceptor = SpannerRequestIdInterceptor;
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            REQUEST_ID_HEADER.clone(),
+            HeaderValue::from_static("1.a1b2c3d4e5f60718.1.1.42.abc"),
+        );
+
+        interceptor.intercept(&mut headers, 2);
+
         let value = headers
             .get(&REQUEST_ID_HEADER)
             .expect("header should be present")
@@ -182,7 +248,7 @@ mod tests {
     }
 
     #[test]
-    fn multiple_retries_sequence() {
+    fn trailing_dot_untouched_on_attempt_one_and_updated_on_retry() {
         let interceptor = SpannerRequestIdInterceptor;
         let mut headers = HeaderMap::new();
         headers.insert(
@@ -191,28 +257,46 @@ mod tests {
         );
 
         interceptor.intercept(&mut headers, 1);
-        let val1 = headers
+        let after_attempt_one = headers
             .get(&REQUEST_ID_HEADER)
             .expect("header should be present")
             .to_str()
             .expect("header should be valid ASCII");
-        assert_eq!(val1, "1.a1b2c3d4e5f60718.1.1.42.1");
+        assert_eq!(after_attempt_one, "1.a1b2c3d4e5f60718.1.1.42.");
 
         interceptor.intercept(&mut headers, 2);
-        let val2 = headers
+        let after_attempt_two = headers
             .get(&REQUEST_ID_HEADER)
             .expect("header should be present")
             .to_str()
             .expect("header should be valid ASCII");
-        assert_eq!(val2, "1.a1b2c3d4e5f60718.1.1.42.2");
+        assert_eq!(after_attempt_two, "1.a1b2c3d4e5f60718.1.1.42.2");
+    }
 
-        interceptor.intercept(&mut headers, 10);
-        let val10 = headers
+    #[test]
+    fn max_length_request_id_bumped_to_u32_max() {
+        let interceptor = SpannerRequestIdInterceptor;
+        let max_prefix = format!(
+            "1.0123456789abcdef.{}.{}.{}.",
+            u64::MAX,
+            usize::MAX,
+            u64::MAX
+        );
+        let initial = format!("{max_prefix}1");
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            REQUEST_ID_HEADER.clone(),
+            HeaderValue::from_str(&initial).expect("valid ASCII"),
+        );
+
+        interceptor.intercept(&mut headers, u32::MAX);
+
+        let value = headers
             .get(&REQUEST_ID_HEADER)
             .expect("header should be present")
             .to_str()
             .expect("header should be valid ASCII");
-        assert_eq!(val10, "1.a1b2c3d4e5f60718.1.1.42.10");
+        assert_eq!(value, format!("{max_prefix}{}", u32::MAX));
     }
 
     #[test]
@@ -220,7 +304,7 @@ mod tests {
         let interceptor = SpannerRequestIdInterceptor;
         let mut headers = HeaderMap::new();
 
-        interceptor.intercept(&mut headers, 1);
+        interceptor.intercept(&mut headers, 2);
 
         assert!(headers.get(&REQUEST_ID_HEADER).is_none());
     }
@@ -234,7 +318,7 @@ mod tests {
             HeaderValue::from_static("invalid_request_id_without_dots"),
         );
 
-        interceptor.intercept(&mut headers, 1);
+        interceptor.intercept(&mut headers, 2);
 
         let value = headers
             .get(&REQUEST_ID_HEADER)
@@ -248,14 +332,14 @@ mod tests {
     fn oversized_header_ignored() {
         let interceptor = SpannerRequestIdInterceptor;
         let mut headers = HeaderMap::new();
-        // A header value where base_prefix is 120 bytes (120 + 10 = 130 > 128 max_len)
-        let oversized = format!("1.{}.", "a".repeat(118));
+        // A header value where base_prefix is 120 bytes (120 + 10 = 130 > 128 buffer capacity)
+        let oversized = format!("1.{}.1", "a".repeat(117));
         headers.insert(
             REQUEST_ID_HEADER.clone(),
             HeaderValue::from_str(&oversized).expect("valid ascii"),
         );
 
-        interceptor.intercept(&mut headers, 1);
+        interceptor.intercept(&mut headers, 2);
 
         let value = headers
             .get(&REQUEST_ID_HEADER)
@@ -269,13 +353,13 @@ mod tests {
     fn non_ascii_header_ignored() {
         let interceptor = SpannerRequestIdInterceptor;
         let mut headers = HeaderMap::new();
-        let non_ascii = b"1.a1b2c3\x80.1.";
+        let non_ascii = b"1.a1b2c3\x80.1.1";
         headers.insert(
             REQUEST_ID_HEADER.clone(),
             HeaderValue::from_bytes(non_ascii).expect("valid header bytes"),
         );
 
-        interceptor.intercept(&mut headers, 1);
+        interceptor.intercept(&mut headers, 2);
 
         let value = headers
             .get(&REQUEST_ID_HEADER)
