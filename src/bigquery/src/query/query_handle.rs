@@ -111,15 +111,15 @@ impl Query {
         options: RequestOptions,
     ) -> Self {
         let completed = query_response.job_complete.unwrap_or(false);
-        let cached_data = if let (
-            Some(ResultsSchema::ArrowSchema(schema)),
-            Some(Results::ArrowRecordBatch(results)),
-        ) = (
-            query_response.results_schema.take(),
-            query_response.results.take(),
-        ) {
+        let cached_data = if let Some(ResultsSchema::ArrowSchema(schema)) =
+            query_response.results_schema.take()
+        {
+            let serialized_record_batch = match query_response.results.take() {
+                Some(Results::ArrowRecordBatch(results)) => results.serialized_record_batch,
+                _ => Bytes::new(),
+            };
             Some(CachedData::Arrow {
-                serialized_record_batch: results.serialized_record_batch,
+                serialized_record_batch,
                 serialized_schema: schema.serialized_schema,
             })
         } else {
@@ -1726,5 +1726,37 @@ mod tests {
         assert_eq!(row.get::<String>("name")?, "alice");
         assert!(iter.next().await.is_none(), "{iter:?}");
         Ok(())
+    }
+
+    #[test]
+    fn test_from_query_response_preserves_arrow_schema_without_batch() {
+        let job_service = create_job_service(MockJobService::new());
+        let schema_bytes = Bytes::from_static(b"arrow-schema-bytes");
+        let query_res = QueryResponse::new()
+            .set_job_complete(true)
+            .set_arrow_schema(
+                google_cloud_bigquery_v2::model::ArrowSchema::new()
+                    .set_serialized_schema(schema_bytes.clone()),
+            );
+
+        let query = Query::from_query_response(
+            job_service,
+            query_res,
+            None,
+            None,
+            None,
+            RequestOptions::default(),
+        );
+
+        match query.cached_data {
+            Some(CachedData::Arrow {
+                serialized_record_batch,
+                serialized_schema,
+            }) => {
+                assert!(serialized_record_batch.is_empty());
+                assert_eq!(serialized_schema, schema_bytes);
+            }
+            other => panic!("expected CachedData::Arrow, got {other:?}"),
+        }
     }
 }

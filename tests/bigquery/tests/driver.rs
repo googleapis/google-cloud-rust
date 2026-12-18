@@ -124,6 +124,17 @@ mod bigquery {
     }
 
     #[tokio::test]
+    async fn run_query_client_spilled_result() -> anyhow::Result<()> {
+        let _guard = enable_tracing();
+        for format in integration_tests_bigquery::QUERY_FORMATS {
+            integration_tests_bigquery::query_client_spilled_result(format)
+                .await
+                .inspect_err(anydump)?;
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn run_reads() -> anyhow::Result<()> {
         let _guard = enable_tracing();
         integration_tests_bigquery::run_reads()

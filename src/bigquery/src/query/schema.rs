@@ -43,7 +43,11 @@ impl Schema {
                     "failed to decode arrow schema: {e}"
                 ))
             })?;
-        Ok(Self::new(table_schema_from_arrow_schema(&reader.schema())))
+        Ok(Self::from_arrow_schema_ref(&reader.schema()))
+    }
+
+    pub(crate) fn from_arrow_schema_ref(arrow_schema: &arrow::datatypes::Schema) -> Self {
+        Self::new(table_schema_from_arrow_schema(arrow_schema))
     }
 
     pub(crate) fn get_field_index_by_name(&self, name: &str) -> Option<usize> {
