@@ -13,10 +13,29 @@
 // limitations under the License.
 
 // [START spanner_postgresql_create_database]
+use anyhow::Context;
 use google_cloud_lro::Poller;
 use google_cloud_spanner_admin_database_v1::client::DatabaseAdmin;
 use google_cloud_spanner_admin_database_v1::model::DatabaseDialect;
 
+/// Creates a PostgreSQL-dialect Spanner database and then applies `Singers` and
+/// `Albums` DDL in a follow-up `UpdateDatabaseDdl` operation.
+///
+/// PostgreSQL-dialect databases do not accept `extra_statements` in
+/// `CreateDatabase`, so schema creation runs as a separate batched DDL call.
+///
+/// # Arguments
+/// * `instance_name` - Full instance resource name
+///   (`projects/{project}/instances/{instance}`).
+/// * `database_id` - Database ID (2-30 lowercase letters, digits, hyphens, or
+///   underscores; must start with a letter and end with a letter or digit).
+///
+/// # Errors
+/// Returns an error if either LRO fails (downcast to
+/// `google_cloud_gax::error::Error` and inspect `.status()`):
+/// * `Code::AlreadyExists` - Database already exists; reuse it or choose a new ID.
+/// * `Code::NotFound` - Instance does not exist; create the instance first.
+/// * `Code::InvalidArgument` - Invalid `instance_name`, `database_id`, or DDL.
 pub async fn sample(
     admin_client: &DatabaseAdmin,
     instance_name: &str,
@@ -27,12 +46,13 @@ pub async fn sample(
     println!("Creating PostgreSQL dialect database {database_id}...");
     let database = admin_client
         .create_database()
-        .set_parent(instance_name.to_string())
+        .set_parent(instance_name)
         .set_create_statement(create_statement)
         .set_database_dialect(DatabaseDialect::Postgresql)
         .poller()
         .until_done()
-        .await?;
+        .await
+        .context("create_database (PostgreSQL)")?;
 
     println!(
         "Created PostgreSQL dialect database [{}] successfully.",
@@ -67,11 +87,12 @@ pub async fn sample(
     );
     admin_client
         .update_database_ddl()
-        .set_database(database.name.clone())
+        .set_database(database.name)
         .set_statements(ddl_statements)
         .poller()
         .until_done()
-        .await?;
+        .await
+        .context("update_database_ddl (PostgreSQL initial tables)")?;
 
     println!("Created tables successfully.");
     Ok(())

@@ -13,9 +13,27 @@
 // limitations under the License.
 
 // [START spanner_update_data]
+use anyhow::Context;
 use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::mutation::Mutation;
 
+/// Updates `MarketingBudget` on `Albums` rows `(1, 1)` to `100000` and `(2, 2)`
+/// to `500000` using a write-only mutation transaction.
+///
+/// Works on both GoogleSQL and PostgreSQL databases because Spanner mutations
+/// match unquoted table and column names case-insensitively.
+///
+/// # Preconditions
+/// `Albums` rows `(1, 1)` and `(2, 2)` must exist (created by `insert_data`)
+/// and the `MarketingBudget` column must exist (created by `add_column` /
+/// `pg_add_column`).
+///
+/// # Errors
+/// Returns an error if the mutation commit fails (downcast to
+/// `google_cloud_gax::error::Error` and inspect `.status()`):
+/// * `Code::NotFound` - Database, `Albums` table, `MarketingBudget` column, or
+///   either target row `(1, 1)` / `(2, 2)` does not exist; run `insert_data`
+///   and `add_column` first.
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let mutations = vec![
         Mutation::new_update_builder("Albums")
@@ -38,7 +56,10 @@ pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
 
     println!("Updating MarketingBudget on Albums...");
     let write_transaction = client.write_only_transaction().build();
-    write_transaction.write(mutations).await?;
+    write_transaction
+        .write(mutations)
+        .await
+        .context("write_only_transaction (update MarketingBudget)")?;
     println!("Updated budget successfully.");
 
     Ok(())
