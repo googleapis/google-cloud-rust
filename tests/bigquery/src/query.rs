@@ -111,6 +111,10 @@ struct UserData {
     nullable_bytes: Option<Vec<u8>>,
     interval_val: Interval,
     json_val: wkt::Struct,
+    geography: String,
+    date_ranges: Vec<Range<google_cloud_type::model::Date>>,
+    json_vals: Vec<wkt::Struct>,
+    geographies: Vec<String>,
 }
 
 pub async fn query_client_datatypes(format: QueryResultsFormat) -> Result<()> {
@@ -137,7 +141,11 @@ pub async fn query_client_datatypes(format: QueryResultsFormat) -> Result<()> {
                  B'payload in bytes' AS payload_bytes,
                  CAST(NULL AS BYTES) AS nullable_bytes,
                  INTERVAL '1 2:30:45.123456' DAY TO SECOND AS interval_val,
-                 JSON '{"role": "admin", "level": 5}' AS json_val"#,
+                 JSON '{"role": "admin", "level": 5}' AS json_val,
+                 ST_GEOGPOINT(0, 0) AS geography,
+                 ARRAY[RANGE(DATE '2026-05-28', DATE '2026-05-29')] AS date_ranges,
+                 ARRAY[JSON '{"role": "admin", "level": 5}'] AS json_vals,
+                 ARRAY[ST_GEOGPOINT(0, 0)] AS geographies"#,
         )
         .with_project_id(project_id)
         .with_format(format)
@@ -149,6 +157,24 @@ pub async fn query_client_datatypes(format: QueryResultsFormat) -> Result<()> {
 
     let mut iter = query.read();
     let row = iter.next().await.expect("row must exist")?;
+
+    let date_range = Range::new()
+        .set_start(
+            google_cloud_type::model::Date::new()
+                .set_year(2026)
+                .set_month(5)
+                .set_day(28),
+        )
+        .set_end(
+            google_cloud_type::model::Date::new()
+                .set_year(2026)
+                .set_month(5)
+                .set_day(29),
+        );
+    let json_val = wkt::Struct::from_iter([
+        ("role".to_string(), wkt::Value::String("admin".to_string())),
+        ("level".to_string(), wkt::Value::Number(5.into())),
+    ]);
 
     let expected = UserData {
         name: "John Doe".to_string(),
@@ -174,19 +200,7 @@ pub async fn query_client_datatypes(format: QueryResultsFormat) -> Result<()> {
             .set_minutes(30)
             .set_seconds(0)
             .set_nanos(0),
-        date_range: Range::new()
-            .set_start(
-                google_cloud_type::model::Date::new()
-                    .set_year(2026)
-                    .set_month(5)
-                    .set_day(28),
-            )
-            .set_end(
-                google_cloud_type::model::Date::new()
-                    .set_year(2026)
-                    .set_month(5)
-                    .set_day(29),
-            ),
+        date_range: date_range.clone(),
         timestamp_range: Range::new().set_start(wkt::Timestamp::new(1779982200, 0).unwrap()),
         nullable_name: None,
         nullable_age: None,
@@ -199,10 +213,11 @@ pub async fn query_client_datatypes(format: QueryResultsFormat) -> Result<()> {
             .set_minutes(30)
             .set_seconds(45)
             .set_nanos(123_456_000),
-        json_val: wkt::Struct::from_iter([
-            ("role".to_string(), wkt::Value::String("admin".to_string())),
-            ("level".to_string(), wkt::Value::Number(5.into())),
-        ]),
+        json_val: json_val.clone(),
+        geography: "POINT(0 0)".to_string(),
+        date_ranges: vec![date_range],
+        json_vals: vec![json_val],
+        geographies: vec!["POINT(0 0)".to_string()],
     };
 
     assert_eq!(row.get::<String>("name")?, expected.name);
@@ -257,6 +272,16 @@ pub async fn query_client_datatypes(format: QueryResultsFormat) -> Result<()> {
         r#"{"level":5,"role":"admin"}"#
     );
     assert_eq!(row.get::<wkt::Struct>("json_val")?, expected.json_val);
+    assert_eq!(row.get::<String>("geography")?, expected.geography);
+    assert_eq!(
+        row.get::<Vec<Range<google_cloud_type::model::Date>>>("date_ranges")?,
+        expected.date_ranges
+    );
+    assert_eq!(
+        row.get::<Vec<wkt::Struct>>("json_vals")?,
+        expected.json_vals
+    );
+    assert_eq!(row.get::<Vec<String>>("geographies")?, expected.geographies);
 
     #[derive(google_cloud_bigquery::query::FromSql, Debug, PartialEq)]
     struct JsonRole {
@@ -357,7 +382,9 @@ pub async fn query_client_multi_page(format: QueryResultsFormat) -> Result<()> {
     // Verify hybrid Arrow page 1 -> REST JSON page 2+ pagination with RANGE columns.
     let range_query = bq
         .query(
-            "SELECT x, RANGE(DATE '2026-05-28', DATE '2026-05-29') AS r \
+            "SELECT x, \
+                    RANGE(DATE '2026-05-28', DATE '2026-05-29') AS r, \
+                    ARRAY[RANGE(DATE '2026-05-28', DATE '2026-05-29')] AS r_arr \
              FROM UNNEST(GENERATE_ARRAY(1, 20)) AS x",
         )
         .set_page_size(5_u32)
@@ -387,6 +414,10 @@ pub async fn query_client_multi_page(format: QueryResultsFormat) -> Result<()> {
         assert_eq!(
             row.get::<Range<google_cloud_type::model::Date>>("r")?,
             expected_range
+        );
+        assert_eq!(
+            row.get::<Vec<Range<google_cloud_type::model::Date>>>("r_arr")?,
+            vec![expected_range.clone()]
         );
         range_count += 1;
     }
