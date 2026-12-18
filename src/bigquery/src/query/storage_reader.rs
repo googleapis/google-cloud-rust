@@ -114,7 +114,11 @@ impl Unopened {
         options: RequestOptions,
     ) -> Result<ReaderState, RowError> {
         let project = &job_ref.project_id;
-        let location = job_ref.location.as_deref().unwrap_or("US");
+        let location = job_ref
+            .location
+            .as_deref()
+            .filter(|l| !l.is_empty())
+            .unwrap_or("US");
         let job_id = &job_ref.job_id;
         let stream_name =
             format!("projects/{project}/locations/{location}/jobs/{job_id}/streams/_default");
@@ -590,6 +594,33 @@ pub(super) mod tests {
                 .values(),
             &[7, 8]
         );
+        assert!(reader.next_record_batch().await?.is_none());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_storage_reader_empty_location_defaults_to_us() -> TestResult {
+        let (tx, rx) = mpsc::channel(1);
+        drop(tx);
+
+        let mut mock_read = MockRead::new();
+        mock_read
+            .expect_read_rows()
+            .times(1)
+            .return_once(move |req, _| {
+                assert_eq!(
+                    req.read_stream,
+                    "projects/p1/locations/US/jobs/j1/streams/_default"
+                );
+                Ok(ResponseStream::from(rx))
+            });
+
+        let job_ref = JobReference::default()
+            .set_project_id("p1")
+            .set_location("")
+            .set_job_id("j1");
+
+        let mut reader = default_reader(mock_read, job_ref);
         assert!(reader.next_record_batch().await?.is_none());
         Ok(())
     }
