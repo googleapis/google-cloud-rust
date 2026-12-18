@@ -64,7 +64,6 @@ use google_cloud_gax::options::internal::{PathTemplate, RequestOptionsExt, Resou
 ///     Ok(())
 /// }
 /// ```
-#[derive(Debug)]
 pub struct ReadObject<S = crate::storage::transport::Storage>
 where
     S: crate::storage::stub::Storage + 'static,
@@ -72,6 +71,27 @@ where
     stub: std::sync::Arc<S>,
     request: crate::model::ReadObjectRequest,
     options: RequestOptions,
+}
+
+impl<S> std::fmt::Debug for ReadObject<S>
+where
+    S: crate::storage::stub::Storage + 'static,
+{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            stub,
+            request,
+            options,
+        } = self;
+        f.debug_struct("ReadObject")
+            .field("stub", stub)
+            .field(
+                "request",
+                &crate::model_ext::DebugReadObjectRequest(request),
+            )
+            .field("options", options)
+            .finish()
+    }
 }
 
 impl<S> Clone for ReadObject<S>
@@ -493,11 +513,29 @@ where
 }
 
 // A convenience struct that saves the request conditions and performs the read.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(crate) struct Reader {
     pub inner: std::sync::Arc<StorageInner>,
     pub request: crate::model::ReadObjectRequest,
     pub options: RequestOptions,
+}
+
+impl std::fmt::Debug for Reader {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            inner,
+            request,
+            options,
+        } = self;
+        f.debug_struct("Reader")
+            .field("inner", inner)
+            .field(
+                "request",
+                &crate::model_ext::DebugReadObjectRequest(request),
+            )
+            .field("options", options)
+            .finish()
+    }
 }
 
 impl Reader {
@@ -677,6 +715,7 @@ mod resume_tests;
 mod tests {
     use super::client::tests::{test_builder, test_inner_client};
     use super::*;
+    use crate::csek_test_helpers::{TEST_CSEK_KEY, assert_debug_omits_key};
     use crate::error::{ChecksumMismatch, ReadError};
     use crate::model_ext::{KeyAes256, ReadRange, tests::create_key_helper};
     use base64::Engine;
@@ -1716,6 +1755,44 @@ mod tests {
         let response = Response::from(response);
         let got = Reader::is_gunzipped(&response);
         assert_eq!(got, want, "{response:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn debug_formats_csek_on_builder_and_reader() -> Result {
+        // Arrange
+        let inner = test_inner_client(test_builder()).await;
+        let stub = crate::storage::transport::Storage::new_test(inner.clone());
+        let plain_builder = ReadObject::new(
+            stub.clone(),
+            "projects/_/buckets/test-bucket",
+            "test-object",
+            inner.options.clone(),
+        );
+        let encrypted_builder = plain_builder
+            .clone()
+            .set_key(KeyAes256::new(&TEST_CSEK_KEY)?);
+        let reader = Reader {
+            inner: inner.clone(),
+            request: encrypted_builder.request.clone(),
+            options: encrypted_builder.options.clone(),
+        };
+
+        // Act & Assert
+        let plain_debug = format!("{plain_builder:?}");
+        assert!(
+            plain_debug.contains("common_object_request_params: None"),
+            "{plain_debug}"
+        );
+        assert!(!plain_debug.contains("[censored]"), "{plain_debug}");
+
+        assert_debug_omits_key(&encrypted_builder);
+        assert_debug_omits_key(&reader);
+        assert!(
+            format!("{encrypted_builder:?}").contains("test-bucket"),
+            "{encrypted_builder:?}"
+        );
+        assert!(format!("{reader:?}").contains("test-bucket"), "{reader:?}");
         Ok(())
     }
 }
