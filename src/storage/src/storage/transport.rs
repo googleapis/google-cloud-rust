@@ -558,6 +558,8 @@ impl super::stub::Storage for Storage {
 #[cfg(test)]
 mod tests {
     use super::{Storage, StorageInner};
+    use crate::csek_test_helpers::{TEST_CSEK_KEY, assert_debug_omits_key, assert_key_absent};
+    use crate::model_ext::KeyAes256;
     use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
     use google_cloud_test_utils::test_layer::AttributeValue;
     use google_cloud_test_utils::test_layer::{CapturedSpan, TestLayer};
@@ -654,6 +656,60 @@ mod tests {
         // The span counts one more event: the EOF
         assert_eq!(span.events, got.len() + 1, "{span:?}");
 
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn read_object_tracing_formats_csek() -> anyhow::Result<()> {
+        // Arrange
+        let guard = TestLayer::initialize();
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path("GET", "/storage/v1/b/test-bucket/o/test-object"),
+                request::query(url_decoded(contains(("alt", "media")))),
+                request::headers(contains(("x-goog-encryption-algorithm", "AES256"))),
+            ])
+            .respond_with(
+                status_code(200)
+                    .body("hello world")
+                    .append_header("x-goog-generation", 123456),
+            ),
+        );
+
+        let client = crate::client::Storage::builder()
+            .with_endpoint(format!("http://{}", server.addr()))
+            .with_credentials(Anonymous::new().build())
+            .with_tracing()
+            .build()
+            .await?;
+
+        // Act
+        let response = client
+            .read_object("projects/_/buckets/test-bucket", "test-object")
+            .set_key(KeyAes256::new(&TEST_CSEK_KEY)?)
+            .send()
+            .await?;
+
+        // Assert
+        let captured = TestLayer::capture(&guard);
+        check_debug_log(&captured, "read_object");
+        let span = captured
+            .iter()
+            .find(|s| s.name == "read_object")
+            .unwrap_or_else(|| panic!("missing `read_object` span in capture: {captured:#?}"));
+        let request = span
+            .attributes
+            .get("request")
+            .and_then(AttributeValue::as_string)
+            .unwrap_or_else(|| panic!("missing string `request` attribute in span: {span:#?}"));
+        assert_key_absent(&request);
+        assert!(
+            request.contains("encryption_key_bytes: \"[censored]\""),
+            "{request}"
+        );
+
+        assert_debug_omits_key(&response);
         Ok(())
     }
 

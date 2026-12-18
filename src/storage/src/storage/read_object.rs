@@ -715,6 +715,7 @@ mod resume_tests;
 mod tests {
     use super::client::tests::{test_builder, test_inner_client};
     use super::*;
+    use crate::csek_test_helpers::{TEST_CSEK_KEY, assert_debug_omits_key};
     use crate::error::{ChecksumMismatch, ReadError};
     use crate::model_ext::{KeyAes256, ReadRange, tests::create_key_helper};
     use base64::Engine;
@@ -1759,8 +1760,6 @@ mod tests {
 
     #[tokio::test]
     async fn debug_formats_csek_on_builder_and_reader() -> Result {
-        use crate::csek_test_helpers::{TEST_CSEK_KEY, assert_debug_omits_key};
-
         // Arrange
         let inner = test_inner_client(test_builder()).await;
         let stub = crate::storage::transport::Storage::new_test(inner.clone());

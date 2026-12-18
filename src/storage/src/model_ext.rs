@@ -436,7 +436,7 @@ pub struct WriteObjectRequest {
 pub(crate) mod tests {
     use super::*;
     use crate::csek_test_helpers::{TEST_CSEK_KEY, assert_debug_omits_key, assert_key_absent};
-    use crate::model::ReadObjectRequest;
+    use crate::model::{CommonObjectRequestParams, ReadObjectRequest};
     use base64::{Engine, prelude::BASE64_STANDARD};
     use test_case::test_case;
 
@@ -586,7 +586,7 @@ pub(crate) mod tests {
     #[test]
     fn test_read_object_request_debug_format() -> Result {
         // Arrange
-        let params = crate::model::CommonObjectRequestParams::from(KeyAes256::new(&TEST_CSEK_KEY)?);
+        let params = CommonObjectRequestParams::from(KeyAes256::new(&TEST_CSEK_KEY)?);
         let plain_req = ReadObjectRequest::new()
             .set_bucket("projects/_/buckets/test-bucket")
             .set_object("test-object")
@@ -639,12 +639,12 @@ pub(crate) mod tests {
     fn test_debug_format_includes_unknown_fields() -> Result {
         // Arrange
         let key_b64 = BASE64_STANDARD.encode(TEST_CSEK_KEY);
-        let params: crate::model::CommonObjectRequestParams =
-            serde_json::from_value(serde_json::json!({
-                "encryptionAlgorithm": "AES256",
-                "encryptionKeyBytes": key_b64,
-                "extraParamField": "extra-param-value",
-            }))?;
+        let params: CommonObjectRequestParams = serde_json::from_value(serde_json::json!({
+            "encryptionAlgorithm": "AES256",
+            "encryptionKeyBytes": key_b64,
+            "extraParamField": "extra-param-value",
+        }))?;
+        assert_eq!(params.encryption_key_bytes, TEST_CSEK_KEY.as_slice());
         let req: ReadObjectRequest = serde_json::from_value(serde_json::json!({
             "bucket": "projects/_/buckets/test-bucket",
             "object": "test-object",
@@ -654,6 +654,13 @@ pub(crate) mod tests {
             },
             "extraRequestField": "extra-request-value",
         }))?;
+        assert_eq!(
+            req.common_object_request_params
+                .as_ref()
+                .expect("common_object_request_params should be set")
+                .encryption_key_bytes,
+            TEST_CSEK_KEY.as_slice()
+        );
 
         // Act & Assert
         let formatted_params = DebugCommonObjectRequestParams(&params);
