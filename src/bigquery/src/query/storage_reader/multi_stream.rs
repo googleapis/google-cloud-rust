@@ -128,7 +128,7 @@ async fn forward_stream(
     tx: &mpsc::Sender<Result<RecordBatch, RowError>>,
 ) -> Result<(), RowError> {
     let mut reader =
-        SingleStreamReader::open(read_client, stream_name, session_schema, options.clone()).await?;
+        SingleStreamReader::open(read_client, stream_name, session_schema, options.clone())?;
     while let Some(batch) = reader.next_record_batch().await? {
         if tx.send(Ok(batch)).await.is_err() {
             return Ok(());
@@ -523,6 +523,87 @@ mod tests {
         drop(reader);
         tokio::time::timeout(std::time::Duration::from_secs(2), stream_tx.closed()).await?;
         assert!(stream_tx.is_closed());
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn test_multi_stream_reader_reconnects_stream_on_transient_error() -> TestResult {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let (schema_bytes, stream0_batch) = encode_int64_schema_and_batch(vec![1, 2])?;
+        let (_, stream1_batch1) = encode_int64_schema_and_batch(vec![11, 12])?;
+        let (_, stream1_batch2) = encode_int64_schema_and_batch(vec![13, 14])?;
+        let stream1_calls = Arc::new(AtomicUsize::new(0));
+
+        let mut mock_read = MockRead::new();
+        mock_read
+            .expect_read_rows()
+            .times(3)
+            .returning(move |req, _| {
+                if req.read_stream.ends_with("/0") {
+                    assert_eq!(req.offset, 0);
+                    let (tx, rx) = mpsc::channel(1);
+                    tx.try_send(Ok(ReadRowsResponse::default().set_row_count(2).set_rows(
+                        Rows::ArrowRecordBatch(Box::new(
+                            ArrowRecordBatch::default()
+                                .set_serialized_record_batch(stream0_batch.clone()),
+                        )),
+                    )))
+                    .expect("channel has capacity");
+                    return Ok(ResponseStream::from(rx));
+                }
+
+                let call = stream1_calls.fetch_add(1, Ordering::SeqCst);
+                let (tx, rx) = mpsc::channel(2);
+                if call == 0 {
+                    assert_eq!(req.offset, 0);
+                    tx.try_send(Ok(ReadRowsResponse::default().set_row_count(2).set_rows(
+                        Rows::ArrowRecordBatch(Box::new(
+                            ArrowRecordBatch::default()
+                                .set_serialized_record_batch(stream1_batch1.clone()),
+                        )),
+                    )))
+                    .expect("channel has capacity");
+                    tx.try_send(Err(GaxError::service(
+                        Status::default()
+                            .set_code(Code::Unavailable)
+                            .set_message("transient stream 1 error"),
+                    )))
+                    .expect("channel has capacity");
+                } else {
+                    assert_eq!(req.offset, 2);
+                    tx.try_send(Ok(ReadRowsResponse::default().set_row_count(2).set_rows(
+                        Rows::ArrowRecordBatch(Box::new(
+                            ArrowRecordBatch::default()
+                                .set_serialized_record_batch(stream1_batch2.clone()),
+                        )),
+                    )))
+                    .expect("channel has capacity");
+                }
+                Ok(ResponseStream::from(rx))
+            });
+
+        let read_client = Arc::new(crate::client::Read::from_stub(mock_read));
+        let session = ReadSessionInfo {
+            streams: vec![
+                "sessions/s1/streams/0".to_string(),
+                "sessions/s1/streams/1".to_string(),
+            ],
+            arrow_schema: Some(schema_bytes),
+        };
+        let mut reader = MultiStreamReader::open(read_client, session, RequestOptions::default());
+
+        let mut got_values = Vec::new();
+        while let Some(batch) = reader.next_record_batch().await? {
+            let col = batch
+                .column(0)
+                .as_any()
+                .downcast_ref::<Int64Array>()
+                .expect("Int64Array column");
+            got_values.extend_from_slice(col.values());
+        }
+        got_values.sort_unstable();
+        assert_eq!(got_values, vec![1, 2, 11, 12, 13, 14]);
         Ok(())
     }
 }
