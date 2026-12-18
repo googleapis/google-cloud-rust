@@ -229,6 +229,10 @@ pub async fn query_client_datatypes(format: QueryResultsFormat) -> Result<()> {
         row.get::<wkt::Timestamp>("created_at")?,
         expected.created_at
     );
+    assert!(
+        row.get::<google_cloud_type::model::DateTime>("created_at")
+            .is_err()
+    );
     assert_eq!(
         row.get::<google_cloud_type::model::Date>("birth_date")?,
         expected.birth_date
@@ -241,6 +245,7 @@ pub async fn query_client_datatypes(format: QueryResultsFormat) -> Result<()> {
         row.get::<google_cloud_type::model::DateTime>("event_time")?,
         expected.event_time
     );
+    assert!(row.get::<wkt::Timestamp>("event_time").is_err());
     assert_eq!(
         row.get::<Range<google_cloud_type::model::Date>>("date_range")?,
         expected.date_range

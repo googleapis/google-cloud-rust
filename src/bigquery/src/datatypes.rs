@@ -737,7 +737,7 @@ mod tests {
 
         #[test]
         fn test_from_sql_arrow_datetime_and_timestamp_range() {
-            let arr = struct_arr_with_fields(
+            let dt_arr = struct_arr_with_fields(
                 &["start", "end"],
                 vec![
                     Arc::new(TimestampMicrosecondArray::from(vec![Some(
@@ -747,7 +747,7 @@ mod tests {
                 ],
             );
 
-            let dt_range = Range::<DateTime>::from_value(arrow_val(arr.clone(), 0))
+            let dt_range = Range::<DateTime>::from_value(arrow_val(dt_arr.clone(), 0))
                 .expect("valid datetime range");
             assert_eq!(
                 dt_range,
@@ -765,8 +765,23 @@ mod tests {
                     end: None,
                 }
             );
+            assert!(matches!(
+                Range::<wkt::Timestamp>::from_value(arrow_val(dt_arr, 0)),
+                Err(ConvertError::TypeMismatch { .. })
+            ));
 
-            let ts_range = Range::<wkt::Timestamp>::from_value(arrow_val(arr, 0))
+            let ts_arr = struct_arr_with_fields(
+                &["start", "end"],
+                vec![
+                    Arc::new(
+                        TimestampMicrosecondArray::from(vec![Some(1_779_982_200_000_000)])
+                            .with_timezone("UTC"),
+                    ),
+                    Arc::new(TimestampMicrosecondArray::from(vec![None]).with_timezone("UTC")),
+                ],
+            );
+
+            let ts_range = Range::<wkt::Timestamp>::from_value(arrow_val(ts_arr.clone(), 0))
                 .expect("valid timestamp range");
             assert_eq!(
                 ts_range,
@@ -775,6 +790,10 @@ mod tests {
                     end: None,
                 }
             );
+            assert!(matches!(
+                Range::<DateTime>::from_value(arrow_val(ts_arr, 0)),
+                Err(ConvertError::TypeMismatch { .. })
+            ));
         }
     }
 }
