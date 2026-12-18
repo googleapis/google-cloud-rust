@@ -333,7 +333,7 @@ name = "auth-without-default"
 version = "0.0.0"
 dependencies = [
  "anyhow",
- "rustls",
+ "rustls-graviola",
  "test-auth",
  "test-metadata",
  "tokio",
@@ -1356,11 +1356,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "gaxi-with-ring"
+name = "gaxi-with-graviola"
 version = "0.0.0"
 dependencies = [
  "anyhow",
- "rustls",
+ "rustls-graviola",
  "test-gaxi",
  "test-metadata",
  "tokio",
@@ -6610,6 +6610,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "graviola"
+version = "0.4.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a6544c0fd153728df3d9b4e9ff0137db211bd2922dc42fa818b86b19960ef12f"
+dependencies = [
+ "cfg-if",
+ "getrandom 0.4.4",
+]
+
+[[package]]
 name = "group"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8943,11 +8953,20 @@ dependencies = [
  "aws-lc-rs",
  "log",
  "once_cell",
- "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
  "zeroize",
+]
+
+[[package]]
+name = "rustls-graviola"
+version = "0.4.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "79daba81c4eb8e5ff0cd7288a6b04ea571a5a8ecbc04e2f5d3361955b0293893"
+dependencies = [
+ "graviola",
+ "rustls",
 ]
 
 [[package]]
@@ -9110,11 +9129,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "secret-manager-with-ring"
+name = "secret-manager-with-graviola"
 version = "0.0.0"
 dependencies = [
  "anyhow",
- "rustls",
+ "rustls-graviola",
  "test-metadata",
  "test-secret-manager",
  "tokio",
@@ -9626,11 +9645,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "storage-with-ring"
+name = "storage-with-graviola"
 version = "0.0.0"
 dependencies = [
  "anyhow",
- "rustls",
+ "rustls-graviola",
  "test-metadata",
  "test-storage",
  "tokio",

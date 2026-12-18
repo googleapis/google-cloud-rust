@@ -13,10 +13,10 @@
 # limitations under the License.
 
 [package]
-name        = "gaxi-with-ring"
+name        = "gaxi-with-graviola"
 version     = "0.0.0"
 publish     = false
-description = "Use the `google-cloud-gax-internal` library with `ring` as the crypto provider"
+description = "Use the `google-cloud-gax-internal` library with `graviola` as the crypto provider"
 # Inherit other attributes from the workspace.
 edition.workspace      = true
 authors.workspace      = true
@@ -27,11 +27,11 @@ categories.workspace   = true
 rust-version.workspace = true
 
 [dependencies]
-anyhow        = { workspace = true, features = ["std"] }
-rustls        = { workspace = true, features = ["ring"] }
-tokio         = { workspace = true, features = ["test-util"] }
-test-gaxi     = { path = "../test-gaxi" }
-test-metadata = { path = "../test-metadata" }
+anyhow          = { workspace = true, features = ["std"] }
+rustls-graviola = { workspace = true }
+tokio           = { workspace = true, features = ["test-util"] }
+test-gaxi       = { path = "../test-gaxi" }
+test-metadata   = { path = "../test-metadata" }
 
 [lints]
 workspace = true
