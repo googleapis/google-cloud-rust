@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use crate::channel_pool::entry::ActiveRpcGuard;
+use crate::database_client::RoutedStreamGuard;
 use crate::google::spanner::v1::BatchWriteResponse;
 use crate::google::spanner::v1::CacheUpdate as ProtoCacheUpdate;
 use crate::google::spanner::v1::PartialResultSet;
@@ -20,14 +22,12 @@ use crate::{Error, Result};
 use gaxi::grpc::from_status::to_gax_error;
 use gaxi::grpc::tonic::Streaming;
 use gaxi::prost::ToProto;
-use google_cloud_gax::error::rpc::Code;
 use google_cloud_gax::streaming::ResponseStream;
 use http::HeaderMap;
 use std::fmt::{Debug, Formatter, Result as FmtResult};
 use std::future::Future;
 use std::mem::take;
 use std::pin::Pin;
-use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Mutex;
 
@@ -70,13 +70,6 @@ impl<T> SpannerServerStream<T> {
             lifetime_guard,
             on_first_transaction_id: None,
         }
-    }
-
-    /// Attaches an opaque RAII lifetime guard that remains alive for the duration of the stream.
-    #[allow(dead_code)]
-    pub(crate) fn with_lifetime_guard(mut self, guard: StreamLifetimeGuard) -> Self {
-        self.lifetime_guard = Some(guard);
-        self
     }
 
     /// Attaches a callback to invoke when the first non-empty transaction ID arrives in the stream.
@@ -205,24 +198,76 @@ where
     }
 }
 
-/// Trait for stream lifetime drop guards capable of recording RPC error codes for dynamic channel pooling
-/// and routing feedback for location-aware routing.
-pub(crate) trait StreamGuard: Debug + Send + Sync + 'static {
-    fn record_error_code(&self, _code: Code) {}
+/// RAII stream lifetime guard that tracks in-flight RPC accounting, channel-pool
+/// error penalties, and location-aware routing feedback for the lifetime of a stream.
+#[derive(Debug)]
+pub(crate) enum StreamLifetimeGuard {
+    /// Channel-pool in-flight RPC lease for standard / gateway-routed streams.
+    ChannelPool(ActiveRpcGuard),
+    /// Direct tablet connection guard for location-aware routing.
+    Routed(Box<RoutedStreamGuard>),
+    /// Custom guard used by unit tests.
+    #[cfg(test)]
+    Custom(std::sync::Arc<dyn StreamGuard>),
+}
 
-    fn record_error(&self, error: &Error) {
-        if let Some(code) = extract_status_code_from_error(error) {
-            self.record_error_code(code);
+impl StreamLifetimeGuard {
+    /// Returns whether this guard tracks first-response latency.
+    pub(crate) fn tracks_first_response_latency(&self) -> bool {
+        match self {
+            Self::ChannelPool(_) => false,
+            Self::Routed(guard) => guard.tracks_first_response_latency(),
+            #[cfg(test)]
+            Self::Custom(guard) => guard.tracks_first_response_latency(),
         }
     }
 
-    fn record_first_response(&self, _latency: Duration) {}
+    /// Records that the server established the stream, with optional latency when tracked.
+    pub(crate) fn record_first_response(&self, latency: Option<Duration>) {
+        match self {
+            Self::ChannelPool(_) => {}
+            Self::Routed(guard) => guard.record_first_response(latency),
+            #[cfg(test)]
+            Self::Custom(guard) => guard.record_first_response(latency),
+        }
+    }
 
-    fn record_success(&self) {}
+    /// Records a stream error for channel-pool penalization or routing cooldowns.
+    pub(crate) fn record_error(&self, error: &Error) {
+        match self {
+            Self::ChannelPool(guard) => {
+                if let Some(code) = extract_status_code_from_error(error) {
+                    guard.record_error_code(code);
+                }
+            }
+            Self::Routed(guard) => guard.record_error(error),
+            #[cfg(test)]
+            Self::Custom(guard) => guard.record_error(error),
+        }
+    }
+
+    /// Records successful stream completion.
+    pub(crate) fn record_success(&self) {
+        match self {
+            Self::ChannelPool(_) => {}
+            Self::Routed(guard) => guard.record_success(),
+            #[cfg(test)]
+            Self::Custom(guard) => guard.record_success(),
+        }
+    }
 }
 
-/// Type alias for stream lifetime drop guards.
-pub(crate) type StreamLifetimeGuard = Arc<dyn StreamGuard>;
+impl From<ActiveRpcGuard> for StreamLifetimeGuard {
+    fn from(guard: ActiveRpcGuard) -> Self {
+        Self::ChannelPool(guard)
+    }
+}
+
+impl From<RoutedStreamGuard> for StreamLifetimeGuard {
+    fn from(guard: RoutedStreamGuard) -> Self {
+        Self::Routed(Box::new(guard))
+    }
+}
 
 /// Trait implemented by stream response message types capable of carrying a transaction ID.
 pub(crate) trait StreamTransactionIdExtractor {
@@ -277,6 +322,33 @@ pub(crate) type BatchWriteStream = SpannerServerStream<BatchWriteResponse>;
 /// Representation for the `FetchCacheUpdate` RPC stream.
 pub(crate) type CacheUpdateStream = SpannerServerStream<ProtoCacheUpdate>;
 
+/// Test-only trait for custom stream lifetime drop guards.
+#[cfg(test)]
+pub(crate) trait StreamGuard: Debug + Send + Sync + 'static {
+    fn record_error_code(&self, _code: google_cloud_gax::error::rpc::Code) {}
+
+    fn record_error(&self, error: &Error) {
+        if let Some(code) = extract_status_code_from_error(error) {
+            self.record_error_code(code);
+        }
+    }
+
+    fn tracks_first_response_latency(&self) -> bool {
+        false
+    }
+
+    fn record_first_response(&self, _latency: Option<Duration>) {}
+
+    fn record_success(&self) {}
+}
+
+#[cfg(test)]
+impl<T: StreamGuard> From<std::sync::Arc<T>> for StreamLifetimeGuard {
+    fn from(guard: std::sync::Arc<T>) -> Self {
+        Self::Custom(guard)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -288,7 +360,7 @@ mod tests {
     use bytes::Bytes;
     use gaxi::grpc::tonic::{Response, Status};
     use google_cloud_gax::error::Error as GaxError;
-    use google_cloud_gax::error::rpc::Status as GaxStatus;
+    use google_cloud_gax::error::rpc::{Code, Status as GaxStatus};
     use google_cloud_gax::options::RequestOptions;
     use google_cloud_test_macros::tokio_test_no_panics;
     use spanner_grpc_mock::google::spanner::v1::{
@@ -788,7 +860,7 @@ mod tests {
         let mut stream = SpannerServerStream::from_response_stream(
             receiver.into(),
             HeaderMap::new(),
-            Some(guard),
+            Some(guard.into()),
         );
 
         let error_message = stream.next_message().await;
@@ -817,7 +889,7 @@ mod tests {
         let mut stream_ok = SpannerServerStream::from_response_stream(
             receiver_ok.into(),
             HeaderMap::new(),
-            Some(guard_ok),
+            Some(guard_ok.into()),
         );
 
         let eof = stream_ok.next_message().await;

@@ -21,8 +21,8 @@ use crate::google::spanner::v1::PartialResultSet;
 use crate::google::spanner::v1::result_set_stats::RowCount::RowCountLowerBound;
 use crate::model::transaction_options::PartitionedDml;
 use crate::model::{
-    BeginTransactionRequest, CacheUpdate, ExecuteSqlRequest, TransactionOptions,
-    TransactionSelector, transaction_selector,
+    BeginTransactionRequest, ExecuteSqlRequest, TransactionOptions, TransactionSelector,
+    transaction_selector,
 };
 use crate::request_id_interceptor::update_request_id_attempt;
 use crate::retry_policy::SpannerRetryPolicy;
@@ -33,7 +33,6 @@ use crate::transaction_retry_policy::{
     extract_retry_delay, is_aborted, is_internal_emulator_error,
 };
 use bytes::Bytes;
-use gaxi::prost::FromProto;
 use google_cloud_gax::backoff_policy::BackoffPolicy;
 use google_cloud_gax::error::rpc::Code;
 use google_cloud_gax::exponential_backoff::{ExponentialBackoff, ExponentialBackoffBuilder};
@@ -382,11 +381,8 @@ impl PartitionedDmlStreamRunner {
         if !partial_result_set.resume_token.is_empty() {
             self.last_resume_token = partial_result_set.resume_token;
         }
-        let cache_update = partial_result_set
-            .cache_update
-            .take()
-            .and_then(|update| FromProto::<CacheUpdate>::cnv(update).ok());
-        self.client.observe_cache_update(cache_update);
+        self.client
+            .observe_proto_cache_update(&mut partial_result_set.cache_update);
         if let Some(RowCountLowerBound(row_count)) =
             partial_result_set.stats.and_then(|stats| stats.row_count)
         {
@@ -838,11 +834,31 @@ mod tests {
             }))
         });
         mock.expect_execute_streaming_sql().returning(|_| {
+            let stream_cache_update = CacheUpdate {
+                database_id: 111,
+                group: vec![Group {
+                    group_uid: 333,
+                    leader_index: 0,
+                    tablets: vec![Tablet {
+                        server_address: "node-333.spanner.internal:15000".to_string(),
+                        ..Default::default()
+                    }],
+                    ..Default::default()
+                }],
+                range: vec![Range {
+                    group_uid: 333,
+                    start_key: b"ps1".to_vec(),
+                    limit_key: b"ps9".to_vec(),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            };
             let stream = adapt([Ok(v1::PartialResultSet {
                 stats: Some(v1::ResultSetStats {
                     row_count: Some(v1::result_set_stats::RowCount::RowCountLowerBound(500)),
                     ..Default::default()
                 }),
+                cache_update: Some(stream_cache_update),
                 ..Default::default()
             })]);
             Ok(tonic::Response::from(stream))
@@ -882,6 +898,19 @@ mod tests {
             found.expect("range present").group_uid,
             222,
             "group uid must match cached update"
+        );
+        let stream_found =
+            router
+                .key_range_cache()
+                .find_range(b"ps5", &[], RangeMode::CoveringSplit);
+        assert!(
+            stream_found.is_some(),
+            "range covering 'ps5' from PartialResultSet should be cached"
+        );
+        assert_eq!(
+            stream_found.expect("stream range present").group_uid,
+            333,
+            "group uid must match streaming PartialResultSet cache update"
         );
 
         Ok(())
