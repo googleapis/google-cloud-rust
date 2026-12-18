@@ -339,8 +339,8 @@ pub async fn query_client_multi_page(format: QueryResultsFormat) -> Result<()> {
     let query = bq
         .query("SELECT * FROM UNNEST(GENERATE_ARRAY(1, 10000)) AS val")
         .set_page_size(1000_u32)
-        .with_format(format)
-        .with_project_id(project_id)
+        .with_format(format.clone())
+        .with_project_id(&project_id)
         .set_labels(vec![(INSTANCE_LABEL, "true")])
         .until_done()
         .await?;
@@ -353,6 +353,44 @@ pub async fn query_client_multi_page(format: QueryResultsFormat) -> Result<()> {
         count += 1;
     }
     assert_eq!(count, 10000);
+
+    // Verify hybrid Arrow page 1 -> REST JSON page 2+ pagination with RANGE columns.
+    let range_query = bq
+        .query(
+            "SELECT x, RANGE(DATE '2026-05-28', DATE '2026-05-29') AS r \
+             FROM UNNEST(GENERATE_ARRAY(1, 20)) AS x",
+        )
+        .set_page_size(5_u32)
+        .with_format(format)
+        .with_project_id(project_id)
+        .set_labels(vec![(INSTANCE_LABEL, "true")])
+        .until_done()
+        .await?;
+
+    assert_eq!(range_query.metadata().total_rows, Some(20));
+    let expected_range = Range::new()
+        .set_start(
+            google_cloud_type::model::Date::new()
+                .set_year(2026)
+                .set_month(5)
+                .set_day(28),
+        )
+        .set_end(
+            google_cloud_type::model::Date::new()
+                .set_year(2026)
+                .set_month(5)
+                .set_day(29),
+        );
+    let mut range_iter = range_query.read();
+    let mut range_count = 0;
+    while let Some(row) = range_iter.next().await.transpose()? {
+        assert_eq!(
+            row.get::<Range<google_cloud_type::model::Date>>("r")?,
+            expected_range
+        );
+        range_count += 1;
+    }
+    assert_eq!(range_count, 20);
 
     Ok(())
 }
