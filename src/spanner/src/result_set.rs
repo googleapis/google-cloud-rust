@@ -18,7 +18,7 @@ use crate::error::internal_error;
 use crate::from_row::FromRow;
 use crate::google::spanner::v1::{self, PartialResultSet};
 use crate::model::result_set_stats::RowCount;
-use crate::model::{CacheUpdate, MultiplexedSessionPrecommitToken, ResultSetStats};
+use crate::model::{MultiplexedSessionPrecommitToken, ResultSetStats};
 use crate::precommit::PrecommitTokenTracker;
 use crate::read_only_transaction::{AbortedInfo, AbortedState, ReadContextTransactionSelector};
 use crate::request_id_interceptor::update_request_id_attempt;
@@ -531,11 +531,8 @@ impl ResultSetInner {
             self.seen_last = true;
         }
 
-        let cache_update = partial_result_set
-            .cache_update
-            .take()
-            .and_then(|cache_update| FromProto::<CacheUpdate>::cnv(cache_update).ok());
-        self.client.observe_cache_update(cache_update);
+        self.client
+            .observe_proto_cache_update(&mut partial_result_set.cache_update);
 
         match (
             self.local_metadata.as_ref(),

@@ -14,8 +14,9 @@
 
 use crate::batch_read_only_transaction::BatchReadOnlyTransactionBuilder;
 use crate::batch_write_transaction::BatchWriteTransactionBuilder;
-use crate::channel_pool::ChannelTarget;
-use crate::client::{DEFAULT_REQUEST_HEADERS_CAPACITY, Spanner};
+use crate::channel_pool::{ChannelLease, ChannelTarget};
+use crate::client::{Channel, DEFAULT_REQUEST_HEADERS_CAPACITY, Spanner};
+use crate::google::spanner::v1::CacheUpdate as ProtoCacheUpdate;
 use crate::model::transaction_options::Mode;
 use crate::model::transaction_options::read_only::TimestampBound;
 use crate::model::transaction_selector::Selector;
@@ -48,17 +49,19 @@ use crate::routing::latency_registry::LatencyRegistry;
 use crate::routing::location_router::{LocationRouter, RoutingContext};
 use crate::routing::server_connection::{ActiveRequestGuard, ServerConnection};
 use crate::server_streaming::builder::{BatchWrite, ExecuteStreamingSql, StreamingRead};
-use crate::server_streaming::stream::{StreamGuard, StreamLifetimeGuard, TransactionIdCallback};
+use crate::server_streaming::stream::{StreamLifetimeGuard, TransactionIdCallback};
 use crate::session_maintainer::ManagedSessionMaintainer;
 use crate::transaction_runner::TransactionRunnerBuilder;
 use crate::write_only_transaction::WriteOnlyTransactionBuilder;
 use crate::{Error, RequestOptions, Result};
 use bytes::Bytes;
+use gaxi::prost::FromProto;
 use google_cloud_gax::error::rpc::Code;
 use google_cloud_gax::options::internal::RequestOptionsExt as _;
 use http::HeaderMap;
 use http::header::{Entry, HeaderName, HeaderValue};
 use std::env;
+use std::num::NonZeroU64;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -101,6 +104,39 @@ struct DatabaseClientInner {
     resource_prefix: HeaderValue,
 }
 
+/// How a unary RPC is dispatched and what cleanup or routing feedback runs once it finishes.
+///
+/// Each variant holds only the state needed for that path (either a channel-pool lease or a
+/// direct tablet connection), so the three paths cannot drift out of sync and the async state
+/// machine only reserves space for the largest variant across the `.await`.
+enum UnaryRpcExecution<'a, Context> {
+    /// Standard channel-pool execution when location-aware routing is disabled.
+    Standard(ChannelLease),
+    /// Location-aware routing enabled, falling back to the channel pool (gateway).
+    RoutedGateway {
+        routing: &'a LocationRoutingState,
+        lease: ChannelLease,
+        context: Context,
+    },
+    /// Location-aware routing resolved to a direct non-default tablet connection.
+    RoutedDirect {
+        routing: &'a LocationRoutingState,
+        connection: ServerConnection,
+        _request_guard: ActiveRequestGuard,
+        group_timing: Option<(NonZeroU64, Instant)>,
+        context: Context,
+    },
+}
+
+impl<Context> UnaryRpcExecution<'_, Context> {
+    fn channel(&self) -> &Channel {
+        match self {
+            Self::Standard(lease) | Self::RoutedGateway { lease, .. } => lease.channel(),
+            Self::RoutedDirect { connection, .. } => connection.channel(),
+        }
+    }
+}
+
 macro_rules! define_db_rpc {
     (
         $method:ident,
@@ -121,36 +157,66 @@ macro_rules! define_db_rpc {
             Box::pin(async move {
                 let options =
                     Self::attach_resource_prefix_header(&self.inner.resource_prefix, options);
-                let (connection, routing_context) = $pre_route(self, &mut request);
-                let lease = connection
-                    .is_none()
-                    .then(|| self.inner.spanner.pick_channel_for_target(&channel_target));
-                let channel = match &connection {
-                    Some(connection) => connection.channel(),
-                    None => lease
-                        .as_ref()
-                        .expect("lease must be present when connection is None")
-                        .channel(),
+                let execution = match self.inner.location_routing.as_deref() {
+                    None => UnaryRpcExecution::Standard(
+                        self.inner.spanner.pick_channel_for_target(&channel_target),
+                    ),
+                    Some(routing) => match $pre_route(self, &mut request) {
+                        (Some(connection), context) => {
+                            let request_guard = connection.acquire_request_guard();
+                            let group_timing = request
+                                .routing_group_uid()
+                                .map(|group_uid| (group_uid, Instant::now()));
+                            UnaryRpcExecution::RoutedDirect {
+                                routing,
+                                connection,
+                                _request_guard: request_guard,
+                                group_timing,
+                                context,
+                            }
+                        }
+                        (None, context) => UnaryRpcExecution::RoutedGateway {
+                            routing,
+                            lease: self.inner.spanner.pick_channel_for_target(&channel_target),
+                            context,
+                        },
+                    },
                 };
-                let _request_guard = connection
-                    .as_ref()
-                    .map(ServerConnection::acquire_request_guard);
-                let group_uid = request.routing_group_uid();
-                let start = Instant::now();
                 let result = self
                     .inner
                     .spanner
-                    .$method(request, options, channel, &self.inner.o11y)
+                    .$method(request, options, execution.channel(), &self.inner.o11y)
                     .await;
-                if let Some(lease) = &lease {
-                    lease.record_call_result(&result);
+                match execution {
+                    UnaryRpcExecution::Standard(lease) => {
+                        lease.record_call_result(&result);
+                        result
+                    }
+                    UnaryRpcExecution::RoutedGateway {
+                        routing,
+                        lease,
+                        context,
+                    } => {
+                        lease.record_call_result(&result);
+                        $post_hook(self, context, None, &result);
+                        let mut response = result?;
+                        response.observe(routing);
+                        Ok(response)
+                    }
+                    UnaryRpcExecution::RoutedDirect {
+                        routing,
+                        connection,
+                        _request_guard,
+                        group_timing,
+                        context,
+                    } => {
+                        routing.record_routing_feedback(&connection, group_timing, &result);
+                        $post_hook(self, context, Some(&connection), &result);
+                        let mut response = result?;
+                        response.observe(routing);
+                        Ok(response)
+                    }
                 }
-                let latency = start.elapsed();
-                self.record_routing_feedback(connection.as_ref(), group_uid, latency, &result);
-                $post_hook(self, routing_context, connection.as_ref(), &result);
-                let response = result?;
-                response.observe(self);
-                Ok(response)
             })
         }
     };
@@ -171,7 +237,7 @@ macro_rules! define_db_streaming_rpc {
                 .inner
                 .spanner
                 .$method(request, options, lease.channel());
-            builder.with_lifetime_guard(Arc::new(lease.into_guard()))
+            builder.with_lifetime_guard(lease.into_guard())
         }
     };
     ($method:ident, $expect_method:ident, $request_type:ty, $builder_type:ty, $extract_key:expr) => {
@@ -183,16 +249,19 @@ macro_rules! define_db_streaming_rpc {
         ) -> $builder_type {
             let options = Self::attach_resource_prefix_header(&self.inner.resource_prefix, options);
             let channel_target = channel_target.into();
-            let is_read_write_begin = is_read_write_begin(request.transaction.as_ref());
-            // Step 1: When location-aware routing is disabled (standard Cloud Spanner),
-            // `self.inner.location_routing` is `None` so `$extract_key` is skipped immediately.
-            // When enabled (Spanner Omni), extract the operation UID and binary routing key.
-            let (operation_uid, routing_key) = match &self.inner.location_routing {
-                Some(routing) => $extract_key(routing, &request),
-                None => (UNASSIGNED_OPERATION_UID, None),
+            let Some(routing) = &self.inner.location_routing else {
+                let lease = self.inner.spanner.pick_channel_for_target(&channel_target);
+                return self
+                    .inner
+                    .spanner
+                    .$method(request, options, lease.channel())
+                    .with_lifetime_guard(lease.into_guard());
             };
 
-            // Step 2: Resolve the optimal server connection and attach the routing hint (or bootstrap hint).
+            let is_read_write_begin = is_read_write_begin(request.transaction.as_ref());
+            let (operation_uid, routing_key) = $extract_key(routing, &request);
+
+            // Resolve the optimal server connection and attach the routing hint (or bootstrap hint).
             let use_transaction_affinity =
                 self.uses_location_routing_affinity(request.transaction.as_ref());
             let connection = self.route_and_attach_hint(
@@ -204,14 +273,14 @@ macro_rules! define_db_streaming_rpc {
                 use_transaction_affinity,
             );
 
-            // Step 3: Select the gRPC channel:
+            // Select the gRPC channel:
             // - If location-aware routing resolved a direct node connection (`Some(connection)`), use `connection.channel()`.
             // - Otherwise, select via channel pool using target affinity.
             let callback =
-                self.streaming_transaction_id_callback(is_read_write_begin, connection.as_ref());
+                routing.streaming_transaction_id_callback(is_read_write_begin, connection.as_ref());
             if let Some(connection) = connection {
                 let group_uid = request.routing_group_uid();
-                let guard = self.create_streaming_route_guard(&connection, group_uid);
+                let guard = routing.create_streaming_route_guard(&connection, group_uid);
                 return self
                     .inner
                     .spanner
@@ -225,7 +294,7 @@ macro_rules! define_db_streaming_rpc {
                 .spanner
                 .$method(request, options, lease.channel())
                 .with_transaction_id_callback(callback);
-            builder.with_lifetime_guard(Arc::new(lease.into_guard()))
+            builder.with_lifetime_guard(lease.into_guard())
         }
     };
 }
@@ -618,100 +687,6 @@ impl DatabaseClient {
             .map(|routing| routing.location_router.latency_registry())
     }
 
-    /// Records feedback from an RPC execution into the [`LocationRouter`] and [`LatencyRegistry`].
-    ///
-    /// - For successful direct node executions, repairs cooldown failure tiers via `record_success`
-    ///   and records round-trip latency via `record_latency`.
-    /// - For failures on direct nodes (`Code::ResourceExhausted` or `Code::Unavailable`), places the
-    ///   endpoint on cooldown with any server-recommended retry delay, and inflates the latency score
-    ///   with an error penalty.
-    /// - Gateway fallback connections (`is_none()` or `is_default()`) are never placed on cooldown.
-    fn record_routing_feedback<T>(
-        &self,
-        connection: Option<&ServerConnection>,
-        group_uid: u64,
-        latency: Duration,
-        result: &Result<T>,
-    ) {
-        let Some(connection) = connection else {
-            return;
-        };
-        let Some(routing) = &self.inner.location_routing else {
-            return;
-        };
-        if connection.is_default() {
-            return;
-        }
-        let address = connection.address();
-        match result {
-            Ok(_) => {
-                routing.location_router.record_success(address);
-                if group_uid > 0 {
-                    self.record_latency(group_uid, address, latency);
-                }
-            }
-            Err(error) => {
-                let Some(code) = extract_status_code_from_error(error) else {
-                    return;
-                };
-                if matches!(code, Code::ResourceExhausted | Code::Unavailable) {
-                    let server_retry_delay = extract_retry_delay_from_error(error);
-                    routing.location_router.record_cooldown_error_with_delay(
-                        address,
-                        code,
-                        server_retry_delay,
-                    );
-                    if group_uid > 0 {
-                        self.record_routing_error(group_uid, address);
-                    }
-                }
-            }
-        }
-    }
-
-    /// Records an observed round-trip latency sample for an endpoint address within a paxos group.
-    pub(crate) fn record_latency(&self, group_uid: u64, server_address: &str, latency: Duration) {
-        let Some(routing) = &self.inner.location_routing else {
-            return;
-        };
-        routing
-            .location_router
-            .record_latency(group_uid, server_address, latency);
-    }
-
-    /// Records an RPC error penalty for an endpoint address within a paxos group.
-    pub(crate) fn record_routing_error(&self, group_uid: u64, server_address: &str) {
-        let Some(routing) = &self.inner.location_routing else {
-            return;
-        };
-        routing
-            .location_router
-            .record_error(group_uid, server_address);
-    }
-
-    /// Creates an RAII streaming route guard that holds an [`ActiveRequestGuard`] for the direct
-    /// connection and reports routing latency, error cooldowns, and success feedback.
-    fn create_streaming_route_guard(
-        &self,
-        connection: &ServerConnection,
-        group_uid: u64,
-    ) -> StreamLifetimeGuard {
-        let routing = self
-            .inner
-            .location_routing
-            .as_ref()
-            .expect("location routing must be present when creating a routed streaming guard");
-        let request_guard = connection.acquire_request_guard();
-        Arc::new(RoutedStreamGuard {
-            _request_guard: request_guard,
-            routing: Arc::clone(routing),
-            server_address: connection.address().to_string(),
-            group_uid,
-            first_response_recorded: AtomicBool::new(false),
-            error_recorded: AtomicBool::new(false),
-        })
-    }
-
     /// Returns the database ID assigned by the server for location-aware routing, if known.
     #[allow(dead_code)] // TODO(#6236): Used by request routing in subsequent PRs
     pub(crate) fn database_id(&self) -> Option<u64> {
@@ -828,13 +803,16 @@ impl DatabaseClient {
         connection
     }
 
-    /// Observes an incoming [`CacheUpdate`], updating routing ranges, pre-warming connections, and caching key recipes.
-    pub(crate) fn observe_cache_update(&self, cache_update: Option<CacheUpdate>) {
-        let (Some(routing), Some(cache_update)) = (&self.inner.location_routing, cache_update)
-        else {
-            return;
-        };
-        routing.cache_updater.process_cache_update(cache_update);
+    /// Converts and observes an incoming protobuf [`ProtoCacheUpdate`] when location-aware routing is enabled.
+    ///
+    /// When location-aware routing is disabled, returns immediately without taking or converting the update.
+    pub(crate) fn observe_proto_cache_update(&self, cache_update: &mut Option<ProtoCacheUpdate>) {
+        if let Some(routing) = self.inner.location_routing.as_deref()
+            && let Some(proto_update) = cache_update.take()
+            && let Ok(update) = FromProto::<CacheUpdate>::cnv(proto_update)
+        {
+            routing.cache_updater.process_cache_update(update);
+        }
     }
 
     /// Intercepts unary [`BeginTransactionRequest`] calls to resolve leader routing and attach [`RoutingHint`].
@@ -1039,22 +1017,6 @@ impl DatabaseClient {
             .and_then(|metadata| metadata.transaction.as_ref())
             .map(|transaction| transaction.id.as_ref());
         self.record_transaction_affinity_routing(is_read_write_begin, transaction_id, connection);
-    }
-
-    fn streaming_transaction_id_callback(
-        &self,
-        is_read_write_begin: bool,
-        connection: Option<&ServerConnection>,
-    ) -> Option<TransactionIdCallback> {
-        if !is_read_write_begin {
-            return None;
-        }
-        let routing = self.inner.location_routing.as_ref()?;
-        let address = routing.resolved_or_default_address(connection).to_string();
-        let router = Arc::clone(&routing.location_router);
-        Some(TransactionIdCallback::new(move |transaction_id| {
-            router.record_transaction_affinity(transaction_id, &address);
-        }))
     }
 
     fn pre_route_rollback(
@@ -1535,6 +1497,92 @@ impl LocationRoutingState {
         }
     }
 
+    /// Observes an incoming [`CacheUpdate`], updating routing ranges, pre-warming connections,
+    /// and caching key recipes.
+    fn observe_cache_update(&self, cache_update: Option<CacheUpdate>) {
+        if let Some(cache_update) = cache_update {
+            self.cache_updater.process_cache_update(cache_update);
+        }
+    }
+
+    /// Records feedback from a direct non-default node RPC execution into the [`LocationRouter`]
+    /// and [`LatencyRegistry`].
+    ///
+    /// - For successful direct node executions, repairs cooldown failure tiers via `record_success`
+    ///   and records round-trip latency via `record_latency` when `group_timing` was captured.
+    /// - For failures on direct nodes (`Code::ResourceExhausted` or `Code::Unavailable`), places the
+    ///   endpoint on cooldown with any server-recommended retry delay, and inflates the latency score
+    ///   with an error penalty when a non-zero group UID is present.
+    /// - Callers only pass direct non-default tablet connections; gateway fallbacks never reach this
+    ///   method (and [`LocationRouter`] also guards against placing the default endpoint on cooldown).
+    fn record_routing_feedback<T>(
+        &self,
+        connection: &ServerConnection,
+        group_timing: Option<(NonZeroU64, Instant)>,
+        result: &Result<T>,
+    ) {
+        let address = connection.address();
+        match result {
+            Ok(_) => {
+                self.location_router.record_success(address);
+                if let Some((group_uid, start)) = group_timing {
+                    self.location_router
+                        .record_latency(group_uid.get(), address, start.elapsed());
+                }
+            }
+            Err(error) => {
+                let Some(code) = extract_status_code_from_error(error) else {
+                    return;
+                };
+                if matches!(code, Code::ResourceExhausted | Code::Unavailable) {
+                    let server_retry_delay = extract_retry_delay_from_error(error);
+                    self.location_router.record_cooldown_error_with_delay(
+                        address,
+                        code,
+                        server_retry_delay,
+                    );
+                    if let Some((group_uid, _)) = group_timing {
+                        self.location_router.record_error(group_uid.get(), address);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Creates an RAII streaming route guard that holds an [`ActiveRequestGuard`] for the direct
+    /// connection and reports routing latency, error cooldowns, and success feedback.
+    fn create_streaming_route_guard(
+        self: &Arc<Self>,
+        connection: &ServerConnection,
+        group_uid: Option<NonZeroU64>,
+    ) -> StreamLifetimeGuard {
+        let request_guard = connection.acquire_request_guard();
+        RoutedStreamGuard {
+            _request_guard: request_guard,
+            routing: Arc::clone(self),
+            server_address: connection.address().to_string(),
+            group_uid,
+            first_response_recorded: AtomicBool::new(false),
+            error_recorded: AtomicBool::new(false),
+        }
+        .into()
+    }
+
+    fn streaming_transaction_id_callback(
+        &self,
+        is_read_write_begin: bool,
+        connection: Option<&ServerConnection>,
+    ) -> Option<TransactionIdCallback> {
+        if !is_read_write_begin {
+            return None;
+        }
+        let address = self.resolved_or_default_address(connection).to_string();
+        let router = Arc::clone(&self.location_router);
+        Some(TransactionIdCallback::new(move |transaction_id| {
+            router.record_transaction_affinity(transaction_id, &address);
+        }))
+    }
+
     /// Returns the target server address from the resolved direct connection, or
     /// falls back to the default gateway connection address when no direct route exists.
     pub(crate) fn resolved_or_default_address<'a>(
@@ -1560,73 +1608,74 @@ impl Drop for LocationRoutingState {
 }
 
 trait ObserveResponse {
-    fn observe(&self, client: &DatabaseClient);
+    fn observe(&mut self, _routing: &LocationRoutingState) {}
 }
 
 impl ObserveResponse for Transaction {
-    fn observe(&self, client: &DatabaseClient) {
-        client.observe_cache_update(self.cache_update.clone());
+    fn observe(&mut self, routing: &LocationRoutingState) {
+        routing.observe_cache_update(self.cache_update.take());
     }
 }
 
 impl ObserveResponse for CommitResponse {
-    fn observe(&self, client: &DatabaseClient) {
-        client.observe_cache_update(self.cache_update.clone());
+    fn observe(&mut self, routing: &LocationRoutingState) {
+        // CommitResponse is exposed to callers, so preserve its cache_update field.
+        routing.observe_cache_update(self.cache_update.clone());
     }
 }
 
 impl ObserveResponse for ExecuteBatchDmlResponse {
-    fn observe(&self, client: &DatabaseClient) {
-        for result_set in &self.result_sets {
-            result_set.observe(client);
+    fn observe(&mut self, routing: &LocationRoutingState) {
+        for result_set in &mut self.result_sets {
+            result_set.observe(routing);
         }
     }
 }
 
 impl ObserveResponse for ResultSet {
-    fn observe(&self, client: &DatabaseClient) {
-        client.observe_cache_update(self.cache_update.clone());
+    fn observe(&mut self, routing: &LocationRoutingState) {
+        routing.observe_cache_update(self.cache_update.take());
     }
 }
 
-impl ObserveResponse for () {
-    fn observe(&self, _client: &DatabaseClient) {}
-}
+impl ObserveResponse for () {}
 
-impl ObserveResponse for PartitionResponse {
-    fn observe(&self, _client: &DatabaseClient) {}
-}
+impl ObserveResponse for PartitionResponse {}
 
 /// Stream lifetime drop guard that records active requests, cooldown errors, and latency metrics
 /// for direct tablet connections in location-aware routing.
 #[derive(Debug)]
-struct RoutedStreamGuard {
+pub(crate) struct RoutedStreamGuard {
     _request_guard: ActiveRequestGuard,
     routing: Arc<LocationRoutingState>,
     server_address: String,
-    group_uid: u64,
+    group_uid: Option<NonZeroU64>,
     first_response_recorded: AtomicBool,
     error_recorded: AtomicBool,
 }
 
-impl StreamGuard for RoutedStreamGuard {
-    fn record_first_response(&self, latency: Duration) {
+impl RoutedStreamGuard {
+    pub(crate) fn tracks_first_response_latency(&self) -> bool {
+        self.group_uid.is_some()
+    }
+
+    pub(crate) fn record_first_response(&self, latency: Option<Duration>) {
         if self.first_response_recorded.swap(true, Ordering::AcqRel) {
             return;
         }
         self.routing
             .location_router
             .record_success(&self.server_address);
-        if self.group_uid > 0 {
+        if let (Some(group_uid), Some(latency)) = (self.group_uid, latency) {
             self.routing.location_router.record_latency(
-                self.group_uid,
+                group_uid.get(),
                 &self.server_address,
                 latency,
             );
         }
     }
 
-    fn record_error(&self, error: &Error) {
+    pub(crate) fn record_error(&self, error: &Error) {
         if self.error_recorded.swap(true, Ordering::AcqRel) {
             return;
         }
@@ -1638,15 +1687,15 @@ impl StreamGuard for RoutedStreamGuard {
             self.routing
                 .location_router
                 .record_cooldown_error_with_delay(&self.server_address, code, server_retry_delay);
-            if self.group_uid > 0 {
+            if let Some(group_uid) = self.group_uid {
                 self.routing
                     .location_router
-                    .record_error(self.group_uid, &self.server_address);
+                    .record_error(group_uid.get(), &self.server_address);
             }
         }
     }
 
-    fn record_success(&self) {
+    pub(crate) fn record_success(&self) {
         if !self.first_response_recorded.swap(true, Ordering::AcqRel) {
             self.routing
                 .location_router
@@ -1658,62 +1707,56 @@ impl StreamGuard for RoutedStreamGuard {
 /// Extracts the group UID from an RPC request to associate routing feedback with the covering group.
 ///
 /// Protobuf requests that define a `routing_hint` field ([`ExecuteSqlRequest`], [`ReadRequest`], [`BeginTransactionRequest`],
-/// and [`CommitRequest`]) inspect their hint and return `group_uid`. Requests without a `routing_hint`
+/// and [`CommitRequest`]) inspect their hint and return a non-zero `group_uid`. Requests without a `routing_hint`
 /// field in their protobuf definitions ([`ExecuteBatchDmlRequest`], [`RollbackRequest`], [`PartitionQueryRequest`],
-/// and [`PartitionReadRequest`]) return 0.
+/// and [`PartitionReadRequest`]) return `None`.
 trait RequestRoutingGroupUid {
-    /// Returns the routing group UID if this request has an attached routing hint with a non-zero group UID,
-    /// or 0 if unkeyed or unhinted.
-    fn routing_group_uid(&self) -> u64;
+    /// Returns the non-zero routing group UID if this request has an attached routing hint with a
+    /// non-zero group UID, or `None` if unkeyed or unhinted.
+    fn routing_group_uid(&self) -> Option<NonZeroU64> {
+        None
+    }
 }
 
 impl RequestRoutingGroupUid for ExecuteSqlRequest {
-    fn routing_group_uid(&self) -> u64 {
-        self.routing_hint.as_ref().map_or(0, |hint| hint.group_uid)
+    fn routing_group_uid(&self) -> Option<NonZeroU64> {
+        self.routing_hint
+            .as_ref()
+            .and_then(|hint| NonZeroU64::new(hint.group_uid))
     }
 }
 
 impl RequestRoutingGroupUid for ReadRequest {
-    fn routing_group_uid(&self) -> u64 {
-        self.routing_hint.as_ref().map_or(0, |hint| hint.group_uid)
+    fn routing_group_uid(&self) -> Option<NonZeroU64> {
+        self.routing_hint
+            .as_ref()
+            .and_then(|hint| NonZeroU64::new(hint.group_uid))
     }
 }
 
 impl RequestRoutingGroupUid for BeginTransactionRequest {
-    fn routing_group_uid(&self) -> u64 {
-        self.routing_hint.as_ref().map_or(0, |hint| hint.group_uid)
+    fn routing_group_uid(&self) -> Option<NonZeroU64> {
+        self.routing_hint
+            .as_ref()
+            .and_then(|hint| NonZeroU64::new(hint.group_uid))
     }
 }
 
 impl RequestRoutingGroupUid for CommitRequest {
-    fn routing_group_uid(&self) -> u64 {
-        self.routing_hint.as_ref().map_or(0, |hint| hint.group_uid)
+    fn routing_group_uid(&self) -> Option<NonZeroU64> {
+        self.routing_hint
+            .as_ref()
+            .and_then(|hint| NonZeroU64::new(hint.group_uid))
     }
 }
 
-impl RequestRoutingGroupUid for ExecuteBatchDmlRequest {
-    fn routing_group_uid(&self) -> u64 {
-        0
-    }
-}
+impl RequestRoutingGroupUid for ExecuteBatchDmlRequest {}
 
-impl RequestRoutingGroupUid for RollbackRequest {
-    fn routing_group_uid(&self) -> u64 {
-        0
-    }
-}
+impl RequestRoutingGroupUid for RollbackRequest {}
 
-impl RequestRoutingGroupUid for PartitionQueryRequest {
-    fn routing_group_uid(&self) -> u64 {
-        0
-    }
-}
+impl RequestRoutingGroupUid for PartitionQueryRequest {}
 
-impl RequestRoutingGroupUid for PartitionReadRequest {
-    fn routing_group_uid(&self) -> u64 {
-        0
-    }
-}
+impl RequestRoutingGroupUid for PartitionReadRequest {}
 
 #[cfg(test)]
 impl DatabaseClient {
@@ -1723,6 +1766,30 @@ impl DatabaseClient {
 
     pub(crate) fn session_maintainer(&self) -> &Arc<ManagedSessionMaintainer> {
         &self.inner.session_maintainer
+    }
+
+    pub(crate) fn observe_cache_update(&self, cache_update: Option<CacheUpdate>) {
+        if let Some(routing) = &self.inner.location_routing {
+            routing.observe_cache_update(cache_update);
+        }
+    }
+
+    pub(crate) fn record_latency(&self, group_uid: u64, server_address: &str, latency: Duration) {
+        let Some(routing) = &self.inner.location_routing else {
+            return;
+        };
+        routing
+            .location_router
+            .record_latency(group_uid, server_address, latency);
+    }
+
+    pub(crate) fn record_routing_error(&self, group_uid: u64, server_address: &str) {
+        let Some(routing) = &self.inner.location_routing else {
+            return;
+        };
+        routing
+            .location_router
+            .record_error(group_uid, server_address);
     }
 
     #[cfg(feature = "builtin-metrics")]
@@ -1778,74 +1845,75 @@ mod tests {
     #[test]
     fn request_routing_group_uid_with_and_without_hint() {
         let hint = RoutingHint::new().set_group_uid(9001u64);
+        let expected = NonZeroU64::new(9001);
 
         let sql_with_hint = ExecuteSqlRequest::default().set_routing_hint(hint.clone());
         assert_eq!(
             sql_with_hint.routing_group_uid(),
-            9001,
+            expected,
             "ExecuteSqlRequest with hint must return hint group_uid"
         );
         assert_eq!(
             ExecuteSqlRequest::default().routing_group_uid(),
-            0,
-            "ExecuteSqlRequest without hint must return 0"
+            None,
+            "ExecuteSqlRequest without hint must return None"
         );
 
         let begin_with_hint = BeginTransactionRequest::default().set_routing_hint(hint.clone());
         assert_eq!(
             begin_with_hint.routing_group_uid(),
-            9001,
+            expected,
             "BeginTransactionRequest with hint must return hint group_uid"
         );
         assert_eq!(
             BeginTransactionRequest::default().routing_group_uid(),
-            0,
-            "BeginTransactionRequest without hint must return 0"
+            None,
+            "BeginTransactionRequest without hint must return None"
         );
 
         let commit_with_hint = CommitRequest::default().set_routing_hint(hint.clone());
         assert_eq!(
             commit_with_hint.routing_group_uid(),
-            9001,
+            expected,
             "CommitRequest with hint must return hint group_uid"
         );
         assert_eq!(
             CommitRequest::default().routing_group_uid(),
-            0,
-            "CommitRequest without hint must return 0"
+            None,
+            "CommitRequest without hint must return None"
         );
 
         let read_with_hint = ReadRequest::default().set_routing_hint(hint);
         assert_eq!(
             read_with_hint.routing_group_uid(),
-            9001,
+            expected,
             "ReadRequest with hint must return hint group_uid"
         );
         assert_eq!(
             ReadRequest::default().routing_group_uid(),
-            0,
-            "ReadRequest without hint must return 0"
+            None,
+            "ReadRequest without hint must return None"
         );
 
         assert_eq!(
             ExecuteBatchDmlRequest::default().routing_group_uid(),
-            0,
-            "ExecuteBatchDmlRequest must return 0"
+            None,
+            "ExecuteBatchDmlRequest must return None"
         );
         assert_eq!(
             RollbackRequest::default().routing_group_uid(),
-            0,
-            "RollbackRequest must return 0"
+            None,
+            "RollbackRequest must return None"
         );
         assert_eq!(
             PartitionQueryRequest::default().routing_group_uid(),
-            0,
-            "PartitionQueryRequest must return 0"
+            None,
+            "PartitionQueryRequest must return None"
         );
         assert_eq!(
             PartitionReadRequest::default().routing_group_uid(),
-            0,
-            "PartitionReadRequest must return 0"
+            None,
+            "PartitionReadRequest must return None"
         );
     }
 
@@ -2587,8 +2655,17 @@ mod tests {
                     .set_limit_key(b"9".to_vec()),
             ]);
 
-        let commit_response = CommitResponse::new().set_cache_update(cache_update);
-        commit_response.observe(&db_client);
+        let mut commit_response = CommitResponse::new().set_cache_update(cache_update);
+        let routing = db_client
+            .inner
+            .location_routing
+            .as_deref()
+            .expect("location routing should be enabled");
+        commit_response.observe(routing);
+        assert!(
+            commit_response.cache_update.is_some(),
+            "public CommitResponse must preserve its cache_update field"
+        );
 
         let router = db_client
             .location_router()
@@ -2733,6 +2810,17 @@ mod tests {
         let update = CacheUpdate::new().set_database_id(123u64);
         db_client.observe_cache_update(Some(update));
         assert_eq!(db_client.database_id(), None);
+
+        let mut proto_update = Some(ProtoCacheUpdate {
+            database_id: 456,
+            ..Default::default()
+        });
+        db_client.observe_proto_cache_update(&mut proto_update);
+        assert!(
+            proto_update.is_some(),
+            "observe_proto_cache_update must skip taking or converting when routing is disabled"
+        );
+        assert_eq!(db_client.database_id(), None);
     }
 
     #[tokio_test_no_panics]
@@ -2767,10 +2855,34 @@ mod tests {
         let result_set1 = crate::model::ResultSet::new().set_cache_update(cache_update1);
         let result_set2 = crate::model::ResultSet::new().set_cache_update(cache_update2);
 
-        let batch_dml_response =
+        let mut batch_dml_response =
             ExecuteBatchDmlResponse::new().set_result_sets(vec![result_set1, result_set2]);
 
-        batch_dml_response.observe(&db_client);
+        let routing = db_client
+            .inner
+            .location_routing
+            .as_deref()
+            .expect("location routing should be enabled");
+        batch_dml_response.observe(routing);
+        assert!(
+            batch_dml_response
+                .result_sets
+                .iter()
+                .all(|result_set| result_set.cache_update.is_none()),
+            "internal ResultSet cache updates should be taken without cloning"
+        );
+
+        let mut transaction = Transaction::new().set_cache_update(
+            CacheUpdate::new().set_key_recipes(
+                RecipeList::new()
+                    .set_recipe(vec![KeyRecipe::new().set_table_name("TransactionTable")]),
+            ),
+        );
+        transaction.observe(routing);
+        assert!(
+            transaction.cache_update.is_none(),
+            "internal Transaction cache update should be taken without cloning"
+        );
 
         let recipe_cache = db_client.key_recipe_cache().expect("recipe cache present");
         assert!(
@@ -2781,10 +2893,14 @@ mod tests {
             recipe_cache.get_table_recipe("BatchTable2").is_some(),
             "second result set cache update should be observed"
         );
+        assert!(
+            recipe_cache.get_table_recipe("TransactionTable").is_some(),
+            "transaction cache update should be observed"
+        );
 
         // Verify no-op ObserveResponse implementations
-        ().observe(&db_client);
-        PartitionResponse::new().observe(&db_client);
+        ().observe(routing);
+        PartitionResponse::new().observe(routing);
     }
 
     #[tokio_test_no_panics]
@@ -6503,5 +6619,117 @@ mod tests {
             resolve_location_aware_routing_enabled(Some(true), Some("invalid")),
             "unparsable env var must fall back to programmatic setting"
         );
+    }
+
+    #[tokio_test_no_panics]
+    async fn stream_guards_only_track_latency_for_grouped_routed_streams() -> anyhow::Result<()> {
+        let mock = create_test_mock();
+        let (address, _server) = start("0.0.0.0:0", mock).await?;
+        let spanner = Spanner::builder()
+            .with_endpoint(address)
+            .with_instance_type(InstanceType::Omni)
+            .with_credentials(Anonymous::new().build())
+            .build()
+            .await?;
+        let database_client = spanner
+            .database_client("projects/p/instances/i/databases/d")
+            .with_location_aware_routing(true)
+            .build()
+            .await?;
+
+        let pool_guard = StreamLifetimeGuard::from(
+            spanner
+                .pick_channel_for_target(&ChannelTarget::Any)
+                .into_guard(),
+        );
+        assert!(
+            !pool_guard.tracks_first_response_latency(),
+            "channel pool ActiveRpcGuard must not track first-response latency"
+        );
+
+        let routing = database_client
+            .inner
+            .location_routing
+            .as_ref()
+            .expect("location routing should be enabled");
+        let router = &routing.location_router;
+        let tablet_address = "node-42.spanner.internal:15000";
+        let tablet_connection = ServerConnection::new(
+            tablet_address.to_string(),
+            router
+                .connection_cache()
+                .default_connection()
+                .channel()
+                .clone(),
+        );
+
+        let ungrouped_guard = routing.create_streaming_route_guard(&tablet_connection, None);
+        assert!(
+            !ungrouped_guard.tracks_first_response_latency(),
+            "routed stream guard without group_uid must not track first-response latency"
+        );
+        // Record a failure whose 10s cooldown already expired (still within the 5m reset window).
+        router.cooldown_tracker().record_error_with_delay_at(
+            tablet_address,
+            Code::Unavailable,
+            None,
+            Instant::now() - Duration::from_secs(30),
+        );
+        assert_eq!(
+            router.cooldown_tracker().len(),
+            1,
+            "tablet endpoint must be tracked in cooldown tracker before first responses"
+        );
+        // Three successful first responses repair the failure tier to 0 and prune the expired entry.
+        ungrouped_guard.record_first_response(None);
+        routing
+            .create_streaming_route_guard(&tablet_connection, None)
+            .record_first_response(None);
+        routing
+            .create_streaming_route_guard(&tablet_connection, None)
+            .record_first_response(None);
+        assert_eq!(
+            router.cooldown_tracker().len(),
+            0,
+            "ungrouped routed stream guards must still record success on first response"
+        );
+
+        let grouped_guard =
+            routing.create_streaming_route_guard(&tablet_connection, NonZeroU64::new(42));
+        assert!(
+            grouped_guard.tracks_first_response_latency(),
+            "routed stream guard with non-zero group_uid must track first-response latency"
+        );
+        let latency_registry = database_client
+            .latency_registry()
+            .expect("latency registry should be present");
+        assert!(
+            !latency_registry.has_score(
+                Some("projects/p/instances/i/databases/d"),
+                42,
+                tablet_address,
+            ),
+            "ungrouped guards must not populate group 42 latency"
+        );
+        grouped_guard.record_first_response(Some(Duration::from_millis(12)));
+        assert!(
+            latency_registry.has_score(
+                Some("projects/p/instances/i/databases/d"),
+                42,
+                tablet_address,
+            ),
+            "grouped routed stream guard must record first-response latency"
+        );
+        assert_eq!(
+            latency_registry.get_selection_cost(
+                Some("projects/p/instances/i/databases/d"),
+                42,
+                0,
+                tablet_address,
+            ),
+            12_000.0,
+            "recorded first-response latency should match the 12ms sample"
+        );
+        Ok(())
     }
 }

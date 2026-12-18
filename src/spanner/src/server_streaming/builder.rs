@@ -64,8 +64,8 @@ impl ExecuteStreamingSql {
     }
 
     /// Attaches an opaque RAII lifetime guard that remains alive for the duration of the stream.
-    pub(crate) fn with_lifetime_guard(mut self, guard: StreamLifetimeGuard) -> Self {
-        self.lifetime_guard = Some(guard);
+    pub(crate) fn with_lifetime_guard(mut self, guard: impl Into<StreamLifetimeGuard>) -> Self {
+        self.lifetime_guard = Some(guard.into());
         self
     }
 
@@ -162,8 +162,8 @@ impl StreamingRead {
     }
 
     /// Attaches an opaque RAII lifetime guard that remains alive for the duration of the stream.
-    pub(crate) fn with_lifetime_guard(mut self, guard: StreamLifetimeGuard) -> Self {
-        self.lifetime_guard = Some(guard);
+    pub(crate) fn with_lifetime_guard(mut self, guard: impl Into<StreamLifetimeGuard>) -> Self {
+        self.lifetime_guard = Some(guard.into());
         self
     }
 
@@ -238,7 +238,7 @@ impl RequestBuilder for StreamingRead {
 }
 
 /// The request builder for [SpannerImpl::batch_write][crate::client::SpannerImpl::batch_write] calls.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub(crate) struct BatchWrite {
     target: StreamingTarget,
     request: BatchWriteRequest,
@@ -257,9 +257,8 @@ impl BatchWrite {
     }
 
     /// Attaches an opaque RAII lifetime guard that remains alive for the duration of the stream.
-    #[allow(dead_code)]
-    pub(crate) fn with_lifetime_guard(mut self, guard: StreamLifetimeGuard) -> Self {
-        self.lifetime_guard = Some(guard);
+    pub(crate) fn with_lifetime_guard(mut self, guard: impl Into<StreamLifetimeGuard>) -> Self {
+        self.lifetime_guard = Some(guard.into());
         self
     }
 
@@ -318,7 +317,7 @@ impl RequestBuilder for BatchWrite {
 }
 
 /// The request builder for `FetchCacheUpdate` calls.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub(crate) struct FetchCacheUpdate {
     target: StreamingTarget,
     request: FetchCacheUpdateRequest,
@@ -337,8 +336,8 @@ impl FetchCacheUpdate {
     }
 
     /// Attaches an opaque RAII lifetime guard that remains alive for the duration of the stream.
-    pub(crate) fn with_lifetime_guard(mut self, guard: StreamLifetimeGuard) -> Self {
-        self.lifetime_guard = Some(guard);
+    pub(crate) fn with_lifetime_guard(mut self, guard: impl Into<StreamLifetimeGuard>) -> Self {
+        self.lifetime_guard = Some(guard.into());
         self
     }
 
@@ -430,6 +429,29 @@ impl From<&Arc<Channel>> for StreamingTarget {
     }
 }
 
+async fn await_with_stream_guard<T>(
+    future: impl Future<Output = Result<T>>,
+    lifetime_guard: Option<&StreamLifetimeGuard>,
+) -> Result<T> {
+    let start_time = lifetime_guard
+        .is_some_and(StreamLifetimeGuard::tracks_first_response_latency)
+        .then(Instant::now);
+    match future.await {
+        Ok(response) => {
+            if let Some(guard) = lifetime_guard {
+                guard.record_first_response(start_time.as_ref().map(Instant::elapsed));
+            }
+            Ok(response)
+        }
+        Err(error) => {
+            if let Some(guard) = lifetime_guard {
+                guard.record_error(&error);
+            }
+            Err(error)
+        }
+    }
+}
+
 async fn dispatch_stub_stream<Message, ProtoMessage, Fut>(
     stream_future: Fut,
     lifetime_guard: Option<StreamLifetimeGuard>,
@@ -439,21 +461,7 @@ where
     Message: ToProto<ProtoMessage, Output = ProtoMessage> + Send + 'static,
     ProtoMessage: Send + 'static,
 {
-    let start_time = Instant::now();
-    let response_stream = match stream_future.await {
-        Ok(response) => {
-            if let Some(guard) = &lifetime_guard {
-                guard.record_first_response(start_time.elapsed());
-            }
-            response
-        }
-        Err(error) => {
-            if let Some(guard) = lifetime_guard {
-                guard.record_error(&error);
-            }
-            return Err(error);
-        }
-    };
+    let response_stream = await_with_stream_guard(stream_future, lifetime_guard.as_ref()).await?;
     Ok(SpannerServerStream::from_response_stream(
         response_stream,
         HeaderMap::new(),
@@ -491,31 +499,18 @@ where
     };
     let path = http::uri::PathAndQuery::from_static(path_str);
 
-    let start_time = Instant::now();
-    let response = match grpc_client
-        .server_streaming(
+    let response = await_with_stream_guard(
+        grpc_client.server_streaming(
             extensions,
             path,
             request,
             options,
             &X_GOOG_API_CLIENT_HEADER,
             x_goog_request_params,
-        )
-        .await
-    {
-        Ok(response) => {
-            if let Some(guard) = &lifetime_guard {
-                guard.record_first_response(start_time.elapsed());
-            }
-            response
-        }
-        Err(err) => {
-            if let Some(guard) = lifetime_guard {
-                guard.record_error(&err);
-            }
-            return Err(err);
-        }
-    };
+        ),
+        lifetime_guard.as_ref(),
+    )
+    .await?;
     let (metadata, stream, _) = response.into_parts();
     let headers = metadata.into_headers();
     Ok(SpannerServerStream::new(stream, headers, lifetime_guard))
@@ -548,8 +543,8 @@ mod tests {
     fn traits() {
         static_assertions::assert_impl_all!(ExecuteStreamingSql: Debug, Send, Sync);
         static_assertions::assert_impl_all!(StreamingRead: Debug, Send, Sync);
-        static_assertions::assert_impl_all!(BatchWrite: Clone, Debug, Send, Sync);
-        static_assertions::assert_impl_all!(FetchCacheUpdate: Clone, Debug, Send, Sync);
+        static_assertions::assert_impl_all!(BatchWrite: Debug, Send, Sync);
+        static_assertions::assert_impl_all!(FetchCacheUpdate: Debug, Send, Sync);
     }
 
     #[derive(Debug)]
@@ -863,8 +858,12 @@ mod tests {
     }
 
     impl StreamGuard for TestLatencyGuard {
-        fn record_first_response(&self, latency: Duration) {
-            *self.recorded_latency.lock().expect("lock poisoned") = Some(latency);
+        fn tracks_first_response_latency(&self) -> bool {
+            true
+        }
+
+        fn record_first_response(&self, latency: Option<Duration>) {
+            *self.recorded_latency.lock().expect("lock poisoned") = latency;
         }
     }
 
@@ -890,7 +889,7 @@ mod tests {
                 "ExecuteStreamingSql",
                 "/google.spanner.v1.Spanner/ExecuteStreamingSql",
                 "session=test",
-                Some(guard),
+                Some(guard.into()),
             )
             .await;
 
@@ -1147,6 +1146,79 @@ mod tests {
             "expected message from fetch cache update stream"
         );
         first.expect("message present")?;
+        Ok(())
+    }
+
+    #[derive(Debug, Default)]
+    struct TestFirstResponseWithoutLatencyGuard {
+        recorded: Arc<Mutex<Option<Option<Duration>>>>,
+    }
+
+    impl StreamGuard for TestFirstResponseWithoutLatencyGuard {
+        fn record_first_response(&self, latency: Option<Duration>) {
+            *self.recorded.lock().expect("lock poisoned") = Some(latency);
+        }
+    }
+
+    #[tokio_test_no_panics]
+    async fn make_server_streaming_request_skips_latency_when_guard_does_not_track_it()
+    -> anyhow::Result<()> {
+        let mut mock = MockSpanner::new();
+        mock.expect_execute_streaming_sql().returning(|_| {
+            let (sender, receiver) = channel(1);
+            let _ = sender.try_send(Ok(mock_v1::PartialResultSet::default()));
+            Ok(Response::from(receiver))
+        });
+        let (grpc_client, _server) = create_test_grpc_client_with_mock(mock).await;
+        let recorded = Arc::new(Mutex::new(None));
+        let guard = Arc::new(TestFirstResponseWithoutLatencyGuard {
+            recorded: Arc::clone(&recorded),
+        });
+
+        let _stream =
+            make_server_streaming_request::<mock_v1::ExecuteSqlRequest, mock_v1::PartialResultSet>(
+                &grpc_client,
+                mock_v1::ExecuteSqlRequest::default(),
+                RequestOptions::default(),
+                "ExecuteStreamingSql",
+                "/google.spanner.v1.Spanner/ExecuteStreamingSql",
+                "session=test",
+                Some(guard.into()),
+            )
+            .await?;
+
+        assert_eq!(
+            *recorded.lock().expect("lock poisoned"),
+            Some(None),
+            "guard with tracks_first_response_latency() == false must receive None latency"
+        );
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn dispatch_stub_stream_skips_latency_when_guard_does_not_track_it() -> anyhow::Result<()>
+    {
+        let channel = Channel::new_for_test(MockStreamingStub);
+        let recorded = Arc::new(Mutex::new(None));
+        let guard = Arc::new(TestFirstResponseWithoutLatencyGuard {
+            recorded: Arc::clone(&recorded),
+        });
+
+        let _stream = ExecuteStreamingSql::new(&channel)
+            .with_request(
+                ExecuteSqlRequest::default()
+                    .set_session("projects/p/instances/i/databases/d/sessions/s")
+                    .set_sql("SELECT 1"),
+            )
+            .with_lifetime_guard(guard)
+            .send()
+            .await?;
+
+        assert_eq!(
+            *recorded.lock().expect("lock poisoned"),
+            Some(None),
+            "stub stream guard with tracks_first_response_latency() == false must receive None latency"
+        );
         Ok(())
     }
 }
