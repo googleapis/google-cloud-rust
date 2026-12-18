@@ -23,7 +23,7 @@ use crate::model::request_options::Priority;
 use crate::model::transaction_options::IsolationLevel;
 use crate::model::transaction_options::read_write::ReadLockMode;
 use crate::read_only_transaction::{BeginTransactionOption, ReadContextTransactionSelector};
-use crate::read_write_transaction::{ReadWriteTransaction, ReadWriteTransactionBuilder};
+use crate::read_write_transaction::{ReadWriteTransaction, ReadWriteTransactionConfig};
 use crate::transaction_retry_policy::{
     AbortBackoffParams, BasicTransactionRetryPolicy, TransactionRetryPolicy, backoff_if_aborted,
     default_retry_backoff, extract_retry_delay, is_aborted_or_emulator_error,
@@ -61,23 +61,17 @@ use wkt::Timestamp;
 /// automatically retries aborted transactions according to the configured retry policy.
 #[derive(Debug)]
 pub struct TransactionRunnerBuilder {
-    builder: ReadWriteTransactionBuilder,
+    config: ReadWriteTransactionConfig,
     retry_policy: Box<dyn TransactionRetryPolicy>,
     timeout: Option<Duration>,
-    begin_gax_options: Option<crate::RequestOptions>,
-    commit_gax_options: Option<crate::RequestOptions>,
-    rollback_gax_options: Option<RequestOptions>,
 }
 
 impl TransactionRunnerBuilder {
     pub(crate) fn new(client: DatabaseClient) -> Self {
         Self {
-            builder: ReadWriteTransactionBuilder::new(client),
+            config: ReadWriteTransactionConfig::new(client),
             retry_policy: Box::new(BasicTransactionRetryPolicy::default()),
             timeout: None,
-            begin_gax_options: None,
-            commit_gax_options: None,
-            rollback_gax_options: None,
         }
     }
 
@@ -122,8 +116,9 @@ impl TransactionRunnerBuilder {
     ///
     /// Note: This timeout is only used if the transaction uses the `ExplicitBegin` transaction option.
     pub fn with_begin_attempt_timeout(mut self, timeout: Duration) -> Self {
-        self.begin_gax_options
-            .get_or_insert_with(crate::RequestOptions::default)
+        self.config
+            .begin_gax_options
+            .get_or_insert_with(RequestOptions::default)
             .set_attempt_timeout(timeout);
         self
     }
@@ -145,8 +140,9 @@ impl TransactionRunnerBuilder {
     ///
     /// Note: This policy is only used if the transaction uses the `ExplicitBegin` transaction option.
     pub fn with_begin_retry_policy(mut self, policy: impl Into<RetryPolicyArg>) -> Self {
-        self.begin_gax_options
-            .get_or_insert_with(crate::RequestOptions::default)
+        self.config
+            .begin_gax_options
+            .get_or_insert_with(RequestOptions::default)
             .set_retry_policy(policy);
         self
     }
@@ -168,8 +164,9 @@ impl TransactionRunnerBuilder {
     ///
     /// Note: This policy is only used if the transaction uses the `ExplicitBegin` transaction option.
     pub fn with_begin_backoff_policy(mut self, policy: impl Into<BackoffPolicyArg>) -> Self {
-        self.begin_gax_options
-            .get_or_insert_with(crate::RequestOptions::default)
+        self.config
+            .begin_gax_options
+            .get_or_insert_with(RequestOptions::default)
             .set_backoff_policy(policy);
         self
     }
@@ -189,8 +186,9 @@ impl TransactionRunnerBuilder {
     /// # }
     /// ```
     pub fn with_commit_attempt_timeout(mut self, timeout: Duration) -> Self {
-        self.commit_gax_options
-            .get_or_insert_with(crate::RequestOptions::default)
+        self.config
+            .commit_gax_options
+            .get_or_insert_with(RequestOptions::default)
             .set_attempt_timeout(timeout);
         self
     }
@@ -210,8 +208,9 @@ impl TransactionRunnerBuilder {
     /// # }
     /// ```
     pub fn with_commit_retry_policy(mut self, policy: impl Into<RetryPolicyArg>) -> Self {
-        self.commit_gax_options
-            .get_or_insert_with(crate::RequestOptions::default)
+        self.config
+            .commit_gax_options
+            .get_or_insert_with(RequestOptions::default)
             .set_retry_policy(policy);
         self
     }
@@ -231,8 +230,9 @@ impl TransactionRunnerBuilder {
     /// # }
     /// ```
     pub fn with_commit_backoff_policy(mut self, policy: impl Into<BackoffPolicyArg>) -> Self {
-        self.commit_gax_options
-            .get_or_insert_with(crate::RequestOptions::default)
+        self.config
+            .commit_gax_options
+            .get_or_insert_with(RequestOptions::default)
             .set_backoff_policy(policy);
         self
     }
@@ -255,7 +255,8 @@ impl TransactionRunnerBuilder {
     /// When a transaction fails, a rollback RPC is issued to release server locks.
     /// If not specified, this defaults to 30 seconds.
     pub fn with_rollback_attempt_timeout(mut self, timeout: Duration) -> Self {
-        self.rollback_gax_options
+        self.config
+            .rollback_gax_options
             .get_or_insert_with(RequestOptions::default)
             .set_attempt_timeout(timeout);
         self
@@ -276,7 +277,8 @@ impl TransactionRunnerBuilder {
     /// # }
     /// ```
     pub fn with_rollback_retry_policy(mut self, policy: impl Into<RetryPolicyArg>) -> Self {
-        self.rollback_gax_options
+        self.config
+            .rollback_gax_options
             .get_or_insert_with(RequestOptions::default)
             .set_retry_policy(policy);
         self
@@ -297,7 +299,8 @@ impl TransactionRunnerBuilder {
     /// # }
     /// ```
     pub fn with_rollback_backoff_policy(mut self, policy: impl Into<BackoffPolicyArg>) -> Self {
-        self.rollback_gax_options
+        self.config
+            .rollback_gax_options
             .get_or_insert_with(RequestOptions::default)
             .set_backoff_policy(policy);
         self
@@ -321,7 +324,7 @@ impl TransactionRunnerBuilder {
     ///
     /// See also: <https://docs.cloud.google.com/spanner/docs/isolation-levels>
     pub fn set_isolation_level(mut self, isolation_level: IsolationLevel) -> Self {
-        self.builder = self.builder.set_isolation_level(isolation_level);
+        self.config.isolation_level = isolation_level;
         self
     }
 
@@ -343,7 +346,7 @@ impl TransactionRunnerBuilder {
     ///
     /// See also: <https://docs.cloud.google.com/spanner/docs/concurrency-control>
     pub fn set_read_lock_mode(mut self, read_lock_mode: ReadLockMode) -> Self {
-        self.builder = self.builder.set_read_lock_mode(read_lock_mode);
+        self.config.read_lock_mode = read_lock_mode;
         self
     }
 
@@ -365,7 +368,7 @@ impl TransactionRunnerBuilder {
     ///
     /// See also: [Troubleshooting with tags](https://docs.cloud.google.com/spanner/docs/introspection/troubleshooting-with-tags)
     pub fn set_transaction_tag(mut self, tag: impl Into<String>) -> Self {
-        self.builder = self.builder.set_transaction_tag(tag);
+        self.config.transaction_tag = Some(tag.into());
         self
     }
 
@@ -402,7 +405,7 @@ impl TransactionRunnerBuilder {
     ///
     /// Default is `BeginTransactionOption::InlineBegin`.
     pub fn set_begin_transaction_option(mut self, option: BeginTransactionOption) -> Self {
-        self.builder = self.builder.set_begin_transaction_option(option);
+        self.config.begin_transaction_option = option;
         self
     }
 
@@ -422,7 +425,7 @@ impl TransactionRunnerBuilder {
     /// # }
     /// ```
     pub fn set_commit_priority(mut self, priority: Priority) -> Self {
-        self.builder = self.builder.set_commit_priority(priority);
+        self.config.commit_priority = priority;
         self
     }
 
@@ -448,7 +451,7 @@ impl TransactionRunnerBuilder {
     /// The value must be between 0 and 500 milliseconds. If not set, or set to 0,
     /// Spanner does not delay the commit.
     pub fn set_max_commit_delay(mut self, delay: Duration) -> Self {
-        self.builder = self.builder.set_max_commit_delay(delay);
+        self.config.max_commit_delay = Some(delay);
         self
     }
 
@@ -474,7 +477,7 @@ impl TransactionRunnerBuilder {
     /// When set to `false` or not specified, modifications from this transaction are recorded in all change streams
     /// tracking columns modified by this transaction.
     pub fn set_exclude_txn_from_change_streams(mut self, exclude: bool) -> Self {
-        self.builder = self.builder.set_exclude_txn_from_change_streams(exclude);
+        self.config.exclude_txn_from_change_streams = exclude;
         self
     }
 
@@ -505,7 +508,7 @@ impl TransactionRunnerBuilder {
     ///
     /// See also: <https://docs.cloud.google.com/spanner/docs/commit-statistics>
     pub fn set_return_commit_stats(mut self, return_stats: bool) -> Self {
-        self.builder = self.builder.set_return_commit_stats(return_stats);
+        self.config.return_commit_stats = return_stats;
         self
     }
 
@@ -555,12 +558,7 @@ impl TransactionRunnerBuilder {
     /// ```
     pub fn build(self) -> TransactionRunner {
         TransactionRunner {
-            builder: Box::new(
-                self.builder
-                    .with_begin_transaction_request_options(self.begin_gax_options)
-                    .with_commit_request_options(self.commit_gax_options)
-                    .with_rollback_request_options(self.rollback_gax_options),
-            ),
+            config: Arc::new(self.config),
             retry_policy: self.retry_policy,
             timeout: self.timeout,
         }
@@ -637,7 +635,7 @@ impl<T> TransactionResult<T> {
 /// A runner for read/write transactions. Aborted transactions are automatically retried.
 #[derive(Debug)]
 pub struct TransactionRunner {
-    builder: Box<ReadWriteTransactionBuilder>,
+    config: Arc<ReadWriteTransactionConfig>,
     retry_policy: Box<dyn TransactionRetryPolicy>,
     timeout: Option<Duration>,
 }
@@ -680,18 +678,17 @@ impl TransactionRunner {
     ///
     /// If the transaction is aborted by Spanner due to concurrency contention, the closure
     /// is automatically retried according to the configured `TransactionRetryPolicy`.
-    pub async fn run<T, F>(mut self, mut work: F) -> Result<TransactionResult<T>>
+    pub async fn run<T, F>(self, mut work: F) -> Result<TransactionResult<T>>
     where
         F: AsyncFnMut(ReadWriteTransaction) -> Result<T>,
     {
         let start_time = Instant::now();
-        let mut attempts: u32 = 0;
         let backoff = default_retry_backoff();
         let deadline = self.timeout.map(|timeout| start_time + timeout);
+        let mut retry_state = RetryLoopState::default();
 
-        let mut force_explicit_begin = false;
         loop {
-            attempts += 1;
+            retry_state.attempts += 1;
 
             // Create a fresh affinity handle for each attempt. Each retry begins a new
             // Spanner transaction (with lock priority carried in the request payload via
@@ -701,14 +698,30 @@ impl TransactionRunner {
             // became degraded during the previous attempt.
             let channel_pool_affinity = Arc::new(TransactionAffinity::new_read_write());
             let attempt_result = async {
-                let transaction = self
-                    .start_transaction(
+                let begin_option = if retry_state.force_explicit_begin {
+                    BeginTransactionOption::ExplicitBegin
+                } else {
+                    self.config.begin_transaction_option
+                };
+                let transaction = match begin_option {
+                    BeginTransactionOption::ExplicitBegin => {
+                        // Box explicit begin so `BeginTransactionRequest` and RPC state stay off `run`'s future.
+                        Box::pin(ReadWriteTransaction::begin_explicit(
+                            Arc::clone(&self.config),
+                            Arc::clone(&channel_pool_affinity),
+                            retry_state.previous_transaction_id.clone(),
+                            deadline,
+                        ))
+                        .await
+                        .map_err(|error| self.handle_explicit_begin_error(error))?
+                    }
+                    BeginTransactionOption::InlineBegin => ReadWriteTransaction::new_inline(
+                        Arc::clone(&self.config),
                         Arc::clone(&channel_pool_affinity),
-                        force_explicit_begin,
+                        retry_state.previous_transaction_id.clone(),
                         deadline,
-                    )
-                    .await
-                    .map_err(|error| self.handle_explicit_begin_error(error))?;
+                    ),
+                };
 
                 let result = match work(transaction.clone()).await {
                     Ok(result) => result,
@@ -746,38 +759,22 @@ impl TransactionRunner {
             // Box abort retry/backoff handling so sleep and error state stay off `run`'s future.
             Box::pin(self.handle_attempt_error(
                 error,
-                attempts,
+                &mut retry_state,
                 start_time.elapsed(),
                 &backoff,
                 deadline,
-                &mut force_explicit_begin,
             ))
             .await?;
         }
     }
 
-    // Clone the builder synchronously and box `build()` so `ReadWriteTransactionBuilder`
-    // does not sit on `TransactionRunner::run`'s stack frame.
-    fn start_transaction(
-        &self,
-        affinity: Arc<TransactionAffinity>,
-        force_explicit_begin: bool,
-        deadline: Option<Instant>,
-    ) -> impl Future<Output = Result<ReadWriteTransaction>> + Send + use<> {
-        let mut builder = (*self.builder).clone().with_affinity(affinity);
-        if force_explicit_begin {
-            builder = builder.set_begin_transaction_option(BeginTransactionOption::ExplicitBegin);
-        }
-        Box::pin(builder.build(deadline))
-    }
-
     fn is_aborted_error(&self, error: &Error) -> bool {
-        is_aborted_or_emulator_error(error, self.builder.client.is_emulator())
+        is_aborted_or_emulator_error(error, self.config.client.is_emulator())
     }
 
     /// Handles an error returned when explicitly beginning a transaction via the `BeginTransaction` RPC.
     ///
-    /// This is invoked when `builder.build(deadline).await` fails, which only occurs when
+    /// This is invoked when [`ReadWriteTransaction::begin_explicit`] fails, which only occurs when
     /// [`BeginTransactionOption::ExplicitBegin`] is active (either configured explicitly or forced
     /// after a `FirstStatementFailed` error on a prior attempt).
     ///
@@ -897,7 +894,7 @@ impl TransactionRunner {
         inheritance: TransactionIdInheritance,
     ) -> AttemptError {
         let transaction_id = selector.get_id_no_wait().ok().flatten();
-        self.builder
+        self.config
             .client
             .clear_transaction_affinity_routing(transaction_id.as_deref());
         let is_first_statement_failed = selector.is_first_statement_failed();
@@ -919,13 +916,12 @@ impl TransactionRunner {
     /// - Returns `Ok(())` if the attempt should be retried.
     /// - Returns `Err(error)` if the attempt failed permanently or retries are exhausted.
     async fn handle_attempt_error(
-        &mut self,
+        &self,
         attempt_error: AttemptError,
-        attempts: u32,
+        retry_state: &mut RetryLoopState,
         elapsed: Duration,
         backoff: &ExponentialBackoff,
         deadline: Option<Instant>,
-        force_explicit_begin: &mut bool,
     ) -> Result<()> {
         match attempt_error {
             // Non-aborted errors (e.g. PermissionDenied, NotFound) fail immediately.
@@ -940,10 +936,10 @@ impl TransactionRunner {
                 // 1. Update transaction selector state for the retry attempt.
                 match previous_transaction_id {
                     PreviousTransactionIdAction::Set(id) => {
-                        self.builder.set_previous_transaction_id(id);
+                        retry_state.previous_transaction_id = id;
                     }
                     PreviousTransactionIdAction::Clear => {
-                        self.builder.set_previous_transaction_id(Bytes::new());
+                        retry_state.previous_transaction_id = Bytes::new();
                     }
                     PreviousTransactionIdAction::Keep => {}
                 }
@@ -951,7 +947,7 @@ impl TransactionRunner {
                 // 2. Initial statement non-aborted failures force explicit begin and retry
                 // immediately without backoff delay (no server lock contention occurred).
                 if is_first_statement_failed {
-                    *force_explicit_begin = true;
+                    retry_state.force_explicit_begin = true;
                     return Ok(());
                 }
 
@@ -960,11 +956,11 @@ impl TransactionRunner {
                     spanner_error,
                     AbortBackoffParams {
                         retry_delay,
-                        attempts,
+                        attempts: retry_state.attempts,
                         elapsed,
                         policy: self.retry_policy.as_ref(),
                         backoff,
-                        is_emulator: self.builder.client.is_emulator(),
+                        is_emulator: self.config.client.is_emulator(),
                         deadline,
                     },
                 )
@@ -972,6 +968,13 @@ impl TransactionRunner {
             }
         }
     }
+}
+
+#[derive(Debug, Default)]
+struct RetryLoopState {
+    attempts: u32,
+    previous_transaction_id: Bytes,
+    force_explicit_begin: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1014,6 +1017,7 @@ mod tests {
     use crate::read_only_transaction::tests::{
         create_session_mock, setup_db_client, setup_emulator_db_client, setup_select1,
     };
+    use crate::read_write_transaction::ReadWriteTransactionBuilder;
     use crate::result_set::tests::adapt;
     use crate::statement::Statement;
     use crate::transaction_retry_policy::is_aborted;
@@ -2837,6 +2841,7 @@ mod tests {
             .with_commit_backoff_policy(ExponentialBackoff::default());
 
         let begin_gax = runner
+            .config
             .begin_gax_options
             .as_ref()
             .expect("begin_gax_options missing");
@@ -2848,6 +2853,7 @@ mod tests {
         assert!(begin_gax.backoff_policy().is_some());
 
         let commit_gax = runner
+            .config
             .commit_gax_options
             .as_ref()
             .expect("commit_gax_options missing");
@@ -10937,7 +10943,7 @@ mod tests {
     -> anyhow::Result<()> {
         let mock = create_session_mock();
         let (database_client, _server) = setup_db_client(mock).await;
-        let mut runner = database_client
+        let runner = database_client
             .read_write_transaction()
             .with_retry_policy(BasicTransactionRetryPolicy::new().with_max_attempts(3))
             .build();
@@ -10947,7 +10953,10 @@ mod tests {
         // with the expired deadline error.
         let expired_deadline = Some(Instant::now() - Duration::from_secs(60));
 
-        let mut force_explicit_begin = false;
+        let mut retry_state = RetryLoopState {
+            attempts: 1,
+            ..Default::default()
+        };
         let attempt_error = AttemptError::Aborted {
             spanner_error: aborted_due_to_failed_initial_statement(),
             retry_delay: None,
@@ -10960,11 +10969,10 @@ mod tests {
         let result = runner
             .handle_attempt_error(
                 attempt_error,
-                1,
+                &mut retry_state,
                 Duration::from_secs(100),
                 &backoff,
                 expired_deadline,
-                &mut force_explicit_begin,
             )
             .await;
 
@@ -10973,13 +10981,16 @@ mod tests {
             "handle_attempt_error must return Ok(()) when is_first_statement_failed is true"
         );
         assert!(
-            force_explicit_begin,
+            retry_state.force_explicit_begin,
             "force_explicit_begin must be true when is_first_statement_failed is true"
         );
 
         // Conversely, when is_first_statement_failed is false, handle_attempt_error MUST evaluate
         // the retry policy and deadline, failing on the expired deadline.
-        let mut force_explicit_begin = false;
+        let mut retry_state = RetryLoopState {
+            attempts: 1,
+            ..Default::default()
+        };
         let normal_aborted = AttemptError::Aborted {
             spanner_error: aborted_due_to_failed_initial_statement(),
             retry_delay: None,
@@ -10990,11 +11001,10 @@ mod tests {
         let result = runner
             .handle_attempt_error(
                 normal_aborted,
-                1,
+                &mut retry_state,
                 Duration::from_secs(100),
                 &backoff,
                 expired_deadline,
-                &mut force_explicit_begin,
             )
             .await;
 
@@ -11003,7 +11013,7 @@ mod tests {
             "handle_attempt_error must fail when is_first_statement_failed is false with an expired deadline"
         );
         assert!(
-            !force_explicit_begin,
+            !retry_state.force_explicit_begin,
             "force_explicit_begin must remain false when is_first_statement_failed is false"
         );
 
@@ -12281,6 +12291,119 @@ mod tests {
             "drop guard on concurrent clone must rollback the active transaction ID"
         );
 
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn transaction_runner_shares_config_across_retries() -> anyhow::Result<()> {
+        let mut mock = create_session_mock();
+        let mut sequence = Sequence::new();
+
+        mock.expect_execute_sql()
+            .once()
+            .in_sequence(&mut sequence)
+            .returning(|request| {
+                let inner = request.into_inner();
+                assert_eq!(
+                    inner
+                        .request_options
+                        .as_ref()
+                        .map(|options| options.transaction_tag.as_str()),
+                    Some("shared-config-tag")
+                );
+                Ok(Response::new(v1::ResultSet {
+                    metadata: Some(v1::ResultSetMetadata {
+                        transaction: Some(v1::Transaction {
+                            id: vec![1, 2, 3],
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    }),
+                    stats: Some(v1::ResultSetStats {
+                        row_count: Some(v1::result_set_stats::RowCount::RowCountExact(1)),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                }))
+            });
+
+        mock.expect_commit()
+            .once()
+            .in_sequence(&mut sequence)
+            .returning(|_| Err(Status::aborted("retry commit")));
+
+        mock.expect_execute_sql()
+            .once()
+            .in_sequence(&mut sequence)
+            .returning(|request| {
+                let inner = request.into_inner();
+                assert_eq!(
+                    inner
+                        .request_options
+                        .as_ref()
+                        .map(|options| options.transaction_tag.as_str()),
+                    Some("shared-config-tag")
+                );
+                let previous_id = inner
+                    .transaction
+                    .and_then(|selector| selector.selector)
+                    .and_then(|selector| match selector {
+                        v1::transaction_selector::Selector::Begin(options) => options.mode,
+                        _ => None,
+                    })
+                    .and_then(|mode| match mode {
+                        v1::transaction_options::Mode::ReadWrite(read_write) => {
+                            Some(read_write.multiplexed_session_previous_transaction_id)
+                        }
+                        _ => None,
+                    });
+                assert_eq!(previous_id.as_deref(), Some(&[1, 2, 3][..]));
+                Ok(Response::new(v1::ResultSet {
+                    metadata: Some(v1::ResultSetMetadata {
+                        transaction: Some(v1::Transaction {
+                            id: vec![4, 5, 6],
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    }),
+                    stats: Some(v1::ResultSetStats {
+                        row_count: Some(v1::result_set_stats::RowCount::RowCountExact(1)),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                }))
+            });
+
+        mock.expect_commit()
+            .once()
+            .in_sequence(&mut sequence)
+            .returning(|_| commit_response());
+
+        let (database_client, _server) = setup_db_client(mock).await;
+        let runner = database_client
+            .read_write_transaction()
+            .set_transaction_tag("shared-config-tag")
+            .with_commit_attempt_timeout(StdDuration::from_secs(10))
+            .with_retry_policy(BasicTransactionRetryPolicy::new().with_max_attempts(3))
+            .build();
+
+        let expected_config_address = Arc::as_ptr(&runner.config) as usize;
+        let mut observed_addresses = Vec::new();
+        runner
+            .run(async |transaction| {
+                observed_addresses.push(transaction.config_address());
+                transaction
+                    .execute_update("UPDATE Users SET active = true WHERE id = 1")
+                    .await?;
+                Ok(())
+            })
+            .await?;
+
+        assert_eq!(
+            observed_addresses,
+            vec![expected_config_address, expected_config_address],
+            "all retry attempts must share the runner's ReadWriteTransactionConfig allocation"
+        );
         Ok(())
     }
 }
