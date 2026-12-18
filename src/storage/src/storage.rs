@@ -18,6 +18,7 @@ pub(crate) mod bidi_write;
 pub(crate) mod checksum;
 pub(crate) mod client;
 pub(crate) mod common_options;
+pub(crate) mod o11y_config;
 #[cfg(google_cloud_unstable_storage_bidi)]
 pub(crate) mod open_appendable_object;
 pub(crate) mod open_object;
