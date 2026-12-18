@@ -51,7 +51,6 @@ impl ArrowStreamDecoder {
     }
 
     /// Decodes a single Arrow IPC record batch frame from [`bytes::Bytes`].
-    #[cfg(test)]
     pub(crate) fn decode_batch(
         &mut self,
         batch_bytes: bytes::Bytes,

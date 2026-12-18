@@ -27,7 +27,6 @@ use arrow::record_batch::RecordBatch;
 pub(crate) struct SingleStreamReader {
     reader: Reader,
     decoder: ArrowStreamDecoder,
-    pending_buf: arrow::buffer::Buffer,
     schema_loaded: bool,
 }
 
@@ -57,7 +56,6 @@ impl SingleStreamReader {
         Ok(Self {
             reader,
             decoder,
-            pending_buf: arrow::buffer::Buffer::from(bytes::Bytes::new()),
             schema_loaded,
         })
     }
@@ -65,20 +63,7 @@ impl SingleStreamReader {
 
 impl RecordBatchSource for SingleStreamReader {
     async fn next_record_batch(&mut self) -> Result<Option<RecordBatch>, RowError> {
-        loop {
-            while !self.pending_buf.is_empty() {
-                if let Some(record_batch) = self.decoder.decode_buffer(&mut self.pending_buf)?
-                    && record_batch.num_rows() > 0
-                {
-                    return Ok(Some(record_batch));
-                }
-            }
-
-            let Some(response) = self.reader.next().await.transpose()? else {
-                self.decoder.finish()?;
-                return Ok(None);
-            };
-
+        while let Some(response) = self.reader.next().await.transpose()? {
             if !self.schema_loaded {
                 match response.schema {
                     Some(ReadRowsResponseSchema::ArrowSchema(arrow_schema))
@@ -99,7 +84,12 @@ impl RecordBatchSource for SingleStreamReader {
 
             match response.rows {
                 Some(Rows::ArrowRecordBatch(batch)) => {
-                    self.pending_buf = arrow::buffer::Buffer::from(batch.serialized_record_batch);
+                    if let Some(record_batch) =
+                        self.decoder.decode_batch(batch.serialized_record_batch)?
+                        && record_batch.num_rows() > 0
+                    {
+                        return Ok(Some(record_batch));
+                    }
                 }
                 None => {}
                 Some(_) => {
@@ -109,6 +99,9 @@ impl RecordBatchSource for SingleStreamReader {
                 }
             }
         }
+
+        self.decoder.finish()?;
+        Ok(None)
     }
 }
 
@@ -273,46 +266,6 @@ mod tests {
             got.extend_from_slice(col.values());
         }
         assert_eq!(got, vec![10, 20, 30, 40]);
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn test_single_stream_reader_drains_multiple_batches_in_one_response() -> TestResult {
-        let (schema_bytes, batch1_bytes) = encode_int64_schema_and_batch(vec![1, 2])?;
-        let (_, batch2_bytes) = encode_int64_schema_and_batch(vec![3, 4])?;
-        let mut combined = Vec::with_capacity(batch1_bytes.len() + batch2_bytes.len());
-        combined.extend_from_slice(&batch1_bytes);
-        combined.extend_from_slice(&batch2_bytes);
-
-        let (tx, rx) = mpsc::channel(1);
-        tx.send(Ok(arrow_batch_response(bytes::Bytes::from(combined))))
-            .await?;
-        drop(tx);
-
-        let mut mock_read = MockRead::new();
-        mock_read
-            .expect_read_rows()
-            .times(1)
-            .return_once(move |_, _| Ok(ResponseStream::from(rx)));
-
-        let read_client = crate::client::Read::from_stub(mock_read);
-        let mut reader = SingleStreamReader::open(
-            &read_client,
-            "sessions/s1/streams/0".to_string(),
-            Some(&schema_bytes),
-            RequestOptions::default(),
-        )?;
-
-        let mut got = Vec::new();
-        while let Some(batch) = reader.next_record_batch().await? {
-            let col = batch
-                .column(0)
-                .as_any()
-                .downcast_ref::<Int64Array>()
-                .expect("Int64Array column");
-            got.extend_from_slice(col.values());
-        }
-        assert_eq!(got, vec![1, 2, 3, 4]);
         Ok(())
     }
 
