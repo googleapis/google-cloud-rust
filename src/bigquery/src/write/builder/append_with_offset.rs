@@ -15,6 +15,7 @@
 use super::super::append_future::AppendFuture;
 use super::super::append_response::to_result;
 use super::super::error::AppendError;
+use super::super::format::RequestError;
 use super::super::runner::WriteRequest;
 use crate::Error;
 use crate::google::cloud::bigquery::storage::v1;
@@ -30,11 +31,14 @@ use tokio::sync::{mpsc, oneshot};
 #[derive(Clone, Debug)]
 pub struct AppendWithOffset {
     req_tx: mpsc::UnboundedSender<WriteRequest>,
-    pub(crate) req: AppendRowsRequest,
+    req: Result<AppendRowsRequest, RequestError>,
 }
 
 impl AppendWithOffset {
-    pub(crate) fn new(req_tx: mpsc::UnboundedSender<WriteRequest>, req: AppendRowsRequest) -> Self {
+    pub(crate) fn new(
+        req_tx: mpsc::UnboundedSender<WriteRequest>,
+        req: Result<AppendRowsRequest, RequestError>,
+    ) -> Self {
         Self { req_tx, req }
     }
 
@@ -61,7 +65,9 @@ impl AppendWithOffset {
     ///
     /// [exactly-once]: https://docs.cloud.google.com/bigquery/docs/write-api-best-practices#manage_stream_offsets_to_achieve_exactly-once_semantics
     pub fn set_offset(mut self, offset: i64) -> Self {
-        self.req.offset = Some(offset);
+        if let Ok(req) = &mut self.req {
+            req.offset = Some(offset);
+        }
         self
     }
 
@@ -92,8 +98,19 @@ impl AppendWithOffset {
     /// }
     /// ```
     pub fn send(self) -> AppendFuture {
+        let req = match self.req {
+            Ok(req) => req,
+            #[cfg(google_cloud_unstable_bigquery_json_write)]
+            Err(row_errors) => {
+                return AppendFuture::from_future(async move {
+                    Err(AppendError::InvalidRows { row_errors })
+                });
+            }
+            #[cfg(not(google_cloud_unstable_bigquery_json_write))]
+            Err(never) => match never {},
+        };
         let (resp_tx, resp_rx) = oneshot::channel();
-        let req = match ToProto::<v1::AppendRowsRequest>::to_proto(self.req).map_err(Error::ser) {
+        let req = match ToProto::<v1::AppendRowsRequest>::to_proto(req).map_err(Error::ser) {
             Ok(req) => req,
             Err(e) => return AppendFuture::from_future(async move { Err(e.into()) }),
         };
@@ -120,14 +137,19 @@ mod tests {
     use crate::google::cloud::bigquery::storage::v1::append_rows_response::{
         AppendResult, Response,
     };
+    #[cfg(google_cloud_unstable_bigquery_json_write)]
+    use crate::model::{RowError, row_error::RowErrorCode};
     use crate::write::test::*;
+    use static_assertions::assert_impl_all;
+
+    assert_impl_all!(AppendWithOffset: Clone, std::fmt::Debug, Send, Sync);
 
     #[tokio::test]
     async fn success() -> anyhow::Result<()> {
         let (req_tx, mut req_rx) = mpsc::unbounded_channel();
         let req = AppendRowsRequest::new().set_write_stream(write_stream());
 
-        let builder = AppendWithOffset::new(req_tx, req).set_offset(100);
+        let builder = AppendWithOffset::new(req_tx, Ok(req)).set_offset(100);
         let future = builder.send();
 
         let write = req_rx.recv().await.expect("should receive request");
@@ -155,7 +177,7 @@ mod tests {
         let (req_tx, req_rx) = mpsc::unbounded_channel();
         let req = AppendRowsRequest::new().set_write_stream(write_stream());
 
-        let builder = AppendWithOffset::new(req_tx, req).set_offset(100);
+        let builder = AppendWithOffset::new(req_tx, Ok(req)).set_offset(100);
         let future = builder.send();
 
         drop(req_rx);
@@ -170,7 +192,7 @@ mod tests {
         let (req_tx, mut req_rx) = mpsc::unbounded_channel();
         let req = AppendRowsRequest::new().set_write_stream(write_stream());
 
-        let builder = AppendWithOffset::new(req_tx, req).set_offset(100);
+        let builder = AppendWithOffset::new(req_tx, Ok(req)).set_offset(100);
         let future = builder.send();
 
         // Simulate a stream ending in a known error
@@ -191,7 +213,7 @@ mod tests {
         let (req_tx, mut req_rx) = mpsc::unbounded_channel();
         let req = AppendRowsRequest::new().set_write_stream(write_stream());
 
-        let builder = AppendWithOffset::new(req_tx, req).set_offset(100);
+        let builder = AppendWithOffset::new(req_tx, Ok(req)).set_offset(100);
         let future = builder.send();
 
         let write = req_rx.recv().await.expect("should receive request");
@@ -224,7 +246,7 @@ mod tests {
             let mut writes = tokio::task::JoinSet::new();
             for i in 0..NUM_WRITES {
                 writes.spawn(
-                    AppendWithOffset::new(req_tx.clone(), AppendRowsRequest::new())
+                    AppendWithOffset::new(req_tx.clone(), Ok(AppendRowsRequest::new()))
                         .set_offset(i)
                         .send(),
                 );
@@ -246,7 +268,7 @@ mod tests {
         drop(req_rx);
 
         let req = AppendRowsRequest::new().set_write_stream(write_stream());
-        let builder = AppendWithOffset::new(req_tx, req).set_offset(100);
+        let builder = AppendWithOffset::new(req_tx, Ok(req)).set_offset(100);
         let future = builder.send();
 
         let err = future
@@ -262,10 +284,34 @@ mod tests {
         let (req_tx, _req_rx) = mpsc::unbounded_channel();
         let invalid: MissingValueInterpretation = serde_json::from_str("\"INVALID\"").unwrap();
         let req = AppendRowsRequest::new().set_default_missing_value_interpretation(invalid);
-        let builder = AppendWithOffset::new(req_tx, req).set_offset(100);
+        let builder = AppendWithOffset::new(req_tx, Ok(req)).set_offset(100);
         let future = builder.send();
 
         let err = future.await.expect_err("should return serialization error");
         assert!(matches!(err, AppendError::Rpc { .. }));
+    }
+
+    #[cfg(google_cloud_unstable_bigquery_json_write)]
+    #[tokio::test]
+    async fn invalid_rows() {
+        let (req_tx, mut req_rx) = mpsc::unbounded_channel();
+        let expected = vec![
+            RowError::new()
+                .set_index(0)
+                .set_code(RowErrorCode::FieldsError)
+                .set_message("unknown field 'extra'"),
+        ];
+
+        let builder = AppendWithOffset::new(req_tx, Err(expected.clone())).set_offset(100);
+        let err = builder.send().await.expect_err("should fail");
+        assert!(
+            matches!(&err, AppendError::InvalidRows { row_errors } if row_errors == &expected),
+            "unexpected error: {err:?}"
+        );
+        let res = req_rx.try_recv();
+        assert!(
+            matches!(res, Err(mpsc::error::TryRecvError::Disconnected)),
+            "expected no request to be queued, got: {res:?}"
+        );
     }
 }

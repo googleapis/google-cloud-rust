@@ -74,7 +74,10 @@ impl Dispatcher {
                 Err(err) => err,
             };
             let err = match err {
-                // RowErrors are always permanent.
+                // Row errors are always permanent.
+                #[cfg(google_cloud_unstable_bigquery_json_write)]
+                AppendError::RowErrors { .. } | AppendError::InvalidRows { .. } => return Err(err),
+                #[cfg(not(google_cloud_unstable_bigquery_json_write))]
                 AppendError::RowErrors { .. } => return Err(err),
 
                 // Adapt the error into a `gax::Error::io()`. This lets us reuse
@@ -150,9 +153,10 @@ impl Dispatcher {
             Err(err) => {
                 // Any error here means the stream is dead. Either the runner
                 // task exited (`UnexpectedEndOfStream`), or it forwarded a
-                // stream-level gRPC error, or it is not responding. Note that
-                // `AppendError::RowErrors` cannot appear here. It is produced
-                // by `to_result()` below.
+                // stream-level gRPC error, or it is not responding. Neither
+                // `AppendError::InvalidRows` (rejected before `Dispatcher`) nor
+                // `AppendError::RowErrors` (produced by `to_result()` below)
+                // can appear here.
                 //
                 // It is fine to replace the stream entry on a typically
                 // permanent error, as streams are lazily initialized.

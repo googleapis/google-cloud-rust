@@ -32,14 +32,18 @@ impl super::sealed::DataFormat for Arrow {
         "arrow"
     }
 
-    fn make_request(&self, write_stream: &str, rows: ArrowRecordBatch) -> AppendRowsRequest {
-        AppendRowsRequest::new()
+    fn make_request(
+        &self,
+        write_stream: &str,
+        rows: ArrowRecordBatch,
+    ) -> Result<AppendRowsRequest, super::RequestError> {
+        Ok(AppendRowsRequest::new()
             .set_write_stream(write_stream)
             .set_arrow_rows(
                 ArrowData::new()
                     .set_writer_schema(self.schema.clone())
                     .set_rows(rows),
-            )
+            ))
     }
 }
 
@@ -59,14 +63,18 @@ mod tests {
     fn request() {
         let f = Arrow { schema: schema() };
 
-        let req = f.make_request(&write_stream(), rows(1));
+        let req = f
+            .make_request(&write_stream(), rows(1))
+            .expect("arrow request should succeed");
         let data = req.arrow_rows().expect("arrow rows should be set");
         let s = data.writer_schema.as_ref().expect("schema should be set");
         assert_eq!(s.serialized_schema, "test");
         let r = data.rows.as_ref().expect("rows should be set");
         assert_eq!(r.serialized_record_batch, "1");
 
-        let req = f.make_request(&write_stream(), rows(2));
+        let req = f
+            .make_request(&write_stream(), rows(2))
+            .expect("arrow request should succeed");
         let data = req.arrow_rows().expect("arrow rows should be set");
         let s = data.writer_schema.as_ref().expect("schema should be set");
         assert_eq!(s.serialized_schema, "test");
