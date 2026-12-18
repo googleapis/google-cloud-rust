@@ -295,6 +295,13 @@ pub async fn query_client_datatypes(format: QueryResultsFormat) -> Result<()> {
             level: 5,
         }
     );
+    assert!(matches!(
+        row.get::<JsonRole>("nullable_age"),
+        Err(google_cloud_bigquery::error::RowError::TypeConversion {
+            source: google_cloud_bigquery::error::ConvertError::NotNull,
+            ..
+        })
+    ));
 
     let data: UserData = row.try_into()?;
     assert_eq!(data, expected);
@@ -719,6 +726,31 @@ pub async fn query_client_nested_types(format: QueryResultsFormat) -> Result<()>
     // verify named extraction on `dup` returns the first `id` field
     let dup: DupIdNamed = row.get("dup")?;
     assert_eq!(dup, DupIdNamed { id: 100 });
+
+    // verify wkt::Struct extraction on STRUCT and ARRAY<STRUCT> columns
+    assert_eq!(
+        row.get::<wkt::Struct>("user")?,
+        wkt::Struct::from_iter([
+            ("name".to_string(), wkt::Value::String("Alice".to_string())),
+            ("age".to_string(), wkt::Value::Number(25.into())),
+        ])
+    );
+    assert_eq!(
+        row.get::<Vec<wkt::Struct>>("users")?,
+        vec![
+            wkt::Struct::from_iter([
+                ("name".to_string(), wkt::Value::String("Bob".to_string())),
+                ("age".to_string(), wkt::Value::Number(28.into())),
+            ]),
+            wkt::Struct::from_iter([
+                (
+                    "name".to_string(),
+                    wkt::Value::String("Charlie".to_string())
+                ),
+                ("age".to_string(), wkt::Value::Number(31.into())),
+            ]),
+        ]
+    );
 
     // Deserialize the common nested fields as user defined struct
     let data: RowData = row.try_into()?;
