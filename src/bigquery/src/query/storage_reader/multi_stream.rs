@@ -153,6 +153,15 @@ impl RecordBatchSource for MultiStreamReader {
             }
             None => {
                 self.completed = true;
+                while let Some(res) = self.tasks.join_next().await {
+                    if let Err(err) = res
+                        && err.is_panic()
+                    {
+                        return Err(RowError::InvalidRowFormat(format!(
+                            "storage read stream worker panicked: {err}"
+                        )));
+                    }
+                }
                 Ok(None)
             }
         }
@@ -604,6 +613,52 @@ mod tests {
         }
         got_values.sort_unstable();
         assert_eq!(got_values, vec![1, 2, 11, 12, 13, 14]);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_multi_stream_reader_surfaces_worker_panic() -> TestResult {
+        let (schema_bytes, stream0_batch) = encode_int64_schema_and_batch(vec![1, 2])?;
+
+        let mut mock_read = MockRead::new();
+        mock_read
+            .expect_read_rows()
+            .times(2)
+            .returning(move |req, _| {
+                if req.read_stream.ends_with("/1") {
+                    panic!("simulated worker panic");
+                }
+                let (tx, rx) = mpsc::channel(1);
+                tx.try_send(Ok(ReadRowsResponse::default().set_rows(
+                    Rows::ArrowRecordBatch(Box::new(
+                        ArrowRecordBatch::default()
+                            .set_serialized_record_batch(stream0_batch.clone()),
+                    )),
+                )))
+                .expect("channel has capacity");
+                Ok(ResponseStream::from(rx))
+            });
+
+        let read_client = Arc::new(crate::client::Read::from_stub(mock_read));
+        let session = ReadSessionInfo {
+            streams: vec![
+                "sessions/s1/streams/0".to_string(),
+                "sessions/s1/streams/1".to_string(),
+            ],
+            arrow_schema: Some(schema_bytes),
+        };
+        let mut reader = MultiStreamReader::open(read_client, session, RequestOptions::default());
+
+        let mut saw_error = false;
+        while let Some(res) = reader.next_record_batch().await.transpose() {
+            if let Err(err) = res {
+                assert!(matches!(err, RowError::InvalidRowFormat(_)), "{err:?}");
+                saw_error = true;
+                break;
+            }
+        }
+        assert!(saw_error, "worker panic must surface as an error");
+        assert!(reader.next_record_batch().await?.is_none());
         Ok(())
     }
 }

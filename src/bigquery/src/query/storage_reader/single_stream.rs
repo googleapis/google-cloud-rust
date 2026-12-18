@@ -64,24 +64,43 @@ impl SingleStreamReader {
 impl RecordBatchSource for SingleStreamReader {
     async fn next_record_batch(&mut self) -> Result<Option<RecordBatch>, RowError> {
         while let Some(response) = self.reader.next().await.transpose()? {
-            if !self.schema_loaded
-                && let Some(ReadRowsResponseSchema::ArrowSchema(arrow_schema)) = response.schema
-                && !arrow_schema.serialized_schema.is_empty()
-            {
-                self.decoder
-                    .set_schema_bytes(arrow_schema.serialized_schema)?;
-                self.schema_loaded = true;
+            if !self.schema_loaded {
+                match response.schema {
+                    Some(ReadRowsResponseSchema::ArrowSchema(arrow_schema))
+                        if !arrow_schema.serialized_schema.is_empty() =>
+                    {
+                        self.decoder
+                            .set_schema_bytes(arrow_schema.serialized_schema)?;
+                        self.schema_loaded = true;
+                    }
+                    Some(ReadRowsResponseSchema::ArrowSchema(_)) | None => {}
+                    Some(_) => {
+                        return Err(RowError::InvalidRowFormat(
+                            "unexpected non-Arrow schema in ReadRowsResponse".into(),
+                        ));
+                    }
+                }
             }
 
-            if let Some(Rows::ArrowRecordBatch(batch)) = response.rows
-                && let Some(record_batch) =
-                    self.decoder.decode_batch(batch.serialized_record_batch)?
-                && record_batch.num_rows() > 0
-            {
-                return Ok(Some(record_batch));
+            match response.rows {
+                Some(Rows::ArrowRecordBatch(batch)) => {
+                    if let Some(record_batch) =
+                        self.decoder.decode_batch(batch.serialized_record_batch)?
+                        && record_batch.num_rows() > 0
+                    {
+                        return Ok(Some(record_batch));
+                    }
+                }
+                None => {}
+                Some(_) => {
+                    return Err(RowError::InvalidRowFormat(
+                        "unexpected non-Arrow rows in ReadRowsResponse".into(),
+                    ));
+                }
             }
         }
 
+        self.decoder.finish()?;
         Ok(None)
     }
 }
@@ -247,6 +266,92 @@ mod tests {
             got.extend_from_slice(col.values());
         }
         assert_eq!(got, vec![10, 20, 30, 40]);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_single_stream_reader_rejects_truncated_ipc_frame_at_eof() -> TestResult {
+        let (schema_bytes, batch_bytes) = encode_int64_schema_and_batch(vec![1, 2])?;
+        let truncated = batch_bytes.slice(..batch_bytes.len() - 10);
+
+        let (tx, rx) = mpsc::channel(1);
+        tx.send(Ok(arrow_batch_response(truncated))).await?;
+        drop(tx);
+
+        let mut mock_read = MockRead::new();
+        mock_read
+            .expect_read_rows()
+            .times(1)
+            .return_once(move |_, _| Ok(ResponseStream::from(rx)));
+
+        let read_client = crate::client::Read::from_stub(mock_read);
+        let mut reader = SingleStreamReader::open(
+            &read_client,
+            "sessions/s1/streams/0".to_string(),
+            Some(&schema_bytes),
+            RequestOptions::default(),
+        )?;
+
+        let err = reader
+            .next_record_batch()
+            .await
+            .expect_err("truncated final IPC frame must fail");
+        assert!(matches!(err, RowError::InvalidRowFormat(_)), "{err:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_single_stream_reader_rejects_non_arrow_payload() -> TestResult {
+        let (tx, rx) = mpsc::channel(1);
+        tx.send(Ok(
+            ReadRowsResponse::default().set_rows(Rows::AvroRows(Box::default()))
+        ))
+        .await?;
+        drop(tx);
+
+        let mut mock_read = MockRead::new();
+        mock_read
+            .expect_read_rows()
+            .times(1)
+            .return_once(move |_, _| Ok(ResponseStream::from(rx)));
+
+        let read_client = crate::client::Read::from_stub(mock_read);
+        let mut reader = SingleStreamReader::open(
+            &read_client,
+            "sessions/s1/streams/0".to_string(),
+            None,
+            RequestOptions::default(),
+        )?;
+        let err = reader
+            .next_record_batch()
+            .await
+            .expect_err("non-Arrow rows must fail");
+        assert!(matches!(err, RowError::InvalidRowFormat(_)), "{err:?}");
+
+        let (tx, rx) = mpsc::channel(1);
+        tx.send(Ok(ReadRowsResponse::default()
+            .set_schema(ReadRowsResponseSchema::AvroSchema(Box::default()))))
+            .await?;
+        drop(tx);
+
+        let mut mock_read = MockRead::new();
+        mock_read
+            .expect_read_rows()
+            .times(1)
+            .return_once(move |_, _| Ok(ResponseStream::from(rx)));
+
+        let read_client = crate::client::Read::from_stub(mock_read);
+        let mut reader = SingleStreamReader::open(
+            &read_client,
+            "sessions/s1/streams/0".to_string(),
+            None,
+            RequestOptions::default(),
+        )?;
+        let err = reader
+            .next_record_batch()
+            .await
+            .expect_err("non-Arrow schema must fail");
+        assert!(matches!(err, RowError::InvalidRowFormat(_)), "{err:?}");
         Ok(())
     }
 }
