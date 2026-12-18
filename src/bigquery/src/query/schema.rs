@@ -72,7 +72,28 @@ fn table_schema_from_arrow_schema(arrow_schema: &arrow::datatypes::Schema) -> Ta
     TableSchema::new().set_fields(fields)
 }
 
+fn extension_bq_type(metadata: &arrow::datatypes::Metadata) -> Option<&'static str> {
+    if metadata.get("google:sqlType").map(String::as_str) == Some("range") {
+        return Some("RANGE");
+    }
+    match metadata.get("ARROW:extension:name").map(String::as_str) {
+        Some("google:sqlType:json") => Some("JSON"),
+        Some("google:sqlType:geography") => Some("GEOGRAPHY"),
+        Some("google:sqlType:datetime") => Some("DATETIME"),
+        Some("google:sqlType:timestamp_picos") => Some("TIMESTAMP"),
+        Some("arrow.uuid") => Some("UUID"),
+        _ => None,
+    }
+}
+
 fn arrow_field_to_table_field(field: &arrow::datatypes::Field) -> TableFieldSchema {
+    arrow_field_to_table_field_with_metadata(field, None)
+}
+
+fn arrow_field_to_table_field_with_metadata(
+    field: &arrow::datatypes::Field,
+    inherited_metadata: Option<&arrow::datatypes::Metadata>,
+) -> TableFieldSchema {
     use arrow::datatypes::DataType;
 
     let tf = TableFieldSchema::new().set_name(field.name().clone());
@@ -81,6 +102,22 @@ fn arrow_field_to_table_field(field: &arrow::datatypes::Field) -> TableFieldSche
     } else {
         "REQUIRED"
     };
+
+    if let DataType::List(sub_field)
+    | DataType::LargeList(sub_field)
+    | DataType::FixedSizeList(sub_field, _) = field.data_type()
+    {
+        let mut sub = arrow_field_to_table_field_with_metadata(sub_field, Some(field.metadata()));
+        sub.name = field.name().clone();
+        sub.mode = "REPEATED".to_string();
+        return sub;
+    }
+
+    if let Some(bq_type) = extension_bq_type(field.metadata())
+        .or_else(|| inherited_metadata.and_then(extension_bq_type))
+    {
+        return tf.set_type(bq_type).set_mode(mode);
+    }
 
     match field.data_type() {
         DataType::Boolean => tf.set_type("BOOLEAN").set_mode(mode),
@@ -118,14 +155,6 @@ fn arrow_field_to_table_field(field: &arrow::datatypes::Field) -> TableFieldSche
                 .map(|f| arrow_field_to_table_field(f))
                 .collect();
             tf.set_type("RECORD").set_mode(mode).set_fields(sub_fields)
-        }
-        DataType::List(sub_field)
-        | DataType::LargeList(sub_field)
-        | DataType::FixedSizeList(sub_field, _) => {
-            let mut sub = arrow_field_to_table_field(sub_field);
-            sub.name = field.name().clone();
-            sub.mode = "REPEATED".to_string();
-            sub
         }
         _ => tf.set_type("STRING").set_mode(mode),
     }
@@ -258,5 +287,86 @@ mod tests {
         assert_eq!(f17.name, "fixed_list");
         assert_eq!(f17.r#type, "INTEGER");
         assert_eq!(f17.mode, "REPEATED");
+    }
+
+    #[test_case::test_case(
+        DataType::Struct(Fields::from(vec![
+            Field::new("start", DataType::Date32, true),
+            Field::new("end", DataType::Date32, true),
+        ])),
+        "google:sqlType",
+        "range",
+        "RANGE";
+        "range"
+    )]
+    #[test_case::test_case(
+        DataType::Utf8,
+        "ARROW:extension:name",
+        "google:sqlType:json",
+        "JSON";
+        "json"
+    )]
+    #[test_case::test_case(
+        DataType::Utf8,
+        "ARROW:extension:name",
+        "google:sqlType:geography",
+        "GEOGRAPHY";
+        "geography"
+    )]
+    #[test_case::test_case(
+        DataType::Timestamp(TimeUnit::Microsecond, None),
+        "ARROW:extension:name",
+        "google:sqlType:datetime",
+        "DATETIME";
+        "datetime"
+    )]
+    #[test_case::test_case(
+        DataType::Utf8,
+        "ARROW:extension:name",
+        "google:sqlType:timestamp_picos",
+        "TIMESTAMP";
+        "timestamp_picos"
+    )]
+    #[test_case::test_case(
+        DataType::FixedSizeBinary(16),
+        "ARROW:extension:name",
+        "arrow.uuid",
+        "UUID";
+        "uuid"
+    )]
+    fn test_from_arrow_schema_extension_metadata(
+        data_type: DataType,
+        meta_key: &str,
+        meta_val: &str,
+        expected_type: &str,
+    ) {
+        let meta = HashMap::from([(meta_key.to_string(), meta_val.to_string())]);
+        let scalar_field =
+            Field::new("scalar", data_type.clone(), true).with_metadata(meta.clone());
+        let repeated_field = Field::new(
+            "repeated",
+            DataType::List(Arc::new(Field::new("item", data_type, true))),
+            true,
+        )
+        .with_metadata(meta);
+
+        let arrow_schema = ArrowSchema::new(vec![scalar_field, repeated_field]);
+        let mut schema_bytes = Vec::new();
+        let _ = arrow::ipc::writer::StreamWriter::try_new(&mut schema_bytes, &arrow_schema)
+            .expect("valid test arrow schema");
+
+        let schema = Schema::from_arrow_schema(&schema_bytes).expect("valid arrow schema");
+
+        let f0 = schema.get_field_by_index(0).unwrap();
+        assert_eq!(f0.name, "scalar");
+        assert_eq!(f0.r#type, expected_type);
+        assert_eq!(f0.mode, "NULLABLE");
+        assert!(f0.fields.is_empty());
+
+        let f1 = schema.get_field_by_index(1).unwrap();
+        assert_eq!(f1.name, "repeated");
+        assert_eq!(f1.r#type, expected_type);
+        assert_eq!(f1.mode, "REPEATED");
+        assert!(f1.fields.is_empty());
     }
 }
