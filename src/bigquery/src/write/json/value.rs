@@ -354,7 +354,9 @@ mod tests {
     }
 
     #[test_case("9223372036854775808")]
+    #[test_case("18446744073709551616")]
     #[test_case("-9223372036854775809")]
+    #[test_case("-0")]
     #[test_case("1.0")]
     #[test_case("1e3")]
     #[test_case("true")]
@@ -382,8 +384,14 @@ mod tests {
 
     #[test_case("0", Some(0.0))]
     #[test_case("-1", Some(-1.0))]
+    #[test_case("-0", Some(-0.0))]
     #[test_case("-0.0", Some(-0.0))]
     #[test_case("12.5", Some(12.5))]
+    #[test_case("1e3", Some(1000.0))]
+    #[test_case("1e-400", Some(0.0))]
+    #[test_case("-1e-400", Some(-0.0))]
+    #[test_case("18446744073709551616", Some(18446744073709551616.0))]
+    #[test_case("-9223372036854775809", Some(i64::MIN as f64))]
     #[test_case(r#""1.5""#, Some(1.5))]
     #[test_case(r#""Infinity""#, Some(f64::INFINITY))]
     #[test_case(r#""-inf""#, Some(f64::NEG_INFINITY))]
@@ -418,6 +426,7 @@ mod tests {
     #[test_case(r#""secret_pii""#)]
     #[test_case(r#"["secret_pii"]"#)]
     #[test_case(r#"{"k": "secret_pii"}"#)]
+    #[test_case(r#"{"$serde_json::private::Number": "12.5"}"#)]
     fn float64_rejects_invalid_values(json: &str) -> anyhow::Result<()> {
         let map = column_map("x", Type::Double)?;
         let col = map.get("x").context("column present")?;
@@ -429,6 +438,26 @@ mod tests {
             "{json}: {msg}"
         );
         assert!(!msg.contains("secret_pii"), "{msg}");
+        Ok(())
+    }
+
+    #[test_case("1e309")]
+    #[test_case("-1e309")]
+    fn float64_rejects_overflowing_numbers(json: &str) -> anyhow::Result<()> {
+        let map = column_map("x", Type::Double)?;
+        let col = map.get("x").context("column present")?;
+        let err = encode(col, json).expect_err(json);
+        // Without `arbitrary_precision`, `serde_json` rejects `f64` overflow as
+        // a syntax error; with `arbitrary_precision`, `deserialize_json`
+        // rejects it as a data error.
+        let loc = format!("at line {} column {}", err.line(), err.column());
+        let want_data = format!("invalid value for field 'x': expected FLOAT64 {loc}");
+        let want_syntax = format!("number out of range {loc}");
+        let msg = err.to_string();
+        assert!(
+            (err.is_data() && msg == want_data) || (err.is_syntax() && msg == want_syntax),
+            "{json}: {msg}"
+        );
         Ok(())
     }
 

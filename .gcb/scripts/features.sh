@@ -85,6 +85,10 @@ done
 cargo clippy --no-deps --package google-cloud-pubsub --all-targets -- --deny warnings
 cargo clippy --no-deps --package google-cloud-pubsub --all-features --all-targets --profile=test -- --deny warnings
 
+cargo clean
+echo "==== google-cloud-bigquery ===="
+cargo test --profile=ci --package google-cloud-bigquery --features serde_json/arbitrary_precision
+
 echo "==== DONE ===="
 
 /workspace/.bin/sccache --show-stats
