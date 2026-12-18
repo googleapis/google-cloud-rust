@@ -220,18 +220,7 @@ impl FromSql for wkt::Value {
                         wkt::Value::String(cell.to_sql_string()?)
                     }
                     DataType::Struct(fields) => {
-                        let s = fields
-                            .iter()
-                            .enumerate()
-                            .map(|(idx, f)| {
-                                let child = cell.struct_field_cell(&idx)?;
-                                let val = wkt::Value::from_value(SqlValue::from_inner(
-                                    SqlValueInner::Arrow(child),
-                                ))?;
-                                Ok((f.name().to_string(), val))
-                            })
-                            .collect::<Result<wkt::Struct, ConvertError>>()?;
-                        wkt::Value::Object(s)
+                        wkt::Value::Object(arrow_struct_to_wkt_struct(&cell, fields)?)
                     }
                     DataType::List(_) | DataType::LargeList(_) => {
                         let v = Vec::<wkt::Value>::from_value(SqlValue::from_inner(
@@ -249,6 +238,21 @@ impl FromSql for wkt::Value {
             }
         })
     }
+}
+
+fn arrow_struct_to_wkt_struct(
+    cell: &ArrowCell,
+    fields: &arrow::datatypes::Fields,
+) -> Result<wkt::Struct, ConvertError> {
+    fields
+        .iter()
+        .enumerate()
+        .map(|(idx, f)| {
+            let child = cell.struct_field_cell(&idx)?;
+            let val = wkt::Value::from_value(SqlValue::from_inner(SqlValueInner::Arrow(child)))?;
+            Ok((f.name().to_string(), val))
+        })
+        .collect()
 }
 
 impl FromSql for String {
@@ -386,8 +390,22 @@ impl FromSql for wkt::Struct {
             }
             SqlValueInner::Null => Err(ConvertError::NotNull),
             SqlValueInner::Arrow(cell) => {
-                let s = cell.as_str()?;
-                serde_json::from_str(s).map_err(|e| ConvertError::Convert(Box::new(e)))
+                if cell.is_null() {
+                    return Err(ConvertError::NotNull);
+                }
+                match cell.data_type() {
+                    arrow::datatypes::DataType::Struct(fields) => {
+                        arrow_struct_to_wkt_struct(&cell, fields)
+                    }
+                    arrow::datatypes::DataType::Utf8 | arrow::datatypes::DataType::LargeUtf8 => {
+                        let s = cell.as_str()?;
+                        serde_json::from_str(s).map_err(|e| ConvertError::Convert(Box::new(e)))
+                    }
+                    _ => Err(ConvertError::type_mismatch(
+                        "object or string",
+                        &SqlValueInner::Arrow(cell),
+                    )),
+                }
             }
             other => Err(ConvertError::type_mismatch("object or string", &other)),
         }
@@ -1482,6 +1500,7 @@ mod tests {
         #[test_case(Arc::new(LargeStringArray::from(vec![r#"{"name": "James", "custom_int": 272793, "some_bool": true}"#])) => Ok(TestSqlStruct { name: "James".to_string(), some_int: 272_793, some_bool: true }) ; "struct from LargeStringArray json")]
         #[test_case(sample_missing_field_struct_array() => Err(TestConvertError::MissingField("custom_int".to_string())) ; "struct missing field")]
         #[test_case(sample_test_struct_array(Some(NullBuffer::from(vec![false]))) => Err(TestConvertError::NotNull) ; "struct null StructArray")]
+        #[test_case(Arc::new(Int64Array::from(vec![None])) => Err(TestConvertError::NotNull) ; "struct untyped null Int64Array")]
         #[test_case(Arc::new(StringArray::from(vec!["invalid"])) => Err(TestConvertError::Convert) ; "struct invalid json string")]
         #[test_case(Arc::new(BooleanArray::from(vec![true])) => Err(TestConvertError::type_mismatch("object or string")) ; "struct type mismatch")]
         fn test_derive_from_sql_arrow_named_struct(
@@ -1494,6 +1513,7 @@ mod tests {
         #[test_case(Arc::new(StringArray::from(vec![r#"[100, null, "world"]"#])) => Ok(GenericTupleSql(100, None, "world".to_string())) ; "tuple struct from StringArray json")]
         #[test_case(sample_short_tuple_struct_array() => Err(TestConvertError::MissingField("2".to_string())) ; "tuple struct missing field")]
         #[test_case(sample_tuple_struct_array(Some(NullBuffer::from(vec![false]))) => Err(TestConvertError::NotNull) ; "tuple struct null StructArray")]
+        #[test_case(Arc::new(Int64Array::from(vec![None])) => Err(TestConvertError::NotNull) ; "tuple struct untyped null Int64Array")]
         #[test_case(Arc::new(BooleanArray::from(vec![true])) => Err(TestConvertError::type_mismatch("struct, array, or string")) ; "tuple struct type mismatch")]
         fn test_derive_from_sql_arrow_tuple_struct(
             arr: ArrayRef,
@@ -1502,12 +1522,18 @@ mod tests {
                 .map_err(TestConvertError::from)
         }
 
+        #[test_case(sample_test_struct_array(None) => Ok(wkt::Struct::from_iter([
+            ("name".to_string(), wkt::Value::String("James".to_string())),
+            ("custom_int".to_string(), wkt::Value::Number(272_793.into())),
+            ("some_bool".to_string(), wkt::Value::Bool(true)),
+        ])) ; "wkt struct from StructArray")]
+        #[test_case(sample_test_struct_array(Some(NullBuffer::from(vec![false]))) => Err(TestConvertError::NotNull) ; "wkt struct null StructArray")]
         #[test_case(Arc::new(StringArray::from(vec![Some(r#"{"a": 1}"#)])) => Ok(wkt::Struct::from_iter([("a".to_string(), wkt::Value::Number(1.into()))])) ; "wkt struct from StringArray")]
         #[test_case(Arc::new(LargeStringArray::from(vec![Some(r#"{"a": 1}"#)])) => Ok(wkt::Struct::from_iter([("a".to_string(), wkt::Value::Number(1.into()))])) ; "wkt struct from LargeStringArray")]
         #[test_case(Arc::new(StringArray::from(vec![None::<&str>])) => Err(TestConvertError::NotNull) ; "wkt struct null")]
         #[test_case(Arc::new(StringArray::from(vec![Some("invalid")])) => Err(TestConvertError::Convert) ; "wkt struct invalid json")]
-        #[test_case(Arc::new(BooleanArray::from(vec![true])) => Err(TestConvertError::type_mismatch("StringArray or LargeStringArray")) ; "wkt struct type mismatch")]
-        #[test_case(Arc::new(Date32Array::from(vec![Some(20_601)])) => Err(TestConvertError::type_mismatch("StringArray or LargeStringArray")) ; "wkt struct date32 type mismatch")]
+        #[test_case(Arc::new(BooleanArray::from(vec![true])) => Err(TestConvertError::type_mismatch("object or string")) ; "wkt struct type mismatch")]
+        #[test_case(Arc::new(Date32Array::from(vec![Some(20_601)])) => Err(TestConvertError::type_mismatch("object or string")) ; "wkt struct date32 type mismatch")]
         fn test_from_sql_arrow_wkt_struct(arr: ArrayRef) -> Result<wkt::Struct, TestConvertError> {
             wkt::Struct::from_value(arrow_val(arr, 0)).map_err(TestConvertError::from)
         }

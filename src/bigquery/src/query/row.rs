@@ -136,6 +136,7 @@ mod sealed {
                     self.take_sql_value(value)
                 }
                 SqlValueInner::Null => Err(ConvertError::NotNull),
+                SqlValueInner::Arrow(cell) if cell.is_null() => Err(ConvertError::NotNull),
                 SqlValueInner::Arrow(cell) => match cell.data_type() {
                     arrow::datatypes::DataType::Struct(_) => cell
                         .struct_field_cell(self)
@@ -193,6 +194,7 @@ mod sealed {
                     self.take_sql_value(value)
                 }
                 SqlValueInner::Null => Err(ConvertError::NotNull),
+                SqlValueInner::Arrow(cell) if cell.is_null() => Err(ConvertError::NotNull),
                 SqlValueInner::Arrow(cell) => match cell.data_type() {
                     arrow::datatypes::DataType::Struct(_) => cell
                         .struct_field_cell(self)
