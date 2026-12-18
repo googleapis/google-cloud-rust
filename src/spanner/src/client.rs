@@ -1009,24 +1009,14 @@ impl Spanner {
         mut options: RequestOptions,
         channel_id: usize,
     ) -> RequestOptions {
-        let generate_header_value = || {
-            let header_value_string = self.inner.request_id_creator.next_id_prefix(channel_id);
-            HeaderValue::try_from(header_value_string).ok()
-        };
-
         if let Some(headers) = options.get_extension_mut::<HeaderMap>() {
-            if let Entry::Vacant(entry) = headers.entry(&REQUEST_ID_HEADER)
-                && let Some(header_value) = generate_header_value()
-            {
-                entry.insert(header_value);
+            if let Entry::Vacant(entry) = headers.entry(&REQUEST_ID_HEADER) {
+                entry.insert(self.inner.request_id_creator.next_header_value(channel_id));
             }
             return options;
         }
 
-        let Some(header_value) = generate_header_value() else {
-            return options;
-        };
-
+        let header_value = self.inner.request_id_creator.next_header_value(channel_id);
         let mut headers = HeaderMap::with_capacity(DEFAULT_REQUEST_HEADERS_CAPACITY);
         headers.insert(REQUEST_ID_HEADER.clone(), header_value);
         options.insert_extension(headers)
@@ -2653,11 +2643,11 @@ mod tests {
             .expect("should be valid ASCII");
         assert!(
             val.starts_with("1."),
-            "Request ID prefix should start with protocol version 1, got {val}"
+            "Request ID should start with protocol version 1, got {val}"
         );
         assert!(
-            val.ends_with('.'),
-            "Request ID prefix should end with a dot ready for AttemptInterceptor, got {val}"
+            val.ends_with(".1"),
+            "Request ID should end with initial attempt .1, got {val}"
         );
     }
 

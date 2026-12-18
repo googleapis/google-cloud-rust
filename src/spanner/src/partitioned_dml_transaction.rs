@@ -21,8 +21,8 @@ use crate::google::spanner::v1::PartialResultSet;
 use crate::google::spanner::v1::result_set_stats::RowCount::RowCountLowerBound;
 use crate::model::transaction_options::PartitionedDml;
 use crate::model::{
-    BeginTransactionRequest, CacheUpdate, ExecuteSqlRequest, TransactionOptions,
-    TransactionSelector, transaction_selector,
+    BeginTransactionRequest, ExecuteSqlRequest, TransactionOptions, TransactionSelector,
+    transaction_selector,
 };
 use crate::request_id_interceptor::update_request_id_attempt;
 use crate::retry_policy::SpannerRetryPolicy;
@@ -33,13 +33,13 @@ use crate::transaction_retry_policy::{
     extract_retry_delay, is_aborted, is_internal_emulator_error,
 };
 use bytes::Bytes;
-use gaxi::prost::FromProto;
 use google_cloud_gax::backoff_policy::BackoffPolicy;
 use google_cloud_gax::error::rpc::Code;
 use google_cloud_gax::exponential_backoff::{ExponentialBackoff, ExponentialBackoffBuilder};
 use google_cloud_gax::options::RequestOptions as GaxRequestOptions;
 use google_cloud_gax::retry_result::RetryResult;
 use google_cloud_gax::retry_state::RetryState;
+use std::mem::take;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::time::sleep;
@@ -206,9 +206,11 @@ impl PartitionedDmlTransaction {
         Box::pin(self.execute_update_inner(statement.into())).await
     }
 
-    async fn execute_update_inner(self, statement: Statement) -> Result<i64> {
-        let mut gax_options = statement.gax_options().clone();
-        self.amend_gax_options(&mut gax_options);
+    async fn execute_update_inner(self, mut statement: Statement) -> Result<i64> {
+        let gax_options = amend_request_options_for_lar(
+            self.client.leader_aware_routing_enabled(),
+            take(&mut statement.gax_options),
+        );
 
         let session_name = self.client.session_name();
         let transaction_options = TransactionOptions::default()
@@ -257,7 +259,7 @@ impl PartitionedDmlTransaction {
                 .clone()
                 .set_session(session_name.clone())
                 .set_transaction(TransactionSelector {
-                    selector: Some(transaction_selector::Selector::Id(transaction.id.clone())),
+                    selector: Some(transaction_selector::Selector::Id(transaction.id)),
                     ..Default::default()
                 });
 
@@ -288,13 +290,6 @@ impl PartitionedDmlTransaction {
                 }
             }
         }
-    }
-
-    fn amend_gax_options(&self, options: &mut GaxRequestOptions) {
-        *options = amend_request_options_for_lar(
-            self.client.leader_aware_routing_enabled(),
-            options.clone(),
-        );
     }
 }
 
@@ -375,7 +370,7 @@ impl PartitionedDmlStreamRunner {
     async fn start_stream(&mut self) -> crate::Result<PartialResultSetStream> {
         let builder = self.client.execute_streaming_sql(
             self.execute_request.clone(),
-            self.gax_options.clone(),
+            take(&mut self.gax_options),
             &self.affinity,
         );
         self.gax_options = builder.options().clone();
@@ -386,11 +381,8 @@ impl PartitionedDmlStreamRunner {
         if !partial_result_set.resume_token.is_empty() {
             self.last_resume_token = partial_result_set.resume_token;
         }
-        let cache_update = partial_result_set
-            .cache_update
-            .take()
-            .and_then(|update| FromProto::<CacheUpdate>::cnv(update).ok());
-        self.client.observe_cache_update(cache_update);
+        self.client
+            .observe_proto_cache_update(&mut partial_result_set.cache_update);
         if let Some(RowCountLowerBound(row_count)) =
             partial_result_set.stats.and_then(|stats| stats.row_count)
         {
@@ -842,11 +834,31 @@ mod tests {
             }))
         });
         mock.expect_execute_streaming_sql().returning(|_| {
+            let stream_cache_update = CacheUpdate {
+                database_id: 111,
+                group: vec![Group {
+                    group_uid: 333,
+                    leader_index: 0,
+                    tablets: vec![Tablet {
+                        server_address: "node-333.spanner.internal:15000".to_string(),
+                        ..Default::default()
+                    }],
+                    ..Default::default()
+                }],
+                range: vec![Range {
+                    group_uid: 333,
+                    start_key: b"ps1".to_vec(),
+                    limit_key: b"ps9".to_vec(),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            };
             let stream = adapt([Ok(v1::PartialResultSet {
                 stats: Some(v1::ResultSetStats {
                     row_count: Some(v1::result_set_stats::RowCount::RowCountLowerBound(500)),
                     ..Default::default()
                 }),
+                cache_update: Some(stream_cache_update),
                 ..Default::default()
             })]);
             Ok(tonic::Response::from(stream))
@@ -886,6 +898,19 @@ mod tests {
             found.expect("range present").group_uid,
             222,
             "group uid must match cached update"
+        );
+        let stream_found =
+            router
+                .key_range_cache()
+                .find_range(b"ps5", &[], RangeMode::CoveringSplit);
+        assert!(
+            stream_found.is_some(),
+            "range covering 'ps5' from PartialResultSet should be cached"
+        );
+        assert_eq!(
+            stream_found.expect("stream range present").group_uid,
+            333,
+            "group uid must match streaming PartialResultSet cache update"
         );
 
         Ok(())

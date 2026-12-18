@@ -64,7 +64,6 @@ use google_cloud_gax::options::internal::{PathTemplate, RequestOptionsExt, Resou
 ///     Ok(())
 /// }
 /// ```
-#[derive(Debug)]
 pub struct ReadObject<S = crate::storage::transport::Storage>
 where
     S: crate::storage::stub::Storage + 'static,
@@ -72,6 +71,27 @@ where
     stub: std::sync::Arc<S>,
     request: crate::model::ReadObjectRequest,
     options: RequestOptions,
+}
+
+impl<S> std::fmt::Debug for ReadObject<S>
+where
+    S: crate::storage::stub::Storage + 'static,
+{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            stub,
+            request,
+            options,
+        } = self;
+        f.debug_struct("ReadObject")
+            .field("stub", stub)
+            .field(
+                "request",
+                &crate::model_ext::DebugReadObjectRequest(request),
+            )
+            .field("options", options)
+            .finish()
+    }
 }
 
 impl<S> Clone for ReadObject<S>
@@ -493,11 +513,29 @@ where
 }
 
 // A convenience struct that saves the request conditions and performs the read.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(crate) struct Reader {
     pub inner: std::sync::Arc<StorageInner>,
     pub request: crate::model::ReadObjectRequest,
     pub options: RequestOptions,
+}
+
+impl std::fmt::Debug for Reader {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            inner,
+            request,
+            options,
+        } = self;
+        f.debug_struct("Reader")
+            .field("inner", inner)
+            .field(
+                "request",
+                &crate::model_ext::DebugReadObjectRequest(request),
+            )
+            .field("options", options)
+            .finish()
+    }
 }
 
 impl Reader {
@@ -677,6 +715,7 @@ mod resume_tests;
 mod tests {
     use super::client::tests::{test_builder, test_inner_client};
     use super::*;
+    use crate::csek_test_helpers::{TEST_CSEK_KEY, assert_debug_omits_key};
     use crate::error::{ChecksumMismatch, ReadError};
     use crate::model_ext::{KeyAes256, ReadRange, tests::create_key_helper};
     use base64::Engine;
@@ -691,8 +730,100 @@ mod tests {
     use std::error::Error;
     use std::sync::Arc;
     use test_case::test_case;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     type Result = anyhow::Result<()>;
+
+    /// A raw-TCP server for testing stalled HTTP response bodies.
+    ///
+    /// Serves a fixed sequence of scripted HTTP responses and keeps accepted
+    /// sockets open until [`finish`](Self::finish) so incomplete bodies trigger
+    /// `read_timeout` instead of EOF. Drops the listening socket immediately
+    /// after the final expected accept so any unexpected extra attempt fails
+    /// with `ECONNREFUSED` rather than queuing in the OS listen backlog.
+    pub(super) struct StalledServer {
+        addr: std::net::SocketAddr,
+        done_tx: tokio::sync::oneshot::Sender<()>,
+        task: tokio::task::JoinHandle<Vec<String>>,
+    }
+
+    impl StalledServer {
+        pub(super) async fn start(
+            responses: impl IntoIterator<Item = &'static str>,
+        ) -> anyhow::Result<Self> {
+            let responses: Vec<&'static str> = responses.into_iter().collect();
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+            let addr = listener.local_addr()?;
+            let (done_tx, mut done_rx) = tokio::sync::oneshot::channel::<()>();
+            let task = tokio::spawn(async move {
+                let total = responses.len();
+                let mut listener = Some(listener);
+                let mut sockets = Vec::with_capacity(total);
+                let mut requests = Vec::with_capacity(total);
+                let mut done = false;
+                for (i, response) in responses.into_iter().enumerate() {
+                    let accepted = tokio::select! {
+                        res = listener
+                            .as_ref()
+                            .expect("listener alive for expected accept")
+                            .accept() => res,
+                        _ = &mut done_rx => {
+                            done = true;
+                            break;
+                        }
+                    };
+                    let (mut socket, _) = accepted.expect("accept succeeds");
+                    // Drop the listener right after the final expected accept
+                    // so unexpected extra retries hit ECONNREFUSED instead of
+                    // timing out in the OS backlog.
+                    if i + 1 == total {
+                        drop(listener.take());
+                    }
+                    requests.push(read_http_head(&mut socket).await);
+                    socket
+                        .write_all(response.as_bytes())
+                        .await
+                        .expect("write succeeds");
+                    // Keep each socket open until teardown so incomplete bodies
+                    // fail with `read_timeout` rather than EOF.
+                    sockets.push(socket);
+                }
+                drop(listener);
+                if !done {
+                    let _ = done_rx.await;
+                }
+                drop(sockets);
+                requests
+            });
+            Ok(Self {
+                addr,
+                done_tx,
+                task,
+            })
+        }
+
+        pub(super) fn endpoint(&self) -> String {
+            format!("http://{}", self.addr)
+        }
+
+        pub(super) async fn finish(self) -> anyhow::Result<Vec<String>> {
+            let _ = self.done_tx.send(());
+            Ok(self.task.await?)
+        }
+    }
+
+    async fn read_http_head(socket: &mut tokio::net::TcpStream) -> String {
+        let mut req = Vec::new();
+        let mut buf = [0_u8; 1024];
+        loop {
+            let n = socket.read(&mut buf).await.expect("read request head");
+            assert!(n > 0, "unexpected EOF before end of HTTP headers");
+            req.extend_from_slice(&buf[..n]);
+            if req.windows(4).any(|w| w == b"\r\n\r\n") {
+                return String::from_utf8_lossy(&req).into_owned();
+            }
+        }
+    }
 
     mockall::mock! {
         #[derive(Debug)]
@@ -1716,6 +1847,44 @@ mod tests {
         let response = Response::from(response);
         let got = Reader::is_gunzipped(&response);
         assert_eq!(got, want, "{response:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn debug_formats_csek_on_builder_and_reader() -> Result {
+        // Arrange
+        let inner = test_inner_client(test_builder()).await;
+        let stub = crate::storage::transport::Storage::new_test(inner.clone());
+        let plain_builder = ReadObject::new(
+            stub.clone(),
+            "projects/_/buckets/test-bucket",
+            "test-object",
+            inner.options.clone(),
+        );
+        let encrypted_builder = plain_builder
+            .clone()
+            .set_key(KeyAes256::new(&TEST_CSEK_KEY)?);
+        let reader = Reader {
+            inner: inner.clone(),
+            request: encrypted_builder.request.clone(),
+            options: encrypted_builder.options.clone(),
+        };
+
+        // Act & Assert
+        let plain_debug = format!("{plain_builder:?}");
+        assert!(
+            plain_debug.contains("common_object_request_params: None"),
+            "{plain_debug}"
+        );
+        assert!(!plain_debug.contains("[censored]"), "{plain_debug}");
+
+        assert_debug_omits_key(&encrypted_builder);
+        assert_debug_omits_key(&reader);
+        assert!(
+            format!("{encrypted_builder:?}").contains("test-bucket"),
+            "{encrypted_builder:?}"
+        );
+        assert!(format!("{reader:?}").contains("test-bucket"), "{reader:?}");
         Ok(())
     }
 }

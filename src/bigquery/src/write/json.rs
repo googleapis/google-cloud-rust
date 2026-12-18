@@ -32,15 +32,16 @@ use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
 use std::collections::HashMap;
 use std::fmt;
 
-/// Schema metadata for a column or nested `STRUCT` field.
+/// Schema metadata for a column or nested `STRUCT`/`RANGE` field.
 #[derive(Debug)]
 struct Column {
     /// Dotted BigQuery path used in error messages (for example, `"user.address.city"`).
     path: String,
     proto: FieldDescriptor,
     r#type: Type,
-    /// Nested fields for `STRUCT` columns (`None` for other types).
-    /// Boxed so non-`STRUCT` columns stay small instead of reserving space for a [`ColumnMap`].
+    /// Nested fields for `STRUCT` and `RANGE` columns (`None` for other types).
+    /// Boxed so other columns stay small instead of reserving space for a
+    /// [`ColumnMap`].
     fields: Option<Box<ColumnMap>>,
 }
 
@@ -66,14 +67,15 @@ impl Column {
 }
 
 /// Case-insensitive lookup map from JSON object keys to BigQuery columns for a
-/// row or nested `STRUCT`.
+/// row, nested `STRUCT`, or `RANGE`.
 ///
 /// Stores each [`Column`] once in `columns`, with `by_exact` handling keys that
 /// match the table schema's exact casing and `by_lower` handling case-insensitive
 /// fallback lookups.
 #[derive(Debug)]
 struct ColumnMap {
-    /// Protobuf message descriptor for constructing rows or nested `STRUCT`s.
+    /// Protobuf message descriptor for constructing rows, nested `STRUCT`s,
+    /// or `RANGE`s.
     descriptor: MessageDescriptor,
     columns: Vec<Column>,
     by_exact: HashMap<String, usize>,
@@ -103,19 +105,24 @@ impl ColumnMap {
                 None => field.name.clone(),
                 Some(prefix) => format!("{prefix}.{}", field.name),
             };
-            let nested = if field.r#type == Type::Struct {
-                let nested_descriptor = proto
-                    .kind()
-                    .as_message()
-                    .expect("STRUCT field built from schema has a message descriptor")
-                    .clone();
-                Some(Box::new(Self::with_prefix(
-                    nested_descriptor,
-                    &field.fields,
-                    Some(&path),
-                )))
-            } else {
-                None
+            let nested = match field.r#type {
+                Type::Struct => Some(Self::nested(&proto, &field.fields, &path)),
+                Type::Range => {
+                    // `TableFieldSchema` leaves `fields` empty for `RANGE`;
+                    // match the descriptor's `start` and `end` bounds.
+                    let element_type = &field
+                        .range_element_type
+                        .as_ref()
+                        .expect("validated RANGE field has a range_element_type")
+                        .r#type;
+                    let bounds = ["start", "end"].map(|name| {
+                        TableFieldSchema::new()
+                            .set_name(name)
+                            .set_type(element_type.clone())
+                    });
+                    Some(Self::nested(&proto, &bounds, &path))
+                }
+                _ => None,
             };
             by_exact.insert(field.name.clone(), index);
             by_lower.insert(field.name.to_ascii_lowercase(), index);
@@ -132,6 +139,15 @@ impl ColumnMap {
             by_exact,
             by_lower,
         }
+    }
+
+    fn nested(proto: &FieldDescriptor, fields: &[TableFieldSchema], path: &str) -> Box<Self> {
+        let descriptor = proto
+            .kind()
+            .as_message()
+            .expect("message field built from schema has a message descriptor")
+            .clone();
+        Box::new(Self::with_prefix(descriptor, fields, Some(path)))
     }
 
     /// Looks up a column by JSON object key, checking exact schema casing first
@@ -305,7 +321,7 @@ mod tests {
     }
 
     #[test]
-    fn column_map_builds_nested_struct_paths() -> anyhow::Result<()> {
+    fn column_map_builds_nested_paths() -> anyhow::Result<()> {
         let schema = TableSchema::new().set_fields([
             col("User", Type::Struct).set_fields([
                 col("Address", Type::Struct).set_fields([col("City", Type::String)]),
@@ -339,10 +355,26 @@ mod tests {
         assert_eq!(city.path, "User.Address.City");
         assert!(city.fields.is_none());
 
-        // `RANGE` is a message field, not a `STRUCT`, so `fields` stays `None`.
         let window = user_fields.get("window").context("User.Window")?;
+        let window_fields = window.fields.as_deref().context("User.Window fields")?;
         assert_eq!(window.path, "User.Window");
-        assert!(window.fields.is_none());
+        assert_eq!(
+            window.proto.kind().as_message(),
+            Some(&window_fields.descriptor)
+        );
+        assert_eq!(window_fields.columns.len(), 2);
+        let start = window_fields.get("START").context("User.Window.start")?;
+        let end = window_fields.get("end").context("User.Window.end")?;
+        assert_eq!(
+            (start.path.as_str(), &start.r#type),
+            ("User.Window.start", &Type::Date)
+        );
+        assert_eq!(
+            (end.path.as_str(), &end.r#type),
+            ("User.Window.end", &Type::Date)
+        );
+        assert!(start.fields.is_none(), "{start:?}");
+        assert!(end.fields.is_none(), "{end:?}");
 
         let item_id = map
             .get("items")

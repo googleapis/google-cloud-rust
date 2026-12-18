@@ -85,3 +85,16 @@ pub(crate) fn assert_key_absent(rendered: &str) {
         );
     }
 }
+
+/// Asserts that both `{:?}` and `{:#?}` omit `TEST_CSEK_KEY` and show
+/// `encryption_key_bytes: "[censored]"`.
+#[track_caller]
+pub(crate) fn assert_debug_omits_key(v: &dyn std::fmt::Debug) {
+    for output in [format!("{v:?}"), format!("{v:#?}")] {
+        assert_key_absent(&output);
+        assert!(
+            output.contains("encryption_key_bytes: \"[censored]\""),
+            "{output}"
+        );
+    }
+}

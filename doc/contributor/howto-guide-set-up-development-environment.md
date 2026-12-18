@@ -105,55 +105,6 @@ git status # Shows any diffs created by `cargo fmt`
 If you are seeing errors when running locally that are not present in the CI,
 you may need to update your local rust version.
 
-## Generating the user guide
-
-We use [mdBook] to generate a user guide: a series of short "how-to" documents.
-Install the tool using `cargo install`:
-
-```bash
-cargo install mdbook
-```
-
-Then generate the documents with `mdbook build`:
-
-```bash
-mdbook build guide
-```
-
-You will find the generated book in `guide/book`. You can also test any code
-snippets in the documentation using:
-
-```bash
-mdbook test guide
-```
-
-Some of the samples are integration tests, you can verify they build using:
-
-```bash
-cargo build --package user-guide-samples
-```
-
-and verify they run using the instructions in the
-[Integration Tests](#integration-tests) section.
-
-To format the example code in the user guide, run the following command:
-
-```bash
-cargo fmt -p user-guide-samples
-```
-
-### Using `mdbook serve`
-
-If you are working on the user guide you may find this handy:
-
-```bash
-mdbook serve guide
-```
-
-This will serve the documentation on a local HTTP server (usually at
-`http://localhost:3000/`). It will also automatically rebuild the documentation
-as you modify it.
-
 ## Getting code coverage locally
 
 ### Install coverage tools (once)
@@ -303,4 +254,3 @@ git ls-files -z --
 [golang-install]: https://go.dev/doc/install
 [google cloud cli]: https://cloud.google.com/cli
 [install terraform]: https://developer.hashicorp.com/terraform/install
-[mdbook]: https://rust-lang.github.io/mdBook/

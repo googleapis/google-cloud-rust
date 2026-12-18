@@ -74,13 +74,13 @@ impl Unopened {
             )
             .await?
         {
-            return Self::open_session(self.read_client, session, self.options).await;
+            return Self::open_session(self.read_client, session, self.options);
         }
 
-        Self::open_default_stream(&self.read_client, &self.job_ref, self.options).await
+        Self::open_default_stream(&self.read_client, &self.job_ref, self.options)
     }
 
-    async fn open_session(
+    fn open_session(
         read_client: Arc<ReadClient>,
         mut session: ReadSessionInfo,
         options: RequestOptions,
@@ -97,9 +97,8 @@ impl Unopened {
                 stream_name,
                 session.arrow_schema.as_ref(),
                 options,
-            )
-            .await?;
-            return Ok(ReaderState::SingleStream(reader));
+            )?;
+            return Ok(ReaderState::SingleStream(Box::new(reader)));
         }
 
         Ok(ReaderState::MultiStream(MultiStreamReader::open(
@@ -109,7 +108,7 @@ impl Unopened {
         )))
     }
 
-    async fn open_default_stream(
+    fn open_default_stream(
         read_client: &ReadClient,
         job_ref: &JobReference,
         options: RequestOptions,
@@ -119,15 +118,15 @@ impl Unopened {
         let job_id = &job_ref.job_id;
         let stream_name =
             format!("projects/{project}/locations/{location}/jobs/{job_id}/streams/_default");
-        let reader = SingleStreamReader::open(read_client, stream_name, None, options).await?;
-        Ok(ReaderState::SingleStream(reader))
+        let reader = SingleStreamReader::open(read_client, stream_name, None, options)?;
+        Ok(ReaderState::SingleStream(Box::new(reader)))
     }
 }
 
 #[derive(Debug)]
 enum ReaderState {
-    Unopened(Unopened),
-    SingleStream(SingleStreamReader),
+    Unopened(Box<Unopened>),
+    SingleStream(Box<SingleStreamReader>),
     MultiStream(MultiStreamReader),
     Completed,
 }
@@ -151,14 +150,14 @@ impl StorageReader {
         total_rows: Option<u64>,
     ) -> Self {
         Self {
-            state: ReaderState::Unopened(Unopened {
+            state: ReaderState::Unopened(Box::new(Unopened {
                 read_client,
                 job_service,
                 job_ref,
                 options,
                 total_rows,
                 multi_stream_threshold: multi_stream_threshold(),
-            }),
+            })),
         }
     }
 

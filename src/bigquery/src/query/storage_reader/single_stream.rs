@@ -16,23 +16,22 @@ use crate::RequestOptions;
 use crate::client::Read as ReadClient;
 use crate::error::RowError;
 use crate::model::{
-    ReadRowsResponse, read_rows_response::Rows,
-    read_rows_response::Schema as ReadRowsResponseSchema,
+    read_rows_response::Rows, read_rows_response::Schema as ReadRowsResponseSchema,
 };
 use crate::query::arrow::{ArrowStreamDecoder, RecordBatchSource};
+use crate::read::Reader;
 use arrow::record_batch::RecordBatch;
-use google_cloud_gax::streaming::ResponseStream;
 
 /// Reads and decodes Arrow [`RecordBatch`]es from a single Storage Read API stream.
 #[derive(Debug)]
 pub(crate) struct SingleStreamReader {
-    stream: ResponseStream<ReadRowsResponse>,
+    reader: Reader,
     decoder: ArrowStreamDecoder,
     schema_loaded: bool,
 }
 
 impl SingleStreamReader {
-    pub(crate) async fn open(
+    pub(crate) fn open(
         read_client: &ReadClient,
         stream_name: String,
         session_schema: Option<&bytes::Bytes>,
@@ -47,16 +46,15 @@ impl SingleStreamReader {
             schema_loaded = true;
         }
 
-        let stream = read_client
+        let reader = read_client
             .read_rows()
             .with_options(options)
             .set_read_stream(stream_name)
             .set_offset(0)
-            .send()
-            .await?;
+            .into_reader();
 
         Ok(Self {
-            stream,
+            reader,
             decoder,
             schema_loaded,
         })
@@ -65,7 +63,7 @@ impl SingleStreamReader {
 
 impl RecordBatchSource for SingleStreamReader {
     async fn next_record_batch(&mut self) -> Result<Option<RecordBatch>, RowError> {
-        while let Some(response) = self.stream.next().await.transpose()? {
+        while let Some(response) = self.reader.next().await.transpose()? {
             if !self.schema_loaded
                 && let Some(ReadRowsResponseSchema::ArrowSchema(arrow_schema)) = response.schema
                 && !arrow_schema.serialized_schema.is_empty()
@@ -91,10 +89,15 @@ impl RecordBatchSource for SingleStreamReader {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::ArrowRecordBatch;
-    use crate::query::storage_reader::tests::{TestResult, encode_int64_schema_and_batch};
+    use crate::model::{ArrowRecordBatch, ReadRowsResponse};
+    use crate::query::storage_reader::tests::{
+        TestResult, arrow_batch_response, arrow_schema_response, encode_int64_schema_and_batch,
+    };
     use crate::query::tests::MockRead;
     use arrow::array::Int64Array;
+    use google_cloud_gax::error::Error as GaxError;
+    use google_cloud_gax::error::rpc::{Code, Status};
+    use google_cloud_gax::streaming::ResponseStream;
     use tokio::sync::mpsc;
 
     #[test]
@@ -103,16 +106,9 @@ mod tests {
 
         static_assertions::assert_impl_all!(SingleStreamReader: Send);
 
-        let _check_futures =
-            |read_client: &ReadClient, single: &mut SingleStreamReader, options: RequestOptions| {
-                assert_send(SingleStreamReader::open(
-                    read_client,
-                    String::new(),
-                    None,
-                    options,
-                ));
-                assert_send(single.next_record_batch());
-            };
+        let _check_futures = |single: &mut SingleStreamReader| {
+            assert_send(single.next_record_batch());
+        };
     }
 
     #[tokio::test]
@@ -148,8 +144,7 @@ mod tests {
             "sessions/s1/streams/0".to_string(),
             Some(&schema_bytes),
             options,
-        )
-        .await?;
+        )?;
 
         let batch = reader
             .next_record_batch()
@@ -165,6 +160,93 @@ mod tests {
             &[10, 20]
         );
         assert!(reader.next_record_batch().await?.is_none());
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn test_single_stream_reader_reconnects_on_transient_errors() -> TestResult {
+        let (schema_bytes, batch1_bytes) = encode_int64_schema_and_batch(vec![10, 20])?;
+        let (_, batch2_bytes) = encode_int64_schema_and_batch(vec![30, 40])?;
+
+        let mut seq = mockall::Sequence::new();
+        let mut mock_read = MockRead::new();
+
+        // Attempt 1: transient failure on initial connect.
+        mock_read
+            .expect_read_rows()
+            .times(1)
+            .in_sequence(&mut seq)
+            .returning(|req, opts| {
+                assert_eq!(req.read_stream, "sessions/s1/streams/0");
+                assert_eq!(req.offset, 0);
+                assert_eq!(opts.quota_project().as_deref(), Some("quota-proj"));
+                Err(GaxError::service(
+                    Status::default()
+                        .set_code(Code::Unavailable)
+                        .set_message("connect unavailable"),
+                ))
+            });
+
+        // Attempt 2: yields schema + first batch (2 rows), then transient mid-stream error.
+        let schema1 = schema_bytes.clone();
+        mock_read
+            .expect_read_rows()
+            .times(1)
+            .in_sequence(&mut seq)
+            .return_once(move |req, opts| {
+                assert_eq!(req.offset, 0);
+                assert_eq!(opts.quota_project().as_deref(), Some("quota-proj"));
+                let (tx, rx) = mpsc::channel(3);
+                tx.try_send(Ok(arrow_schema_response(schema1)))
+                    .expect("channel has capacity");
+                tx.try_send(Ok(arrow_batch_response(batch1_bytes).set_row_count(2)))
+                    .expect("channel has capacity");
+                tx.try_send(Err(GaxError::service(
+                    Status::default()
+                        .set_code(Code::Unavailable)
+                        .set_message("mid-stream disconnect"),
+                )))
+                .expect("channel has capacity");
+                Ok(ResponseStream::from(rx))
+            });
+
+        // Attempt 3: reconnects at offset = 2, receives repeated schema + second batch.
+        mock_read
+            .expect_read_rows()
+            .times(1)
+            .in_sequence(&mut seq)
+            .return_once(move |req, opts| {
+                assert_eq!(req.offset, 2);
+                assert_eq!(opts.quota_project().as_deref(), Some("quota-proj"));
+                let (tx, rx) = mpsc::channel(2);
+                tx.try_send(Ok(arrow_schema_response(schema_bytes)))
+                    .expect("channel has capacity");
+                tx.try_send(Ok(arrow_batch_response(batch2_bytes).set_row_count(2)))
+                    .expect("channel has capacity");
+                Ok(ResponseStream::from(rx))
+            });
+
+        let read_client = crate::client::Read::from_stub(mock_read);
+        let mut options = RequestOptions::default();
+        options.set_quota_project("quota-proj");
+
+        let mut reader = SingleStreamReader::open(
+            &read_client,
+            "sessions/s1/streams/0".to_string(),
+            None,
+            options,
+        )?;
+
+        let mut got = Vec::new();
+        while let Some(batch) = reader.next_record_batch().await? {
+            let col = batch
+                .column(0)
+                .as_any()
+                .downcast_ref::<Int64Array>()
+                .expect("Int64Array column");
+            got.extend_from_slice(col.values());
+        }
+        assert_eq!(got, vec![10, 20, 30, 40]);
         Ok(())
     }
 }

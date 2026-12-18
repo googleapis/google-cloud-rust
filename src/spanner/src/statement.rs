@@ -284,10 +284,6 @@ impl Statement {
         &self.sql
     }
 
-    pub(crate) fn gax_options(&self) -> &GaxRequestOptions {
-        &self.gax_options
-    }
-
     /// Sets the query mode to use for this statement.
     ///
     /// # Example
@@ -363,11 +359,11 @@ impl Statement {
         (self.sql, params, param_types)
     }
 
-    pub(crate) fn into_request(self) -> crate::model::ExecuteSqlRequest {
-        let request_options = self.request_options.clone();
-        let directed_read_options = self.directed_read_options.clone();
-        let query_options = self.query_options.clone();
-        let query_mode = self.query_mode.clone();
+    pub(crate) fn into_request(mut self) -> crate::model::ExecuteSqlRequest {
+        let request_options = self.request_options.take();
+        let directed_read_options = self.directed_read_options.take();
+        let query_options = self.query_options.take();
+        let query_mode = self.query_mode.take();
         let last_statement = self.last_statement;
         let (sql, params, param_types) = self.into_parts();
         crate::model::ExecuteSqlRequest::default()
@@ -418,6 +414,10 @@ impl From<&str> for Statement {
 
 #[cfg(test)]
 impl Statement {
+    pub(crate) fn gax_options(&self) -> &GaxRequestOptions {
+        &self.gax_options
+    }
+
     /// Returns a new `Statement` with the given `GaxRequestOptions`.
     pub(crate) fn with_gax_options(mut self, options: GaxRequestOptions) -> Self {
         self.gax_options = options;

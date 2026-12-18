@@ -32,7 +32,7 @@ use bytes::Bytes;
 use google_cloud_gax::backoff_policy::BackoffPolicyArg;
 use google_cloud_gax::options::RequestOptions as GaxRequestOptions;
 use google_cloud_gax::retry_policy::RetryPolicyArg;
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use std::time::Duration;
 use wkt::Duration as WktDuration;
 
@@ -418,30 +418,30 @@ impl WriteOnlyTransaction {
         self,
         mutations_proto: Vec<crate::model::Mutation>,
     ) -> Result<CommitResponse> {
-        let begin_gax_options = self.begin_gax_options();
-        let commit_gax_options = self.commit_gax_options();
-        let req_options = RequestOptions::default()
+        let leader_aware_routing_enabled = self.client.leader_aware_routing_enabled();
+        let begin_gax_options =
+            amend_request_options_for_lar(leader_aware_routing_enabled, self.begin_gax_options);
+        let commit_gax_options =
+            amend_request_options_for_lar(leader_aware_routing_enabled, self.commit_gax_options);
+        let request_options = RequestOptions::default()
             .set_transaction_tag(self.transaction_tag.unwrap_or_default())
-            .set_priority(self.commit_priority.clone());
+            .set_priority(self.commit_priority);
 
-        let mutation_key = Mutation::select_mutation_key(&mutations_proto);
-        let client = self.client;
-        let session_name = self.session_name.clone();
-        let previous_transaction_id = Arc::new(Mutex::new(Bytes::new()));
+        let mutation_key = Mutation::select_mutation_key_ref(&mutations_proto);
+        let client = &self.client;
+        let session_name = &self.session_name;
+        let request_options = &request_options;
+        let commit_gax_options = &commit_gax_options;
+        let previous_transaction_id = Mutex::new(Bytes::new());
+        let previous_transaction_id = &previous_transaction_id;
 
         let max_commit_delay = self.max_commit_delay;
         let return_commit_stats = self.return_commit_stats;
         let is_emulator = client.is_emulator();
 
         let action = || {
-            let client = client.clone();
-            let session_name = session_name.clone();
-            let req_options = req_options.clone();
             let mutations_proto = mutations_proto.clone();
-            let mutation_key = mutation_key.clone();
-            let previous_transaction_id = previous_transaction_id.clone();
             let begin_gax_options = begin_gax_options.clone();
-            let commit_gax_options = commit_gax_options.clone();
 
             async move {
                 let affinity = TransactionAffinity::new_read_write();
@@ -465,8 +465,8 @@ impl WriteOnlyTransaction {
                                     self.exclude_txn_from_change_streams,
                                 ),
                         )
-                        .set_request_options(req_options.clone())
-                        .set_or_clear_mutation_key(mutation_key.clone());
+                        .set_request_options(request_options.clone())
+                        .set_or_clear_mutation_key(mutation_key.cloned());
 
                     let transaction = client
                         .begin_transaction(begin_request, begin_gax_options, &affinity)
@@ -483,26 +483,29 @@ impl WriteOnlyTransaction {
                         transaction.id.clone(),
                         mutations_proto,
                         precommit_token_tracker.get(),
-                        Some(req_options.clone()),
+                        Some(request_options.clone()),
                         max_commit_delay,
                         return_commit_stats,
                     );
 
                     commit_with_precommit_retry(
-                        &client,
+                        client,
                         commit_request,
-                        commit_gax_options,
+                        commit_gax_options.clone(),
                         Some(&affinity),
                         &precommit_token_tracker,
                         |_| {},
                         |token| {
-                            create_retry_commit_request(
-                                session_name,
-                                transaction.id,
-                                token,
-                                Some(req_options),
-                                max_commit_delay,
-                                return_commit_stats,
+                            (
+                                create_retry_commit_request(
+                                    session_name.clone(),
+                                    transaction.id,
+                                    token,
+                                    Some(request_options.clone()),
+                                    max_commit_delay,
+                                    return_commit_stats,
+                                ),
+                                commit_gax_options.clone(),
                             )
                         },
                     )
@@ -563,25 +566,27 @@ impl WriteOnlyTransaction {
         self,
         mutations_proto: Vec<crate::model::Mutation>,
     ) -> Result<CommitResponse> {
-        let commit_gax_options = self.commit_gax_options();
+        let commit_gax_options = amend_request_options_for_lar(
+            self.client.leader_aware_routing_enabled(),
+            self.commit_gax_options,
+        );
         let single_use = TransactionOptions::new()
             .set_read_write(Box::new(ReadWrite::new()))
             .set_exclude_txn_from_change_streams(self.exclude_txn_from_change_streams);
-        let req_options = RequestOptions::default()
+        let request_options = RequestOptions::default()
             .set_transaction_tag(self.transaction_tag.unwrap_or_default())
-            .set_priority(self.commit_priority.clone());
+            .set_priority(self.commit_priority);
         let request = CommitRequest::new()
-            .set_session(self.session_name.clone())
+            .set_session(self.session_name)
             .set_mutations(mutations_proto)
             .set_single_use_transaction(Box::new(single_use))
-            .set_request_options(req_options)
+            .set_request_options(request_options)
             .set_or_clear_max_commit_delay(self.max_commit_delay.map(to_wkt_duration))
             .set_return_commit_stats(self.return_commit_stats);
-        let client = self.client;
+        let client = &self.client;
         let is_emulator = client.is_emulator();
 
         let action = || {
-            let client = client.clone();
             let request = request.clone();
             let commit_gax_options = commit_gax_options.clone();
 
@@ -589,20 +594,6 @@ impl WriteOnlyTransaction {
         };
 
         retry_aborted(&*self.retry_policy, action, is_emulator).await
-    }
-
-    fn begin_gax_options(&self) -> GaxRequestOptions {
-        amend_request_options_for_lar(
-            self.client.leader_aware_routing_enabled(),
-            self.begin_gax_options.clone(),
-        )
-    }
-
-    fn commit_gax_options(&self) -> GaxRequestOptions {
-        amend_request_options_for_lar(
-            self.client.leader_aware_routing_enabled(),
-            self.commit_gax_options.clone(),
-        )
     }
 }
 
