@@ -55,7 +55,7 @@ pub type Result<T> = std::result::Result<T, RowError>;
 pub struct RowIterator {
     job_service: Arc<JobService>,
     job_ref: Option<JobReference>,
-    schema: Arc<Schema>,
+    schema: Option<Arc<Schema>>,
     pagination: PaginationState,
     current_batch: Option<Arc<RecordBatch>>,
     row_index: usize,
@@ -144,16 +144,16 @@ impl RowIterator {
         }
     }
 
-    fn extract_schema(q: &CompleteQuery) -> Arc<Schema> {
+    fn extract_schema(q: &CompleteQuery) -> Option<Arc<Schema>> {
         let schema = match &q.cached_data {
             CachedData::Arrow {
                 serialized_schema, ..
             } if !serialized_schema.is_empty() => {
-                Schema::from_arrow_schema(serialized_schema).unwrap_or_default()
+                Schema::from_arrow_schema(serialized_schema).ok()?
             }
-            _ => Schema::new(q.metadata.schema.clone().unwrap_or_default()),
+            _ => Schema::new(q.metadata.schema.clone()?),
         };
-        Arc::new(schema)
+        Some(Arc::new(schema))
     }
 
     fn make_storage_reader(q: &CompleteQuery) -> Option<ArrowReader> {
@@ -223,7 +223,10 @@ impl RowIterator {
                 if self.row_index < batch.num_rows() {
                     let idx = self.row_index;
                     self.row_index += 1;
-                    return Some(Row::try_new_from_arrow(batch, idx, &self.schema));
+                    let schema = self.schema.get_or_insert_with(|| {
+                        Arc::new(Schema::from_arrow_schema_ref(batch.schema_ref()))
+                    });
+                    return Some(Row::try_new_from_arrow(batch, idx, schema));
                 }
                 self.current_batch = None;
                 self.row_index = 0;
@@ -232,10 +235,6 @@ impl RowIterator {
             if let Some(ref mut arrow_reader) = self.arrow_reader {
                 match arrow_reader.next_record_batch().await {
                     Ok(Some(batch)) => {
-                        if self.schema.len() == 0 {
-                            self.schema =
-                                Arc::new(Schema::from_arrow_schema_ref(batch.schema_ref()));
-                        }
                         self.current_batch = Some(Arc::new(batch));
                         self.row_index = 0;
                         continue;
@@ -251,7 +250,12 @@ impl RowIterator {
             }
 
             if let Some(raw_row) = self.rows.pop_front() {
-                return Some(Row::try_new(raw_row, &self.schema));
+                let Some(schema) = &self.schema else {
+                    return Some(Err(RowError::InvalidRowFormat(
+                        "missing schema for query rows".to_string(),
+                    )));
+                };
+                return Some(Row::try_new(raw_row, schema));
             }
 
             if let Err(e) = self.try_fetch_page().await {
@@ -283,10 +287,8 @@ impl RowIterator {
             token,
         )
         .await?;
-        if let Some(schema) = page.schema
-            && !schema.fields.is_empty()
-        {
-            self.schema = Arc::new(Schema::new(schema));
+        if let Some(schema) = page.schema {
+            self.schema = Some(Arc::new(Schema::new(schema)));
         }
         self.pagination = match page.next_token {
             Some(next) if !(page.rows.is_empty() && Some(next.as_str()) == token) => {
@@ -1401,6 +1403,26 @@ mod tests {
         let row2 = iter.next().await.expect("row 2")?;
         assert_eq!(row2.get::<i64>("number")?, 43);
         assert!(iter.next().await.is_none(), "{iter:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_row_iterator_missing_schema_for_json_rows_returns_error() -> TestResult {
+        let mut q = create_test_complete_query(
+            create_job_service(MockJobService::new()),
+            None,
+            vec![create_test_row("orphan_row")],
+            None,
+        );
+        q.metadata.schema = None;
+
+        let mut iter = q.read();
+        let err = iter
+            .next()
+            .await
+            .expect("should return error")
+            .expect_err("missing schema should fail");
+        assert!(matches!(err, RowError::InvalidRowFormat(_)), "{err:?}");
         Ok(())
     }
 }
