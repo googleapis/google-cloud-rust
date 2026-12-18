@@ -19,7 +19,7 @@ use crate::model::ReadRowsResponse;
 use crate::read::retry_policy::RetryableErrors;
 use crate::{Error, Result};
 use google_cloud_gax::backoff_policy::{BackoffPolicy, BackoffPolicyArg};
-use google_cloud_gax::exponential_backoff::{ExponentialBackoff, ExponentialBackoffBuilder};
+use google_cloud_gax::exponential_backoff::ExponentialBackoffBuilder;
 use google_cloud_gax::retry_policy::{RetryPolicy, RetryPolicyArg, RetryPolicyExt};
 use google_cloud_gax::retry_result::RetryResult;
 use google_cloud_gax::retry_state::RetryState;
@@ -47,7 +47,7 @@ fn default_retry_policy() -> Arc<dyn RetryPolicy> {
 /// - `min_delay` (100ms): Starts with a short initial backoff to quickly recover from brief network blips.
 /// - `max_delay` (60s): Caps the backoff delay so exponential growth (100ms -> 130ms -> 169ms ...) does not produce excessively long single delays.
 /// - `factor` (1.3): Multiplier scaling factor for exponential backoff (matching Python BigQuery Storage client standard).
-fn default_backoff_policy() -> Arc<ExponentialBackoff> {
+fn default_backoff_policy() -> Arc<dyn BackoffPolicy> {
     Arc::new(
         ExponentialBackoffBuilder::new()
             .with_initial_delay(INITIAL_DELAY)
@@ -138,10 +138,28 @@ pub struct Reader {
 impl Reader {
     pub(crate) fn new(request: ReadRows) -> Self {
         let offset = request.0.request.offset;
+        let retry_policy = request
+            .0
+            .options
+            .retry_policy()
+            .clone()
+            .unwrap_or_else(default_retry_policy);
+        let backoff_policy = request
+            .0
+            .options
+            .backoff_policy()
+            .clone()
+            .unwrap_or_else(default_backoff_policy);
+        let retry_throttler = request
+            .0
+            .options
+            .retry_throttler()
+            .clone()
+            .unwrap_or_else(default_retry_throttler);
         Self {
-            retry_policy: default_retry_policy(),
-            backoff_policy: default_backoff_policy(),
-            retry_throttler: default_retry_throttler(),
+            retry_policy,
+            backoff_policy,
+            retry_throttler,
             request,
             state: ReaderState::Connecting {
                 offset,
@@ -1270,6 +1288,63 @@ mod tests {
             .expect("should return error")
             .expect_err("should be permanent error");
         assert_eq!(err.status().map(|s| s.code), Some(Code::PermissionDenied));
+        assert!(reader.next().await.is_none());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn into_reader_inherits_request_option_policies() -> anyhow::Result<()> {
+        use google_cloud_gax::options::RequestOptionsBuilder;
+
+        let mut mock = MockReadStub::new();
+        mock.expect_read_rows()
+            .times(2)
+            .returning(|_, _| Err(transient_error()));
+
+        let mut retry = mock_retry_policy();
+        let mut retry_seq = mockall::Sequence::new();
+        retry
+            .expect_on_error()
+            .times(1)
+            .in_sequence(&mut retry_seq)
+            .returning(|_, e| RetryResult::Continue(e));
+        retry
+            .expect_on_error()
+            .times(1)
+            .in_sequence(&mut retry_seq)
+            .returning(|_, e| RetryResult::Exhausted(Error::exhausted(e)));
+
+        let mut backoff = MockBackoffPolicy::new();
+        backoff
+            .expect_on_failure()
+            .times(1)
+            .return_const(Duration::ZERO);
+
+        let mut throttler = MockRetryThrottler::new();
+        throttler
+            .expect_on_retry_failure()
+            .times(2)
+            .return_const(());
+        throttler
+            .expect_throttle_retry_attempt()
+            .times(1)
+            .return_const(false);
+
+        let client = Read::from_stub(mock);
+        let mut reader = client
+            .read_rows()
+            .set_read_stream("streams/1")
+            .with_retry_policy(retry)
+            .with_backoff_policy(backoff)
+            .with_retry_throttler(throttler)
+            .into_reader();
+
+        let err = reader
+            .next()
+            .await
+            .expect("should return error")
+            .expect_err("should exhaust inherited retry policy");
+        assert!(err.is_exhausted(), "{err:?}");
         assert!(reader.next().await.is_none());
         Ok(())
     }
