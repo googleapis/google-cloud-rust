@@ -99,12 +99,12 @@ Before offboarding, check for references to the crate in `librarian.yaml`
 (`package_dependencies`), `Cargo.toml` (`[workspace.dependencies]`), `src/`,
 `tests/`, and `guide/`. Resolve any active dependents first, and remove any
 obsolete `[workspace.dependencies]` or `package_dependencies` entries. Keep the
-crate path in `[workspace].members` in the root `Cargo.toml` so Cargo
-workspace commands continue to manage the tombstone crate.
+crate path in `[workspace].members` in the root `Cargo.toml` so Cargo workspace
+commands continue to manage the tombstone crate.
 
 In this example we will use `google-cloud-beyondcorp-appconnections-v1`. Change
-the pattern as needed (you can pass either a library name or an API path such
-as `google/cloud/beyondcorp/appconnections/v1`):
+the pattern as needed (you can pass either a library name or an API path such as
+`google/cloud/beyondcorp/appconnections/v1`):
 
 ```bash
 library=google-cloud-beyondcorp-appconnections-v1
@@ -138,15 +138,15 @@ git add .
 git commit -m "chore(${library}): offboard library"
 ```
 
-Do not manually bump `version` in `librarian.yaml` as part of the offboarding PR.
-On the next release, `librarian bump --all` detects changes in the tombstoned
-crate since the last release tag and automatically applies a breaking version
-bump (the next major version for `>= 1.0.0`, or the next minor version for
-`0.x`) so the tombstone is published once. Unreleased crates (with no `version`
-set) receive `publish = false` in `Cargo.toml` and are skipped by `bump` and
-`publish`. Once the tombstone version is published and tagged, subsequent
-`librarian bump --all` runs skip the offboarded crate as long as its files do
-not change.
+Do not manually bump `version` in `librarian.yaml` as part of the offboarding
+PR. On the next release, `librarian bump --all` detects changes in the
+tombstoned crate since the last release tag and automatically applies a breaking
+version bump (the next major version for `>= 1.0.0`, or the next minor version
+for `0.x`) so the tombstone is published once. Unreleased crates (with no
+`version` set) receive `publish = false` in `Cargo.toml` and are skipped by
+`bump` and `publish`. Once the tombstone version is published and tagged,
+subsequent `librarian bump --all` runs skip the offboarded crate as long as its
+files do not change.
 
 ## Update the code generation sources
 
