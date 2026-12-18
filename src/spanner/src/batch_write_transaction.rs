@@ -399,8 +399,10 @@ impl BatchWriteResponseStream {
             }
 
             // If the stream is not currently established, connect or reconnect it.
+            // Box stream establishment so polling an active stream does not carry
+            // stream-creation state in `next()`'s future.
             if self.stream.is_none()
-                && let Err(error) = self.ensure_stream_established().await
+                && let Err(error) = Box::pin(self.ensure_stream_established()).await
             {
                 return Some(Err(error));
             }
@@ -603,7 +605,7 @@ impl BatchWriteResponseStream {
         self.attempt_recorded = true;
         let elapsed = self.attempt_start_time.elapsed();
         self.client
-            .o11y
+            .o11y()
             .record_attempt(self.method_name, elapsed, error, Some(&self.headers));
     }
 
@@ -614,7 +616,7 @@ impl BatchWriteResponseStream {
         self.operation_recorded = true;
         let elapsed = self.operation_start_time.elapsed();
         self.client
-            .o11y
+            .o11y()
             .record_operation(self.method_name, elapsed, error);
     }
 

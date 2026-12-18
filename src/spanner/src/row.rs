@@ -298,10 +298,8 @@ impl Row {
     pub fn get<T: FromValue>(&self, index: impl ColumnIndex) -> Result<T> {
         let (column_index, value) = self.get_value(index)?;
         let column_type = Self::column_type(&self.metadata.column_types, column_index)?;
-        T::from_value(value, column_type).map_err(|error| {
-            let column = self.column_identifier(column_index);
-            Error::deser(RowError::type_conversion(column, column_type.code(), error))
-        })
+        T::from_value(value, column_type)
+            .map_err(|error| self.type_conversion_error(column_index, column_type, error))
     }
 
     /// Takes ownership of a value from the row by column name or zero-based index,
@@ -358,12 +356,9 @@ impl Row {
     pub fn take<T: FromValue>(&mut self, index: impl ColumnIndex) -> Result<T> {
         let column_index = self.validate_column_index(&index)?;
         let column_type = Self::column_type(&self.metadata.column_types, column_index)?;
-        let type_code = column_type.code();
         let value = replace(&mut self.values[column_index], Value::null());
-        T::from_owned_value(value, column_type).map_err(|error| {
-            let column = self.column_identifier(column_index);
-            Error::deser(RowError::type_conversion(column, type_code, error))
-        })
+        T::from_owned_value(value, column_type)
+            .map_err(|error| self.type_conversion_error(column_index, column_type, error))
     }
 
     /// Consumes the row and returns its raw values.
@@ -454,6 +449,18 @@ impl Row {
                 column_types.len(),
             ))
         })
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn type_conversion_error(
+        &self,
+        column_index: usize,
+        column_type: &Type,
+        error: ConvertError,
+    ) -> Error {
+        let column = self.column_identifier(column_index);
+        Error::deser(RowError::type_conversion(column, column_type.code(), error))
     }
 
     fn column_identifier(&self, column_index: usize) -> String {

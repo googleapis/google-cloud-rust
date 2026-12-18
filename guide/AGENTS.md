@@ -1,40 +1,32 @@
 # Agent Instructions for the `guide/` Directory
 
-This directory contains the user guide for the "Google Cloud Client Libraries
-for Rust". The guide is built using
-[mdBook](https://rust-lang.github.io/mdBook/).
+The user guide for the "Google Cloud Client Libraries for Rust" has moved to
+`docs.cloud.google.com`. This directory contains the compilable Rust code
+samples referenced by that guide, along with a minimal
+[mdBook](https://rust-lang.github.io/mdBook/) site that redirects legacy
+`googleapis.github.io/google-cloud-rust` links.
 
 ## Directory Structure
 
-- `src/`: Contains the Markdown files that make up the content of the guide. The
-  structure is defined in `src/SUMMARY.md`.
+- `src/` and `book.toml`: A minimal mdBook site (landing page and
+  `[output.html.redirect]` entries) that redirects legacy
+  `googleapis.github.io/google-cloud-rust` URLs to `docs.cloud.google.com`.
 - `samples/`: Contains a Rust crate (`user-guide-samples`) with the actual
   source code for the examples shown in the guide.
 
-## Guidelines for Modifying the Guide
+## Guidelines for Modifying the Samples
 
-When making changes to the guide or adding new examples, please adhere to the
-following rules:
+When adding or updating code samples, please adhere to the following rules:
 
-1. **Code Must Compile:** Do not write large blocks of Rust code directly inside
-   the Markdown files. All code examples must be valid, compilable Rust code
+1. **Code Must Compile:** All code examples must be valid, compilable Rust code
    located in the `guide/samples/` crate.
-1. **Use Include Directives:** To insert code into the guide, use mdBook's
-   `{{#include ...}}` or `{{#rustdoc_include ...}}` syntax to include specific
-   portions of the files from the `samples/` directory.
-   - Example: `{{#include ../samples/src/my_example.rs:my-anchor}}`
-1. **Use Anchors:** Use `// ANCHOR: my-anchor` and `// ANCHOR_END: my-anchor`
-   comments inside the Rust files in `guide/samples/` to define the exact lines
-   that should be included in the Markdown. Note that some files use two styles
-   of anchors: the `ANCHOR: ${name}` style used by mdBook (with a matching
-   `ANCHOR_END: ${name}`) and also `[START ${name}]` and `[END ${name}]`
-   anchors. When present, preserve both types of anchors. (For example, the
-   `endpoint/default.rs` file has both types of anchors). When adding the
-   `[START/END]` anchors:
+1. **Use Region Tags:** Wrap snippets referenced by the documentation in
+   `// [START rust_my_anchor]` and `// [END rust_my_anchor]` comments. When
+   adding new region tags:
    - Use underscores to separate words instead of hyphens.
    - Start the name with a `rust_` prefix (e.g., `[START rust_my_anchor]`).
-   - Put both anchor styles on the same line (e.g.,
-     `// [START rust_my_anchor] ANCHOR: my-anchor`).
+   - Existing files may still carry legacy mdBook `ANCHOR:` / `ANCHOR_END:`
+     comments; do not add new ones.
 1. **Make code readable for users:** the audience of this guide are users of the
    project.
    - Prefer simple code.

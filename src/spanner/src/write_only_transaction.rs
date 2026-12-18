@@ -409,13 +409,21 @@ impl WriteOnlyTransaction {
         self,
         mutations: impl IntoIterator<Item = Mutation>,
     ) -> Result<CommitResponse> {
+        let mutations_proto: Vec<_> = mutations.into_iter().map(Mutation::build_proto).collect();
+        // Box the begin/commit retry path so callers do not inline `CommitRequest` state.
+        Box::pin(self.write_inner(mutations_proto)).await
+    }
+
+    async fn write_inner(
+        self,
+        mutations_proto: Vec<crate::model::Mutation>,
+    ) -> Result<CommitResponse> {
         let begin_gax_options = self.begin_gax_options();
         let commit_gax_options = self.commit_gax_options();
         let req_options = RequestOptions::default()
             .set_transaction_tag(self.transaction_tag.unwrap_or_default())
             .set_priority(self.commit_priority.clone());
 
-        let mutations_proto: Vec<_> = mutations.into_iter().map(|m| m.build_proto()).collect();
         let mutation_key = Mutation::select_mutation_key(&mutations_proto);
         let client = self.client;
         let session_name = self.session_name.clone();
@@ -546,6 +554,15 @@ impl WriteOnlyTransaction {
         self,
         mutations: impl IntoIterator<Item = Mutation>,
     ) -> Result<CommitResponse> {
+        let mutations_proto: Vec<_> = mutations.into_iter().map(Mutation::build_proto).collect();
+        // Box the commit path so callers do not inline `CommitRequest` state.
+        Box::pin(self.write_at_least_once_inner(mutations_proto)).await
+    }
+
+    async fn write_at_least_once_inner(
+        self,
+        mutations_proto: Vec<crate::model::Mutation>,
+    ) -> Result<CommitResponse> {
         let commit_gax_options = self.commit_gax_options();
         let single_use = TransactionOptions::new()
             .set_read_write(Box::new(ReadWrite::new()))
@@ -555,7 +572,7 @@ impl WriteOnlyTransaction {
             .set_priority(self.commit_priority.clone());
         let request = CommitRequest::new()
             .set_session(self.session_name.clone())
-            .set_mutations(mutations.into_iter().map(|m| m.build_proto()))
+            .set_mutations(mutations_proto)
             .set_single_use_transaction(Box::new(single_use))
             .set_request_options(req_options)
             .set_or_clear_max_commit_delay(self.max_commit_delay.map(to_wkt_duration))
@@ -576,14 +593,14 @@ impl WriteOnlyTransaction {
 
     fn begin_gax_options(&self) -> GaxRequestOptions {
         amend_request_options_for_lar(
-            self.client.leader_aware_routing_enabled,
+            self.client.leader_aware_routing_enabled(),
             self.begin_gax_options.clone(),
         )
     }
 
     fn commit_gax_options(&self) -> GaxRequestOptions {
         amend_request_options_for_lar(
-            self.client.leader_aware_routing_enabled,
+            self.client.leader_aware_routing_enabled(),
             self.commit_gax_options.clone(),
         )
     }

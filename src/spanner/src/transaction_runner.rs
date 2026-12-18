@@ -555,11 +555,12 @@ impl TransactionRunnerBuilder {
     /// ```
     pub fn build(self) -> TransactionRunner {
         TransactionRunner {
-            builder: self
-                .builder
-                .with_begin_transaction_request_options(self.begin_gax_options)
-                .with_commit_request_options(self.commit_gax_options)
-                .with_rollback_request_options(self.rollback_gax_options),
+            builder: Box::new(
+                self.builder
+                    .with_begin_transaction_request_options(self.begin_gax_options)
+                    .with_commit_request_options(self.commit_gax_options)
+                    .with_rollback_request_options(self.rollback_gax_options),
+            ),
             retry_policy: self.retry_policy,
             timeout: self.timeout,
         }
@@ -636,7 +637,7 @@ impl<T> TransactionResult<T> {
 /// A runner for read/write transactions. Aborted transactions are automatically retried.
 #[derive(Debug)]
 pub struct TransactionRunner {
-    builder: ReadWriteTransactionBuilder,
+    builder: Box<ReadWriteTransactionBuilder>,
     retry_policy: Box<dyn TransactionRetryPolicy>,
     timeout: Option<Duration>,
 }
@@ -700,28 +701,25 @@ impl TransactionRunner {
             // became degraded during the previous attempt.
             let channel_pool_affinity = Arc::new(TransactionAffinity::new_read_write());
             let attempt_result = async {
-                let mut builder = self
-                    .builder
-                    .clone()
-                    .with_affinity(Arc::clone(&channel_pool_affinity));
-                if force_explicit_begin {
-                    builder =
-                        builder.set_begin_transaction_option(BeginTransactionOption::ExplicitBegin);
-                }
-                let transaction = builder
-                    .build(deadline)
+                let transaction = self
+                    .start_transaction(
+                        Arc::clone(&channel_pool_affinity),
+                        force_explicit_begin,
+                        deadline,
+                    )
                     .await
                     .map_err(|error| self.handle_explicit_begin_error(error))?;
 
                 let result = match work(transaction.clone()).await {
                     Ok(result) => result,
                     Err(error) => {
-                        return Err(self.handle_work_error(&transaction, error).await);
+                        // Box error handling so rollback state stays off the happy-path future.
+                        return Err(Box::pin(self.handle_work_error(&transaction, error)).await);
                     }
                 };
 
-                let commit_response = transaction
-                    .commit()
+                // Box commit so `CommitRequest` and precommit-retry state stay off `run`'s future.
+                let commit_response = Box::pin(transaction.commit())
                     .await
                     .map_err(|error| self.handle_commit_error(&transaction, error))?;
 
@@ -745,16 +743,32 @@ impl TransactionRunner {
                 Err(error) => error,
             };
 
-            self.handle_attempt_error(
+            // Box abort retry/backoff handling so sleep and error state stay off `run`'s future.
+            Box::pin(self.handle_attempt_error(
                 error,
                 attempts,
                 start_time.elapsed(),
                 &backoff,
                 deadline,
                 &mut force_explicit_begin,
-            )
+            ))
             .await?;
         }
+    }
+
+    // Clone the builder synchronously and box `build()` so `ReadWriteTransactionBuilder`
+    // does not sit on `TransactionRunner::run`'s stack frame.
+    fn start_transaction(
+        &self,
+        affinity: Arc<TransactionAffinity>,
+        force_explicit_begin: bool,
+        deadline: Option<Instant>,
+    ) -> impl Future<Output = Result<ReadWriteTransaction>> + Send + use<> {
+        let mut builder = (*self.builder).clone().with_affinity(affinity);
+        if force_explicit_begin {
+            builder = builder.set_begin_transaction_option(BeginTransactionOption::ExplicitBegin);
+        }
+        Box::pin(builder.build(deadline))
     }
 
     fn is_aborted_error(&self, error: &Error) -> bool {
@@ -788,7 +802,7 @@ impl TransactionRunner {
         transaction: &ReadWriteTransaction,
         error: Error,
     ) -> AttemptError {
-        let selector = &transaction.context.transaction_selector;
+        let selector = &transaction.context().transaction_selector;
         // Genuine server abort: Spanner aborted during statement execution or streaming.
         // The server already released locks, so do not roll back.
         // Inherit wound-wait priority by carrying transaction_id into retry.
@@ -842,7 +856,7 @@ impl TransactionRunner {
             .and_then(|info| info.retry_delay)
             .or_else(|| extract_retry_delay(&error));
         self.build_aborted_attempt_error(
-            &transaction.context.transaction_selector,
+            &transaction.context().transaction_selector,
             error,
             retry_delay,
             TransactionIdInheritance::Inherit,
@@ -926,13 +940,10 @@ impl TransactionRunner {
                 // 1. Update transaction selector state for the retry attempt.
                 match previous_transaction_id {
                     PreviousTransactionIdAction::Set(id) => {
-                        self.builder = self.builder.clone().set_previous_transaction_id(id);
+                        self.builder.set_previous_transaction_id(id);
                     }
                     PreviousTransactionIdAction::Clear => {
-                        self.builder = self
-                            .builder
-                            .clone()
-                            .set_previous_transaction_id(Bytes::new());
+                        self.builder.set_previous_transaction_id(Bytes::new());
                     }
                     PreviousTransactionIdAction::Keep => {}
                 }
@@ -1001,7 +1012,7 @@ mod tests {
     use crate::mutation::Mutation;
     use crate::read::ReadRequest;
     use crate::read_only_transaction::tests::{
-        create_session_mock, setup_db_client, setup_select1,
+        create_session_mock, setup_db_client, setup_emulator_db_client, setup_select1,
     };
     use crate::result_set::tests::adapt;
     use crate::statement::Statement;
@@ -1139,6 +1150,15 @@ mod tests {
             PartialEq,
             Send,
             Sync
+        );
+    }
+
+    #[test]
+    fn transaction_runner_stays_compact() {
+        assert!(
+            std::mem::size_of::<TransactionRunner>() <= 128,
+            "TransactionRunner grew to {} bytes; keep large builder state boxed",
+            std::mem::size_of::<TransactionRunner>()
         );
     }
 
@@ -3795,7 +3815,7 @@ mod tests {
         assert_all_rpcs_use_same_channel(&addresses, 2);
 
         let total_active_rw: u32 = pool_client
-            .spanner
+            .spanner()
             .channel_pool()
             .inner
             .active_entries
@@ -4121,9 +4141,9 @@ mod tests {
                         .expect("channel must be pinned after first statement");
                     let entry = {
                         let active_guard = transaction
-                            .context
+                            .context()
                             .client
-                            .spanner
+                            .spanner()
                             .channel_pool()
                             .inner
                             .active_entries
@@ -4324,7 +4344,7 @@ mod tests {
                         .pinned_entry_id()
                         .expect("channel must be pinned after first statement");
 
-                    let pool = transaction.context.client.spanner.channel_pool();
+                    let pool = transaction.context().client.spanner().channel_pool();
                     if current_attempt == 0 {
                         // Locate the pinned channel entry from Attempt 1 and transition it to Draining
                         let pinned_entry = {
@@ -4412,7 +4432,7 @@ mod tests {
 
         // Sweeping draining channels must now immediately close the drained channel
         sweep_draining_channels(
-            &pool_client.spanner.channel_pool().inner,
+            &pool_client.spanner().channel_pool().inner,
             StdDuration::from_millis(0),
         );
         assert!(
@@ -4420,7 +4440,10 @@ mod tests {
             "Drained channel from attempt 1 must transition to Closed on sweep"
         );
         assert_eq!(
-            pool_client.spanner.channel_pool().draining_channel_count(),
+            pool_client
+                .spanner()
+                .channel_pool()
+                .draining_channel_count(),
             0,
             "Draining channel pool must be empty after sweep"
         );
@@ -4479,9 +4502,9 @@ mod tests {
                         .expect("channel must be pinned after first statement");
                     let entry = {
                         let active_guard = transaction
-                            .context
+                            .context()
                             .client
-                            .spanner
+                            .spanner()
                             .channel_pool()
                             .inner
                             .active_entries
@@ -9388,8 +9411,7 @@ mod tests {
                 commit_response()
             });
 
-        let (mut database_client, _server) = setup_db_client(mock).await;
-        database_client.spanner.is_emulator = true;
+        let (database_client, _server) = setup_emulator_db_client(mock).await;
         let runner = database_client
             .read_write_transaction()
             .with_retry_policy(BasicTransactionRetryPolicy::new().with_max_attempts(3))

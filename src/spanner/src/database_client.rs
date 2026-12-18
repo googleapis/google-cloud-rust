@@ -88,12 +88,17 @@ use std::time::{Duration, Instant};
 /// Cloning a `DatabaseClient` is cheap, as it shares the underlying session and channel.
 #[derive(Clone, Debug)]
 pub struct DatabaseClient {
-    pub(crate) spanner: Spanner,
-    pub(crate) session_maintainer: Arc<ManagedSessionMaintainer>,
-    pub(crate) leader_aware_routing_enabled: bool,
-    pub(crate) location_routing: Option<Arc<LocationRoutingState>>,
-    pub(crate) o11y: Arc<Observability>,
-    pub(crate) resource_prefix: HeaderValue,
+    inner: Arc<DatabaseClientInner>,
+}
+
+#[derive(Debug)]
+struct DatabaseClientInner {
+    spanner: Spanner,
+    session_maintainer: Arc<ManagedSessionMaintainer>,
+    leader_aware_routing_enabled: bool,
+    location_routing: Option<Arc<LocationRoutingState>>,
+    o11y: Arc<Observability>,
+    resource_prefix: HeaderValue,
 }
 
 macro_rules! define_db_rpc {
@@ -105,43 +110,48 @@ macro_rules! define_db_rpc {
         $pre_route:path,
         $post_hook:path
     ) => {
-        pub(crate) async fn $method<'a>(
+        // Box the unary RPC future so callers do not inline tonic/gRPC transport state.
+        pub(crate) fn $method<'a>(
             &self,
             mut request: $request_type,
             options: RequestOptions,
             channel_target: impl Into<ChannelTarget<'a>>,
-        ) -> Result<$response_type> {
-            let options = Self::attach_resource_prefix_header(&self.resource_prefix, options);
+        ) -> impl Future<Output = Result<$response_type>> + Send {
             let channel_target = channel_target.into();
-            let (connection, routing_context) = $pre_route(self, &mut request);
-            let lease = connection
-                .is_none()
-                .then(|| self.spanner.pick_channel_for_target(&channel_target));
-            let channel = match &connection {
-                Some(connection) => connection.channel(),
-                None => lease
+            Box::pin(async move {
+                let options =
+                    Self::attach_resource_prefix_header(&self.inner.resource_prefix, options);
+                let (connection, routing_context) = $pre_route(self, &mut request);
+                let lease = connection
+                    .is_none()
+                    .then(|| self.inner.spanner.pick_channel_for_target(&channel_target));
+                let channel = match &connection {
+                    Some(connection) => connection.channel(),
+                    None => lease
+                        .as_ref()
+                        .expect("lease must be present when connection is None")
+                        .channel(),
+                };
+                let _request_guard = connection
                     .as_ref()
-                    .expect("lease must be present when connection is None")
-                    .channel(),
-            };
-            let _request_guard = connection
-                .as_ref()
-                .map(ServerConnection::acquire_request_guard);
-            let group_uid = request.routing_group_uid();
-            let start = Instant::now();
-            let result = self
-                .spanner
-                .$method(request, options, channel, &self.o11y)
-                .await;
-            if let Some(lease) = &lease {
-                lease.record_call_result(&result);
-            }
-            let latency = start.elapsed();
-            self.record_routing_feedback(connection.as_ref(), group_uid, latency, &result);
-            $post_hook(self, routing_context, connection.as_ref(), &result);
-            let response = result?;
-            response.observe(self);
-            Ok(response)
+                    .map(ServerConnection::acquire_request_guard);
+                let group_uid = request.routing_group_uid();
+                let start = Instant::now();
+                let result = self
+                    .inner
+                    .spanner
+                    .$method(request, options, channel, &self.inner.o11y)
+                    .await;
+                if let Some(lease) = &lease {
+                    lease.record_call_result(&result);
+                }
+                let latency = start.elapsed();
+                self.record_routing_feedback(connection.as_ref(), group_uid, latency, &result);
+                $post_hook(self, routing_context, connection.as_ref(), &result);
+                let response = result?;
+                response.observe(self);
+                Ok(response)
+            })
         }
     };
 }
@@ -154,10 +164,13 @@ macro_rules! define_db_streaming_rpc {
             options: RequestOptions,
             channel_target: impl Into<ChannelTarget<'a>>,
         ) -> $builder_type {
-            let options = Self::attach_resource_prefix_header(&self.resource_prefix, options);
+            let options = Self::attach_resource_prefix_header(&self.inner.resource_prefix, options);
             let channel_target = channel_target.into();
-            let lease = self.spanner.pick_channel_for_target(&channel_target);
-            let builder = self.spanner.$method(request, options, lease.channel());
+            let lease = self.inner.spanner.pick_channel_for_target(&channel_target);
+            let builder = self
+                .inner
+                .spanner
+                .$method(request, options, lease.channel());
             builder.with_lifetime_guard(Arc::new(lease.into_guard()))
         }
     };
@@ -168,13 +181,13 @@ macro_rules! define_db_streaming_rpc {
             options: RequestOptions,
             channel_target: impl Into<ChannelTarget<'a>>,
         ) -> $builder_type {
-            let options = Self::attach_resource_prefix_header(&self.resource_prefix, options);
+            let options = Self::attach_resource_prefix_header(&self.inner.resource_prefix, options);
             let channel_target = channel_target.into();
             let is_read_write_begin = is_read_write_begin(request.transaction.as_ref());
             // Step 1: When location-aware routing is disabled (standard Cloud Spanner),
-            // `self.location_routing` is `None` so `$extract_key` is skipped immediately.
+            // `self.inner.location_routing` is `None` so `$extract_key` is skipped immediately.
             // When enabled (Spanner Omni), extract the operation UID and binary routing key.
-            let (operation_uid, routing_key) = match &self.location_routing {
+            let (operation_uid, routing_key) = match &self.inner.location_routing {
                 Some(routing) => $extract_key(routing, &request),
                 None => (UNASSIGNED_OPERATION_UID, None),
             };
@@ -200,13 +213,15 @@ macro_rules! define_db_streaming_rpc {
                 let group_uid = request.routing_group_uid();
                 let guard = self.create_streaming_route_guard(&connection, group_uid);
                 return self
+                    .inner
                     .spanner
                     .$method(request, options, connection.channel())
                     .with_lifetime_guard(guard)
                     .with_transaction_id_callback(callback);
             }
-            let lease = self.spanner.pick_channel_for_target(&channel_target);
+            let lease = self.inner.spanner.pick_channel_for_target(&channel_target);
             let builder = self
+                .inner
                 .spanner
                 .$method(request, options, lease.channel())
                 .with_transaction_id_callback(callback);
@@ -312,7 +327,15 @@ pub(crate) static RESOURCE_PREFIX_HEADER: HeaderName =
 
 impl DatabaseClient {
     pub(crate) fn is_emulator(&self) -> bool {
-        self.spanner.is_emulator()
+        self.inner.spanner.is_emulator()
+    }
+
+    pub(crate) fn leader_aware_routing_enabled(&self) -> bool {
+        self.inner.leader_aware_routing_enabled
+    }
+
+    pub(crate) fn o11y(&self) -> &Observability {
+        &self.inner.o11y
     }
 
     for_all_unary_db_rpcs!(define_db_rpc);
@@ -334,7 +357,7 @@ impl DatabaseClient {
         &self,
         context: &RoutingContext,
     ) -> Option<ServerConnection> {
-        let routing = self.location_routing.as_ref()?;
+        let routing = self.inner.location_routing.as_ref()?;
         if context.transaction_id.is_none() && context.routing_key.is_none() {
             return None;
         }
@@ -546,17 +569,18 @@ impl DatabaseClient {
     /// Returns the number of currently active channels in the client's channel pool.
     #[cfg(test)]
     pub(crate) fn active_channel_count(&self) -> usize {
-        self.spanner.active_channel_count()
+        self.inner.spanner.active_channel_count()
     }
 
     pub(crate) fn session_name(&self) -> String {
-        self.session_maintainer.session_name()
+        self.inner.session_maintainer.session_name()
     }
 
     /// Returns a reference to the [`LocationRouter`] if location-aware routing is enabled.
     #[allow(dead_code)] // TODO: Used by request routing interceptors in subsequent PRs
     pub(crate) fn location_router(&self) -> Option<&Arc<LocationRouter>> {
-        self.location_routing
+        self.inner
+            .location_routing
             .as_ref()
             .map(|routing| &routing.location_router)
     }
@@ -564,7 +588,8 @@ impl DatabaseClient {
     /// Returns a reference to the [`CacheUpdater`] if location-aware routing is enabled.
     #[allow(dead_code)] // TODO: Used by request routing interceptors in subsequent PRs
     pub(crate) fn cache_updater(&self) -> Option<&Arc<CacheUpdater>> {
-        self.location_routing
+        self.inner
+            .location_routing
             .as_ref()
             .map(|routing| &routing.cache_updater)
     }
@@ -572,7 +597,8 @@ impl DatabaseClient {
     /// Returns a reference to the [`KeyRecipeCache`] if location-aware routing is enabled.
     #[allow(dead_code)] // TODO: Used by request routing interceptors in subsequent PRs
     pub(crate) fn key_recipe_cache(&self) -> Option<&Arc<KeyRecipeCache>> {
-        self.location_routing
+        self.inner
+            .location_routing
             .as_ref()
             .map(|routing| &routing.key_recipe_cache)
     }
@@ -580,13 +606,14 @@ impl DatabaseClient {
     /// Returns whether location-aware routing is enabled.
     #[allow(dead_code)] // TODO: Used by request routing interceptors in subsequent PRs
     pub(crate) fn is_location_aware_routing_enabled(&self) -> bool {
-        self.location_routing.is_some()
+        self.inner.location_routing.is_some()
     }
 
     /// Returns a reference to the [`LatencyRegistry`] used by location-aware routing, if enabled.
     #[allow(dead_code)] // TODO: Used for latency recording in subsequent PRs
     pub(crate) fn latency_registry(&self) -> Option<&LatencyRegistry> {
-        self.location_routing
+        self.inner
+            .location_routing
             .as_ref()
             .map(|routing| routing.location_router.latency_registry())
     }
@@ -609,7 +636,7 @@ impl DatabaseClient {
         let Some(connection) = connection else {
             return;
         };
-        let Some(routing) = &self.location_routing else {
+        let Some(routing) = &self.inner.location_routing else {
             return;
         };
         if connection.is_default() {
@@ -644,7 +671,7 @@ impl DatabaseClient {
 
     /// Records an observed round-trip latency sample for an endpoint address within a paxos group.
     pub(crate) fn record_latency(&self, group_uid: u64, server_address: &str, latency: Duration) {
-        let Some(routing) = &self.location_routing else {
+        let Some(routing) = &self.inner.location_routing else {
             return;
         };
         routing
@@ -654,7 +681,7 @@ impl DatabaseClient {
 
     /// Records an RPC error penalty for an endpoint address within a paxos group.
     pub(crate) fn record_routing_error(&self, group_uid: u64, server_address: &str) {
-        let Some(routing) = &self.location_routing else {
+        let Some(routing) = &self.inner.location_routing else {
             return;
         };
         routing
@@ -670,6 +697,7 @@ impl DatabaseClient {
         group_uid: u64,
     ) -> StreamLifetimeGuard {
         let routing = self
+            .inner
             .location_routing
             .as_ref()
             .expect("location routing must be present when creating a routed streaming guard");
@@ -687,7 +715,8 @@ impl DatabaseClient {
     /// Returns the database ID assigned by the server for location-aware routing, if known.
     #[allow(dead_code)] // TODO(#6236): Used by request routing in subsequent PRs
     pub(crate) fn database_id(&self) -> Option<u64> {
-        self.location_routing
+        self.inner
+            .location_routing
             .as_ref()
             .map(|routing| routing.cache_updater.database_id())
     }
@@ -695,14 +724,16 @@ impl DatabaseClient {
     /// Returns a reference to the background [`CacheSubscriber`] if location-aware routing is enabled.
     #[allow(dead_code)] // TODO: Used for lifecycle inspection in subsequent PRs
     pub(crate) fn cache_subscriber(&self) -> Option<&CacheSubscriber> {
-        self.location_routing
+        self.inner
+            .location_routing
             .as_ref()
             .map(|routing| &routing.cache_subscriber)
     }
     /// Returns a reference to the [`EndpointLifecycleManager`] if location-aware routing is enabled.
     #[allow(dead_code)] // TODO: Used for lifecycle inspection in subsequent PRs
     pub(crate) fn endpoint_lifecycle_manager(&self) -> Option<&EndpointLifecycleManager> {
-        self.location_routing
+        self.inner
+            .location_routing
             .as_ref()
             .map(|routing| &*routing.endpoint_lifecycle_manager)
     }
@@ -716,7 +747,7 @@ impl DatabaseClient {
         routing_key: Option<&[u8]>,
         use_transaction_affinity: bool,
     ) -> (Option<ServerConnection>, Option<RoutingHint>) {
-        let Some(routing) = &self.location_routing else {
+        let Some(routing) = &self.inner.location_routing else {
             return (None, None);
         };
         let context =
@@ -773,7 +804,7 @@ impl DatabaseClient {
         if let Some(hint) = resolved_hint {
             *routing_hint = Some(hint);
         } else if operation_uid > UNASSIGNED_OPERATION_UID
-            && let Some(routing) = &self.location_routing
+            && let Some(routing) = &self.inner.location_routing
         {
             // Cold-start query recipe discovery:
             // When executing a query shape for the first time, no matching `KeyRecipe` is cached yet,
@@ -799,7 +830,8 @@ impl DatabaseClient {
 
     /// Observes an incoming [`CacheUpdate`], updating routing ranges, pre-warming connections, and caching key recipes.
     pub(crate) fn observe_cache_update(&self, cache_update: Option<CacheUpdate>) {
-        let (Some(routing), Some(cache_update)) = (&self.location_routing, cache_update) else {
+        let (Some(routing), Some(cache_update)) = (&self.inner.location_routing, cache_update)
+        else {
             return;
         };
         routing.cache_updater.process_cache_update(cache_update);
@@ -818,7 +850,7 @@ impl DatabaseClient {
         &self,
         request: &mut BeginTransactionRequest,
     ) -> (Option<ServerConnection>, bool) {
-        let Some(routing) = &self.location_routing else {
+        let Some(routing) = &self.inner.location_routing else {
             return (None, false);
         };
         let options = request.options.as_ref();
@@ -879,7 +911,7 @@ impl DatabaseClient {
         &self,
         request: &mut CommitRequest,
     ) -> (Option<ServerConnection>, Option<Bytes>) {
-        let Some(routing) = &self.location_routing else {
+        let Some(routing) = &self.inner.location_routing else {
             return (None, None);
         };
         let transaction_id = request
@@ -975,7 +1007,7 @@ impl DatabaseClient {
         request: &mut ExecuteSqlRequest,
     ) -> (Option<ServerConnection>, bool) {
         let is_read_write_begin = is_read_write_begin(request.transaction.as_ref());
-        let (operation_uid, routing_key) = match &self.location_routing {
+        let (operation_uid, routing_key) = match &self.inner.location_routing {
             Some(routing) => {
                 extract_execute_sql_request_routing(&routing.key_recipe_cache, request)
             }
@@ -1017,7 +1049,7 @@ impl DatabaseClient {
         if !is_read_write_begin {
             return None;
         }
-        let routing = self.location_routing.as_ref()?;
+        let routing = self.inner.location_routing.as_ref()?;
         let address = routing.resolved_or_default_address(connection).to_string();
         let router = Arc::clone(&routing.location_router);
         Some(TransactionIdCallback::new(move |transaction_id| {
@@ -1029,7 +1061,7 @@ impl DatabaseClient {
         &self,
         request: &mut RollbackRequest,
     ) -> (Option<ServerConnection>, Option<Bytes>) {
-        let Some(_routing) = &self.location_routing else {
+        let Some(_routing) = &self.inner.location_routing else {
             return (None, None);
         };
         let transaction_id =
@@ -1069,7 +1101,7 @@ impl DatabaseClient {
         &self,
         request: &mut PartitionReadRequest,
     ) -> (Option<ServerConnection>, ()) {
-        let Some(routing) = &self.location_routing else {
+        let Some(routing) = &self.inner.location_routing else {
             return (None, ());
         };
         let routing_key =
@@ -1096,7 +1128,7 @@ impl DatabaseClient {
         transaction: Option<&TransactionSelector>,
         use_transaction_affinity: bool,
     ) -> (Option<ServerConnection>, bool) {
-        let Some(_routing) = &self.location_routing else {
+        let Some(_routing) = &self.inner.location_routing else {
             return (None, false);
         };
         let context = routing_context_from_selector(transaction, None, use_transaction_affinity);
@@ -1116,7 +1148,7 @@ impl DatabaseClient {
             return true;
         }
         if let Some(transaction_id) = extract_transaction_id(transaction)
-            && let Some(routing) = &self.location_routing
+            && let Some(routing) = &self.inner.location_routing
         {
             return routing
                 .location_router
@@ -1138,7 +1170,7 @@ impl DatabaseClient {
         let Some(transaction_id) = transaction_id.filter(|id| !id.is_empty()) else {
             return;
         };
-        let Some(routing) = &self.location_routing else {
+        let Some(routing) = &self.inner.location_routing else {
             return;
         };
         let address = routing.resolved_or_default_address(connection);
@@ -1151,7 +1183,7 @@ impl DatabaseClient {
         let Some(transaction_id) = transaction_id.filter(|id| !id.is_empty()) else {
             return;
         };
-        let Some(routing) = &self.location_routing else {
+        let Some(routing) = &self.inner.location_routing else {
             return;
         };
         routing
@@ -1369,10 +1401,11 @@ impl DatabaseClientBuilder {
         };
         let resource_prefix = HeaderValue::from_str(&database_name).map_err(Error::ser)?;
 
+        // Box one-time observability setup so `DatabaseClientBuilder::build` stays compact.
         #[cfg(feature = "_internal-metrics")]
         let o11y = Arc::new(
-            Observability::init(
-                &self.spanner.config,
+            Box::pin(Observability::init(
+                self.spanner.config(),
                 self.spanner.instance_type(),
                 &database_name,
                 self.spanner.is_emulator(),
@@ -1380,13 +1413,13 @@ impl DatabaseClientBuilder {
                 self.spanner.export_builtin_metrics_to_cloud_monitoring(),
                 self.spanner.export_builtin_metrics_to_custom_provider(),
                 self.spanner.meter_provider(),
-            )
+            ))
             .await,
         );
         #[cfg(not(feature = "_internal-metrics"))]
         let o11y = Arc::new(
             Observability::init(
-                &self.spanner.config,
+                self.spanner.config(),
                 self.spanner.instance_type(),
                 &database_name,
                 self.spanner.is_emulator(),
@@ -1407,13 +1440,14 @@ impl DatabaseClientBuilder {
             &resource_prefix,
             self.options.unwrap_or_default(),
         );
-        let session_maintainer = ManagedSessionMaintainer::create_and_start_maintenance(
+        // Box one-time session creation so `DatabaseClientBuilder::build` stays compact.
+        let session_maintainer = Box::pin(ManagedSessionMaintainer::create_and_start_maintenance(
             self.spanner.clone(),
             database_name,
             self.database_role.unwrap_or_default(),
             session_options,
             Arc::clone(&o11y),
-        )
+        ))
         .await?;
 
         let location_routing = location_aware_routing_enabled.then(|| {
@@ -1424,12 +1458,14 @@ impl DatabaseClientBuilder {
         });
 
         Ok(DatabaseClient {
-            spanner: self.spanner,
-            session_maintainer,
-            leader_aware_routing_enabled: self.leader_aware_routing_enabled,
-            location_routing,
-            o11y,
-            resource_prefix,
+            inner: Arc::new(DatabaseClientInner {
+                spanner: self.spanner,
+                session_maintainer,
+                leader_aware_routing_enabled: self.leader_aware_routing_enabled,
+                location_routing,
+                o11y,
+                resource_prefix,
+            }),
         })
     }
 }
@@ -1450,7 +1486,7 @@ const UNASSIGNED_OPERATION_UID: u64 = 0;
 impl LocationRoutingState {
     fn new(database_name: String, spanner: &Spanner) -> Self {
         let default_endpoint = spanner
-            .config
+            .config()
             .endpoint
             .as_deref()
             .unwrap_or(DEFAULT_ENDPOINT)
@@ -1464,7 +1500,7 @@ impl LocationRoutingState {
         let connection_cache = Arc::new(ConnectionCache::new(default_connection));
         let endpoint_lifecycle_manager = Arc::new(EndpointLifecycleManager::with_client_config(
             Arc::clone(&connection_cache),
-            spanner.config.clone(),
+            spanner.config().clone(),
         ));
         let key_range_cache = Arc::new(KeyRangeCache::new());
         let key_recipe_cache = Arc::new(KeyRecipeCache::new());
@@ -1484,7 +1520,7 @@ impl LocationRoutingState {
             Arc::clone(&key_recipe_cache),
             connection_cache,
             Arc::clone(&endpoint_lifecycle_manager),
-            spanner.config.clone(),
+            spanner.config().clone(),
         ));
         let cache_subscriber =
             CacheSubscriber::start(database_name, spanner.clone(), Arc::clone(&cache_updater));
@@ -1680,6 +1716,24 @@ impl RequestRoutingGroupUid for PartitionReadRequest {
 }
 
 #[cfg(test)]
+impl DatabaseClient {
+    pub(crate) fn spanner(&self) -> &Spanner {
+        &self.inner.spanner
+    }
+
+    pub(crate) fn session_maintainer(&self) -> &Arc<ManagedSessionMaintainer> {
+        &self.inner.session_maintainer
+    }
+
+    #[cfg(feature = "builtin-metrics")]
+    pub(crate) fn set_o11y_for_test(&mut self, observability: Arc<Observability>) {
+        Arc::get_mut(&mut self.inner)
+            .expect("DatabaseClient must not be shared when overriding observability for test")
+            .o11y = observability;
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::channel_pool::TransactionAffinity;
@@ -1708,8 +1762,18 @@ mod tests {
     use spanner_grpc_mock::google::spanner::v1 as mock_v1;
     use spanner_grpc_mock::{MockSpanner, start};
     use std::fmt::Debug;
+    use std::mem::size_of;
     use std::sync::Mutex;
     use tokio::sync::mpsc;
+
+    #[test]
+    fn database_client_is_pointer_sized() {
+        assert_eq!(
+            size_of::<DatabaseClient>(),
+            size_of::<usize>(),
+            "DatabaseClient should stay a single Arc pointer"
+        );
+    }
 
     #[test]
     fn request_routing_group_uid_with_and_without_hint() {
@@ -1878,7 +1942,7 @@ mod tests {
             .expect("Failed to create DatabaseClient");
 
         let session = db_client
-            .session_maintainer
+            .session_maintainer()
             .session
             .read()
             .expect("failed to read session")
@@ -2147,7 +2211,7 @@ mod tests {
             .expect("Failed to create DatabaseClient");
 
         let session = db_client
-            .session_maintainer
+            .session_maintainer()
             .session
             .read()
             .expect("failed to read session")
@@ -2905,9 +2969,13 @@ mod tests {
         let read_request = ReadRequest::new().set_table("Users").set_key_set(key_set);
 
         // 1. Cold start: empty cache yields no routing key, so resolve returns None (preserving channel pool round-robin)
-        let routing_key = db_client.location_routing.as_ref().and_then(|routing| {
-            extract_proto_read_request_routing_key(&routing.key_recipe_cache, &read_request)
-        });
+        let routing_key = db_client
+            .inner
+            .location_routing
+            .as_ref()
+            .and_then(|routing| {
+                extract_proto_read_request_routing_key(&routing.key_recipe_cache, &read_request)
+            });
         assert!(routing_key.is_none());
         let cold_start_context = routing_context_from_selector(None, routing_key.as_deref(), false);
         let cold_start_connection = db_client.resolve_routing_connection(&cold_start_context);
@@ -2952,9 +3020,13 @@ mod tests {
             .expect("should initialize connection");
 
         // 3. Cache hit: returns direct node connection
-        let routing_key = db_client.location_routing.as_ref().and_then(|routing| {
-            extract_proto_read_request_routing_key(&routing.key_recipe_cache, &read_request)
-        });
+        let routing_key = db_client
+            .inner
+            .location_routing
+            .as_ref()
+            .and_then(|routing| {
+                extract_proto_read_request_routing_key(&routing.key_recipe_cache, &read_request)
+            });
         let hit_context = routing_context_from_selector(None, routing_key.as_deref(), false);
         let hit_connection = db_client
             .resolve_routing_connection(&hit_context)
@@ -4771,6 +4843,7 @@ mod tests {
             "maintenance task must be active while client is alive"
         );
         let lifecycle_manager = database_client
+            .inner
             .location_routing
             .as_ref()
             .map(|routing| Arc::clone(&routing.endpoint_lifecycle_manager))

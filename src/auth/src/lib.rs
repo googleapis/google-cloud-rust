@@ -33,6 +33,8 @@
 //!   `rustls::CryptoProvider::install_default()`.
 //! - `idtoken`: disabled by default, this feature enables support to create and
 //!   verify [OIDC ID Tokens].
+//! - `gdch`: disabled by default, this feature enables support for the
+//!   [Google Distributed Cloud] service account authentication.
 //! - `default-idtoken-backend`: enabled by default, this feature enables a default
 //!   backend for the `idtoken` feature. Currently the feature is implemented using
 //!   the [jsonwebtoken] crate and uses `aws-lc-rs` as its default backend. We may
@@ -48,6 +50,7 @@
 //! [ring]: https://crates.io/crates/ring
 //! [jsonwebtoken]: https://crates.io/crates/jsonwebtoken
 //! [oidc id tokens]: https://cloud.google.com/docs/authentication/token-types#identity-tokens
+//! [google distributed cloud]: https://cloud.google.com/distributed-cloud
 //! [Authentication methods at Google]: https://cloud.google.com/docs/authentication
 //! [Principals]: https://cloud.google.com/docs/authentication#principal
 //! [Tokens]: https://cloud.google.com/docs/authentication#token

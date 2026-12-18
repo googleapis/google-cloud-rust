@@ -633,6 +633,15 @@ fn list_value_to_json(
     }
 }
 
+#[cold]
+#[inline(never)]
+fn type_mismatch(want: TypeCode, spanner_type: &Type) -> ConvertError {
+    ConvertError::TypeMismatch {
+        want,
+        got: spanner_type.code(),
+    }
+}
+
 /// Deserializes a string value from a Spanner [`Value`].
 ///
 /// Supported Spanner types are:
@@ -644,20 +653,17 @@ fn list_value_to_json(
 /// are rejected with [`ConvertError::TypeMismatch`].
 impl FromValue for String {
     fn from_value(value: &Value, spanner_type: &Type) -> Result<Self, ConvertError> {
-        match spanner_type.code() {
+        if !matches!(
+            spanner_type.code(),
             TypeCode::String
-            | TypeCode::Json
-            | TypeCode::Uuid
-            | TypeCode::Interval
-            | TypeCode::Date
-            | TypeCode::Timestamp
-            | TypeCode::Numeric => {}
-            got => {
-                return Err(ConvertError::TypeMismatch {
-                    want: TypeCode::String,
-                    got,
-                });
-            }
+                | TypeCode::Json
+                | TypeCode::Uuid
+                | TypeCode::Interval
+                | TypeCode::Date
+                | TypeCode::Timestamp
+                | TypeCode::Numeric
+        ) {
+            return Err(type_mismatch(TypeCode::String, spanner_type));
         }
         match &value.0.kind {
             Some(ProtoKind::StringValue(s)) => Ok(s.clone()),
@@ -670,20 +676,17 @@ impl FromValue for String {
     }
 
     fn from_owned_value(value: Value, spanner_type: &Type) -> Result<Self, ConvertError> {
-        match spanner_type.code() {
+        if !matches!(
+            spanner_type.code(),
             TypeCode::String
-            | TypeCode::Json
-            | TypeCode::Uuid
-            | TypeCode::Interval
-            | TypeCode::Date
-            | TypeCode::Timestamp
-            | TypeCode::Numeric => {}
-            got => {
-                return Err(ConvertError::TypeMismatch {
-                    want: TypeCode::String,
-                    got,
-                });
-            }
+                | TypeCode::Json
+                | TypeCode::Uuid
+                | TypeCode::Interval
+                | TypeCode::Date
+                | TypeCode::Timestamp
+                | TypeCode::Numeric
+        ) {
+            return Err(type_mismatch(TypeCode::String, spanner_type));
         }
         match value.0.kind {
             Some(ProtoKind::StringValue(string_value)) => Ok(string_value),
@@ -701,14 +704,8 @@ impl FromValue for String {
 /// Accepts Spanner [`TypeCode::Int64`] and [`TypeCode::Enum`].
 impl FromValue for i64 {
     fn from_value(value: &Value, spanner_type: &Type) -> Result<Self, ConvertError> {
-        match spanner_type.code() {
-            TypeCode::Int64 | TypeCode::Enum => {}
-            got => {
-                return Err(ConvertError::TypeMismatch {
-                    want: TypeCode::Int64,
-                    got,
-                });
-            }
+        if !matches!(spanner_type.code(), TypeCode::Int64 | TypeCode::Enum) {
+            return Err(type_mismatch(TypeCode::Int64, spanner_type));
         }
         match &value.0.kind {
             Some(ProtoKind::StringValue(s)) => s.parse().map_err(ConvertError::custom),
@@ -726,14 +723,8 @@ impl FromValue for i64 {
 /// Accepts Spanner [`TypeCode::Int64`] and [`TypeCode::Enum`].
 impl FromValue for i32 {
     fn from_value(value: &Value, spanner_type: &Type) -> Result<Self, ConvertError> {
-        match spanner_type.code() {
-            TypeCode::Int64 | TypeCode::Enum => {}
-            got => {
-                return Err(ConvertError::TypeMismatch {
-                    want: TypeCode::Int64,
-                    got,
-                });
-            }
+        if !matches!(spanner_type.code(), TypeCode::Int64 | TypeCode::Enum) {
+            return Err(type_mismatch(TypeCode::Int64, spanner_type));
         }
         match &value.0.kind {
             Some(ProtoKind::StringValue(s)) => s.parse().map_err(ConvertError::custom),
@@ -765,10 +756,7 @@ impl FromValue for i32 {
 impl FromValue for Decimal {
     fn from_value(value: &Value, spanner_type: &Type) -> Result<Self, ConvertError> {
         if spanner_type.code() != TypeCode::Numeric {
-            return Err(ConvertError::TypeMismatch {
-                want: TypeCode::Numeric,
-                got: spanner_type.code(),
-            });
+            return Err(type_mismatch(TypeCode::Numeric, spanner_type));
         }
         let string_value = match &value.0.kind {
             Some(ProtoKind::StringValue(string_value)) => string_value,
@@ -803,10 +791,7 @@ impl FromValue for SystemTime {
 impl FromValue for OffsetDateTime {
     fn from_value(value: &Value, spanner_type: &Type) -> Result<Self, ConvertError> {
         if spanner_type.code() != TypeCode::Timestamp {
-            return Err(ConvertError::TypeMismatch {
-                want: TypeCode::Timestamp,
-                got: spanner_type.code(),
-            });
+            return Err(type_mismatch(TypeCode::Timestamp, spanner_type));
         }
         match &value.0.kind {
             Some(ProtoKind::StringValue(s)) => {
@@ -825,10 +810,7 @@ impl FromValue for OffsetDateTime {
 impl FromValue for Timestamp {
     fn from_value(value: &Value, spanner_type: &Type) -> Result<Self, ConvertError> {
         if spanner_type.code() != TypeCode::Timestamp {
-            return Err(ConvertError::TypeMismatch {
-                want: TypeCode::Timestamp,
-                got: spanner_type.code(),
-            });
+            return Err(type_mismatch(TypeCode::Timestamp, spanner_type));
         }
         match &value.0.kind {
             Some(ProtoKind::StringValue(s)) => {
@@ -848,10 +830,7 @@ impl FromValue for Timestamp {
 impl FromValue for TimeDate {
     fn from_value(value: &Value, spanner_type: &Type) -> Result<Self, ConvertError> {
         if spanner_type.code() != TypeCode::Date {
-            return Err(ConvertError::TypeMismatch {
-                want: TypeCode::Date,
-                got: spanner_type.code(),
-            });
+            return Err(type_mismatch(TypeCode::Date, spanner_type));
         }
         match &value.0.kind {
             Some(ProtoKind::StringValue(s)) => {
@@ -870,10 +849,7 @@ impl FromValue for TimeDate {
 impl FromValue for Date {
     fn from_value(value: &Value, spanner_type: &Type) -> Result<Self, ConvertError> {
         if spanner_type.code() != TypeCode::Date {
-            return Err(ConvertError::TypeMismatch {
-                want: TypeCode::Date,
-                got: spanner_type.code(),
-            });
+            return Err(type_mismatch(TypeCode::Date, spanner_type));
         }
         match &value.0.kind {
             Some(ProtoKind::StringValue(s)) => {
@@ -895,10 +871,7 @@ impl FromValue for Date {
 impl FromValue for bool {
     fn from_value(value: &Value, spanner_type: &Type) -> Result<Self, ConvertError> {
         if spanner_type.code() != TypeCode::Bool {
-            return Err(ConvertError::TypeMismatch {
-                want: TypeCode::Bool,
-                got: spanner_type.code(),
-            });
+            return Err(type_mismatch(TypeCode::Bool, spanner_type));
         }
         match &value.0.kind {
             Some(ProtoKind::BoolValue(b)) => Ok(*b),
@@ -917,11 +890,8 @@ impl FromValue for bool {
 /// Values from `TypeCode::Float32` columns are widened to `f64` losslessly.
 impl FromValue for f64 {
     fn from_value(value: &Value, spanner_type: &Type) -> Result<Self, ConvertError> {
-        if spanner_type.code() != TypeCode::Float64 && spanner_type.code() != TypeCode::Float32 {
-            return Err(ConvertError::TypeMismatch {
-                want: TypeCode::Float64,
-                got: spanner_type.code(),
-            });
+        if !matches!(spanner_type.code(), TypeCode::Float64 | TypeCode::Float32) {
+            return Err(type_mismatch(TypeCode::Float64, spanner_type));
         }
         match &value.0.kind {
             Some(ProtoKind::NumberValue(n)) => Ok(*n),
@@ -956,11 +926,8 @@ fn is_infinity_literal(value: &str) -> bool {
 /// `+Infinity`, and `-Infinity`) are preserved.
 impl FromValue for f32 {
     fn from_value(value: &Value, spanner_type: &Type) -> Result<Self, ConvertError> {
-        if spanner_type.code() != TypeCode::Float32 && spanner_type.code() != TypeCode::Float64 {
-            return Err(ConvertError::TypeMismatch {
-                want: TypeCode::Float32,
-                got: spanner_type.code(),
-            });
+        if !matches!(spanner_type.code(), TypeCode::Float32 | TypeCode::Float64) {
+            return Err(type_mismatch(TypeCode::Float32, spanner_type));
         }
         match &value.0.kind {
             Some(ProtoKind::NumberValue(number_value)) => {
@@ -992,11 +959,8 @@ impl FromValue for f32 {
 
 impl FromValue for Vec<u8> {
     fn from_value(value: &Value, spanner_type: &Type) -> Result<Self, ConvertError> {
-        if spanner_type.code() != TypeCode::Bytes && spanner_type.code() != TypeCode::Proto {
-            return Err(ConvertError::TypeMismatch {
-                want: TypeCode::Bytes,
-                got: spanner_type.code(),
-            });
+        if !matches!(spanner_type.code(), TypeCode::Bytes | TypeCode::Proto) {
+            return Err(type_mismatch(TypeCode::Bytes, spanner_type));
         }
         match &value.0.kind {
             Some(ProtoKind::StringValue(string_value)) => BASE64_STANDARD
@@ -1011,11 +975,8 @@ impl FromValue for Vec<u8> {
     }
 
     fn from_owned_value(value: Value, spanner_type: &Type) -> Result<Self, ConvertError> {
-        if spanner_type.code() != TypeCode::Bytes && spanner_type.code() != TypeCode::Proto {
-            return Err(ConvertError::TypeMismatch {
-                want: TypeCode::Bytes,
-                got: spanner_type.code(),
-            });
+        if !matches!(spanner_type.code(), TypeCode::Bytes | TypeCode::Proto) {
+            return Err(type_mismatch(TypeCode::Bytes, spanner_type));
         }
         match value.0.kind {
             Some(ProtoKind::StringValue(string_value)) => BASE64_STANDARD
@@ -1050,14 +1011,8 @@ impl FromValue for Bytes {
 /// Values are parsed from the wire 8-4-4-4-12 hex string representation.
 impl FromValue for Uuid {
     fn from_value(value: &Value, spanner_type: &Type) -> Result<Self, ConvertError> {
-        match spanner_type.code() {
-            TypeCode::Uuid | TypeCode::String => {}
-            got => {
-                return Err(ConvertError::TypeMismatch {
-                    want: TypeCode::Uuid,
-                    got,
-                });
-            }
+        if !matches!(spanner_type.code(), TypeCode::Uuid | TypeCode::String) {
+            return Err(type_mismatch(TypeCode::Uuid, spanner_type));
         }
         match &value.0.kind {
             Some(ProtoKind::StringValue(string_value)) => {
@@ -1078,10 +1033,7 @@ where
 {
     fn from_value(value: &Value, spanner_type: &Type) -> Result<Self, ConvertError> {
         if spanner_type.code() != TypeCode::Array {
-            return Err(ConvertError::TypeMismatch {
-                want: TypeCode::Array,
-                got: spanner_type.code(),
-            });
+            return Err(type_mismatch(TypeCode::Array, spanner_type));
         }
         let element_type = spanner_type
             .array_element_type()
@@ -1108,10 +1060,7 @@ where
 
     fn from_owned_value(value: Value, spanner_type: &Type) -> Result<Self, ConvertError> {
         if spanner_type.code() != TypeCode::Array {
-            return Err(ConvertError::TypeMismatch {
-                want: TypeCode::Array,
-                got: spanner_type.code(),
-            });
+            return Err(type_mismatch(TypeCode::Array, spanner_type));
         }
         let element_type = spanner_type
             .array_element_type()
