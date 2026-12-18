@@ -31,27 +31,12 @@ pub(crate) struct ReadSessionInfo {
     pub(crate) arrow_schema: Option<bytes::Bytes>,
 }
 
-/// Returns `true` if `sql` contains `ORDER BY` (equivalent to `(?i)\border\s+by\b`).
+/// Returns `true` if `sql` contains an `ORDER BY` clause.
 fn contains_order_by(sql: &str) -> bool {
-    let mut words = sql.split_whitespace();
-    let Some(mut prev) = words.next() else {
-        return false;
-    };
-    for next in words {
-        let prev_ends_order = prev
-            .rsplit(|c: char| !c.is_ascii_alphanumeric() && c != '_')
-            .next()
-            .is_some_and(|w| w.eq_ignore_ascii_case("order"));
-        let next_starts_by = next
-            .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
-            .next()
-            .is_some_and(|w| w.eq_ignore_ascii_case("by"));
-        if prev_ends_order && next_starts_by {
-            return true;
-        }
-        prev = next;
-    }
-    false
+    static ORDER_BY_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"(?i)\border\s+by\b").expect("static regex is valid")
+    });
+    ORDER_BY_RE.is_match(sql)
 }
 
 pub(crate) async fn try_create_read_session(
