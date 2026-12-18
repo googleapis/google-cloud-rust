@@ -386,6 +386,10 @@ where
     async fn try_universe_domain(&self) -> Result<Option<String>> {
         self.credentials.try_universe_domain().await
     }
+
+    fn requires_transport_security(&self) -> bool {
+        self.credentials.requires_transport_security()
+    }
 }
 
 impl<T> AccessTokenCredentialsProvider for CredentialsWithAccessBoundary<T>
@@ -1919,6 +1923,18 @@ pub(crate) mod tests {
             Some(&HeaderValue::from_static("0x123"))
         );
         Ok(())
+    }
+
+    #[test_case(true; "requires transport security")]
+    #[test_case(false; "does not require transport security")]
+    #[parallel]
+    fn requires_transport_security_delegates_to_inner_credentials(expected: bool) {
+        let mut mock = MockCredentials::new();
+        mock.expect_requires_transport_security()
+            .once()
+            .return_const(expected);
+        let credentials = CredentialsWithAccessBoundary::new_no_op(mock);
+        assert_eq!(credentials.requires_transport_security(), expected);
     }
 
     /// Makes the tests go faster.

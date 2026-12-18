@@ -2821,4 +2821,21 @@ mod tests {
 
         Ok(())
     }
+
+    #[tokio::test]
+    async fn requires_transport_security_is_true() -> anyhow::Result<()> {
+        let contents = json!({
+            "type": "external_account",
+            "audience": "//iam.googleapis.com/projects/123456/locations/global/workloadIdentityPools/pool/providers/provider",
+            "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+            "token_url": "https://sts.googleapis.com/v1/token",
+            "credential_source": {
+                "file": "/tmp/subject-token",
+            },
+        });
+
+        let credentials = Builder::new(contents).build()?;
+        assert!(credentials.requires_transport_security());
+        Ok(())
+    }
 }
