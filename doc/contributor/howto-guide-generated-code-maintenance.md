@@ -1,9 +1,9 @@
 # How-To Guide: Generated Code Maintenance
 
 This guide is intended for contributors to the `google-cloud-rust` SDK. It will
-walk you through the steps necessary to generate a new library, update libraries
-with new changes in the proto specifications, and refresh the generated code
-when the generator changes.
+walk you through the steps necessary to generate a new library, offboard a
+decommissioned library, update libraries with new changes in the proto
+specifications, and refresh the generated code when the generator changes.
 
 ## Prerequisites
 
@@ -86,6 +86,67 @@ If you still have issues, please contact librarian team.
    go list -m -json github.com/googleapis/librarian@main | jq -r '.Version'
    ```
 1. Send a PR to update the version field in [librarian.yaml].
+
+## Offboard a library
+
+When a Google Cloud service or API version is decommissioned, use
+`librarian offboard` to mark the library as offboarded and replace it with a
+minimal tombstone crate. Keeping a tombstoned crate in the repository ensures
+`librarian generate --all` continues to work after the upstream protos are
+removed from `googleapis`.
+
+Before offboarding, check for references to the crate in `librarian.yaml`
+(`package_dependencies`), `Cargo.toml` (`[workspace.dependencies]`), `src/`,
+`tests/`, and `guide/`. Resolve any active dependents first, and remove any
+obsolete `[workspace.dependencies]` or `package_dependencies` entries. Keep the
+crate path in `[workspace].members` in the root `Cargo.toml` so Cargo workspace
+commands continue to manage the tombstone crate.
+
+In this example we will use `google-cloud-beyondcorp-appconnections-v1`. Change
+the pattern as needed (you can pass either a library name or an API path such as
+`google/cloud/beyondcorp/appconnections/v1`):
+
+```bash
+library=google-cloud-beyondcorp-appconnections-v1
+git checkout -b chore-${library}-offboard
+V=$(go run github.com/googleapis/librarian/cmd/librarian@latest config get version)
+# Mark the library as offboarded in librarian.yaml
+go run github.com/googleapis/librarian/cmd/librarian@${V} offboard ${library}
+# Replace the crate with a minimal tombstone crate
+go run github.com/googleapis/librarian/cmd/librarian@${V} generate ${library}
+```
+
+- `librarian offboard` sets `offboarded: true` in `librarian.yaml`, removes
+  obsolete API, generation, and skip (`skip_generate`, `skip_release`)
+  configuration, preserves the fields needed for tombstoning (`version`,
+  `copyright_year`, `title_override`, and non-default `output`), and tidies
+  `librarian.yaml`.
+- `librarian generate` cleans the crate directory and writes a minimal,
+  zero-dependency tombstone crate (`Cargo.toml`, `README.md`, and `src/lib.rs`)
+  without reading upstream protos. It also removes `.repo-metadata.json` and old
+  generated sources, excludes the crate from `src/generated/_libraries.json`,
+  formats the crate, and updates `Cargo.lock`.
+
+Validate the changes, commit them, and open a PR:
+
+```bash
+typos
+cargo build -p ${library}
+cargo test -p ${library}
+cargo doc -p ${library}
+git add .
+git commit -m "chore(${library}): offboard library"
+```
+
+Do not manually bump `version` in `librarian.yaml` as part of the offboarding
+PR. On the next release, `librarian bump --all` detects changes in the
+tombstoned crate since the last release tag and automatically applies a breaking
+version bump (the next major version for `>= 1.0.0`, or the next minor version
+for `0.x`) so the tombstone is published once. Unreleased crates (with no
+`version` set) receive `publish = false` in `Cargo.toml` and are skipped by
+`bump` and `publish`. Once the tombstone version is published and tagged,
+subsequent `librarian bump --all` runs skip the offboarded crate as long as its
+files do not change.
 
 ## Update the code generation sources
 
@@ -376,7 +437,9 @@ git commit -m "feat(api/types): generate library"
 
 Sometimes it may be useful to re-generate an existing library, to test the
 generation step, practice before generating a new library, or to test the
-documentation.
+documentation. Note that these manual removal steps are only for temporarily
+testing local regeneration; to permanently remove a decommissioned library,
+follow [Offboard a library].
 
 We will use `websecurityscanner` as an example. Start by removing the existing
 library:
@@ -397,5 +460,6 @@ go run github.com/googleapis/librarian/cmd/librarian@main generate google-cloud-
 [add new dependency]: #add-new-dependency
 [generate new library]: #generate-new-library
 [librarian.yaml]: https://github.com/googleapis/google-cloud-rust/blob/main/librarian.yaml
+[offboard a library]: #offboard-a-library
 [sdk.yaml]: https://github.com/googleapis/librarian/blob/main/internal/serviceconfig/sdk.yaml
 [set up development environment]: /doc/contributor/howto-guide-set-up-development-environment.md
