@@ -32,9 +32,7 @@ use bytes::Bytes;
 use google_cloud_gax::backoff_policy::BackoffPolicyArg;
 use google_cloud_gax::error::rpc::Status;
 use google_cloud_gax::options::RequestOptions as GaxRequestOptions;
-use google_cloud_gax::options::internal::RequestOptionsExt as _;
 use google_cloud_gax::retry_policy::RetryPolicyArg;
-use http::HeaderMap;
 use std::error::Error as _;
 use std::mem::{replace, take};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
@@ -122,7 +120,6 @@ impl SingleUseReadOnlyTransactionBuilder {
                 ),
                 precommit_token_tracker: PrecommitTokenTracker::new_noop(),
                 transaction_tag: None,
-                begin_transaction_request_options: None,
                 affinity: None,
                 aborted_state: AbortedState::new_noop(),
             },
@@ -497,7 +494,6 @@ impl MultiUseReadOnlyTransactionBuilder {
                 transaction_selector: selector,
                 precommit_token_tracker: PrecommitTokenTracker::new_noop(),
                 transaction_tag: None,
-                begin_transaction_request_options: None,
                 affinity,
                 aborted_state: AbortedState::new_noop(),
             },
@@ -1188,7 +1184,6 @@ pub(crate) struct ReadContext {
     pub(crate) transaction_selector: ReadContextTransactionSelector,
     pub(crate) precommit_token_tracker: PrecommitTokenTracker,
     pub(crate) transaction_tag: Option<String>,
-    pub(crate) begin_transaction_request_options: Option<GaxRequestOptions>,
     pub(crate) affinity: Option<Arc<TransactionAffinity>>,
     pub(crate) aborted_state: AbortedState,
 }
@@ -1233,19 +1228,13 @@ impl ReadContext {
         &self,
         options: TransactionOptions,
         notify: Arc<Notify>,
-        fallback_options: GaxRequestOptions,
+        request_options: GaxRequestOptions,
         mutation_key: Option<Mutation>,
     ) -> Result<Bytes> {
         // Protect against cancellation or premature drop of the BeginTransaction future,
         // ensuring on_cancelled_starting safely transitions the state and notifies any waiters.
         let mut start_guard =
             LazyTransactionStartGuard::new(Some(self.transaction_selector.clone()));
-
-        // Merge any per-attempt options configured on the transaction builder with fallback options.
-        let request_options = merge_request_options(
-            fallback_options,
-            self.begin_transaction_request_options.as_ref(),
-        );
 
         // Execute the BeginTransaction RPC. The mutation key (if any) provides a routing hint
         // so the RPC is directed to the optimal split/leader server.
@@ -1307,66 +1296,6 @@ impl ReadContext {
 
     pub(crate) fn aborted_info(&self) -> Option<&AbortedInfo> {
         self.aborted_state.aborted_info()
-    }
-}
-
-/// Merges the configured fields from a `source` `RequestOptions` into a `destination` `RequestOptions`.
-/// Configured options in `source` will override those in `destination`.
-pub(crate) fn merge_request_options(
-    mut destination: GaxRequestOptions,
-    source: Option<&GaxRequestOptions>,
-) -> GaxRequestOptions {
-    let Some(source) = source else {
-        return destination;
-    };
-
-    if let Some(timeout) = source.attempt_timeout() {
-        destination.set_attempt_timeout(*timeout);
-    }
-    if let Some(retry) = source.retry_policy() {
-        destination.set_retry_policy(retry.clone());
-    }
-    if let Some(backoff) = source.backoff_policy() {
-        destination.set_backoff_policy(backoff.clone());
-    }
-    merge_request_headers(destination, source)
-}
-
-fn merge_request_headers(
-    mut destination: GaxRequestOptions,
-    source: &GaxRequestOptions,
-) -> GaxRequestOptions {
-    let Some(source_headers) = source
-        .get_extension::<HeaderMap>()
-        .filter(|headers| !headers.is_empty())
-    else {
-        return destination;
-    };
-
-    let Some(destination_headers) = destination.get_extension_mut::<HeaderMap>() else {
-        return destination.insert_extension(source_headers.clone());
-    };
-
-    merge_headers(destination_headers, source_headers);
-    destination
-}
-
-fn merge_headers(destination_headers: &mut HeaderMap, source_headers: &HeaderMap) {
-    if destination_headers.is_empty() {
-        *destination_headers = source_headers.clone();
-        return;
-    }
-
-    destination_headers.reserve(source_headers.len());
-    for name in source_headers.keys() {
-        let mut values = source_headers.get_all(name).iter();
-        let Some(first_value) = values.next() else {
-            continue;
-        };
-        destination_headers.insert(name.clone(), first_value.clone());
-        for additional_value in values {
-            destination_headers.append(name.clone(), additional_value.clone());
-        }
     }
 }
 
@@ -1490,7 +1419,6 @@ pub(crate) mod tests {
     use crate::model::ExecuteSqlRequest;
     use crate::model::transaction_selector::Selector as ModelSelector;
     use crate::read::ReadRequest;
-    use crate::request_id_interceptor::REQUEST_ID_HEADER;
     use crate::result_set::tests::adapt;
     use crate::result_set::tests::string_val;
     use crate::retry_policy::SpannerRetryPolicy;
@@ -1502,6 +1430,7 @@ pub(crate) mod tests {
     use google_cloud_gax::error::rpc::Status as GaxStatus;
     use google_cloud_gax::error::rpc::StatusDetails;
     use google_cloud_gax::exponential_backoff::{ExponentialBackoff, ExponentialBackoffBuilder};
+    use google_cloud_gax::options::internal::RequestOptionsExt as _;
     use google_cloud_gax::retry_policy::{NeverRetry, RetryPolicyExt};
     use google_cloud_gax::retry_state::RetryState;
     use google_cloud_rpc::model::RetryInfo;
@@ -4098,319 +4027,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn test_merge_request_options() {
-        // Case 1: Destination has values, source is empty (Destination preserved)
-        let mut dest = crate::RequestOptions::default();
-        dest.set_attempt_timeout(Duration::from_secs(2));
-        dest.set_retry_policy(NeverRetry);
-
-        // Source is None (Destination preserved)
-        let merged = merge_request_options(dest, None);
-
-        assert_eq!(*merged.attempt_timeout(), Some(Duration::from_secs(2)));
-        assert!(merged.retry_policy().is_some());
-
-        // Case 2: Source has overriding values, destination is empty (Source overrides)
-        let dest = crate::RequestOptions::default();
-
-        let mut source = crate::RequestOptions::default();
-        source.set_attempt_timeout(Duration::from_secs(5));
-        source.set_retry_policy(NeverRetry);
-
-        let merged = merge_request_options(dest, Some(&source));
-
-        assert_eq!(*merged.attempt_timeout(), Some(Duration::from_secs(5)));
-        assert!(merged.retry_policy().is_some());
-
-        // Case 3: Both have distinct custom headers (Headers must merge/combine)
-        let mut dest = crate::RequestOptions::default();
-        let mut dest_headers = HeaderMap::new();
-        dest_headers.insert(
-            HeaderName::from_static("x-goog-spanner-route-to-leader"),
-            HeaderValue::from_static("true"),
-        );
-        dest = dest.insert_extension(dest_headers);
-
-        let mut source = crate::RequestOptions::default();
-        let mut src_headers = HeaderMap::new();
-        src_headers.insert(
-            HeaderName::from_static("x-custom-header"),
-            HeaderValue::from_static("custom-value"),
-        );
-        source = source.insert_extension(src_headers);
-
-        let merged = merge_request_options(dest, Some(&source));
-        let merged_headers = merged
-            .get_extension::<HeaderMap>()
-            .expect("HeaderMap missing");
-
-        assert_eq!(
-            merged_headers
-                .get("x-goog-spanner-route-to-leader")
-                .expect("route to leader header should be present")
-                .to_str()
-                .expect("header value should be valid string"),
-            "true"
-        );
-        assert_eq!(
-            merged_headers
-                .get("x-custom-header")
-                .expect("custom header should be present")
-                .to_str()
-                .expect("header value should be valid string"),
-            "custom-value"
-        );
-        assert_eq!(
-            merged_headers
-                .get_all("x-goog-spanner-route-to-leader")
-                .iter()
-                .count(),
-            1,
-            "route to leader header should only appear once"
-        );
-        assert_eq!(
-            merged_headers.get_all("x-custom-header").iter().count(),
-            1,
-            "custom header should only appear once"
-        );
-
-        // Case 4: Overwriting existing header replaces value without duplicating key
-        let mut dest = crate::RequestOptions::default();
-        let mut dest_headers = HeaderMap::new();
-        dest_headers.insert(
-            HeaderName::from_static("x-custom-header"),
-            HeaderValue::from_static("original-value"),
-        );
-        dest = dest.insert_extension(dest_headers);
-
-        let mut source = crate::RequestOptions::default();
-        let mut src_headers = HeaderMap::new();
-        src_headers.insert(
-            HeaderName::from_static("x-custom-header"),
-            HeaderValue::from_static("overridden-value"),
-        );
-        source = source.insert_extension(src_headers);
-
-        let merged = merge_request_options(dest, Some(&source));
-        let merged_headers = merged
-            .get_extension::<HeaderMap>()
-            .expect("HeaderMap missing");
-
-        assert_eq!(
-            merged_headers.get_all("x-custom-header").iter().count(),
-            1,
-            "Overwritten header must only be present once"
-        );
-        assert_eq!(
-            merged_headers
-                .get("x-custom-header")
-                .expect("custom header present")
-                .to_str()
-                .expect("valid ascii"),
-            "overridden-value"
-        );
-
-        // Case 5: Source options is completely untouched (isolation)
-        let source_headers = source
-            .get_extension::<HeaderMap>()
-            .expect("source HeaderMap present");
-        assert_eq!(
-            source_headers
-                .get("x-custom-header")
-                .expect("source custom header present")
-                .to_str()
-                .expect("valid ascii"),
-            "overridden-value"
-        );
-        assert_eq!(
-            source_headers.len(),
-            1,
-            "source HeaderMap must remain isolated and unmodified"
-        );
-
-        // Case 6: Pure merge_request_options preserves all headers intact, including request ID header
-        let mut destination = RequestOptions::default();
-        let mut destination_headers = HeaderMap::new();
-        destination_headers.insert(
-            REQUEST_ID_HEADER.clone(),
-            HeaderValue::from_static("12345.1"),
-        );
-        destination_headers.insert(
-            HeaderName::from_static("x-goog-spanner-route-to-leader"),
-            HeaderValue::from_static("true"),
-        );
-        destination = destination.insert_extension(destination_headers);
-
-        let merged = merge_request_options(destination, None);
-        let merged_headers = merged
-            .get_extension::<HeaderMap>()
-            .expect("merged HeaderMap should be present");
-        assert_eq!(
-            merged_headers
-                .get(&REQUEST_ID_HEADER)
-                .expect("REQUEST_ID_HEADER should be preserved by pure merge_request_options")
-                .to_str()
-                .expect("valid ascii"),
-            "12345.1"
-        );
-        assert_eq!(
-            merged_headers
-                .get("x-goog-spanner-route-to-leader")
-                .expect("route to leader header should be preserved")
-                .to_str()
-                .expect("valid ascii"),
-            "true"
-        );
-    }
-
-    #[test]
-    fn merge_request_options_copies_source_headers_when_destination_has_no_headers() {
-        let destination = RequestOptions::default();
-        let mut source = RequestOptions::default();
-        let mut source_headers = HeaderMap::new();
-        source_headers.insert(
-            HeaderName::from_static("x-custom-header"),
-            HeaderValue::from_static("custom-value"),
-        );
-        source = source.insert_extension(source_headers);
-
-        let merged = merge_request_options(destination, Some(&source));
-        let merged_headers = merged
-            .get_extension::<HeaderMap>()
-            .expect("merged HeaderMap should be present");
-        assert_eq!(
-            merged_headers.get("x-custom-header"),
-            Some(&HeaderValue::from_static("custom-value")),
-            "custom header must be copied to empty destination options"
-        );
-    }
-
-    #[test]
-    fn merge_request_options_destination_empty_map_clones_bulk() {
-        let mut destination = RequestOptions::default();
-        destination = destination.insert_extension(HeaderMap::new());
-
-        let mut source = RequestOptions::default();
-        let mut source_headers = HeaderMap::new();
-        source_headers.insert(
-            HeaderName::from_static("x-custom-header"),
-            HeaderValue::from_static("custom-value"),
-        );
-        source = source.insert_extension(source_headers);
-
-        let merged = merge_request_options(destination, Some(&source));
-        let merged_headers = merged
-            .get_extension::<HeaderMap>()
-            .expect("merged HeaderMap should be present");
-        assert_eq!(
-            merged_headers.get("x-custom-header"),
-            Some(&HeaderValue::from_static("custom-value")),
-            "source headers should be cloned into empty destination map"
-        );
-    }
-
-    #[test]
-    fn merge_request_options_empty_source_headers_does_not_insert_extension() {
-        let destination = RequestOptions::default();
-        let mut source = RequestOptions::default();
-        let empty_headers = HeaderMap::new();
-        source = source.insert_extension(empty_headers);
-
-        let merged = merge_request_options(destination, Some(&source));
-        assert!(
-            merged.get_extension::<HeaderMap>().is_none(),
-            "empty source headers must not insert a redundant HeaderMap extension"
-        );
-    }
-
-    #[test]
-    fn merge_request_options_multi_valued_headers_preserved_consistently() {
-        let multi_header = HeaderName::from_static("x-multi-value");
-        let first_value = HeaderValue::from_static("first-value");
-        let second_value = HeaderValue::from_static("second-value");
-
-        let mut source_headers = HeaderMap::new();
-        source_headers.append(multi_header.clone(), first_value.clone());
-        source_headers.append(multi_header.clone(), second_value.clone());
-        let source = RequestOptions::default().insert_extension(source_headers);
-
-        // Case A: Destination has no initial headers.
-        let destination_empty = RequestOptions::default();
-        let merged_a = merge_request_options(destination_empty, Some(&source));
-        let headers_a = merged_a
-            .get_extension::<HeaderMap>()
-            .expect("headers should be present");
-        let values_a: Vec<_> = headers_a.get_all(&multi_header).iter().collect();
-        assert_eq!(
-            values_a,
-            vec![&first_value, &second_value],
-            "multi-valued headers must be preserved when destination was empty"
-        );
-
-        // Case B: Destination already has existing headers and an older value for the same key.
-        let mut destination_headers = HeaderMap::new();
-        destination_headers.insert(
-            HeaderName::from_static("x-existing-header"),
-            HeaderValue::from_static("existing-value"),
-        );
-        destination_headers.insert(
-            multi_header.clone(),
-            HeaderValue::from_static("old-stale-value"),
-        );
-        let destination_with_headers =
-            RequestOptions::default().insert_extension(destination_headers);
-
-        let merged_b = merge_request_options(destination_with_headers, Some(&source));
-        let headers_b = merged_b
-            .get_extension::<HeaderMap>()
-            .expect("headers should be present");
-        let values_b: Vec<_> = headers_b.get_all(&multi_header).iter().collect();
-        assert_eq!(
-            values_b,
-            vec![&first_value, &second_value],
-            "multi-valued headers must replace existing key values and preserve all items"
-        );
-        assert_eq!(
-            headers_b.get("x-existing-header"),
-            Some(&HeaderValue::from_static("existing-value")),
-            "existing headers on destination must be preserved"
-        );
-    }
-
-    #[test]
-    fn merge_request_options_multi_valued_destination_replaced_by_single_valued_source() {
-        let multi_header = HeaderName::from_static("x-replaced-header");
-        let mut destination_headers = HeaderMap::new();
-        destination_headers.append(
-            multi_header.clone(),
-            HeaderValue::from_static("initial-val-1"),
-        );
-        destination_headers.append(
-            multi_header.clone(),
-            HeaderValue::from_static("initial-val-2"),
-        );
-        let destination = RequestOptions::default().insert_extension(destination_headers);
-
-        let mut source_headers = HeaderMap::new();
-        source_headers.insert(
-            multi_header.clone(),
-            HeaderValue::from_static("replacement-val"),
-        );
-        let source = RequestOptions::default().insert_extension(source_headers);
-
-        let merged = merge_request_options(destination, Some(&source));
-        let merged_headers = merged
-            .get_extension::<HeaderMap>()
-            .expect("merged HeaderMap should be present");
-        let values: Vec<_> = merged_headers.get_all(&multi_header).iter().collect();
-        assert_eq!(
-            values,
-            vec![&HeaderValue::from_static("replacement-val")],
-            "all prior multi-values on destination must be replaced by single source value"
-        );
-    }
-
-    #[test]
     fn transaction_selector_failed_state_propagates_error() {
         let options = TransactionOptions {
             mode: Some(Mode::ReadWrite(Default::default())),
@@ -4470,7 +4086,6 @@ pub(crate) mod tests {
             transaction_selector: selector,
             precommit_token_tracker: crate::read_only_transaction::PrecommitTokenTracker::new(),
             transaction_tag: None,
-            begin_transaction_request_options: None,
             affinity: None,
             aborted_state: AbortedState::new_noop(),
         };
