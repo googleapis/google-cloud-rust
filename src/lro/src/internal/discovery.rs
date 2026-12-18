@@ -52,7 +52,9 @@ pub trait DiscoveryOperation {
 
     /// Returns the name of the operation.
     ///
-    /// It may be `None` in which case the polling loop stops.
+    /// The poller uses this name to query operations that have not completed.
+    /// An operation that is not done and returns `None` stops the polling loop
+    /// with a deserialization error, as the poller cannot query it again.
     fn name(&self) -> Option<&String>;
 
     /// Returns the error status of the operation, if any.
@@ -250,7 +252,16 @@ fn handle_polling_success<O>(o: O) -> (Option<String>, PollingResult<O, O>)
 where
     O: DiscoveryOperation,
 {
-    (o.name().cloned(), PollingResult::InProgress(Some(o)))
+    let Some(name) = o.name().cloned() else {
+        // Without a name the poller cannot query the operation again. Returning
+        // `InProgress` would make `poll()` return `None` on the next call, which
+        // `until_done()` assumes never happens before completion.
+        return (
+            None,
+            PollingResult::Completed(Err(Error::deser("in-progress operation has no name"))),
+        );
+    };
+    (Some(name), PollingResult::InProgress(Some(o)))
 }
 
 #[cfg(test)]
@@ -374,6 +385,26 @@ mod tests {
                 got,
                 Err(ref e) if e.status() == Some(&permanent_status())
             ),
+            "{got:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn poller_until_done_without_name() {
+        let start = || async move { Ok(TestOperation::default()) };
+        let query = async |_name| -> Result<TestOperation> {
+            panic!("query should not be called for an operation without a name");
+        };
+        let got = new_discovery_poller(
+            Arc::new(AlwaysContinue),
+            Arc::new(test_backoff()),
+            start,
+            query,
+        )
+        .until_done()
+        .await;
+        assert!(
+            matches!(got, Err(ref e) if e.is_deserialization()),
             "{got:?}"
         );
     }
