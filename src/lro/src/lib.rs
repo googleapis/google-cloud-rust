@@ -169,22 +169,27 @@ pub trait Poller<ResponseType, MetadataType>: Send + sealed::Poller {
 ///
 /// This encapsulates the common loop of repeatedly calling `poll()`, querying backoff/error policies,
 /// updating the `PollingState`, sleeping between attempts, and handling final completion.
-async fn until_done<P, R, M>(mut poller: P) -> Result<R>
+// TODO(https://github.com/googleapis/google-cloud-rust/issues/7744): switch
+// back to `async fn` once nightly E0311 is fixed.
+#[allow(clippy::manual_async_fn)]
+fn until_done<P, R, M>(mut poller: P) -> impl Future<Output = Result<R>> + Send
 where
     P: Poller<R, M> + Send,
 {
-    let mut state = PollingState::default();
-    loop {
-        match Box::pin(poller.poll()).await {
-            Some(PollingResult::Completed(r)) => return r,
-            Some(PollingResult::InProgress(_)) => (),
-            Some(PollingResult::PollingError(_)) => (),
-            // `poll()` only returns `None` after it returned `Polling::Completed`
-            // therefore this is never reached.
-            None => unreachable!("loop should exit via the `Completed` branch vs. this line"),
-        };
-        state.attempt_count += 1;
-        Box::pin(poller.backoff(&state)).await;
+    async move {
+        let mut state = PollingState::default();
+        loop {
+            match Box::pin(poller.poll()).await {
+                Some(PollingResult::Completed(r)) => return r,
+                Some(PollingResult::InProgress(_)) => (),
+                Some(PollingResult::PollingError(_)) => (),
+                // `poll()` only returns `None` after it returned
+                // `Polling::Completed` therefore this is never reached.
+                None => unreachable!("loop should exit via the `Completed` branch vs. this line"),
+            };
+            state.attempt_count += 1;
+            Box::pin(poller.backoff(&state)).await;
+        }
     }
 }
 
