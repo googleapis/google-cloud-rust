@@ -18,7 +18,8 @@ use crate::error::{SpannerInternalError, aborted_due_to_failed_initial_statement
 use crate::model::transaction_options::{Mode, ReadOnly};
 use crate::model::transaction_selector::Selector;
 use crate::model::{
-    BeginTransactionRequest, Mutation, Transaction, TransactionOptions, TransactionSelector,
+    BeginTransactionRequest, Mutation, RequestOptions as ProtoRequestOptions, Transaction,
+    TransactionOptions, TransactionSelector,
 };
 use crate::precommit::PrecommitTokenTracker;
 use crate::read::ReadRequest;
@@ -119,7 +120,6 @@ impl SingleUseReadOnlyTransactionBuilder {
                     None,
                 ),
                 precommit_token_tracker: PrecommitTokenTracker::new_noop(),
-                transaction_tag: None,
                 affinity: None,
                 aborted_state: AbortedState::new_noop(),
             },
@@ -171,7 +171,7 @@ impl SingleUseReadOnlyTransaction {
     /// # }
     /// ```
     pub async fn execute_query(&self, statement: impl Into<Statement>) -> Result<ResultSet> {
-        self.context.execute_query(statement, None).await
+        self.context.execute_query(statement, None, None).await
     }
 
     /// Reads rows from the database using key lookups and scans, as a simple key/value style alternative to execute_query.
@@ -206,7 +206,7 @@ impl SingleUseReadOnlyTransaction {
     /// # }
     /// ```
     pub async fn execute_read(&self, read: impl Into<ReadRequest>) -> Result<ResultSet> {
-        self.context.execute_read(read).await
+        self.context.execute_read(read, None).await
     }
 }
 
@@ -493,7 +493,6 @@ impl MultiUseReadOnlyTransactionBuilder {
                 client: self.client,
                 transaction_selector: selector,
                 precommit_token_tracker: PrecommitTokenTracker::new_noop(),
-                transaction_tag: None,
                 affinity,
                 aborted_state: AbortedState::new_noop(),
             },
@@ -567,7 +566,7 @@ impl MultiUseReadOnlyTransaction {
     /// read-only transaction to continue executing subsequent statements after an initial statement failure,
     /// configure `BeginTransactionOption::ExplicitBegin` when building the transaction.
     pub async fn execute_query(&self, statement: impl Into<Statement>) -> Result<ResultSet> {
-        self.context.execute_query(statement, None).await
+        self.context.execute_query(statement, None, None).await
     }
 
     /// Reads rows from the database using key lookups and scans, as a simple key/value style alternative to execute_query.
@@ -609,7 +608,7 @@ impl MultiUseReadOnlyTransaction {
     /// read-only transaction to continue executing subsequent statements after an initial statement failure,
     /// configure `BeginTransactionOption::ExplicitBegin` when building the transaction.
     pub async fn execute_read(&self, read: impl Into<ReadRequest>) -> Result<ResultSet> {
-        self.context.execute_read(read).await
+        self.context.execute_read(read, None).await
     }
 
     /// Returns a reference to the transaction channel affinity handle, if set.
@@ -624,7 +623,7 @@ pub(crate) async fn execute_begin_transaction<'a>(
     client: &DatabaseClient,
     session_name: String,
     options: TransactionOptions,
-    transaction_tag: Option<String>,
+    transaction_tag: Option<&str>,
     channel_target: impl Into<ChannelTarget<'a>>,
     request_options: GaxRequestOptions,
     mutation_key: Option<Mutation>,
@@ -634,8 +633,8 @@ pub(crate) async fn execute_begin_transaction<'a>(
         .set_options(options)
         .set_or_clear_mutation_key(mutation_key);
     if let Some(tag) = transaction_tag {
-        request = request
-            .set_request_options(crate::model::RequestOptions::default().set_transaction_tag(tag));
+        request =
+            request.set_request_options(ProtoRequestOptions::default().set_transaction_tag(tag));
     }
 
     let response = client
@@ -1177,36 +1176,34 @@ impl Default for AbortedState {
     }
 }
 
+/// Amends the given request options with the transaction tag if present.
+///
+/// If no `transaction_tag` is provided, the given `RequestOptions` is returned unchanged.
+/// Otherwise, the tag is applied to the existing `RequestOptions` (or a new one is created
+/// if `None` was passed in).
+pub(crate) fn amend_transaction_tag(
+    mut options: Option<ProtoRequestOptions>,
+    transaction_tag: Option<&str>,
+) -> Option<ProtoRequestOptions> {
+    if let Some(tag) = transaction_tag {
+        options
+            .get_or_insert_with(ProtoRequestOptions::default)
+            .transaction_tag = tag.to_owned();
+    }
+    options
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct ReadContext {
     pub(crate) session_name: String,
     pub(crate) client: DatabaseClient,
     pub(crate) transaction_selector: ReadContextTransactionSelector,
     pub(crate) precommit_token_tracker: PrecommitTokenTracker,
-    pub(crate) transaction_tag: Option<String>,
     pub(crate) affinity: Option<Arc<TransactionAffinity>>,
     pub(crate) aborted_state: AbortedState,
 }
 
 impl ReadContext {
-    /// Amends the given request options with the transaction tag if present.
-    ///
-    /// This method returns the `RequestOptions` that should be used for the request.
-    /// If no `transaction_tag` has been set, the given `RequestOptions` is returned unchanged.
-    /// If a `transaction_tag` has been set, the given `RequestOptions` is modified to include the tag
-    /// (or a new `RequestOptions` is created if `None` was passed in).
-    pub(crate) fn amend_request_options(
-        &self,
-        mut options: Option<crate::model::RequestOptions>,
-    ) -> Option<crate::model::RequestOptions> {
-        if let Some(tag) = &self.transaction_tag {
-            options
-                .get_or_insert_with(crate::model::RequestOptions::default)
-                .transaction_tag = tag.clone();
-        }
-        options
-    }
-
     /// Explicitly executes a `BeginTransaction` RPC for a transaction being committed.
     ///
     /// When using `BeginTransactionOption::InlineBegin` (the default), transactions normally inline
@@ -1229,6 +1226,7 @@ impl ReadContext {
         options: TransactionOptions,
         notify: Arc<Notify>,
         request_options: GaxRequestOptions,
+        transaction_tag: Option<&str>,
         mutation_key: Option<Mutation>,
     ) -> Result<Bytes> {
         // Protect against cancellation or premature drop of the BeginTransaction future,
@@ -1242,7 +1240,7 @@ impl ReadContext {
             &self.client,
             self.session_name.clone(),
             options,
-            self.transaction_tag.clone(),
+            transaction_tag,
             &self.affinity,
             request_options,
             mutation_key,
@@ -1281,7 +1279,6 @@ impl ReadContext {
     }
 
     /// Returns a reference to the transaction channel affinity handle, if set.
-    #[allow(dead_code)]
     pub(crate) fn affinity(&self) -> Option<&TransactionAffinity> {
         self.affinity.as_deref()
     }
@@ -1356,6 +1353,7 @@ impl ReadContext {
         &self,
         statement: impl Into<Statement>,
         seqno: Option<i64>,
+        transaction_tag: Option<&str>,
     ) -> impl Future<Output = Result<ResultSet>> + Send {
         let mut statement = statement.into();
         Box::pin(async move {
@@ -1369,7 +1367,8 @@ impl ReadContext {
                 .set_session(self.session_name.clone())
                 .set_transaction(selector)
                 .set_seqno(seqno.unwrap_or(0));
-            request.request_options = self.amend_request_options(request.request_options);
+            request.request_options =
+                amend_transaction_tag(request.request_options, transaction_tag);
 
             execute_stream_with_retry!(
                 self,
@@ -1386,6 +1385,7 @@ impl ReadContext {
     pub(crate) fn execute_read(
         &self,
         read: impl Into<ReadRequest>,
+        transaction_tag: Option<&str>,
     ) -> impl Future<Output = Result<ResultSet>> + Send {
         let mut read = read.into();
         Box::pin(async move {
@@ -1398,7 +1398,8 @@ impl ReadContext {
                 .into_request()
                 .set_session(self.session_name.clone())
                 .set_transaction(selector);
-            request.request_options = self.amend_request_options(request.request_options);
+            request.request_options =
+                amend_transaction_tag(request.request_options, transaction_tag);
 
             execute_stream_with_retry!(
                 self,
@@ -4085,7 +4086,6 @@ pub(crate) mod tests {
             client: db_client,
             transaction_selector: selector,
             precommit_token_tracker: crate::read_only_transaction::PrecommitTokenTracker::new(),
-            transaction_tag: None,
             affinity: None,
             aborted_state: AbortedState::new_noop(),
         };
