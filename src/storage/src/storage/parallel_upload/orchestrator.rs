@@ -1179,7 +1179,7 @@ mod tests {
 
         // Assert.
         assert!(abort_called.load(Ordering::SeqCst));
-        assert!(start.elapsed() >= ABORT_TIMEOUT, "{:?}", start.elapsed());
+        assert_eq!(start.elapsed(), Duration::from_secs(10));
         assert_eq!(err.status(), permanent_error().status());
     }
 
