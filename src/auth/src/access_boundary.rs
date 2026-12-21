@@ -27,7 +27,7 @@ use google_cloud_gax::error::Error as GaxError;
 use google_cloud_gax::exponential_backoff::ExponentialBackoff;
 use google_cloud_gax::retry_loop_internal::retry_loop;
 use google_cloud_gax::retry_policy::{Aip194Strict, RetryPolicy, RetryPolicyExt};
-use google_cloud_gax::retry_throttler::{AdaptiveThrottler, RetryThrottlerArg};
+use google_cloud_gax::retry_throttler::{NeverThrottle, RetryThrottlerArg};
 use http::header::AUTHORIZATION;
 use http::{Extensions, HeaderMap, HeaderValue};
 use reqwest::Client;
@@ -549,7 +549,7 @@ where
         let client = client().map_err(GaxError::io)?;
         let sleep = async |d| tokio::time::sleep(d).await;
 
-        let retry_throttler: RetryThrottlerArg = AdaptiveThrottler::default().into();
+        let retry_throttler: RetryThrottlerArg = NeverThrottle.into();
         let creds = self.credentials;
         let url = self.url;
         let inner = async move |d| {

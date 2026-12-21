@@ -700,9 +700,9 @@ impl Builder {
     ///
     /// Advanced applications may want to configure a retry throttler to
     /// [Address Cascading Failures] and when [Handling Overload] conditions.
-    /// The authentication library throttles its retry loop, using a policy to
-    /// control the throttling algorithm. Use this method to fine tune or
-    /// customize the default retry throttler.
+    /// By default, the authentication library does not throttle its retry loop
+    /// ([NeverThrottle][google_cloud_gax::retry_throttler::NeverThrottle]). Use
+    /// this method to opt in to a retry throttler.
     ///
     /// [Handling Overload]: https://sre.google/sre-book/handling-overload/
     /// [Address Cascading Failures]: https://sre.google/sre-book/addressing-cascading-failures/
@@ -1379,9 +1379,9 @@ impl ProgrammaticBuilder {
     ///
     /// Advanced applications may want to configure a retry throttler to
     /// [Address Cascading Failures] and when [Handling Overload] conditions.
-    /// The authentication library throttles its retry loop, using a policy to
-    /// control the throttling algorithm. Use this method to fine tune or
-    /// customize the default retry throttler.
+    /// By default, the authentication library does not throttle its retry loop
+    /// ([NeverThrottle][google_cloud_gax::retry_throttler::NeverThrottle]). Use
+    /// this method to opt in to a retry throttler.
     ///
     /// [Handling Overload]: https://sre.google/sre-book/handling-overload/
     /// [Address Cascading Failures]: https://sre.google/sre-book/addressing-cascading-failures/
