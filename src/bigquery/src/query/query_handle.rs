@@ -111,6 +111,14 @@ impl Query {
         options: RequestOptions,
     ) -> Self {
         let completed = query_response.job_complete.unwrap_or(false);
+        let arrow_table_schema = if query_response.schema.is_none()
+            && let Some(ResultsSchema::ArrowSchema(schema)) = &query_response.results_schema
+            && !schema.serialized_schema.is_empty()
+        {
+            crate::query::schema::table_schema_from_arrow_bytes(&schema.serialized_schema).ok()
+        } else {
+            None
+        };
         let cached_data = if let Some(ResultsSchema::ArrowSchema(schema)) =
             query_response.results_schema.take()
         {
@@ -126,7 +134,10 @@ impl Query {
             let cached_rows = VecDeque::from(std::mem::take(&mut query_response.rows));
             Some(CachedData::Rows(cached_rows))
         };
-        let metadata = QueryMetadata::from(query_response);
+        let mut metadata = QueryMetadata::from(query_response);
+        if metadata.schema.is_none() {
+            metadata.schema = arrow_table_schema;
+        }
         Self {
             job_service,
             read_client,
@@ -1748,6 +1759,7 @@ mod tests {
             RequestOptions::default(),
         );
 
+        assert!(query.metadata().schema.is_none());
         match query.cached_data {
             Some(CachedData::Arrow {
                 serialized_record_batch,
@@ -1758,5 +1770,84 @@ mod tests {
             }
             other => panic!("expected CachedData::Arrow, got {other:?}"),
         }
+    }
+
+    #[tokio::test]
+    async fn test_from_query_response_populates_metadata_schema_from_arrow() -> TestResult {
+        use arrow::datatypes::{DataType, Field, Schema as ArrowSchemaDef};
+        use arrow::ipc::writer::StreamWriter;
+
+        let arrow_schema = Arc::new(ArrowSchemaDef::new(vec![
+            Field::new("id", DataType::Int64, false),
+            Field::new("name", DataType::Utf8, true),
+        ]));
+        let mut schema_buf = Vec::new();
+        let _ = StreamWriter::try_new(&mut schema_buf, &arrow_schema)?;
+
+        let job_service = create_job_service(MockJobService::new());
+        let query_res = QueryResponse::new()
+            .set_job_complete(true)
+            .set_arrow_schema(ArrowSchema::new().set_serialized_schema(Bytes::from(schema_buf)));
+
+        let query = Query::from_query_response(
+            job_service,
+            query_res,
+            None,
+            None,
+            None,
+            RequestOptions::default(),
+        );
+
+        let expected = TableSchema::new().set_fields([
+            TableFieldSchema::new()
+                .set_name("id")
+                .set_type("INTEGER")
+                .set_mode("REQUIRED"),
+            TableFieldSchema::new()
+                .set_name("name")
+                .set_type("STRING")
+                .set_mode("NULLABLE"),
+        ]);
+        assert_eq!(query.metadata().schema, Some(expected.clone()));
+
+        let completed = query.until_done().await?;
+        assert_eq!(completed.metadata().schema, Some(expected));
+        Ok(())
+    }
+
+    #[test]
+    fn test_from_query_response_keeps_existing_table_schema_over_arrow() -> TestResult {
+        use arrow::datatypes::{DataType, Field, Schema as ArrowSchemaDef};
+        use arrow::ipc::writer::StreamWriter;
+
+        let arrow_schema = Arc::new(ArrowSchemaDef::new(vec![Field::new(
+            "from_arrow",
+            DataType::Int64,
+            false,
+        )]));
+        let mut schema_buf = Vec::new();
+        let _ = StreamWriter::try_new(&mut schema_buf, &arrow_schema)?;
+
+        let server_schema = TableSchema::new().set_fields([TableFieldSchema::new()
+            .set_name("from_server")
+            .set_type("STRING")
+            .set_mode("NULLABLE")]);
+
+        let job_service = create_job_service(MockJobService::new());
+        let query_res = QueryResponse::new()
+            .set_job_complete(true)
+            .set_schema(server_schema.clone())
+            .set_arrow_schema(ArrowSchema::new().set_serialized_schema(Bytes::from(schema_buf)));
+
+        let query = Query::from_query_response(
+            job_service,
+            query_res,
+            None,
+            None,
+            None,
+            RequestOptions::default(),
+        );
+        assert_eq!(query.metadata().schema, Some(server_schema));
+        Ok(())
     }
 }
