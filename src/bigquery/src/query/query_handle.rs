@@ -698,6 +698,8 @@ mod tests {
     use crate::query::tests::{
         MockJobService, create_job_service, create_read_client, create_test_backoff_policy,
     };
+    use arrow::datatypes::{DataType, Field, Schema as ArrowSchemaDef};
+    use arrow::ipc::writer::StreamWriter;
     use google_cloud_bigquery_v2::model::{
         ArrowRecordBatch, ArrowSchema, ErrorProto, GetQueryResultsResponse, Job, JobConfiguration,
         JobReference, QueryResponse, TableFieldSchema, TableSchema,
@@ -1774,9 +1776,6 @@ mod tests {
 
     #[tokio::test]
     async fn test_from_query_response_populates_metadata_schema_from_arrow() -> TestResult {
-        use arrow::datatypes::{DataType, Field, Schema as ArrowSchemaDef};
-        use arrow::ipc::writer::StreamWriter;
-
         let arrow_schema = Arc::new(ArrowSchemaDef::new(vec![
             Field::new("id", DataType::Int64, false),
             Field::new("name", DataType::Utf8, true),
@@ -1817,9 +1816,6 @@ mod tests {
 
     #[test]
     fn test_from_query_response_keeps_existing_table_schema_over_arrow() -> TestResult {
-        use arrow::datatypes::{DataType, Field, Schema as ArrowSchemaDef};
-        use arrow::ipc::writer::StreamWriter;
-
         let arrow_schema = Arc::new(ArrowSchemaDef::new(vec![Field::new(
             "from_arrow",
             DataType::Int64,
