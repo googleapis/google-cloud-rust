@@ -229,6 +229,69 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn http_destination_at_creation() -> Result<()> {
+        use crate::observability::{
+            ClientRequestAttributes, DestinationAttributes, ResourceDestination,
+        };
+        use std::sync::Arc;
+
+        // Arrange.
+        let request = reqwest::Request::new(Method::GET, "https://example.com/".parse().unwrap());
+        let resource = ResourceDestination::default()
+            .set_id("resolved")
+            .set_location("us-east1");
+        for (destination, id, location) in [
+            (
+                Some(DestinationAttributes::Known(resource)),
+                Some("resolved"),
+                Some("us-east1"),
+            ),
+            (
+                Some(DestinationAttributes::Deferred(Arc::new(
+                    ResourceDestination::default,
+                ))),
+                None,
+                None,
+            ),
+            (None, Some("legacy"), None),
+        ] {
+            let layer = TestLayer::initialize();
+            let recorder = RequestRecorder::new(TEST_INFO);
+            recorder.on_client_request(
+                ClientRequestAttributes::default().set_resource_name("legacy".into()),
+            );
+            if let Some(destination) = destination {
+                recorder.on_resource_destination(destination);
+            }
+
+            // Act.
+            let attempt = recorder
+                .scope(async {
+                    Ok(create_http_attempt_span(
+                        &request,
+                        &RequestOptions::default(),
+                        None,
+                        0,
+                    ))
+                })
+                .await?;
+            let fields = http_request_attributes(&layer);
+
+            // Assert.
+            assert_eq!(
+                fields.get(GCP_RESOURCE_DESTINATION_ID).cloned(),
+                id.map(Into::into)
+            );
+            assert_eq!(
+                fields.get(GCP_RESOURCE_DESTINATION_LOCATION).cloned(),
+                location.map(Into::into)
+            );
+            drop(attempt);
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn test_create_span_attributes() {
         let guard = TestLayer::initialize();
         let request =

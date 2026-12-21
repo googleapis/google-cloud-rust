@@ -12,6 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#[cfg(test)]
+mod tests;
+
 use crate::observability::{GCP_RESOURCE_DESTINATION_ID, GCP_RESOURCE_DESTINATION_LOCATION};
 use std::fmt;
 use std::sync::Arc;

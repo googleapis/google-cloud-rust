@@ -944,6 +944,71 @@ mod tests {
     };
 
     #[tokio::test]
+    async fn cancelled_http_destination() -> TestResult {
+        use crate::observability::{
+            ClientRequestAttributes, DestinationAttributes, GCP_RESOURCE_DESTINATION_ID,
+            GCP_RESOURCE_DESTINATION_LOCATION, ResourceDestination,
+        };
+        use google_cloud_test_utils::test_layer::TestLayer;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        // Arrange. Keep both attempts pending without spawning a server.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let url = format!("http://{}/", listener.local_addr()?);
+        let mut config = ClientConfig::default();
+        config.cred = Some(Anonymous::new().build());
+        let client = ReqwestClient::new(config, &url).await?;
+        let recorder = RequestRecorder::new(TEST_INSTRUMENTATION_INFO);
+        recorder.on_client_request(
+            ClientRequestAttributes::default().set_resource_name("legacy".into()),
+        );
+        let calls = Arc::new(AtomicUsize::new(0));
+        let count = calls.clone();
+        recorder.on_resource_destination(DestinationAttributes::Deferred(Arc::new(move || {
+            count.fetch_add(1, Ordering::Relaxed);
+            ResourceDestination::default()
+                .set_id("resolved")
+                .set_location("us-east1")
+        })));
+
+        // Act. Cancel each live path after the request starts.
+        let layer = TestLayer::initialize();
+        let options = RequestOptions::default();
+        let request = || client.inner.get(&url).build();
+        let mut execute = Box::pin(recorder.clone().scope(client.execute_http_traced(
+            request()?,
+            options.clone(),
+            AttemptInfo::new(0),
+        )));
+        assert!(futures::poll!(&mut execute).is_pending());
+        assert_eq!(calls.load(Ordering::Relaxed), 0);
+        drop(execute);
+        assert_eq!(calls.load(Ordering::Relaxed), 1);
+        let mut attempt =
+            Box::pin(recorder.scope(client.request_attempt_traced(request()?, &options, 1)));
+        assert!(futures::poll!(&mut attempt).is_pending());
+        assert_eq!(calls.load(Ordering::Relaxed), 1);
+        drop(attempt);
+
+        // Assert.
+        assert_eq!(calls.load(Ordering::Relaxed), 2);
+        let spans = TestLayer::capture(&layer);
+        let attempts = spans.iter().filter(|s| s.name == "http_request");
+        assert_eq!(attempts.clone().count(), 2);
+        for span in attempts {
+            assert_eq!(
+                span.attributes[GCP_RESOURCE_DESTINATION_ID],
+                "resolved".into()
+            );
+            assert_eq!(
+                span.attributes[GCP_RESOURCE_DESTINATION_LOCATION],
+                "us-east1".into()
+            );
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn reqwest_client_new() {
         let config = ClientConfig::default();
         let client = ReqwestClient::new(config, "https://test.googleapis.com")
