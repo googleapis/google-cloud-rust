@@ -372,6 +372,35 @@ pub(crate) fn debug_common_object_request_params(
     params.as_ref().map(DebugCommonObjectRequestParams)
 }
 
+/// Formats a proto `CommonObjectRequestParams` with `"[censored]"` for its
+/// encryption key bytes.
+pub(crate) struct DebugProtoCommonObjectRequestParams<'a>(
+    pub(crate) &'a crate::google::storage::v2::CommonObjectRequestParams,
+);
+
+impl std::fmt::Debug for DebugProtoCommonObjectRequestParams<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let crate::google::storage::v2::CommonObjectRequestParams {
+            encryption_algorithm,
+            encryption_key_bytes: _,
+            encryption_key_sha256_bytes,
+        } = self.0;
+        f.debug_struct("CommonObjectRequestParams")
+            .field("encryption_algorithm", encryption_algorithm)
+            .field("encryption_key_bytes", &"[censored]")
+            .field("encryption_key_sha256_bytes", encryption_key_sha256_bytes)
+            .finish()
+    }
+}
+
+/// Wraps optional proto request parameters so [`Debug`][std::fmt::Debug]
+/// formats the encryption key bytes as `"[censored]"`.
+pub(crate) fn debug_proto_common_object_request_params(
+    params: &Option<crate::google::storage::v2::CommonObjectRequestParams>,
+) -> Option<DebugProtoCommonObjectRequestParams<'_>> {
+    params.as_ref().map(DebugProtoCommonObjectRequestParams)
+}
+
 /// Formats a [`ReadObjectRequest`][crate::model::ReadObjectRequest] with
 /// `"[censored]"` for its encryption key bytes.
 pub(crate) struct DebugReadObjectRequest<'a>(pub(crate) &'a crate::model::ReadObjectRequest);
@@ -685,6 +714,36 @@ pub(crate) mod tests {
                 "encryption_key_bytes: b\"\"",
                 "encryption_key_bytes: \"[censored]\""
             )
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn test_debug_proto_common_object_request_params_debug() -> Result {
+        // Arrange
+        let sha256 = bytes::Bytes::copy_from_slice(Sha256::digest(TEST_CSEK_KEY).as_slice());
+        let proto_params = crate::google::storage::v2::CommonObjectRequestParams {
+            encryption_algorithm: "AES256".to_string(),
+            encryption_key_bytes: bytes::Bytes::copy_from_slice(&TEST_CSEK_KEY),
+            encryption_key_sha256_bytes: sha256.clone(),
+        };
+
+        // Act & Assert: `None` formats cleanly without a placeholder.
+        let none = format!("{:?}", debug_proto_common_object_request_params(&None));
+        assert_eq!(none, "None");
+
+        // Act & Assert: `Some` formats key bytes as a placeholder while keeping other fields.
+        let some = Some(proto_params);
+        let wrapped = debug_proto_common_object_request_params(&some);
+        assert_debug_omits_key(&wrapped);
+        let compact = format!("{wrapped:?}");
+        assert!(
+            compact.contains("encryption_algorithm: \"AES256\""),
+            "{compact}"
+        );
+        assert!(
+            compact.contains(&format!("encryption_key_sha256_bytes: {sha256:?}")),
+            "{compact}"
         );
         Ok(())
     }
