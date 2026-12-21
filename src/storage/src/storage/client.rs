@@ -852,11 +852,6 @@ impl ClientBuilder {
 
     /// Enables observability signals for the client.
     ///
-    /// This is equivalent to [with_tracing_enabled(true)][Self::with_tracing_enabled].
-    /// If you call both methods, the last call wins. Environment variables
-    /// override this setting. The "Environment variables" section below
-    /// describes the precedence rules.
-    ///
     /// # Example
     /// ```
     /// # use google_cloud_storage::client::Storage;
@@ -873,6 +868,11 @@ impl ClientBuilder {
     /// //     opentelemetry::global::set_meter_provider(provider.clone());
     /// # Ok(()) }
     /// ```
+    ///
+    /// This is equivalent to [with_tracing_enabled(true)][Self::with_tracing_enabled].
+    /// If you call both methods, the last call wins. Environment variables
+    /// override this setting. The "Environment variables" section below
+    /// describes the precedence rules.
     ///
     /// <div class="warning">
     ///
@@ -917,7 +917,8 @@ impl ClientBuilder {
     ///
     /// 1. `GOOGLE_CLOUD_RUST_STORAGE_ENABLE_TRACES`: `true` or `1` enables the
     ///    signals. `false` or `0` disables them. An empty value is ignored. Any
-    ///    other value is ignored, and the client logs a warning once.
+    ///    other value is ignored, and the client logs a warning once per
+    ///    process.
     /// 1. `GOOGLE_CLOUD_RUST_LOGGING`: `true` enables the signals. `false`
     ///    disables them. Any other value is ignored.
     /// 1. The last call to [with_tracing()][Self::with_tracing] or
@@ -939,15 +940,6 @@ impl ClientBuilder {
 
     /// Enables or disables observability signals for the client.
     ///
-    /// `with_tracing_enabled(true)` is equivalent to
-    /// [with_tracing()][Self::with_tracing]. `with_tracing_enabled(false)`
-    /// disables the signals. If you call both methods, the last call wins.
-    ///
-    /// The `GOOGLE_CLOUD_RUST_STORAGE_ENABLE_TRACES` and
-    /// `GOOGLE_CLOUD_RUST_LOGGING` environment variables override this
-    /// setting. See [with_tracing()][Self::with_tracing] for the precedence
-    /// rules, and for a description of the signals.
-    ///
     /// # Example
     /// ```
     /// # use google_cloud_storage::client::Storage;
@@ -960,6 +952,15 @@ impl ClientBuilder {
     ///     .await?;
     /// # Ok(()) }
     /// ```
+    ///
+    /// `with_tracing_enabled(true)` is equivalent to
+    /// [with_tracing()][Self::with_tracing]. `with_tracing_enabled(false)`
+    /// disables the signals. If you call both methods, the last call wins.
+    ///
+    /// The `GOOGLE_CLOUD_RUST_STORAGE_ENABLE_TRACES` and
+    /// `GOOGLE_CLOUD_RUST_LOGGING` environment variables override this
+    /// setting. See [with_tracing()][Self::with_tracing] for the precedence
+    /// rules, and for a description of the signals.
     pub fn with_tracing_enabled(mut self, enabled: bool) -> Self {
         self.o11y.tracing = Some(enabled);
         self.config.tracing = enabled;
