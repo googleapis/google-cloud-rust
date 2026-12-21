@@ -903,7 +903,7 @@ mod tests {
             read_mask: Some(prost_types::FieldMask {
                 paths: vec!["name".into()],
             }),
-            read_handle: Some(crate::google::storage::v2::BidiReadHandle {
+            read_handle: Some(BidiReadHandle {
                 handle: bytes::Bytes::from_static(b"test-handle"),
             }),
             routing_token: Some("test-routing-token".into()),
