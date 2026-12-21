@@ -16,6 +16,7 @@ use crate::error::ConvertError;
 use crate::error::RowError;
 use crate::query::ColumnIndex;
 use crate::query::from_sql::SqlValueInner;
+use crate::query::schema::ArrowExtension;
 use crate::query::{FromSql, SqlValue};
 use arrow::array::{
     ArrayRef, as_large_list_array, as_list_array, as_primitive_array, as_struct_array,
@@ -141,8 +142,6 @@ impl RecordBatchSource for ArrowReader {
     }
 }
 
-use crate::query::schema::ArrowExtension;
-
 /// A reference to a single cell within an Arrow array.
 #[derive(Clone, Debug)]
 pub(crate) struct ArrowCell {
@@ -160,16 +159,6 @@ impl PartialEq for ArrowCell {
 }
 
 impl ArrowCell {
-    /// Creates a new `ArrowCell`.
-    #[cfg(test)]
-    pub(crate) fn new(array: ArrayRef, row_idx: usize) -> Self {
-        Self {
-            array,
-            row_idx,
-            extension: None,
-        }
-    }
-
     /// Creates a new `ArrowCell` for a column in a `RecordBatch`, preserving
     /// BigQuery extension metadata from the batch schema.
     pub(crate) fn from_batch(batch: &RecordBatch, col_idx: usize, row_idx: usize) -> Option<Self> {
@@ -739,8 +728,20 @@ mod tests {
     use arrow::buffer::{NullBuffer, OffsetBuffer};
     use arrow::datatypes::{DataType, Field, Fields, Schema as ArrowSchema, i256};
     use arrow::ipc::writer::StreamWriter;
+    use std::collections::HashMap;
     use std::sync::Arc;
     use test_case::test_case;
+
+    impl ArrowCell {
+        /// Creates a new `ArrowCell` without extension metadata.
+        pub(crate) fn new(array: ArrayRef, row_idx: usize) -> Self {
+            Self {
+                array,
+                row_idx,
+                extension: None,
+            }
+        }
+    }
 
     fn decimal128_array(values: Vec<Option<i128>>, precision: u8, scale: i8) -> ArrayRef {
         Arc::new(
@@ -1222,8 +1223,6 @@ mod tests {
     #[test_case(None, Some(20602) => "[UNBOUNDED, 2026-05-29)" ; "unbounded start date range")]
     #[test_case(None, None => "[UNBOUNDED, UNBOUNDED)" ; "unbounded both date range")]
     fn range_to_sql_string_date(start: Option<i32>, end: Option<i32>) -> String {
-        use std::collections::HashMap;
-
         let fields = Fields::from(vec![
             Field::new("start", DataType::Date32, true),
             Field::new("end", DataType::Date32, true),
@@ -1247,8 +1246,6 @@ mod tests {
 
     #[test]
     fn range_metadata_propagates_from_batch_struct_and_list() -> anyhow::Result<()> {
-        use std::collections::HashMap;
-
         let range_meta = HashMap::from([("google:sqlType".to_string(), "range".to_string())]);
         let range_fields = Fields::from(vec![
             Field::new("start", DataType::Date32, true),

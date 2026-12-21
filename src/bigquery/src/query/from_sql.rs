@@ -1115,7 +1115,11 @@ mod tests {
             TimestampSecondArray,
         };
         use arrow::buffer::{NullBuffer, OffsetBuffer};
-        use arrow::datatypes::{DataType, Field, Fields, IntervalMonthDayNano, i256};
+        use arrow::datatypes::{
+            DataType, Field, Fields, IntervalMonthDayNano, Schema as ArrowSchema, i256,
+        };
+        use arrow::record_batch::RecordBatch;
+        use std::collections::HashMap;
         use std::sync::Arc;
         use test_case::test_case;
 
@@ -1545,10 +1549,6 @@ mod tests {
 
         #[test]
         fn test_from_sql_arrow_range_string_and_wkt_value() -> anyhow::Result<()> {
-            use arrow::datatypes::Schema as ArrowSchema;
-            use arrow::record_batch::RecordBatch;
-            use std::collections::HashMap;
-
             let range_meta = HashMap::from([("google:sqlType".to_string(), "range".to_string())]);
             let range_fields = Fields::from(vec![
                 Field::new("start", DataType::Date32, true),
