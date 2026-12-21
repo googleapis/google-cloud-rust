@@ -606,7 +606,7 @@ pub(crate) mod tests {
                 .set_bucket("projects/_/buckets/test-bucket")
                 .set_name("test-object"),
         );
-        let params = crate::model::CommonObjectRequestParams::from(KeyAes256::new(&TEST_CSEK_KEY)?);
+        let params = CommonObjectRequestParams::from(KeyAes256::new(&TEST_CSEK_KEY)?);
         let sha256 = params.encryption_key_sha256_bytes.clone();
         let without_params = WriteObjectRequest {
             spec: spec.clone(),
