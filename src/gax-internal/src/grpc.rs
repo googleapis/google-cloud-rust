@@ -493,7 +493,7 @@ impl Client {
         Request: prost::Message + 'static,
         Response: prost::Message + Default + 'static,
     {
-        let span = grpc_helpers::unary_make_request_span(
+        let (span, backfill) = grpc_helpers::unary_make_request_span(
             self.tracing_attributes.as_ref(),
             &path,
             prior_attempt_count,
@@ -532,6 +532,7 @@ impl Client {
             grpc_helpers::unary_wrap_and_record_request(
                 self.metric.clone(),
                 span,
+                backfill,
                 prior_attempt_count,
                 pending,
             )

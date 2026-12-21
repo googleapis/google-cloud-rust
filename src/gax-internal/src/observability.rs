@@ -38,9 +38,12 @@ mod client_signals;
 
 #[cfg(any(feature = "_internal-http-client", feature = "_internal-grpc-client"))]
 pub use client_signals::{
-    ClientRequestAttributes, DurationMetric, RequestRecorder, TransportMetric, WithClientLogging,
+    ClientRequestAttributes, DestinationAttributes, DestinationBackfill, DestinationResolver,
+    DurationMetric, RequestRecorder, ResourceDestination, TransportMetric, WithClientLogging,
     WithClientMetric, WithClientSpan, WithTransportLogging, WithTransportMetric, WithTransportSpan,
 };
+
+pub use attributes::keys::{GCP_RESOURCE_DESTINATION_ID, GCP_RESOURCE_DESTINATION_LOCATION};
 
 #[doc(hidden)]
 pub use attributes::{GCP_CLIENT_REPO_GOOGLEAPIS, SCHEMA_URL_VALUE};

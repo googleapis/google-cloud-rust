@@ -365,7 +365,7 @@ impl ReqwestClient {
         options: RequestOptions,
         attempt_info: AttemptInfo,
     ) -> Result<reqwest::Response> {
-        let span = create_http_attempt_span(
+        let (span, _backfill) = create_http_attempt_span(
             &request,
             &options,
             self.instrumentation,
@@ -551,7 +551,8 @@ impl ReqwestClient {
         options: &RequestOptions,
         attempt_count: u32,
     ) -> Result<reqwest::Response> {
-        let span = create_http_attempt_span(&request, options, self.instrumentation, attempt_count);
+        let (span, backfill) =
+            create_http_attempt_span(&request, options, self.instrumentation, attempt_count);
         if let Some(recorder) = RequestRecorder::current() {
             recorder.on_http_request(&request);
         }
@@ -563,7 +564,9 @@ impl ReqwestClient {
             .unwrap_or_else(|| crate::observability::TransportMetric::new(None));
         let pending =
             crate::observability::WithTransportMetric::new(metric, pending, attempt_count);
-        crate::observability::WithTransportSpan::new(span, pending).await
+        crate::observability::WithTransportSpan::new(span, pending)
+            .with_backfill(backfill)
+            .await
     }
 
     async fn request_attempt_inner(

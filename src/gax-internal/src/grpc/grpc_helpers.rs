@@ -16,7 +16,10 @@ use crate::headers::{
     X_GOOG_API_CLIENT, X_GOOG_REQUEST_PARAMS, X_GOOG_USER_PROJECT, sanitize_custom_headers,
 };
 use crate::observability::attributes::{self, keys::*, otel_status_codes};
-use crate::observability::{WithTransportLogging, WithTransportMetric, WithTransportSpan};
+use crate::observability::{
+    DestinationBackfill, RequestRecorder, WithTransportLogging, WithTransportMetric,
+    WithTransportSpan,
+};
 use crate::options::ClientConfig;
 use google_cloud_auth::credentials::{
     Builder as CredentialsBuilder, CacheableResource, Credentials,
@@ -138,9 +141,9 @@ pub(crate) fn unary_make_request_span(
     attrs: Option<&super::TracingAttributes>,
     path: &http::uri::PathAndQuery,
     prior_attempt_count: i64,
-) -> tracing::Span {
+) -> (tracing::Span, Option<DestinationBackfill>) {
     let Some(attrs) = attrs else {
-        return tracing::Span::none();
+        return (tracing::Span::none(), None);
     };
 
     let rpc_method = path.path().trim_start_matches('/');
@@ -164,8 +167,10 @@ pub(crate) fn unary_make_request_span(
         None
     };
 
-    // Construct the span.
-    tracing::info_span!(
+    let snapshot = RequestRecorder::current().map(|r| r.client_snapshot());
+    let destination = snapshot.as_ref().and_then(|s| s.destination());
+    let known = destination.and_then(|d| d.known());
+    let span = tracing::info_span!(
         "grpc.request",
         { OTEL_NAME } = rpc_method,
         { RPC_SYSTEM_NAME } = attributes::RPC_SYSTEM_GRPC,
@@ -182,19 +187,24 @@ pub(crate) fn unary_make_request_span(
         { GCP_CLIENT_REPO } = repo,
         { GCP_CLIENT_ARTIFACT } = artifact,
         { GCP_GRPC_RESEND_COUNT } = resend_count,
-        { GCP_RESOURCE_DESTINATION_ID } = tracing::field::Empty,
-    )
+        { GCP_RESOURCE_DESTINATION_ID } = known.and_then(|d| d.id()),
+        { GCP_RESOURCE_DESTINATION_LOCATION } = known.and_then(|d| d.location()),
+    );
+    let backfill = destination.and_then(|d| d.backfill(&span));
+    (span, backfill)
 }
 
 /// Wraps a unary gRPC request future with observability instrumentation.
 ///
 /// * `metric` - The [`TransportMetric`] instance used to record transport-level duration metrics.
 /// * `span` - The [`tracing::Span`] for the attempt, attached to the request execution context.
+/// * `backfill` - The guard created with the attempt span, if needed.
 /// * `prior_attempt_count` - The zero-based count of prior request attempts.
 /// * `pending` - The [`Future`] for the pending unary gRPC call execution.
 pub(crate) async fn unary_wrap_and_record_request<Fut, Response>(
     metric: crate::observability::TransportMetric,
     span: tracing::Span,
+    backfill: Option<DestinationBackfill>,
     prior_attempt_count: i64,
     pending: Fut,
 ) -> Result<Response>
@@ -203,10 +213,10 @@ where
 {
     let pending = WithTransportMetric::new(metric, pending, prior_attempt_count as u32);
     let pending = WithTransportLogging::new(pending);
-    let pending = WithTransportSpan::new(span, pending);
+    let pending = WithTransportSpan::new(span, pending).with_backfill(backfill);
 
     // Use the request recorder context if present.
-    if let Some(recorder) = crate::observability::RequestRecorder::current() {
+    if let Some(recorder) = RequestRecorder::current() {
         recorder.scope(pending).await
     } else {
         pending.await
@@ -666,7 +676,7 @@ mod tests {
         let prior_attempt_count = 0;
 
         // Act
-        let span = unary_make_request_span(attrs, &path, prior_attempt_count);
+        let (span, _) = unary_make_request_span(attrs, &path, prior_attempt_count);
 
         // Assert
         assert!(span.is_none());
