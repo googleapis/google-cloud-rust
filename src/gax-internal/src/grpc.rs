@@ -96,6 +96,27 @@ impl Client {
         Self::build(config, default_endpoint, Some(instrumentation)).await
     }
 
+    /// Returns a client with transport instrumentation disabled.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_gax_internal::grpc::Client;
+    /// fn uninstrumented(client: &Client) -> Client {
+    ///     client.clone().without_instrumentation()
+    /// }
+    /// ```
+    ///
+    /// Clears tracing attributes and disables transport metric recording while
+    /// preserving the underlying gRPC channel, credentials, policies, and
+    /// extensions. Client libraries can clone an instrumented client and call
+    /// this method for internal metadata lookups that must not emit transport
+    /// spans or metrics.
+    pub fn without_instrumentation(mut self) -> Self {
+        self.tracing_attributes = None;
+        self.metric = crate::observability::TransportMetric::new(None);
+        self
+    }
+
     async fn build(
         config: crate::options::ClientConfig,
         default_endpoint: &str,
@@ -846,6 +867,161 @@ mod tests {
             .unwrap();
         // We can't easily assert the internal state without exposing more internals,
         // but this verifies the method exists and runs.
+    }
+
+    #[tokio::test]
+    async fn client_without_instrumentation() -> TestResult {
+        // Arrange.
+        use crate::observability::{RequestRecorder, TransportMetric};
+        use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
+        use google_cloud_gax::retry_policy::NeverRetry;
+        use google_cloud_test_utils::test_layer::TestLayer;
+        use grpc_server::google::test::v1::{EchoRequest, EchoResponse};
+        use opentelemetry_sdk::metrics::{
+            InMemoryMetricExporter, PeriodicReader, SdkMeterProvider,
+        };
+
+        static TEST_INFO: InstrumentationClientInfo = InstrumentationClientInfo {
+            service_name: "test-service",
+            client_version: "1.0.0",
+            client_artifact: "test-artifact",
+            default_host: "example.com",
+        };
+
+        let (endpoint, _server) = grpc_server::start_echo_server().await?;
+        let exporter = InMemoryMetricExporter::default();
+        let provider = SdkMeterProvider::builder()
+            .with_reader(PeriodicReader::builder(exporter.clone()).build())
+            .build();
+
+        let mut config = crate::options::ClientConfig::default();
+        config.tracing = true;
+        config.cred = Some(Anonymous::new().build());
+        config.grpc_subchannel_count = Some(1);
+        config.retry_policy = Some(Arc::new(NeverRetry));
+        config.extensions.insert(crate::api_header::XGoogApiClient {
+            name: "storage",
+            library_type: crate::api_header::GCCL,
+            version: "1.0.0",
+        });
+
+        let mut instrumented =
+            Client::new_with_instrumentation(config, &endpoint, &TEST_INFO).await?;
+        instrumented.metric =
+            TransportMetric::new_with_provider(Some(&TEST_INFO), Arc::new(provider.clone()));
+
+        let uninstrumented = instrumented.clone().without_instrumentation();
+
+        // Verify tracing attributes and transport metric are disabled while config stays intact.
+        assert!(
+            instrumented.tracing_attributes.is_some(),
+            "{instrumented:?}"
+        );
+        assert!(instrumented.metric.is_enabled(), "{instrumented:?}");
+        assert!(
+            uninstrumented.tracing_attributes.is_none(),
+            "{uninstrumented:?}"
+        );
+        assert!(!uninstrumented.metric.is_enabled(), "{uninstrumented:?}");
+        assert!(
+            uninstrumented
+                .extensions
+                .get::<crate::api_header::XGoogApiClient>()
+                .is_some()
+        );
+
+        let guard = TestLayer::initialize();
+        let recorder = RequestRecorder::new(TEST_INFO);
+        let make_extensions = || {
+            let mut e = tonic::Extensions::new();
+            e.insert(tonic::GrpcMethod::new("google.test.v1.EchoService", "Echo"));
+            e
+        };
+        let make_request = || EchoRequest {
+            message: "hello".into(),
+            ..Default::default()
+        };
+
+        // Act: send a unary RPC through the uninstrumented clone first.
+        let uninstrumented_resp = recorder
+            .clone()
+            .scope(async {
+                uninstrumented
+                    .execute::<EchoRequest, EchoResponse>(
+                        make_extensions(),
+                        http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
+                        make_request(),
+                        RequestOptions::default(),
+                        "test-client/1.0",
+                        "",
+                    )
+                    .await
+            })
+            .await?;
+        let uninstrumented_body = uninstrumented_resp.into_inner();
+        assert_eq!(uninstrumented_body.message, "hello");
+        assert!(
+            uninstrumented_body
+                .metadata
+                .get("x-goog-api-client")
+                .is_some_and(|v| v.contains("gccl/1.0.0")),
+            "expected preserved extensions header: {:?}",
+            uninstrumented_body.metadata
+        );
+
+        // Assert: zero gRPC spans and zero transport metrics from the uninstrumented clone.
+        let captured = TestLayer::capture(&guard);
+        assert!(
+            !captured.iter().any(|s| s.name == "grpc.request"),
+            "expected no grpc.request spans from uninstrumented client: {captured:?}"
+        );
+        provider.force_flush()?;
+        let metrics = exporter.get_finished_metrics()?;
+        let has_attempt_metric = metrics
+            .iter()
+            .flat_map(|r| r.scope_metrics())
+            .flat_map(|s| s.metrics())
+            .any(|m| m.name() == "gcp.client.attempt.duration");
+        assert!(
+            !has_attempt_metric,
+            "expected no transport metrics from uninstrumented client: {metrics:?}"
+        );
+
+        // Act & Assert (falsifiability): original instrumented client still emits both.
+        let instrumented_resp = recorder
+            .scope(async {
+                instrumented
+                    .execute::<EchoRequest, EchoResponse>(
+                        make_extensions(),
+                        http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
+                        make_request(),
+                        RequestOptions::default(),
+                        "test-client/1.0",
+                        "",
+                    )
+                    .await
+            })
+            .await?;
+        assert_eq!(instrumented_resp.into_inner().message, "hello");
+
+        let captured = TestLayer::capture(&guard);
+        assert!(
+            captured.iter().any(|s| s.name == "grpc.request"),
+            "expected grpc.request span from original instrumented client: {captured:?}"
+        );
+        provider.force_flush()?;
+        let metrics = exporter.get_finished_metrics()?;
+        let has_attempt_metric = metrics
+            .iter()
+            .flat_map(|r| r.scope_metrics())
+            .flat_map(|s| s.metrics())
+            .any(|m| m.name() == "gcp.client.attempt.duration");
+        assert!(
+            has_attempt_metric,
+            "expected transport metric from original instrumented client: {metrics:?}"
+        );
+
+        Ok(())
     }
 
     #[tokio::test]

@@ -44,3 +44,275 @@ pub use client_signals::{
 
 #[doc(hidden)]
 pub use attributes::{GCP_CLIENT_REPO_GOOGLEAPIS, SCHEMA_URL_VALUE};
+
+use std::future::Future;
+
+/// Runs `fut` isolated from the caller's telemetry and request contexts.
+///
+/// # Example
+/// ```
+/// # use google_cloud_gax_internal::observability::with_isolated_telemetry_context;
+/// # async fn sample() {
+/// let value = with_isolated_telemetry_context(async { 42 }).await;
+/// assert_eq!(value, 42);
+/// # }
+/// ```
+///
+/// Internal background operations, such as metadata lookups, should not parent
+/// spans under a caller's active `tracing` span, propagate a caller's
+/// OpenTelemetry `traceparent` header, or update a caller's active
+/// `RequestRecorder` when awaited inline.
+///
+/// While `fut` is polled, this wrapper installs [`tracing::Dispatch::none()`]
+/// so [`tracing::Span::current()`] is empty and tracing spans or events inside
+/// `fut` are discarded. It also attaches an empty [`opentelemetry::Context`]
+/// so context propagation injects no trace headers, and clears any task-local
+/// `RequestRecorder`. The caller's contexts are restored whenever `fut` yields
+/// or completes.
+pub fn with_isolated_telemetry_context<F: Future>(fut: F) -> impl Future<Output = F::Output> {
+    use opentelemetry::trace::FutureExt as _;
+    use tracing::instrument::WithSubscriber as _;
+
+    let fut = fut
+        .with_context(opentelemetry::Context::new())
+        .with_subscriber(tracing::Dispatch::none());
+
+    #[cfg(any(feature = "_internal-http-client", feature = "_internal-grpc-client"))]
+    let fut = RequestRecorder::clear_scope(fut);
+
+    fut
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use http::HeaderMap;
+    use opentelemetry::Context;
+    use opentelemetry::trace::{
+        FutureExt as _, SpanContext, SpanId, TraceContextExt, TraceFlags, TraceId, TraceState,
+        TracerProvider,
+    };
+    use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider, SimpleSpanProcessor};
+    use tracing::Instrument;
+    use tracing_subscriber::layer::SubscriberExt;
+
+    #[test]
+    fn with_isolated_telemetry_context_is_send() {
+        fn assert_send<T: Send>(_: &T) {}
+        fn check_generic<F: Future + Send>(fut: F) {
+            let isolated = with_isolated_telemetry_context(fut);
+            assert_send(&isolated);
+        }
+
+        // Act & Assert.
+        check_generic(async { 42 });
+    }
+
+    #[tokio::test]
+    async fn with_isolated_telemetry_context_detaches_tracing_and_otel() -> anyhow::Result<()> {
+        // Arrange.
+        propagation::tests::ensure_otel_callsites_registered();
+        let trace_exporter = InMemorySpanExporter::default();
+        let trace_provider = SdkTracerProvider::builder()
+            .with_span_processor(SimpleSpanProcessor::new(trace_exporter.clone()))
+            .build();
+        let subscriber = tracing_subscriber::registry().with(
+            tracing_opentelemetry::layer().with_tracer(trace_provider.tracer("test-isolated")),
+        );
+        let _guard = tracing::subscriber::set_default(subscriber);
+
+        let trace_id = TraceId::from_hex("000000000000000000000000000000aa")?;
+        let span_id = SpanId::from_hex("00000000000000bb")?;
+        let span_context = SpanContext::new(
+            trace_id,
+            span_id,
+            TraceFlags::SAMPLED,
+            true,
+            TraceState::default(),
+        );
+        let otel_context = Context::new().with_remote_span_context(span_context);
+        let outer_span = tracing::info_span!("outer_caller_span");
+
+        // Act.
+        let result = async {
+            // Confirm caller contexts are active before isolation.
+            assert!(!tracing::Span::current().is_none());
+            assert!(Context::current().has_active_span());
+            let mut caller_headers = HeaderMap::new();
+            propagation::inject_context(&tracing::Span::current(), &mut caller_headers);
+            assert!(
+                caller_headers.contains_key("traceparent"),
+                "expected caller context to inject traceparent: {caller_headers:?}"
+            );
+
+            let out = with_isolated_telemetry_context(async {
+                assert!(tracing::Span::current().is_none());
+                assert!(!Context::current().has_active_span());
+                let inner_span = tracing::info_span!("inner_isolated_span");
+                assert!(inner_span.is_none());
+
+                let mut before_yield_headers = HeaderMap::new();
+                propagation::inject_context(&tracing::Span::current(), &mut before_yield_headers);
+                assert!(
+                    !before_yield_headers.contains_key("traceparent"),
+                    "unexpected traceparent before yield: {before_yield_headers:?}"
+                );
+
+                // Yield once to verify isolation persists across polls.
+                tokio::task::yield_now().await;
+
+                assert!(tracing::Span::current().is_none());
+                assert!(!Context::current().has_active_span());
+                let mut after_yield_headers = HeaderMap::new();
+                propagation::inject_context(&tracing::Span::current(), &mut after_yield_headers);
+                assert!(
+                    !after_yield_headers.contains_key("traceparent"),
+                    "unexpected traceparent after yield: {after_yield_headers:?}"
+                );
+
+                42_u32
+            })
+            .await;
+
+            // Confirm caller contexts are restored after isolation.
+            assert!(!tracing::Span::current().is_none());
+            assert!(Context::current().has_active_span());
+            out
+        }
+        .instrument(outer_span)
+        .with_context(otel_context)
+        .await;
+
+        // Assert.
+        assert_eq!(result, 42);
+        drop(_guard);
+        trace_provider.force_flush()?;
+        let spans = trace_exporter.get_finished_spans()?;
+        assert!(
+            spans
+                .iter()
+                .all(|s| s.name.as_ref() != "inner_isolated_span"),
+            "isolated span should not be exported: {spans:?}"
+        );
+        assert!(
+            spans.iter().any(|s| s.name.as_ref() == "outer_caller_span"),
+            "expected outer span to be exported: {spans:?}"
+        );
+
+        Ok(())
+    }
+
+    #[cfg(any(feature = "_internal-http-client", feature = "_internal-grpc-client"))]
+    #[tokio::test]
+    async fn with_isolated_telemetry_context_detaches_request_recorder() -> anyhow::Result<()> {
+        // Arrange.
+        const TEST_INFO: crate::options::InstrumentationClientInfo =
+            crate::options::InstrumentationClientInfo {
+                service_name: "test-service",
+                client_version: "1.2.3",
+                client_artifact: "test-artifact",
+                default_host: "example.com",
+            };
+        let recorder = RequestRecorder::new(TEST_INFO);
+
+        // Act & Assert.
+        let result: google_cloud_gax::Result<()> = recorder
+            .scope(async {
+                assert!(RequestRecorder::current().is_some());
+                with_isolated_telemetry_context(async {
+                    assert!(RequestRecorder::current().is_none());
+                    tokio::task::yield_now().await;
+                    assert!(RequestRecorder::current().is_none());
+                })
+                .await;
+                assert!(RequestRecorder::current().is_some());
+                Ok(())
+            })
+            .await;
+        result?;
+        Ok(())
+    }
+
+    #[cfg(feature = "_internal-http-client")]
+    #[tokio::test]
+    async fn with_isolated_telemetry_context_prevents_http_traceparent_injection()
+    -> anyhow::Result<()> {
+        // Arrange.
+        use crate::attempt_info::AttemptInfo;
+        use crate::http::ReqwestClient;
+        use crate::options::ClientConfig;
+        use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
+        use google_cloud_gax::options::RequestOptions;
+        use http::Method;
+        use httptest::{Expectation, Server, matchers::*, responders::*};
+
+        propagation::tests::ensure_otel_callsites_registered();
+        let trace_provider = SdkTracerProvider::builder().build();
+        let subscriber = tracing_subscriber::registry()
+            .with(tracing_opentelemetry::layer().with_tracer(trace_provider.tracer("test-http")));
+        let _guard = tracing::subscriber::set_default(subscriber);
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path("GET", "/isolated"),
+                not(request::headers(contains(key("traceparent")))),
+            ])
+            .times(1)
+            .respond_with(status_code(200).body("{}")),
+        );
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path("GET", "/propagated"),
+                request::headers(contains(key("traceparent"))),
+            ])
+            .times(1)
+            .respond_with(status_code(200).body("{}")),
+        );
+
+        let mut config = ClientConfig::default();
+        config.cred = Some(Anonymous::new().build());
+        config.tracing = true;
+        let client = ReqwestClient::new(config, &server.url_str("/"))
+            .await?
+            .without_instrumentation();
+
+        let trace_id = TraceId::from_hex("000000000000000000000000000000cc")?;
+        let span_id = SpanId::from_hex("00000000000000dd")?;
+        let span_context = SpanContext::new(
+            trace_id,
+            span_id,
+            TraceFlags::SAMPLED,
+            true,
+            TraceState::default(),
+        );
+        let otel_context = Context::new().with_remote_span_context(span_context);
+        let outer_span = tracing::info_span!("outer_http_caller_span");
+
+        // Act & Assert.
+        async {
+            // Isolated request must not inject traceparent despite active
+            // outer span and OTel context.
+            let isolated_resp = with_isolated_telemetry_context(
+                client
+                    .http_builder(Method::GET, "isolated")
+                    .send(RequestOptions::default(), AttemptInfo::new(0)),
+            )
+            .await?;
+            assert_eq!(isolated_resp.status(), reqwest::StatusCode::OK);
+
+            // Control request without isolation confirms traceparent is otherwise injected.
+            let propagated_resp = client
+                .http_builder(Method::GET, "propagated")
+                .send(RequestOptions::default(), AttemptInfo::new(0))
+                .await?;
+            assert_eq!(propagated_resp.status(), reqwest::StatusCode::OK);
+            Ok::<(), anyhow::Error>(())
+        }
+        .instrument(outer_span)
+        .with_context(otel_context)
+        .await?;
+
+        Ok(())
+    }
+}

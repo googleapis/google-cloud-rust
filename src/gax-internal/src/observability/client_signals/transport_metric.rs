@@ -46,8 +46,16 @@ pub struct TransportMetric(Option<Histogram<f64>>);
 impl TransportMetric {
     /// Creates a new instance based on the instrumentation info.
     pub fn new(info: Option<&InstrumentationClientInfo>) -> Self {
+        let Some(info) = info else {
+            return Self(None);
+        };
         let provider = opentelemetry::global::meter_provider();
-        Self::new_with_provider(info, provider)
+        Self::new_with_provider(Some(info), provider)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_enabled(&self) -> bool {
+        self.0.is_some()
     }
 
     /// Used in the unit tests to avoid a global meter provider.
@@ -334,6 +342,36 @@ mod tests {
             .any(|m| m.name() == "gcp.client.attempt.duration");
         assert!(!found);
 
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn disabled_metric_records_nothing() -> anyhow::Result<()> {
+        // Arrange.
+        let metric = TransportMetric::new(None);
+        assert!(!metric.is_enabled(), "{metric:?}");
+
+        let recorder = RequestRecorder::new(TEST_INFO);
+        let request = reqwest::Request::new(
+            reqwest::Method::GET,
+            "https://example.com/v1/projects/p/topics/t".parse()?,
+        );
+        recorder.on_http_request(&request);
+        tokio::time::sleep(DELAY).await;
+        let err =
+            google_cloud_gax::error::Error::http(503, http::HeaderMap::new(), bytes::Bytes::new());
+
+        // Act.
+        let _ = recorder
+            .scope(async {
+                metric.with_recorder_ok(1);
+                metric.with_recorder_error(&err, 1);
+                Ok(())
+            })
+            .await;
+
+        // Assert.
+        assert!(!metric.is_enabled(), "{metric:?}");
         Ok(())
     }
 }
