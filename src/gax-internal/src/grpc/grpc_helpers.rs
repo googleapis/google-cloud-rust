@@ -133,10 +133,10 @@ pub(crate) fn make_headers(
     Ok(headers)
 }
 
-/// Creates an OpenTelemetry tracing span for a unary gRPC request attempt.
+/// Returns a unary gRPC attempt span and an optional destination backfill guard.
 ///
-/// If `attrs` is `Some`, returns an info-level span named `grpc.request`;
-/// otherwise, returns an empty (disabled) span.
+/// Keep the guard with the `grpc.request` span until the attempt ends.
+/// Without `attrs`, returns a disabled span and no guard.
 pub(crate) fn unary_make_request_span(
     attrs: Option<&super::TracingAttributes>,
     path: &http::uri::PathAndQuery,

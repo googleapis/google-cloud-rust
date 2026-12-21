@@ -158,7 +158,7 @@ impl RequestRecorder {
         guard.resource_name = attributes.resource_name;
     }
 
-    /// Sets the destination for the client request and its transport attempts.
+    /// Sets the destination for subsequent transport attempt spans.
     ///
     /// # Example
     /// ```
@@ -169,8 +169,11 @@ impl RequestRecorder {
     /// recorder.on_resource_destination(DestinationAttributes::Known(resource));
     /// ```
     ///
-    /// This takes precedence over the resource name supplied to [`Self::on_client_request`],
-    /// regardless of call order. Set it before starting transport attempts.
+    /// This disables the resource name fallback from [`Self::on_client_request`] on
+    /// both client and attempt spans, regardless of call order. It does not add
+    /// destination attributes to the client span. To populate both kinds of spans,
+    /// pass `destination:` to [`client_request_signals!`][crate::client_request_signals]
+    /// instead of calling this method directly.
     pub fn on_resource_destination(&self, destination: DestinationAttributes) {
         let destination = RecordedDestination(Arc::new(destination));
         // Release any previous resolver and its captures outside the lock.

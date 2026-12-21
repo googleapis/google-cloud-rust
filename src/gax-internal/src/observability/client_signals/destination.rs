@@ -131,6 +131,9 @@ pub struct DestinationBackfill {
 
 impl DestinationBackfill {
     /// Keeps `span` open until the guard records the destination.
+    ///
+    /// Declare both destination fields when creating the span, as shown in
+    /// the [`DestinationBackfill`] example. Undeclared fields are ignored.
     pub fn new(span: Span, resolve: DestinationResolver) -> Self {
         Self { span, resolve }
     }
