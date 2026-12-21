@@ -20,6 +20,10 @@
 //! requests to plaintext HTTP.
 
 use reqwest::{Client, ClientBuilder, redirect::Policy};
+use std::time::Duration;
+
+const MDS_CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
+const MDS_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Returns a [`ClientBuilder`] with automatic HTTP redirect following disabled.
 pub(crate) fn client_builder() -> ClientBuilder {
@@ -31,13 +35,16 @@ pub(crate) fn client() -> std::result::Result<Client, reqwest::Error> {
     client_builder().build()
 }
 
-/// Builds a [`Client`] for link-local metadata servers (such as GCE MDS and
-/// AWS IMDS).
+/// Builds a [`Client`] for link-local metadata servers (GCE MDS, AWS IMDS).
 ///
-/// Configured to bypass environment proxies (so link-local metadata traffic is
-/// never routed through `HTTP_PROXY`/`ALL_PROXY`) and disable HTTP redirects.
+/// Link-local metadata endpoints are unreachable through proxies, should never
+/// redirect, and should fail fast rather than hanging indefinitely.
 pub(crate) fn mds_client() -> std::result::Result<Client, reqwest::Error> {
-    client_builder().no_proxy().build()
+    client_builder()
+        .no_proxy()
+        .connect_timeout(MDS_CONNECT_TIMEOUT)
+        .timeout(MDS_REQUEST_TIMEOUT)
+        .build()
 }
 
 #[cfg(test)]
