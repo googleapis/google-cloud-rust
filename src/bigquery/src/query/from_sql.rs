@@ -539,7 +539,7 @@ impl FromSql for google_cloud_type::model::DateTime {
             }
             SqlValueInner::Null => Err(ConvertError::NotNull),
             SqlValueInner::Arrow(cell) => {
-                let micros = cell.as_timestamp_micros()?;
+                let micros = cell.as_datetime_micros()?;
                 let odt =
                     time::OffsetDateTime::from_unix_timestamp_nanos(i128::from(micros) * 1_000)
                         .map_err(|e| ConvertError::Convert(Box::new(e)))?;
@@ -1350,13 +1350,14 @@ mod tests {
             Option::<i64>::from_value(arrow_val(arr, 0)).map_err(TestConvertError::from)
         }
 
-        #[test_case(Arc::new(TimestampMicrosecondArray::from(vec![Some(1_779_982_200_123_456)])) => Ok(wkt::Timestamp::new(1_779_982_200, 123_456_000).unwrap()) ; "timestamp microsecond")]
-        #[test_case(Arc::new(TimestampMillisecondArray::from(vec![Some(1_779_982_200_123)])) => Ok(wkt::Timestamp::new(1_779_982_200, 123_000_000).unwrap()) ; "timestamp millisecond")]
-        #[test_case(Arc::new(TimestampNanosecondArray::from(vec![Some(1_779_982_200_123_456_789)])) => Ok(wkt::Timestamp::new(1_779_982_200, 123_456_000).unwrap()) ; "timestamp nanosecond")]
-        #[test_case(Arc::new(TimestampSecondArray::from(vec![Some(1_779_982_200)])) => Ok(wkt::Timestamp::new(1_779_982_200, 0).unwrap()) ; "timestamp second")]
-        #[test_case(Arc::new(TimestampMicrosecondArray::from(vec![Some(-1)])) => Ok(wkt::Timestamp::new(-1, 999_999_000).unwrap()) ; "timestamp pre epoch")]
-        #[test_case(Arc::new(TimestampMicrosecondArray::from(vec![None])) => Err(TestConvertError::NotNull) ; "timestamp null")]
-        #[test_case(Arc::new(Int64Array::from(vec![1])) => Err(TestConvertError::type_mismatch("TimestampArray")) ; "timestamp type mismatch")]
+        #[test_case(Arc::new(TimestampMicrosecondArray::from(vec![Some(1_779_982_200_123_456)]).with_timezone("UTC")) => Ok(wkt::Timestamp::new(1_779_982_200, 123_456_000).unwrap()) ; "timestamp microsecond")]
+        #[test_case(Arc::new(TimestampMillisecondArray::from(vec![Some(1_779_982_200_123)]).with_timezone("UTC")) => Ok(wkt::Timestamp::new(1_779_982_200, 123_000_000).unwrap()) ; "timestamp millisecond")]
+        #[test_case(Arc::new(TimestampNanosecondArray::from(vec![Some(1_779_982_200_123_456_789)]).with_timezone("UTC")) => Ok(wkt::Timestamp::new(1_779_982_200, 123_456_000).unwrap()) ; "timestamp nanosecond")]
+        #[test_case(Arc::new(TimestampSecondArray::from(vec![Some(1_779_982_200)]).with_timezone("UTC")) => Ok(wkt::Timestamp::new(1_779_982_200, 0).unwrap()) ; "timestamp second")]
+        #[test_case(Arc::new(TimestampMicrosecondArray::from(vec![Some(-1)]).with_timezone("UTC")) => Ok(wkt::Timestamp::new(-1, 999_999_000).unwrap()) ; "timestamp pre epoch")]
+        #[test_case(Arc::new(TimestampMicrosecondArray::from(vec![None]).with_timezone("UTC")) => Err(TestConvertError::NotNull) ; "timestamp null")]
+        #[test_case(Arc::new(TimestampMicrosecondArray::from(vec![Some(1_779_982_200_123_456)])) => Err(TestConvertError::type_mismatch("TimestampArray with timezone")) ; "datetime rejected as timestamp")]
+        #[test_case(Arc::new(Int64Array::from(vec![1])) => Err(TestConvertError::type_mismatch("TimestampArray with timezone")) ; "timestamp type mismatch")]
         fn test_from_sql_arrow_timestamp(
             arr: ArrayRef,
         ) -> Result<wkt::Timestamp, TestConvertError> {
@@ -1393,7 +1394,8 @@ mod tests {
         #[test_case(Arc::new(TimestampMicrosecondArray::from(vec![Some(1_779_982_200_123_456)])) => Ok(google_cloud_type::model::DateTime::new().set_year(2026).set_month(5).set_day(28).set_hours(15).set_minutes(30).set_seconds(0).set_nanos(123_456_000)) ; "datetime with subseconds")]
         #[test_case(Arc::new(TimestampMicrosecondArray::from(vec![Some(i64::MAX)])) => Err(TestConvertError::Convert) ; "datetime out of range")]
         #[test_case(Arc::new(TimestampMicrosecondArray::from(vec![None])) => Err(TestConvertError::NotNull) ; "datetime null")]
-        #[test_case(Arc::new(Int64Array::from(vec![1])) => Err(TestConvertError::type_mismatch("TimestampArray")) ; "datetime type mismatch")]
+        #[test_case(Arc::new(TimestampMicrosecondArray::from(vec![Some(1_779_982_200_000_000)]).with_timezone("UTC")) => Err(TestConvertError::type_mismatch("TimestampArray without timezone")) ; "timestamp rejected as datetime")]
+        #[test_case(Arc::new(Int64Array::from(vec![1])) => Err(TestConvertError::type_mismatch("TimestampArray without timezone")) ; "datetime type mismatch")]
         fn test_from_sql_arrow_datetime(
             arr: ArrayRef,
         ) -> Result<google_cloud_type::model::DateTime, TestConvertError> {
