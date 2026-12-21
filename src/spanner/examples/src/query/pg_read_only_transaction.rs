@@ -13,50 +13,27 @@
 // limitations under the License.
 
 // [START spanner_postgresql_read_only_transaction]
-use anyhow::Context;
 use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::key::KeySet;
 use google_cloud_spanner::read::ReadRequest;
 use google_cloud_spanner::statement::Statement;
 
-/// Executes both a SQL query and a Read API call inside a single multi-use
-/// read-only transaction on a PostgreSQL-dialect database so both observe the
-/// exact same point-in-time snapshot without acquiring locks.
+/// Executes a SQL query and a Read API call in one multi-use read-only
+/// transaction on a PostgreSQL-dialect database so both observe the same
+/// point-in-time snapshot without locks.
 ///
-/// Uses canonical lowercase PostgreSQL identifiers in the Read API and
-/// `row.get` calls to match the folded schema names (`albums`, `singerid`,
-/// `albumid`, `albumtitle`).
-///
-/// # Preconditions
-/// The PostgreSQL `albums` table must exist (created by `pg_create_database`)
-/// with non-NULL `albumtitle` values (populated by `insert_data`).
-///
-/// # Errors
-/// Returns an error if transaction creation or either read fails (downcast to
-/// `google_cloud_gax::error::Error` and inspect `.status()`) or row decoding
-/// fails (inspect via `google_cloud_spanner::error::RowError::extract`):
-/// * `Code::NotFound` - Database or `albums` table does not exist.
-/// * `Code::InvalidArgument` - Missing table or columns.
+/// Unquoted PostgreSQL identifiers fold to lowercase, so `row.get` uses
+/// lowercase names (`singerid`, `albumid`, `albumtitle`). The SQL query has no
+/// `ORDER BY` clause (arbitrary order); the key read returns rows in
+/// primary-key order.
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
-    let transaction = client
-        .read_only_transaction()
-        .build()
-        .await
-        .context("read_only_transaction().build() (PostgreSQL)")?;
+    let transaction = client.read_only_transaction().build().await?;
 
     // 1. Execute a query using the read-only transaction
     let statement = Statement::builder("SELECT SingerId, AlbumId, AlbumTitle FROM Albums").build();
-    let mut result_set = transaction
-        .execute_query(statement)
-        .await
-        .context("execute_query (PostgreSQL read_only_transaction)")?;
+    let mut result_set = transaction.execute_query(statement).await?;
     println!("Results from query:");
-    while let Some(row) = result_set
-        .next()
-        .await
-        .transpose()
-        .context("result_set.next (PostgreSQL query)")?
-    {
+    while let Some(row) = result_set.next().await.transpose()? {
         let singer_id: i64 = row.get("singerid")?;
         let album_id: i64 = row.get("albumid")?;
         let album_title: String = row.get("albumtitle")?;
@@ -67,17 +44,9 @@ pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let read_request = ReadRequest::builder("albums", ["singerid", "albumid", "albumtitle"])
         .with_keys(KeySet::all())
         .build();
-    let mut result_set = transaction
-        .execute_read(read_request)
-        .await
-        .context("execute_read (PostgreSQL read_only_transaction)")?;
+    let mut result_set = transaction.execute_read(read_request).await?;
     println!("Results from read:");
-    while let Some(row) = result_set
-        .next()
-        .await
-        .transpose()
-        .context("result_set.next (PostgreSQL read)")?
-    {
+    while let Some(row) = result_set.next().await.transpose()? {
         let singer_id: i64 = row.get("singerid")?;
         let album_id: i64 = row.get("albumid")?;
         let album_title: String = row.get("albumtitle")?;

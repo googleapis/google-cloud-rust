@@ -13,27 +13,18 @@
 // limitations under the License.
 
 // [START spanner_postgresql_dml_getting_started_insert]
-use anyhow::Context;
 use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::statement::Statement;
 
-/// Inserts four rows into `Singers` (`SingerId` 12-15) using PostgreSQL DML
-/// inside a read-write transaction.
+/// Inserts rows into `singers` using one atomic PostgreSQL DML statement inside
+/// a read-write transaction.
 ///
-/// `TransactionRunner::run` automatically retries the closure on `ABORTED`
-/// contention errors, so output is printed only after the transaction commits.
-///
-/// # Preconditions
-/// The PostgreSQL `singers` table must exist (created by `pg_create_database`)
-/// and rows with `singerid` 12-15 must not already exist.
+/// `TransactionRunner::run` retries the closure on `ABORTED`, so output is
+/// printed only after the transaction commits.
 ///
 /// # Errors
-/// Returns an error if the transaction fails (downcast to
-/// `google_cloud_gax::error::Error` and inspect `.status()`):
-/// * `Code::AlreadyExists` - One of `singerid` 12-15 already exists; delete or
-///   update existing rows instead.
-/// * `Code::NotFound` - Database does not exist; run `pg_create_database` first.
-/// * `Code::InvalidArgument` - `singers` table or columns do not exist.
+/// Returns `Code::AlreadyExists` if any row already exists; no rows are
+/// inserted.
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let runner = client.read_write_transaction().build();
 
@@ -48,8 +39,7 @@ pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
             let row_count = transaction.execute_update(statement).await?;
             Ok(row_count)
         })
-        .await
-        .context("read_write_transaction (pg_dml_insert)")?;
+        .await?;
 
     println!("{} records inserted.", result.result);
     Ok(())

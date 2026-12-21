@@ -13,25 +13,14 @@
 // limitations under the License.
 
 // [START spanner_create_database]
-use anyhow::Context;
 use google_cloud_lro::Poller;
 use google_cloud_spanner_admin_database_v1::client::DatabaseAdmin;
 
 /// Creates a GoogleSQL-dialect Spanner database with `Singers` and `Albums`
-/// tables and waits for the long-running operation to complete.
+/// tables and waits for the long-running operation to finish.
 ///
-/// # Arguments
-/// * `instance_name` - Full instance resource name
-///   (`projects/{project}/instances/{instance}`).
-/// * `database_id` - Database ID (2-30 lowercase letters, digits, hyphens, or
-///   underscores; must start with a letter and end with a letter or digit).
-///
-/// # Errors
-/// Returns an error if the `CreateDatabase` RPC / LRO
-/// fails (downcast to `google_cloud_gax::error::Error` and inspect `.status()`):
-/// * `Code::AlreadyExists` - Database already exists; reuse it or choose a new ID.
-/// * `Code::NotFound` - Instance does not exist; create the instance first.
-/// * `Code::InvalidArgument` - Invalid `instance_name`, `database_id`, or DDL.
+/// One operation creates both the database and its tables; if a DDL statement
+/// in `extra_statements` fails, no database is created.
 pub async fn sample(
     admin_client: &DatabaseAdmin,
     instance_name: &str,
@@ -64,8 +53,7 @@ pub async fn sample(
         .set_extra_statements(extra_statements)
         .poller()
         .until_done()
-        .await
-        .context("create_database")?;
+        .await?;
 
     println!("Created database [{}] successfully.", database.name);
     Ok(())

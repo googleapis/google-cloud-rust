@@ -13,29 +13,19 @@
 // limitations under the License.
 
 // [START spanner_postgresql_create_database]
-use anyhow::Context;
 use google_cloud_lro::Poller;
 use google_cloud_spanner_admin_database_v1::client::DatabaseAdmin;
 use google_cloud_spanner_admin_database_v1::model::DatabaseDialect;
 
-/// Creates a PostgreSQL-dialect Spanner database and then applies `Singers` and
-/// `Albums` DDL in a follow-up `UpdateDatabaseDdl` operation.
+/// Creates a PostgreSQL-dialect Spanner database and adds the `Singers` and
+/// `Albums` tables.
 ///
-/// PostgreSQL-dialect databases do not accept `extra_statements` in
-/// `CreateDatabase`, so schema creation runs as a separate batched DDL call.
-///
-/// # Arguments
-/// * `instance_name` - Full instance resource name
-///   (`projects/{project}/instances/{instance}`).
-/// * `database_id` - Database ID (2-30 lowercase letters, digits, hyphens, or
-///   underscores; must start with a letter and end with a letter or digit).
+/// Because this runs as two separate long-running operations, a failure in
+/// `update_database_ddl` leaves the empty database behind.
 ///
 /// # Errors
-/// Returns an error if either LRO fails (downcast to
-/// `google_cloud_gax::error::Error` and inspect `.status()`):
-/// * `Code::AlreadyExists` - Database already exists; reuse it or choose a new ID.
-/// * `Code::NotFound` - Instance does not exist; create the instance first.
-/// * `Code::InvalidArgument` - Invalid `instance_name`, `database_id`, or DDL.
+/// Returns `Code::AlreadyExists` if the database already exists (including when
+/// retrying after `update_database_ddl` fails on the empty database).
 pub async fn sample(
     admin_client: &DatabaseAdmin,
     instance_name: &str,
@@ -51,8 +41,7 @@ pub async fn sample(
         .set_database_dialect(DatabaseDialect::Postgresql)
         .poller()
         .until_done()
-        .await
-        .context("create_database (PostgreSQL)")?;
+        .await?;
 
     println!(
         "Created PostgreSQL dialect database [{}] successfully.",
@@ -91,8 +80,7 @@ pub async fn sample(
         .set_statements(ddl_statements)
         .poller()
         .until_done()
-        .await
-        .context("update_database_ddl (PostgreSQL initial tables)")?;
+        .await?;
 
     println!("Created tables successfully.");
     Ok(())

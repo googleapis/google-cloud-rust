@@ -13,41 +13,25 @@
 // limitations under the License.
 
 // [START spanner_read_data_with_index]
-use anyhow::Context;
 use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::key::KeySet;
 use google_cloud_spanner::read::ReadRequest;
 
 /// Reads `AlbumId` and `AlbumTitle` from `Albums` using the
-/// `AlbumsByAlbumTitle` secondary index in a single-use read-only transaction.
+/// `AlbumsByAlbumTitle` secondary index.
 ///
-/// # Preconditions
-/// The `AlbumsByAlbumTitle` index must exist (created by `create_index`), and
-/// indexed rows must have non-NULL `AlbumTitle` values.
-///
-/// # Errors
-/// Returns an error if the index read fails (downcast to
-/// `google_cloud_gax::error::Error` and inspect `.status()`) or row decoding
-/// fails (inspect via `google_cloud_spanner::error::RowError::extract`):
-/// * `Code::NotFound` - Database, `Albums` table, or `AlbumsByAlbumTitle` index
-///   does not exist; run `create_index` first.
+/// `ReadRequest::with_index` can only read index-key, primary-key, or `STORING`
+/// columns, and returns rows in index-key order (`AlbumTitle`). To read other
+/// columns through an index, create a storing index.
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let read_request = ReadRequest::builder("Albums", ["AlbumId", "AlbumTitle"])
         .with_index("AlbumsByAlbumTitle", KeySet::all())
         .build();
 
     let transaction = client.single_use().build();
-    let mut result_set = transaction
-        .execute_read(read_request)
-        .await
-        .context("execute_read (AlbumsByAlbumTitle)")?;
+    let mut result_set = transaction.execute_read(read_request).await?;
 
-    while let Some(row) = result_set
-        .next()
-        .await
-        .transpose()
-        .context("result_set.next (AlbumsByAlbumTitle)")?
-    {
+    while let Some(row) = result_set.next().await.transpose()? {
         let album_id: i64 = row.get("AlbumId")?;
         let album_title: String = row.get("AlbumTitle")?;
         println!("{album_id} {album_title}");

@@ -13,44 +13,32 @@
 // limitations under the License.
 
 // [START spanner_init_client]
-use anyhow::Context;
 use google_cloud_spanner::client::{DatabaseClient, Spanner};
 use google_cloud_spanner_admin_database_v1::client::DatabaseAdmin;
 
-/// Creates long-lived [`DatabaseClient`] and [`DatabaseAdmin`] handles for a
-/// Spanner database.
+/// Creates long-lived [`DatabaseClient`] and [`DatabaseAdmin`] handles for an
+/// existing Spanner database.
 ///
-/// Create `Spanner` and `DatabaseClient` once at application startup and reuse
-/// them (cloning `DatabaseClient` is cheap because it shares internal channels
-/// and the multiplexed session via `Arc`).
-///
-/// # Arguments
-/// * `database_name` - Full database resource name
-///   (`projects/{project}/instances/{instance}/databases/{database}`).
+/// Create `Spanner`, `DatabaseClient`, and `DatabaseAdmin` once at application
+/// startup and reuse them (cloning `Spanner` and `DatabaseClient` is cheap
+/// because they share internal channels and the multiplexed session via `Arc`).
+/// To create a database first, call
+/// `client.database_admin_builder().build().await?` before calling
+/// `database_client(...)`.
 ///
 /// # Errors
-/// Returns an error if `SPANNER_EMULATOR_HOST` is
-/// malformed, credentials cannot be loaded, or client initialization fails.
+/// Returns `Code::NotFound` if `database_name` does not exist yet, because
+/// `database_client(...).build()` eagerly runs a `CreateSession` RPC before
+/// `DatabaseAdmin` is built.
 pub async fn sample(database_name: &str) -> anyhow::Result<(DatabaseClient, DatabaseAdmin)> {
     // The builder automatically handles SPANNER_EMULATOR_HOST if set in the environment.
-    let client = Spanner::builder()
-        .build()
-        .await
-        .context("Spanner::builder().build()")?;
+    let client = Spanner::builder().build().await?;
 
     // Creates a client that can be used to execute queries and transactions on a specific database.
-    let database_client = client
-        .database_client(database_name)
-        .build()
-        .await
-        .context("Spanner::database_client().build()")?;
+    let database_client = client.database_client(database_name).build().await?;
 
     // Creates a client that can be used to execute DDL and other administrative operations on databases.
-    let admin_client = client
-        .database_admin_builder()
-        .build()
-        .await
-        .context("Spanner::database_admin_builder().build()")?;
+    let admin_client = client.database_admin_builder().build().await?;
 
     Ok((database_client, admin_client))
 }

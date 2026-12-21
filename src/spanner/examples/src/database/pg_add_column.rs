@@ -13,27 +13,14 @@
 // limitations under the License.
 
 // [START spanner_postgresql_add_column]
-use anyhow::Context;
 use google_cloud_lro::Poller;
 use google_cloud_spanner_admin_database_v1::client::DatabaseAdmin;
 
-/// Adds a nullable `marketingbudget bigint` column to `albums` on a
-/// PostgreSQL-dialect database and waits for the DDL operation to finish.
+/// Adds a nullable `marketingbudget` column to `albums` on a PostgreSQL-dialect
+/// database and waits for the DDL operation to finish.
 ///
-/// # Arguments
-/// * `database_name` - Full database resource name
-///   (`projects/{project}/instances/{instance}/databases/{database}`).
-///
-/// # Preconditions
-/// The PostgreSQL database and `albums` table must exist (created by
-/// `pg_create_database`), and `marketingbudget` must not already exist.
-///
-/// # Errors
-/// Returns an error if the DDL LRO fails (downcast
-/// to `google_cloud_gax::error::Error` and inspect `.status()`):
-/// * `Code::NotFound` - Database does not exist; run `pg_create_database` first.
-/// * `Code::FailedPrecondition` / `Code::InvalidArgument` - `albums` table
-///   missing or `marketingbudget` column already exists.
+/// Existing rows receive `NULL` for the new column. Unquoted PostgreSQL
+/// identifiers are folded to lowercase.
 pub async fn sample(admin_client: &DatabaseAdmin, database_name: &str) -> anyhow::Result<()> {
     let statements = vec!["ALTER TABLE Albums ADD COLUMN MarketingBudget bigint"];
 
@@ -43,8 +30,7 @@ pub async fn sample(admin_client: &DatabaseAdmin, database_name: &str) -> anyhow
         .set_statements(statements)
         .poller()
         .until_done()
-        .await
-        .context("update_database_ddl (PostgreSQL add MarketingBudget)")?;
+        .await?;
 
     println!("Added MarketingBudget column");
     Ok(())

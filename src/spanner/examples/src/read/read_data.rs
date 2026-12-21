@@ -13,7 +13,6 @@
 // limitations under the License.
 
 // [START spanner_read_data]
-use anyhow::Context;
 use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::key::KeySet;
 use google_cloud_spanner::read::ReadRequest;
@@ -21,16 +20,7 @@ use google_cloud_spanner::read::ReadRequest;
 /// Reads all rows from `Albums` using the Read API in a single-use read-only
 /// transaction.
 ///
-/// # Preconditions
-/// The `Albums` table must exist (created by `create_database`) with non-NULL
-/// `AlbumTitle` values (populated by `insert_data`).
-///
-/// # Errors
-/// Returns an error if the read fails (downcast to
-/// `google_cloud_gax::error::Error` and inspect `.status()`) or row decoding
-/// fails (inspect via `google_cloud_spanner::error::RowError::extract`):
-/// * `Code::NotFound` - Database, `Albums` table, or requested column does not
-///   exist; run `create_database` first.
+/// Key reads return rows in primary-key order (`SingerId`, then `AlbumId`).
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     // Build a read request to read all rows in the Albums table
     let read_request = ReadRequest::builder("Albums", ["SingerId", "AlbumId", "AlbumTitle"])
@@ -38,18 +28,10 @@ pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
         .build();
 
     let transaction = client.single_use().build();
-    let mut result_set = transaction
-        .execute_read(read_request)
-        .await
-        .context("execute_read (Albums)")?;
+    let mut result_set = transaction.execute_read(read_request).await?;
 
     println!("Reading albums data:");
-    while let Some(row) = result_set
-        .next()
-        .await
-        .transpose()
-        .context("result_set.next (Albums)")?
-    {
+    while let Some(row) = result_set.next().await.transpose()? {
         let singer_id: i64 = row.get("SingerId")?;
         let album_id: i64 = row.get("AlbumId")?;
         let album_title: String = row.get("AlbumTitle")?;

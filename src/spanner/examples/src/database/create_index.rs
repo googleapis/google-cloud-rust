@@ -13,27 +13,11 @@
 // limitations under the License.
 
 // [START spanner_create_index]
-use anyhow::Context;
 use google_cloud_lro::Poller;
 use google_cloud_spanner_admin_database_v1::client::DatabaseAdmin;
 
 /// Creates the `AlbumsByAlbumTitle` secondary index on `Albums(AlbumTitle)` and
 /// waits for the DDL operation to finish.
-///
-/// # Arguments
-/// * `database_name` - Full database resource name
-///   (`projects/{project}/instances/{instance}/databases/{database}`).
-///
-/// # Preconditions
-/// The database and `Albums` table must exist (created by `create_database`),
-/// and `AlbumsByAlbumTitle` must not already exist.
-///
-/// # Errors
-/// Returns an error if the DDL LRO fails (downcast
-/// to `google_cloud_gax::error::Error` and inspect `.status()`):
-/// * `Code::NotFound` - Database does not exist; run `create_database` first.
-/// * `Code::FailedPrecondition` / `Code::InvalidArgument` - `Albums` table
-///   missing or index already exists.
 pub async fn sample(admin_client: &DatabaseAdmin, database_name: &str) -> anyhow::Result<()> {
     let statements = vec!["CREATE INDEX AlbumsByAlbumTitle ON Albums(AlbumTitle)"];
 
@@ -43,8 +27,7 @@ pub async fn sample(admin_client: &DatabaseAdmin, database_name: &str) -> anyhow
         .set_statements(statements)
         .poller()
         .until_done()
-        .await
-        .context("update_database_ddl (create AlbumsByAlbumTitle)")?;
+        .await?;
 
     println!("Added AlbumsByAlbumTitle index");
     Ok(())

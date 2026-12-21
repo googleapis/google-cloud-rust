@@ -13,37 +13,34 @@
 // limitations under the License.
 
 // [START spanner_postgresql_dml_getting_started_update]
-use anyhow::Context;
 use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::statement::Statement;
 
-/// Atomically transfers `200000` of `MarketingBudget` from Album `(2, 2)` to
-/// Album `(1, 1)` using PostgreSQL DML (`$1` bound as `"p1"`) inside a
-/// read-write transaction.
+/// Transfers marketing budget between two albums in one atomic PostgreSQL DML
+/// read-write transaction (`$1` maps to `"p1"` in `add_param`).
 ///
-/// `TransactionRunner::run` automatically retries the closure on `ABORTED`
-/// contention errors, keeping the read-modify-write atomic.
-///
-/// # Preconditions
-/// PostgreSQL `albums` rows `(1, 1)` and `(2, 2)` must exist with non-NULL
-/// `marketingbudget` values (populated by `insert_data`, `pg_add_column`, and
-/// `update_data`), and Album `(2, 2)` must have `marketingbudget >= 200000`.
+/// `TransactionRunner::run` commits on `Ok`, rolls back on `Err`, and retries
+/// the closure on `ABORTED`. Unlike mutations, DML changes are visible to later
+/// reads in the same transaction.
 ///
 /// # Errors
-/// Returns an error if the transaction or validation fails:
-/// * RPC error (downcast to `google_cloud_gax::error::Error` and inspect
-///   `.status()`): `Code::NotFound` if the database is missing;
-///   `Code::InvalidArgument` if `albums` or `marketingbudget` is missing.
-/// * Application error: Album `(2, 2)` or `(1, 1)` is missing, has a `NULL`
-///   `marketingbudget`, or Album `(2, 2)` has less than `200000`. Recovery:
-///   run `insert_data`, `pg_add_column`, and `update_data` first.
+/// Returns an error if either album row is missing, has insufficient budget, or
+/// has a `NULL` `MarketingBudget` (which fails decoding as `i64` with
+/// `RowError::TypeConversion` and rolls back the transaction).
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
+    enum TransferOutcome {
+        Transferred,
+        MissingAlbum { singer_id: i64, album_id: i64 },
+        InsufficientBudget { have: i64, need: i64 },
+    }
+
     let runner = client.read_write_transaction().build();
 
     let outcome = runner
         .run(async |transaction| {
             // Transfer marketing budget from one album to another. We do it in a transaction to
-            // ensure that the transfer is atomic. All validation runs before any DML write.
+            // ensure that the transfer is atomic. Returning Ok(...) still commits, so early
+            // validation returns are only safe before any write.
             let select_statement1 = Statement::builder(
                 r#"SELECT MarketingBudget as "MarketingBudget"
                  FROM Albums
@@ -52,21 +49,20 @@ pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
             .build();
             let mut result_set1 = transaction.execute_query(select_statement1).await?;
             let Some(row) = result_set1.next().await.transpose()? else {
-                return Ok(Err(anyhow::anyhow!(
-                    "Album (SingerId=2, AlbumId=2) not found"
-                )));
+                return Ok(TransferOutcome::MissingAlbum {
+                    singer_id: 2,
+                    album_id: 2,
+                });
             };
-            let Some(mut album2_budget): Option<i64> = row.get("MarketingBudget")? else {
-                return Ok(Err(anyhow::anyhow!(
-                    "column MarketingBudget is NULL for SingerId=2, AlbumId=2"
-                )));
-            };
+            // Decode as i64 so a NULL budget returns Err and rolls back the transaction.
+            let mut album2_budget: i64 = row.get("MarketingBudget")?;
 
             let transfer = 200000i64;
             if album2_budget < transfer {
-                return Ok(Err(anyhow::anyhow!(
-                    "insufficient MarketingBudget for SingerId=2, AlbumId=2: have {album2_budget}, need {transfer}"
-                )));
+                return Ok(TransferOutcome::InsufficientBudget {
+                    have: album2_budget,
+                    need: transfer,
+                });
             }
 
             let select_statement2 = Statement::builder(
@@ -77,15 +73,12 @@ pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
             .build();
             let mut result_set2 = transaction.execute_query(select_statement2).await?;
             let Some(row) = result_set2.next().await.transpose()? else {
-                return Ok(Err(anyhow::anyhow!(
-                    "Album (SingerId=1, AlbumId=1) not found"
-                )));
+                return Ok(TransferOutcome::MissingAlbum {
+                    singer_id: 1,
+                    album_id: 1,
+                });
             };
-            let Some(mut album1_budget): Option<i64> = row.get("MarketingBudget")? else {
-                return Ok(Err(anyhow::anyhow!(
-                    "column MarketingBudget is NULL for SingerId=1, AlbumId=1"
-                )));
-            };
+            let mut album1_budget: i64 = row.get("MarketingBudget")?;
 
             album1_budget += transfer;
             album2_budget -= transfer;
@@ -108,11 +101,19 @@ pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
             .build();
             transaction.execute_update(update_statement2).await?;
 
-            Ok(Ok(()))
+            Ok(TransferOutcome::Transferred)
         })
-        .await
-        .context("read_write_transaction (pg_dml_update)")?;
+        .await?;
 
-    outcome.result
+    match outcome.result {
+        TransferOutcome::Transferred => Ok(()),
+        TransferOutcome::MissingAlbum {
+            singer_id,
+            album_id,
+        } => anyhow::bail!("Album (SingerId={singer_id}, AlbumId={album_id}) not found"),
+        TransferOutcome::InsufficientBudget { have, need } => {
+            anyhow::bail!("insufficient MarketingBudget: have {have}, need {need}")
+        }
+    }
 }
 // [END spanner_postgresql_dml_getting_started_update]

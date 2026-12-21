@@ -13,7 +13,6 @@
 // limitations under the License.
 
 // [START spanner_postgresql_read_data_with_index]
-use anyhow::Context;
 use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::key::KeySet;
 use google_cloud_spanner::read::ReadRequest;
@@ -21,36 +20,18 @@ use google_cloud_spanner::read::ReadRequest;
 /// Reads `albumid` and `albumtitle` from `albums` using the
 /// `albumsbyalbumtitle` secondary index on a PostgreSQL-dialect database.
 ///
-/// Uses canonical lowercase PostgreSQL identifiers matching the folded schema
-/// names.
-///
-/// # Preconditions
-/// The `albumsbyalbumtitle` index must exist (created by `pg_create_index`),
-/// and indexed rows must have non-NULL `albumtitle` values.
-///
-/// # Errors
-/// Returns an error if the index read fails (downcast to
-/// `google_cloud_gax::error::Error` and inspect `.status()`) or row decoding
-/// fails (inspect via `google_cloud_spanner::error::RowError::extract`):
-/// * `Code::NotFound` - Database, `albums` table, or `albumsbyalbumtitle` index
-///   does not exist; run `pg_create_index` first.
+/// `ReadRequest::with_index` can only read index-key, primary-key, or `INCLUDE`
+/// columns, and returns rows in index-key order (`albumtitle`). To read other
+/// columns through an index, create an `INCLUDE` index.
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let read_request = ReadRequest::builder("albums", ["albumid", "albumtitle"])
-        .with_index("albumsbyalbumtitle", KeySet::all())
+        .with_index("AlbumsByAlbumTitle", KeySet::all())
         .build();
 
     let transaction = client.single_use().build();
-    let mut result_set = transaction
-        .execute_read(read_request)
-        .await
-        .context("execute_read (PostgreSQL albumsbyalbumtitle)")?;
+    let mut result_set = transaction.execute_read(read_request).await?;
 
-    while let Some(row) = result_set
-        .next()
-        .await
-        .transpose()
-        .context("result_set.next (PostgreSQL albumsbyalbumtitle)")?
-    {
+    while let Some(row) = result_set.next().await.transpose()? {
         let album_id: i64 = row.get("albumid")?;
         let album_title: String = row.get("albumtitle")?;
         println!("{album_id} {album_title}");

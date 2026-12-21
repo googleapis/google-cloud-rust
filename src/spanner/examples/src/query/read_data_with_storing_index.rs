@@ -13,41 +13,25 @@
 // limitations under the License.
 
 // [START spanner_read_data_with_storing_index]
-use anyhow::Context;
 use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::key::KeySet;
 use google_cloud_spanner::read::ReadRequest;
 
-/// Reads `AlbumId`, `AlbumTitle`, and nullable `MarketingBudget` directly from
-/// the `AlbumsByAlbumTitle2` storing index without joining back to `Albums`.
+/// Reads `AlbumId`, `AlbumTitle`, and nullable `MarketingBudget` using the
+/// `AlbumsByAlbumTitle2` storing index.
 ///
-/// # Preconditions
-/// The `AlbumsByAlbumTitle2` storing index must exist (created by
-/// `create_storing_index`), and indexed rows must have non-NULL `AlbumTitle`.
-///
-/// # Errors
-/// Returns an error if the index read fails (downcast to
-/// `google_cloud_gax::error::Error` and inspect `.status()`) or row decoding
-/// fails (inspect via `google_cloud_spanner::error::RowError::extract`):
-/// * `Code::NotFound` - Database, `Albums` table, or `AlbumsByAlbumTitle2`
-///   index does not exist; run `create_storing_index` first.
+/// Because the Read API never reads back from the base table on an index read,
+/// storing `MarketingBudget` in the index is required to fetch it here. Rows
+/// are returned in index-key order (`AlbumTitle`).
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let read_request = ReadRequest::builder("Albums", ["AlbumId", "AlbumTitle", "MarketingBudget"])
         .with_index("AlbumsByAlbumTitle2", KeySet::all())
         .build();
 
     let transaction = client.single_use().build();
-    let mut result_set = transaction
-        .execute_read(read_request)
-        .await
-        .context("execute_read (AlbumsByAlbumTitle2)")?;
+    let mut result_set = transaction.execute_read(read_request).await?;
 
-    while let Some(row) = result_set
-        .next()
-        .await
-        .transpose()
-        .context("result_set.next (AlbumsByAlbumTitle2)")?
-    {
+    while let Some(row) = result_set.next().await.transpose()? {
         let album_id: i64 = row.get("AlbumId")?;
         let album_title: String = row.get("AlbumTitle")?;
         let marketing_budget: Option<i64> = row.get("MarketingBudget")?;
