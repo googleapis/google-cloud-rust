@@ -27,6 +27,7 @@ use crate::retry_delay::extract_retry_delay_from_error;
 use crate::retry_policy::SpannerRetryPolicy;
 use crate::row::Row;
 use crate::server_streaming::stream::PartialResultSetStream;
+use crate::value::Value as RowValue;
 use bytes::Bytes;
 use gaxi::prost::FromProto;
 use google_cloud_gax::backoff_policy::BackoffPolicy;
@@ -42,6 +43,7 @@ use std::collections::VecDeque;
 use std::mem::take;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use std::vec;
 use tokio::runtime::Handle;
 use tokio::time::{sleep, timeout};
 
@@ -70,10 +72,14 @@ pub struct ResultSet {
 #[derive(Debug)]
 struct ResultSetInner {
     stream: Option<PartialResultSetStream>,
-    buffered_values: VecDeque<Value>,
-    chunked: bool,
+    // Complete values awaiting row assembly. Whenever `current_values` is `Some`, it and
+    // every queued chunk in `pending_value_chunks` are non-empty; when `current_values` is
+    // `None`, `pending_value_chunks` is empty.
+    current_values: Option<vec::IntoIter<Value>>,
+    pending_value_chunks: VecDeque<Vec<Value>>,
+    partial_row: Vec<RowValue>,
+    chunked_value: Option<Value>,
     seen_last: bool,
-    ready_rows: VecDeque<Row>,
     local_metadata: Option<ResultSetMetadata>,
     stats: Option<ResultSetStats>,
     precommit_token_tracker: PrecommitTokenTracker,
@@ -157,10 +163,11 @@ impl ResultSetInner {
 
         Self {
             stream: None,
-            buffered_values: VecDeque::new(),
-            chunked: false,
+            current_values: None,
+            pending_value_chunks: VecDeque::new(),
+            partial_row: Vec::new(),
+            chunked_value: None,
             seen_last: false,
-            ready_rows: VecDeque::new(),
             local_metadata: None,
             stats: None,
             precommit_token_tracker,
@@ -234,11 +241,12 @@ impl ResultSetInner {
     fn record_error_and_return(&mut self, error: crate::Error) -> Option<crate::Result<Row>> {
         self.seen_last = true;
         self.stream = None;
-        self.ready_rows.clear();
-        self.buffered_values.clear();
-        self.chunked = false;
+        self.current_values = None;
+        self.pending_value_chunks = VecDeque::new();
+        self.partial_row = Vec::new();
+        self.chunked_value = None;
         self.last_resume_token = Bytes::new();
-        self.partial_result_sets_buffer.clear();
+        self.partial_result_sets_buffer = VecDeque::new();
         self.safe_to_retry = false;
         self.record_current_attempt(Some(&error));
         self.record_operation_complete(Some(&error));
@@ -387,7 +395,7 @@ impl ResultSet {
     pub async fn next(&mut self) -> Option<crate::Result<Row>> {
         let inner = &mut *self.inner;
         loop {
-            if let Some(row) = inner.ready_rows.pop_front() {
+            if let Some(row) = inner.next_row() {
                 return Some(Ok(row));
             }
 
@@ -540,7 +548,11 @@ impl ResultSetInner {
                     "First PartialResultSet did not contain metadata",
                 ));
             }
-            (Some(_), Some(m)) if self.last_resume_token.is_empty() => {
+            (Some(_), Some(m))
+                if self.last_resume_token.is_empty()
+                    && self.safe_to_retry
+                    && self.partial_result_sets_buffer.is_empty() =>
+            {
                 self.handle_metadata(m)?;
             }
             (Some(_), Some(_)) => {
@@ -555,13 +567,14 @@ impl ResultSetInner {
         // in case of a transient error. Most PartialResultSets will have a resume token,
         // but the API contract is not explicitly guaranteeing that each of them will have
         // one.
-        if !partial_result_set.resume_token.is_empty() {
+        let has_resume_token = !partial_result_set.resume_token.is_empty();
+        if has_resume_token {
             self.last_resume_token = take(&mut partial_result_set.resume_token);
             self.safe_to_retry = true;
-            self.partial_result_sets_buffer
-                .push_back(partial_result_set);
+        }
+        if has_resume_token || self.seen_last {
             self.flush_buffer()?;
-            return Ok(());
+            return self.process_partial_result_set(partial_result_set);
         }
 
         // The PartialResultSet did not have a resume_token. Buffer the result
@@ -576,10 +589,6 @@ impl ResultSetInner {
         }
         self.partial_result_sets_buffer
             .push_back(partial_result_set);
-
-        if self.seen_last {
-            self.flush_buffer()?;
-        }
 
         Ok(())
     }
@@ -670,21 +679,62 @@ impl ResultSetInner {
     }
 
     fn validate_stream_termination(&self) -> crate::Result<()> {
-        if self.chunked {
+        if self.chunked_value.is_some() {
             return Err(internal_error("Stream ended with chunked_value=true"));
         }
-        if !self.buffered_values.is_empty() {
+        if !self.partial_row.is_empty() {
             return Err(internal_error("Stream ended before row is complete"));
         }
         Ok(())
     }
 
     fn flush_buffer(&mut self) -> crate::Result<()> {
-        let mut buffer_to_flush = take(&mut self.partial_result_sets_buffer);
-        while let Some(partial_result_set) = buffer_to_flush.pop_front() {
+        while let Some(partial_result_set) = self.partial_result_sets_buffer.pop_front() {
             self.process_partial_result_set(partial_result_set)?;
         }
         Ok(())
+    }
+
+    fn push_value_chunk(&mut self, values: Vec<Value>) {
+        if values.is_empty() {
+            return;
+        }
+        if self.current_values.is_none() {
+            self.current_values = Some(values.into_iter());
+            return;
+        }
+        self.pending_value_chunks.push_back(values);
+    }
+
+    fn next_row(&mut self) -> Option<Row> {
+        self.current_values.as_ref()?;
+        let metadata = self
+            .local_metadata
+            .as_ref()
+            .expect("metadata is guaranteed on initialized ResultSet");
+        let column_count = metadata.column_types.len();
+        if self.partial_row.is_empty() {
+            self.partial_row.reserve_exact(column_count);
+        }
+
+        while self.partial_row.len() < column_count
+            && let Some(current_values) = self.current_values.as_mut()
+        {
+            let needed = column_count - self.partial_row.len();
+            self.partial_row
+                .extend(current_values.by_ref().take(needed).map(RowValue));
+            if current_values.as_slice().is_empty() {
+                self.current_values = self.pending_value_chunks.pop_front().map(Vec::into_iter);
+            }
+        }
+
+        if self.partial_row.len() < column_count {
+            return None;
+        }
+        Some(Row {
+            values: take(&mut self.partial_row),
+            metadata: metadata.clone(),
+        })
     }
 
     fn process_partial_result_set(
@@ -693,7 +743,7 @@ impl ResultSetInner {
     ) -> crate::Result<()> {
         let PartialResultSet {
             stats,
-            values,
+            mut values,
             chunked_value,
             ..
         } = partial_result_set;
@@ -710,9 +760,9 @@ impl ResultSetInner {
             _ => {}
         }
 
-        if values.is_empty() {
+        let Some(first_slot) = values.first_mut() else {
             return Ok(());
-        }
+        };
         let metadata = self
             .local_metadata
             .as_ref()
@@ -723,35 +773,16 @@ impl ResultSetInner {
             ));
         }
 
-        let mut values_iter = values.into_iter();
-        if self.chunked
-            && let Some(last_val) = self.buffered_values.back_mut()
-            && let Some(first_new) = values_iter.next()
-        {
-            merge_values(last_val, first_new)?;
+        if let Some(mut pending) = self.chunked_value.take() {
+            merge_values(&mut pending, take(first_slot))?;
+            *first_slot = pending;
         }
 
-        self.buffered_values.extend(values_iter);
-        self.chunked = chunked_value;
-
-        let column_count = metadata.column_types.len();
-        self.ready_rows
-            .reserve(self.buffered_values.len() / column_count);
-        while self.buffered_values.len() >= column_count {
-            if self.buffered_values.len() == column_count && self.chunked {
-                break;
-            }
-
-            let row_values: Vec<crate::value::Value> = self
-                .buffered_values
-                .drain(..column_count)
-                .map(crate::value::Value)
-                .collect();
-            self.ready_rows.push_back(Row {
-                values: row_values,
-                metadata: metadata.clone(),
-            });
+        if chunked_value {
+            self.chunked_value = values.pop();
         }
+
+        self.push_value_chunk(values);
         Ok(())
     }
 
@@ -959,6 +990,7 @@ pub(crate) mod tests {
     use google_cloud_gax::retry_state::RetryState;
     use google_cloud_test_macros::tokio_test_no_panics;
     use http::HeaderValue;
+    use mockall::Sequence;
     #[cfg(feature = "builtin-metrics")]
     use opentelemetry::KeyValue;
     #[cfg(feature = "builtin-metrics")]
@@ -979,7 +1011,10 @@ pub(crate) mod tests {
     use spanner_grpc_mock::start;
     use spanner_v1::result_set_stats::RowCount;
     use std::fmt::Debug;
+    use std::pin::pin;
+    use std::task::{Context, Waker};
     use std::time::Duration;
+    use tokio::sync::mpsc;
 
     mockall::mock! {
         #[derive(Debug)]
@@ -1486,14 +1521,21 @@ pub(crate) mod tests {
             "stream must be dropped after terminal error"
         );
         assert!(
-            result_set.inner.ready_rows.is_empty(),
-            "ready_rows must be empty"
+            result_set.inner.current_values.is_none(),
+            "current_values must be none"
         );
         assert!(
-            result_set.inner.buffered_values.is_empty(),
-            "buffered_values must be empty"
+            result_set.inner.pending_value_chunks.is_empty(),
+            "pending_value_chunks must be empty"
         );
-        assert!(!result_set.inner.chunked, "chunked must be false");
+        assert!(
+            result_set.inner.partial_row.is_empty(),
+            "partial_row must be empty"
+        );
+        assert!(
+            result_set.inner.chunked_value.is_none(),
+            "chunked_value must be none"
+        );
         assert!(
             result_set.inner.partial_result_sets_buffer.is_empty(),
             "partial_result_sets_buffer must be empty"
@@ -6264,6 +6306,680 @@ pub(crate) mod tests {
             "expected Aborted error: {next_error:?}"
         );
 
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn resumable_and_final_chunks_bypass_buffers_and_materialize_lazily() -> anyhow::Result<()>
+    {
+        let mut result_set = run_mock_query(vec![
+            PartialResultSet {
+                metadata: metadata(2),
+                values: vec![
+                    string_val("r1c1"),
+                    string_val("r1c2"),
+                    string_val("r2c1"),
+                    string_val("r2c2"),
+                ],
+                resume_token: b"token-1".to_vec(),
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("r3c1"), string_val("r3c2")],
+                resume_token: b"token-2".to_vec(),
+                last: true,
+                ..Default::default()
+            },
+        ])
+        .await;
+
+        // `flush_buffer` drains in place without freeing the deque, so a zero
+        // capacity here confirms resumable chunks never pushed to the buffer.
+        assert_eq!(
+            result_set.inner.partial_result_sets_buffer.capacity(),
+            0,
+            "resumable chunk must bypass partial_result_sets_buffer without allocating"
+        );
+        assert_eq!(
+            result_set.inner.pending_value_chunks.capacity(),
+            0,
+            "single active chunk must not allocate pending_value_chunks"
+        );
+        assert_eq!(
+            result_set
+                .inner
+                .current_values
+                .as_ref()
+                .map(ExactSizeIterator::len),
+            Some(4),
+            "rows must remain unmaterialized until next() is called"
+        );
+
+        assert_next_row_values(&mut result_set, "r1c1", "r1c2").await?;
+        assert_eq!(
+            result_set
+                .inner
+                .current_values
+                .as_ref()
+                .map(ExactSizeIterator::len),
+            Some(2),
+            "first next() must consume only one row of values"
+        );
+
+        assert_next_row_values(&mut result_set, "r2c1", "r2c2").await?;
+        assert!(
+            result_set.inner.current_values.is_none(),
+            "exhausted chunk must be released immediately"
+        );
+
+        assert_next_row_values(&mut result_set, "r3c1", "r3c2").await?;
+        assert!(result_set.next().await.is_none(), "expected end of stream");
+        assert_eq!(
+            result_set.inner.partial_result_sets_buffer.capacity(),
+            0,
+            "resumable multi-chunk stream must never allocate partial_result_sets_buffer"
+        );
+        assert_eq!(
+            result_set.inner.pending_value_chunks.capacity(),
+            0,
+            "sequential resumable chunks must never allocate pending_value_chunks"
+        );
+
+        let mut single_last_chunk = run_mock_query(vec![PartialResultSet {
+            metadata: metadata(2),
+            values: vec![string_val("only1"), string_val("only2")],
+            last: true,
+            ..Default::default()
+        }])
+        .await;
+        assert_eq!(
+            single_last_chunk
+                .inner
+                .partial_result_sets_buffer
+                .capacity(),
+            0,
+            "final chunk without resume_token must bypass partial_result_sets_buffer"
+        );
+        assert_next_row_values(&mut single_last_chunk, "only1", "only2").await?;
+        assert!(
+            single_last_chunk.next().await.is_none(),
+            "expected end of stream"
+        );
+
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn flush_buffer_drains_in_place_and_reassembles_multi_chunk_row() -> anyhow::Result<()> {
+        let mut result_set = run_mock_query(vec![
+            PartialResultSet {
+                metadata: string_metadata(5),
+                values: vec![string_val("r1c0"), string_val("r1c1_part1")],
+                chunked_value: true,
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("_part2")],
+                chunked_value: true,
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("_part3"), string_val("r1c2")],
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![
+                    string_val("r1c3"),
+                    string_val("r1c4"),
+                    string_val("r2c0"),
+                    string_val("r2c1"),
+                    string_val("r2c2"),
+                    string_val("r2c3"),
+                    string_val("r2c4"),
+                ],
+                resume_token: b"flush-token".to_vec(),
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![],
+                resume_token: b"final-token".to_vec(),
+                last: true,
+                ..Default::default()
+            },
+        ])
+        .await;
+
+        let first_row = result_set
+            .next()
+            .await
+            .expect("expected first reassembled row")?;
+        let first_values: Vec<String> = (0..5)
+            .map(|index| first_row.get::<String>(index))
+            .collect::<Result<_, _>>()?;
+        assert_eq!(
+            first_values,
+            vec!["r1c0", "r1c1_part1_part2_part3", "r1c2", "r1c3", "r1c4"]
+        );
+        assert!(
+            result_set.inner.partial_result_sets_buffer.is_empty(),
+            "buffer must be empty after flush"
+        );
+        assert!(
+            result_set.inner.partial_result_sets_buffer.capacity() > 0,
+            "flush_buffer must drain in place instead of freeing the buffer"
+        );
+        assert!(
+            result_set.inner.pending_value_chunks.is_empty(),
+            "flushed chunks must be promoted into current_values as they are consumed"
+        );
+        assert_eq!(
+            result_set
+                .inner
+                .current_values
+                .as_ref()
+                .map(ExactSizeIterator::len),
+            Some(5),
+            "second row from the flushing chunk must remain lazy until next() is called"
+        );
+
+        let second_row = result_set.next().await.expect("expected second row")?;
+        let second_values: Vec<String> = (0..5)
+            .map(|index| second_row.get::<String>(index))
+            .collect::<Result<_, _>>()?;
+        assert_eq!(second_values, vec!["r2c0", "r2c1", "r2c2", "r2c3", "r2c4"]);
+        assert!(result_set.next().await.is_none(), "expected end of stream");
+
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn row_spanning_chunks_survives_stream_retry() -> anyhow::Result<()> {
+        let mut mock = MockSpanner::new();
+        let mut sequence = Sequence::new();
+
+        let first_attempt = adapt(vec![
+            Ok(PartialResultSet {
+                metadata: string_metadata(3),
+                values: vec![string_val("r1c0"), string_val("r1c1")],
+                resume_token: b"tok-1".to_vec(),
+                ..Default::default()
+            }),
+            // Buffered without a resume token; must be discarded on retry without
+            // corrupting `partial_row` already collected from the committed chunk.
+            Ok(PartialResultSet {
+                values: vec![string_val("stale_r1c2")],
+                ..Default::default()
+            }),
+            Err(Status::unavailable("transient error mid-row")),
+        ]);
+        mock.expect_execute_streaming_sql()
+            .times(1)
+            .in_sequence(&mut sequence)
+            .return_once(move |request| {
+                assert!(request.into_inner().resume_token.is_empty());
+                Ok(Response::from(first_attempt))
+            });
+
+        let second_attempt = adapt(vec![Ok(PartialResultSet {
+            values: vec![
+                string_val("r1c2"),
+                string_val("r2c0"),
+                string_val("r2c1"),
+                string_val("r2c2"),
+            ],
+            resume_token: b"tok-2".to_vec(),
+            last: true,
+            ..Default::default()
+        })]);
+        mock.expect_execute_streaming_sql()
+            .times(1)
+            .in_sequence(&mut sequence)
+            .return_once(move |request| {
+                assert_eq!(request.into_inner().resume_token, b"tok-1");
+                Ok(Response::from(second_attempt))
+            });
+
+        mock.expect_create_session().returning(|_| {
+            Ok(Response::new(Session {
+                name: "session".to_string(),
+                multiplexed: true,
+                ..Default::default()
+            }))
+        });
+
+        let (address, _server) = start("127.0.0.1:0", mock).await?;
+        let client = Spanner::builder()
+            .with_endpoint(address)
+            .with_credentials(Anonymous::new().build())
+            .build()
+            .await?;
+        let db_client = client.database_client("db").build().await?;
+        let transaction = db_client.single_use().build();
+        let mut mock_backoff = MockBackoffPolicy::new();
+        mock_backoff
+            .expect_on_failure()
+            .returning(|_| Duration::from_nanos(1));
+        let statement = Statement::builder("SELECT a, b, c")
+            .with_backoff_policy(mock_backoff)
+            .build();
+        let mut result_set = transaction.execute_query(statement).await?;
+
+        let first_row = result_set.next().await.expect("expected first row")?;
+        assert_eq!(first_row.get::<String>(0)?, "r1c0");
+        assert_eq!(first_row.get::<String>(1)?, "r1c1");
+        assert_eq!(first_row.get::<String>(2)?, "r1c2");
+
+        let second_row = result_set.next().await.expect("expected second row")?;
+        assert_eq!(second_row.get::<String>(0)?, "r2c0");
+        assert_eq!(second_row.get::<String>(1)?, "r2c1");
+        assert_eq!(second_row.get::<String>(2)?, "r2c2");
+
+        assert!(result_set.next().await.is_none(), "expected end of stream");
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn flush_buffer_error_clears_remaining_buffered_chunks() -> anyhow::Result<()> {
+        let mut result_set = run_mock_query(vec![
+            // Populates `partial_row` (1 of 2 columns) before the buffered chunks arrive.
+            PartialResultSet {
+                metadata: metadata(2),
+                values: vec![string_val("p0")],
+                resume_token: b"tok-0".to_vec(),
+                ..Default::default()
+            },
+            // Flushed into `current_values`.
+            PartialResultSet {
+                values: vec![string_val("p1")],
+                ..Default::default()
+            },
+            // Flushed into `pending_value_chunks` with a pending `chunked_value`.
+            PartialResultSet {
+                values: vec![string_val("a"), string_val("b")],
+                chunked_value: true,
+                ..Default::default()
+            },
+            // Triggers an incompatible merge mid-flush while the next chunk is still buffered.
+            PartialResultSet {
+                values: vec![Value {
+                    kind: Some(Kind::BoolValue(true)),
+                }],
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("unprocessed_1"), string_val("unprocessed_2")],
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("c"), string_val("d")],
+                resume_token: b"flush-token".to_vec(),
+                last: true,
+                ..Default::default()
+            },
+        ])
+        .await;
+
+        assert_stream_error(
+            &mut result_set,
+            "Incompatible types for merging chunked values",
+        )
+        .await;
+        assert!(
+            result_set.inner.partial_result_sets_buffer.is_empty(),
+            "remaining buffered chunks must be cleared after a mid-flush error"
+        );
+        assert_eq!(
+            result_set.inner.partial_result_sets_buffer.capacity(),
+            0,
+            "partial_result_sets_buffer backing allocation must be released on terminal error"
+        );
+        assert!(
+            result_set.inner.current_values.is_none(),
+            "current_values must be cleared after a mid-flush error"
+        );
+        assert!(
+            result_set.inner.pending_value_chunks.is_empty(),
+            "pending_value_chunks must be cleared after a mid-flush error"
+        );
+        assert_eq!(
+            result_set.inner.pending_value_chunks.capacity(),
+            0,
+            "pending_value_chunks backing allocation must be released on terminal error"
+        );
+        assert!(
+            result_set.inner.partial_row.is_empty(),
+            "partial_row must be cleared after a mid-flush error"
+        );
+        assert_eq!(
+            result_set.inner.partial_row.capacity(),
+            0,
+            "partial_row backing allocation must be released on terminal error"
+        );
+        assert!(
+            result_set.inner.chunked_value.is_none(),
+            "chunked_value must be cleared after a mid-flush error"
+        );
+
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn cancelling_next_mid_row_preserves_partial_row() -> anyhow::Result<()> {
+        let mut mock = MockSpanner::new();
+        let (sender, receiver) = mpsc::channel(4);
+        sender
+            .send(Ok(PartialResultSet {
+                metadata: string_metadata(3),
+                values: vec![string_val("r1c0"), string_val("r1c1")],
+                resume_token: b"tok-1".to_vec(),
+                ..Default::default()
+            }))
+            .await?;
+
+        mock.expect_execute_streaming_sql()
+            .times(1)
+            .return_once(move |_request| Ok(Response::from(receiver)));
+        mock.expect_create_session().returning(|_| {
+            Ok(Response::new(Session {
+                name: "session".to_string(),
+                multiplexed: true,
+                ..Default::default()
+            }))
+        });
+
+        let (address, _server) = start("127.0.0.1:0", mock).await?;
+        let client = Spanner::builder()
+            .with_endpoint(address)
+            .with_credentials(Anonymous::new().build())
+            .build()
+            .await?;
+        let db_client = client.database_client("db").build().await?;
+        let transaction = db_client.single_use().build();
+        let mut result_set = transaction.execute_query("SELECT a, b, c").await?;
+
+        {
+            let mut pending_next = pin!(result_set.next());
+            let mut context = Context::from_waker(Waker::noop());
+            assert!(
+                pending_next.as_mut().poll(&mut context).is_pending(),
+                "next() should be pending while waiting for the rest of the row"
+            );
+        }
+        assert!(
+            result_set.inner.current_values.is_none(),
+            "first chunk values must have moved into partial_row"
+        );
+        assert_eq!(
+            result_set.inner.partial_row.len(),
+            2,
+            "partial_row must retain the two values already read"
+        );
+
+        sender
+            .send(Ok(PartialResultSet {
+                values: vec![string_val("r1c2")],
+                resume_token: b"tok-2".to_vec(),
+                last: true,
+                ..Default::default()
+            }))
+            .await?;
+        drop(sender);
+
+        let row = result_set.next().await.expect("expected resumed row")?;
+        assert_eq!(row.get::<String>(0)?, "r1c0");
+        assert_eq!(row.get::<String>(1)?, "r1c1");
+        assert_eq!(row.get::<String>(2)?, "r1c2");
+        assert!(result_set.next().await.is_none(), "expected end of stream");
+
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn resumable_chunks_straddling_row_boundary_never_allocate_pending_queue()
+    -> anyhow::Result<()> {
+        let mut result_set = run_mock_query(vec![
+            PartialResultSet {
+                metadata: metadata(2),
+                values: vec![string_val("r1c1"), string_val("r1c2"), string_val("r2c1")],
+                resume_token: b"tok-1".to_vec(),
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("r2c2"), string_val("r3c1"), string_val("r3c2")],
+                resume_token: b"tok-2".to_vec(),
+                last: true,
+                ..Default::default()
+            },
+        ])
+        .await;
+
+        assert_next_row_values(&mut result_set, "r1c1", "r1c2").await?;
+        assert!(
+            result_set.inner.partial_row.is_empty(),
+            "partial_row must remain empty after a complete in-chunk row"
+        );
+        assert_next_row_values(&mut result_set, "r2c1", "r2c2").await?;
+        assert!(
+            result_set.inner.partial_row.is_empty(),
+            "partial_row must be empty after completing the cross-chunk row"
+        );
+        assert_next_row_values(&mut result_set, "r3c1", "r3c2").await?;
+        assert!(result_set.next().await.is_none(), "expected end of stream");
+        assert_eq!(
+            result_set.inner.pending_value_chunks.capacity(),
+            0,
+            "sequential resumable chunks straddling a row must never allocate pending_value_chunks"
+        );
+        assert_eq!(
+            result_set.inner.partial_result_sets_buffer.capacity(),
+            0,
+            "resumable chunks must never allocate partial_result_sets_buffer"
+        );
+
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn empty_intermediate_chunk_preserves_pending_chunked_value() -> anyhow::Result<()> {
+        let mut result_set = run_mock_query(vec![
+            PartialResultSet {
+                metadata: metadata(2),
+                values: vec![string_val("r1c1"), string_val("hello-")],
+                chunked_value: true,
+                resume_token: b"tok-1".to_vec(),
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![],
+                chunked_value: false,
+                resume_token: b"tok-2".to_vec(),
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("world")],
+                resume_token: b"tok-3".to_vec(),
+                last: true,
+                ..Default::default()
+            },
+        ])
+        .await;
+
+        assert_next_row_values(&mut result_set, "r1c1", "hello-world").await?;
+        assert!(result_set.next().await.is_none(), "expected end of stream");
+
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn final_unresumable_chunk_flushes_full_buffer() -> anyhow::Result<()> {
+        let mut result_set = run_mock_query(vec![
+            PartialResultSet {
+                metadata: string_metadata(1),
+                values: vec![string_val("r1")],
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("r2")],
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("r3")],
+                last: true,
+                ..Default::default()
+            },
+        ])
+        .await;
+        result_set.set_max_buffered_partial_result_sets(2);
+
+        let mut rows = Vec::new();
+        while let Some(row) = result_set.next().await {
+            rows.push(row?.get::<String>(0)?);
+        }
+        assert_eq!(rows, vec!["r1", "r2", "r3"]);
+        assert!(
+            result_set.inner.partial_result_sets_buffer.is_empty(),
+            "full buffer must be flushed when final unresumable chunk arrives"
+        );
+
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn duplicate_metadata_rejected_after_buffer_overflow() -> anyhow::Result<()> {
+        let mut result_set = run_mock_query(vec![
+            PartialResultSet {
+                metadata: metadata(2),
+                values: vec![string_val("r1c1"), string_val("r1c2")],
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("r2c1")],
+                ..Default::default()
+            },
+            PartialResultSet {
+                metadata: metadata(0),
+                values: vec![],
+                last: true,
+                ..Default::default()
+            },
+        ])
+        .await;
+        result_set.set_max_buffered_partial_result_sets(1);
+
+        assert_next_row_values(&mut result_set, "r1c1", "r1c2").await?;
+        assert_stream_error(
+            &mut result_set,
+            "Additional metadata after first result set",
+        )
+        .await;
+
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn duplicate_metadata_rejected_before_buffer_overflow() -> anyhow::Result<()> {
+        let mut result_set = run_mock_query(vec![
+            PartialResultSet {
+                metadata: metadata(2),
+                values: vec![string_val("r1c1"), string_val("r1c2")],
+                ..Default::default()
+            },
+            PartialResultSet {
+                metadata: metadata(3),
+                values: vec![string_val("r2c1"), string_val("r2c2"), string_val("r2c3")],
+                last: true,
+                ..Default::default()
+            },
+        ])
+        .await;
+
+        assert_stream_error(
+            &mut result_set,
+            "Additional metadata after first result set",
+        )
+        .await;
+
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn chunked_value_survives_stream_retry_discarding_stale_buffered_chunk()
+    -> anyhow::Result<()> {
+        let mut mock = MockSpanner::new();
+        let mut sequence = Sequence::new();
+
+        let first_attempt = adapt(vec![
+            Ok(PartialResultSet {
+                metadata: string_metadata(2),
+                values: vec![string_val("r1c0"), string_val("hello-")],
+                chunked_value: true,
+                resume_token: b"tok-1".to_vec(),
+                ..Default::default()
+            }),
+            // Buffered without a resume token; must be discarded on retry without
+            // mutating the committed `chunked_value`.
+            Ok(PartialResultSet {
+                values: vec![string_val("stale-suffix")],
+                ..Default::default()
+            }),
+            Err(Status::unavailable("transient error mid-chunked-value")),
+        ]);
+        mock.expect_execute_streaming_sql()
+            .times(1)
+            .in_sequence(&mut sequence)
+            .return_once(move |request| {
+                assert!(request.into_inner().resume_token.is_empty());
+                Ok(Response::from(first_attempt))
+            });
+
+        let second_attempt = adapt(vec![Ok(PartialResultSet {
+            values: vec![string_val("world"), string_val("r2c0"), string_val("r2c1")],
+            resume_token: b"tok-2".to_vec(),
+            last: true,
+            ..Default::default()
+        })]);
+        mock.expect_execute_streaming_sql()
+            .times(1)
+            .in_sequence(&mut sequence)
+            .return_once(move |request| {
+                assert_eq!(request.into_inner().resume_token, b"tok-1");
+                Ok(Response::from(second_attempt))
+            });
+
+        mock.expect_create_session().returning(|_| {
+            Ok(Response::new(Session {
+                name: "session".to_string(),
+                multiplexed: true,
+                ..Default::default()
+            }))
+        });
+
+        let (address, _server) = start("127.0.0.1:0", mock).await?;
+        let client = Spanner::builder()
+            .with_endpoint(address)
+            .with_credentials(Anonymous::new().build())
+            .build()
+            .await?;
+        let db_client = client.database_client("db").build().await?;
+        let transaction = db_client.single_use().build();
+        let mut mock_backoff = MockBackoffPolicy::new();
+        mock_backoff
+            .expect_on_failure()
+            .returning(|_| Duration::from_nanos(1));
+        let statement = Statement::builder("SELECT a, b")
+            .with_backoff_policy(mock_backoff)
+            .build();
+        let mut result_set = transaction.execute_query(statement).await?;
+
+        let first_row = result_set.next().await.expect("expected first row")?;
+        assert_eq!(first_row.get::<String>(0)?, "r1c0");
+        assert_eq!(first_row.get::<String>(1)?, "hello-world");
+
+        let second_row = result_set.next().await.expect("expected second row")?;
+        assert_eq!(second_row.get::<String>(0)?, "r2c0");
+        assert_eq!(second_row.get::<String>(1)?, "r2c1");
+
+        assert!(result_set.next().await.is_none(), "expected end of stream");
         Ok(())
     }
 }
