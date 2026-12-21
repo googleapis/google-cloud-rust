@@ -323,11 +323,13 @@ impl Reader {
                 stream,
             } => match stream.next().await {
                 Some(Ok(response)) => {
-                    *offset += response.row_count;
-                    // Data progress was made: clear `retry_state` so any future
-                    // mid-stream failure starts a fresh `RetryState::new(true)`.
-                    *retry_state = None;
-                    self.record_success();
+                    if response.row_count > 0 {
+                        *offset += response.row_count;
+                        // Data progress was made: clear `retry_state` so any future
+                        // mid-stream failure starts a fresh `RetryState::new(true)`.
+                        *retry_state = None;
+                        self.record_success();
+                    }
                     Some(response)
                 }
                 Some(Err(err)) => {
@@ -1345,6 +1347,91 @@ mod tests {
             .expect("should return error")
             .expect_err("should exhaust inherited retry policy");
         assert!(err.is_exhausted(), "{err:?}");
+        assert!(reader.next().await.is_none());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn step_zero_row_message_retains_retry_state() -> anyhow::Result<()> {
+        let mut mock = MockReadStub::new();
+        mock.expect_read_rows().never();
+
+        let mut throttler = MockRetryThrottler::new();
+        throttler.expect_on_success().never();
+
+        let client = Read::from_stub(mock);
+        let req = client.read_rows().set_read_stream("streams/1");
+        let mut reader = Reader::new(req).with_retry_throttler(throttler);
+
+        let (tx, rx) = mpsc::channel(1);
+        tx.send(Ok(ReadRowsResponse::new().set_row_count(0)))
+            .await?;
+        let stream = ResponseStream::from(rx);
+
+        reader.state = ReaderState::Reading {
+            offset: 10,
+            retry_state: Some(RetryState::new(true).set_attempt_count(3_u32)),
+            stream,
+        };
+        let resp = reader.step().await.expect("expected Some(response)");
+        let ReaderState::Reading {
+            offset,
+            retry_state,
+            ..
+        } = &reader.state
+        else {
+            anyhow::bail!("expected Reading state, got: {:?}", reader.state);
+        };
+        assert_eq!(resp.row_count, 0);
+        assert_eq!(*offset, 10);
+        assert_eq!(
+            retry_state.as_ref().map(|s| s.attempt_count),
+            Some(3),
+            "expected retry_state to be retained after 0-row message"
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn zero_row_heartbeat_then_transient_error_respects_attempt_limit() -> anyhow::Result<()>
+    {
+        let mut mock = MockReadStub::new();
+        mock.expect_read_rows().times(3).returning(|req, _| {
+            assert_eq!(req.offset, 0);
+            let (tx, rx) = mpsc::channel(2);
+            tokio::spawn(async move {
+                let _ = tx.send(Ok(ReadRowsResponse::new().set_row_count(0))).await;
+                let _ = tx.send(Err(transient_error())).await;
+            });
+            Ok(ResponseStream::from(rx))
+        });
+
+        let client = Read::from_stub(mock);
+        let mut reader = client
+            .read_rows()
+            .set_read_stream("streams/1")
+            .into_reader()
+            .with_retry_policy(RetryableErrors.with_attempt_limit(3))
+            .with_backoff_policy(NoBackoff);
+
+        let mut zero_row_count = 0;
+        let mut final_err = None;
+        while let Some(item) = reader.next().await {
+            match item {
+                Ok(resp) => {
+                    assert_eq!(resp.row_count, 0);
+                    zero_row_count += 1;
+                }
+                Err(err) => {
+                    final_err = Some(err);
+                    break;
+                }
+            }
+        }
+
+        assert_eq!(zero_row_count, 3);
+        let err = final_err.expect("expected retry exhaustion error");
+        assert_eq!(err.status().map(|s| s.code), Some(Code::Unavailable));
         assert!(reader.next().await.is_none());
         Ok(())
     }
