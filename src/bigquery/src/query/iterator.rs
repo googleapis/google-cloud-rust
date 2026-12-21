@@ -158,6 +158,9 @@ impl RowIterator {
 
     fn make_storage_reader(q: &CompleteQuery) -> Option<ArrowReader> {
         let (read_client, job_ref) = q.read_client.as_ref().zip(q.job_ref.as_ref())?;
+        if job_ref.project_id.is_empty() || job_ref.job_id.is_empty() {
+            return None;
+        }
 
         let has_remaining_rows = q.page_token.is_some()
             || (!Self::has_cached_data(q) && q.metadata.total_rows.unwrap_or(0) > 0);
@@ -167,10 +170,16 @@ impl RowIterator {
             .is_none_or(|r| r > crate::query::storage_reader::rest_row_threshold());
 
         (has_remaining_rows && exceeds_rest_threshold).then(|| {
+            let mut job_ref = job_ref.clone();
+            if job_ref.location.as_deref().is_none_or(str::is_empty)
+                && !q.metadata.location.is_empty()
+            {
+                job_ref.location = Some(q.metadata.location.clone());
+            }
             ArrowReader::Storage(crate::query::storage_reader::StorageReader::new(
                 read_client.clone(),
                 q.job_service.clone(),
-                job_ref.clone(),
+                job_ref,
                 q.options.clone(),
                 q.metadata.total_rows,
             ))
@@ -1403,6 +1412,68 @@ mod tests {
         let row2 = iter.next().await.expect("row 2")?;
         assert_eq!(row2.get::<i64>("number")?, 43);
         assert!(iter.next().await.is_none(), "{iter:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_row_iterator_storage_read_uses_metadata_location_and_skips_empty_job_id()
+    -> TestResult {
+        use crate::query::storage_reader::tests::{
+            arrow_batch_response, arrow_schema_response, encode_int64_schema_and_batch,
+        };
+        use crate::query::tests::MockRead;
+        use google_cloud_gax::streaming::ResponseStream;
+        use tokio::sync::mpsc;
+
+        // 1. Empty job_id must not open StorageReader (falls back to REST/cached rows).
+        let mut mock_read_unused = MockRead::new();
+        mock_read_unused.expect_read_rows().never();
+        let mut q_empty_job = create_test_complete_query(
+            create_job_service(MockJobService::new()),
+            Some(JobReference::new().set_project_id("p1").set_job_id("")),
+            vec![create_test_row("cached")],
+            None,
+        );
+        q_empty_job.read_client = Some(Arc::new(crate::client::Read::from_stub(mock_read_unused)));
+        q_empty_job.metadata.total_rows = Some(20_000);
+        let mut iter = q_empty_job.read();
+        let row = iter.next().await.expect("cached row")?;
+        assert_eq!(row.get::<String>("col")?, "cached");
+
+        // 2. Missing job_ref.location uses metadata.location instead of defaulting to US.
+        let (schema_bytes, batch_bytes) =
+            encode_int64_schema_and_batch(vec![99]).map_err(|e| anyhow::anyhow!("{e}"))?;
+        let (tx, rx) = mpsc::channel(2);
+        tx.send(Ok(arrow_schema_response(schema_bytes))).await?;
+        tx.send(Ok(arrow_batch_response(batch_bytes))).await?;
+        drop(tx);
+
+        let mut mock_read = MockRead::new();
+        mock_read
+            .expect_read_rows()
+            .times(1)
+            .return_once(move |req, _| {
+                assert_eq!(
+                    req.read_stream,
+                    "projects/p1/locations/EU/jobs/j1/streams/_default"
+                );
+                Ok(ResponseStream::from(rx))
+            });
+
+        let mut q_eu = create_test_complete_query(
+            create_job_service(MockJobService::new()),
+            Some(JobReference::new().set_project_id("p1").set_job_id("j1")),
+            vec![],
+            Some("tok_1".to_string()),
+        );
+        q_eu.metadata.location = "EU".to_string();
+        q_eu.metadata.total_rows = Some(20_000);
+        q_eu.read_client = Some(Arc::new(crate::client::Read::from_stub(mock_read)));
+
+        let mut iter = q_eu.read();
+        let row = iter.next().await.expect("row from EU stream")?;
+        assert_eq!(row.get::<i64>("col")?, 99);
+        assert!(iter.next().await.is_none());
         Ok(())
     }
 
