@@ -550,13 +550,22 @@ impl Client {
                 .unary(request, path.clone(), codec)
                 .map_err(to_gax_error);
 
-            grpc_helpers::unary_wrap_and_record_request(
-                self.metric.clone(),
-                span,
-                prior_attempt_count,
-                pending,
-            )
-            .await
+            if self.tracing_attributes.is_some() {
+                grpc_helpers::unary_wrap_and_record_request(
+                    self.metric.clone(),
+                    span,
+                    prior_attempt_count,
+                    pending,
+                )
+                .await
+            } else {
+                crate::observability::WithTransportMetric::new(
+                    self.metric.clone(),
+                    pending,
+                    prior_attempt_count as u32,
+                )
+                .await
+            }
         }
         .await;
 
@@ -875,11 +884,18 @@ mod tests {
         use crate::observability::{RequestRecorder, TransportMetric};
         use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
         use google_cloud_gax::retry_policy::NeverRetry;
-        use google_cloud_test_utils::test_layer::TestLayer;
         use grpc_server::google::test::v1::{EchoRequest, EchoResponse};
+        use opentelemetry::trace::TracerProvider;
+        use opentelemetry_appender_tracing::layer::OpenTelemetryTracingBridge;
+        use opentelemetry_sdk::logs::{InMemoryLogExporter, SdkLoggerProvider, SimpleLogProcessor};
         use opentelemetry_sdk::metrics::{
             InMemoryMetricExporter, PeriodicReader, SdkMeterProvider,
         };
+        use opentelemetry_sdk::trace::{
+            InMemorySpanExporter, SdkTracerProvider, SimpleSpanProcessor,
+        };
+        use tracing_subscriber::Registry;
+        use tracing_subscriber::layer::SubscriberExt;
 
         static TEST_INFO: InstrumentationClientInfo = InstrumentationClientInfo {
             service_name: "test-service",
@@ -888,11 +904,29 @@ mod tests {
             default_host: "example.com",
         };
 
+        crate::observability::propagation::tests::ensure_otel_callsites_registered();
         let (endpoint, _server) = grpc_server::start_echo_server().await?;
-        let exporter = InMemoryMetricExporter::default();
-        let provider = SdkMeterProvider::builder()
-            .with_reader(PeriodicReader::builder(exporter.clone()).build())
+
+        let trace_exporter = InMemorySpanExporter::default();
+        let trace_provider = SdkTracerProvider::builder()
+            .with_span_processor(SimpleSpanProcessor::new(trace_exporter.clone()))
             .build();
+        let logs_exporter = InMemoryLogExporter::default();
+        let logs_provider = SdkLoggerProvider::builder()
+            .with_log_processor(SimpleLogProcessor::new(logs_exporter.clone()))
+            .build();
+        let metric_exporter = InMemoryMetricExporter::default();
+        let metric_provider = SdkMeterProvider::builder()
+            .with_reader(PeriodicReader::builder(metric_exporter.clone()).build())
+            .build();
+        let _guard = tracing::subscriber::set_default(
+            Registry::default()
+                .with(OpenTelemetryTracingBridge::new(&logs_provider))
+                .with(
+                    tracing_opentelemetry::layer()
+                        .with_tracer(trace_provider.tracer("test-grpc-uninstrumented")),
+                ),
+        );
 
         let mut config = crate::options::ClientConfig::default();
         config.tracing = true;
@@ -908,7 +942,7 @@ mod tests {
         let mut instrumented =
             Client::new_with_instrumentation(config, &endpoint, &TEST_INFO).await?;
         instrumented.metric =
-            TransportMetric::new_with_provider(&TEST_INFO, Arc::new(provider.clone()));
+            TransportMetric::new_with_provider(&TEST_INFO, Arc::new(metric_provider.clone()));
 
         let uninstrumented = instrumented.clone().without_instrumentation();
 
@@ -930,7 +964,6 @@ mod tests {
                 .is_some()
         );
 
-        let guard = TestLayer::initialize();
         let recorder = RequestRecorder::new(TEST_INFO);
         let make_extensions = || {
             let mut e = tonic::Extensions::new();
@@ -942,7 +975,7 @@ mod tests {
             ..Default::default()
         };
 
-        // Act: send a unary RPC through the uninstrumented clone first.
+        // Act: send both a succeeding and a failing unary RPC through the uninstrumented clone.
         let uninstrumented_resp = recorder
             .clone()
             .scope(async {
@@ -969,14 +1002,59 @@ mod tests {
             uninstrumented_body.metadata
         );
 
-        // Assert: zero gRPC spans and zero transport metrics from the uninstrumented clone.
-        let captured = TestLayer::capture(&guard);
+        // An empty EchoRequest returns InvalidArgument to test error log suppression.
+        let uninstrumented_err = recorder
+            .clone()
+            .scope(async {
+                uninstrumented
+                    .execute::<EchoRequest, EchoResponse>(
+                        make_extensions(),
+                        http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
+                        EchoRequest::default(),
+                        RequestOptions::default(),
+                        "test-client/1.0",
+                        "",
+                    )
+                    .await
+            })
+            .await;
+        assert!(uninstrumented_err.is_err(), "{uninstrumented_err:?}");
+
+        // Assert: zero gax-internal spans, metrics, and error logs from uninstrumented.
+        trace_provider.force_flush()?;
+        logs_provider.force_flush()?;
+        metric_provider.force_flush()?;
+        let spans = trace_exporter.get_finished_spans()?;
+        let gax_spans: Vec<_> = spans
+            .iter()
+            .filter(|s| {
+                s.name.as_ref() == "google.test.v1.EchoService/Echo"
+                    || s.name.as_ref() == "grpc.request"
+                    || s.attributes.iter().any(|kv| {
+                        kv.key.as_str() == "target"
+                            && kv.value.as_str().starts_with("google_cloud_gax_internal")
+                    })
+            })
+            .collect();
         assert!(
-            !captured.iter().any(|s| s.name == "grpc.request"),
-            "expected no grpc.request spans from uninstrumented client: {captured:?}"
+            gax_spans.is_empty(),
+            "expected no gax-internal spans from uninstrumented client: {gax_spans:?}"
         );
-        provider.force_flush()?;
-        let metrics = exporter.get_finished_metrics()?;
+        let logs = logs_exporter.get_emitted_logs()?;
+        let gax_logs: Vec<_> = logs
+            .iter()
+            .filter(|r| {
+                r.record.target().is_some_and(|t| {
+                    t == "experimental.transport.request"
+                        || t.starts_with("google_cloud_gax_internal")
+                })
+            })
+            .collect();
+        assert!(
+            gax_logs.is_empty(),
+            "expected no gax-internal logs from uninstrumented client: {gax_logs:?}"
+        );
+        let metrics = metric_exporter.get_finished_metrics()?;
         let has_attempt_metric = metrics
             .iter()
             .flat_map(|r| r.scope_metrics())
@@ -987,8 +1065,9 @@ mod tests {
             "expected no transport metrics from uninstrumented client: {metrics:?}"
         );
 
-        // Act & Assert (falsifiability): original instrumented client still emits both.
+        // Act & Assert (falsifiability): original instrumented client emits spans, metrics, logs.
         let instrumented_resp = recorder
+            .clone()
             .scope(async {
                 instrumented
                     .execute::<EchoRequest, EchoResponse>(
@@ -1004,13 +1083,52 @@ mod tests {
             .await?;
         assert_eq!(instrumented_resp.into_inner().message, "hello");
 
-        let captured = TestLayer::capture(&guard);
+        let instrumented_err = recorder
+            .scope(async {
+                instrumented
+                    .execute::<EchoRequest, EchoResponse>(
+                        make_extensions(),
+                        http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
+                        EchoRequest::default(),
+                        RequestOptions::default(),
+                        "test-client/1.0",
+                        "",
+                    )
+                    .await
+            })
+            .await;
+        assert!(instrumented_err.is_err(), "{instrumented_err:?}");
+
+        drop(_guard);
+        trace_provider.force_flush()?;
+        logs_provider.force_flush()?;
+        metric_provider.force_flush()?;
+
+        let spans = trace_exporter.get_finished_spans()?;
         assert!(
-            captured.iter().any(|s| s.name == "grpc.request"),
-            "expected grpc.request span from original instrumented client: {captured:?}"
+            spans
+                .iter()
+                .any(|s| s.name.as_ref() == "google.test.v1.EchoService/Echo"),
+            "expected gRPC span from original instrumented client: {spans:?}"
         );
-        provider.force_flush()?;
-        let metrics = exporter.get_finished_metrics()?;
+        let logs = logs_exporter.get_emitted_logs()?;
+        assert!(
+            logs.iter().any(|r| {
+                r.record
+                    .target()
+                    .is_some_and(|t| t == "experimental.transport.request")
+            }),
+            "expected transport error log from original instrumented client: {logs:?}"
+        );
+        assert!(
+            logs.iter().any(|r| {
+                r.record
+                    .target()
+                    .is_some_and(|t| t == "google_cloud_gax_internal::observability::errors")
+            }),
+            "expected span error log from original instrumented client: {logs:?}"
+        );
+        let metrics = metric_exporter.get_finished_metrics()?;
         let has_attempt_metric = metrics
             .iter()
             .flat_map(|r| r.scope_metrics())
@@ -1019,6 +1137,81 @@ mod tests {
         assert!(
             has_attempt_metric,
             "expected transport metric from original instrumented client: {metrics:?}"
+        );
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn client_untraced_with_instrumentation_records_metrics() -> TestResult {
+        use crate::observability::{RequestRecorder, TransportMetric};
+        use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
+        use google_cloud_gax::retry_policy::NeverRetry;
+        use grpc_server::google::test::v1::{EchoRequest, EchoResponse};
+        use opentelemetry_sdk::metrics::{
+            InMemoryMetricExporter, PeriodicReader, SdkMeterProvider,
+        };
+
+        static TEST_INFO: InstrumentationClientInfo = InstrumentationClientInfo {
+            service_name: "test-service",
+            client_version: "1.0.0",
+            client_artifact: "test-artifact",
+            default_host: "example.com",
+        };
+
+        let (endpoint, _server) = grpc_server::start_echo_server().await?;
+        let metric_exporter = InMemoryMetricExporter::default();
+        let metric_provider = SdkMeterProvider::builder()
+            .with_reader(PeriodicReader::builder(metric_exporter.clone()).build())
+            .build();
+
+        let mut config = crate::options::ClientConfig::default();
+        config.tracing = false;
+        config
+            .extensions
+            .insert(crate::options::TracingOverride(false));
+        config.cred = Some(Anonymous::new().build());
+        config.grpc_subchannel_count = Some(1);
+        config.retry_policy = Some(Arc::new(NeverRetry));
+
+        let mut client = Client::new_with_instrumentation(config, &endpoint, &TEST_INFO).await?;
+        client.metric =
+            TransportMetric::new_with_provider(&TEST_INFO, Arc::new(metric_provider.clone()));
+        assert!(client.tracing_attributes.is_none(), "{client:?}");
+        assert!(client.metric.is_enabled(), "{client:?}");
+
+        let recorder = RequestRecorder::new(TEST_INFO);
+        let mut extensions = tonic::Extensions::new();
+        extensions.insert(tonic::GrpcMethod::new("google.test.v1.EchoService", "Echo"));
+        let resp = recorder
+            .scope(async {
+                client
+                    .execute::<EchoRequest, EchoResponse>(
+                        extensions,
+                        http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
+                        EchoRequest {
+                            message: "hello".into(),
+                            ..Default::default()
+                        },
+                        RequestOptions::default(),
+                        "test-client/1.0",
+                        "",
+                    )
+                    .await
+            })
+            .await?;
+        assert_eq!(resp.into_inner().message, "hello");
+
+        metric_provider.force_flush()?;
+        let metrics = metric_exporter.get_finished_metrics()?;
+        let has_attempt_metric = metrics
+            .iter()
+            .flat_map(|r| r.scope_metrics())
+            .flat_map(|s| s.metrics())
+            .any(|m| m.name() == "gcp.client.attempt.duration");
+        assert!(
+            has_attempt_metric,
+            "expected transport metric when tracing is disabled: {metrics:?}"
         );
 
         Ok(())
