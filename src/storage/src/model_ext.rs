@@ -420,7 +420,7 @@ impl std::fmt::Debug for DebugReadObjectRequest<'_> {
 /// This type is only used in mocks of the `Storage` client.
 ///
 /// [WriteObject]: crate::builder::storage::WriteObject
-#[derive(Debug, PartialEq)]
+#[derive(PartialEq)]
 #[non_exhaustive]
 #[allow(dead_code)]
 pub struct WriteObjectRequest {
@@ -430,6 +430,21 @@ pub struct WriteObjectRequest {
     pub params: Option<crate::model::CommonObjectRequestParams>,
     /// Whether to precompute checksums for unbuffered resumable uploads.
     pub checksum_precomputation: bool,
+}
+
+impl std::fmt::Debug for WriteObjectRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            spec,
+            params,
+            checksum_precomputation,
+        } = self;
+        f.debug_struct("WriteObjectRequest")
+            .field("spec", spec)
+            .field("params", &debug_common_object_request_params(params))
+            .field("checksum_precomputation", checksum_precomputation)
+            .finish()
+    }
 }
 
 #[cfg(test)]
@@ -580,6 +595,45 @@ pub(crate) mod tests {
         assert_key_absent(&compact);
         assert_key_absent(&pretty);
         assert_eq!(key.to_string(), key_base64);
+        Ok(())
+    }
+
+    #[test]
+    fn test_write_object_request_debug_format() -> Result {
+        // Arrange
+        let spec = crate::model::WriteObjectSpec::new().set_resource(
+            crate::model::Object::new()
+                .set_bucket("projects/_/buckets/test-bucket")
+                .set_name("test-object"),
+        );
+        let params = CommonObjectRequestParams::from(KeyAes256::new(&TEST_CSEK_KEY)?);
+        let sha256 = params.encryption_key_sha256_bytes.clone();
+        let without_params = WriteObjectRequest {
+            spec: spec.clone(),
+            params: None,
+            checksum_precomputation: false,
+        };
+        let with_params = WriteObjectRequest {
+            spec: spec.clone(),
+            params: Some(params),
+            checksum_precomputation: true,
+        };
+
+        // Act & Assert
+        assert_eq!(
+            format!("{without_params:?}"),
+            format!(
+                "WriteObjectRequest {{ spec: {spec:?}, params: None, checksum_precomputation: false }}"
+            )
+        );
+
+        assert_debug_omits_key(&with_params);
+        assert_eq!(
+            format!("{with_params:?}"),
+            format!(
+                r#"WriteObjectRequest {{ spec: {spec:?}, params: Some(CommonObjectRequestParams {{ encryption_algorithm: "AES256", encryption_key_bytes: "[censored]", encryption_key_sha256_bytes: {sha256:?} }}), checksum_precomputation: true }}"#
+            )
+        );
         Ok(())
     }
 

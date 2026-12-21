@@ -17,7 +17,7 @@ use crate::model::{CommonObjectRequestParams, Object};
 use gaxi::prost::ToProto;
 
 /// Represents the parameters of a request to create a parallel upload session.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct CreateObjectWriteSessionRequest {
     /// The destination object metadata.
@@ -28,6 +28,26 @@ pub struct CreateObjectWriteSessionRequest {
     pub params: Option<CommonObjectRequestParams>,
     /// The preferred segment size in bytes.
     pub preferred_segment_size_bytes: i64,
+}
+
+impl std::fmt::Debug for CreateObjectWriteSessionRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            resource,
+            predefined_acl,
+            params,
+            preferred_segment_size_bytes,
+        } = self;
+        f.debug_struct("CreateObjectWriteSessionRequest")
+            .field("resource", resource)
+            .field("predefined_acl", predefined_acl)
+            .field(
+                "params",
+                &crate::model_ext::debug_common_object_request_params(params),
+            )
+            .field("preferred_segment_size_bytes", preferred_segment_size_bytes)
+            .finish()
+    }
 }
 
 impl CreateObjectWriteSessionRequest {
@@ -300,5 +320,38 @@ mod tests {
         let resp = AbortSessionResponse::new();
         assert_eq!(resp.clone(), AbortSessionResponse::default());
         assert!(format!("{resp:?}").contains("AbortSessionResponse"));
+    }
+
+    #[test]
+    fn debug_formats_csek_placeholder() -> anyhow::Result<()> {
+        use crate::csek_test_helpers::{TEST_CSEK_KEY, assert_debug_omits_key};
+        use crate::model_ext::KeyAes256;
+
+        // Arrange
+        let resource = Object::new().set_bucket("my-bucket").set_name("my-object");
+        let params = CommonObjectRequestParams::from(KeyAes256::new(&TEST_CSEK_KEY)?);
+        let sha256 = params.encryption_key_sha256_bytes.clone();
+        let plain = CreateObjectWriteSessionRequest::new()
+            .set_resource(resource.clone())
+            .set_predefined_acl("bucketOwnerRead")
+            .set_preferred_segment_size_bytes(1024);
+        let encrypted = plain.clone().set_params(params);
+
+        // Act & Assert
+        assert_eq!(
+            format!("{plain:?}"),
+            format!(
+                r#"CreateObjectWriteSessionRequest {{ resource: Some({resource:?}), predefined_acl: "bucketOwnerRead", params: None, preferred_segment_size_bytes: 1024 }}"#
+            )
+        );
+
+        assert_debug_omits_key(&encrypted);
+        assert_eq!(
+            format!("{encrypted:?}"),
+            format!(
+                r#"CreateObjectWriteSessionRequest {{ resource: Some({resource:?}), predefined_acl: "bucketOwnerRead", params: Some(CommonObjectRequestParams {{ encryption_algorithm: "AES256", encryption_key_bytes: "[censored]", encryption_key_sha256_bytes: {sha256:?} }}), preferred_segment_size_bytes: 1024 }}"#
+            )
+        );
+        Ok(())
     }
 }
