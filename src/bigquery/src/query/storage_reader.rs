@@ -26,6 +26,9 @@ use google_cloud_bigquery_v2::model::JobReference;
 use multi_stream::MultiStreamReader;
 use session::{ReadSessionInfo, try_create_read_session};
 use single_stream::SingleStreamReader;
+use std::fmt;
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 
 /// Default threshold below which queries stick to REST pagination.
@@ -127,12 +130,26 @@ impl Unopened {
     }
 }
 
-#[derive(Debug)]
+type OpenFuture = Pin<Box<dyn Future<Output = Result<ReaderState, RowError>> + Send>>;
+
 enum ReaderState {
     Unopened(Box<Unopened>),
+    Opening(OpenFuture),
     SingleStream(Box<SingleStreamReader>),
     MultiStream(MultiStreamReader),
     Completed,
+}
+
+impl fmt::Debug for ReaderState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unopened(u) => f.debug_tuple("Unopened").field(u).finish(),
+            Self::Opening(_) => f.write_str("Opening(..)"),
+            Self::SingleStream(r) => f.debug_tuple("SingleStream").field(r).finish(),
+            Self::MultiStream(r) => f.debug_tuple("MultiStream").field(r).finish(),
+            Self::Completed => f.write_str("Completed"),
+        }
+    }
 }
 
 /// Reads query results via the BigQuery Storage Read API.
@@ -183,10 +200,20 @@ impl RecordBatchSource for StorageReader {
                     if let ReaderState::Unopened(unopened) =
                         std::mem::replace(&mut self.state, ReaderState::Completed)
                     {
-                        self.state = unopened.open().await?;
+                        self.state = ReaderState::Opening(Box::pin(unopened.open()));
                     }
                     continue;
                 }
+                ReaderState::Opening(fut) => match fut.as_mut().await {
+                    Ok(next_state) => {
+                        self.state = next_state;
+                        continue;
+                    }
+                    Err(err) => {
+                        self.state = ReaderState::Completed;
+                        return Err(err);
+                    }
+                },
                 ReaderState::SingleStream(reader) => reader.next_record_batch().await,
                 ReaderState::MultiStream(reader) => reader.next_record_batch().await,
             };
@@ -664,6 +691,99 @@ pub(super) mod tests {
             .expect_err("should propagate session error");
         assert!(matches!(err, RowError::Rpc { .. }), "{err:?}");
         assert!(err.to_string().contains("session denied"));
+        assert!(reader.next_record_batch().await?.is_none());
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn test_storage_reader_cancel_safe_during_open() -> TestResult {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::time::Duration;
+
+        #[derive(Debug)]
+        struct SlowJobService {
+            calls: Arc<AtomicUsize>,
+        }
+
+        impl google_cloud_bigquery_v2::stub::JobService for SlowJobService {
+            async fn get_job(
+                &self,
+                _req: google_cloud_bigquery_v2::model::GetJobRequest,
+                _options: RequestOptions,
+            ) -> google_cloud_bigquery_v2::Result<Response<Job>> {
+                self.calls.fetch_add(1, Ordering::SeqCst);
+                tokio::time::sleep(Duration::from_secs(10)).await;
+                Ok(Response::from(job_with_dest_table(
+                    "dest-proj",
+                    "_anon_ds",
+                    "anon_tbl",
+                )))
+            }
+        }
+
+        let (schema_bytes, batch_bytes) = encode_int64_schema_and_batch(vec![10, 20])?;
+        let (tx, rx) = mpsc::channel(2);
+        tx.send(Ok(arrow_batch_response(batch_bytes))).await?;
+        drop(tx);
+
+        let calls = Arc::new(AtomicUsize::new(0));
+        let job_service = Arc::new(JobService::from_stub::<SlowJobService>(Arc::new(
+            SlowJobService {
+                calls: Arc::clone(&calls),
+            },
+        )));
+
+        let mut mock_read = MockRead::new();
+        mock_read
+            .expect_create_read_session()
+            .times(1)
+            .return_once(move |_, _| {
+                Ok(Response::from(
+                    ReadSession::new()
+                        .set_arrow_schema(ArrowSchema::new().set_serialized_schema(schema_bytes))
+                        .set_streams([ReadStream::new().set_name("s1")]),
+                ))
+            });
+        mock_read
+            .expect_read_rows()
+            .times(1)
+            .return_once(move |_, _| Ok(ResponseStream::from(rx)));
+
+        let mut reader = StorageReader::new(
+            Arc::new(crate::client::Read::from_stub(mock_read)),
+            job_service,
+            JobReference::new().set_project_id("p1").set_job_id("j1"),
+            RequestOptions::default(),
+            Some(100),
+        )
+        .with_multi_stream_threshold(50);
+
+        // Cancel `next_record_batch()` while `open()` is suspended inside `get_job`.
+        let timed_out =
+            tokio::time::timeout(Duration::from_secs(1), reader.next_record_batch()).await;
+        assert!(timed_out.is_err(), "expected timeout during open");
+        assert!(
+            matches!(reader.state, ReaderState::Opening(_)),
+            "expected Opening state after cancellation, got: {:?}",
+            reader.state
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+        // Resuming finishes the same in-flight open future and yields all rows.
+        let batch = reader
+            .next_record_batch()
+            .await?
+            .expect("should yield batch after resuming");
+        assert_eq!(
+            batch
+                .column(0)
+                .as_any()
+                .downcast_ref::<Int64Array>()
+                .expect("Int64Array column")
+                .values(),
+            &[10, 20]
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
         assert!(reader.next_record_batch().await?.is_none());
         Ok(())
     }
