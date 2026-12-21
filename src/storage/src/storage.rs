@@ -15,6 +15,9 @@
 pub(crate) mod bidi;
 #[cfg(google_cloud_unstable_storage_bidi)]
 pub(crate) mod bidi_write;
+// Wired into Storage transport in a follow-up change.
+#[allow(dead_code)]
+pub(crate) mod bucket_cache;
 pub(crate) mod checksum;
 pub(crate) mod client;
 pub(crate) mod common_options;
