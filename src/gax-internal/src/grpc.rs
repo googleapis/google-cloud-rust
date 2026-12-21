@@ -107,10 +107,16 @@ impl Client {
     /// ```
     ///
     /// Clears tracing attributes and disables transport metric recording while
-    /// preserving the underlying gRPC channel, credentials, policies, and
-    /// extensions. Client libraries can clone an instrumented client and call
-    /// this method for internal metadata lookups that must not emit transport
-    /// spans or metrics.
+    /// preserving the underlying gRPC channel, credentials, policies,
+    /// extensions, and any configured `AttemptInterceptor`. Client libraries
+    /// can clone an instrumented client and call this method for internal
+    /// metadata lookups that must not emit transport spans, logs, or metrics.
+    ///
+    /// Outbound requests still propagate ambient `traceparent` headers and
+    /// update any active `RequestRecorder` in the current task. Wrap requests
+    /// with
+    /// [with_isolated_telemetry_context][crate::observability::with_isolated_telemetry_context]
+    /// to detach those caller contexts as well.
     pub fn without_instrumentation(mut self) -> Self {
         self.tracing_attributes = None;
         self.metric = crate::observability::TransportMetric::new(None);

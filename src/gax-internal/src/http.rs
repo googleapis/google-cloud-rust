@@ -175,6 +175,12 @@ impl ReqwestClient {
     /// endpoint, policies, and extensions. Client libraries can clone an
     /// instrumented client and call this method for internal metadata lookups
     /// that must not emit transport spans, logs, or metrics.
+    ///
+    /// Outbound requests still propagate ambient `traceparent` headers, and
+    /// `execute` still updates any active `RequestRecorder` in the current
+    /// task. Wrap requests with
+    /// [with_isolated_telemetry_context][crate::observability::with_isolated_telemetry_context]
+    /// to detach those caller contexts as well.
     pub fn without_instrumentation(mut self) -> Self {
         self.instrumentation = None;
         self._tracing_enabled = false;
