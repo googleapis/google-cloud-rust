@@ -1639,9 +1639,9 @@ mod tests {
 
     #[tokio::test]
     #[parallel]
-    async fn requires_transport_security_is_true() -> TestResult {
+    async fn requires_secure_transport_is_true() -> TestResult {
         let credentials = Builder::default().without_access_boundary().build()?;
-        assert!(credentials.requires_transport_security());
+        assert!(credentials.requires_secure_transport());
         Ok(())
     }
 }

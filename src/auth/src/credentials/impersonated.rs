@@ -3735,11 +3735,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn requires_transport_security_is_true() -> TestResult {
+    async fn requires_secure_transport_is_true() -> TestResult {
         let credentials = Builder::from_source_credentials(anonymous::Builder::new().build())
             .with_target_principal("test-principal@example.iam.gserviceaccount.com")
             .build()?;
-        assert!(credentials.requires_transport_security());
+        assert!(credentials.requires_secure_transport());
         Ok(())
     }
 }

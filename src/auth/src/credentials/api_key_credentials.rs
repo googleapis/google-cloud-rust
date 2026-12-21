@@ -213,8 +213,8 @@ mod tests {
 
     #[test]
     #[parallel]
-    fn requires_transport_security_is_true() {
+    fn requires_secure_transport_is_true() {
         let credentials = Builder::new("test-api-key").build();
-        assert!(credentials.requires_transport_security());
+        assert!(credentials.requires_secure_transport());
     }
 }

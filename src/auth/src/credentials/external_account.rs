@@ -2823,7 +2823,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn requires_transport_security_is_true() -> anyhow::Result<()> {
+    async fn requires_secure_transport_is_true() -> anyhow::Result<()> {
         let contents = json!({
             "type": "external_account",
             "audience": "//iam.googleapis.com/projects/123456/locations/global/workloadIdentityPools/pool/providers/provider",
@@ -2835,7 +2835,7 @@ mod tests {
         });
 
         let credentials = Builder::new(contents).build()?;
-        assert!(credentials.requires_transport_security());
+        assert!(credentials.requires_secure_transport());
         Ok(())
     }
 }

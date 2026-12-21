@@ -64,7 +64,7 @@ impl CredentialsProvider for AnonymousCredentials {
         Ok(None)
     }
 
-    fn requires_transport_security(&self) -> bool {
+    fn requires_secure_transport(&self) -> bool {
         // Anonymous credentials never emit authentication headers.
         false
     }
@@ -104,8 +104,8 @@ mod tests {
     }
 
     #[test]
-    fn requires_transport_security_is_false() {
+    fn requires_secure_transport_is_false() {
         let credentials = Builder::new().build();
-        assert!(!credentials.requires_transport_security());
+        assert!(!credentials.requires_secure_transport());
     }
 }

@@ -785,9 +785,9 @@ mod tests {
     }
 
     #[test]
-    fn requires_transport_security_is_true() -> TestResult {
+    fn requires_secure_transport_is_true() -> TestResult {
         let credentials = Builder::new("test-audience", get_mock_key_json()).build()?;
-        assert!(credentials.requires_transport_security());
+        assert!(credentials.requires_secure_transport());
         Ok(())
     }
 }

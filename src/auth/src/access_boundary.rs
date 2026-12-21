@@ -387,8 +387,8 @@ where
         self.credentials.try_universe_domain().await
     }
 
-    fn requires_transport_security(&self) -> bool {
-        self.credentials.requires_transport_security()
+    fn requires_secure_transport(&self) -> bool {
+        self.credentials.requires_secure_transport()
     }
 }
 
@@ -1925,16 +1925,16 @@ pub(crate) mod tests {
         Ok(())
     }
 
-    #[test_case(true; "requires transport security")]
-    #[test_case(false; "does not require transport security")]
+    #[test_case(true; "requires secure transport")]
+    #[test_case(false; "does not require secure transport")]
     #[parallel]
-    fn requires_transport_security_delegates_to_inner_credentials(expected: bool) {
+    fn requires_secure_transport_delegates_to_inner_credentials(expected: bool) {
         let mut mock = MockCredentials::new();
-        mock.expect_requires_transport_security()
+        mock.expect_requires_secure_transport()
             .once()
             .return_const(expected);
         let credentials = CredentialsWithAccessBoundary::new_no_op(mock);
-        assert_eq!(credentials.requires_transport_security(), expected);
+        assert_eq!(credentials.requires_secure_transport(), expected);
     }
 
     /// Makes the tests go faster.
