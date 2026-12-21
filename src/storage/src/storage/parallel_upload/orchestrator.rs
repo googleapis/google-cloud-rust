@@ -550,15 +550,23 @@ mod tests {
         Ok(())
     }
 
-    #[test_case(2, 2 ; "explicit bound two")]
-    #[test_case(usize::MAX, 6 ; "usize max handles all segments")]
+    #[test_case(None, None ; "default concurrency")]
+    #[test_case(Some(2), Some(2) ; "explicit bound two")]
+    #[test_case(Some(usize::MAX), Some(6) ; "usize max handles all segments")]
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn send_enforces_max_concurrency(
-        configured: usize,
-        expected_cap: usize,
+        configured: Option<usize>,
+        expected_cap: Option<usize>,
     ) -> anyhow::Result<()> {
-        // Arrange: 6 segments synchronized by a `Barrier` of size `expected_cap` (dividing 6 into
-        // exact waves of `expected_cap`) to prove exact concurrent execution without sleeps.
+        // Arrange: synchronize segments with a `Barrier` of size `expected_cap`
+        // across exact waves to prove concurrent execution without sleeps.
+        let expected_cap = expected_cap.unwrap_or_else(default_concurrency);
+        let total_segments = if configured == Some(usize::MAX) {
+            expected_cap
+        } else {
+            expected_cap * 2
+        };
+        let payload = vec![b'x'; total_segments * 2];
         let active = Arc::new(AtomicUsize::new(0));
         let peak = Arc::new(AtomicUsize::new(0));
         let calls = Arc::new(AtomicUsize::new(0));
@@ -593,20 +601,17 @@ mod tests {
         });
 
         let client = storage_returning_session(session);
+        let mut builder = client.parallel_upload(BUCKET, OBJECT);
+        if let Some(limit) = configured {
+            builder = builder.with_max_concurrency(limit);
+        }
 
         // Act: wrap in a timeout so a concurrency regression fails fast instead of hanging.
-        let obj = tokio::time::timeout(
-            Duration::from_secs(5),
-            client
-                .parallel_upload(BUCKET, OBJECT)
-                .with_max_concurrency(configured)
-                .send(b"0123456789ab"),
-        )
-        .await??;
+        let obj = tokio::time::timeout(Duration::from_secs(5), builder.send(payload)).await??;
 
         // Assert.
         assert_eq!(obj.name, OBJECT);
-        assert_eq!(calls.load(Ordering::SeqCst), 6);
+        assert_eq!(calls.load(Ordering::SeqCst), total_segments);
         assert_eq!(active.load(Ordering::SeqCst), 0);
         assert_eq!(peak.load(Ordering::SeqCst), expected_cap);
         Ok(())
@@ -1183,12 +1188,21 @@ mod tests {
         assert_eq!(err.status(), permanent_error().status());
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn send_drops_source_before_finalize_and_abort() -> anyhow::Result<()> {
-        // Arrange: track when the `ParallelUploadSource` is dropped.
+        // Arrange: track when the `ParallelUploadSource` is dropped and notify
+        // in-flight segment tasks so they can observe the drop directly.
+        struct DropNotify(Arc<AtomicBool>, Arc<Notify>);
+        impl Drop for DropNotify {
+            fn drop(&mut self) {
+                self.0.store(true, Ordering::SeqCst);
+                self.1.notify_one();
+            }
+        }
+
         struct DropTrackingSource {
             inner: BytesParallelUploadSource,
-            _guard: DropFlag,
+            _guard: DropNotify,
         }
 
         impl ParallelUploadSource for DropTrackingSource {
@@ -1204,35 +1218,49 @@ mod tests {
             }
         }
 
-        // Act & Assert (success): source is dropped before `finalize()` runs.
+        // Act & Assert (success): source is dropped while `write_segment` is
+        // still in flight, and stays dropped before `finalize()` runs.
         let dropped_ok = Arc::new(AtomicBool::new(false));
+        let dropped_notify = Arc::new(Notify::new());
+        let dropped_in_write = Arc::clone(&dropped_ok);
+        let notify_in_write = Arc::clone(&dropped_notify);
         let dropped_in_finalize = Arc::clone(&dropped_ok);
-        let mut ok_session = MockSession::new();
-        ok_session.expect_segment_size_bytes().return_const(16_u64);
-        ok_session
-            .expect_write_segment()
-            .times(1)
-            .returning(|_, _, _| Ok(Segment::new().set_name("seg-1")));
-        ok_session
-            .expect_finalize()
-            .times(1)
-            .returning(move |_, _| {
+        let mut ok_mock = MockSession::new();
+        ok_mock.expect_segment_size_bytes().return_const(16_u64);
+        ok_mock.expect_finalize().times(1).returning(move |_, _| {
+            assert!(
+                dropped_in_finalize.load(Ordering::SeqCst),
+                "source must be dropped before finalize()"
+            );
+            Ok(Object::new().set_name(OBJECT))
+        });
+        ok_mock.expect_abort().times(0);
+        let ok_session = AsyncTestSession::new(ok_mock, move |_, _, _| {
+            let dropped = Arc::clone(&dropped_in_write);
+            let notify = Arc::clone(&notify_in_write);
+            Box::pin(async move {
+                if !dropped.load(Ordering::SeqCst) {
+                    notify.notified().await;
+                }
                 assert!(
-                    dropped_in_finalize.load(Ordering::SeqCst),
-                    "source must be dropped before finalize()"
+                    dropped.load(Ordering::SeqCst),
+                    "source must be dropped while write_segment is in flight"
                 );
-                Ok(Object::new().set_name(OBJECT))
-            });
-        ok_session.expect_abort().times(0);
+                Ok(Segment::new().set_name("seg-1"))
+            })
+        });
         let ok_client = storage_returning_session(ok_session);
         let ok_source = DropTrackingSource {
             inner: BytesParallelUploadSource::new(Bytes::from_static(b"hello")),
-            _guard: DropFlag(dropped_ok),
+            _guard: DropNotify(dropped_ok, dropped_notify),
         };
-        let obj = ok_client
-            .parallel_upload(BUCKET, OBJECT)
-            .send_source(ok_source)
-            .await?;
+        let obj = tokio::time::timeout(
+            Duration::from_secs(5),
+            ok_client
+                .parallel_upload(BUCKET, OBJECT)
+                .send_source(ok_source),
+        )
+        .await??;
         assert_eq!(obj.name, OBJECT);
 
         // Act & Assert (failure): source is dropped before `abort()` runs.
@@ -1255,7 +1283,7 @@ mod tests {
         let err_client = storage_returning_session(err_session);
         let err_source = DropTrackingSource {
             inner: BytesParallelUploadSource::new(Bytes::from_static(b"hello")),
-            _guard: DropFlag(dropped_err),
+            _guard: DropNotify(dropped_err, Arc::new(Notify::new())),
         };
         let err = err_client
             .parallel_upload(BUCKET, OBJECT)
