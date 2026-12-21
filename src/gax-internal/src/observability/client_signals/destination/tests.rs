@@ -44,6 +44,7 @@ async fn request() -> Result<()> {
 
 #[test]
 fn destination_traits() {
+    fn send_sync_debug<T: Send + Sync + fmt::Debug>() {}
     fn send_sync<T: Send + Sync>() {}
     fn future<T: Future + Send + Sync>(_: &T) {}
     fn snapshot<
@@ -53,11 +54,11 @@ fn destination_traits() {
     ) {
     }
 
-    send_sync::<ResourceDestination>();
+    send_sync_debug::<ResourceDestination>();
     send_sync::<DestinationResolver>();
-    send_sync::<DestinationAttributes>();
-    send_sync::<DestinationBackfill>();
-    send_sync::<RequestRecorder>();
+    send_sync_debug::<DestinationAttributes>();
+    send_sync_debug::<DestinationBackfill>();
+    send_sync_debug::<RequestRecorder>();
     snapshot(RequestRecorder::new(TEST_INFO).client_snapshot());
     let (span, _, pending) = crate::client_request_signals!(
         metric: DurationMetric::new(&TEST_INFO), info: TEST_INFO, method: "test",
@@ -83,6 +84,50 @@ fn snapshot_does_not_resolve() {
     assert!(format!("{snapshot:?}").contains("Deferred"));
     recorder.on_resource_destination(DestinationAttributes::Deferred(Arc::new(resource)));
     assert_ne!(snapshot, recorder.client_snapshot());
+}
+
+#[test]
+fn known_snapshot_compares_by_value() {
+    // Arrange. Reuse the recorder so all other snapshot fields stay the same.
+    let recorder = RequestRecorder::new(TEST_INFO);
+    recorder.on_resource_destination(DestinationAttributes::Known(resource()));
+    let known = recorder.client_snapshot();
+
+    // Act. Allocate an independent destination with the same values.
+    recorder.on_resource_destination(DestinationAttributes::Known(resource()));
+
+    // Assert.
+    assert_eq!(known, recorder.client_snapshot());
+    assert!(format!("{known:?}").contains(ID));
+    recorder.on_resource_destination(DestinationAttributes::Known(
+        resource().set_location("us-west1"),
+    ));
+    assert_ne!(known, recorder.client_snapshot());
+    recorder.on_resource_destination(DestinationAttributes::Deferred(Arc::new(resource)));
+    assert_ne!(known, recorder.client_snapshot());
+}
+
+#[test]
+fn debug_does_not_resolve_backfill() {
+    // Arrange.
+    let calls = Arc::new(AtomicUsize::new(0));
+    let count = calls.clone();
+    let guard = DestinationBackfill::new(
+        Span::none(),
+        Arc::new(move || {
+            count.fetch_add(1, Ordering::Relaxed);
+            resource()
+        }),
+    );
+
+    // Act.
+    let debug = format!("{guard:?}");
+
+    // Assert. Formatting must not trigger an extra lookup.
+    assert!(debug.contains("DestinationBackfill"));
+    assert_eq!(calls.load(Ordering::Relaxed), 0);
+    drop(guard);
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
 }
 
 #[track_caller]
@@ -172,6 +217,28 @@ async fn client_destination_precedence() -> Result<()> {
         assert_destination(&layer, id, location);
     }
     Ok(())
+}
+
+#[tokio::test]
+async fn client_error_preserves_destination_precedence() {
+    // Arrange. A missing ID must not fall back to the legacy resource name.
+    let layer = TestLayer::initialize();
+    let destination = ResourceDestination::default().set_location(LOCATION);
+    let (span, guard, pending) = crate::client_request_signals!(
+        metric: DurationMetric::new(&TEST_INFO), info: TEST_INFO, method: "test",
+        destination: DestinationAttributes::Known(destination), async {
+            request().await?;
+            Err::<(), _>(google_cloud_gax::error::Error::io("request failed"))
+        }
+    );
+
+    // Act.
+    let result = pending.await;
+    drop((span, guard));
+
+    // Assert.
+    assert!(result.is_err());
+    assert_destination(&layer, None, Some(LOCATION));
 }
 
 // TestLayer retains only the latest values. Also check the exact sequence of writes and close.
