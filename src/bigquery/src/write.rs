@@ -17,6 +17,8 @@ pub use append_future::AppendFuture;
 pub use buffered::BufferedWriter;
 pub use committed::CommittedWriter;
 pub use default::DefaultWriter;
+#[cfg(google_cloud_unstable_bigquery_json_write)]
+pub use json_rows::JsonRows;
 pub use pending::PendingWriter;
 
 /// Defines the data formats accepted by a writer.
@@ -43,6 +45,8 @@ mod dispatcher;
 mod entry;
 #[cfg_attr(not(test), expect(dead_code))]
 mod json;
+#[cfg(google_cloud_unstable_bigquery_json_write)]
+mod json_rows;
 mod optimizer;
 mod pending;
 mod pool;
