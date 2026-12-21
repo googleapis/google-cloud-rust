@@ -21,6 +21,7 @@
 #[cfg(test)]
 mod tests {
     use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
+    use google_cloud_gax::retry_policy::NeverRetry;
     use google_cloud_storage::builder::storage::ClientBuilder;
     use google_cloud_storage::client::Storage;
     use google_cloud_test_utils::test_layer::TestLayer;
@@ -64,7 +65,9 @@ mod tests {
         );
         let builder = Storage::builder()
             .with_endpoint(format!("http://{}", server.addr()))
-            .with_credentials(Anonymous::new().build());
+            .with_credentials(Anonymous::new().build())
+            .with_grpc_subchannel_count(1)
+            .with_retry_policy(NeverRetry);
         let client = configure(builder).build().await?;
         let response = client
             .read_object("projects/_/buckets/test-bucket", "test-object")
