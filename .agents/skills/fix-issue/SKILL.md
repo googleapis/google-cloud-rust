@@ -113,7 +113,7 @@ ______________________________________________________________________
 ### Step 3: Research and Formulate the Implementation Plan (`/plan`)
 
 Before modifying code, research the problem and write an implementation plan
-artifact adhering to the Jetski `/plan` standard.
+artifact adhering to the Antigravity `/plan` standard.
 
 #### Key Guidelines to Follow:
 
