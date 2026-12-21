@@ -77,6 +77,15 @@ pub enum DestinationAttributes {
     Deferred(DestinationResolver),
 }
 
+impl fmt::Debug for DestinationAttributes {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Known(dest) => f.debug_tuple("Known").field(dest).finish(),
+            Self::Deferred(_) => f.write_str("Deferred(..)"),
+        }
+    }
+}
+
 impl DestinationAttributes {
     /// Returns the attributes available at span creation without calling the resolver.
     pub fn known(&self) -> Option<&ResourceDestination> {
@@ -127,6 +136,15 @@ impl DestinationBackfill {
     }
 }
 
+impl fmt::Debug for DestinationBackfill {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self { span, resolve: _ } = self;
+        f.debug_struct("DestinationBackfill")
+            .field("span", span)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Drop for DestinationBackfill {
     fn drop(&mut self) {
         let destination = (self.resolve)();
@@ -149,10 +167,7 @@ impl Clone for RecordedDestination {
 
 impl fmt::Debug for RecordedDestination {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.0.as_ref() {
-            DestinationAttributes::Known(dest) => f.debug_tuple("Known").field(dest).finish(),
-            DestinationAttributes::Deferred(_) => f.write_str("Deferred(..)"),
-        }
+        self.0.fmt(f)
     }
 }
 
