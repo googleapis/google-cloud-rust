@@ -31,7 +31,7 @@ use std::future::Future;
 use std::hash::{BuildHasher, Hasher};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, LazyLock, Mutex, Weak};
 use std::time::{Duration, Instant};
 use tokio::runtime::Handle;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
@@ -115,7 +115,7 @@ pub(crate) enum LookupResult {
     InFlight,
     /// Metadata is unavailable without an active fetch (cooldown, missing
     /// requester-pays quota project, semaphore saturation, outside a Tokio
-    /// runtime, or an unparseable bucket name). Callers should use `projects/_`
+    /// runtime, or an unparsable bucket name). Callers should use `projects/_`
     /// and omit `location`.
     Fallback,
 }
@@ -215,6 +215,12 @@ pub(crate) fn is_bucket_not_found(err: &Error) -> bool {
     };
 
     let lower = message.trim().to_ascii_lowercase();
+    // GCS bucket names cannot contain spaces or colons, so object-not-found
+    // errors ("No such object: <bucket>/<object>") never match even when the
+    // object name contains bucket-error phrases.
+    if lower.contains("no such object:") {
+        return false;
+    }
     if lower.contains("bucket not found") || lower.contains("bucket does not exist") {
         return true;
     }
@@ -224,9 +230,10 @@ pub(crate) fn is_bucket_not_found(err: &Error) -> bool {
 
 /// Returns a jittered cooldown duration in `10..=30s` using `std` SipHash.
 fn jittered_cooldown(salt: u64) -> Duration {
+    static HASHER_STATE: LazyLock<RandomState> = LazyLock::new(RandomState::new);
     static COUNTER: AtomicU64 = AtomicU64::new(1);
     let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let mut hasher = RandomState::new().build_hasher();
+    let mut hasher = HASHER_STATE.build_hasher();
     hasher.write_u64(salt);
     hasher.write_u64(seq);
     let offset_ms = hasher.finish() % (COOLDOWN_SPAN_MS + 1);
@@ -235,7 +242,7 @@ fn jittered_cooldown(salt: u64) -> Duration {
 
 /// Arena node backing [`BoundedLruMap`].
 struct Node<V> {
-    key: String,
+    key: Arc<str>,
     value: V,
     prev: Option<usize>,
     next: Option<usize>,
@@ -248,7 +255,7 @@ struct Node<V> {
 /// always pops `tail` in `O(1)` without ever evicting pinned entries.
 struct BoundedLruMap<V> {
     capacity: usize,
-    index: HashMap<String, usize>,
+    index: HashMap<Arc<str>, usize>,
     nodes: Vec<Option<Node<V>>>,
     freelist: Vec<usize>,
     /// Most-recently-used evictable (unpinned) node.
@@ -302,8 +309,8 @@ impl<V> BoundedLruMap<V> {
         self.capacity > 0 && (self.index.len() < self.capacity || self.tail.is_some())
     }
 
-    fn insert(&mut self, key: String, value: V, pinned: bool) -> Result<Option<V>, V> {
-        if let Some(&idx) = self.index.get(&key) {
+    fn insert(&mut self, key: &str, value: V, pinned: bool) -> Result<Option<V>, V> {
+        if let Some(&idx) = self.index.get(key) {
             let was_pinned = self
                 .nodes
                 .get(idx)
@@ -339,14 +346,15 @@ impl<V> BoundedLruMap<V> {
             }
         };
 
+        let shared_key: Arc<str> = Arc::from(key);
         self.nodes[idx] = Some(Node {
-            key: key.clone(),
+            key: Arc::clone(&shared_key),
             value,
             prev: None,
             next: None,
             pinned,
         });
-        self.index.insert(key, idx);
+        self.index.insert(shared_key, idx);
         if !pinned {
             self.push_front(idx);
         }
@@ -380,12 +388,12 @@ impl<V> BoundedLruMap<V> {
             .filter_map(|slot| slot.as_ref().map(|n| &n.value))
     }
 
-    fn evict_lru(&mut self) -> Option<(String, V)> {
+    fn evict_lru(&mut self) -> Option<(Arc<str>, V)> {
         // Invariant: `tail` only points to an unpinned node.
         let idx = self.tail?;
         self.unlink(idx);
         let node = self.nodes.get_mut(idx).and_then(Option::take)?;
-        self.index.remove(&node.key);
+        self.index.remove(node.key.as_ref());
         self.freelist.push(idx);
         Some((node.key, node.value))
     }
@@ -605,13 +613,16 @@ pub(crate) struct BucketMetadataCache {
 
 impl fmt::Debug for BucketMetadataCache {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let len = self.inner.lock().ok().map(|state| state.entries.len());
+        let Self {
+            inner,
+            in_flight_permits,
+            fetcher: _,
+            clock: _,
+        } = self;
+        let len = inner.lock().ok().map(|state| state.entries.len());
         f.debug_struct("BucketMetadataCache")
             .field("entries", &len)
-            .field(
-                "available_permits",
-                &self.in_flight_permits.available_permits(),
-            )
+            .field("available_permits", &in_flight_permits.available_permits())
             .finish_non_exhaustive()
     }
 }
@@ -738,11 +749,7 @@ impl BucketMetadataCache {
                     from_negative_no_quota,
                 },
             };
-            if state
-                .entries
-                .insert(bucket_id.to_string(), entry, true)
-                .is_err()
-            {
+            if state.entries.insert(bucket_id, entry, true).is_err() {
                 return LookupResult::Fallback;
             }
             (handle, permit, generation)
@@ -830,12 +837,14 @@ impl BucketMetadataCache {
     /// Updates cache state after a foreground data-plane RPC returns an error.
     ///
     /// When `err` matches [`is_bucket_not_found`]:
-    /// - `Ready` and non-`NotFoundCooldown` idle entries are evicted back to
-    ///   `Absent` with an advanced generation token.
-    /// - An active `InFlight` entry transitions to `NotFoundCooldown` with a
-    ///   new generation token and its background fetch is aborted, preventing
-    ///   both stale pre-deletion `200 OK` resurrection and abort-and-respawn
-    ///   storms on nonexistent buckets.
+    /// - `Ready` is evicted back to `Absent` with an advanced generation token
+    ///   so recreated buckets refetch immediately.
+    /// - `InFlight`, `Cooldown`, `PermanentFallback`, and
+    ///   `NegativeNoQuotaProject` transition to `NotFoundCooldown` with a new
+    ///   generation token (and any active `InFlight` fetch is aborted),
+    ///   preventing stale pre-deletion `200 OK` resurrection and repeated
+    ///   `GetBucket` storms on nonexistent buckets while [`Self::on_foreground_success`]
+    ///   still restores immediate refetch on recreation.
     pub(crate) fn on_foreground_error(&self, raw_bucket: &str, err: &Error) {
         if !is_bucket_not_found(err) {
             return;
@@ -847,18 +856,21 @@ impl BucketMetadataCache {
             let Ok(mut state) = self.inner.lock() else {
                 return;
             };
-            let is_in_flight = match state.entries.get(bucket_id).map(|e| &e.state) {
+            let evict_to_absent = match state.entries.get(bucket_id).map(|e| &e.state) {
                 None | Some(EntryState::NotFoundCooldown { .. }) => return,
-                Some(EntryState::InFlight { .. }) => true,
+                Some(EntryState::Ready(_)) => true,
                 Some(
-                    EntryState::Ready(_)
+                    EntryState::InFlight { .. }
                     | EntryState::PermanentFallback
                     | EntryState::Cooldown { .. }
                     | EntryState::NegativeNoQuotaProject { .. },
                 ) => false,
             };
             let new_generation = state.allocate_generation();
-            if is_in_flight {
+            if evict_to_absent {
+                state.entries.remove(bucket_id);
+                None
+            } else {
                 let until = (self.clock)() + jittered_cooldown(new_generation);
                 let old_handle = if let Some(entry) = state.entries.get_mut(bucket_id) {
                     entry.generation = new_generation;
@@ -873,9 +885,6 @@ impl BucketMetadataCache {
                 };
                 state.entries.unpin(bucket_id);
                 old_handle
-            } else {
-                state.entries.remove(bucket_id);
-                None
             }
         };
         if let Some(handle) = abort_handle {
@@ -908,31 +917,42 @@ impl BucketMetadataCache {
         quota_project_was_set: bool,
         result: crate::Result<FetchedBucket>,
     ) {
-        let Ok(mut state) = self.inner.lock() else {
-            return;
-        };
-        let Some(entry) = state.entries.get_mut(bucket_id) else {
-            return;
-        };
-        if entry.generation != generation {
-            return;
-        }
-        let EntryState::InFlight {
-            from_negative_no_quota,
-            ..
-        } = entry.state
-        else {
-            return;
+        let unexpected_err = {
+            let Ok(mut state) = self.inner.lock() else {
+                return;
+            };
+            let Some(entry) = state.entries.get_mut(bucket_id) else {
+                return;
+            };
+            if entry.generation != generation {
+                return;
+            }
+            let EntryState::InFlight {
+                from_negative_no_quota,
+                ..
+            } = entry.state
+            else {
+                return;
+            };
+
+            let (next_state, unexpected_err) = match result {
+                Ok(fetched) => (EntryState::Ready(BucketInfo::from_fetched(fetched)), None),
+                Err(err) => {
+                    let until = (self.clock)() + jittered_cooldown(generation);
+                    classify_fetch_error(err, quota_project_was_set, from_negative_no_quota, until)
+                }
+            };
+            entry.state = next_state;
+            state.entries.unpin(bucket_id);
+            unexpected_err
         };
 
-        entry.state = match result {
-            Ok(fetched) => EntryState::Ready(BucketInfo::from_fetched(fetched)),
-            Err(err) => {
-                let until = (self.clock)() + jittered_cooldown(generation);
-                classify_fetch_error(err, quota_project_was_set, from_negative_no_quota, until)
-            }
-        };
-        state.entries.unpin(bucket_id);
+        if let Some(err) = unexpected_err {
+            tracing::debug!(
+                error = %err,
+                "unexpected non-retryable GetBucket error; entering cooldown"
+            );
+        }
     }
 
     fn on_task_aborted(&self, bucket_id: &str, generation: u64) {
@@ -966,35 +986,45 @@ impl BucketMetadataCache {
 }
 
 /// Maps a failed background `GetBucket` error to the next [`EntryState`].
+///
+/// Returns an unexpected non-retryable [`Error`] separately so the caller can
+/// log it after dropping the cache mutex.
 fn classify_fetch_error(
     err: Error,
     quota_project_was_set: bool,
     from_negative_no_quota: bool,
     cooldown_until: Instant,
-) -> EntryState {
+) -> (EntryState, Option<Error>) {
     let http_code = err.http_status_code();
     let rpc_code = err.status().map(|s| s.code);
 
     if http_code == Some(404) || rpc_code == Some(Code::NotFound) {
-        return EntryState::NotFoundCooldown {
-            until: cooldown_until,
-        };
+        return (
+            EntryState::NotFoundCooldown {
+                until: cooldown_until,
+            },
+            None,
+        );
     }
 
     if from_negative_no_quota {
-        return EntryState::NegativeNoQuotaProject {
-            retry_after: Some(cooldown_until),
-        };
+        return (
+            EntryState::NegativeNoQuotaProject {
+                retry_after: Some(cooldown_until),
+            },
+            None,
+        );
     }
 
     if http_code == Some(403) || rpc_code == Some(Code::PermissionDenied) {
-        return if quota_project_was_set {
+        let state = if quota_project_was_set {
             EntryState::Cooldown {
                 until: cooldown_until,
             }
         } else {
             EntryState::PermanentFallback
         };
+        return (state, None);
     }
 
     if http_code == Some(400)
@@ -1003,36 +1033,35 @@ fn classify_fetch_error(
             Some(Code::InvalidArgument | Code::FailedPrecondition)
         )
     {
-        return if quota_project_was_set {
+        let state = if quota_project_was_set {
             EntryState::Cooldown {
                 until: cooldown_until,
             }
         } else {
             EntryState::NegativeNoQuotaProject { retry_after: None }
         };
+        return (state, None);
     }
 
     if http_code == Some(401) || rpc_code == Some(Code::Unauthenticated) {
-        return EntryState::Cooldown {
-            until: cooldown_until,
-        };
-    }
-
-    if err.is_timeout() || err.is_io() || err.is_transient_and_before_rpc() {
-        return EntryState::Cooldown {
-            until: cooldown_until,
-        };
-    }
-
-    if let RetryResult::Permanent(err) = RetryableErrors.on_error(&RetryState::new(true), err) {
-        tracing::debug!(
-            error = %err,
-            "unexpected non-retryable GetBucket error; entering cooldown"
+        return (
+            EntryState::Cooldown {
+                until: cooldown_until,
+            },
+            None,
         );
     }
-    EntryState::Cooldown {
-        until: cooldown_until,
-    }
+
+    let unexpected_err = match RetryableErrors.on_error(&RetryState::new(true), err) {
+        RetryResult::Continue(_) | RetryResult::Exhausted(_) => None,
+        RetryResult::Permanent(err) => Some(err),
+    };
+    (
+        EntryState::Cooldown {
+            until: cooldown_until,
+        },
+        unexpected_err,
+    )
 }
 
 #[cfg(test)]
@@ -1125,6 +1154,10 @@ mod tests {
             assert!(live_indices.insert(idx), "duplicate index {idx}");
             let node = map.nodes[idx].as_ref().expect("indexed slot must be Some");
             assert_eq!(&node.key, key);
+            assert!(
+                Arc::ptr_eq(&node.key, key),
+                "node and index must share one Arc<str> allocation"
+            );
             if node.pinned {
                 assert_eq!(node.prev, None, "pinned node must have prev=None");
                 assert_eq!(node.next, None, "pinned node must have next=None");
@@ -1259,6 +1292,33 @@ mod tests {
         "object 404 with not found suffix must not match"
     )]
     #[test_case(
+        grpc_error(Code::NotFound, "No such object: my-bucket/logs/bucket not found"),
+        false;
+        "object 404 with bucket not found in object name must not match"
+    )]
+    #[test_case(
+        grpc_error(Code::NotFound, "No such object: my-bucket/logs/bucket does not exist"),
+        false;
+        "object 404 with bucket does not exist in object name must not match"
+    )]
+    #[test_case(
+        http_error(
+            404,
+            r#"{"error":{"code":404,"message":"No such object: my-bucket/logs/bucket not found"}}"#,
+        ),
+        false;
+        "http json object 404 with bucket not found in object name must not match"
+    )]
+    #[test_case(
+        service_http_error(
+            Code::Unknown,
+            404,
+            "No such object: my-bucket/logs/bucket does not exist",
+        ),
+        false;
+        "json v1 object 404 with bucket does not exist in object name must not match"
+    )]
+    #[test_case(
         http_error(404, "No such object: my-bucket/not found"),
         false;
         "http object 404 with not found suffix must not match"
@@ -1318,11 +1378,11 @@ mod tests {
         // Arrange: 16 pinned inserted first, then 9,984 unpinned (total 10,000).
         let mut map = BoundedLruMap::new(DEFAULT_CAPACITY);
         for i in 0..MAX_IN_FLIGHT_FETCHES {
-            assert!(map.insert(format!("pinned-{i}"), i, true).is_ok());
+            assert!(map.insert(&format!("pinned-{i}"), i, true).is_ok());
         }
         let unpinned_count = DEFAULT_CAPACITY - MAX_IN_FLIGHT_FETCHES;
         for i in 0..unpinned_count {
-            assert!(map.insert(format!("ready-{i}"), i, false).is_ok());
+            assert!(map.insert(&format!("ready-{i}"), i, false).is_ok());
         }
         assert_eq!(map.len(), DEFAULT_CAPACITY);
         assert_lru_invariants(&map);
@@ -1331,10 +1391,7 @@ mod tests {
         assert_eq!(map.get_mut_and_touch("ready-0"), Some(&mut 0));
 
         // Act: insert the 10,001st bucket.
-        assert!(
-            map.insert("bucket-10001".to_string(), 10_001, false)
-                .is_ok()
-        );
+        assert!(map.insert("bucket-10001", 10_001, false).is_ok());
 
         // Assert: capacity stays 10,000, all 16 pinned and `ready-0` survive,
         // and `ready-1` was evicted.
@@ -1352,21 +1409,21 @@ mod tests {
     fn test_bounded_lru_pin_unpin_freelist_and_all_pinned() {
         // Arrange: capacity 3 with 2 pinned slots and 1 evictable slot.
         let mut map = BoundedLruMap::new(3);
-        assert!(map.insert("a".into(), 1, true).is_ok());
-        assert!(map.insert("b".into(), 2, true).is_ok());
-        assert!(map.insert("c".into(), 3, false).is_ok());
+        assert!(map.insert("a", 1, true).is_ok());
+        assert!(map.insert("b", 2, true).is_ok());
+        assert!(map.insert("c", 3, false).is_ok());
         assert_lru_invariants(&map);
 
         // Act & Assert: pinning `c` leaves zero evictable slots, so inserting `d` fails safely.
-        assert_eq!(map.insert("c".into(), 30, true), Ok(Some(3)));
+        assert_eq!(map.insert("c", 30, true), Ok(Some(3)));
         assert!(!map.can_insert_new());
-        assert_eq!(map.insert("d".into(), 4, false), Err(4));
+        assert_eq!(map.insert("d", 4, false), Err(4));
         assert_lru_invariants(&map);
 
         // Unpin `a`, then insert `d`: `a` is evicted and its arena slot is reused via freelist.
         map.unpin("a");
         assert!(map.can_insert_new());
-        assert!(map.insert("d".into(), 4, false).is_ok());
+        assert!(map.insert("d", 4, false).is_ok());
         assert_eq!(map.get("a"), None);
         assert_eq!(map.get("d"), Some(&4));
         assert_eq!(map.nodes.len(), 3, "freelist should reuse freed arena slot");
@@ -1377,6 +1434,41 @@ mod tests {
         assert_eq!(map.remove("d"), Some(4));
         assert_eq!(map.len(), 1);
         assert_eq!(map.freelist.len(), 2);
+        assert_lru_invariants(&map);
+    }
+
+    #[test]
+    fn test_bounded_lru_unlink_head_and_middle_nodes() {
+        // Arrange: 3 unpinned nodes ordered MRU -> LRU as c -> b -> a.
+        let mut map = BoundedLruMap::new(3);
+        assert!(map.insert("a", 1, false).is_ok());
+        assert!(map.insert("b", 2, false).is_ok());
+        assert!(map.insert("c", 3, false).is_ok());
+        assert_lru_invariants(&map);
+
+        // Act & Assert: touch middle node `b` (unlinks with both prev and next),
+        // giving b -> c -> a.
+        assert_eq!(map.get_mut_and_touch("b"), Some(&mut 2));
+        assert_lru_invariants(&map);
+
+        // Remove middle node `c` (unlinks with both prev and next), giving b -> a.
+        assert_eq!(map.remove("c"), Some(3));
+        assert_lru_invariants(&map);
+
+        // Re-insert `d` as head (d -> b -> a), then remove head `d` (unlinks
+        // with prev = None and next = Some), leaving b -> a.
+        assert!(map.insert("d", 4, false).is_ok());
+        assert_lru_invariants(&map);
+        assert_eq!(map.remove("d"), Some(4));
+        assert_lru_invariants(&map);
+
+        // Re-insert `e` (e -> b -> a), then insert `f` to verify `a` is LRU.
+        assert!(map.insert("e", 5, false).is_ok());
+        assert!(map.insert("f", 6, false).is_ok());
+        assert_eq!(map.get("a"), None);
+        assert_eq!(map.get("b"), Some(&2));
+        assert_eq!(map.get("e"), Some(&5));
+        assert_eq!(map.get("f"), Some(&6));
         assert_lru_invariants(&map);
     }
 
@@ -1418,7 +1510,7 @@ mod tests {
                 assert!(
                     state
                         .entries
-                        .insert(format!("ready-{i}"), entry, false)
+                        .insert(&format!("ready-{i}"), entry, false)
                         .is_ok()
                 );
             }
@@ -1628,12 +1720,16 @@ mod tests {
     async fn test_aba_guard_ignores_stale_200_after_foreground_404_eviction() {
         // Arrange: start a slow InFlight fetch for `recreated`.
         let clock = FakeClock::new();
+        let started = Arc::new(Notify::new());
+        let started_for_fetcher = Arc::clone(&started);
         let (gate_tx, gate_rx) = watch::channel(false);
         let cache = BucketMetadataCache::with_capacity_and_clock(
             DEFAULT_CAPACITY,
             move |_bucket_id, _quota| {
+                let started = Arc::clone(&started_for_fetcher);
                 let mut gate = gate_rx.clone();
                 async move {
+                    started.notify_one();
                     let _ = gate.wait_for(|&open| open).await;
                     Ok(sample_fetched(Some("111"), "US-EAST1", "region"))
                 }
@@ -1645,6 +1741,7 @@ mod tests {
             cache.lookup("projects/_/buckets/recreated", None),
             LookupResult::InFlight
         );
+        started.notified().await;
         let old_gen = {
             let state = cache.inner.lock().expect("lock unpoisoned");
             state
@@ -1655,10 +1752,18 @@ mod tests {
         };
 
         // Act: foreground bucket-404 moves InFlight to NotFoundCooldown with an
-        // advanced generation so repeated 404s do not trigger a GetBucket storm.
+        // advanced generation and aborts the slow task immediately while
+        // `gate_tx` is still `false`.
         cache.on_foreground_error(
             "projects/_/buckets/recreated",
             &grpc_error(Code::NotFound, "Bucket recreated not found"),
+        );
+        tokio::time::timeout(Duration::from_secs(2), drain_in_flight(&cache))
+            .await
+            .expect("foreground bucket-404 must abort InFlight task and release permit");
+        assert_eq!(
+            cache.in_flight_permits.available_permits(),
+            MAX_IN_FLIGHT_FETCHES
         );
 
         // Stale pre-deletion 200 OK arriving during NotFoundCooldown is ignored.
@@ -2603,6 +2708,28 @@ mod tests {
             })
         );
 
+        // Object-404 whose object name embeds bucket-error phrases must NOT evict Ready.
+        const OBJ_JSON_404: &str = concat!(
+            r#"{"error":{"code":404,"#,
+            r#""message":"No such object: rebuilt/logs/bucket does not exist"}}"#,
+        );
+        for obj_err in [
+            grpc_error(
+                Code::NotFound,
+                "No such object: rebuilt/logs/bucket not found",
+            ),
+            http_error(404, OBJ_JSON_404),
+        ] {
+            cache.on_foreground_error("projects/_/buckets/rebuilt", &obj_err);
+            assert_eq!(
+                cache.peek("projects/_/buckets/rebuilt"),
+                Some(BucketInfo {
+                    project_number: Some("100".to_string()),
+                    location: "us-east1".to_string(),
+                })
+            );
+        }
+
         // Act: foreground bucket-not-found evicts Ready back to Absent.
         let gen_before = {
             let state = cache.inner.lock().expect("lock unpoisoned");
@@ -2730,5 +2857,248 @@ mod tests {
             cache.on_foreground_success(bad);
         }
         assert_eq!(calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn test_foreground_404_moves_non_ready_entries_to_not_found_cooldown() {
+        // Arrange: seed Cooldown (503), PermanentFallback (403), and
+        // NegativeNoQuotaProject (400), then hit foreground bucket-404 on each.
+        type ErrorFactory = fn() -> Error;
+        let cases: [(&str, ErrorFactory); 3] = [
+            ("cooldown", || http_error(503, "unavailable")),
+            ("permanent fallback", || http_error(403, "forbidden")),
+            ("negative no quota", || http_error(400, "requester pays")),
+        ];
+
+        for (label, first_err) in cases {
+            let clock = FakeClock::new();
+            let calls = Arc::new(AtomicUsize::new(0));
+            let calls_for_fetcher = Arc::clone(&calls);
+            let cache = BucketMetadataCache::with_capacity_and_clock(
+                DEFAULT_CAPACITY,
+                move |_bucket_id, _quota| {
+                    let calls = Arc::clone(&calls_for_fetcher);
+                    async move {
+                        let n = calls.fetch_add(1, Ordering::SeqCst);
+                        if n == 0 {
+                            Err(first_err())
+                        } else {
+                            Ok(sample_fetched(Some("4242"), "US-EAST1", "region"))
+                        }
+                    }
+                },
+                clock.clock_fn(),
+            );
+
+            assert_eq!(
+                cache.lookup("projects/_/buckets/non-ready", None),
+                LookupResult::InFlight,
+                "{label}"
+            );
+            drain_in_flight(&cache).await;
+            assert_eq!(calls.load(Ordering::SeqCst), 1, "{label}");
+
+            // Act: foreground bucket-404 transitions to NotFoundCooldown instead
+            // of Absent, preventing immediate GetBucket storms.
+            let gen_before = {
+                let state = cache.inner.lock().expect("lock unpoisoned");
+                state.next_generation
+            };
+            cache.on_foreground_error(
+                "projects/_/buckets/non-ready",
+                &grpc_error(Code::NotFound, "Bucket non-ready not found"),
+            );
+            {
+                let state = cache.inner.lock().expect("lock unpoisoned");
+                assert!(state.next_generation > gen_before, "{label}");
+                assert!(
+                    matches!(
+                        state.entries.get("non-ready").map(|e| &e.state),
+                        Some(EntryState::NotFoundCooldown { .. })
+                    ),
+                    "{label}"
+                );
+            }
+
+            // Assert: lookup stays Fallback during cooldown (no refetch storm),
+            // and on_foreground_success clears it immediately for 0 ms recovery.
+            assert_eq!(
+                cache.lookup("projects/_/buckets/non-ready", None),
+                LookupResult::Fallback,
+                "{label}"
+            );
+            assert_eq!(calls.load(Ordering::SeqCst), 1, "{label}");
+
+            cache.on_foreground_success("projects/_/buckets/non-ready");
+            assert_eq!(
+                cache.lookup("projects/_/buckets/non-ready", None),
+                LookupResult::InFlight,
+                "{label}"
+            );
+            drain_in_flight(&cache).await;
+            assert_eq!(calls.load(Ordering::SeqCst), 2, "{label}");
+            assert_eq!(
+                cache.peek("projects/_/buckets/non-ready"),
+                Some(BucketInfo {
+                    project_number: Some("4242".to_string()),
+                    location: "us-east1".to_string(),
+                }),
+                "{label}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn test_expired_cooldown_vs_negative_no_quota_under_saturation_and_capacity() {
+        // Arrange: create a cache with 1 expired Cooldown entry and 1
+        // NegativeNoQuotaProject entry, then saturate all 16 permits.
+        let clock = FakeClock::new();
+        let (gate_tx, gate_rx) = watch::channel(false);
+        let cache = BucketMetadataCache::with_capacity_and_clock(
+            DEFAULT_CAPACITY,
+            move |bucket_id: String, _quota| {
+                let mut gate = gate_rx.clone();
+                async move {
+                    match bucket_id.as_str() {
+                        "expired-cd" => Err(http_error(503, "transient")),
+                        "neg-no-quota" => Err(http_error(400, "requester pays")),
+                        _ => {
+                            let _ = gate.wait_for(|&open| open).await;
+                            Ok(sample_fetched(Some("1"), "US-EAST1", "region"))
+                        }
+                    }
+                }
+            },
+            clock.clock_fn(),
+        );
+
+        assert_eq!(
+            cache.lookup("projects/_/buckets/expired-cd", None),
+            LookupResult::InFlight
+        );
+        assert_eq!(
+            cache.lookup("projects/_/buckets/neg-no-quota", None),
+            LookupResult::InFlight
+        );
+        drain_in_flight(&cache).await;
+
+        // Expire the Cooldown entry, then occupy all 16 permits.
+        clock.advance(Duration::from_secs(31));
+        for i in 0..MAX_IN_FLIGHT_FETCHES {
+            assert_eq!(
+                cache.lookup(&bucket_name(&format!("busy-{i}")), None),
+                LookupResult::InFlight
+            );
+        }
+
+        // Act: lookup both under semaphore saturation.
+        assert_eq!(
+            cache.lookup("projects/_/buckets/expired-cd", None),
+            LookupResult::Fallback
+        );
+        assert_eq!(
+            cache.lookup("projects/_/buckets/neg-no-quota", Some("billing-a")),
+            LookupResult::Fallback
+        );
+
+        // Assert: expired Cooldown was removed to Absent, while
+        // NegativeNoQuotaProject was preserved.
+        {
+            let state = cache.inner.lock().expect("lock unpoisoned");
+            assert!(state.entries.get("expired-cd").is_none());
+            assert!(matches!(
+                state.entries.get("neg-no-quota").map(|e| &e.state),
+                Some(EntryState::NegativeNoQuotaProject { retry_after: None })
+            ));
+        }
+
+        gate_tx.send_replace(true);
+        drain_in_flight(&cache).await;
+
+        // Verify small-capacity all-pinned cache hits `!can_insert_new()` safely.
+        let (pin_tx, pin_rx) = watch::channel(false);
+        let tiny = BucketMetadataCache::with_capacity_and_clock(
+            2,
+            move |_bucket_id, _quota| {
+                let mut gate = pin_rx.clone();
+                async move {
+                    let _ = gate.wait_for(|&open| open).await;
+                    Ok(sample_fetched(Some("1"), "US-EAST1", "region"))
+                }
+            },
+            clock.clock_fn(),
+        );
+        assert_eq!(
+            tiny.lookup("projects/_/buckets/p1", None),
+            LookupResult::InFlight
+        );
+        assert_eq!(
+            tiny.lookup("projects/_/buckets/p2", None),
+            LookupResult::InFlight
+        );
+        assert_eq!(
+            tiny.lookup("projects/_/buckets/p3", None),
+            LookupResult::Fallback
+        );
+        assert_eq!(
+            tiny.in_flight_permits.available_permits(),
+            MAX_IN_FLIGHT_FETCHES - 2
+        );
+        pin_tx.send_replace(true);
+        drain_in_flight(&tiny).await;
+    }
+
+    #[test]
+    fn test_expired_cooldown_removed_outside_tokio_while_negative_no_quota_preserved() {
+        // Arrange: seed an expired Cooldown and a NegativeNoQuotaProject inside
+        // a temporary runtime, then test lookups after exiting the runtime.
+        let clock = FakeClock::new();
+        let cache = BucketMetadataCache::with_capacity_and_clock(
+            DEFAULT_CAPACITY,
+            move |bucket_id: String, _quota| async move {
+                if bucket_id == "expired-cd" {
+                    Err(http_error(503, "transient"))
+                } else {
+                    Err(http_error(400, "requester pays"))
+                }
+            },
+            clock.clock_fn(),
+        );
+
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("runtime builds");
+        rt.block_on(async {
+            assert_eq!(
+                cache.lookup("projects/_/buckets/expired-cd", None),
+                LookupResult::InFlight
+            );
+            assert_eq!(
+                cache.lookup("projects/_/buckets/neg-no-quota", None),
+                LookupResult::InFlight
+            );
+            drain_in_flight(&cache).await;
+        });
+        drop(rt);
+        clock.advance(Duration::from_secs(31));
+
+        // Act: lookup outside any Tokio runtime.
+        assert_eq!(
+            cache.lookup("projects/_/buckets/expired-cd", None),
+            LookupResult::Fallback
+        );
+        assert_eq!(
+            cache.lookup("projects/_/buckets/neg-no-quota", Some("billing-a")),
+            LookupResult::Fallback
+        );
+
+        // Assert: expired Cooldown cleaned to Absent; NegativeNoQuotaProject kept.
+        let state = cache.inner.lock().expect("lock unpoisoned");
+        assert!(state.entries.get("expired-cd").is_none());
+        assert!(matches!(
+            state.entries.get("neg-no-quota").map(|e| &e.state),
+            Some(EntryState::NegativeNoQuotaProject { retry_after: None })
+        ));
     }
 }
