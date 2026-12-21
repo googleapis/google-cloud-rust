@@ -42,10 +42,10 @@ fn is_redacted_query_parameter(name: &str) -> bool {
         .any(|p| p.eq_ignore_ascii_case(name))
 }
 
-/// Creates a new tracing span for an HTTP request attempt.
+/// Returns an HTTP attempt span and an optional destination backfill guard.
 ///
-/// Populates the span with attributes available before the request is sent,
-/// adhering to OpenTelemetry semantic conventions.
+/// Records known attributes before sending the request. Keep the guard until
+/// the attempt ends to record a deferred destination, even on cancellation.
 pub(crate) fn create_http_attempt_span(
     request: &reqwest::Request,
     options: &RequestOptions,

@@ -53,9 +53,14 @@ pub use with_transport_span::WithTransportSpan;
 /// );
 /// ```
 ///
-/// Without `destination`, returns just the span and future. With `destination`,
-/// keep the optional guard alive until the response stream ends. The future
-/// also holds a reference, so dropping the returned guard early is safe.
+/// Without `destination`, returns the span and future. With `destination`,
+/// returns the span, an optional shared guard, and the future. For a deferred
+/// destination, the future holds a clone of the guard. Dropping the last clone
+/// resolves the destination and releases the guard's reference to the span.
+///
+/// For unary calls, you can drop the returned guard immediately. For streaming
+/// calls, keep it with the reader. Otherwise the lookup runs when the request
+/// future drops, which can be before the stream ends.
 ///
 /// # Parameters
 /// * `metric`: a handle to [DurationMetric] used to measure the request duration.
