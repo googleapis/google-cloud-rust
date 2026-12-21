@@ -933,10 +933,8 @@ impl ClientBuilder {
     ///
     /// [Enable logging]: https://docs.cloud.google.com/rust/enable-logging
     /// [tracing]: https://docs.rs/tracing
-    pub fn with_tracing(mut self) -> Self {
-        self.o11y.tracing = Some(true);
-        self.config.tracing = true;
-        self
+    pub fn with_tracing(self) -> Self {
+        self.with_tracing_enabled(true)
     }
 
     /// Enables or disables observability signals for the client.

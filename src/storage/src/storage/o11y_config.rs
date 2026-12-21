@@ -100,20 +100,22 @@ pub(crate) fn parse_env_bool_with(
     get_env: impl Fn(&str) -> Option<String>,
 ) -> Option<bool> {
     let raw = get_env(var.name)?;
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "" => None,
-        "true" | "1" => Some(true),
-        "false" | "0" => Some(false),
-        other => {
-            if !var.warned.swap(true, Ordering::Relaxed) {
-                tracing::warn!(
-                    env_var = var.name,
-                    value = other,
-                    "unrecognized boolean environment variable value, ignoring it"
-                );
-            }
-            None
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        None
+    } else if trimmed.eq_ignore_ascii_case("true") || trimmed == "1" {
+        Some(true)
+    } else if trimmed.eq_ignore_ascii_case("false") || trimmed == "0" {
+        Some(false)
+    } else {
+        if !var.warned.swap(true, Ordering::Relaxed) {
+            tracing::warn!(
+                env_var = var.name,
+                value = trimmed,
+                "unrecognized boolean environment variable value, ignoring it"
+            );
         }
+        None
     }
 }
 
@@ -127,10 +129,13 @@ pub(crate) fn parse_logging_fallback_with(
     get_env: impl Fn(&str) -> Option<String>,
 ) -> Option<bool> {
     let raw = get_env(var_name)?;
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "true" => Some(true),
-        "false" => Some(false),
-        _ => None,
+    let trimmed = raw.trim();
+    if trimmed.eq_ignore_ascii_case("true") {
+        Some(true)
+    } else if trimmed.eq_ignore_ascii_case("false") {
+        Some(false)
+    } else {
+        None
     }
 }
 
