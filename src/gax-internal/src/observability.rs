@@ -315,4 +315,99 @@ mod tests {
 
         Ok(())
     }
+
+    #[cfg(feature = "_internal-grpc-client")]
+    #[tokio::test]
+    async fn with_isolated_telemetry_context_prevents_grpc_traceparent_injection()
+    -> anyhow::Result<()> {
+        // Arrange.
+        use crate::grpc::Client;
+        use crate::options::ClientConfig;
+        use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
+        use google_cloud_gax::options::RequestOptions;
+        use google_cloud_gax::retry_policy::NeverRetry;
+        use grpc_server::google::test::v1::{EchoRequest, EchoResponse};
+        use std::sync::Arc;
+
+        propagation::tests::ensure_otel_callsites_registered();
+        let trace_provider = SdkTracerProvider::builder().build();
+        let subscriber = tracing_subscriber::registry()
+            .with(tracing_opentelemetry::layer().with_tracer(trace_provider.tracer("test-grpc")));
+        let _guard = tracing::subscriber::set_default(subscriber);
+
+        let (endpoint, _server) = grpc_server::start_echo_server().await?;
+
+        let mut config = ClientConfig::default();
+        config.cred = Some(Anonymous::new().build());
+        config.tracing = true;
+        config.grpc_subchannel_count = Some(1);
+        config.retry_policy = Some(Arc::new(NeverRetry));
+        let client = Client::new(config, &endpoint)
+            .await?
+            .without_instrumentation();
+
+        let trace_id = TraceId::from_hex("000000000000000000000000000000ee")?;
+        let span_id = SpanId::from_hex("00000000000000ff")?;
+        let span_context = SpanContext::new(
+            trace_id,
+            span_id,
+            TraceFlags::SAMPLED,
+            true,
+            TraceState::default(),
+        );
+        let otel_context = Context::new().with_remote_span_context(span_context);
+        let outer_span = tracing::info_span!("outer_grpc_caller_span");
+
+        let make_extensions = || {
+            let mut e = tonic::Extensions::new();
+            e.insert(tonic::GrpcMethod::new("google.test.v1.EchoService", "Echo"));
+            e
+        };
+        let make_request = || EchoRequest {
+            message: "hello".into(),
+            ..Default::default()
+        };
+
+        // Act & Assert.
+        async {
+            // Isolated gRPC request must not inject traceparent despite active contexts.
+            let isolated_resp = with_isolated_telemetry_context(client.execute::<_, EchoResponse>(
+                make_extensions(),
+                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
+                make_request(),
+                RequestOptions::default(),
+                "test-client/1.0",
+                "",
+            ))
+            .await?;
+            let isolated_meta = isolated_resp.into_inner().metadata;
+            assert!(
+                !isolated_meta.contains_key("traceparent"),
+                "unexpected traceparent in isolated gRPC metadata: {isolated_meta:?}"
+            );
+
+            // Control request without isolation confirms traceparent is otherwise injected.
+            let propagated_resp = client
+                .execute::<_, EchoResponse>(
+                    make_extensions(),
+                    http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
+                    make_request(),
+                    RequestOptions::default(),
+                    "test-client/1.0",
+                    "",
+                )
+                .await?;
+            let propagated_meta = propagated_resp.into_inner().metadata;
+            assert!(
+                propagated_meta.contains_key("traceparent"),
+                "expected traceparent in control gRPC metadata: {propagated_meta:?}"
+            );
+            Ok::<(), anyhow::Error>(())
+        }
+        .instrument(outer_span)
+        .with_context(otel_context)
+        .await?;
+
+        Ok(())
+    }
 }
