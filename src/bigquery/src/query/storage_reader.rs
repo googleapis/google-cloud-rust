@@ -251,6 +251,8 @@ pub(super) mod tests {
     use google_cloud_gax::error::rpc::{Code, Status};
     use google_cloud_gax::response::Response;
     use google_cloud_gax::streaming::ResponseStream;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
     use tokio::sync::mpsc;
 
     pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -697,9 +699,6 @@ pub(super) mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn test_storage_reader_cancel_safe_during_open() -> TestResult {
-        use std::sync::atomic::{AtomicUsize, Ordering};
-        use std::time::Duration;
-
         #[derive(Debug)]
         struct SlowJobService {
             calls: Arc<AtomicUsize>,
