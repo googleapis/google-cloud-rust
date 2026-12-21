@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use super::DestinationAttributes;
+use super::destination::RecordedDestination;
 use crate::observability::attributes::GCP_CLIENT_REPO_GOOGLEAPIS;
 #[cfg(feature = "_internal-http-client")]
 use crate::observability::attributes::RPC_SYSTEM_HTTP;
@@ -156,6 +158,30 @@ impl RequestRecorder {
         guard.resource_name = attributes.resource_name;
     }
 
+    /// Sets the destination for the client request and its transport attempts.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_gax_internal::observability::{DestinationAttributes, RequestRecorder};
+    /// # use google_cloud_gax_internal::observability::ResourceDestination;
+    /// # let recorder = RequestRecorder::new(Default::default());
+    /// let resource = ResourceDestination::default().set_location("us-east1");
+    /// recorder.on_resource_destination(DestinationAttributes::Known(resource));
+    /// ```
+    ///
+    /// This takes precedence over the resource name supplied to [`Self::on_client_request`],
+    /// regardless of call order. Set it before starting transport attempts.
+    pub fn on_resource_destination(&self, destination: DestinationAttributes) {
+        let destination = RecordedDestination(Arc::new(destination));
+        // Release any previous resolver and its captures outside the lock.
+        let _previous = self
+            .inner
+            .lock()
+            .expect("never poisoned")
+            .destination
+            .replace(destination);
+    }
+
     /// Call before issuing a HTTP request to capture its data.
     #[cfg(feature = "_internal-http-client")]
     pub fn on_http_request(&self, request: &reqwest::Request) {
@@ -277,6 +303,7 @@ pub struct ClientSnapshot {
     rpc_method: Option<&'static str>,
     url_template: Option<&'static str>,
     resource_name: Option<String>,
+    destination: Option<RecordedDestination>,
     attempt_count: u32,
     transport_snapshot: Option<TransportSnapshot>,
 }
@@ -290,6 +317,7 @@ impl ClientSnapshot {
             rpc_method: None,
             url_template: None,
             resource_name: None,
+            destination: None,
             attempt_count: 0_u32,
             transport_snapshot: None,
         }
@@ -399,6 +427,15 @@ impl ClientSnapshot {
     /// Use with the "gcp.resource.destination.id" attribute.
     pub fn resource_name(&self) -> Option<&str> {
         self.resource_name.as_deref()
+    }
+
+    pub(crate) fn destination(&self) -> Option<&DestinationAttributes> {
+        self.destination.as_ref().map(|d| d.0.as_ref())
+    }
+
+    // Never fill a missing or deferred destination ID from the request's resource name.
+    pub(crate) fn fallback_resource_name(&self) -> Option<&str> {
+        self.resource_name().filter(|_| self.destination.is_none())
     }
 
     /// Returns the RPC method (e.g. "cloud.google.secretmanager.v1.SecretManager/GetSecret") used in the request.
