@@ -100,6 +100,10 @@ impl<T: StreamTransactionIdExtractor> SpannerServerStream<T> {
     /// Returns `Some(Ok(message))` when a message is successfully received,
     /// `None` when the stream concludes naturally, or `Some(Err(_))` on RPC errors.
     /// Drops the attached lifetime guard on EOF or stream errors to release active in-flight accounting early.
+    ///
+    /// The returned future must remain cancellation-safe: dropping it after `Poll::Pending`
+    /// must keep all partial state on the stream, since callers may poll it once with a
+    /// no-op waker to drain an already-buffered EOF.
     pub(crate) async fn next_message(&mut self) -> Option<Result<T>> {
         let raw_message = match &mut self.inner {
             StreamSource::Grpc(streaming) => {
@@ -154,6 +158,9 @@ impl<T> Debug for StreamSource<T> {
 
 /// Type-erased trait for asynchronous streaming sources capable of yielding stream messages.
 pub(crate) trait DynamicStream<T>: Debug + Send + Sync {
+    /// Returns a cancellation-safe future for the next stream message.
+    ///
+    /// Dropping the future after `Poll::Pending` must keep all partial state on the stream.
     fn next_message<'a>(
         &'a mut self,
     ) -> Pin<Box<dyn Future<Output = Option<Result<T>>> + Send + 'a>>;

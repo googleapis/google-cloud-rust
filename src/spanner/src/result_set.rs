@@ -41,7 +41,10 @@ use prost_types::Value;
 use prost_types::value::Kind;
 use std::collections::VecDeque;
 use std::mem::take;
+use std::pin::pin;
 use std::sync::Arc;
+use std::task::{Context, Poll, Waker};
+use std::thread::panicking;
 use std::time::{Duration, Instant};
 use std::vec;
 use tokio::runtime::Handle;
@@ -400,11 +403,8 @@ impl ResultSet {
             }
 
             if inner.seen_last {
-                let stream = inner.stream.take();
-                if let Some(handle) = &inner.tokio_handle
-                    && let Some(stream) = stream
-                {
-                    drain_stream_in_background(handle, stream);
+                if let Some(stream) = inner.stream.take() {
+                    drain_stream(inner.tokio_handle.as_ref(), stream);
                 }
                 if let Err(error) = inner.validate_stream_termination() {
                     return inner.record_error_and_return(error);
@@ -883,18 +883,43 @@ impl Drop for ResultSetInner {
         // If an application often executes a query that it knows only returns one or a
         // few rows, and the application stops reading after that many rows, then these
         // stream resets could trigger GFE/frontend security protection (too_many_internal_resets).
-        // To prevent this, we drain the remaining trailers asynchronously in a background task.
+        // To prevent this, drain an already-buffered EOF right away and otherwise
+        // finish draining the remaining trailers asynchronously in a background task.
         // Note: We only do this if seen_last is true, to prevent a background task from potentially
         // iterating through a large number of partial results.
         if self.seen_last
-            && let Some(handle) = &self.tokio_handle
-            && let Some(s) = self.stream.take()
+            && let Some(stream) = self.stream.take()
         {
-            drain_stream_in_background(handle, s);
+            drain_stream(self.tokio_handle.as_ref(), stream);
         }
     }
 }
 
+// Try one non-blocking poll with a no-op waker so we skip spawning a task,
+// reading the clock, and building a `Timeout` when trailers are already here.
+// Dropping the future on `Poll::Pending` relies on `next_message` keeping all
+// partial stream state on `stream` itself. Skip the inline poll while unwinding
+// so polling, locks, and guard callbacks stay off the unwinding thread whenever
+// `handle` is live to take ownership. Otherwise (including an unexpected message
+// after `last`), finish draining on `handle` so we don't block the caller or
+// send an HTTP/2 RST_STREAM.
+fn drain_stream(handle: Option<&Handle>, mut stream: PartialResultSetStream) {
+    if !panicking() {
+        let mut context = Context::from_waker(Waker::noop());
+        let drained = matches!(
+            pin!(stream.next_message()).poll(&mut context),
+            Poll::Ready(None | Some(Err(_)))
+        );
+        if drained {
+            return;
+        }
+    }
+    if let Some(handle) = handle {
+        drain_stream_in_background(handle, stream);
+    }
+}
+
+#[inline(never)]
 fn drain_stream_in_background(handle: &Handle, mut stream: PartialResultSetStream) {
     handle.spawn(async move {
         let _ = timeout(Duration::from_secs(5), async move {
@@ -979,6 +1004,9 @@ pub(crate) mod tests {
     use crate::observability::metrics::{Observability, SpannerMetrics};
     use crate::read::ReadRequest;
     use crate::row::RowError;
+    use crate::server_streaming::stream::{
+        DynamicStream, SpannerServerStream, StreamGuard, StreamLifetimeGuard, StreamSource,
+    };
     use crate::statement::Statement;
     use crate::transaction::BeginTransactionOption;
     use crate::transaction_retry_policy::is_aborted;
@@ -1011,10 +1039,14 @@ pub(crate) mod tests {
     use spanner_grpc_mock::start;
     use spanner_v1::result_set_stats::RowCount;
     use std::fmt::Debug;
-    use std::pin::pin;
-    use std::task::{Context, Waker};
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::pin::Pin;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::time::Duration;
-    use tokio::sync::mpsc;
+    use test_case::test_case;
+    use tokio::runtime::{Builder as RuntimeBuilder, Runtime};
+    use tokio::sync::{Notify, mpsc, oneshot};
+    use tokio::task::{spawn_blocking, yield_now};
 
     mockall::mock! {
         #[derive(Debug)]
@@ -2774,6 +2806,415 @@ pub(crate) mod tests {
         // 5. Drop the sender to close the stream.
         drop(tx);
 
+        Ok(())
+    }
+
+    #[derive(Debug, Default)]
+    struct DrainGuardState {
+        succeeded: AtomicBool,
+        errored: AtomicBool,
+        dropped: AtomicBool,
+        dropped_notify: Notify,
+    }
+
+    #[derive(Debug)]
+    struct RecordingStreamGuard(Arc<DrainGuardState>);
+
+    impl StreamGuard for RecordingStreamGuard {
+        fn record_error(&self, _error: &Error) {
+            self.0.errored.store(true, Ordering::Release);
+        }
+
+        fn record_success(&self) {
+            self.0.succeeded.store(true, Ordering::Release);
+        }
+    }
+
+    impl Drop for RecordingStreamGuard {
+        fn drop(&mut self) {
+            self.0.dropped.store(true, Ordering::Release);
+            self.0.dropped_notify.notify_one();
+        }
+    }
+
+    #[derive(Debug)]
+    struct ChannelStream {
+        receiver: mpsc::Receiver<crate::Result<v1::PartialResultSet>>,
+        next_message_calls: Arc<AtomicUsize>,
+    }
+
+    impl DynamicStream<v1::PartialResultSet> for ChannelStream {
+        fn next_message<'a>(
+            &'a mut self,
+        ) -> Pin<Box<dyn Future<Output = Option<crate::Result<v1::PartialResultSet>>> + Send + 'a>>
+        {
+            Box::pin(async move {
+                self.next_message_calls.fetch_add(1, Ordering::Relaxed);
+                self.receiver.recv().await
+            })
+        }
+    }
+
+    fn channel_server_stream(
+        capacity: usize,
+    ) -> (
+        mpsc::Sender<crate::Result<v1::PartialResultSet>>,
+        PartialResultSetStream,
+        Arc<DrainGuardState>,
+        Arc<AtomicUsize>,
+    ) {
+        let (sender, receiver) = mpsc::channel(capacity);
+        let guard_state = Arc::new(DrainGuardState::default());
+        let next_message_calls = Arc::new(AtomicUsize::new(0));
+        let stream = SpannerServerStream {
+            inner: StreamSource::Stub(Box::new(ChannelStream {
+                receiver,
+                next_message_calls: Arc::clone(&next_message_calls),
+            })),
+            headers: HeaderMap::new(),
+            lifetime_guard: Some(StreamLifetimeGuard::from(Arc::new(RecordingStreamGuard(
+                Arc::clone(&guard_state),
+            )))),
+            on_first_transaction_id: None,
+        };
+        (sender, stream, guard_state, next_message_calls)
+    }
+
+    struct DrainRuntime(Option<Runtime>);
+
+    impl DrainRuntime {
+        fn new() -> anyhow::Result<Self> {
+            Ok(Self(Some(
+                RuntimeBuilder::new_current_thread().enable_time().build()?,
+            )))
+        }
+
+        fn handle(&self) -> &Handle {
+            self.0.as_ref().expect("runtime is active").handle()
+        }
+
+        fn into_inner(mut self) -> Runtime {
+            self.0.take().expect("runtime is active")
+        }
+    }
+
+    impl Drop for DrainRuntime {
+        fn drop(&mut self) {
+            if let Some(runtime) = self.0.take() {
+                runtime.shutdown_background();
+            }
+        }
+    }
+
+    async fn wait_for_drain(handle: &Handle, guard_state: &DrainGuardState) {
+        timeout(Duration::from_secs(2), async {
+            let notified = guard_state.dropped_notify.notified();
+            if !guard_state.dropped.load(Ordering::Acquire) {
+                notified.await;
+            }
+            while handle.metrics().num_alive_tasks() > 0 {
+                yield_now().await;
+            }
+        })
+        .await
+        .expect("background drain task should finish");
+    }
+
+    #[test_case(false, false; "eof outside runtime")]
+    #[test_case(true, false; "trailing error outside runtime")]
+    #[test_case(false, true; "eof inside entered runtime")]
+    fn drain_stream_skips_spawn_when_ready(
+        trailing_error: bool,
+        enter_runtime: bool,
+    ) -> anyhow::Result<()> {
+        let runtime = RuntimeBuilder::new_current_thread().enable_time().build()?;
+        let (sender, stream, guard_state, next_message_calls) = channel_server_stream(1);
+        if trailing_error {
+            sender.try_send(Err(internal_error("trailing error")))?;
+        }
+        drop(sender);
+
+        {
+            let _entered = enter_runtime.then(|| runtime.enter());
+            drain_stream(Some(runtime.handle()), stream);
+        }
+
+        assert_eq!(runtime.metrics().num_alive_tasks(), 0);
+        assert_eq!(next_message_calls.load(Ordering::Relaxed), 1);
+        assert_eq!(
+            guard_state.succeeded.load(Ordering::Acquire),
+            !trailing_error
+        );
+        assert_eq!(guard_state.errored.load(Ordering::Acquire), trailing_error);
+        assert!(guard_state.dropped.load(Ordering::Acquire));
+        Ok(())
+    }
+
+    #[test_case(false, false; "eof before first poll")]
+    #[test_case(true, false; "eof after first poll")]
+    #[test_case(true, true; "entered runtime")]
+    fn drain_stream_spawns_when_pending_and_finishes_on_eof(
+        poll_before_eof: bool,
+        enter_runtime: bool,
+    ) -> anyhow::Result<()> {
+        let runtime = RuntimeBuilder::new_current_thread().enable_time().build()?;
+        let handle = runtime.handle().clone();
+        let (sender, stream, guard_state, next_message_calls) = channel_server_stream(1);
+
+        {
+            let _entered = enter_runtime.then(|| runtime.enter());
+            drain_stream(Some(&handle), stream);
+        }
+        assert_eq!(handle.metrics().num_alive_tasks(), 1);
+        assert_eq!(next_message_calls.load(Ordering::Relaxed), 1);
+        assert!(!sender.is_closed());
+        assert!(!guard_state.dropped.load(Ordering::Acquire));
+
+        if poll_before_eof {
+            runtime.block_on(yield_now());
+            assert_eq!(handle.metrics().num_alive_tasks(), 1);
+            assert_eq!(next_message_calls.load(Ordering::Relaxed), 2);
+            assert!(!guard_state.dropped.load(Ordering::Acquire));
+        }
+
+        drop(sender);
+        runtime.block_on(wait_for_drain(&handle, &guard_state));
+        assert!(guard_state.succeeded.load(Ordering::Acquire));
+        assert!(!guard_state.errored.load(Ordering::Acquire));
+        assert_eq!(next_message_calls.load(Ordering::Relaxed), 2);
+        Ok(())
+    }
+
+    #[test]
+    fn drain_stream_polls_once_when_unexpected_message_is_buffered() -> anyhow::Result<()> {
+        let runtime = RuntimeBuilder::new_current_thread().enable_time().build()?;
+        let handle = runtime.handle().clone();
+        let (sender, stream, guard_state, next_message_calls) = channel_server_stream(2);
+        sender.try_send(Ok(v1::PartialResultSet::default()))?;
+        sender.try_send(Ok(v1::PartialResultSet::default()))?;
+        drop(sender);
+
+        drain_stream(Some(&handle), stream);
+        assert_eq!(next_message_calls.load(Ordering::Relaxed), 1);
+        assert_eq!(handle.metrics().num_alive_tasks(), 1);
+        assert!(!guard_state.dropped.load(Ordering::Acquire));
+
+        runtime.block_on(wait_for_drain(&handle, &guard_state));
+        assert_eq!(next_message_calls.load(Ordering::Relaxed), 3);
+        assert!(guard_state.succeeded.load(Ordering::Acquire));
+        Ok(())
+    }
+
+    #[test_case(true; "ready eof")]
+    #[test_case(false; "pending")]
+    fn drain_stream_without_runtime_handle(close_before_drain: bool) {
+        let (sender, stream, guard_state, next_message_calls) = channel_server_stream(1);
+        if close_before_drain {
+            drop(sender);
+            drain_stream(None, stream);
+        } else {
+            drain_stream(None, stream);
+            assert!(sender.is_closed());
+        }
+        assert_eq!(next_message_calls.load(Ordering::Relaxed), 1);
+        assert_eq!(
+            guard_state.succeeded.load(Ordering::Acquire),
+            close_before_drain
+        );
+        assert!(guard_state.dropped.load(Ordering::Acquire));
+    }
+
+    #[test_case(true; "with runtime handle")]
+    #[test_case(false; "without runtime handle")]
+    fn drain_stream_skips_inline_poll_while_unwinding(with_handle: bool) -> anyhow::Result<()> {
+        struct DrainOnDrop(Option<(Option<Handle>, PartialResultSetStream)>);
+
+        impl Drop for DrainOnDrop {
+            fn drop(&mut self) {
+                if let Some((handle, stream)) = self.0.take() {
+                    drain_stream(handle.as_ref(), stream);
+                }
+            }
+        }
+
+        let runtime = RuntimeBuilder::new_current_thread().enable_time().build()?;
+        let handle = runtime.handle().clone();
+        let (sender, stream, guard_state, next_message_calls) = channel_server_stream(1);
+        drop(sender);
+        let drain_handle = with_handle.then(|| handle.clone());
+
+        let result = catch_unwind(AssertUnwindSafe(move || {
+            let _guard = DrainOnDrop(Some((drain_handle, stream)));
+            panic!("simulated unwind");
+        }));
+        assert!(result.is_err());
+        assert_eq!(next_message_calls.load(Ordering::Relaxed), 0);
+
+        if with_handle {
+            assert_eq!(handle.metrics().num_alive_tasks(), 1);
+            assert!(!guard_state.dropped.load(Ordering::Acquire));
+            runtime.block_on(wait_for_drain(&handle, &guard_state));
+            assert!(guard_state.succeeded.load(Ordering::Acquire));
+            assert_eq!(next_message_calls.load(Ordering::Relaxed), 1);
+        } else {
+            assert_eq!(handle.metrics().num_alive_tasks(), 0);
+            assert!(!guard_state.succeeded.load(Ordering::Acquire));
+            assert!(guard_state.dropped.load(Ordering::Acquire));
+        }
+        Ok(())
+    }
+
+    #[test_case(true, true; "ready eof on next")]
+    #[test_case(false, true; "ready eof on drop with unread row")]
+    #[test_case(false, false; "pending eof on drop")]
+    #[tokio_test_no_panics]
+    async fn result_set_last_flag_drains_on_next_and_drop(
+        exhaust_with_next: bool,
+        close_before_drain: bool,
+    ) -> anyhow::Result<()> {
+        let drain_runtime = DrainRuntime::new()?;
+        let mut result_set = run_mock_query(vec![PartialResultSet {
+            metadata: metadata(1),
+            values: vec![string_val("first")],
+            resume_token: b"tok-1".to_vec(),
+            last: false,
+            ..Default::default()
+        }])
+        .await;
+
+        let (sender, stream, guard_state, next_message_calls) = channel_server_stream(1);
+        sender.try_send(Ok(v1::PartialResultSet {
+            values: vec![string_val("second"), string_val("third")],
+            last: true,
+            ..Default::default()
+        }))?;
+        let pending_sender = (!close_before_drain).then_some(sender);
+        result_set.inner.stream = Some(stream);
+        result_set.inner.tokio_handle = Some(drain_runtime.handle().clone());
+
+        let first = result_set.next().await.expect("expected first row")?;
+        assert_eq!(first.raw_values()[0].0, string_val("first"));
+        let second = result_set.next().await.expect("expected second row")?;
+        assert_eq!(second.raw_values()[0].0, string_val("second"));
+        assert_eq!(next_message_calls.load(Ordering::Relaxed), 1);
+        assert!(!guard_state.dropped.load(Ordering::Acquire));
+
+        if exhaust_with_next {
+            let third = result_set.next().await.expect("expected third row")?;
+            assert_eq!(third.raw_values()[0].0, string_val("third"));
+            assert!(result_set.next().await.is_none());
+        } else {
+            drop(result_set);
+        }
+
+        assert_eq!(next_message_calls.load(Ordering::Relaxed), 2);
+        if close_before_drain {
+            assert_eq!(drain_runtime.handle().metrics().num_alive_tasks(), 0);
+            assert!(guard_state.succeeded.load(Ordering::Acquire));
+            assert!(guard_state.dropped.load(Ordering::Acquire));
+            return Ok(());
+        }
+
+        assert_eq!(drain_runtime.handle().metrics().num_alive_tasks(), 1);
+        assert!(
+            !pending_sender
+                .as_ref()
+                .expect("sender stays open")
+                .is_closed()
+        );
+        assert!(!guard_state.dropped.load(Ordering::Acquire));
+        drop(pending_sender);
+        let guard_for_thread = Arc::clone(&guard_state);
+        spawn_blocking(move || {
+            let runtime = drain_runtime.into_inner();
+            let handle = runtime.handle().clone();
+            runtime.block_on(wait_for_drain(&handle, &guard_for_thread));
+        })
+        .await?;
+        assert!(guard_state.succeeded.load(Ordering::Acquire));
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn result_set_last_flag_grpc_pending_drain_finishes_on_eof() -> anyhow::Result<()> {
+        let mut mock = MockSpanner::new();
+        let (sender, receiver) = mpsc::channel(2);
+        mock.expect_execute_streaming_sql()
+            .return_once(move |_request| Ok(Response::from(receiver)));
+        mock.expect_create_session().returning(|_| {
+            Ok(Response::new(Session {
+                name: "session".to_string(),
+                multiplexed: true,
+                ..Default::default()
+            }))
+        });
+
+        let (address, _server) = start("127.0.0.1:0", mock).await?;
+        let client = Spanner::builder()
+            .with_endpoint(address)
+            .with_credentials(Anonymous::new().build())
+            .build()
+            .await?;
+        let db_client = client.database_client("db").build().await?;
+        let transaction = db_client.single_use().build();
+
+        sender
+            .send(Ok(PartialResultSet {
+                metadata: metadata(1),
+                values: vec![string_val("only")],
+                last: true,
+                ..Default::default()
+            }))
+            .await?;
+
+        let mut result_set = transaction.execute_query("SELECT 1").await?;
+        let guard_state = Arc::new(DrainGuardState::default());
+        let stream = result_set
+            .inner
+            .stream
+            .as_mut()
+            .expect("stream should remain open after last: true");
+        assert!(matches!(stream.inner, StreamSource::Grpc(_)));
+        stream.lifetime_guard = Some(StreamLifetimeGuard::from(Arc::new(RecordingStreamGuard(
+            Arc::clone(&guard_state),
+        ))));
+
+        let drain_runtime = DrainRuntime::new()?;
+        result_set.inner.tokio_handle = Some(drain_runtime.handle().clone());
+
+        let row = result_set.next().await.expect("expected row")?;
+        assert_eq!(row.raw_values()[0].0, string_val("only"));
+        assert!(result_set.next().await.is_none());
+        assert_eq!(drain_runtime.handle().metrics().num_alive_tasks(), 1);
+        assert_eq!(drain_runtime.handle().metrics().global_queue_depth(), 1);
+        assert!(!sender.is_closed());
+        assert!(!guard_state.dropped.load(Ordering::Acquire));
+
+        let (polled_sender, polled_receiver) = oneshot::channel();
+        let guard_for_thread = Arc::clone(&guard_state);
+        let drain_task = spawn_blocking(move || {
+            let runtime = drain_runtime.into_inner();
+            runtime.block_on(async {
+                let handle = Handle::current();
+                timeout(Duration::from_secs(2), async {
+                    while handle.metrics().global_queue_depth() > 0 {
+                        yield_now().await;
+                    }
+                })
+                .await
+                .expect("spawned drain task should be dequeued");
+                let _ = polled_sender.send(());
+                wait_for_drain(&handle, &guard_for_thread).await;
+            });
+        });
+
+        polled_receiver.await?;
+        assert!(!guard_state.dropped.load(Ordering::Acquire));
+        drop(sender);
+        drain_task.await?;
+
+        assert!(guard_state.succeeded.load(Ordering::Acquire));
+        assert!(!guard_state.errored.load(Ordering::Acquire));
         Ok(())
     }
 
