@@ -43,6 +43,7 @@ locals {
     "--cfg google_cloud_unstable_bigquery_arrow",
     "--cfg google_cloud_unstable_bigquery_storage_read",
     "--cfg google_cloud_unstable_storage_parallel_upload",
+    "--cfg google_cloud_unstable_bigquery_json_write",
   ])
 
   tokio_unstable_flags = "--cfg tokio_unstable"
