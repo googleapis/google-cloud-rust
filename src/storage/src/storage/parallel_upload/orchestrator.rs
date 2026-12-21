@@ -18,8 +18,9 @@ use crate::model::Object;
 use crate::model_ext::Segment;
 use crate::parallel_upload_session::ParallelUploadSession;
 use crate::{Error, Result};
-use google_cloud_gax::retry_policy::NeverRetry;
+use google_cloud_gax::retry_policy::{NeverRetry, RetryPolicyExt};
 use std::future::Future;
+use std::time::Duration;
 use tokio::task::{JoinError, JoinSet};
 use tracing::Instrument as _;
 
@@ -29,6 +30,11 @@ use tracing::Instrument as _;
 // caller does not set `ParallelUpload::with_max_concurrency`.
 const DEFAULT_CONCURRENCY_BASE: usize = 4;
 const DEFAULT_CONCURRENCY_MAX: usize = 16;
+
+// Bound best-effort session aborts so an unresponsive network or server cannot
+// stall surfacing the original upload error. Uncommitted sessions also expire
+// server-side if the abort does not complete in time.
+const ABORT_TIMEOUT: Duration = Duration::from_secs(10);
 
 fn default_concurrency() -> usize {
     let cpus = std::thread::available_parallelism()
@@ -48,7 +54,7 @@ fn unpack_worker_result(res: std::result::Result<Result<Segment>, JoinError>) ->
 
 async fn upload_segments<Src>(
     session: &ParallelUploadSession,
-    source: &Src,
+    source: Src,
     seg_size: u64,
     concurrency: usize,
     join_set: &mut JoinSet<Result<Segment>>,
@@ -94,6 +100,8 @@ where
         );
     }
 
+    drop(source);
+
     while let Some(res) = join_set.join_next().await {
         unpack_worker_result(res)?;
     }
@@ -111,8 +119,8 @@ where
     /// up to [`with_max_concurrency`][Self::with_max_concurrency], and
     /// finalizes the session once all segments complete. If segment count
     /// validation, slicing, or uploading a segment fails, in-flight segment
-    /// tasks are cancelled and a best-effort abort is issued without retries
-    /// before returning the original error. Failures during finalization or a
+    /// tasks are cancelled and a bounded, best-effort abort is issued without
+    /// retries before returning the original error. Failures during finalization or a
     /// zero segment size do not abort the session: finalization may have
     /// already committed the object on the server, and a zero segment size
     /// indicates a malformed session response. Dropping the returned future
@@ -158,13 +166,25 @@ where
 
         let mut join_set = JoinSet::new();
         if let Err(err) =
-            upload_segments(&session, &source, seg_size, concurrency, &mut join_set).await
+            upload_segments(&session, source, seg_size, concurrency, &mut join_set).await
         {
             join_set.shutdown().await;
-            if let Err(abort_err) = session.abort().with_retry_policy(NeverRetry).send().await {
-                tracing::debug!(
-                    "best-effort abort of parallel upload session failed: {abort_err:?}"
-                );
+            let abort_policy = NeverRetry.with_time_limit(ABORT_TIMEOUT);
+            match tokio::time::timeout(
+                ABORT_TIMEOUT,
+                session.abort().with_retry_policy(abort_policy).send(),
+            )
+            .await
+            {
+                Ok(Ok(_)) => {}
+                Ok(Err(abort_err)) => {
+                    tracing::debug!(
+                        "best-effort abort of parallel upload session failed: {abort_err:?}"
+                    );
+                }
+                Err(_) => {
+                    tracing::debug!("best-effort session abort timed out after {ABORT_TIMEOUT:?}");
+                }
             }
             return Err(err);
         }
@@ -179,7 +199,7 @@ where
 mod tests {
     use super::super::mocks::{MockSession, MockStorageStub};
     use super::super::source::BytesParallelUploadSource;
-    use super::super::tests::permanent_error;
+    use super::super::tests::{permanent_error, transient_error};
     use super::*;
     use crate::client::Storage;
     use crate::model_ext::{
@@ -190,6 +210,7 @@ mod tests {
     use crate::streaming_source::BytesSource;
     use crate::streaming_source::tests::collect_mut;
     use bytes::Bytes;
+    use google_cloud_gax::retry_state::RetryState;
     use std::collections::BTreeMap;
     use std::error::Error as _;
     use std::fmt;
@@ -197,7 +218,6 @@ mod tests {
     use std::pin::Pin;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
-    use std::time::Duration;
     use test_case::test_case;
     use tokio::sync::{Barrier, Notify};
 
@@ -684,8 +704,7 @@ mod tests {
         session.expect_write_segment().times(0);
         session.expect_finalize().times(0);
         session.expect_abort().times(1).returning(|_, opts| {
-            let gax_debug = format!("{:?}", opts.gax());
-            assert!(gax_debug.contains("NeverRetry"), "{gax_debug}");
+            assert_bounded_never_retry(&opts);
             Ok(AbortSessionResponse::new())
         });
         let client = storage_returning_session(session);
@@ -803,8 +822,7 @@ mod tests {
         mock.expect_segment_size_bytes().return_const(4_u64);
         mock.expect_finalize().times(0);
         mock.expect_abort().times(1).returning(move |_, opts| {
-            let gax_debug = format!("{:?}", opts.gax());
-            assert!(gax_debug.contains("NeverRetry"), "{gax_debug}");
+            assert_bounded_never_retry(&opts);
             assert!(
                 dropped_in_abort.load(Ordering::SeqCst),
                 "in-flight segment task was not cancelled before abort"
@@ -1095,6 +1113,156 @@ mod tests {
                 .is_err()
         );
         assert_eq!(write_calls.load(Ordering::SeqCst), 1);
+        Ok(())
+    }
+
+    fn assert_bounded_never_retry(opts: &RequestOptions) {
+        let gax = opts.gax();
+        let policy = gax.retry_policy().as_ref().expect("abort retry policy set");
+        let state = RetryState::new(true).set_start(tokio::time::Instant::now().into_std());
+        assert!(policy.on_error(&state, transient_error()).is_exhausted());
+        let remaining = policy
+            .remaining_time(&state)
+            .expect("abort retry policy must set a time limit");
+        assert!(
+            remaining > Duration::ZERO && remaining <= ABORT_TIMEOUT,
+            "{remaining:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn send_abort_timeout_preserves_original_error() {
+        // Arrange: segment 1 fails and `abort()` hangs forever; verify the
+        // timeout bounds cleanup and returns the original upload error.
+        #[derive(Debug)]
+        struct HangingAbortSession {
+            abort_called: Arc<AtomicBool>,
+        }
+
+        impl crate::stub::ParallelUploadSession for HangingAbortSession {
+            fn segment_size_bytes(&self) -> u64 {
+                16
+            }
+
+            async fn write_segment(
+                &self,
+                _payload: SegmentPayload,
+                _req: WriteSegmentRequest,
+                _options: RequestOptions,
+            ) -> Result<Segment> {
+                Err(permanent_error())
+            }
+
+            async fn abort(
+                &self,
+                _req: AbortSessionRequest,
+                options: RequestOptions,
+            ) -> Result<AbortSessionResponse> {
+                assert_bounded_never_retry(&options);
+                self.abort_called.store(true, Ordering::SeqCst);
+                std::future::pending().await
+            }
+        }
+
+        let abort_called = Arc::new(AtomicBool::new(false));
+        let client = storage_returning_session(HangingAbortSession {
+            abort_called: Arc::clone(&abort_called),
+        });
+        let start = tokio::time::Instant::now();
+
+        // Act.
+        let err = client
+            .parallel_upload(BUCKET, OBJECT)
+            .send(b"hello")
+            .await
+            .unwrap_err();
+
+        // Assert.
+        assert!(abort_called.load(Ordering::SeqCst));
+        assert!(start.elapsed() >= ABORT_TIMEOUT, "{:?}", start.elapsed());
+        assert_eq!(err.status(), permanent_error().status());
+    }
+
+    #[tokio::test]
+    async fn send_drops_source_before_finalize_and_abort() -> anyhow::Result<()> {
+        // Arrange: track when the `ParallelUploadSource` is dropped.
+        struct DropTrackingSource {
+            inner: BytesParallelUploadSource,
+            _guard: DropFlag,
+        }
+
+        impl ParallelUploadSource for DropTrackingSource {
+            type SegmentSource = BytesSource;
+            type Error = IoError;
+
+            fn total_size(&self) -> u64 {
+                self.inner.total_size()
+            }
+
+            fn slice(&self, offset: u64, len: u64) -> std::result::Result<BytesSource, IoError> {
+                self.inner.slice(offset, len)
+            }
+        }
+
+        // Act & Assert (success): source is dropped before `finalize()` runs.
+        let dropped_ok = Arc::new(AtomicBool::new(false));
+        let dropped_in_finalize = Arc::clone(&dropped_ok);
+        let mut ok_session = MockSession::new();
+        ok_session.expect_segment_size_bytes().return_const(16_u64);
+        ok_session
+            .expect_write_segment()
+            .times(1)
+            .returning(|_, _, _| Ok(Segment::new().set_name("seg-1")));
+        ok_session
+            .expect_finalize()
+            .times(1)
+            .returning(move |_, _| {
+                assert!(
+                    dropped_in_finalize.load(Ordering::SeqCst),
+                    "source must be dropped before finalize()"
+                );
+                Ok(Object::new().set_name(OBJECT))
+            });
+        ok_session.expect_abort().times(0);
+        let ok_client = storage_returning_session(ok_session);
+        let ok_source = DropTrackingSource {
+            inner: BytesParallelUploadSource::new(Bytes::from_static(b"hello")),
+            _guard: DropFlag(dropped_ok),
+        };
+        let obj = ok_client
+            .parallel_upload(BUCKET, OBJECT)
+            .send_source(ok_source)
+            .await?;
+        assert_eq!(obj.name, OBJECT);
+
+        // Act & Assert (failure): source is dropped before `abort()` runs.
+        let dropped_err = Arc::new(AtomicBool::new(false));
+        let dropped_in_abort = Arc::clone(&dropped_err);
+        let mut err_session = MockSession::new();
+        err_session.expect_segment_size_bytes().return_const(16_u64);
+        err_session
+            .expect_write_segment()
+            .times(1)
+            .returning(|_, _, _| Err(permanent_error()));
+        err_session.expect_finalize().times(0);
+        err_session.expect_abort().times(1).returning(move |_, _| {
+            assert!(
+                dropped_in_abort.load(Ordering::SeqCst),
+                "source must be dropped before abort()"
+            );
+            Ok(AbortSessionResponse::new())
+        });
+        let err_client = storage_returning_session(err_session);
+        let err_source = DropTrackingSource {
+            inner: BytesParallelUploadSource::new(Bytes::from_static(b"hello")),
+            _guard: DropFlag(dropped_err),
+        };
+        let err = err_client
+            .parallel_upload(BUCKET, OBJECT)
+            .send_source(err_source)
+            .await
+            .unwrap_err();
+        assert_eq!(err.status(), permanent_error().status());
         Ok(())
     }
 }
