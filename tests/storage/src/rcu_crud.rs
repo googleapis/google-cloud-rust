@@ -12,18 +12,16 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use crate::test_control_builder;
 use google_cloud_gax::Result as GaxResult;
 use google_cloud_gax::error::rpc::Code;
-use google_cloud_gax::exponential_backoff::ExponentialBackoffBuilder;
 use google_cloud_gax::options::RequestOptionsBuilder;
 use google_cloud_gax::paginator::ItemPaginator as _;
-use google_cloud_gax::retry_policy::RetryPolicyExt;
 use google_cloud_lro::Poller;
 use google_cloud_storage::client::StorageControl;
 use google_cloud_storage::model::bucket::iam_config::UniformBucketLevelAccess;
 use google_cloud_storage::model::bucket::{HierarchicalNamespace, IamConfig};
 use google_cloud_storage::model::{Bucket, RapidCache};
-use google_cloud_storage::retry_policy::RetryableErrors;
 use google_cloud_test_utils::resource_names::random_bucket_id;
 use google_cloud_test_utils::runtime_config::zone_id;
 use google_cloud_wkt::{Duration, FieldMask};
@@ -32,14 +30,7 @@ use std::time::Duration as StdDuration;
 /// Creates a StorageControl client with retry and backoff policies configured for RCU tests.
 /// If `GOOGLE_CLOUD_TEST_GRPC_ENDPOINT` is set, overrides the default endpoint.
 pub async fn create_client() -> anyhow::Result<StorageControl> {
-    let backoff = ExponentialBackoffBuilder::new()
-        .with_initial_delay(StdDuration::from_secs(2))
-        .with_maximum_delay(StdDuration::from_secs(8))
-        .build()?;
-
-    let mut builder = StorageControl::builder()
-        .with_backoff_policy(backoff)
-        .with_retry_policy(RetryableErrors.with_attempt_limit(5));
+    let mut builder = test_control_builder();
 
     if let Ok(endpoint) = std::env::var("GOOGLE_CLOUD_TEST_GRPC_ENDPOINT") {
         println!("StorageControl endpoint: {endpoint}");

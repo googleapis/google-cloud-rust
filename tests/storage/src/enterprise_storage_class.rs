@@ -14,24 +14,20 @@
 
 //! End-to-end integration tests for Enterprise storage classes.
 
-use crate::read_all;
+use crate::{read_all, test_control_builder};
 use anyhow::Result;
 use futures::FutureExt as _;
-use google_cloud_gax::exponential_backoff::ExponentialBackoffBuilder;
 use google_cloud_gax::options::RequestOptionsBuilder as _;
-use google_cloud_gax::retry_policy::RetryPolicyExt as _;
 use google_cloud_storage::builder_ext::RewriteObjectExt as _;
 use google_cloud_storage::client::{Storage, StorageControl};
 use google_cloud_storage::model::bucket::iam_config::UniformBucketLevelAccess;
 use google_cloud_storage::model::bucket::{HierarchicalNamespace, IamConfig};
 use google_cloud_storage::model::{Bucket, Object};
 use google_cloud_storage::model_ext::ReadRange;
-use google_cloud_storage::retry_policy::RetryableErrors;
 use google_cloud_test_utils::resource_names::random_bucket_id;
 use google_cloud_test_utils::runtime_config::project_id;
 use google_cloud_wkt::FieldMask;
 use std::panic::AssertUnwindSafe;
-use std::time::Duration;
 
 const STANDARD_ENTERPRISE: &str = "STANDARD_ENTERPRISE";
 const LR_STANDARD_ENTERPRISE: &str = "LR_STANDARD_ENTERPRISE";
@@ -209,13 +205,7 @@ impl Clients {
         }
         let grpc = grpc_builder.build().await?;
 
-        let backoff = ExponentialBackoffBuilder::new()
-            .with_initial_delay(Duration::from_secs(2))
-            .with_maximum_delay(Duration::from_secs(8))
-            .build()?;
-        let mut control_builder = StorageControl::builder()
-            .with_backoff_policy(backoff)
-            .with_retry_policy(RetryableErrors.with_attempt_limit(5));
+        let mut control_builder = test_control_builder();
         if let Some(ref endpoint) = grpc_endpoint {
             tracing::info!("using StorageControl endpoint override: {endpoint}");
             control_builder = control_builder.with_endpoint(endpoint);
