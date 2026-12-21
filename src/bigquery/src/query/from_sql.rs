@@ -13,6 +13,7 @@
 // limitations under the License.
 
 pub(crate) use super::arrow::ArrowCell;
+use crate::query::schema::ArrowExtension;
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 #[allow(unused_imports)]
@@ -219,7 +220,7 @@ impl FromSql for wkt::Value {
                     | DataType::Interval(arrow::datatypes::IntervalUnit::MonthDayNano) => {
                         wkt::Value::String(cell.to_sql_string()?)
                     }
-                    DataType::Struct(_) if cell.is_range() => {
+                    DataType::Struct(_) if cell.extension() == Some(ArrowExtension::Range) => {
                         wkt::Value::String(cell.to_sql_string()?)
                     }
                     DataType::Struct(fields) => {
@@ -367,16 +368,12 @@ impl<T: FromSql> FromSql for Vec<T> {
                 .map(|v| T::from_value(SqlValue::from_inner(v)))
                 .collect(),
             SqlValueInner::Null => Err(ConvertError::NotNull),
-            SqlValueInner::Arrow(cell) => {
-                let value_arr = cell.list_array_ref()?;
-                let is_range = cell.is_list_element_range();
-                (0..value_arr.len())
-                    .map(|i| {
-                        let elem_cell = ArrowCell::with_is_range(value_arr.clone(), i, is_range);
-                        T::from_value(SqlValue::from_inner(SqlValueInner::Arrow(elem_cell)))
-                    })
-                    .collect()
-            }
+            SqlValueInner::Arrow(cell) => cell
+                .list_elements()?
+                .map(|elem_cell| {
+                    T::from_value(SqlValue::from_inner(SqlValueInner::Arrow(elem_cell)))
+                })
+                .collect(),
             other => Err(ConvertError::type_mismatch("array", &other)),
         }
     }
@@ -398,7 +395,9 @@ impl FromSql for wkt::Struct {
                     return Err(ConvertError::NotNull);
                 }
                 match cell.data_type() {
-                    arrow::datatypes::DataType::Struct(fields) if !cell.is_range() => {
+                    arrow::datatypes::DataType::Struct(fields)
+                        if cell.extension() != Some(ArrowExtension::Range) =>
+                    {
                         arrow_struct_to_wkt_struct(&cell, fields)
                     }
                     arrow::datatypes::DataType::Utf8 | arrow::datatypes::DataType::LargeUtf8 => {
@@ -1546,6 +1545,11 @@ mod tests {
 
         #[test]
         fn test_from_sql_arrow_range_string_and_wkt_value() -> anyhow::Result<()> {
+            use arrow::datatypes::Schema as ArrowSchema;
+            use arrow::record_batch::RecordBatch;
+            use std::collections::HashMap;
+
+            let range_meta = HashMap::from([("google:sqlType".to_string(), "range".to_string())]);
             let range_fields = Fields::from(vec![
                 Field::new("start", DataType::Date32, true),
                 Field::new("end", DataType::Date32, true),
@@ -1559,12 +1563,34 @@ mod tests {
                 None,
             ));
 
+            let list_item = Arc::new(Field::new(
+                "item",
+                DataType::Struct(range_fields.clone()),
+                true,
+            ));
+            let list_arr: ArrayRef = Arc::new(ListArray::new(
+                list_item.clone(),
+                OffsetBuffer::from_lengths([1]),
+                range_arr.clone(),
+                None,
+            ));
+
+            let schema = Arc::new(ArrowSchema::new(vec![
+                Field::new("r", DataType::Struct(range_fields), true)
+                    .with_metadata(range_meta.clone()),
+                Field::new("rs", DataType::List(list_item), true).with_metadata(range_meta),
+            ]));
+            let batch = RecordBatch::try_new(schema, vec![range_arr, list_arr])?;
+
             let range_val = || {
-                SqlValue::from_inner(SqlValueInner::Arrow(ArrowCell::with_is_range(
-                    range_arr.clone(),
-                    0,
-                    true,
-                )))
+                SqlValue::from_inner(SqlValueInner::Arrow(
+                    ArrowCell::from_batch(&batch, 0, 0).expect("range cell"),
+                ))
+            };
+            let list_val = || {
+                SqlValue::from_inner(SqlValueInner::Arrow(
+                    ArrowCell::from_batch(&batch, 1, 0).expect("list range cell"),
+                ))
             };
 
             assert_eq!(String::from_value(range_val())?, "[2026-05-28, UNBOUNDED)");
@@ -1573,21 +1599,6 @@ mod tests {
                 wkt::Value::String("[2026-05-28, UNBOUNDED)".to_string())
             );
             assert!(wkt::Struct::from_value(range_val()).is_err());
-
-            let list_item = Arc::new(Field::new("item", DataType::Struct(range_fields), true));
-            let list_arr: ArrayRef = Arc::new(ListArray::new(
-                list_item,
-                OffsetBuffer::from_lengths([1]),
-                range_arr,
-                None,
-            ));
-            let list_val = || {
-                SqlValue::from_inner(SqlValueInner::Arrow(ArrowCell::with_is_range(
-                    list_arr.clone(),
-                    0,
-                    true,
-                )))
-            };
 
             assert_eq!(
                 Vec::<String>::from_value(list_val())?,

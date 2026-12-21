@@ -76,17 +76,44 @@ fn table_schema_from_arrow_schema(arrow_schema: &arrow::datatypes::Schema) -> Ta
     TableSchema::new().set_fields(fields)
 }
 
-fn extension_bq_type(metadata: &arrow::datatypes::Metadata) -> Option<&'static str> {
-    if metadata.get("google:sqlType").map(String::as_str) == Some("range") {
-        return Some("RANGE");
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ArrowExtension {
+    Range,
+    Json,
+    Geography,
+    DateTime,
+    TimestampPicos,
+    Uuid,
+}
+
+impl ArrowExtension {
+    pub(crate) fn from_metadata(metadata: &arrow::datatypes::Metadata) -> Option<Self> {
+        if metadata.get("google:sqlType").map(String::as_str) == Some("range") {
+            return Some(Self::Range);
+        }
+        match metadata.get("ARROW:extension:name").map(String::as_str) {
+            Some("google:sqlType:json") => Some(Self::Json),
+            Some("google:sqlType:geography") => Some(Self::Geography),
+            Some("google:sqlType:datetime") => Some(Self::DateTime),
+            Some("google:sqlType:timestamp_picos") => Some(Self::TimestampPicos),
+            Some("arrow.uuid") => Some(Self::Uuid),
+            _ => None,
+        }
     }
-    match metadata.get("ARROW:extension:name").map(String::as_str) {
-        Some("google:sqlType:json") => Some("JSON"),
-        Some("google:sqlType:geography") => Some("GEOGRAPHY"),
-        Some("google:sqlType:datetime") => Some("DATETIME"),
-        Some("google:sqlType:timestamp_picos") => Some("TIMESTAMP"),
-        Some("arrow.uuid") => Some("UUID"),
-        _ => None,
+
+    pub(crate) fn from_field(field: &arrow::datatypes::Field) -> Option<Self> {
+        Self::from_metadata(field.metadata())
+    }
+
+    pub(crate) fn bq_type(self) -> &'static str {
+        match self {
+            Self::Range => "RANGE",
+            Self::Json => "JSON",
+            Self::Geography => "GEOGRAPHY",
+            Self::DateTime => "DATETIME",
+            Self::TimestampPicos => "TIMESTAMP",
+            Self::Uuid => "UUID",
+        }
     }
 }
 
@@ -117,10 +144,10 @@ fn arrow_field_to_table_field_with_metadata(
         return sub;
     }
 
-    if let Some(bq_type) = extension_bq_type(field.metadata())
-        .or_else(|| inherited_metadata.and_then(extension_bq_type))
+    if let Some(ext) = ArrowExtension::from_field(field)
+        .or_else(|| inherited_metadata.and_then(ArrowExtension::from_metadata))
     {
-        return tf.set_type(bq_type).set_mode(mode);
+        return tf.set_type(ext.bq_type()).set_mode(mode);
     }
 
     match field.data_type() {
