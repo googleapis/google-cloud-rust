@@ -1754,6 +1754,7 @@ pub(crate) mod tests {
 
     /// A tracing resolution test case:
     /// `(name, traces_env, logging_env, builder_calls, want_traced)`.
+    #[derive(Clone, Copy)]
     struct TracingCase(
         &'static str,
         Option<&'static str>,
@@ -1917,7 +1918,9 @@ pub(crate) mod tests {
     async fn tracing_resolution_grpc() -> anyhow::Result<()> {
         use TracingCall::{Enabled, WithTracing};
         use gaxi::grpc::tonic::Status as TonicStatus;
+        use google_cloud_gax::error::rpc::Code;
         use google_cloud_gax::retry_policy::NeverRetry;
+        use std::sync::atomic::{AtomicUsize, Ordering};
         use storage_grpc_mock::{MockStorage, start};
 
         let cases = [
@@ -1955,10 +1958,13 @@ pub(crate) mod tests {
         ];
 
         let guard = TestLayer::initialize();
+        let bidi_calls = Arc::new(AtomicUsize::new(0));
+        let bidi_calls_mock = bidi_calls.clone();
         let mut mock = MockStorage::new();
-        mock.expect_bidi_read_object()
-            .times(cases.len())
-            .returning(|_| Err(TonicStatus::not_found("not here")));
+        mock.expect_bidi_read_object().returning(move |_| {
+            bidi_calls_mock.fetch_add(1, Ordering::SeqCst);
+            Err(TonicStatus::not_found("not here"))
+        });
         let (endpoint, server) = start("0.0.0.0:0", mock).await?;
 
         for TracingCase(name, traces, logging, calls, want) in cases {
@@ -1976,7 +1982,13 @@ pub(crate) mod tests {
                 .open_object("projects/_/buckets/test-bucket", "test-object")
                 .send()
                 .await;
-            assert!(response.is_err(), "case={name}, {response:?}");
+            assert!(
+                matches!(
+                    response,
+                    Err(ref e) if e.status().is_some_and(|s| s.code == Code::NotFound)
+                ),
+                "case={name}, {response:?}"
+            );
             drop(client);
 
             let captured = TestLayer::capture(&guard);
@@ -2034,6 +2046,7 @@ pub(crate) mod tests {
             );
         }
 
+        assert_eq!(bidi_calls.load(Ordering::SeqCst), cases.len());
         server.abort();
         let _ = server.await;
         Ok(())
