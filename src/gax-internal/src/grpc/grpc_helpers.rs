@@ -667,6 +667,113 @@ mod tests {
     use google_cloud_test_utils::test_layer::{AttributeValue, TestLayer};
     use std::collections::HashMap;
 
+    #[tokio::test]
+    async fn unary_destination() -> TestResult {
+        use crate::observability::{
+            ClientRequestAttributes, DestinationAttributes, ResourceDestination, TransportMetric,
+        };
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        // Arrange.
+        let attrs = super::super::TracingAttributes {
+            server_address: "example.com".into(),
+            server_port: Some(443),
+            url_domain: "example.com".into(),
+            instrumentation: None,
+        };
+        let path = http::uri::PathAndQuery::from_static("/test.Service/Method");
+        let resource = || {
+            ResourceDestination::default()
+                .set_id("resolved")
+                .set_location("us-east1")
+        };
+        let calls = Arc::new(AtomicUsize::new(0));
+        let count = calls.clone();
+        let cold = DestinationAttributes::Deferred(Arc::new(move || {
+            count.fetch_add(1, Ordering::Relaxed);
+            resource()
+        }));
+        for (destination, initial, expected, cancel) in [
+            (None, None, "legacy", false),
+            (
+                Some(DestinationAttributes::Known(resource())),
+                Some("resolved"),
+                "resolved",
+                false,
+            ),
+            (Some(cold.clone()), None, "resolved", false),
+            (Some(cold), None, "resolved", true),
+        ] {
+            let recorder = RequestRecorder::new(Default::default());
+            recorder.on_client_request(
+                ClientRequestAttributes::default().set_resource_name("legacy".into()),
+            );
+            if let Some(destination) = destination {
+                recorder.on_resource_destination(destination);
+            }
+            calls.store(0, Ordering::Relaxed);
+
+            // Act. Take a separate creation snapshot because TestLayer drains the log.
+            let layer = TestLayer::initialize();
+            recorder
+                .scope(async {
+                    let first = unary_make_request_span(Some(&attrs), &path, 0);
+                    let spans = TestLayer::capture(&layer);
+                    let fields = &spans[0].attributes;
+                    assert_eq!(
+                        fields.get(GCP_RESOURCE_DESTINATION_ID).cloned(),
+                        initial.map(Into::into)
+                    );
+                    assert_eq!(
+                        fields.get(GCP_RESOURCE_DESTINATION_LOCATION).cloned(),
+                        initial.map(|_| "us-east1".into())
+                    );
+                    assert_eq!(calls.load(Ordering::Relaxed), 0);
+                    drop(first);
+                    calls.store(0, Ordering::Relaxed);
+
+                    let (span, backfill) = unary_make_request_span(Some(&attrs), &path, 0);
+                    RequestRecorder::current().unwrap().on_grpc_request(&path);
+                    let mut future = Box::pin(unary_wrap_and_record_request(
+                        TransportMetric::new(None),
+                        span,
+                        backfill,
+                        0,
+                        async {
+                            if cancel {
+                                std::future::pending::<()>().await;
+                            }
+                            Ok(())
+                        },
+                    ));
+                    if cancel {
+                        assert!(futures::poll!(&mut future).is_pending());
+                        assert_eq!(calls.load(Ordering::Relaxed), 0);
+                        drop(future);
+                    } else {
+                        future.await?;
+                    }
+                    Ok(())
+                })
+                .await?;
+
+            // Assert.
+            let spans = TestLayer::capture(&layer);
+            let fields = &spans[0].attributes;
+            assert_eq!(fields[GCP_RESOURCE_DESTINATION_ID], expected.into());
+            assert_eq!(
+                fields.get(GCP_RESOURCE_DESTINATION_LOCATION).cloned(),
+                (expected == "resolved").then(|| "us-east1".into())
+            );
+            assert_eq!(
+                calls.load(Ordering::Relaxed),
+                usize::from(initial.is_none() && expected == "resolved")
+            );
+        }
+        Ok(())
+    }
+
     #[test]
     fn test_unary_make_request_span_none_attrs() {
         // Arrange

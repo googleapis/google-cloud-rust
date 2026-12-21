@@ -1,0 +1,300 @@
+// Copyright 2026 Google LLC
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     https://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+use super::super::tests::TEST_INFO;
+use super::*;
+use crate::observability::{
+    ClientRequestAttributes, DurationMetric, RequestRecorder, WithTransportSpan,
+};
+use google_cloud_gax::Result;
+use google_cloud_test_utils::test_layer::{TestLayer, TestLayerGuard};
+use std::future::{pending, ready};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use tracing::{field, span};
+use tracing_subscriber::{Layer, Registry, layer::Context, prelude::*};
+
+const ID: &str = "//test.googleapis.com/projects/resolved";
+const LOCATION: &str = "us-east1";
+const LEGACY: &str = "//test.googleapis.com/projects/_";
+
+fn resource() -> ResourceDestination {
+    ResourceDestination::default()
+        .set_id(ID)
+        .set_location(LOCATION)
+}
+
+async fn request() -> Result<()> {
+    RequestRecorder::current().unwrap().on_client_request(
+        ClientRequestAttributes::default().set_resource_name(LEGACY.to_string()),
+    );
+    Ok(())
+}
+
+#[test]
+fn destination_traits() {
+    fn send_sync<T: Send + Sync>() {}
+    fn future<T: Future + Send + Sync>(_: &T) {}
+    fn snapshot<
+        T: Clone + fmt::Debug + PartialEq + std::panic::UnwindSafe + std::panic::RefUnwindSafe,
+    >(
+        _: T,
+    ) {
+    }
+
+    send_sync::<ResourceDestination>();
+    send_sync::<DestinationResolver>();
+    send_sync::<DestinationAttributes>();
+    send_sync::<DestinationBackfill>();
+    send_sync::<RequestRecorder>();
+    snapshot(RequestRecorder::new(TEST_INFO).client_snapshot());
+    let (span, _, pending) = crate::client_request_signals!(
+        metric: DurationMetric::new(&TEST_INFO), info: TEST_INFO, method: "test",
+        destination: DestinationAttributes::Deferred(Arc::new(resource)), request()
+    );
+    future(&pending);
+    future(&WithTransportSpan::new(span, ready(Ok(()))));
+}
+
+#[test]
+fn snapshot_does_not_resolve() {
+    // Arrange.
+    let recorder = RequestRecorder::new(TEST_INFO);
+    let resolver: DestinationResolver = Arc::new(|| panic!("unexpected lookup"));
+    recorder.on_resource_destination(DestinationAttributes::Deferred(resolver.clone()));
+
+    // Act.
+    let snapshot = recorder.client_snapshot();
+    recorder.on_resource_destination(DestinationAttributes::Deferred(resolver));
+
+    // Assert.
+    assert_eq!(snapshot, recorder.client_snapshot());
+    assert!(format!("{snapshot:?}").contains("Deferred"));
+    recorder.on_resource_destination(DestinationAttributes::Deferred(Arc::new(resource)));
+    assert_ne!(snapshot, recorder.client_snapshot());
+}
+
+#[track_caller]
+fn assert_destination(
+    layer: &TestLayerGuard,
+    id: Option<&'static str>,
+    location: Option<&'static str>,
+) {
+    let spans = TestLayer::capture(layer);
+    let span = spans.iter().find(|s| s.name == "client_request").unwrap();
+    assert_eq!(
+        span.attributes.get(GCP_RESOURCE_DESTINATION_ID).cloned(),
+        id.map(Into::into)
+    );
+    assert_eq!(
+        span.attributes
+            .get(GCP_RESOURCE_DESTINATION_LOCATION)
+            .cloned(),
+        location.map(Into::into)
+    );
+}
+
+#[test]
+fn client_destination_at_creation() {
+    for (destination, id, location) in [
+        (
+            Some(DestinationAttributes::Known(resource())),
+            Some(ID),
+            Some(LOCATION),
+        ),
+        (
+            Some(DestinationAttributes::Deferred(Arc::new(resource))),
+            None,
+            None,
+        ),
+        (None, None, None),
+    ] {
+        // Arrange.
+        let layer = TestLayer::initialize();
+        let (span, guard, pending) = crate::client_request_signals!(
+            metric: DurationMetric::new(&TEST_INFO), info: TEST_INFO, method: "test",
+            destination: destination, request()
+        );
+
+        // Assert. Capture before the first poll or drop.
+        assert_destination(&layer, id, location);
+        drop((span, guard, pending));
+    }
+}
+
+#[tokio::test]
+async fn client_destination_precedence() -> Result<()> {
+    for (destination, id, location) in [
+        (
+            Some(DestinationAttributes::Known(resource())),
+            Some(ID),
+            Some(LOCATION),
+        ),
+        (
+            Some(DestinationAttributes::Known(
+                ResourceDestination::default().set_location(LOCATION),
+            )),
+            None,
+            Some(LOCATION),
+        ),
+        (
+            Some(DestinationAttributes::Deferred(Arc::new(
+                ResourceDestination::default,
+            ))),
+            None,
+            None,
+        ),
+        (None, Some(LEGACY), None),
+    ] {
+        // Arrange.
+        let layer = TestLayer::initialize();
+        let (span, guard, pending) = crate::client_request_signals!(
+            metric: DurationMetric::new(&TEST_INFO), info: TEST_INFO, method: "test",
+            destination: destination, request()
+        );
+
+        // Act.
+        pending.await?;
+        drop((span, guard));
+
+        // Assert.
+        assert_destination(&layer, id, location);
+    }
+    Ok(())
+}
+
+// TestLayer retains only the latest values. Also check the exact sequence of writes and close.
+#[derive(Clone, Default)]
+struct Lifecycle(Arc<Mutex<Vec<&'static str>>>);
+
+impl Layer<Registry> for Lifecycle {
+    fn on_record(&self, _: &span::Id, values: &span::Record<'_>, _: Context<'_, Registry>) {
+        values.record(&mut |field: &field::Field, _: &dyn fmt::Debug| {
+            if matches!(
+                field.name(),
+                GCP_RESOURCE_DESTINATION_ID | GCP_RESOURCE_DESTINATION_LOCATION
+            ) {
+                self.0.lock().unwrap().push(field.name());
+            }
+        });
+    }
+
+    fn on_close(&self, id: span::Id, ctx: Context<'_, Registry>) {
+        if matches!(
+            ctx.span(&id).unwrap().name(),
+            "client_request" | "test_attempt"
+        ) {
+            self.0.lock().unwrap().push("close");
+        }
+    }
+}
+
+#[tokio::test]
+async fn client_destination_single_writer() -> Result<()> {
+    // Arrange.
+    TestLayer::ensure_max_level_trace();
+    let events = Lifecycle::default();
+    let _subscriber = tracing::subscriber::set_default(Registry::default().with(events.clone()));
+    let metric = DurationMetric::new(&TEST_INFO);
+
+    // Act. A warm destination must never be recorded again after creation.
+    let (span, guard, pending) = crate::client_request_signals!(
+        metric: metric.clone(), info: TEST_INFO, method: "test",
+        destination: DestinationAttributes::Known(resource()), request()
+    );
+    assert!(guard.is_none());
+    pending.await?;
+    drop(span);
+    assert_eq!(*events.0.lock().unwrap(), ["close"]);
+    events.0.lock().unwrap().clear();
+
+    // A reader keeps the cold span open after the request future completes.
+    let (span, guard, pending) = crate::client_request_signals!(
+        metric: metric, info: TEST_INFO, method: "test",
+        destination: DestinationAttributes::Deferred(Arc::new(resource)), request()
+    );
+    let reader = guard.clone().unwrap();
+    drop((guard, span));
+    pending.await?;
+    assert!(events.0.lock().unwrap().is_empty());
+    drop(reader);
+
+    // Assert.
+    assert_eq!(
+        *events.0.lock().unwrap(),
+        [
+            GCP_RESOURCE_DESTINATION_ID,
+            GCP_RESOURCE_DESTINATION_LOCATION,
+            "close"
+        ]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn transport_backfills_before_close() {
+    // Arrange.
+    TestLayer::ensure_max_level_trace();
+    let events = Lifecycle::default();
+    let _subscriber = tracing::subscriber::set_default(Registry::default().with(events.clone()));
+    let span = tracing::info_span!(
+        "test_attempt",
+        { GCP_RESOURCE_DESTINATION_ID } = field::Empty,
+        { GCP_RESOURCE_DESTINATION_LOCATION } = field::Empty,
+    );
+    let guard = DestinationBackfill::new(span.clone(), Arc::new(resource));
+    let mut attempt =
+        Box::pin(WithTransportSpan::new(span, pending::<Result<()>>()).with_backfill(Some(guard)));
+
+    // Act.
+    assert!(futures::poll!(&mut attempt).is_pending());
+    assert!(events.0.lock().unwrap().is_empty());
+    drop(attempt);
+
+    // Assert.
+    assert_eq!(
+        *events.0.lock().unwrap(),
+        [
+            GCP_RESOURCE_DESTINATION_ID,
+            GCP_RESOURCE_DESTINATION_LOCATION,
+            "close"
+        ]
+    );
+}
+
+#[tokio::test]
+async fn cancelled_client_retains_backfill() {
+    // Arrange.
+    let layer = TestLayer::initialize();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let count = calls.clone();
+    let (span, guard, future) = crate::client_request_signals!(
+        metric: DurationMetric::new(&TEST_INFO), info: TEST_INFO, method: "test",
+        destination: DestinationAttributes::Deferred(Arc::new(move || {
+            count.fetch_add(1, Ordering::Relaxed);
+            resource()
+        })), pending::<Result<()>>()
+    );
+
+    // Act. Only the future holds the guard when cancellation occurs.
+    drop((span, guard));
+    let mut future = Box::pin(future);
+    assert!(futures::poll!(&mut future).is_pending());
+    assert_eq!(calls.load(Ordering::Relaxed), 0);
+    drop(future);
+
+    // Assert.
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+    assert_destination(&layer, Some(ID), Some(LOCATION));
+}
