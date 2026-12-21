@@ -219,6 +219,9 @@ impl FromSql for wkt::Value {
                     | DataType::Interval(arrow::datatypes::IntervalUnit::MonthDayNano) => {
                         wkt::Value::String(cell.to_sql_string()?)
                     }
+                    DataType::Struct(_) if cell.is_range() => {
+                        wkt::Value::String(cell.to_sql_string()?)
+                    }
                     DataType::Struct(fields) => {
                         wkt::Value::Object(arrow_struct_to_wkt_struct(&cell, fields)?)
                     }
@@ -366,9 +369,10 @@ impl<T: FromSql> FromSql for Vec<T> {
             SqlValueInner::Null => Err(ConvertError::NotNull),
             SqlValueInner::Arrow(cell) => {
                 let value_arr = cell.list_array_ref()?;
+                let is_range = cell.is_list_element_range();
                 (0..value_arr.len())
                     .map(|i| {
-                        let elem_cell = ArrowCell::new(value_arr.clone(), i);
+                        let elem_cell = ArrowCell::with_is_range(value_arr.clone(), i, is_range);
                         T::from_value(SqlValue::from_inner(SqlValueInner::Arrow(elem_cell)))
                     })
                     .collect()
@@ -394,7 +398,7 @@ impl FromSql for wkt::Struct {
                     return Err(ConvertError::NotNull);
                 }
                 match cell.data_type() {
-                    arrow::datatypes::DataType::Struct(fields) => {
+                    arrow::datatypes::DataType::Struct(fields) if !cell.is_range() => {
                         arrow_struct_to_wkt_struct(&cell, fields)
                     }
                     arrow::datatypes::DataType::Utf8 | arrow::datatypes::DataType::LargeUtf8 => {
@@ -1538,6 +1542,64 @@ mod tests {
         #[test_case(Arc::new(Date32Array::from(vec![Some(20_601)])) => Err(TestConvertError::type_mismatch("object or string")) ; "wkt struct date32 type mismatch")]
         fn test_from_sql_arrow_wkt_struct(arr: ArrayRef) -> Result<wkt::Struct, TestConvertError> {
             wkt::Struct::from_value(arrow_val(arr, 0)).map_err(TestConvertError::from)
+        }
+
+        #[test]
+        fn test_from_sql_arrow_range_string_and_wkt_value() -> anyhow::Result<()> {
+            let range_fields = Fields::from(vec![
+                Field::new("start", DataType::Date32, true),
+                Field::new("end", DataType::Date32, true),
+            ]);
+            let range_arr: ArrayRef = Arc::new(StructArray::new(
+                range_fields.clone(),
+                vec![
+                    Arc::new(Date32Array::from(vec![Some(20_601)])) as ArrayRef,
+                    Arc::new(Date32Array::from(vec![None])) as ArrayRef,
+                ],
+                None,
+            ));
+
+            let range_val = || {
+                SqlValue::from_inner(SqlValueInner::Arrow(ArrowCell::with_is_range(
+                    range_arr.clone(),
+                    0,
+                    true,
+                )))
+            };
+
+            assert_eq!(String::from_value(range_val())?, "[2026-05-28, UNBOUNDED)");
+            assert_eq!(
+                wkt::Value::from_value(range_val())?,
+                wkt::Value::String("[2026-05-28, UNBOUNDED)".to_string())
+            );
+            assert!(wkt::Struct::from_value(range_val()).is_err());
+
+            let list_item = Arc::new(Field::new("item", DataType::Struct(range_fields), true));
+            let list_arr: ArrayRef = Arc::new(ListArray::new(
+                list_item,
+                OffsetBuffer::from_lengths([1]),
+                range_arr,
+                None,
+            ));
+            let list_val = || {
+                SqlValue::from_inner(SqlValueInner::Arrow(ArrowCell::with_is_range(
+                    list_arr.clone(),
+                    0,
+                    true,
+                )))
+            };
+
+            assert_eq!(
+                Vec::<String>::from_value(list_val())?,
+                vec!["[2026-05-28, UNBOUNDED)".to_string()]
+            );
+            assert_eq!(
+                wkt::Value::from_value(list_val())?,
+                wkt::Value::Array(vec![wkt::Value::String(
+                    "[2026-05-28, UNBOUNDED)".to_string()
+                )])
+            );
+            Ok(())
         }
     }
 }

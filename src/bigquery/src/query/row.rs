@@ -329,14 +329,13 @@ impl Row {
                 self.convert_value_at(idx, val.clone())
             }
             RowInner::Arrow { batch, row_idx } => {
-                let col = batch
-                    .columns()
-                    .get(idx)
-                    .ok_or_else(|| RowError::IndexOutOfRange {
+                let cell = ArrowCell::from_batch(batch, idx, *row_idx).ok_or_else(|| {
+                    RowError::IndexOutOfRange {
                         index: idx,
                         len: self.schema.len(),
-                    })?;
-                let val = SqlValueInner::Arrow(ArrowCell::new(col.clone(), *row_idx));
+                    }
+                })?;
+                let val = SqlValueInner::Arrow(cell);
                 self.convert_value_at(idx, val)
             }
         }
@@ -396,14 +395,13 @@ impl Row {
                 self.convert_value_at(idx, owned_val)
             }
             RowInner::Arrow { batch, row_idx } => {
-                let col = batch
-                    .columns()
-                    .get(idx)
-                    .ok_or_else(|| RowError::IndexOutOfRange {
+                let cell = ArrowCell::from_batch(batch, idx, *row_idx).ok_or_else(|| {
+                    RowError::IndexOutOfRange {
                         index: idx,
                         len: self.schema.len(),
-                    })?;
-                let val = SqlValueInner::Arrow(ArrowCell::new(col.clone(), *row_idx));
+                    }
+                })?;
+                let val = SqlValueInner::Arrow(cell);
                 self.convert_value_at(idx, val)
             }
         }

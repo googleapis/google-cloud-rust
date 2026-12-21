@@ -141,23 +141,65 @@ impl RecordBatchSource for ArrowReader {
     }
 }
 
+/// Returns `true` if the Arrow field carries BigQuery `RANGE` metadata.
+fn is_range_field(field: &arrow::datatypes::Field) -> bool {
+    field.metadata().get("google:sqlType").map(String::as_str) == Some("range")
+}
+
 /// A reference to a single cell within an Arrow array.
 #[derive(Clone, Debug)]
 pub(crate) struct ArrowCell {
     array: ArrayRef,
     pub(crate) row_idx: usize,
+    is_range: bool,
 }
 
 impl PartialEq for ArrowCell {
     fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.array, &other.array) && self.row_idx == other.row_idx
+        Arc::ptr_eq(&self.array, &other.array)
+            && self.row_idx == other.row_idx
+            && self.is_range == other.is_range
     }
 }
 
 impl ArrowCell {
     /// Creates a new `ArrowCell`.
+    #[cfg(test)]
     pub(crate) fn new(array: ArrayRef, row_idx: usize) -> Self {
-        Self { array, row_idx }
+        Self::with_is_range(array, row_idx, false)
+    }
+
+    /// Creates a new `ArrowCell` with an explicit BigQuery `RANGE` marker.
+    pub(crate) fn with_is_range(array: ArrayRef, row_idx: usize, is_range: bool) -> Self {
+        Self {
+            array,
+            row_idx,
+            is_range,
+        }
+    }
+
+    /// Creates a new `ArrowCell` for a column in a `RecordBatch`, preserving
+    /// BigQuery `RANGE` metadata from the batch schema.
+    pub(crate) fn from_batch(batch: &RecordBatch, col_idx: usize, row_idx: usize) -> Option<Self> {
+        let col = batch.columns().get(col_idx)?;
+        let is_range = is_range_field(batch.schema_ref().field(col_idx));
+        Some(Self::with_is_range(col.clone(), row_idx, is_range))
+    }
+
+    /// Returns `true` if this cell represents a BigQuery `RANGE` value.
+    pub(crate) fn is_range(&self) -> bool {
+        self.is_range
+    }
+
+    /// Returns `true` if elements of this list cell represent BigQuery `RANGE` values.
+    pub(crate) fn is_list_element_range(&self) -> bool {
+        if self.is_range {
+            return true;
+        }
+        match self.array.data_type() {
+            DataType::List(sub_field) | DataType::LargeList(sub_field) => is_range_field(sub_field),
+            _ => false,
+        }
     }
 
     /// Returns true if the cell is null.
@@ -395,11 +437,24 @@ impl ArrowCell {
                     frac
                 ))
             }
+            DataType::Struct(_) if self.is_range => {
+                let start = self.format_range_bound("start")?;
+                let end = self.format_range_bound("end")?;
+                Ok(format!("[{start}, {end})"))
+            }
             _ => Err(ConvertError::TypeMismatch {
                 expected: "StringArray or LargeStringArray".to_string(),
                 got: self.data_type_str(),
             }),
         }
+    }
+
+    fn format_range_bound(&self, field_name: &str) -> Result<String, ConvertError> {
+        let bound = self.struct_field_cell(&field_name)?;
+        if bound.is_null() {
+            return Ok("UNBOUNDED".to_string());
+        }
+        bound.to_sql_string()
     }
 
     /// Returns the cell's value as a byte slice (`&[u8]`).
@@ -612,7 +667,12 @@ impl ArrowCell {
                 let idx = index
                     .arrow_index(struct_arr)
                     .ok_or_else(|| ConvertError::MissingField(format!("{index}")))?;
-                Ok(ArrowCell::new(struct_arr.column(idx).clone(), self.row_idx))
+                let is_range = is_range_field(&struct_arr.fields()[idx]);
+                Ok(ArrowCell::with_is_range(
+                    struct_arr.column(idx).clone(),
+                    self.row_idx,
+                    is_range,
+                ))
             }
             _ => Err(ConvertError::TypeMismatch {
                 expected: "StructArray".to_string(),
@@ -648,7 +708,11 @@ impl ArrowCell {
         if index >= value_arr.len() {
             return Err(ConvertError::MissingField(index.to_string()));
         }
-        Ok(ArrowCell::new(value_arr, index))
+        Ok(ArrowCell::with_is_range(
+            value_arr,
+            index,
+            self.is_list_element_range(),
+        ))
     }
 }
 
@@ -1141,5 +1205,101 @@ mod tests {
             .await
             .expect_err("should fail on malformed IPC");
         assert!(matches!(err, RowError::InvalidRowFormat(_)), "{err:?}");
+    }
+
+    #[test_case(Some(20601), Some(20602) => "[2026-05-28, 2026-05-29)" ; "bounded date range")]
+    #[test_case(Some(20601), None => "[2026-05-28, UNBOUNDED)" ; "unbounded end date range")]
+    #[test_case(None, Some(20602) => "[UNBOUNDED, 2026-05-29)" ; "unbounded start date range")]
+    #[test_case(None, None => "[UNBOUNDED, UNBOUNDED)" ; "unbounded both date range")]
+    fn range_to_sql_string_date(start: Option<i32>, end: Option<i32>) -> String {
+        let fields = Fields::from(vec![
+            Field::new("start", DataType::Date32, true),
+            Field::new("end", DataType::Date32, true),
+        ]);
+        let struct_arr: ArrayRef = Arc::new(StructArray::new(
+            fields,
+            vec![
+                Arc::new(Date32Array::from(vec![start])),
+                Arc::new(Date32Array::from(vec![end])),
+            ],
+            None,
+        ));
+        let cell = ArrowCell::with_is_range(struct_arr, 0, true);
+        cell.to_sql_string().expect("range should format as string")
+    }
+
+    #[test]
+    fn range_metadata_propagates_from_batch_struct_and_list() -> anyhow::Result<()> {
+        use std::collections::HashMap;
+
+        let range_meta = HashMap::from([("google:sqlType".to_string(), "range".to_string())]);
+        let range_fields = Fields::from(vec![
+            Field::new("start", DataType::Date32, true),
+            Field::new("end", DataType::Date32, true),
+        ]);
+        let range_arr: ArrayRef = Arc::new(StructArray::new(
+            range_fields.clone(),
+            vec![
+                Arc::new(Date32Array::from(vec![Some(20601)])),
+                Arc::new(Date32Array::from(vec![Some(20602)])),
+            ],
+            None,
+        ));
+
+        // Top-level RANGE column.
+        let top_field = Field::new("r", DataType::Struct(range_fields.clone()), true)
+            .with_metadata(range_meta.clone());
+
+        // ARRAY<RANGE<DATE>> with metadata on the outer List field (BigQuery wire layout).
+        let list_item_field = Arc::new(Field::new(
+            "item",
+            DataType::Struct(range_fields.clone()),
+            true,
+        ));
+        let list_arr: ArrayRef = Arc::new(ListArray::new(
+            list_item_field.clone(),
+            OffsetBuffer::from_lengths([1]),
+            range_arr.clone(),
+            None,
+        ));
+        let list_field = Field::new("rs", DataType::List(list_item_field), true)
+            .with_metadata(range_meta.clone());
+
+        // Nested STRUCT containing a RANGE field.
+        let nested_range_field =
+            Field::new("inner_r", DataType::Struct(range_fields), true).with_metadata(range_meta);
+        let outer_struct_fields = Fields::from(vec![nested_range_field]);
+        let outer_struct_arr: ArrayRef = Arc::new(StructArray::new(
+            outer_struct_fields.clone(),
+            vec![range_arr.clone()],
+            None,
+        ));
+        let outer_struct_field = Field::new("s", DataType::Struct(outer_struct_fields), true);
+
+        let schema = Arc::new(ArrowSchema::new(vec![
+            top_field,
+            list_field,
+            outer_struct_field,
+        ]));
+        let batch = RecordBatch::try_new(schema, vec![range_arr, list_arr, outer_struct_arr])?;
+
+        let top_cell = ArrowCell::from_batch(&batch, 0, 0).expect("top range cell");
+        assert!(top_cell.is_range());
+        assert_eq!(top_cell.to_sql_string()?, "[2026-05-28, 2026-05-29)");
+
+        let list_cell = ArrowCell::from_batch(&batch, 1, 0).expect("list range cell");
+        assert!(list_cell.is_list_element_range());
+        assert_eq!(
+            list_cell.list_element_cell(0)?.to_sql_string()?,
+            "[2026-05-28, 2026-05-29)"
+        );
+
+        let struct_cell = ArrowCell::from_batch(&batch, 2, 0).expect("outer struct cell");
+        assert!(!struct_cell.is_range());
+        assert_eq!(
+            struct_cell.struct_field_cell(&"inner_r")?.to_sql_string()?,
+            "[2026-05-28, 2026-05-29)"
+        );
+        Ok(())
     }
 }
