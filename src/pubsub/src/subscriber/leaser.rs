@@ -23,7 +23,7 @@ use crate::model::{AcknowledgeRequest, ModifyAckDeadlineRequest};
 use google_cloud_gax::backoff_policy::BackoffPolicy;
 use google_cloud_gax::exponential_backoff::ExponentialBackoff;
 use google_cloud_gax::retry_policy::RetryPolicy;
-use google_cloud_gax::retry_throttler::{CircuitBreaker, SharedRetryThrottler};
+use google_cloud_gax::retry_throttler::{NeverThrottle, SharedRetryThrottler};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -276,10 +276,8 @@ fn backoff_policy(options: &RequestOptions) -> Arc<dyn BackoffPolicy> {
 
 fn retry_throttler(options: &RequestOptions) -> SharedRetryThrottler {
     options.retry_throttler().clone().unwrap_or_else(|| {
-        // Effectively disable throttling. The stub throttles.
-        Arc::new(Mutex::new(
-            CircuitBreaker::new(1000, 0, 0).expect("This is a valid configuration"),
-        ))
+        // The stub already throttles.
+        Arc::new(Mutex::new(NeverThrottle))
     })
 }
 

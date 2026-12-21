@@ -18,7 +18,7 @@ mod tests {
     use google_cloud_gax::options::*;
     use google_cloud_gax::retry_policy::{AlwaysRetry, RetryPolicyExt};
     use google_cloud_gax::retry_state::RetryState;
-    use google_cloud_gax::retry_throttler::{CircuitBreaker, RetryThrottlerArg};
+    use google_cloud_gax::retry_throttler::NeverThrottle;
     use google_cloud_gax_internal::attempt_info::AttemptInfo;
     use google_cloud_gax_internal::http::ReqwestClient;
     use google_cloud_gax_internal::options::ClientConfig;
@@ -387,9 +387,7 @@ mod tests {
     }
 
     fn disable_throttling(o: &mut RequestOptions) {
-        o.set_retry_throttler(RetryThrottlerArg::from(
-            CircuitBreaker::new(1000, 0, 0).expect("This is a valid configuration"),
-        ));
+        o.set_retry_throttler(NeverThrottle);
     }
 
     fn get_query_value(response: &serde_json::Value, name: &str) -> Option<String> {
