@@ -235,12 +235,14 @@ pub(super) mod tests {
     ) -> Job {
         Job::new().set_configuration(
             JobConfiguration::new().set_query(
-                JobConfigurationQuery::new().set_destination_table(
-                    TableReference::new()
-                        .set_project_id(project_id)
-                        .set_dataset_id(dataset_id)
-                        .set_table_id(table_id),
-                ),
+                JobConfigurationQuery::new()
+                    .set_query("SELECT * FROM t")
+                    .set_destination_table(
+                        TableReference::new()
+                            .set_project_id(project_id)
+                            .set_dataset_id(dataset_id)
+                            .set_table_id(table_id),
+                    ),
             ),
         )
     }

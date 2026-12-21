@@ -31,6 +31,14 @@ pub(crate) struct ReadSessionInfo {
     pub(crate) arrow_schema: Option<bytes::Bytes>,
 }
 
+/// Returns `true` if `sql` contains an `ORDER BY` clause.
+fn contains_order_by(sql: &str) -> bool {
+    static ORDER_BY_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"(?i)\border\s+by\b").expect("static regex is valid")
+    });
+    ORDER_BY_RE.is_match(sql)
+}
+
 pub(crate) async fn try_create_read_session(
     read_client: &ReadClient,
     job_service: &JobService,
@@ -43,12 +51,18 @@ pub(crate) async fn try_create_read_session(
 
     let job = get_job.send().await?;
 
-    let dest_table = job
-        .configuration
-        .and_then(|c| c.query)
-        .and_then(|q| q.destination_table);
+    let Some(query_config) = job.configuration.and_then(|c| c.query) else {
+        return Ok(None);
+    };
 
-    let Some(dest_table) = dest_table else {
+    // Multi-stream `ReadSession` reads do not preserve row ordering across
+    // streams, so keep ordered queries (or jobs without SQL text) on the
+    // single `_default` job stream.
+    if query_config.query.trim().is_empty() || contains_order_by(&query_config.query) {
+        return Ok(None);
+    }
+
+    let Some(dest_table) = query_config.destination_table else {
         return Ok(None);
     };
 
@@ -184,11 +198,42 @@ mod tests {
         Ok(())
     }
 
+    #[test_case::test_case("SELECT id FROM t ORDER BY id" => true; "simple order by")]
+    #[test_case::test_case("SELECT id FROM t order\n\tby id DESC" => true; "multiline order by")]
+    #[test_case::test_case("SELECT ROW_NUMBER() OVER (ORDER BY(x)) FROM t" => true; "parenthesized order by")]
+    #[test_case::test_case("SELECT id FROM t" => false; "no order by")]
+    #[test_case::test_case("SELECT order_by FROM t" => false; "identifier containing order_by")]
+    #[test_case::test_case("SELECT my_order by_id FROM t" => false; "partial word match")]
+    #[test_case::test_case("SELECT order, by FROM t" => false; "comma separated")]
+    fn test_contains_order_by(sql: &str) -> bool {
+        contains_order_by(sql)
+    }
+
+    fn job_with_query(sql: &str) -> Job {
+        use google_cloud_bigquery_v2::model::{
+            JobConfiguration, JobConfigurationQuery, TableReference,
+        };
+        Job::new().set_configuration(
+            JobConfiguration::new().set_query(
+                JobConfigurationQuery::new()
+                    .set_query(sql)
+                    .set_destination_table(
+                        TableReference::new()
+                            .set_project_id("p1")
+                            .set_dataset_id("ds1")
+                            .set_table_id("t1"),
+                    ),
+            ),
+        )
+    }
+
     #[test_case::test_case(JobReference::new(), None; "empty job reference")]
     #[test_case::test_case(JobReference::new().set_project_id("p1").set_job_id("j1"), Some(Job::new()); "no destination table")]
     #[test_case::test_case(JobReference::new().set_project_id("p1").set_job_id("j1"), Some(job_with_dest_table("p1", "ds1", "")); "empty destination table id")]
+    #[test_case::test_case(JobReference::new().set_project_id("p1").set_job_id("j1"), Some(job_with_query("SELECT id FROM t ORDER BY id")); "order by query")]
+    #[test_case::test_case(JobReference::new().set_project_id("p1").set_job_id("j1"), Some(job_with_query("")); "empty query sql")]
     #[tokio::test]
-    async fn test_try_create_read_session_returns_none_without_destination_table(
+    async fn test_try_create_read_session_returns_none_when_ineligible(
         job_ref: JobReference,
         job_response: Option<Job>,
     ) -> TestResult {

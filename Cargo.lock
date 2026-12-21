@@ -2296,6 +2296,7 @@ dependencies = [
  "prost",
  "prost-reflect",
  "prost-types",
+ "regex",
  "rust_decimal",
  "serde",
  "serde_json",
