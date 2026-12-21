@@ -1062,7 +1062,7 @@ mod tests {
             .with_instrumentation(&TEST_INSTRUMENTATION_INFO);
         instrumented.transport_metric =
             Some(crate::observability::TransportMetric::new_with_provider(
-                Some(&TEST_INSTRUMENTATION_INFO),
+                &TEST_INSTRUMENTATION_INFO,
                 Arc::new(provider.clone()),
             ));
 

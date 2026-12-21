@@ -908,7 +908,7 @@ mod tests {
         let mut instrumented =
             Client::new_with_instrumentation(config, &endpoint, &TEST_INFO).await?;
         instrumented.metric =
-            TransportMetric::new_with_provider(Some(&TEST_INFO), Arc::new(provider.clone()));
+            TransportMetric::new_with_provider(&TEST_INFO, Arc::new(provider.clone()));
 
         let uninstrumented = instrumented.clone().without_instrumentation();
 

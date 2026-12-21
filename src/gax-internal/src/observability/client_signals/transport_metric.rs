@@ -50,7 +50,7 @@ impl TransportMetric {
             return Self(None);
         };
         let provider = opentelemetry::global::meter_provider();
-        Self::new_with_provider(Some(info), provider)
+        Self::new_with_provider(info, provider)
     }
 
     #[cfg(test)]
@@ -60,12 +60,9 @@ impl TransportMetric {
 
     /// Used in the unit tests to avoid a global meter provider.
     pub(crate) fn new_with_provider(
-        info: Option<&InstrumentationClientInfo>,
+        info: &InstrumentationClientInfo,
         provider: Arc<dyn MeterProvider + Send + Sync>,
     ) -> Self {
-        let Some(info) = info else {
-            return Self(None);
-        };
         let scope = InstrumentationScope::builder(info.client_artifact)
             .with_version(info.client_version)
             .with_schema_url(SCHEMA_URL_VALUE)
@@ -217,8 +214,7 @@ mod tests {
         let provider = SdkMeterProvider::builder()
             .with_reader(PeriodicReader::builder(exporter.clone()).build())
             .build();
-        let metric =
-            TransportMetric::new_with_provider(Some(&TEST_INFO), Arc::new(provider.clone()));
+        let metric = TransportMetric::new_with_provider(&TEST_INFO, Arc::new(provider.clone()));
         let recorder = RequestRecorder::new(TEST_INFO);
         recorder.on_client_request(
             ClientRequestAttributes::default()
@@ -279,8 +275,7 @@ mod tests {
         let provider = SdkMeterProvider::builder()
             .with_reader(PeriodicReader::builder(exporter.clone()).build())
             .build();
-        let metric =
-            TransportMetric::new_with_provider(Some(&TEST_INFO), Arc::new(provider.clone()));
+        let metric = TransportMetric::new_with_provider(&TEST_INFO, Arc::new(provider.clone()));
         let recorder = RequestRecorder::new(TEST_INFO);
         recorder.on_client_request(
             ClientRequestAttributes::default()
@@ -326,8 +321,7 @@ mod tests {
         let provider = SdkMeterProvider::builder()
             .with_reader(PeriodicReader::builder(exporter.clone()).build())
             .build();
-        let metric =
-            TransportMetric::new_with_provider(Some(&TEST_INFO), Arc::new(provider.clone()));
+        let metric = TransportMetric::new_with_provider(&TEST_INFO, Arc::new(provider.clone()));
 
         // No recorder in scope
         metric.with_recorder_ok(1);
@@ -370,8 +364,6 @@ mod tests {
             })
             .await;
 
-        // Assert.
-        assert!(!metric.is_enabled(), "{metric:?}");
         Ok(())
     }
 }
