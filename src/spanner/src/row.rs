@@ -51,10 +51,7 @@ pub(crate) mod sealed {
 
     impl ColumnIndex for &str {
         fn index(&self, row: &Row) -> Option<usize> {
-            row.metadata
-                .column_names
-                .iter()
-                .position(|name| name == *self)
+            row.metadata.column_index(self)
         }
     }
 
@@ -297,7 +294,7 @@ impl Row {
     ///       can also be extracted using [`ConvertError::extract`][crate::error::ConvertError::extract].
     pub fn get<T: FromValue>(&self, index: impl ColumnIndex) -> Result<T> {
         let (column_index, value) = self.get_value(index)?;
-        let column_type = Self::column_type(&self.metadata.column_types, column_index)?;
+        let column_type = Self::column_type(self.metadata.column_types(), column_index)?;
         T::from_value(value, column_type)
             .map_err(|error| self.type_conversion_error(column_index, column_type, error))
     }
@@ -355,7 +352,7 @@ impl Row {
     ///       can also be extracted using [`ConvertError::extract`][crate::error::ConvertError::extract].
     pub fn take<T: FromValue>(&mut self, index: impl ColumnIndex) -> Result<T> {
         let column_index = self.validate_column_index(&index)?;
-        let column_type = Self::column_type(&self.metadata.column_types, column_index)?;
+        let column_type = Self::column_type(self.metadata.column_types(), column_index)?;
         let value = replace(&mut self.values[column_index], Value::null());
         T::from_owned_value(value, column_type)
             .map_err(|error| self.type_conversion_error(column_index, column_type, error))
@@ -465,7 +462,7 @@ impl Row {
 
     fn column_identifier(&self, column_index: usize) -> String {
         self.metadata
-            .column_names
+            .column_names()
             .get(column_index)
             .filter(|name| !name.is_empty())
             .cloned()
@@ -485,15 +482,14 @@ mod tests {
     use bytes::Bytes;
     use rust_decimal::Decimal;
     use serde_json::{Value as JsonValue, json};
-    use std::collections::BTreeMap;
-    use std::sync::Arc;
+    use std::mem::size_of;
     use uuid::Uuid;
     use wkt::Timestamp;
 
     fn empty_row() -> Row {
         Row {
             values: Vec::new(),
-            metadata: ResultSetMetadata::new(None),
+            metadata: ResultSetMetadata::from_columns(Vec::new(), Vec::new()),
         }
     }
 
@@ -565,11 +561,7 @@ mod tests {
 
         let row = Row {
             values,
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(names),
-                column_types: Arc::new(types),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(names, types),
         };
 
         // Test getting by valid index
@@ -828,11 +820,7 @@ mod tests {
         ];
         let mut row = Row {
             values,
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(column_names),
-                column_types: Arc::new(column_types),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(column_names, column_types),
         };
 
         // Finite values via get and take by index and name
@@ -942,11 +930,7 @@ mod tests {
         let values = vec![1e300_f64.to_value(), (-1e300_f64).to_value()];
         let mut row = Row {
             values,
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(column_names),
-                column_types: Arc::new(column_types),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(column_names, column_types),
         };
 
         // Positive overflow
@@ -1003,11 +987,7 @@ mod tests {
         let values = vec![Value::null(), 42.5_f64.to_value()];
         let mut row = Row {
             values,
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(column_names),
-                column_types: Arc::new(column_types),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(column_names, column_types),
         };
 
         // Non-optional f32 on NULL column returns TypeConversion wrapping NotNull
@@ -1097,11 +1077,7 @@ mod tests {
         ];
         let mut row = Row {
             values,
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(column_names),
-                column_types: Arc::new(column_types),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(column_names, column_types),
         };
 
         // Happy path get & take
@@ -1156,11 +1132,7 @@ mod tests {
         let values = vec![3_i64.to_value()];
         let row = Row {
             values,
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(column_names),
-                column_types: Arc::new(column_types),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(column_names, column_types),
         };
 
         // Getting by index as i64 and i32
@@ -1206,11 +1178,10 @@ mod tests {
         // Null ENUM column decoding as Option<i64> and Option<i32>
         let null_row = Row {
             values: vec![Value::null()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["col_enum".to_string()]),
-                column_types: Arc::new(vec![types::proto_enum("customer.Priority")]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["col_enum".to_string()],
+                vec![types::proto_enum("customer.Priority")],
+            ),
         };
         assert_eq!(
             null_row
@@ -1236,11 +1207,7 @@ mod tests {
         let values = vec!["hello".to_string().to_value(), Value::null()];
         let row = Row {
             values,
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(names),
-                column_types: Arc::new(types),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(names, types),
         };
 
         assert!(
@@ -1282,11 +1249,8 @@ mod tests {
 
     #[test]
     fn row_error_extract_and_derives() {
-        let metadata = ResultSetMetadata {
-            column_names: Arc::new(vec!["col0".to_string()]),
-            column_types: Arc::new(vec![types::string()]),
-            undeclared_parameters: Arc::new(BTreeMap::new()),
-        };
+        let metadata =
+            ResultSetMetadata::from_columns(vec!["col0".to_string()], vec![types::string()]);
         let row = Row {
             values: vec!["val0".to_value()],
             metadata,
@@ -1412,11 +1376,10 @@ mod tests {
     fn row_get_err_on_invalid_column_index_non_empty_row() {
         let row = Row {
             values: vec!["a".to_string().to_value(), "b".to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["col_a".to_string(), "col_b".to_string()]),
-                column_types: Arc::new(vec![types::string(), types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["col_a".to_string(), "col_b".to_string()],
+                vec![types::string(), types::string()],
+            ),
         };
         let error = row.get::<String>(5).expect_err("column index out of range");
         let row_error = RowError::extract(&error).expect("should extract RowError");
@@ -1432,11 +1395,10 @@ mod tests {
     fn row_get_err_on_invalid_column_index_reference() {
         let row = Row {
             values: vec!["a".to_string().to_value(), "b".to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["col_a".to_string(), "col_b".to_string()]),
-                column_types: Arc::new(vec![types::string(), types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["col_a".to_string(), "col_b".to_string()],
+                vec![types::string(), types::string()],
+            ),
         };
         let error = row
             .get::<String>(&5)
@@ -1453,11 +1415,10 @@ mod tests {
     fn row_get_err_on_type_mismatch_by_name() {
         let row = Row {
             values: vec!["hello".to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["col_string".to_string()]),
-                column_types: Arc::new(vec![types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["col_string".to_string()],
+                vec![types::string()],
+            ),
         };
         let error = row
             .get::<i64>("col_string")
@@ -1474,11 +1435,10 @@ mod tests {
     fn row_get_err_on_type_mismatch_by_index() {
         let row = Row {
             values: vec!["hello".to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["col_string".to_string()]),
-                column_types: Arc::new(vec![types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["col_string".to_string()],
+                vec![types::string()],
+            ),
         };
         let error = row.get::<i64>(0).expect_err("expected type mismatch");
         let row_error = RowError::extract(&error).expect("should extract RowError");
@@ -1493,11 +1453,7 @@ mod tests {
     fn row_get_err_on_type_mismatch_for_unnamed_column() {
         let row = Row {
             values: vec!["hello".to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["".to_string()]),
-                column_types: Arc::new(vec![types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(vec!["".to_string()], vec![types::string()]),
         };
         let error = row.get::<i64>(0).expect_err("expected type mismatch");
         let row_error = RowError::extract(&error).expect("should extract RowError");
@@ -1512,11 +1468,10 @@ mod tests {
     fn row_get_err_on_kind_mismatch() {
         let row = Row {
             values: vec![true.to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["col_int".to_string()]),
-                column_types: Arc::new(vec![types::int64()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["col_int".to_string()],
+                vec![types::int64()],
+            ),
         };
         let error = row
             .get::<i64>("col_int")
@@ -1533,11 +1488,10 @@ mod tests {
     fn row_get_err_on_null_value() {
         let row = Row {
             values: vec![Value::null()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["null_col".to_string()]),
-                column_types: Arc::new(vec![types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["null_col".to_string()],
+                vec![types::string()],
+            ),
         };
         let error = row
             .get::<String>("null_col")
@@ -1554,11 +1508,10 @@ mod tests {
     fn row_type_conversion_error() {
         let row = Row {
             values: vec!["hello".to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["col_string".to_string()]),
-                column_types: Arc::new(vec![types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["col_string".to_string()],
+                vec![types::string()],
+            ),
         };
 
         let error = row
@@ -1589,11 +1542,7 @@ mod tests {
         // Test with unnamed column fallback to index string
         let unnamed_row = Row {
             values: vec!["hello".to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["".to_string()]),
-                column_types: Arc::new(vec![types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(vec!["".to_string()], vec![types::string()]),
         };
         let unnamed_error = unnamed_row
             .get::<i64>(0)
@@ -1609,11 +1558,7 @@ mod tests {
         // Test with empty column_names slice entirely
         let empty_names_row = Row {
             values: vec!["hello".to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec![]),
-                column_types: Arc::new(vec![types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(vec![], vec![types::string()]),
         };
         let empty_names_error = empty_names_row
             .get::<i64>(0)
@@ -1631,11 +1576,10 @@ mod tests {
     fn row_get_mismatched_metadata_types_length() {
         let row = Row {
             values: vec!["a".to_string().to_value(), "b".to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["col_a".to_string(), "col_b".to_string()]),
-                column_types: Arc::new(vec![types::string()]), // length 1 < values length 2
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["col_a".to_string(), "col_b".to_string()],
+                vec![types::string()], // length 1 < values length 2
+            ),
         };
         let error = row
             .get::<String>(1)
@@ -1654,11 +1598,8 @@ mod tests {
             row.get(index)
         }
 
-        let metadata = ResultSetMetadata {
-            column_names: Arc::new(vec!["username".to_string()]),
-            column_types: Arc::new(vec![types::string()]),
-            undeclared_parameters: Arc::new(BTreeMap::new()),
-        };
+        let metadata =
+            ResultSetMetadata::from_columns(vec!["username".to_string()], vec![types::string()]);
         let row = Row {
             values: vec!["alice".to_value()],
             metadata,
@@ -1746,11 +1687,10 @@ mod tests {
     fn row_is_null_err_on_invalid_column_index_non_empty_row() {
         let row = Row {
             values: vec!["a".to_string().to_value(), "b".to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["col_a".to_string(), "col_b".to_string()]),
-                column_types: Arc::new(vec![types::string(), types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["col_a".to_string(), "col_b".to_string()],
+                vec![types::string(), types::string()],
+            ),
         };
         let error = row.is_null(5).expect_err("column index out of range");
         let row_error = RowError::extract(&error).expect("should extract RowError");
@@ -1766,11 +1706,10 @@ mod tests {
     fn row_is_null_err_on_invalid_column_index_reference() {
         let row = Row {
             values: vec!["a".to_string().to_value(), "b".to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["col_a".to_string(), "col_b".to_string()]),
-                column_types: Arc::new(vec![types::string(), types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["col_a".to_string(), "col_b".to_string()],
+                vec![types::string(), types::string()],
+            ),
         };
         let error = row.is_null(&5).expect_err("column index out of range");
         let row_error = RowError::extract(&error).expect("should extract RowError");
@@ -1790,21 +1729,20 @@ mod tests {
                 vec!["x".to_string()].to_value(),
                 Value::null(),
             ],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec![
+            metadata: ResultSetMetadata::from_columns(
+                vec![
                     "col_string".to_string(),
                     "col_int".to_string(),
                     "col_vec".to_string(),
                     "col_null".to_string(),
-                ]),
-                column_types: Arc::new(vec![
+                ],
+                vec![
                     types::string(),
                     types::int64(),
                     types::array(types::string()),
                     types::string(),
-                ]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+                ],
+            ),
         };
 
         // Take by index
@@ -1828,11 +1766,10 @@ mod tests {
     fn row_take_subsequent_reads_null() {
         let mut row = Row {
             values: vec!["hello".to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["text".to_string()]),
-                column_types: Arc::new(vec![types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["text".to_string()],
+                vec![types::string()],
+            ),
         };
 
         let taken: String = row.take("text").expect("take text");
@@ -1877,11 +1814,10 @@ mod tests {
     fn row_take_invalid_column() {
         let mut row = Row {
             values: vec!["a".to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["col_a".to_string()]),
-                column_types: Arc::new(vec![types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["col_a".to_string()],
+                vec![types::string()],
+            ),
         };
 
         let error_not_found = row
@@ -1910,11 +1846,10 @@ mod tests {
     fn row_take_missing_column_type_metadata() {
         let mut row = Row {
             values: vec!["a".to_string().to_value(), "b".to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["col_a".to_string(), "col_b".to_string()]),
-                column_types: Arc::new(vec![types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["col_a".to_string(), "col_b".to_string()],
+                vec![types::string()],
+            ),
         };
 
         let error = row
@@ -1938,11 +1873,10 @@ mod tests {
     fn row_into_values() {
         let row = Row {
             values: vec!["val1".to_string().to_value(), 100_i64.to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["c1".to_string(), "c2".to_string()]),
-                column_types: Arc::new(vec![types::string(), types::int64()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["c1".to_string(), "c2".to_string()],
+                vec![types::string(), types::int64()],
+            ),
         };
 
         let values = row.into_values();
@@ -1963,11 +1897,10 @@ mod tests {
     fn row_take_err_on_type_mismatch() {
         let mut row = Row {
             values: vec!["not_an_int".to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["text".to_string()]),
-                column_types: Arc::new(vec![types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["text".to_string()],
+                vec![types::string()],
+            ),
         };
         let error = row
             .take::<i64>("text")
@@ -1984,11 +1917,10 @@ mod tests {
     fn row_take_type_mismatch_replaces_with_null() {
         let mut row = Row {
             values: vec!["not_an_int".to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["text".to_string()]),
-                column_types: Arc::new(vec![types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["text".to_string()],
+                vec![types::string()],
+            ),
         };
 
         let error = row
@@ -2008,11 +1940,10 @@ mod tests {
     fn row_take_owned_string_index() {
         let mut row = Row {
             values: vec!["hello".to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["text".to_string()]),
-                column_types: Arc::new(vec![types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["text".to_string()],
+                vec![types::string()],
+            ),
         };
 
         let result: String = row
@@ -2032,11 +1963,10 @@ mod tests {
     fn row_take_err_on_null_for_non_nullable() {
         let mut row = Row {
             values: vec![Value::null()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["null_col".to_string()]),
-                column_types: Arc::new(vec![types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["null_col".to_string()],
+                vec![types::string()],
+            ),
         };
         let error = row
             .take::<String>("null_col")
@@ -2053,11 +1983,10 @@ mod tests {
     fn row_take_bytes() {
         let mut row = Row {
             values: vec![b"hello bytes".to_vec().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["bytes_col".to_string()]),
-                column_types: Arc::new(vec![types::bytes()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["bytes_col".to_string()],
+                vec![types::bytes()],
+            ),
         };
 
         let bytes: Vec<u8> = row
@@ -2074,11 +2003,10 @@ mod tests {
     fn row_take_json() {
         let mut row = Row {
             values: vec![r#"{"key":"value"}"#.to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["json_col".to_string()]),
-                column_types: Arc::new(vec![types::json()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["json_col".to_string()],
+                vec![types::json()],
+            ),
         };
 
         let json: JsonValue = row
@@ -2095,11 +2023,10 @@ mod tests {
     fn row_take_raw_value() {
         let mut row = Row {
             values: vec!["raw string".to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["raw_col".to_string()]),
-                column_types: Arc::new(vec![types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["raw_col".to_string()],
+                vec![types::string()],
+            ),
         };
 
         let raw_value: Value = row.take("raw_col").expect("take raw value");
@@ -2122,15 +2049,14 @@ mod tests {
                 100_i64.to_value(),
                 Value::null(),
             ],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec![
+            metadata: ResultSetMetadata::from_columns(
+                vec![
                     "col_string".to_string(),
                     "col_int".to_string(),
                     "col_null".to_string(),
-                ]),
-                column_types: Arc::new(vec![types::string(), types::int64(), types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+                ],
+                vec![types::string(), types::int64(), types::string()],
+            ),
         };
 
         // Turbofish specifying only the target return type T (without dummy index parameter)
@@ -2186,8 +2112,8 @@ mod tests {
                 Value::from(vec![Value::from(proto_base64), Value::null()]),
                 Value::from(vec![Value::from("1"), Value::null()]),
             ],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec![
+            metadata: ResultSetMetadata::from_columns(
+                vec![
                     "address".to_string(),
                     "status".to_string(),
                     "null_address".to_string(),
@@ -2196,8 +2122,8 @@ mod tests {
                     "status_list".to_string(),
                     "nullable_address_list".to_string(),
                     "nullable_status_list".to_string(),
-                ]),
-                column_types: Arc::new(vec![
+                ],
+                vec![
                     types::proto("examples.shipping.Address"),
                     types::proto_enum("examples.shipping.OrderStatus"),
                     types::proto("examples.shipping.Address"),
@@ -2206,9 +2132,8 @@ mod tests {
                     types::array(types::proto_enum("examples.shipping.OrderStatus")),
                     types::array(types::proto("examples.shipping.Address")),
                     types::array(types::proto_enum("examples.shipping.OrderStatus")),
-                ]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+                ],
+            ),
         };
 
         // Get single values
@@ -2331,21 +2256,15 @@ mod tests {
                 Value::null(),
                 Value::null(),
             ],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec![
+            metadata: ResultSetMetadata::from_columns(
+                vec![
                     "col_bytes".to_string(),
                     "col_uuid".to_string(),
                     "col_null_bytes".to_string(),
                     "col_null_uuid".to_string(),
-                ]),
-                column_types: Arc::new(vec![
-                    types::bytes(),
-                    types::uuid(),
-                    types::bytes(),
-                    types::uuid(),
-                ]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+                ],
+                vec![types::bytes(), types::uuid(), types::bytes(), types::uuid()],
+            ),
         };
 
         // row.get
@@ -2399,11 +2318,7 @@ mod tests {
         let values = vec!["1.5e3".to_string().to_value()];
         let mut row = Row {
             values,
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(column_names),
-                column_types: Arc::new(column_types),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(column_names, column_types),
         };
 
         let expected_decimal = Decimal::from_str_exact("1500").expect("valid decimal");
@@ -2446,11 +2361,10 @@ mod tests {
     fn row_into_record() -> Result<()> {
         let row = Row {
             values: vec!["alice".to_string().to_value(), 42_i64.to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["name".to_string(), "age".to_string()]),
-                column_types: Arc::new(vec![types::string(), types::int64()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["name".to_string(), "age".to_string()],
+                vec![types::string(), types::int64()],
+            ),
         };
 
         let (name, age): (String, i64) = row.into_record()?;
@@ -2463,11 +2377,10 @@ mod tests {
     fn row_into_record_turbofish() -> Result<()> {
         let row = Row {
             values: vec!["bob".to_string().to_value(), 30_i64.to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["name".to_string(), "age".to_string()]),
-                column_types: Arc::new(vec![types::string(), types::int64()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["name".to_string(), "age".to_string()],
+                vec![types::string(), types::int64()],
+            ),
         };
 
         let record = row.into_record::<(String, i64)>()?;
@@ -2490,19 +2403,18 @@ mod tests {
                 Value::null(),
                 vec![1.5_f64, 2.5_f64].to_value(),
             ],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec![
+            metadata: ResultSetMetadata::from_columns(
+                vec![
                     "float_col".to_string(),
                     "null_col".to_string(),
                     "array_col".to_string(),
-                ]),
-                column_types: Arc::new(vec![
+                ],
+                vec![
                     types::float64(),
                     types::float64(),
                     types::array(types::float64()),
-                ]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+                ],
+            ),
         };
 
         let (parsed_float, parsed_optional, parsed_vector): (f32, Option<f32>, Vec<f32>) =
@@ -2527,11 +2439,10 @@ mod tests {
     fn row_into_record_f32_overflow_from_float64() {
         let row = Row {
             values: vec![1e300_f64.to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["float_col".to_string()]),
-                column_types: Arc::new(vec![types::float64()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["float_col".to_string()],
+                vec![types::float64()],
+            ),
         };
 
         let error = row
@@ -2554,11 +2465,10 @@ mod tests {
     fn row_into_record_error() {
         let row = Row {
             values: vec!["not-a-number".to_string().to_value()],
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(vec!["age".to_string()]),
-                column_types: Arc::new(vec![types::string()]),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(
+                vec!["age".to_string()],
+                vec![types::string()],
+            ),
         };
 
         let error = row
@@ -2599,11 +2509,7 @@ mod tests {
 
         let mut row = Row {
             values,
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(column_names),
-                column_types: Arc::new(column_types),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(column_names, column_types),
         };
 
         // Borrowed get by name and index
@@ -2701,11 +2607,7 @@ mod tests {
 
         let mut row = Row {
             values,
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(column_names),
-                column_types: Arc::new(column_types),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(column_names, column_types),
         };
 
         // Borrowed get by name and index
@@ -2770,6 +2672,63 @@ mod tests {
             None,
             "column must be None after take"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn row_is_compact() {
+        assert_eq!(
+            size_of::<Row>(),
+            size_of::<Vec<Value>>() + size_of::<usize>()
+        );
+    }
+
+    #[test]
+    fn wide_row_named_get_and_take_resolve_first_duplicate() -> Result<()> {
+        let column_count = 20;
+        let mut names: Vec<String> = (0..column_count)
+            .map(|index| format!("col{index}"))
+            .collect();
+        names[1] = "dup".to_string();
+        names[18] = "dup".to_string();
+        let column_types = vec![types::string(); column_count];
+        let mut values: Vec<Value> = (0..column_count)
+            .map(|index| format!("val{index}").to_value())
+            .collect();
+        values[1] = "first".to_string().to_value();
+        values[18] = "second".to_string().to_value();
+
+        let mut row = Row {
+            values,
+            metadata: ResultSetMetadata::from_columns(names, column_types),
+        };
+
+        // Positional accesses must not initialize the lazy column index table.
+        assert_eq!(row.get::<String>(0)?, "val0");
+        assert!(!row.is_null(2)?);
+        assert_eq!(row.take::<String>(2)?, "val2");
+        assert!(row.is_null(2)?);
+        assert!(
+            !row.metadata.has_column_index(),
+            "positional lookups on a wide row must not build the column index"
+        );
+
+        assert_eq!(row.get::<String>("col0")?, "val0");
+        assert!(row.metadata.has_column_index());
+        assert_eq!(row.get::<String>("col19")?, "val19");
+        assert_eq!(row.get::<String>("dup")?, "first");
+        assert_eq!(row.take::<String>("dup")?, "first");
+        assert!(row.is_null("dup")?);
+        assert_eq!(row.get::<String>(18)?, "second");
+
+        let error = row
+            .get::<String>("nonexistent")
+            .expect_err("missing column should fail");
+        assert!(matches!(
+            RowError::extract(&error),
+            Some(RowError::ColumnNotFound(name)) if name == "nonexistent"
+        ));
+
         Ok(())
     }
 }

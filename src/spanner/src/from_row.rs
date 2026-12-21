@@ -171,9 +171,7 @@ mod tests {
     use crate::to_value::ToValue;
     use crate::types::{self, Type};
     use crate::value::Value;
-    use std::collections::BTreeMap;
     use std::fmt::Debug;
-    use std::sync::Arc;
     use wkt::Timestamp;
 
     #[derive(Debug, PartialEq)]
@@ -235,11 +233,7 @@ mod tests {
 
         Row {
             values,
-            metadata: ResultSetMetadata {
-                column_names: Arc::new(names),
-                column_types: Arc::new(column_types),
-                undeclared_parameters: Arc::new(BTreeMap::new()),
-            },
+            metadata: ResultSetMetadata::from_columns(names, column_types),
         }
     }
 

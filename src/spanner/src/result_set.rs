@@ -595,7 +595,7 @@ impl ResultSetInner {
 
     fn handle_metadata(&mut self, mut m: v1::ResultSetMetadata) -> crate::Result<()> {
         let transaction = m.transaction.take();
-        let meta = ResultSetMetadata::new(Some(m));
+        let meta = ResultSetMetadata::new(m);
         if let Some(selector) = &self.transaction_selector {
             if let Some(transaction) = transaction.filter(|t| !t.id.is_empty()) {
                 selector.update(
@@ -712,7 +712,7 @@ impl ResultSetInner {
             .local_metadata
             .as_ref()
             .expect("metadata is guaranteed on initialized ResultSet");
-        let column_count = metadata.column_types.len();
+        let column_count = metadata.column_types().len();
         if self.partial_row.is_empty() {
             self.partial_row.reserve_exact(column_count);
         }
@@ -767,7 +767,7 @@ impl ResultSetInner {
             .local_metadata
             .as_ref()
             .expect("metadata is guaranteed on initialized ResultSet");
-        if metadata.column_types.is_empty() {
+        if metadata.column_types().is_empty() {
             return Err(internal_error(
                 "PartialResultSet contained values but no column metadata was provided",
             ));
