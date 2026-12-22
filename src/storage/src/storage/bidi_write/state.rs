@@ -22,7 +22,7 @@ use gaxi::grpc::tonic::Status;
 use prost::Message;
 
 /// Represents the state of the initial request in the stream.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub enum AppendObjectSpecState {
     Write {
         spec: Box<WriteObjectSpec>,
@@ -33,6 +33,38 @@ pub enum AppendObjectSpecState {
         spec: AppendObjectSpec,
         initial_chunk: Option<bytes::Bytes>,
     },
+}
+
+impl std::fmt::Debug for AppendObjectSpecState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Print the chunk length so `Debug` output stays compact.
+        match self {
+            Self::Write {
+                spec,
+                routing_token,
+                initial_chunk,
+            } => f
+                .debug_struct("Write")
+                .field("spec", spec)
+                .field("routing_token", routing_token)
+                .field(
+                    "initial_chunk_len",
+                    &initial_chunk.as_ref().map(bytes::Bytes::len),
+                )
+                .finish_non_exhaustive(),
+            Self::Append {
+                spec,
+                initial_chunk,
+            } => f
+                .debug_struct("Append")
+                .field("spec", spec)
+                .field(
+                    "initial_chunk_len",
+                    &initial_chunk.as_ref().map(bytes::Bytes::len),
+                )
+                .finish_non_exhaustive(),
+        }
+    }
 }
 
 impl AppendObjectSpecState {
@@ -464,6 +496,65 @@ mod tests {
             assert_eq!(routing_token.as_deref(), Some("new-routing"));
         } else {
             panic!("Expected AppendObjectSpecState::Write");
+        }
+    }
+
+    #[test]
+    fn debug_formats_initial_chunk_len() {
+        // Arrange.
+        let sample = "example-initial-chunk";
+        let chunk = bytes::Bytes::from_static(sample.as_bytes());
+        let n = sample.len();
+        let write_spec = WriteObjectSpec {
+            appendable: Some(true),
+            ..Default::default()
+        };
+        let append_spec = AppendObjectSpec {
+            bucket: "test-bucket".into(),
+            ..Default::default()
+        };
+        let cases = [
+            (
+                AppendObjectSpecState::Write {
+                    spec: Box::new(write_spec.clone()),
+                    routing_token: Some("example-route-42".into()),
+                    initial_chunk: Some(chunk.clone()),
+                },
+                format!(
+                    r#"Write {{ spec: {write_spec:?}, routing_token: Some("example-route-42"), initial_chunk_len: Some({n}), .. }}"#
+                ),
+            ),
+            (
+                AppendObjectSpecState::Write {
+                    spec: Box::new(write_spec.clone()),
+                    routing_token: None,
+                    initial_chunk: None,
+                },
+                format!(
+                    "Write {{ spec: {write_spec:?}, routing_token: None, initial_chunk_len: None, .. }}"
+                ),
+            ),
+            (
+                AppendObjectSpecState::Append {
+                    spec: append_spec.clone(),
+                    initial_chunk: Some(chunk),
+                },
+                format!("Append {{ spec: {append_spec:?}, initial_chunk_len: Some({n}), .. }}"),
+            ),
+            (
+                AppendObjectSpecState::Append {
+                    spec: append_spec.clone(),
+                    initial_chunk: None,
+                },
+                format!("Append {{ spec: {append_spec:?}, initial_chunk_len: None, .. }}"),
+            ),
+        ];
+
+        // Act & Assert.
+        for (state, expected) in cases {
+            assert_eq!(format!("{state:?}"), expected);
+            let pretty = format!("{state:#?}");
+            assert!(!pretty.contains(sample), "{pretty}");
         }
     }
 }

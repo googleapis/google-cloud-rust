@@ -49,7 +49,6 @@ const CHANNEL_BUFFER_SIZE: usize = 4;
 /// It is kept past the opening request to seed the running CRC32C checksum and the worker's
 /// replay buffer, so a stream failure before the server acknowledges it is recovered like any
 /// other append.
-#[derive(Debug)]
 struct InitialPayload {
     data: Bytes,
     crc32c: u32,

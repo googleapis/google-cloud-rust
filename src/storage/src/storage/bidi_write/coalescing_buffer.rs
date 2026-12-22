@@ -37,9 +37,19 @@ pub const COALESCING_CHUNK_SIZE: usize = MAX_WRITE_CHUNK_SIZE;
 ///   downstream operations only fail if `tx.send()` fails. In `mpsc`, `send()` fails only if
 ///   the worker task crashed or terminated. Once the worker channel is closed, transport is
 ///   permanently inoperable.
-#[derive(Debug)]
 pub struct CoalescingBuffer {
     buffer: BytesMut,
+}
+
+impl std::fmt::Debug for CoalescingBuffer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self { buffer } = self;
+        // Print buffer lengths so `Debug` output stays compact.
+        f.debug_struct("CoalescingBuffer")
+            .field("len", &buffer.len())
+            .field("capacity", &buffer.capacity())
+            .finish_non_exhaustive()
+    }
 }
 
 impl Default for CoalescingBuffer {
@@ -300,5 +310,24 @@ mod tests {
 
         // Act & Assert.
         assert_eq!(buf.flush(), None);
+    }
+
+    #[test]
+    fn debug_formats_buffer_lengths() {
+        // Arrange.
+        let mut buf = CoalescingBuffer::new();
+        let sample = "example-buffered-data";
+        buf.push(Bytes::from_static(sample.as_bytes()));
+        let (len, cap) = (sample.len(), buf.capacity());
+
+        // Act & Assert.
+        assert_eq!(
+            format!("{buf:?}"),
+            format!("CoalescingBuffer {{ len: {len}, capacity: {cap}, .. }}")
+        );
+        assert_eq!(
+            format!("{buf:#?}"),
+            format!("CoalescingBuffer {{\n    len: {len},\n    capacity: {cap},\n    ..\n}}")
+        );
     }
 }

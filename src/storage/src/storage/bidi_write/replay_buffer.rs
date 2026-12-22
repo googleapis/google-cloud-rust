@@ -33,7 +33,7 @@ pub const DEFAULT_REPLAY_BUFFER_SIZE: usize = 32 * 1024 * 1024;
 pub const MIN_REPLAY_BUFFER_SIZE: usize = 2 * MAX_WRITE_CHUNK_SIZE + 1;
 
 /// Represents an unacknowledged data chunk retained in the [`ReplayBuffer`].
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct ReplayChunk {
     /// Holds the logical starting write offset of this chunk.
     pub write_offset: i64,
@@ -41,6 +41,22 @@ pub struct ReplayChunk {
     pub data: Bytes,
     /// Stores the precomputed CRC32C checksum of [`data`][Self::data].
     pub crc32c: u32,
+}
+
+impl std::fmt::Debug for ReplayChunk {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            write_offset,
+            data,
+            crc32c,
+        } = self;
+        // Print the payload length so `Debug` output stays compact.
+        f.debug_struct("ReplayChunk")
+            .field("write_offset", write_offset)
+            .field("data_len", &data.len())
+            .field("crc32c", crc32c)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ReplayChunk {
@@ -72,11 +88,26 @@ impl ReplayChunk {
 }
 
 /// Manages an in-memory FIFO queue of unacknowledged chunks up to a configurable capacity.
-#[derive(Debug)]
 pub struct ReplayBuffer {
     queue: VecDeque<ReplayChunk>,
     unpersisted_bytes: usize,
     capacity: usize,
+}
+
+impl std::fmt::Debug for ReplayBuffer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            queue,
+            unpersisted_bytes,
+            capacity,
+        } = self;
+        // Print the queue length so `Debug` output stays compact.
+        f.debug_struct("ReplayBuffer")
+            .field("queue_len", &queue.len())
+            .field("unpersisted_bytes", unpersisted_bytes)
+            .field("capacity", capacity)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Default for ReplayBuffer {
@@ -361,5 +392,28 @@ mod tests {
         assert_eq!(buf.capacity(), MIN_REPLAY_BUFFER_SIZE);
         assert!(!buf.is_full());
         assert_eq!(two_chunks.capacity(), MIN_REPLAY_BUFFER_SIZE);
+    }
+
+    #[test]
+    fn debug_formats_chunk_and_buffer_lengths() {
+        // Arrange.
+        let sample = "example-replay-data";
+        let data = Bytes::from_static(sample.as_bytes());
+        let (len, crc) = (sample.len(), crc32c::crc32c(&data));
+        let chunk = ReplayChunk::new(12, data, crc);
+        let mut buf = ReplayBuffer::with_capacity(MIN_REPLAY_BUFFER_SIZE);
+        buf.push(chunk.clone());
+
+        // Act & Assert.
+        assert_eq!(
+            format!("{chunk:?}"),
+            format!("ReplayChunk {{ write_offset: 12, data_len: {len}, crc32c: {crc}, .. }}")
+        );
+        assert_eq!(
+            format!("{buf:?}"),
+            format!(
+                "ReplayBuffer {{ queue_len: 1, unpersisted_bytes: {len}, capacity: {MIN_REPLAY_BUFFER_SIZE}, .. }}"
+            )
+        );
     }
 }
