@@ -35,6 +35,7 @@ use crate::request_id::RequestIdCreator;
 use crate::request_id_interceptor::{REQUEST_ID_HEADER, SpannerRequestIdInterceptor};
 use crate::server_streaming::builder;
 use gaxi::attempt_interceptor::AttemptInterceptor;
+use gaxi::grpc::Client as GrpcClient;
 use gaxi::options::{ClientConfig, Credentials};
 use google_cloud_auth::credentials::anonymous;
 use google_cloud_gax::client_builder::ClientBuilder as GaxClientBuilder;
@@ -1127,7 +1128,7 @@ impl Spanner {
 #[derive(Clone, Debug)]
 pub(crate) struct Channel {
     pub(crate) inner: GapicSpanner,
-    pub(crate) grpc_client: Option<gaxi::grpc::Client>,
+    pub(crate) grpc_client: Option<Arc<GrpcClient>>,
     pub(crate) channel_id: usize,
 }
 
@@ -1152,7 +1153,7 @@ impl Channel {
         let interceptor: Arc<dyn AttemptInterceptor> = request_id_interceptor;
 
         transport.inner.set_attempt_interceptor(interceptor);
-        let grpc_client = transport.inner.clone();
+        let grpc_client = Arc::new(transport.inner.clone());
 
         let inner = if tracing_enabled {
             GapicSpanner::from_stub(crate::generated::gapic_dataplane::tracing::Spanner::new(
