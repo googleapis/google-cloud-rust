@@ -579,7 +579,7 @@ mod tests {
     #[test_case(None, None ; "default concurrency")]
     #[test_case(Some(2), Some(2) ; "explicit bound two")]
     #[test_case(Some(10), Some(6) ; "bound above total segments")]
-    #[test_case(Some(usize::MAX), Some(6) ; "usize max handles all segments")]
+    #[test_case(Some(usize::MAX), Some(17) ; "usize max exceeds default cap")]
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn send_enforces_max_concurrency(
         configured: Option<usize>,
@@ -1400,7 +1400,8 @@ mod tests {
             let num = req.segment_number;
             Box::pin(async move {
                 let bytes = collect_mut(&mut payload).await.expect("collect segment");
-                captured.lock().expect("never poisoned").insert(num, bytes);
+                let previous = captured.lock().expect("never poisoned").insert(num, bytes);
+                assert!(previous.is_none(), "duplicate segment {num}");
                 Ok(Segment::new().set_name(format!("seg-{num}")))
             })
         });
@@ -1648,7 +1649,8 @@ mod tests {
             let num = req.segment_number;
             Box::pin(async move {
                 let bytes = collect_mut(&mut payload).await.expect("collect segment");
-                captured.lock().expect("never poisoned").insert(num, bytes);
+                let previous = captured.lock().expect("never poisoned").insert(num, bytes);
+                assert!(previous.is_none(), "duplicate segment {num}");
                 Ok(Segment::new().set_name(format!("seg-{num}")))
             })
         });
@@ -1691,7 +1693,8 @@ mod tests {
             let num = req.segment_number;
             Box::pin(async move {
                 let bytes = collect_mut(&mut payload).await.expect("collect segment");
-                captured.lock().expect("never poisoned").insert(num, bytes);
+                let previous = captured.lock().expect("never poisoned").insert(num, bytes);
+                assert!(previous.is_none(), "duplicate segment {num}");
                 Ok(Segment::new().set_name(format!("seg-{num}")))
             })
         });
@@ -1779,11 +1782,13 @@ mod tests {
     #[tokio::test]
     async fn send_wire_lifecycle_out_of_order_completion() -> anyhow::Result<()> {
         // Arrange: drive `ParallelUpload::send` through `ParallelUploadSessionTransport`
-        // over `SharedMockClient`, completing segment 2 before segment 1 on the wire.
+        // over `SharedMockClient`. With `max_concurrency = 2`, hold segment 1 until
+        // segment 3 reaches the mock so only segment 2 completing out of order can
+        // free a slot for segment 3.
         let captured = Arc::new(Mutex::new(BTreeMap::new()));
         let captured_clone = Arc::clone(&captured);
-        let seg2_responded = Arc::new(Notify::new());
-        let seg2_clone = Arc::clone(&seg2_responded);
+        let seg3_seen = Arc::new(Notify::new());
+        let seg3_clone = Arc::clone(&seg3_seen);
 
         let mut mock = MockTestClient::new();
         mock.expect_create_object_write_session()
@@ -1804,19 +1809,18 @@ mod tests {
             .returning(move |_, _, mut rx, _, _, routing| {
                 assert_eq!(routing, ROUTING);
                 let captured = Arc::clone(&captured_clone);
-                let seg2_done = Arc::clone(&seg2_clone);
+                let seg3_seen = Arc::clone(&seg3_clone);
                 let (resp_tx, resp_rx) = mpsc::channel(1);
                 tokio::spawn(async move {
                     if let Some((num, bytes)) = read_wire_segment(&mut rx).await {
                         let len = bytes.len() as i64;
                         captured.lock().expect("never poisoned").insert(num, bytes);
-                        if num == 1 {
-                            seg2_done.notified().await;
+                        if num == 3 {
+                            seg3_seen.notify_one();
+                        } else if num == 1 {
+                            seg3_seen.notified().await;
                         }
                         let _ = resp_tx.send(Ok(segment_response(num, len))).await;
-                        if num == 2 {
-                            seg2_done.notify_one();
-                        }
                     }
                 });
                 Ok(Ok(TonicResponse::new(resp_rx)))
@@ -1944,11 +1948,12 @@ mod tests {
             .await
             .expect_err("directory payload should fail before session creation");
         assert!(dir_err.is_serialization(), "{dir_err:?}");
-        assert!(
+        assert_eq!(
             dir_err
                 .source()
                 .and_then(|e| e.downcast_ref::<IoError>())
-                .is_some(),
+                .map(IoError::kind),
+            Some(ErrorKind::InvalidInput),
             "{dir_err:?}"
         );
 
