@@ -428,15 +428,10 @@ impl StorageInner {
         mut builder: ClientBuilder,
         resolved: &ResolvedStorageO11y,
     ) -> BuilderResult<Self> {
-        builder.config.tracing = resolved.tracing;
         builder
             .config
             .extensions
             .insert(gaxi::options::TracingOverride(resolved.tracing));
-        Self::from_parts(builder).await
-    }
-
-    pub(self) async fn from_parts(builder: ClientBuilder) -> BuilderResult<Self> {
         let (mut config, options) = builder.into_parts()?;
         config.disable_automatic_decompression = true;
 
@@ -459,6 +454,14 @@ impl StorageInner {
 
         let inner = StorageInner::new(client, options, grpc);
         Ok(inner)
+    }
+
+    /// Creates the transports in unit tests without reading process tracing
+    /// environment variables.
+    #[cfg(test)]
+    pub(self) async fn from_parts(builder: ClientBuilder) -> BuilderResult<Self> {
+        let resolved = builder.o11y.resolve_with(|_| None);
+        Self::from_parts_with_resolved(builder, &resolved).await
     }
 }
 
@@ -966,7 +969,6 @@ impl ClientBuilder {
     /// rules, and for a description of the signals.
     pub fn with_tracing_enabled(mut self, enabled: bool) -> Self {
         self.o11y.tracing = Some(enabled);
-        self.config.tracing = enabled;
         self
     }
 
@@ -1692,14 +1694,14 @@ pub(crate) mod tests {
     fn tracing_builder_with_tracing_enabled(enabled: bool) {
         let builder = ClientBuilder::new().with_tracing_enabled(enabled);
         assert_eq!(builder.o11y.tracing, Some(enabled));
-        assert_eq!(builder.config.tracing, enabled);
+        assert!(!builder.config.tracing);
     }
 
     #[test]
     fn tracing_builder_last_call_wins() {
         let builder = ClientBuilder::new().with_tracing();
         assert_eq!(builder.o11y.tracing, Some(true));
-        assert!(builder.config.tracing);
+        assert!(!builder.config.tracing);
 
         let builder = ClientBuilder::new()
             .with_tracing()
@@ -1711,7 +1713,7 @@ pub(crate) mod tests {
             .with_tracing_enabled(false)
             .with_tracing();
         assert_eq!(builder.o11y.tracing, Some(true));
-        assert!(builder.config.tracing);
+        assert!(!builder.config.tracing);
 
         let builder = ClientBuilder::new()
             .with_tracing_enabled(true)
@@ -1737,19 +1739,7 @@ pub(crate) mod tests {
         builder
     }
 
-    /// Returns a `get_env` function that reads the tracing environment variables
-    /// from fixed values, without changing the process environment.
-    fn tracing_env(
-        traces: Option<&'static str>,
-        logging: Option<&'static str>,
-    ) -> impl Copy + Fn(&str) -> Option<String> {
-        use crate::storage::o11y_config::{LOGGING_VAR, STORAGE_ENABLE_TRACES_VAR};
-        move |name: &str| match name {
-            STORAGE_ENABLE_TRACES_VAR => traces.map(str::to_string),
-            LOGGING_VAR => logging.map(str::to_string),
-            _ => None,
-        }
-    }
+    use crate::storage::o11y_config::env as tracing_env;
 
     fn span_names(captured: &[google_cloud_test_utils::test_layer::CapturedSpan]) -> Vec<&str> {
         captured.iter().map(|s| s.name.as_str()).collect()

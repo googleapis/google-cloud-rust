@@ -26,22 +26,17 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The environment variable to enable or disable tracing in the Storage client.
-pub(crate) const STORAGE_ENABLE_TRACES_VAR: &str = "GOOGLE_CLOUD_RUST_STORAGE_ENABLE_TRACES";
+const STORAGE_ENABLE_TRACES_VAR: &str = "GOOGLE_CLOUD_RUST_STORAGE_ENABLE_TRACES";
 
 /// The shared environment variable for enabling tracing across clients.
 ///
 /// For [Storage][crate::client::Storage], exact `"true"` enables tracing and
 /// exact `"false"` disables it.
-pub(crate) const LOGGING_VAR: &str = "GOOGLE_CLOUD_RUST_LOGGING";
-
-static STORAGE_ENABLE_TRACES_WARNED: AtomicBool = AtomicBool::new(false);
+const LOGGING_VAR: &str = "GOOGLE_CLOUD_RUST_LOGGING";
 
 /// The `GOOGLE_CLOUD_RUST_STORAGE_ENABLE_TRACES` environment variable and its
 /// warn-once latch.
-pub(crate) static STORAGE_ENABLE_TRACES: KnownBoolEnvVar = KnownBoolEnvVar {
-    name: STORAGE_ENABLE_TRACES_VAR,
-    warned: &STORAGE_ENABLE_TRACES_WARNED,
-};
+static STORAGE_ENABLE_TRACES: KnownBoolEnvVar = KnownBoolEnvVar::new(STORAGE_ENABLE_TRACES_VAR);
 
 /// The observability settings from the client builder.
 ///
@@ -86,9 +81,18 @@ impl StorageO11yConfig {
 ///
 /// Each variable owns its latch. The latch uses a fixed amount of memory, no
 /// matter how many invalid values the application sets.
-pub(crate) struct KnownBoolEnvVar {
-    pub name: &'static str,
-    pub warned: &'static AtomicBool,
+struct KnownBoolEnvVar {
+    name: &'static str,
+    warned: AtomicBool,
+}
+
+impl KnownBoolEnvVar {
+    const fn new(name: &'static str) -> Self {
+        Self {
+            name,
+            warned: AtomicBool::new(false),
+        }
+    }
 }
 
 /// Parses a Storage-specific boolean environment variable.
@@ -98,7 +102,7 @@ pub(crate) struct KnownBoolEnvVar {
 /// - `"false"` and `"0"` return `Some(false)`.
 /// - A missing or empty value returns `None`.
 /// - Any other value returns `None`. The first such value logs a warning.
-pub(crate) fn parse_env_bool_with(
+fn parse_env_bool_with(
     var: &KnownBoolEnvVar,
     get_env: impl Fn(&str) -> Option<String>,
 ) -> Option<bool> {
@@ -124,21 +128,17 @@ pub(crate) fn parse_env_bool_with(
 
 /// Parses `GOOGLE_CLOUD_RUST_LOGGING` as a fallback for tracing.
 ///
-/// The value is trimmed and compared ignoring ASCII case. `"true"` returns
-/// `Some(true)`, `"false"` returns `Some(false)`. Any other value, including a
-/// missing or empty value, returns `None` without a warning.
-pub(crate) fn parse_logging_fallback_with(
+/// Matches exact `"true"` (`Some(true)`) and `"false"` (`Some(false)`). Any
+/// other value, including a missing, empty, padded, or differently cased value,
+/// returns `None` without a warning.
+fn parse_logging_fallback_with(
     var_name: &str,
     get_env: impl Fn(&str) -> Option<String>,
 ) -> Option<bool> {
-    let raw = get_env(var_name)?;
-    let trimmed = raw.trim();
-    if trimmed.eq_ignore_ascii_case("true") {
-        Some(true)
-    } else if trimmed.eq_ignore_ascii_case("false") {
-        Some(false)
-    } else {
-        None
+    match get_env(var_name)?.as_str() {
+        "true" => Some(true),
+        "false" => Some(false),
+        _ => None,
     }
 }
 
@@ -146,7 +146,7 @@ pub(crate) fn parse_logging_fallback_with(
 ///
 /// The precedence is: `storage_var`, then `logging_fallback_var` (if any),
 /// then `builder_choice`, then `default_val`.
-pub(crate) fn resolve_storage_flag_with(
+fn resolve_storage_flag_with(
     builder_choice: Option<bool>,
     storage_var: &KnownBoolEnvVar,
     logging_fallback_var: Option<&str>,
@@ -159,30 +159,25 @@ pub(crate) fn resolve_storage_flag_with(
         .unwrap_or(default_val)
 }
 
+/// Returns a `get_env` function that reads from a fixed list of variables.
+#[cfg(test)]
+pub(super) fn env(
+    traces: Option<&'static str>,
+    logging: Option<&'static str>,
+) -> impl Copy + Fn(&str) -> Option<String> {
+    move |name: &str| match name {
+        STORAGE_ENABLE_TRACES_VAR => traces.map(str::to_string),
+        LOGGING_VAR => logging.map(str::to_string),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use google_cloud_test_utils::test_layer::TestLayer;
     use std::sync::{Arc, Mutex};
     use test_case::test_case;
-
-    /// Returns a `get_env` function that reads from a fixed list of variables.
-    fn env(
-        traces: Option<&'static str>,
-        logging: Option<&'static str>,
-    ) -> impl Copy + Fn(&str) -> Option<String> {
-        move |name: &str| match name {
-            STORAGE_ENABLE_TRACES_VAR => traces.map(str::to_string),
-            LOGGING_VAR => logging.map(str::to_string),
-            _ => None,
-        }
-    }
-
-    fn test_var(warned: &'static AtomicBool) -> KnownBoolEnvVar {
-        KnownBoolEnvVar {
-            name: STORAGE_ENABLE_TRACES_VAR,
-            warned,
-        }
-    }
 
     #[test_case(None, None; "unset")]
     #[test_case(Some(""), None; "empty")]
@@ -202,17 +197,20 @@ mod tests {
     #[test_case(Some("2"), None; "two is invalid")]
     #[test_case(Some("t"), None; "t is invalid")]
     fn parse_env_bool(value: Option<&'static str>, want: Option<bool>) {
-        static WARNED: AtomicBool = AtomicBool::new(false);
-        let var = test_var(&WARNED);
+        let var = KnownBoolEnvVar::new(STORAGE_ENABLE_TRACES_VAR);
         assert_eq!(parse_env_bool_with(&var, env(value, None)), want);
     }
 
     #[test_case(None, None; "unset")]
     #[test_case(Some(""), None; "empty")]
     #[test_case(Some("true"), Some(true); "true lower")]
-    #[test_case(Some(" TRUE "), Some(true); "true trimmed upper")]
+    #[test_case(Some("TRUE"), None; "true upper is ignored")]
+    #[test_case(Some(" true "), None; "true padded is ignored")]
+    #[test_case(Some(" TRUE "), None; "true trimmed upper is ignored")]
     #[test_case(Some("false"), Some(false); "false lower")]
-    #[test_case(Some(" False\n"), Some(false); "false trimmed mixed case")]
+    #[test_case(Some("FALSE"), None; "false upper is ignored")]
+    #[test_case(Some(" false "), None; "false padded is ignored")]
+    #[test_case(Some(" False\n"), None; "false trimmed mixed case is ignored")]
     #[test_case(Some("1"), None; "one is ignored")]
     #[test_case(Some("0"), None; "zero is ignored")]
     #[test_case(Some("debug"), None; "other is ignored")]
@@ -225,8 +223,7 @@ mod tests {
 
     #[test]
     fn resolve_without_logging_fallback() {
-        static WARNED: AtomicBool = AtomicBool::new(false);
-        let var = test_var(&WARNED);
+        let var = KnownBoolEnvVar::new(STORAGE_ENABLE_TRACES_VAR);
         // Without a fallback variable, `GOOGLE_CLOUD_RUST_LOGGING` is ignored.
         let get_env = env(None, Some("true"));
         assert!(!resolve_storage_flag_with(None, &var, None, false, get_env));
@@ -250,54 +247,38 @@ mod tests {
 
     // The full precedence matrix:
     //   GOOGLE_CLOUD_RUST_STORAGE_ENABLE_TRACES > GOOGLE_CLOUD_RUST_LOGGING > builder > default.
-    const TRACES_VALUES: [Option<&str>; 9] = [
-        None,
-        Some(""),
-        Some("true"),
-        Some(" TRUE "),
-        Some("1"),
-        Some("false"),
-        Some(" False "),
-        Some("0"),
-        Some("invalid"),
+    const TRACES_VALUES: [(Option<&str>, Option<bool>); 9] = [
+        (None, None),
+        (Some(""), None),
+        (Some("true"), Some(true)),
+        (Some(" TRUE "), Some(true)),
+        (Some("1"), Some(true)),
+        (Some("false"), Some(false)),
+        (Some(" False "), Some(false)),
+        (Some("0"), Some(false)),
+        (Some("invalid"), None),
     ];
-    const LOGGING_VALUES: [Option<&str>; 6] = [
-        None,
-        Some(""),
-        Some("true"),
-        Some(" True "),
-        Some("false"),
-        Some("invalid"),
+    const LOGGING_VALUES: [(Option<&str>, Option<bool>); 9] = [
+        (None, None),
+        (Some(""), None),
+        (Some("true"), Some(true)),
+        (Some("TRUE"), None),
+        (Some(" true "), None),
+        (Some("false"), Some(false)),
+        (Some("FALSE"), None),
+        (Some(" false "), None),
+        (Some("invalid"), None),
     ];
     const BUILDER_VALUES: [Option<bool>; 3] = [None, Some(false), Some(true)];
 
-    fn expected_traces(v: Option<&str>) -> Option<bool> {
-        match v.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
-            Some("true") | Some("1") => Some(true),
-            Some("false") | Some("0") => Some(false),
-            _ => None,
-        }
-    }
-
-    fn expected_logging(v: Option<&str>) -> Option<bool> {
-        match v.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
-            Some("true") => Some(true),
-            Some("false") => Some(false),
-            _ => None,
-        }
-    }
-
     #[test]
     fn resolve_precedence_matrix() {
-        for traces in TRACES_VALUES {
-            for logging in LOGGING_VALUES {
+        for (traces, want_traces) in TRACES_VALUES {
+            for (logging, want_logging) in LOGGING_VALUES {
                 for builder in BUILDER_VALUES {
                     let config = StorageO11yConfig { tracing: builder };
                     let got = config.resolve_with(env(traces, logging));
-                    let want = expected_traces(traces)
-                        .or(expected_logging(logging))
-                        .or(builder)
-                        .unwrap_or(false);
+                    let want = want_traces.or(want_logging).or(builder).unwrap_or(false);
                     assert_eq!(
                         got,
                         ResolvedStorageO11y { tracing: want },
@@ -314,6 +295,10 @@ mod tests {
     #[test_case(None, Some("true"), None, true; "logging enables")]
     #[test_case(None, Some("true"), Some(false), true; "logging overrides builder false")]
     #[test_case(None, Some("false"), Some(true), false; "logging overrides builder true")]
+    #[test_case(None, Some("TRUE"), Some(false), false; "uppercase logging true falls through")]
+    #[test_case(None, Some(" true "), Some(false), false; "padded logging true falls through")]
+    #[test_case(None, Some("FALSE"), Some(true), true; "uppercase logging false falls through")]
+    #[test_case(None, Some(" false "), Some(true), true; "padded logging false falls through")]
     #[test_case(None, Some("invalid"), Some(true), true; "invalid logging falls through")]
     #[test_case(Some("true"), Some("false"), Some(false), true; "traces overrides logging false")]
     #[test_case(Some("false"), Some("true"), Some(true), false; "traces overrides logging true")]
@@ -336,21 +321,29 @@ mod tests {
         assert_eq!(got, ResolvedStorageO11y { tracing: want });
     }
 
-    /// Captures the `value` field from `WARN` events emitted by this crate.
-    struct WarnRecorder(Arc<Mutex<Vec<Option<String>>>>);
+    #[derive(Debug, Default, PartialEq)]
+    struct WarnFields {
+        env_var: Option<String>,
+        value: Option<String>,
+    }
 
-    struct ValueVisitor(Option<String>);
+    /// Captures `env_var` and `value` from `WARN` events emitted by this crate.
+    struct WarnRecorder(Arc<Mutex<Vec<WarnFields>>>);
 
-    impl tracing::field::Visit for ValueVisitor {
+    impl tracing::field::Visit for WarnFields {
         fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
-            if field.name() == "value" {
-                self.0 = Some(value.to_string());
+            match field.name() {
+                "env_var" => self.env_var = Some(value.to_string()),
+                "value" => self.value = Some(value.to_string()),
+                _ => {}
             }
         }
 
         fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
-            if field.name() == "value" {
-                self.0 = Some(format!("{value:?}"));
+            match field.name() {
+                "env_var" => self.env_var = Some(format!("{value:?}")),
+                "value" => self.value = Some(format!("{value:?}")),
+                _ => {}
             }
         }
     }
@@ -369,9 +362,9 @@ mod tests {
             if *metadata.level() == tracing::Level::WARN
                 && metadata.target().starts_with("google_cloud_storage")
             {
-                let mut visitor = ValueVisitor(None);
-                event.record(&mut visitor);
-                self.0.lock().unwrap().push(visitor.0);
+                let mut fields = WarnFields::default();
+                event.record(&mut fields);
+                self.0.lock().expect("never poisoned").push(fields);
             }
         }
         fn enter(&self, _: &tracing::span::Id) {}
@@ -380,30 +373,32 @@ mod tests {
 
     #[test]
     fn invalid_value_warns_once() {
-        google_cloud_test_utils::test_layer::TestLayer::ensure_max_level_trace();
+        TestLayer::ensure_max_level_trace();
         // Use a test-only latch, so the result does not depend on other tests.
-        static WARNED: AtomicBool = AtomicBool::new(false);
-        let var = test_var(&WARNED);
-        let values = Arc::new(Mutex::new(Vec::new()));
-        let subscriber = WarnRecorder(values.clone());
+        let var = KnownBoolEnvVar::new(STORAGE_ENABLE_TRACES_VAR);
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let subscriber = WarnRecorder(events.clone());
         tracing::subscriber::with_default(subscriber, || {
             for value in [" Invalid ", "also-invalid", "Invalid", "yes"] {
-                let value = Some(value);
-                let get_env = move |_: &str| value.map(str::to_string);
-                assert_eq!(parse_env_bool_with(&var, get_env), None);
+                assert_eq!(parse_env_bool_with(&var, env(Some(value), None)), None);
             }
         });
-        assert_eq!(*values.lock().unwrap(), vec![Some("Invalid".to_string())]);
-        assert!(WARNED.load(Ordering::SeqCst));
+        assert_eq!(
+            *events.lock().expect("never poisoned"),
+            vec![WarnFields {
+                env_var: Some(STORAGE_ENABLE_TRACES_VAR.to_string()),
+                value: Some("Invalid".to_string()),
+            }]
+        );
+        assert!(var.warned.load(Ordering::SeqCst));
     }
 
     #[test]
     fn valid_values_do_not_warn() {
-        google_cloud_test_utils::test_layer::TestLayer::ensure_max_level_trace();
-        static WARNED: AtomicBool = AtomicBool::new(false);
-        let var = test_var(&WARNED);
-        let values = Arc::new(Mutex::new(Vec::new()));
-        let subscriber = WarnRecorder(values.clone());
+        TestLayer::ensure_max_level_trace();
+        let var = KnownBoolEnvVar::new(STORAGE_ENABLE_TRACES_VAR);
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let subscriber = WarnRecorder(events.clone());
         tracing::subscriber::with_default(subscriber, || {
             for value in [
                 None,
@@ -415,14 +410,15 @@ mod tests {
                 Some("false"),
                 Some("0"),
             ] {
-                let get_env = move |_: &str| value.map(str::to_string);
-                let _ = parse_env_bool_with(&var, get_env);
+                let _ = parse_env_bool_with(&var, env(value, None));
             }
-            // `GOOGLE_CLOUD_RUST_LOGGING` never warns, even on invalid values.
-            let _ = parse_logging_fallback_with(LOGGING_VAR, |_| Some("invalid".to_string()));
+            // `GOOGLE_CLOUD_RUST_LOGGING` never warns, even on unrecognized values.
+            for value in [Some("TRUE"), Some(" true "), Some("invalid")] {
+                let _ = parse_logging_fallback_with(LOGGING_VAR, env(None, value));
+            }
         });
-        assert!(values.lock().unwrap().is_empty());
-        assert!(!WARNED.load(Ordering::SeqCst));
+        assert!(events.lock().expect("never poisoned").is_empty());
+        assert!(!var.warned.load(Ordering::SeqCst));
     }
 
     #[test]
