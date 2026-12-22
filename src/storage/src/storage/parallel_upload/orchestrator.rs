@@ -36,12 +36,16 @@ const DEFAULT_CONCURRENCY_MAX: usize = 16;
 // server-side if the abort does not complete in time.
 const ABORT_TIMEOUT: Duration = Duration::from_secs(10);
 
+fn default_concurrency_for_cpus(cpus: usize) -> usize {
+    (DEFAULT_CONCURRENCY_BASE + cpus / 2).min(DEFAULT_CONCURRENCY_MAX)
+}
+
 fn default_concurrency() -> usize {
     let cpus = std::thread::available_parallelism()
         .ok()
         .map(|n| n.get())
         .unwrap_or(1);
-    (DEFAULT_CONCURRENCY_BASE + cpus / 2).min(DEFAULT_CONCURRENCY_MAX)
+    default_concurrency_for_cpus(cpus)
 }
 
 fn unpack_worker_result(res: std::result::Result<Result<Segment>, JoinError>) -> Result<()> {
@@ -197,19 +201,24 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::super::mocks::{MockSession, MockStorageStub};
+    use super::super::mocks::{MockSession, MockStorageStub, MockTestClient, SharedMockClient};
     use super::super::source::BytesParallelUploadSource;
     use super::super::tests::{permanent_error, transient_error};
+    use super::super::transport::ParallelUploadSessionTransport;
     use super::*;
     use crate::client::Storage;
+    use crate::google::storage::v2;
     use crate::model_ext::{
-        AbortSessionRequest, AbortSessionResponse, FinalizeSessionRequest, WriteSegmentRequest,
+        AbortSessionRequest, AbortSessionResponse, CreateObjectWriteSessionRequest,
+        FinalizeSessionRequest, WriteSegmentRequest,
     };
     use crate::parallel_upload_session::SegmentPayload;
     use crate::request_options::RequestOptions;
     use crate::streaming_source::BytesSource;
     use crate::streaming_source::tests::collect_mut;
     use bytes::Bytes;
+    use gaxi::grpc::tonic::{Response as TonicResponse, Status as TonicStatus};
+    use google_cloud_gax::error::rpc::Code;
     use google_cloud_gax::retry_state::RetryState;
     use std::collections::BTreeMap;
     use std::error::Error as _;
@@ -219,10 +228,12 @@ mod tests {
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
     use test_case::test_case;
-    use tokio::sync::{Barrier, Notify};
+    use tokio::sync::{Barrier, Notify, mpsc};
 
     const BUCKET: &str = "projects/_/buckets/test-bucket";
     const OBJECT: &str = "test-object";
+    const SESSION: &str = "projects/_/buckets/test-bucket/objectWriteSessions/test-session";
+    const ROUTING: &str = "bucket=projects%2F_%2Fbuckets%2Ftest-bucket";
 
     type WriteFut = Pin<Box<dyn Future<Output = Result<Segment>> + Send>>;
     type WriteHandler =
@@ -487,6 +498,16 @@ mod tests {
         Ok(())
     }
 
+    #[test_case(1, 4 ; "single cpu floor")]
+    #[test_case(2, 5 ; "two cpus")]
+    #[test_case(8, 8 ; "eight cpus")]
+    #[test_case(24, 16 ; "twenty four cpus hits cap")]
+    #[test_case(64, 16 ; "high cpu count capped")]
+    #[test_case(usize::MAX, 16 ; "usize max capped without overflow")]
+    fn default_concurrency_for_cpus_bounds(cpus: usize, want: usize) {
+        assert_eq!(default_concurrency_for_cpus(cpus), want);
+    }
+
     #[test]
     fn default_concurrency_within_bounds() {
         let got = default_concurrency();
@@ -494,13 +515,14 @@ mod tests {
             .ok()
             .map(|n| n.get())
             .unwrap_or(1);
-        let expected = (DEFAULT_CONCURRENCY_BASE + cpus / 2).min(DEFAULT_CONCURRENCY_MAX);
-        assert_eq!(got, expected);
+        assert_eq!(got, default_concurrency_for_cpus(cpus));
         assert!((DEFAULT_CONCURRENCY_BASE..=DEFAULT_CONCURRENCY_MAX).contains(&got));
     }
 
+    #[test_case(0 ; "zero clamped to one")]
+    #[test_case(1 ; "explicit bound one")]
     #[tokio::test]
-    async fn send_max_concurrency_zero_clamps_to_one() -> anyhow::Result<()> {
+    async fn send_serial_concurrency_limits(configured: usize) -> anyhow::Result<()> {
         // Arrange: 6 segments on a single-threaded runtime; yielding while `active` is held
         // detects any second concurrent task immediately.
         let active = Arc::new(AtomicUsize::new(0));
@@ -535,12 +557,15 @@ mod tests {
 
         let client = storage_returning_session(session);
 
-        // Act.
-        let obj = client
-            .parallel_upload(BUCKET, OBJECT)
-            .with_max_concurrency(0)
-            .send(b"0123456789ab")
-            .await?;
+        // Act: wrap in a timeout so a clamping regression fails fast instead of hanging.
+        let obj = tokio::time::timeout(
+            Duration::from_secs(5),
+            client
+                .parallel_upload(BUCKET, OBJECT)
+                .with_max_concurrency(configured)
+                .send(b"0123456789ab"),
+        )
+        .await??;
 
         // Assert.
         assert_eq!(obj.name, OBJECT);
@@ -552,6 +577,7 @@ mod tests {
 
     #[test_case(None, None ; "default concurrency")]
     #[test_case(Some(2), Some(2) ; "explicit bound two")]
+    #[test_case(Some(10), Some(6) ; "bound above total segments")]
     #[test_case(Some(usize::MAX), Some(6) ; "usize max handles all segments")]
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn send_enforces_max_concurrency(
@@ -561,7 +587,7 @@ mod tests {
         // Arrange: synchronize segments with a `Barrier` of size `expected_cap`
         // across exact waves to prove concurrent execution without sleeps.
         let expected_cap = expected_cap.unwrap_or_else(default_concurrency);
-        let total_segments = if configured == Some(usize::MAX) {
+        let total_segments = if configured.is_some_and(|c| c > expected_cap) {
             expected_cap
         } else {
             expected_cap * 2
@@ -1291,6 +1317,772 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(err.status(), permanent_error().status());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn send_post_loop_drain_failure_cancels_sibling_and_aborts() {
+        // Arrange: 2 segments with `max_concurrency = 2` so the dispatch loop
+        // exits without entering `while join_set.len() >= concurrency`, forcing
+        // the failure to be caught in the post-loop `join_next().await` drain.
+        let seg1_started = Arc::new(Notify::new());
+        let seg1_dropped = Arc::new(AtomicBool::new(false));
+        let started_clone = Arc::clone(&seg1_started);
+        let dropped_in_write = Arc::clone(&seg1_dropped);
+        let dropped_in_abort = Arc::clone(&seg1_dropped);
+
+        let mut mock = MockSession::new();
+        mock.expect_segment_size_bytes().return_const(4_u64);
+        mock.expect_finalize().times(0);
+        mock.expect_abort().times(1).returning(move |_, _| {
+            assert!(
+                dropped_in_abort.load(Ordering::SeqCst),
+                "sibling segment must be cancelled before abort()"
+            );
+            Ok(AbortSessionResponse::new())
+        });
+
+        let session = AsyncTestSession::new(mock, move |_, req, _| {
+            let started = Arc::clone(&started_clone);
+            let dropped = Arc::clone(&dropped_in_write);
+            if req.segment_number == 1 {
+                Box::pin(async move {
+                    let _guard = DropFlag(dropped);
+                    started.notify_one();
+                    std::future::pending::<Result<Segment>>().await
+                })
+            } else {
+                Box::pin(async move {
+                    started.notified().await;
+                    Err(permanent_error())
+                })
+            }
+        });
+        let client = storage_returning_session(session);
+
+        // Act.
+        let err = client
+            .parallel_upload(BUCKET, OBJECT)
+            .with_max_concurrency(2)
+            .send(b"01234567")
+            .await
+            .unwrap_err();
+
+        // Assert.
+        assert_eq!(err.status(), permanent_error().status());
+        assert!(seg1_dropped.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn send_propagates_options_and_honors_server_segment_size() -> anyhow::Result<()> {
+        // Arrange (success): request a 1024-byte preferred segment size while
+        // the server assigns 4 bytes, and verify options reach `create_session`.
+        let captured = Arc::new(Mutex::new(BTreeMap::new()));
+        let captured_clone = Arc::clone(&captured);
+
+        let mut ok_mock = MockSession::new();
+        ok_mock.expect_segment_size_bytes().return_const(4_u64);
+        ok_mock.expect_finalize().times(1).returning(|_, opts| {
+            assert_eq!(opts.user_agent.as_deref(), Some("custom-agent"));
+            assert_eq!(opts.quota_project.as_deref(), Some("quota-proj"));
+            Ok(Object::new().set_name(OBJECT).set_size(10))
+        });
+        ok_mock.expect_abort().times(0);
+        let ok_session = AsyncTestSession::new(ok_mock, move |mut payload, req, opts| {
+            assert_eq!(opts.user_agent.as_deref(), Some("custom-agent"));
+            assert_eq!(opts.quota_project.as_deref(), Some("quota-proj"));
+            let captured = Arc::clone(&captured_clone);
+            let num = req.segment_number;
+            Box::pin(async move {
+                let bytes = collect_mut(&mut payload).await.expect("collect segment");
+                captured.lock().expect("never poisoned").insert(num, bytes);
+                Ok(Segment::new().set_name(format!("seg-{num}")))
+            })
+        });
+
+        let mut ok_storage = MockStorageStub::new();
+        ok_storage
+            .expect_create_object_write_session()
+            .times(1)
+            .return_once(move |req, opts| {
+                assert_eq!(req.preferred_segment_size_bytes, 1024);
+                assert_eq!(opts.user_agent.as_deref(), Some("custom-agent"));
+                assert_eq!(opts.quota_project.as_deref(), Some("quota-proj"));
+                Ok(ParallelUploadSession::new(ok_session))
+            });
+
+        // Act & Assert (success).
+        let obj = Storage::from_stub(ok_storage)
+            .parallel_upload(BUCKET, OBJECT)
+            .set_preferred_segment_size_bytes(1024)
+            .with_user_agent("custom-agent")
+            .with_quota_project("quota-proj")
+            .send(b"0123456789")
+            .await?;
+        assert_eq!(obj.name, OBJECT);
+        {
+            let got = captured.lock().expect("never poisoned");
+            assert_eq!(got.len(), 3);
+            assert_eq!(got.get(&1).map(Vec::as_slice), Some(b"0123".as_slice()));
+            assert_eq!(got.get(&2).map(Vec::as_slice), Some(b"4567".as_slice()));
+            assert_eq!(got.get(&3).map(Vec::as_slice), Some(b"89".as_slice()));
+        }
+
+        // Arrange (abort): verify caller options propagate into `abort()`
+        // alongside the bounded `NeverRetry` abort policy.
+        let mut err_session = MockSession::new();
+        err_session.expect_segment_size_bytes().return_const(16_u64);
+        err_session
+            .expect_write_segment()
+            .times(1)
+            .returning(|_, _, _| Err(permanent_error()));
+        err_session.expect_finalize().times(0);
+        err_session.expect_abort().times(1).returning(|_, opts| {
+            assert_eq!(opts.user_agent.as_deref(), Some("custom-agent"));
+            assert_eq!(opts.quota_project.as_deref(), Some("quota-proj"));
+            assert_bounded_never_retry(&opts);
+            Ok(AbortSessionResponse::new())
+        });
+        let err_client = storage_returning_session(err_session);
+
+        // Act & Assert (abort).
+        let err = err_client
+            .parallel_upload(BUCKET, OBJECT)
+            .with_user_agent("custom-agent")
+            .with_quota_project("quota-proj")
+            .send(b"hello")
+            .await
+            .unwrap_err();
+        assert_eq!(err.status(), permanent_error().status());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn send_does_not_retry_transient_write_segment_error() {
+        // Arrange: the orchestrator must invoke each segment's `write_segment`
+        // once without wrapping it in an outer retry loop.
+        let mut session = MockSession::new();
+        session.expect_segment_size_bytes().return_const(16_u64);
+        session
+            .expect_write_segment()
+            .times(1)
+            .returning(|_, _, _| Err(transient_error()));
+        session.expect_finalize().times(0);
+        session
+            .expect_abort()
+            .times(1)
+            .returning(|_, _| Ok(AbortSessionResponse::new()));
+        let client = storage_returning_session(session);
+
+        // Act.
+        let err = client
+            .parallel_upload(BUCKET, OBJECT)
+            .send(b"hello")
+            .await
+            .unwrap_err();
+
+        // Assert.
+        assert_eq!(err.status(), transient_error().status());
+    }
+
+    #[tokio::test]
+    async fn send_synthetic_large_64bit_offsets() -> anyhow::Result<()> {
+        // Arrange: synthetic >5 GiB source with 2 GiB segments to exercise
+        // 64-bit offset arithmetic without allocating memory or `as usize`.
+        const GIB: u64 = 1_u64 << 30;
+        const SEG_SIZE: u64 = 2 * GIB;
+        const TOTAL_SIZE: u64 = 5 * GIB + 123;
+
+        struct OffsetRecordingSource {
+            total_size: u64,
+            slices: Arc<Mutex<Vec<(u64, u64)>>>,
+        }
+
+        impl ParallelUploadSource for OffsetRecordingSource {
+            type SegmentSource = BytesSource;
+            type Error = IoError;
+
+            fn total_size(&self) -> u64 {
+                self.total_size
+            }
+
+            fn slice(&self, offset: u64, len: u64) -> std::result::Result<BytesSource, IoError> {
+                self.slices
+                    .lock()
+                    .expect("never poisoned")
+                    .push((offset, len));
+                Ok(BytesSource::new(Bytes::new()))
+            }
+        }
+
+        let slices = Arc::new(Mutex::new(Vec::new()));
+        let segments = Arc::new(Mutex::new(Vec::new()));
+        let segments_clone = Arc::clone(&segments);
+
+        let mut session = MockSession::new();
+        session.expect_segment_size_bytes().return_const(SEG_SIZE);
+        session
+            .expect_write_segment()
+            .times(3)
+            .returning(move |_, req, _| {
+                segments_clone
+                    .lock()
+                    .expect("never poisoned")
+                    .push(req.segment_number);
+                Ok(Segment::new().set_name(format!("seg-{}", req.segment_number)))
+            });
+        session
+            .expect_finalize()
+            .times(1)
+            .returning(|_, _| Ok(Object::new().set_name(OBJECT)));
+        session.expect_abort().times(0);
+
+        let client = storage_returning_session(session);
+        let source = OffsetRecordingSource {
+            total_size: TOTAL_SIZE,
+            slices: Arc::clone(&slices),
+        };
+
+        // Act.
+        let obj = client
+            .parallel_upload(BUCKET, OBJECT)
+            .with_max_concurrency(2)
+            .send_source(source)
+            .await?;
+
+        // Assert.
+        assert_eq!(obj.name, OBJECT);
+        assert_eq!(
+            *slices.lock().expect("never poisoned"),
+            vec![(0, 2 * GIB), (2 * GIB, 2 * GIB), (4 * GIB, GIB + 123)]
+        );
+        let mut got_nums = segments.lock().expect("never poisoned").clone();
+        got_nums.sort_unstable();
+        assert_eq!(got_nums, vec![1, 2, 3]);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn send_u64_max_boundary_sizes() -> anyhow::Result<()> {
+        // Arrange & Act (overflow): `u64::MAX / 1` must not overflow `div_ceil`
+        // and must abort before slicing.
+        struct SyntheticSizeSource {
+            total_size: u64,
+            slices: Arc<Mutex<Vec<(u64, u64)>>>,
+        }
+
+        impl ParallelUploadSource for SyntheticSizeSource {
+            type SegmentSource = BytesSource;
+            type Error = IoError;
+
+            fn total_size(&self) -> u64 {
+                self.total_size
+            }
+
+            fn slice(&self, offset: u64, len: u64) -> std::result::Result<BytesSource, IoError> {
+                self.slices
+                    .lock()
+                    .expect("never poisoned")
+                    .push((offset, len));
+                Ok(BytesSource::new(Bytes::new()))
+            }
+        }
+
+        let overflow_slices = Arc::new(Mutex::new(Vec::new()));
+        let mut overflow_session = MockSession::new();
+        overflow_session
+            .expect_segment_size_bytes()
+            .return_const(1_u64);
+        overflow_session.expect_write_segment().times(0);
+        overflow_session.expect_finalize().times(0);
+        overflow_session
+            .expect_abort()
+            .times(1)
+            .returning(|_, _| Ok(AbortSessionResponse::new()));
+        let err = storage_returning_session(overflow_session)
+            .parallel_upload(BUCKET, OBJECT)
+            .send_source(SyntheticSizeSource {
+                total_size: u64::MAX,
+                slices: Arc::clone(&overflow_slices),
+            })
+            .await
+            .unwrap_err();
+        assert!(err.is_binding(), "{err:?}");
+        assert!(overflow_slices.lock().expect("never poisoned").is_empty());
+
+        // Arrange & Act (single segment): `u64::MAX / u64::MAX` produces 1
+        // segment at `(0, u64::MAX)` without overflow.
+        let single_slices = Arc::new(Mutex::new(Vec::new()));
+        let mut single_session = MockSession::new();
+        single_session
+            .expect_segment_size_bytes()
+            .return_const(u64::MAX);
+        single_session
+            .expect_write_segment()
+            .times(1)
+            .returning(|_, req, _| {
+                assert_eq!(req.segment_number, 1);
+                Ok(Segment::new().set_name("seg-1"))
+            });
+        single_session
+            .expect_finalize()
+            .times(1)
+            .returning(|_, _| Ok(Object::new().set_name(OBJECT)));
+        single_session.expect_abort().times(0);
+        let obj = storage_returning_session(single_session)
+            .parallel_upload(BUCKET, OBJECT)
+            .send_source(SyntheticSizeSource {
+                total_size: u64::MAX,
+                slices: Arc::clone(&single_slices),
+            })
+            .await?;
+        assert_eq!(obj.name, OBJECT);
+        assert_eq!(
+            *single_slices.lock().expect("never poisoned"),
+            vec![(0, u64::MAX)]
+        );
+        Ok(())
+    }
+
+    #[cfg(any(unix, windows))]
+    #[tokio::test]
+    async fn send_file_boundary_sizes_and_arc_file() -> anyhow::Result<()> {
+        use std::io::Write as _;
+
+        // Case 1: 0-byte file uploads one empty segment 1.
+        let empty_tmp = tempfile::NamedTempFile::new()?;
+        let empty_captured = Arc::new(Mutex::new(BTreeMap::new()));
+        let empty_clone = Arc::clone(&empty_captured);
+        let mut empty_mock = MockSession::new();
+        empty_mock.expect_segment_size_bytes().return_const(8_u64);
+        empty_mock
+            .expect_finalize()
+            .times(1)
+            .returning(|_, _| Ok(Object::new().set_name(OBJECT).set_size(0)));
+        empty_mock.expect_abort().times(0);
+        let empty_session = AsyncTestSession::new(empty_mock, move |mut payload, req, _| {
+            let captured = Arc::clone(&empty_clone);
+            let num = req.segment_number;
+            Box::pin(async move {
+                let bytes = collect_mut(&mut payload).await.expect("collect segment");
+                captured.lock().expect("never poisoned").insert(num, bytes);
+                Ok(Segment::new().set_name(format!("seg-{num}")))
+            })
+        });
+        let obj = storage_returning_session(empty_session)
+            .parallel_upload(BUCKET, OBJECT)
+            .send(empty_tmp.path())
+            .await?;
+        assert_eq!(obj.size, 0);
+        {
+            let got_empty = empty_captured.lock().expect("never poisoned");
+            assert_eq!(got_empty.len(), 1);
+            assert_eq!(got_empty.get(&1).map(Vec::as_slice), Some(b"".as_slice()));
+        }
+
+        // Case 2: >2 MiB multi-chunk file uploaded via `Arc<std::fs::File>`.
+        const SEG_SIZE: usize = 2 * 1024 * 1024 + 4096;
+        const TAIL_SIZE: usize = 4096;
+        let data: Vec<u8> = (0..(SEG_SIZE + TAIL_SIZE))
+            .map(|i| (i % 251) as u8)
+            .collect();
+        let mut large_tmp = tempfile::NamedTempFile::new()?;
+        large_tmp.write_all(&data)?;
+        large_tmp.flush()?;
+        let arc_file = Arc::new(large_tmp.reopen()?);
+
+        let total_len = data.len() as i64;
+        let large_captured = Arc::new(Mutex::new(BTreeMap::new()));
+        let large_clone = Arc::clone(&large_captured);
+        let mut large_mock = MockSession::new();
+        large_mock
+            .expect_segment_size_bytes()
+            .return_const(SEG_SIZE as u64);
+        large_mock
+            .expect_finalize()
+            .times(1)
+            .returning(move |_, _| Ok(Object::new().set_name(OBJECT).set_size(total_len)));
+        large_mock.expect_abort().times(0);
+        let large_session = AsyncTestSession::new(large_mock, move |mut payload, req, _| {
+            let captured = Arc::clone(&large_clone);
+            let num = req.segment_number;
+            Box::pin(async move {
+                let bytes = collect_mut(&mut payload).await.expect("collect segment");
+                captured.lock().expect("never poisoned").insert(num, bytes);
+                Ok(Segment::new().set_name(format!("seg-{num}")))
+            })
+        });
+        let obj = storage_returning_session(large_session)
+            .parallel_upload(BUCKET, OBJECT)
+            .with_max_concurrency(2)
+            .send(arc_file)
+            .await?;
+        assert_eq!(obj.size, (SEG_SIZE + TAIL_SIZE) as i64);
+        let got_large = large_captured.lock().expect("never poisoned");
+        assert_eq!(got_large.len(), 2);
+        assert_eq!(
+            got_large.get(&1).map(Vec::as_slice),
+            Some(&data[..SEG_SIZE])
+        );
+        assert_eq!(
+            got_large.get(&2).map(Vec::as_slice),
+            Some(&data[SEG_SIZE..])
+        );
+        Ok(())
+    }
+
+    #[derive(Clone, Debug)]
+    struct TransportStorageStub {
+        client: SharedMockClient,
+    }
+
+    impl crate::stub::Storage for TransportStorageStub {
+        async fn create_object_write_session(
+            &self,
+            request: CreateObjectWriteSessionRequest,
+            options: RequestOptions,
+        ) -> Result<ParallelUploadSession> {
+            let transport =
+                ParallelUploadSessionTransport::create(self.client.clone(), request, &options)
+                    .await?;
+            Ok(ParallelUploadSession::new(transport))
+        }
+    }
+
+    fn proto_session(segment_size_bytes: i64) -> v2::ObjectWriteSession {
+        v2::ObjectWriteSession {
+            name: SESSION.to_string(),
+            segment_size_bytes,
+            ..v2::ObjectWriteSession::default()
+        }
+    }
+
+    fn segment_response(segment_number: u32, size_bytes: i64) -> v2::BidiWriteSegmentResponse {
+        v2::BidiWriteSegmentResponse {
+            segment: Some(v2::Segment {
+                name: format!("{SESSION}/segments/{segment_number}"),
+                size_bytes,
+                segment_crc32c: 0,
+            }),
+        }
+    }
+
+    async fn read_wire_segment(
+        rx: &mut mpsc::Receiver<v2::BidiWriteSegmentRequest>,
+    ) -> Option<(u32, Vec<u8>)> {
+        let mut seg_num = None;
+        let mut buf = Vec::new();
+        let mut finished = false;
+        let prefix = format!("{SESSION}/segments/");
+        while let Some(req) = rx.recv().await {
+            if !req.name.is_empty() {
+                let suffix = req
+                    .name
+                    .strip_prefix(&prefix)
+                    .expect("valid segment resource name");
+                seg_num = Some(suffix.parse::<u32>().expect("numeric segment number"));
+            }
+            if let Some(data) = req.checksummed_data {
+                buf.extend_from_slice(&data.content);
+            }
+            if req.finish_write {
+                finished = true;
+                break;
+            }
+        }
+        finished.then(|| (seg_num.expect("first message sets segment name"), buf))
+    }
+
+    #[tokio::test]
+    async fn send_wire_lifecycle_out_of_order_completion() -> anyhow::Result<()> {
+        // Arrange: drive `ParallelUpload::send` through `ParallelUploadSessionTransport`
+        // over `SharedMockClient`, completing segment 2 before segment 1 on the wire.
+        let captured = Arc::new(Mutex::new(BTreeMap::new()));
+        let captured_clone = Arc::clone(&captured);
+        let seg2_responded = Arc::new(Notify::new());
+        let seg2_clone = Arc::clone(&seg2_responded);
+
+        let mut mock = MockTestClient::new();
+        mock.expect_create_object_write_session()
+            .times(1)
+            .return_once(|_, _, req, _, _, routing| {
+                assert_eq!(routing, ROUTING);
+                let resource = req
+                    .object_write_session_spec
+                    .expect("spec set")
+                    .resource
+                    .expect("resource set");
+                assert_eq!(resource.bucket, BUCKET);
+                assert_eq!(resource.name, OBJECT);
+                Ok(TonicResponse::new(proto_session(4)))
+            });
+        mock.expect_bidi_write_segment()
+            .times(3)
+            .returning(move |_, _, mut rx, _, _, routing| {
+                assert_eq!(routing, ROUTING);
+                let captured = Arc::clone(&captured_clone);
+                let seg2_done = Arc::clone(&seg2_clone);
+                let (resp_tx, resp_rx) = mpsc::channel(1);
+                tokio::spawn(async move {
+                    if let Some((num, bytes)) = read_wire_segment(&mut rx).await {
+                        let len = bytes.len() as i64;
+                        captured.lock().expect("never poisoned").insert(num, bytes);
+                        if num == 1 {
+                            seg2_done.notified().await;
+                        }
+                        let _ = resp_tx.send(Ok(segment_response(num, len))).await;
+                        if num == 2 {
+                            seg2_done.notify_one();
+                        }
+                    }
+                });
+                Ok(Ok(TonicResponse::new(resp_rx)))
+            });
+        mock.expect_finalize_object_write_session()
+            .times(1)
+            .return_once(|_, _, req, _, _, routing| {
+                assert_eq!(routing, ROUTING);
+                assert_eq!(req.name, SESSION);
+                assert_eq!(req.total_segment_count, 3);
+                Ok(TonicResponse::new(v2::Object {
+                    bucket: BUCKET.to_string(),
+                    name: OBJECT.to_string(),
+                    size: 10,
+                    ..v2::Object::default()
+                }))
+            });
+        mock.expect_abort_object_write_session().times(0);
+
+        let client = Storage::from_stub(TransportStorageStub {
+            client: SharedMockClient::new(mock),
+        });
+
+        // Act.
+        let obj = tokio::time::timeout(
+            Duration::from_secs(5),
+            client
+                .parallel_upload(BUCKET, OBJECT)
+                .with_max_concurrency(2)
+                .send(b"0123456789"),
+        )
+        .await??;
+
+        // Assert.
+        assert_eq!(obj.bucket, BUCKET);
+        assert_eq!(obj.name, OBJECT);
+        assert_eq!(obj.size, 10);
+        let got = captured.lock().expect("never poisoned");
+        assert_eq!(got.len(), 3);
+        assert_eq!(got.get(&1).map(Vec::as_slice), Some(b"0123".as_slice()));
+        assert_eq!(got.get(&2).map(Vec::as_slice), Some(b"4567".as_slice()));
+        assert_eq!(got.get(&3).map(Vec::as_slice), Some(b"89".as_slice()));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn send_wire_lifecycle_failure_aborts_session() {
+        // Arrange: segment 2 fails with `PermissionDenied` on the wire while
+        // segment 1 stays open, triggering `AbortObjectWriteSessionRequest`.
+        let seg1_received = Arc::new(Notify::new());
+        let seg1_clone = Arc::clone(&seg1_received);
+
+        let mut mock = MockTestClient::new();
+        mock.expect_create_object_write_session()
+            .times(1)
+            .return_once(|_, _, _, _, _, routing| {
+                assert_eq!(routing, ROUTING);
+                Ok(TonicResponse::new(proto_session(4)))
+            });
+        mock.expect_bidi_write_segment()
+            .times(2)
+            .returning(move |_, _, mut rx, _, _, routing| {
+                assert_eq!(routing, ROUTING);
+                let seg1_notify = Arc::clone(&seg1_clone);
+                let (resp_tx, resp_rx) = mpsc::channel(1);
+                tokio::spawn(async move {
+                    if let Some((num, _)) = read_wire_segment(&mut rx).await {
+                        if num == 1 {
+                            seg1_notify.notify_one();
+                            resp_tx.closed().await;
+                        } else {
+                            seg1_notify.notified().await;
+                            let _ = resp_tx
+                                .send(Err(TonicStatus::permission_denied("denied")))
+                                .await;
+                        }
+                    }
+                });
+                Ok(Ok(TonicResponse::new(resp_rx)))
+            });
+        mock.expect_finalize_object_write_session().times(0);
+        mock.expect_abort_object_write_session()
+            .times(1)
+            .return_once(|_, _, req, _, _, routing| {
+                assert_eq!(routing, ROUTING);
+                assert_eq!(req.name, SESSION);
+                Ok(TonicResponse::new(()))
+            });
+
+        let client = Storage::from_stub(TransportStorageStub {
+            client: SharedMockClient::new(mock),
+        });
+
+        // Act.
+        let err = tokio::time::timeout(
+            Duration::from_secs(5),
+            client
+                .parallel_upload(BUCKET, OBJECT)
+                .with_max_concurrency(2)
+                .send(b"0123456789"),
+        )
+        .await
+        .expect("upload should fail fast")
+        .unwrap_err();
+
+        // Assert.
+        assert_eq!(err.status().map(|s| s.code), Some(Code::PermissionDenied));
+    }
+
+    #[cfg(any(unix, windows))]
+    #[tokio::test]
+    async fn send_file_errors_over_transport() -> anyhow::Result<()> {
+        use std::io::Write as _;
+
+        // Case 1: directory path fails before `CreateObjectWriteSession`.
+        let dir = tempfile::tempdir()?;
+        let mut dir_mock = MockTestClient::new();
+        dir_mock.expect_create_object_write_session().times(0);
+        let dir_client = Storage::from_stub(TransportStorageStub {
+            client: SharedMockClient::new(dir_mock),
+        });
+        let dir_err = dir_client
+            .parallel_upload(BUCKET, OBJECT)
+            .send(dir.path())
+            .await
+            .unwrap_err();
+        assert!(dir_err.is_serialization(), "{dir_err:?}");
+        assert!(
+            dir_err
+                .source()
+                .and_then(|e| e.downcast_ref::<IoError>())
+                .is_some(),
+            "{dir_err:?}"
+        );
+
+        // Case 2: write-only `File` passes `resolve()`, fails during segment
+        // read in `ParallelUploadSessionTransport`, and triggers abort.
+        let mut wo_tmp = tempfile::NamedTempFile::new()?;
+        wo_tmp.write_all(b"hello")?;
+        wo_tmp.flush()?;
+        let write_only = std::fs::OpenOptions::new()
+            .write(true)
+            .open(wo_tmp.path())?;
+
+        let mut wo_mock = MockTestClient::new();
+        wo_mock
+            .expect_create_object_write_session()
+            .times(1)
+            .return_once(|_, _, _, _, _, _| Ok(TonicResponse::new(proto_session(8))));
+        wo_mock
+            .expect_bidi_write_segment()
+            .times(1)
+            .return_once(|_, _, mut rx, _, _, _| {
+                let (resp_tx, resp_rx) = mpsc::channel(1);
+                tokio::spawn(async move {
+                    let _ = read_wire_segment(&mut rx).await;
+                    // Keep `resp_tx` open until `try_join!` cancels the receiver
+                    // so the local `Error::ser` wins deterministically.
+                    resp_tx.closed().await;
+                });
+                Ok(Ok(TonicResponse::new(resp_rx)))
+            });
+        wo_mock.expect_finalize_object_write_session().times(0);
+        wo_mock
+            .expect_abort_object_write_session()
+            .times(1)
+            .return_once(|_, _, req, _, _, routing| {
+                assert_eq!(req.name, SESSION);
+                assert_eq!(routing, ROUTING);
+                Ok(TonicResponse::new(()))
+            });
+        let wo_client = Storage::from_stub(TransportStorageStub {
+            client: SharedMockClient::new(wo_mock),
+        });
+        let wo_err = wo_client
+            .parallel_upload(BUCKET, OBJECT)
+            .send(write_only)
+            .await
+            .unwrap_err();
+        assert!(wo_err.is_serialization(), "{wo_err:?}");
+        assert!(
+            wo_err
+                .source()
+                .and_then(|e| e.downcast_ref::<IoError>())
+                .is_some(),
+            "{wo_err:?}"
+        );
+
+        // Case 3: mid-upload file truncation after `resolve()` causes segment 2
+        // to fail with `UnexpectedEof`, aborting the session.
+        let mut trunc_tmp = tempfile::NamedTempFile::new()?;
+        trunc_tmp.write_all(b"0123456789")?;
+        trunc_tmp.flush()?;
+        let trunc_handle = std::fs::OpenOptions::new()
+            .write(true)
+            .open(trunc_tmp.path())?;
+
+        let mut trunc_mock = MockTestClient::new();
+        trunc_mock
+            .expect_create_object_write_session()
+            .times(1)
+            .return_once(move |_, _, _, _, _, _| {
+                // Truncate strictly after `Payload::resolve()` recorded 10 bytes
+                // and strictly before segment writes start.
+                trunc_handle.set_len(4).expect("truncate file");
+                Ok(TonicResponse::new(proto_session(4)))
+            });
+        trunc_mock
+            .expect_bidi_write_segment()
+            .times(2)
+            .returning(|_, _, mut rx, _, _, _| {
+                let (resp_tx, resp_rx) = mpsc::channel(1);
+                tokio::spawn(async move {
+                    if let Some((num, bytes)) = read_wire_segment(&mut rx).await {
+                        let _ = resp_tx
+                            .send(Ok(segment_response(num, bytes.len() as i64)))
+                            .await;
+                    } else {
+                        resp_tx.closed().await;
+                    }
+                });
+                Ok(Ok(TonicResponse::new(resp_rx)))
+            });
+        trunc_mock.expect_finalize_object_write_session().times(0);
+        trunc_mock
+            .expect_abort_object_write_session()
+            .times(1)
+            .return_once(|_, _, req, _, _, routing| {
+                assert_eq!(req.name, SESSION);
+                assert_eq!(routing, ROUTING);
+                Ok(TonicResponse::new(()))
+            });
+        let trunc_client = Storage::from_stub(TransportStorageStub {
+            client: SharedMockClient::new(trunc_mock),
+        });
+        let trunc_err = trunc_client
+            .parallel_upload(BUCKET, OBJECT)
+            .with_max_concurrency(1)
+            .send(trunc_tmp.path())
+            .await
+            .unwrap_err();
+        assert!(trunc_err.is_serialization(), "{trunc_err:?}");
+        assert_eq!(
+            trunc_err
+                .source()
+                .and_then(|e| e.downcast_ref::<IoError>())
+                .map(IoError::kind),
+            Some(ErrorKind::UnexpectedEof)
+        );
         Ok(())
     }
 }
