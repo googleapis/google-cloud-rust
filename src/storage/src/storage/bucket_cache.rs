@@ -32,7 +32,6 @@ use google_cloud_gax::retry_state::RetryState;
 use lru::{BoundedLruMap, DEFAULT_CAPACITY};
 use metadata::{is_bucket_not_found, jittered_cooldown, parse_bucket_id};
 use std::fmt;
-use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Instant;
@@ -1421,8 +1420,6 @@ mod tests {
         assert!(debug.contains("BucketMetadataCache"), "{debug}");
         drop(cache);
     }
-
-    // --- State machine transitions ---
 
     // --- State machine transitions ---
 
