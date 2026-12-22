@@ -14,6 +14,7 @@
 
 use super::super::tests::TEST_INFO;
 use super::*;
+use crate::observability::attributes::keys::RPC_RESPONSE_STATUS_CODE;
 use crate::observability::{
     ClientRequestAttributes, DurationMetric, RequestRecorder, WithTransportSpan,
 };
@@ -245,25 +246,33 @@ async fn client_error_preserves_destination_precedence() {
 #[derive(Clone, Default)]
 struct Lifecycle(Arc<Mutex<Vec<&'static str>>>);
 
+impl Lifecycle {
+    fn take(&self) -> Vec<&'static str> {
+        std::mem::take(&mut *self.0.lock().unwrap())
+    }
+}
+
 impl Layer<Registry> for Lifecycle {
-    fn on_record(&self, _: &span::Id, values: &span::Record<'_>, _: Context<'_, Registry>) {
+    fn on_record(&self, id: &span::Id, values: &span::Record<'_>, ctx: Context<'_, Registry>) {
+        let grpc = ctx.span(id).unwrap().name() == "grpc.request";
         values.record(&mut |field: &field::Field, _: &dyn fmt::Debug| {
             if matches!(
                 field.name(),
                 GCP_RESOURCE_DESTINATION_ID | GCP_RESOURCE_DESTINATION_LOCATION
-            ) {
+            ) || (grpc && field.name() == RPC_RESPONSE_STATUS_CODE)
+            {
                 self.0.lock().unwrap().push(field.name());
             }
         });
     }
 
     fn on_close(&self, id: span::Id, ctx: Context<'_, Registry>) {
-        if matches!(
-            ctx.span(&id).unwrap().name(),
-            "client_request" | "test_attempt"
-        ) {
-            self.0.lock().unwrap().push("close");
-        }
+        let event = match ctx.span(&id).unwrap().name() {
+            "client_request" | "test_attempt" => "close",
+            "grpc.request" => "grpc.close",
+            _ => return,
+        };
+        self.0.lock().unwrap().push(event);
     }
 }
 
@@ -283,8 +292,7 @@ async fn client_destination_single_writer() -> Result<()> {
     assert!(guard.is_none());
     pending.await?;
     drop(span);
-    assert_eq!(*events.0.lock().unwrap(), ["close"]);
-    events.0.lock().unwrap().clear();
+    assert_eq!(events.take(), ["close"]);
 
     // A reader keeps the cold span open after the request future completes.
     let (span, guard, pending) = crate::client_request_signals!(
@@ -294,12 +302,12 @@ async fn client_destination_single_writer() -> Result<()> {
     let reader = guard.clone().unwrap();
     drop((guard, span));
     pending.await?;
-    assert!(events.0.lock().unwrap().is_empty());
+    assert!(events.take().is_empty());
     drop(reader);
 
     // Assert.
     assert_eq!(
-        *events.0.lock().unwrap(),
+        events.take(),
         [
             GCP_RESOURCE_DESTINATION_ID,
             GCP_RESOURCE_DESTINATION_LOCATION,
@@ -309,35 +317,102 @@ async fn client_destination_single_writer() -> Result<()> {
     Ok(())
 }
 
+#[cfg(feature = "_internal-grpc-client")]
 #[tokio::test]
-async fn transport_backfills_before_close() {
-    // Arrange.
+async fn grpc_request_inherits_deferred_destination() -> anyhow::Result<()> {
+    use super::super::tests::recorded_request_grpc_stub_success;
+
+    // Arrange. Use the real unary client and the same resolver for both spans.
+    let (endpoint, _server) = grpc_server::start_echo_server().await?;
     TestLayer::ensure_max_level_trace();
     let events = Lifecycle::default();
     let _subscriber = tracing::subscriber::set_default(Registry::default().with(events.clone()));
-    let span = tracing::info_span!(
-        "test_attempt",
-        { GCP_RESOURCE_DESTINATION_ID } = field::Empty,
-        { GCP_RESOURCE_DESTINATION_LOCATION } = field::Empty,
+    let log = events.0.clone();
+    let destination = DestinationAttributes::Deferred(Arc::new(move || {
+        log.lock().unwrap().push("resolve");
+        resource()
+    }));
+
+    // Act. Keep the client guard until after the transport attempt has ended.
+    let (span, guard, pending) = crate::client_request_signals!(
+        metric: DurationMetric::new(&TEST_INFO), info: TEST_INFO, method: "Client::echo",
+        destination: destination, recorded_request_grpc_stub_success(&endpoint)
     );
-    let guard = DestinationBackfill::new(span.clone(), Arc::new(resource));
-    let mut attempt =
-        Box::pin(WithTransportSpan::new(span, pending::<Result<()>>()).with_backfill(Some(guard)));
+    pending.await?;
+    drop(span);
 
-    // Act.
-    assert!(futures::poll!(&mut attempt).is_pending());
-    assert!(events.0.lock().unwrap().is_empty());
-    drop(attempt);
-
-    // Assert.
+    // Assert. Dropping the attempt guard at creation would resolve before the RPC status.
     assert_eq!(
-        *events.0.lock().unwrap(),
+        events.take(),
         [
+            RPC_RESPONSE_STATUS_CODE,
+            "resolve",
+            GCP_RESOURCE_DESTINATION_ID,
+            GCP_RESOURCE_DESTINATION_LOCATION,
+            "grpc.close"
+        ]
+    );
+    drop(guard);
+    assert_eq!(
+        events.take(),
+        [
+            "resolve",
             GCP_RESOURCE_DESTINATION_ID,
             GCP_RESOURCE_DESTINATION_LOCATION,
             "close"
         ]
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn transport_backfills_before_close() -> Result<()> {
+    // Arrange.
+    TestLayer::ensure_max_level_trace();
+    let events = Lifecycle::default();
+    let _subscriber = tracing::subscriber::set_default(Registry::default().with(events.clone()));
+    let destination = DestinationAttributes::Deferred(Arc::new(resource));
+    let recorder = RequestRecorder::new(TEST_INFO);
+    recorder.on_client_request(ClientRequestAttributes::default().set_resource_name(LEGACY.into()));
+    recorder.on_resource_destination(destination.clone());
+
+    for completed in [false, true] {
+        let span = tracing::info_span!(
+            "test_attempt",
+            { GCP_RESOURCE_DESTINATION_ID } = field::Empty,
+            { GCP_RESOURCE_DESTINATION_LOCATION } = field::Empty,
+        );
+        let guard = destination.backfill(&span);
+        let inner = async {
+            if !completed {
+                pending::<()>().await;
+            }
+            Ok(())
+        };
+
+        // Act. Drive both the successful poll and the cancellation path in scope.
+        let attempt = WithTransportSpan::new(span, inner).with_backfill(guard);
+        let mut future = Box::pin(recorder.clone().scope(attempt));
+        if completed {
+            future.await?;
+        } else {
+            assert!(futures::poll!(&mut future).is_pending());
+            assert!(events.take().is_empty());
+            drop(future);
+        }
+
+        // Assert. Recording the legacy name during poll would add a second ID write.
+        assert_eq!(
+            events.take(),
+            [
+                GCP_RESOURCE_DESTINATION_ID,
+                GCP_RESOURCE_DESTINATION_LOCATION,
+                "close"
+            ],
+            "completed={completed}"
+        );
+    }
+    Ok(())
 }
 
 #[tokio::test]
