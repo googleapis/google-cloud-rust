@@ -42,6 +42,17 @@ pub enum AppendError {
         row_errors: Vec<RowError>,
     },
 
+    /// Certain rows could not be encoded before sending the request.
+    ///
+    /// No rows in the batch were sent to the service.
+    #[cfg(google_cloud_unstable_bigquery_json_write)]
+    #[non_exhaustive]
+    #[error("cannot encode rows. No rows in the batch were sent. Rows: {row_errors:?}")]
+    InvalidRows {
+        /// The row-level encoding errors.
+        row_errors: Vec<RowError>,
+    },
+
     /// The `AppendRows` stream closed unexpectedly.
     #[error(
         "the `AppendRows` stream closed unexpectedly and the client library could not recover."
@@ -104,8 +115,13 @@ pub enum WriterBuilderError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(google_cloud_unstable_bigquery_json_write)]
+    use crate::model::row_error::RowErrorCode;
     use crate::model::storage_error::StorageErrorCode;
     use google_cloud_gax::error::rpc::{Code, Status};
+    use static_assertions::assert_impl_all;
+
+    assert_impl_all!(AppendError: std::fmt::Debug, std::error::Error, Send, Sync);
 
     #[test]
     fn append_error_rpc_debug() {
@@ -119,6 +135,23 @@ mod tests {
         let fmt = format!("{e}");
         assert!(fmt.contains("operation failed."), "{fmt}");
         assert!(fmt.contains("inner fail"), "{fmt}");
+    }
+
+    #[cfg(google_cloud_unstable_bigquery_json_write)]
+    #[test]
+    fn append_error_invalid_rows_display() {
+        let e = AppendError::InvalidRows {
+            row_errors: vec![
+                RowError::new()
+                    .set_index(2)
+                    .set_code(RowErrorCode::FieldsError)
+                    .set_message("unknown field 'extra'"),
+            ],
+        };
+        let fmt = format!("{e}");
+        assert!(fmt.contains("cannot encode rows"), "{fmt}");
+        assert!(fmt.contains("unknown field 'extra'"), "{fmt}");
+        assert!(std::error::Error::source(&e).is_none());
     }
 
     #[test]

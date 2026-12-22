@@ -23,13 +23,23 @@ pub trait DataFormat: sealed::DataFormat {
     type Rows;
 }
 
+#[cfg(google_cloud_unstable_bigquery_json_write)]
+pub(crate) type RequestError = Vec<crate::model::RowError>;
+#[cfg(not(google_cloud_unstable_bigquery_json_write))]
+pub(crate) type RequestError = std::convert::Infallible;
+
 pub(crate) mod sealed {
+    use super::RequestError;
     use crate::model::AppendRowsRequest;
 
     pub trait DataFormat {
         fn format_name(&self) -> &'static str;
 
-        fn make_request(&self, write_stream: &str, rows: Self::Rows) -> AppendRowsRequest
+        fn make_request(
+            &self,
+            write_stream: &str,
+            rows: Self::Rows,
+        ) -> Result<AppendRowsRequest, RequestError>
         where
             Self: super::DataFormat;
     }
