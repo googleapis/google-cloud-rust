@@ -61,7 +61,7 @@ use std::future::Future;
 /// the first time while an isolated future is polled would cache
 /// `Interest::never()` process-wide and drop future events for the user's
 /// real subscriber. Implementing `max_level_hint()` as `OFF` prevents raising
-/// the process-wide static max level filter.
+/// the process-wide global max level (`LevelFilter::current()`).
 struct NoopSubscriber;
 
 impl tracing::Subscriber for NoopSubscriber {
@@ -122,7 +122,12 @@ fn noop_dispatch() -> tracing::Dispatch {
 /// `fut` are discarded. It also attaches an empty [`opentelemetry::Context`]
 /// so context propagation injects no trace headers, and clears any task-local
 /// `RequestRecorder`. The caller's contexts are restored whenever `fut` yields
-/// or completes. Tasks spawned from `fut` are not isolated.
+/// or completes.
+///
+/// Tasks spawned from `fut`, destructors run if the returned future is dropped
+/// before completion, and OpenTelemetry metrics recorded directly inside `fut`
+/// are not isolated. Call `without_instrumentation` on cloned transport clients
+/// to disable transport metrics as well.
 pub fn with_isolated_telemetry_context<F: Future>(fut: F) -> impl Future<Output = F::Output> {
     use opentelemetry::trace::FutureExt as _;
     use tracing::instrument::WithSubscriber as _;
