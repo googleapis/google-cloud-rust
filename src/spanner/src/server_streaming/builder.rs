@@ -398,13 +398,13 @@ impl RequestBuilder for FetchCacheUpdate {
 /// The underlying transport or stub client target for server streaming operations.
 #[derive(Clone, Debug)]
 pub(crate) enum StreamingTarget {
-    Grpc(Box<GrpcClient>),
+    Grpc(Arc<GrpcClient>),
     Stub(GapicSpanner),
 }
 
-impl From<GrpcClient> for StreamingTarget {
-    fn from(client: GrpcClient) -> Self {
-        Self::Grpc(Box::new(client))
+impl From<Arc<GrpcClient>> for StreamingTarget {
+    fn from(client: Arc<GrpcClient>) -> Self {
+        Self::Grpc(client)
     }
 }
 
@@ -417,7 +417,7 @@ impl From<GapicSpanner> for StreamingTarget {
 impl From<&Channel> for StreamingTarget {
     fn from(channel: &Channel) -> Self {
         match &channel.grpc_client {
-            Some(grpc) => Self::Grpc(Box::new(grpc.clone())),
+            Some(grpc_client) => Self::Grpc(Arc::clone(grpc_client)),
             None => Self::Stub(channel.inner.clone()),
         }
     }
@@ -558,7 +558,9 @@ mod tests {
         }
     }
 
-    async fn create_test_grpc_client_with_mock(mock: MockSpanner) -> (GrpcClient, JoinHandle<()>) {
+    async fn create_test_grpc_client_with_mock(
+        mock: MockSpanner,
+    ) -> (Arc<GrpcClient>, JoinHandle<()>) {
         let (address, server) = spanner_grpc_mock::start("0.0.0.0:0", mock)
             .await
             .expect("mock server should start");
@@ -573,12 +575,11 @@ mod tests {
             .default_channel()
             .expect("channel should exist")
             .grpc_client
-            .clone()
             .expect("grpc client should exist");
         (grpc_client, server)
     }
 
-    async fn create_test_grpc_client() -> (GrpcClient, JoinHandle<()>) {
+    async fn create_test_grpc_client() -> (Arc<GrpcClient>, JoinHandle<()>) {
         create_test_grpc_client_with_mock(MockSpanner::new()).await
     }
 
@@ -1097,6 +1098,24 @@ mod tests {
         assert!(
             matches!(target_from_arc, StreamingTarget::Stub(_)),
             "expected Stub target from &Arc<Channel>"
+        );
+    }
+
+    #[tokio_test_no_panics]
+    async fn streaming_target_from_channel_shares_grpc_client() {
+        let (grpc_client, _server) = create_test_grpc_client().await;
+        let channel = Channel {
+            inner: GapicSpanner::from_stub(MockStreamingStub),
+            grpc_client: Some(Arc::clone(&grpc_client)),
+            channel_id: 1,
+        };
+        let target = StreamingTarget::from(&channel);
+        assert!(
+            matches!(
+                target,
+                StreamingTarget::Grpc(ref target_client) if Arc::ptr_eq(target_client, &grpc_client)
+            ),
+            "expected StreamingTarget::from(&Channel) to share the channel's Arc<GrpcClient>"
         );
     }
 
