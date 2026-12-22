@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use super::multi_stream::MAX_CONCURRENT_STREAMS;
 use crate::RequestOptions;
 use crate::client::Read as ReadClient;
 use crate::error::RowError;
@@ -83,6 +84,7 @@ pub(crate) async fn try_create_read_session(
         .with_options(options.clone())
         .with_idempotency(true)
         .set_parent(format!("projects/{}", job_ref.project_id))
+        .set_max_stream_count(MAX_CONCURRENT_STREAMS as i32)
         .set_read_session(
             ReadSession::new()
                 .set_table(table_path)
@@ -153,6 +155,7 @@ mod tests {
             .times(1)
             .return_once(move |req, opts| {
                 assert_eq!(req.parent, "projects/billing-proj");
+                assert_eq!(req.max_stream_count, MAX_CONCURRENT_STREAMS as i32);
                 assert_eq!(opts.quota_project().as_deref(), Some("quota-proj"));
                 assert_eq!(opts.idempotent(), Some(true));
                 let session_req = req.read_session.expect("read_session must be set");

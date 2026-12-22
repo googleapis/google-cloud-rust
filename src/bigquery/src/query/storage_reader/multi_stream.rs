@@ -24,11 +24,11 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc;
 use tokio::task::JoinSet;
 
-/// Maximum number of Storage Read API streams read concurrently.
-const MAX_CONCURRENT_STREAMS: usize = 16;
+/// Maximum number of Storage Read API streams requested and read concurrently.
+pub(super) const MAX_CONCURRENT_STREAMS: usize = 16;
 
-/// Number of decoded Arrow [`RecordBatch`]es buffered per concurrent stream worker.
-const BATCH_BUFFER_PER_STREAM: usize = 2;
+/// Maximum number of decoded Arrow [`RecordBatch`]es buffered in the channel.
+const MAX_BUFFERED_BATCHES: usize = 8;
 
 /// Reads Arrow [`RecordBatch`]es concurrently from a [`ReadSessionInfo`]'s streams.
 ///
@@ -67,7 +67,7 @@ impl MultiStreamReader {
             };
         }
 
-        let channel_capacity = worker_count.saturating_mul(BATCH_BUFFER_PER_STREAM).max(1);
+        let channel_capacity = worker_count.clamp(1, MAX_BUFFERED_BATCHES);
         let (tx, rx) = mpsc::channel(channel_capacity);
         let queue = Arc::new(Mutex::new(VecDeque::from(session.streams)));
         let session_schema = session.arrow_schema;
