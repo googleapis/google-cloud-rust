@@ -557,7 +557,8 @@ mod tests {
 
         let client = storage_returning_session(session);
 
-        // Act: wrap in a timeout so a clamping regression fails fast instead of hanging.
+        // Act: bound the upload with a timeout so any yielding stall fails fast;
+        // builder unit tests cover the `0` to `1` clamp directly.
         let obj = tokio::time::timeout(
             Duration::from_secs(5),
             client
@@ -1361,12 +1362,16 @@ mod tests {
         let client = storage_returning_session(session);
 
         // Act.
-        let err = client
-            .parallel_upload(BUCKET, OBJECT)
-            .with_max_concurrency(2)
-            .send(b"01234567")
-            .await
-            .unwrap_err();
+        let err = tokio::time::timeout(
+            Duration::from_secs(5),
+            client
+                .parallel_upload(BUCKET, OBJECT)
+                .with_max_concurrency(2)
+                .send(b"01234567"),
+        )
+        .await
+        .expect("upload should fail fast")
+        .expect_err("post-loop drain should return segment error");
 
         // Assert.
         assert_eq!(err.status(), permanent_error().status());
@@ -1452,7 +1457,7 @@ mod tests {
             .with_quota_project("quota-proj")
             .send(b"hello")
             .await
-            .unwrap_err();
+            .expect_err("upload should fail on segment write error");
         assert_eq!(err.status(), permanent_error().status());
         Ok(())
     }
@@ -1479,10 +1484,32 @@ mod tests {
             .parallel_upload(BUCKET, OBJECT)
             .send(b"hello")
             .await
-            .unwrap_err();
+            .expect_err("upload should fail without retrying transient error");
 
         // Assert.
         assert_eq!(err.status(), transient_error().status());
+    }
+
+    struct RecordingSizeSource {
+        total_size: u64,
+        slices: Arc<Mutex<Vec<(u64, u64)>>>,
+    }
+
+    impl ParallelUploadSource for RecordingSizeSource {
+        type SegmentSource = BytesSource;
+        type Error = IoError;
+
+        fn total_size(&self) -> u64 {
+            self.total_size
+        }
+
+        fn slice(&self, offset: u64, len: u64) -> std::result::Result<BytesSource, IoError> {
+            self.slices
+                .lock()
+                .expect("never poisoned")
+                .push((offset, len));
+            Ok(BytesSource::new(Bytes::new()))
+        }
     }
 
     #[tokio::test]
@@ -1492,28 +1519,6 @@ mod tests {
         const GIB: u64 = 1_u64 << 30;
         const SEG_SIZE: u64 = 2 * GIB;
         const TOTAL_SIZE: u64 = 5 * GIB + 123;
-
-        struct OffsetRecordingSource {
-            total_size: u64,
-            slices: Arc<Mutex<Vec<(u64, u64)>>>,
-        }
-
-        impl ParallelUploadSource for OffsetRecordingSource {
-            type SegmentSource = BytesSource;
-            type Error = IoError;
-
-            fn total_size(&self) -> u64 {
-                self.total_size
-            }
-
-            fn slice(&self, offset: u64, len: u64) -> std::result::Result<BytesSource, IoError> {
-                self.slices
-                    .lock()
-                    .expect("never poisoned")
-                    .push((offset, len));
-                Ok(BytesSource::new(Bytes::new()))
-            }
-        }
 
         let slices = Arc::new(Mutex::new(Vec::new()));
         let segments = Arc::new(Mutex::new(Vec::new()));
@@ -1538,7 +1543,7 @@ mod tests {
         session.expect_abort().times(0);
 
         let client = storage_returning_session(session);
-        let source = OffsetRecordingSource {
+        let source = RecordingSizeSource {
             total_size: TOTAL_SIZE,
             slices: Arc::clone(&slices),
         };
@@ -1566,28 +1571,6 @@ mod tests {
     async fn send_u64_max_boundary_sizes() -> anyhow::Result<()> {
         // Arrange & Act (overflow): `u64::MAX / 1` must not overflow `div_ceil`
         // and must abort before slicing.
-        struct SyntheticSizeSource {
-            total_size: u64,
-            slices: Arc<Mutex<Vec<(u64, u64)>>>,
-        }
-
-        impl ParallelUploadSource for SyntheticSizeSource {
-            type SegmentSource = BytesSource;
-            type Error = IoError;
-
-            fn total_size(&self) -> u64 {
-                self.total_size
-            }
-
-            fn slice(&self, offset: u64, len: u64) -> std::result::Result<BytesSource, IoError> {
-                self.slices
-                    .lock()
-                    .expect("never poisoned")
-                    .push((offset, len));
-                Ok(BytesSource::new(Bytes::new()))
-            }
-        }
-
         let overflow_slices = Arc::new(Mutex::new(Vec::new()));
         let mut overflow_session = MockSession::new();
         overflow_session
@@ -1601,12 +1584,12 @@ mod tests {
             .returning(|_, _| Ok(AbortSessionResponse::new()));
         let err = storage_returning_session(overflow_session)
             .parallel_upload(BUCKET, OBJECT)
-            .send_source(SyntheticSizeSource {
+            .send_source(RecordingSizeSource {
                 total_size: u64::MAX,
                 slices: Arc::clone(&overflow_slices),
             })
             .await
-            .unwrap_err();
+            .expect_err("u64::MAX / 1 should exceed i32::MAX segments");
         assert!(err.is_binding(), "{err:?}");
         assert!(overflow_slices.lock().expect("never poisoned").is_empty());
 
@@ -1631,7 +1614,7 @@ mod tests {
         single_session.expect_abort().times(0);
         let obj = storage_returning_session(single_session)
             .parallel_upload(BUCKET, OBJECT)
-            .send_source(SyntheticSizeSource {
+            .send_source(RecordingSizeSource {
                 total_size: u64::MAX,
                 slices: Arc::clone(&single_slices),
             })
@@ -1937,7 +1920,7 @@ mod tests {
         )
         .await
         .expect("upload should fail fast")
-        .unwrap_err();
+        .expect_err("upload should return wire permission denied error");
 
         // Assert.
         assert_eq!(err.status().map(|s| s.code), Some(Code::PermissionDenied));
@@ -1959,7 +1942,7 @@ mod tests {
             .parallel_upload(BUCKET, OBJECT)
             .send(dir.path())
             .await
-            .unwrap_err();
+            .expect_err("directory payload should fail before session creation");
         assert!(dir_err.is_serialization(), "{dir_err:?}");
         assert!(
             dir_err
@@ -1983,10 +1966,12 @@ mod tests {
             .expect_create_object_write_session()
             .times(1)
             .return_once(|_, _, _, _, _, _| Ok(TonicResponse::new(proto_session(8))));
+        // The local read failure may complete before `try_join!` polls `recv`,
+        // so opening `bidi_write_segment` is optional for this failing segment.
         wo_mock
             .expect_bidi_write_segment()
-            .times(1)
-            .return_once(|_, _, mut rx, _, _, _| {
+            .times(0..=1)
+            .returning(|_, _, mut rx, _, _, _| {
                 let (resp_tx, resp_rx) = mpsc::channel(1);
                 tokio::spawn(async move {
                     let _ = read_wire_segment(&mut rx).await;
@@ -2008,11 +1993,13 @@ mod tests {
         let wo_client = Storage::from_stub(TransportStorageStub {
             client: SharedMockClient::new(wo_mock),
         });
-        let wo_err = wo_client
-            .parallel_upload(BUCKET, OBJECT)
-            .send(write_only)
-            .await
-            .unwrap_err();
+        let wo_err = tokio::time::timeout(
+            Duration::from_secs(5),
+            wo_client.parallel_upload(BUCKET, OBJECT).send(write_only),
+        )
+        .await
+        .expect("write-only file upload should fail fast")
+        .expect_err("write-only file payload should fail on segment read");
         assert!(wo_err.is_serialization(), "{wo_err:?}");
         assert!(
             wo_err
@@ -2030,6 +2017,8 @@ mod tests {
         let trunc_handle = std::fs::OpenOptions::new()
             .write(true)
             .open(trunc_tmp.path())?;
+        let trunc_completed = Arc::new(Mutex::new(BTreeMap::new()));
+        let trunc_completed_clone = Arc::clone(&trunc_completed);
 
         let mut trunc_mock = MockTestClient::new();
         trunc_mock
@@ -2041,16 +2030,19 @@ mod tests {
                 trunc_handle.set_len(4).expect("truncate file");
                 Ok(TonicResponse::new(proto_session(4)))
             });
+        // Segment 1 always opens a stream and completes; segment 2's read error
+        // may complete before `try_join!` polls `recv`, making its stream optional.
         trunc_mock
             .expect_bidi_write_segment()
-            .times(2)
-            .returning(|_, _, mut rx, _, _, _| {
+            .times(1..=2)
+            .returning(move |_, _, mut rx, _, _, _| {
+                let completed = Arc::clone(&trunc_completed_clone);
                 let (resp_tx, resp_rx) = mpsc::channel(1);
                 tokio::spawn(async move {
                     if let Some((num, bytes)) = read_wire_segment(&mut rx).await {
-                        let _ = resp_tx
-                            .send(Ok(segment_response(num, bytes.len() as i64)))
-                            .await;
+                        let len = bytes.len() as i64;
+                        completed.lock().expect("never poisoned").insert(num, bytes);
+                        let _ = resp_tx.send(Ok(segment_response(num, len))).await;
                     } else {
                         resp_tx.closed().await;
                     }
@@ -2069,12 +2061,16 @@ mod tests {
         let trunc_client = Storage::from_stub(TransportStorageStub {
             client: SharedMockClient::new(trunc_mock),
         });
-        let trunc_err = trunc_client
-            .parallel_upload(BUCKET, OBJECT)
-            .with_max_concurrency(1)
-            .send(trunc_tmp.path())
-            .await
-            .unwrap_err();
+        let trunc_err = tokio::time::timeout(
+            Duration::from_secs(5),
+            trunc_client
+                .parallel_upload(BUCKET, OBJECT)
+                .with_max_concurrency(1)
+                .send(trunc_tmp.path()),
+        )
+        .await
+        .expect("truncated file upload should fail fast")
+        .expect_err("truncated file payload should fail with unexpected EOF");
         assert!(trunc_err.is_serialization(), "{trunc_err:?}");
         assert_eq!(
             trunc_err
@@ -2082,6 +2078,12 @@ mod tests {
                 .and_then(|e| e.downcast_ref::<IoError>())
                 .map(IoError::kind),
             Some(ErrorKind::UnexpectedEof)
+        );
+        let got_trunc = trunc_completed.lock().expect("never poisoned");
+        assert_eq!(got_trunc.len(), 1);
+        assert_eq!(
+            got_trunc.get(&1).map(Vec::as_slice),
+            Some(b"0123".as_slice())
         );
         Ok(())
     }

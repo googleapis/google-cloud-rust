@@ -757,7 +757,11 @@ mod tests {
         let mut seg = source.slice(0, 5)?;
 
         // Act.
-        let err = seg.next().await.transpose().unwrap_err();
+        let err = seg
+            .next()
+            .await
+            .transpose()
+            .expect_err("reading from a write-only file handle should fail");
 
         // Assert.
         #[cfg(unix)]
