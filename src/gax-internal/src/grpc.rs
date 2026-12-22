@@ -108,9 +108,11 @@ impl Client {
     ///
     /// Clears tracing attributes and disables transport metric recording while
     /// preserving the underlying gRPC channel, credentials, policies,
-    /// extensions, and any configured `AttemptInterceptor`. Client libraries
-    /// can clone an instrumented client and call this method for internal
-    /// metadata lookups that must not emit transport spans, logs, or metrics.
+    /// extensions, and any configured `AttemptInterceptor`. Hooks on a
+    /// preserved `AttemptInterceptor` still run and may emit their own
+    /// telemetry. Client libraries can clone an instrumented client and call
+    /// this method for internal metadata lookups that must not emit transport
+    /// spans, logs, or metrics.
     ///
     /// Outbound requests still propagate ambient `traceparent` headers and
     /// update any active `RequestRecorder` in the current task. Wrap requests

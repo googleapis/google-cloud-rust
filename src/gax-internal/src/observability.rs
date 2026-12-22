@@ -122,7 +122,7 @@ fn noop_dispatch() -> tracing::Dispatch {
 /// `fut` are discarded. It also attaches an empty [`opentelemetry::Context`]
 /// so context propagation injects no trace headers, and clears any task-local
 /// `RequestRecorder`. The caller's contexts are restored whenever `fut` yields
-/// or completes.
+/// or completes. Tasks spawned from `fut` are not isolated.
 pub fn with_isolated_telemetry_context<F: Future>(fut: F) -> impl Future<Output = F::Output> {
     use opentelemetry::trace::FutureExt as _;
     use tracing::instrument::WithSubscriber as _;
