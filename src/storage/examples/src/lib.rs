@@ -857,7 +857,7 @@ pub async fn run_client_examples(buckets: &mut Vec<String>) -> anyhow::Result<()
 ///
 /// GCS enforces project-level rate limits on bucket creation (at most one
 /// bucket every 2 seconds) and bucket mutations (at most once per second):
-/// https://cloud.google.com/storage/quotas
+/// <https://cloud.google.com/storage/quotas>
 pub fn test_backoff_policy() -> ExponentialBackoff {
     const BUCKET_CREATION_DELAY: Duration = Duration::from_secs(2);
     const BUCKET_MUTATION_DELAY: Duration = Duration::from_secs(1);
@@ -881,11 +881,10 @@ pub fn test_retry_policy() -> impl RetryPolicy {
     RetryableErrors.with_time_limit(Duration::from_secs(300))
 }
 
-/// Returns a [`StorageControl`] client builder pre-configured with tracing,
-/// [`test_backoff_policy()`], and [`test_retry_policy()`].
+/// Returns a [`StorageControl`] client builder pre-configured with
+/// [`test_backoff_policy()`] and [`test_retry_policy()`].
 pub fn test_control_builder() -> google_cloud_storage::builder::storage_control::ClientBuilder {
     StorageControl::builder()
-        .with_tracing()
         .with_backoff_policy(test_backoff_policy())
         .with_retry_policy(test_retry_policy())
 }
@@ -945,7 +944,7 @@ async fn create_bucket_kms_key(
 
 pub async fn create_test_bucket() -> anyhow::Result<(StorageControl, Bucket)> {
     let project_id = std::env::var("GOOGLE_CLOUD_PROJECT")?;
-    let client = test_control_builder().build().await?;
+    let client = test_control_builder().with_tracing().build().await?;
     cleanup_stale_buckets(&client, &project_id).await;
 
     let bucket_id = crate::random_bucket_id();
@@ -976,7 +975,7 @@ pub async fn create_test_hns_bucket_in_location(
     location: &str,
 ) -> anyhow::Result<(StorageControl, Bucket)> {
     let project_id = std::env::var("GOOGLE_CLOUD_PROJECT")?;
-    let client = test_control_builder().build().await?;
+    let client = test_control_builder().with_tracing().build().await?;
     cleanup_stale_buckets(&client, &project_id).await;
 
     let bucket_id = crate::random_bucket_id();
@@ -1004,7 +1003,7 @@ pub async fn create_test_hns_bucket_in_location(
 
 pub async fn create_test_rapid_bucket() -> anyhow::Result<(StorageControl, Bucket)> {
     let project_id = std::env::var("GOOGLE_CLOUD_PROJECT")?;
-    let client = test_control_builder().build().await?;
+    let client = test_control_builder().with_tracing().build().await?;
     cleanup_stale_buckets(&client, &project_id).await;
 
     let (_, create) = create_rapid_bucket(&client, &project_id).await?;
