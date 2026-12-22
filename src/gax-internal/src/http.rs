@@ -1018,10 +1018,8 @@ mod tests {
     #[tokio::test]
     async fn reqwest_client_without_instrumentation() -> anyhow::Result<()> {
         // Arrange.
-        use google_cloud_test_utils::test_layer::TestLayer;
-        use opentelemetry_sdk::metrics::{
-            InMemoryMetricExporter, PeriodicReader, SdkMeterProvider,
-        };
+        use crate::observability::SignalProviders;
+        use google_cloud_gax::retry_policy::NeverRetry;
 
         let server = Server::run();
         server.expect(
@@ -1042,21 +1040,35 @@ mod tests {
         );
         server.expect(
             Expectation::matching(all_of![
+                request::method_path("GET", "/uninstrumented-err"),
+                request::headers(contains(("x-goog-api-client", any()))),
+            ])
+            .times(1)
+            .respond_with(status_code(400).body("bad request")),
+        );
+        server.expect(
+            Expectation::matching(all_of![
                 request::method_path("GET", "/instrumented-exec"),
                 request::headers(contains(("x-goog-api-client", any()))),
             ])
             .times(1)
             .respond_with(status_code(200).body("{}")),
         );
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path("GET", "/instrumented-err"),
+                request::headers(contains(("x-goog-api-client", any()))),
+            ])
+            .times(1)
+            .respond_with(status_code(400).body("bad request")),
+        );
 
-        let exporter = InMemoryMetricExporter::default();
-        let provider = SdkMeterProvider::builder()
-            .with_reader(PeriodicReader::builder(exporter.clone()).build())
-            .build();
+        let signals = SignalProviders::new();
 
         let mut config = ClientConfig::default();
         config.cred = Some(Anonymous::new().build());
         config.tracing = true;
+        config.retry_policy = Some(Arc::new(NeverRetry));
         config.extensions.insert(crate::api_header::XGoogApiClient {
             name: "storage",
             library_type: crate::api_header::GCCL,
@@ -1066,18 +1078,18 @@ mod tests {
         let mut instrumented = ReqwestClient::new(config, &server.url_str("/"))
             .await?
             .with_instrumentation(&TEST_INSTRUMENTATION_INFO);
+        assert!(instrumented.instrumentation.is_some(), "{instrumented:?}");
+        assert!(instrumented._tracing_enabled, "{instrumented:?}");
+        assert!(instrumented.transport_metric.is_some(), "{instrumented:?}");
         instrumented.transport_metric =
             Some(crate::observability::TransportMetric::new_with_provider(
                 &TEST_INSTRUMENTATION_INFO,
-                Arc::new(provider.clone()),
+                Arc::new(signals.metric_provider.clone()),
             ));
 
         let uninstrumented = instrumented.clone().without_instrumentation();
 
         // Verify instrumentation fields are cleared while transport config stays intact.
-        assert!(instrumented.instrumentation.is_some(), "{instrumented:?}");
-        assert!(instrumented._tracing_enabled, "{instrumented:?}");
-        assert!(instrumented.transport_metric.is_some(), "{instrumented:?}");
         assert!(
             uninstrumented.instrumentation.is_none(),
             "{uninstrumented:?}"
@@ -1097,9 +1109,7 @@ mod tests {
                 .is_some()
         );
 
-        let guard = TestLayer::initialize();
-
-        // Act: run both plain HTTP and execute() paths on the uninstrumented clone first.
+        // Act: run plain HTTP, succeeding execute(), and failing execute() on uninstrumented.
         let recorder = RequestRecorder::new(TEST_INSTRUMENTATION_INFO);
         let plain_resp = recorder
             .clone()
@@ -1124,14 +1134,52 @@ mod tests {
             .await?;
         assert_eq!(exec_resp.into_body(), wkt::Empty::default());
 
-        // Assert: zero attempt spans and zero transport metrics from the uninstrumented clone.
-        let captured = TestLayer::capture(&guard);
-        assert!(
-            !captured.iter().any(|s| s.name == "http_request"),
-            "expected no http_request spans from uninstrumented client: {captured:?}"
+        let uninstrumented_err: Result<Response<wkt::Empty>> = recorder
+            .clone()
+            .scope(async {
+                let builder = uninstrumented.builder(Method::GET, "uninstrumented-err".to_string());
+                uninstrumented
+                    .execute(builder, None::<NoBody>, RequestOptions::default())
+                    .await
+            })
+            .await;
+        assert_eq!(
+            uninstrumented_err.as_ref().unwrap_err().http_status_code(),
+            Some(400),
+            "{uninstrumented_err:?}"
         );
-        provider.force_flush()?;
-        let metrics = exporter.get_finished_metrics()?;
+
+        // Assert: zero gax-internal spans, logs, and metrics from the uninstrumented clone.
+        signals.force_flush()?;
+        let spans = signals.trace_exporter.get_finished_spans()?;
+        let gax_spans: Vec<_> = spans
+            .iter()
+            .filter(|s| {
+                s.attributes.iter().any(|kv| {
+                    kv.key.as_str() == "target"
+                        && kv.value.as_str().starts_with("google_cloud_gax_internal")
+                })
+            })
+            .collect();
+        assert!(
+            gax_spans.is_empty(),
+            "expected no gax-internal spans from uninstrumented client: {gax_spans:?}"
+        );
+        let logs = signals.logs_exporter.get_emitted_logs()?;
+        let gax_logs: Vec<_> = logs
+            .iter()
+            .filter(|r| {
+                r.record.target().is_some_and(|t| {
+                    t == "experimental.transport.request"
+                        || t.starts_with("google_cloud_gax_internal")
+                })
+            })
+            .collect();
+        assert!(
+            gax_logs.is_empty(),
+            "expected no gax-internal logs from uninstrumented client: {gax_logs:?}"
+        );
+        let metrics = signals.metric_exporter.get_finished_metrics()?;
         let has_attempt_metric = metrics
             .iter()
             .flat_map(|r| r.scope_metrics())
@@ -1142,8 +1190,9 @@ mod tests {
             "expected no transport metrics from uninstrumented client: {metrics:?}"
         );
 
-        // Act & Assert (falsifiability): the original instrumented client still emits both.
+        // Act & Assert (falsifiability): original instrumented client emits spans, logs, metrics.
         let instrumented_resp: Response<wkt::Empty> = recorder
+            .clone()
             .scope(async {
                 let builder = instrumented.builder(Method::GET, "instrumented-exec".to_string());
                 instrumented
@@ -1153,13 +1202,50 @@ mod tests {
             .await?;
         assert_eq!(instrumented_resp.into_body(), wkt::Empty::default());
 
-        let captured = TestLayer::capture(&guard);
-        assert!(
-            captured.iter().any(|s| s.name == "http_request"),
-            "expected http_request span from original instrumented client: {captured:?}"
+        let instrumented_err: Result<Response<wkt::Empty>> = recorder
+            .scope(async {
+                let builder = instrumented.builder(Method::GET, "instrumented-err".to_string());
+                instrumented
+                    .execute(builder, None::<NoBody>, RequestOptions::default())
+                    .await
+            })
+            .await;
+        assert_eq!(
+            instrumented_err.as_ref().unwrap_err().http_status_code(),
+            Some(400),
+            "{instrumented_err:?}"
         );
-        provider.force_flush()?;
-        let metrics = exporter.get_finished_metrics()?;
+
+        signals.force_flush()?;
+        let spans = signals.trace_exporter.get_finished_spans()?;
+        assert!(
+            spans.iter().any(|s| {
+                s.attributes.iter().any(|kv| {
+                    kv.key.as_str() == "target"
+                        && kv.value.as_str()
+                            == "google_cloud_gax_internal::observability::http_tracing"
+                })
+            }),
+            "expected HTTP attempt span from original instrumented client: {spans:?}"
+        );
+        let logs = signals.logs_exporter.get_emitted_logs()?;
+        assert!(
+            logs.iter().any(|r| {
+                r.record
+                    .target()
+                    .is_some_and(|t| t == "experimental.transport.request")
+            }),
+            "expected transport error log from original instrumented client: {logs:?}"
+        );
+        assert!(
+            logs.iter().any(|r| {
+                r.record
+                    .target()
+                    .is_some_and(|t| t == "google_cloud_gax_internal::observability::errors")
+            }),
+            "expected span error log from original instrumented client: {logs:?}"
+        );
+        let metrics = signals.metric_exporter.get_finished_metrics()?;
         let has_attempt_metric = metrics
             .iter()
             .flat_map(|r| r.scope_metrics())

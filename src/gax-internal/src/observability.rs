@@ -42,6 +42,12 @@ pub use client_signals::{
     WithClientMetric, WithClientSpan, WithTransportLogging, WithTransportMetric, WithTransportSpan,
 };
 
+#[cfg(all(
+    test,
+    any(feature = "_internal-http-client", feature = "_internal-grpc-client")
+))]
+pub(crate) use client_signals::SignalProviders;
+
 #[doc(hidden)]
 pub use attributes::{GCP_CLIENT_REPO_GOOGLEAPIS, SCHEMA_URL_VALUE};
 
@@ -193,11 +199,11 @@ mod tests {
                 "expected caller context to inject traceparent: {caller_headers:?}"
             );
 
-            let out = with_isolated_telemetry_context(async {
+            let mut isolated = std::pin::pin!(with_isolated_telemetry_context(async {
                 assert!(tracing::Span::current().is_none());
                 assert!(!Context::current().has_active_span());
                 let inner_span = tracing::info_span!("inner_isolated_span");
-                assert!(inner_span.is_none());
+                assert!(inner_span.is_disabled());
 
                 let mut before_yield_headers = HeaderMap::new();
                 propagation::inject_context(&tracing::Span::current(), &mut before_yield_headers);
@@ -206,7 +212,8 @@ mod tests {
                     "unexpected traceparent before yield: {before_yield_headers:?}"
                 );
 
-                // Yield once to verify isolation persists across polls.
+                // Yield once to verify caller contexts restore between polls and
+                // isolation persists when resumed.
                 tokio::task::yield_now().await;
 
                 assert!(tracing::Span::current().is_none());
@@ -219,8 +226,20 @@ mod tests {
                 );
 
                 42_u32
-            })
-            .await;
+            }));
+
+            // First poll yields; caller contexts must already be restored while suspended.
+            assert!(futures::poll!(isolated.as_mut()).is_pending());
+            assert!(!tracing::Span::current().is_none());
+            assert!(Context::current().has_active_span());
+            let mut suspended_headers = HeaderMap::new();
+            propagation::inject_context(&tracing::Span::current(), &mut suspended_headers);
+            assert!(
+                suspended_headers.contains_key("traceparent"),
+                "expected caller context restored on yield: {suspended_headers:?}"
+            );
+
+            let out = isolated.await;
 
             // Confirm caller contexts are restored after isolation.
             assert!(!tracing::Span::current().is_none());
@@ -267,12 +286,14 @@ mod tests {
         let result: google_cloud_gax::Result<()> = recorder
             .scope(async {
                 assert!(RequestRecorder::current().is_some());
-                with_isolated_telemetry_context(async {
+                let mut isolated = std::pin::pin!(with_isolated_telemetry_context(async {
                     assert!(RequestRecorder::current().is_none());
                     tokio::task::yield_now().await;
                     assert!(RequestRecorder::current().is_none());
-                })
-                .await;
+                }));
+                assert!(futures::poll!(isolated.as_mut()).is_pending());
+                assert!(RequestRecorder::current().is_some());
+                isolated.await;
                 assert!(RequestRecorder::current().is_some());
                 Ok(())
             })

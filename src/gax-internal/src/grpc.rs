@@ -887,21 +887,21 @@ mod tests {
     #[tokio::test]
     async fn client_without_instrumentation() -> TestResult {
         // Arrange.
-        use crate::observability::{RequestRecorder, TransportMetric};
+        use crate::observability::{RequestRecorder, SignalProviders, TransportMetric};
         use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
+        use google_cloud_gax::error::rpc::Code;
         use google_cloud_gax::retry_policy::NeverRetry;
         use grpc_server::google::test::v1::{EchoRequest, EchoResponse};
-        use opentelemetry::trace::TracerProvider;
-        use opentelemetry_appender_tracing::layer::OpenTelemetryTracingBridge;
-        use opentelemetry_sdk::logs::{InMemoryLogExporter, SdkLoggerProvider, SimpleLogProcessor};
-        use opentelemetry_sdk::metrics::{
-            InMemoryMetricExporter, PeriodicReader, SdkMeterProvider,
-        };
-        use opentelemetry_sdk::trace::{
-            InMemorySpanExporter, SdkTracerProvider, SimpleSpanProcessor,
-        };
-        use tracing_subscriber::Registry;
-        use tracing_subscriber::layer::SubscriberExt;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        #[derive(Debug)]
+        struct CountingInterceptor(Arc<AtomicUsize>);
+
+        impl AttemptInterceptor for CountingInterceptor {
+            fn intercept(&self, _headers: &mut HeaderMap, _attempt: u32) {
+                self.0.fetch_add(1, Ordering::Relaxed);
+            }
+        }
 
         static TEST_INFO: InstrumentationClientInfo = InstrumentationClientInfo {
             service_name: "test-service",
@@ -910,29 +910,8 @@ mod tests {
             default_host: "example.com",
         };
 
-        crate::observability::propagation::tests::ensure_otel_callsites_registered();
         let (endpoint, _server) = grpc_server::start_echo_server().await?;
-
-        let trace_exporter = InMemorySpanExporter::default();
-        let trace_provider = SdkTracerProvider::builder()
-            .with_span_processor(SimpleSpanProcessor::new(trace_exporter.clone()))
-            .build();
-        let logs_exporter = InMemoryLogExporter::default();
-        let logs_provider = SdkLoggerProvider::builder()
-            .with_log_processor(SimpleLogProcessor::new(logs_exporter.clone()))
-            .build();
-        let metric_exporter = InMemoryMetricExporter::default();
-        let metric_provider = SdkMeterProvider::builder()
-            .with_reader(PeriodicReader::builder(metric_exporter.clone()).build())
-            .build();
-        let _guard = tracing::subscriber::set_default(
-            Registry::default()
-                .with(OpenTelemetryTracingBridge::new(&logs_provider))
-                .with(
-                    tracing_opentelemetry::layer()
-                        .with_tracer(trace_provider.tracer("test-grpc-uninstrumented")),
-                ),
-        );
+        let signals = SignalProviders::new();
 
         let mut config = crate::options::ClientConfig::default();
         config.tracing = true;
@@ -947,22 +926,28 @@ mod tests {
 
         let mut instrumented =
             Client::new_with_instrumentation(config, &endpoint, &TEST_INFO).await?;
-        instrumented.metric =
-            TransportMetric::new_with_provider(&TEST_INFO, Arc::new(metric_provider.clone()));
-
-        let uninstrumented = instrumented.clone().without_instrumentation();
-
-        // Verify tracing attributes and transport metric are disabled while config stays intact.
         assert!(
             instrumented.tracing_attributes.is_some(),
             "{instrumented:?}"
         );
         assert!(instrumented.metric.is_enabled(), "{instrumented:?}");
+        instrumented.metric = TransportMetric::new_with_provider(
+            &TEST_INFO,
+            Arc::new(signals.metric_provider.clone()),
+        );
+        let intercept_count = Arc::new(AtomicUsize::new(0));
+        instrumented
+            .set_attempt_interceptor(Arc::new(CountingInterceptor(intercept_count.clone())));
+
+        let uninstrumented = instrumented.clone().without_instrumentation();
+
+        // Verify tracing attributes and transport metric are disabled while config stays intact.
         assert!(
             uninstrumented.tracing_attributes.is_none(),
             "{uninstrumented:?}"
         );
         assert!(!uninstrumented.metric.is_enabled(), "{uninstrumented:?}");
+        assert!(uninstrumented.attempt_interceptor.is_some());
         assert!(
             uninstrumented
                 .extensions
@@ -1024,13 +1009,20 @@ mod tests {
                     .await
             })
             .await;
-        assert!(uninstrumented_err.is_err(), "{uninstrumented_err:?}");
+        assert_eq!(
+            uninstrumented_err
+                .as_ref()
+                .unwrap_err()
+                .status()
+                .map(|s| s.code),
+            Some(Code::InvalidArgument),
+            "{uninstrumented_err:?}"
+        );
+        assert_eq!(intercept_count.load(Ordering::Relaxed), 2);
 
         // Assert: zero gax-internal spans, metrics, and error logs from uninstrumented.
-        trace_provider.force_flush()?;
-        logs_provider.force_flush()?;
-        metric_provider.force_flush()?;
-        let spans = trace_exporter.get_finished_spans()?;
+        signals.force_flush()?;
+        let spans = signals.trace_exporter.get_finished_spans()?;
         let gax_spans: Vec<_> = spans
             .iter()
             .filter(|s| {
@@ -1046,7 +1038,7 @@ mod tests {
             gax_spans.is_empty(),
             "expected no gax-internal spans from uninstrumented client: {gax_spans:?}"
         );
-        let logs = logs_exporter.get_emitted_logs()?;
+        let logs = signals.logs_exporter.get_emitted_logs()?;
         let gax_logs: Vec<_> = logs
             .iter()
             .filter(|r| {
@@ -1060,7 +1052,7 @@ mod tests {
             gax_logs.is_empty(),
             "expected no gax-internal logs from uninstrumented client: {gax_logs:?}"
         );
-        let metrics = metric_exporter.get_finished_metrics()?;
+        let metrics = signals.metric_exporter.get_finished_metrics()?;
         let has_attempt_metric = metrics
             .iter()
             .flat_map(|r| r.scope_metrics())
@@ -1103,21 +1095,26 @@ mod tests {
                     .await
             })
             .await;
-        assert!(instrumented_err.is_err(), "{instrumented_err:?}");
+        assert_eq!(
+            instrumented_err
+                .as_ref()
+                .unwrap_err()
+                .status()
+                .map(|s| s.code),
+            Some(Code::InvalidArgument),
+            "{instrumented_err:?}"
+        );
 
-        drop(_guard);
-        trace_provider.force_flush()?;
-        logs_provider.force_flush()?;
-        metric_provider.force_flush()?;
+        signals.force_flush()?;
 
-        let spans = trace_exporter.get_finished_spans()?;
+        let spans = signals.trace_exporter.get_finished_spans()?;
         assert!(
             spans
                 .iter()
                 .any(|s| s.name.as_ref() == "google.test.v1.EchoService/Echo"),
             "expected gRPC span from original instrumented client: {spans:?}"
         );
-        let logs = logs_exporter.get_emitted_logs()?;
+        let logs = signals.logs_exporter.get_emitted_logs()?;
         assert!(
             logs.iter().any(|r| {
                 r.record
@@ -1134,7 +1131,7 @@ mod tests {
             }),
             "expected span error log from original instrumented client: {logs:?}"
         );
-        let metrics = metric_exporter.get_finished_metrics()?;
+        let metrics = signals.metric_exporter.get_finished_metrics()?;
         let has_attempt_metric = metrics
             .iter()
             .flat_map(|r| r.scope_metrics())
@@ -1181,10 +1178,10 @@ mod tests {
         config.retry_policy = Some(Arc::new(NeverRetry));
 
         let mut client = Client::new_with_instrumentation(config, &endpoint, &TEST_INFO).await?;
-        client.metric =
-            TransportMetric::new_with_provider(&TEST_INFO, Arc::new(metric_provider.clone()));
         assert!(client.tracing_attributes.is_none(), "{client:?}");
         assert!(client.metric.is_enabled(), "{client:?}");
+        client.metric =
+            TransportMetric::new_with_provider(&TEST_INFO, Arc::new(metric_provider.clone()));
 
         let recorder = RequestRecorder::new(TEST_INFO);
         let mut extensions = tonic::Extensions::new();

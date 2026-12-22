@@ -32,6 +32,9 @@ pub use with_transport_logging::WithTransportLogging;
 pub use with_transport_metric::WithTransportMetric;
 pub use with_transport_span::WithTransportSpan;
 
+#[cfg(test)]
+pub(crate) use tests::SignalProviders;
+
 /// Creates a [Span] and decorated future for a client request.
 ///
 /// # Parameters

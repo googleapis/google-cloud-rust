@@ -339,8 +339,8 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test(start_paused = true)]
-    async fn disabled_metric_records_nothing() -> anyhow::Result<()> {
+    #[tokio::test]
+    async fn disabled_metric_is_noop() -> anyhow::Result<()> {
         // Arrange.
         let metric = TransportMetric::new(None);
         assert!(!metric.is_enabled(), "{metric:?}");
@@ -351,18 +351,17 @@ mod tests {
             "https://example.com/v1/projects/p/topics/t".parse()?,
         );
         recorder.on_http_request(&request);
-        tokio::time::sleep(DELAY).await;
         let err =
             google_cloud_gax::error::Error::http(503, http::HeaderMap::new(), bytes::Bytes::new());
 
         // Act.
-        let _ = recorder
+        recorder
             .scope(async {
                 metric.with_recorder_ok(1);
                 metric.with_recorder_error(&err, 1);
                 Ok(())
             })
-            .await;
+            .await?;
 
         Ok(())
     }
