@@ -146,7 +146,7 @@ where
 impl<F> PinnedDrop for WithTransportSpan<F> {
     fn drop(self: Pin<&mut Self>) {
         let this = self.project();
-        // Resolve on completion or cancellation while the attempt span is still open.
+        // Record the destination before marking an unfinished attempt as cancelled.
         drop(this.backfill.take());
         if !*this.completed {
             this.span.record(OTEL_STATUS_CODE, otel_status_codes::ERROR);
