@@ -457,12 +457,15 @@ impl BucketMetadataCache {
     /// When `err` matches [`is_bucket_not_found`]:
     /// - `Ready` is evicted back to `Absent` so recreated buckets refetch
     ///   immediately with a fresh generation token.
-    /// - `InFlight`, `Cooldown`, `PermanentFallback`, and
-    ///   `NegativeNoQuotaProject` transition to `NotFoundCooldown` with a new
-    ///   generation token (and any active `InFlight` fetch is aborted),
-    ///   preventing stale pre-deletion `200 OK` resurrection and repeated
-    ///   `GetBucket` storms on nonexistent buckets while [`Self::on_foreground_success`]
-    ///   still restores immediate refetch on recreation.
+    /// - `PermanentFallback` and `NotFoundCooldown` stay unchanged, preserving
+    ///   the zero-retry contract for client-default `403`s and avoiding
+    ///   `GetBucket` storms on nonexistent buckets.
+    /// - `InFlight`, `Cooldown`, and `NegativeNoQuotaProject` transition to
+    ///   `NotFoundCooldown` with a new generation token (and any active
+    ///   `InFlight` fetch is aborted), preventing stale pre-deletion `200 OK`
+    ///   resurrection and repeated `GetBucket` storms while
+    ///   [`Self::on_foreground_success`] still restores immediate refetch on
+    ///   recreation.
     pub(crate) fn on_foreground_error(&self, raw_bucket: &str, err: &Error) {
         if !is_bucket_not_found(err) {
             return;
@@ -475,11 +478,13 @@ impl BucketMetadataCache {
                 return;
             };
             let evict_to_absent = match state.entries.get(bucket_id).map(|e| &e.state) {
-                None | Some(EntryState::NotFoundCooldown { .. }) => return,
+                None
+                | Some(EntryState::NotFoundCooldown { .. } | EntryState::PermanentFallback) => {
+                    return;
+                }
                 Some(EntryState::Ready(_)) => true,
                 Some(
                     EntryState::InFlight { .. }
-                    | EntryState::PermanentFallback
                     | EntryState::Cooldown { .. }
                     | EntryState::NegativeNoQuotaProject { .. },
                 ) => false,
@@ -1042,7 +1047,7 @@ mod tests {
             LookupResult::Fallback
         );
 
-        // Foreground success clears NotFoundCooldown back to Absent (advancing gen).
+        // Foreground success clears NotFoundCooldown back to Absent.
         cache.on_foreground_success("projects/_/buckets/recreated");
 
         // Stale pre-deletion 200 OK arriving while Absent does NOT resurrect.
@@ -2321,12 +2326,11 @@ mod tests {
 
     #[tokio::test]
     async fn test_foreground_404_moves_non_ready_entries_to_not_found_cooldown() {
-        // Arrange: seed Cooldown (503), PermanentFallback (403), and
-        // NegativeNoQuotaProject (400), then hit foreground bucket-404 on each.
+        // Arrange: seed Cooldown (503) and NegativeNoQuotaProject (400), then
+        // hit foreground bucket-404 on each.
         type ErrorFactory = fn() -> Error;
-        let cases: [(&str, ErrorFactory); 3] = [
+        let cases: [(&str, ErrorFactory); 2] = [
             ("cooldown", || http_error(503, "unavailable")),
-            ("permanent fallback", || http_error(403, "forbidden")),
             ("negative no quota", || http_error(400, "requester pays")),
         ];
 
@@ -2358,11 +2362,15 @@ mod tests {
             drain_in_flight(&cache).await;
             assert_eq!(calls.load(Ordering::SeqCst), 1, "{label}");
 
-            // Act: foreground bucket-404 transitions to NotFoundCooldown instead
-            // of Absent, preventing immediate GetBucket storms.
-            let gen_before = {
+            // Act: foreground bucket-404 transitions to NotFoundCooldown with
+            // a higher slot generation instead of Absent.
+            let entry_gen_before = {
                 let state = cache.inner.lock().expect("lock unpoisoned");
-                state.next_generation
+                state
+                    .entries
+                    .get("non-ready")
+                    .expect("seeded entry exists")
+                    .generation
             };
             cache.on_foreground_error(
                 "projects/_/buckets/non-ready",
@@ -2370,12 +2378,13 @@ mod tests {
             );
             {
                 let state = cache.inner.lock().expect("lock unpoisoned");
-                assert!(state.next_generation > gen_before, "{label}");
+                let entry = state
+                    .entries
+                    .get("non-ready")
+                    .expect("NotFoundCooldown entry exists");
+                assert!(entry.generation > entry_gen_before, "{label}");
                 assert!(
-                    matches!(
-                        state.entries.get("non-ready").map(|e| &e.state),
-                        Some(EntryState::NotFoundCooldown { .. })
-                    ),
+                    matches!(entry.state, EntryState::NotFoundCooldown { .. }),
                     "{label}"
                 );
             }
@@ -2406,6 +2415,55 @@ mod tests {
                 "{label}"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn test_permanent_fallback_stays_sticky_on_foreground_bucket_404() {
+        // Arrange: client-default 403 seeds PermanentFallback.
+        let clock = FakeClock::new();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let calls_for_fetcher = Arc::clone(&calls);
+        let cache = BucketMetadataCache::with_capacity_and_clock(
+            DEFAULT_CAPACITY,
+            move |_bucket_id, _quota| {
+                let calls = Arc::clone(&calls_for_fetcher);
+                async move {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    Err(http_error(403, "forbidden"))
+                }
+            },
+            clock.clock_fn(),
+        );
+
+        assert_eq!(
+            cache.lookup("projects/_/buckets/sticky-403", None),
+            LookupResult::InFlight
+        );
+        drain_in_flight(&cache).await;
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+        // Act: foreground bucket-404, foreground success, and +3600s elapsed.
+        cache.on_foreground_error(
+            "projects/_/buckets/sticky-403",
+            &grpc_error(Code::NotFound, "Bucket sticky-403 not found"),
+        );
+        cache.on_foreground_success("projects/_/buckets/sticky-403");
+        clock.advance(Duration::from_secs(3600));
+
+        // Assert: PermanentFallback stays unchanged with zero retries.
+        let want = BucketInfo {
+            project_number: None,
+            location: "global".to_string(),
+        };
+        assert_eq!(
+            cache.peek("projects/_/buckets/sticky-403"),
+            Some(want.clone())
+        );
+        assert_eq!(
+            cache.lookup("projects/_/buckets/sticky-403", None),
+            LookupResult::Known(want)
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
     }
 
     #[tokio::test]
@@ -2506,6 +2564,92 @@ mod tests {
         );
         pin_tx.send_replace(true);
         drain_in_flight(&tiny).await;
+
+        // Once `p1` and `p2` complete, `finish_fetch` must have unpinned them
+        // so `p3` can evict an entry and be admitted.
+        assert_eq!(
+            tiny.lookup("projects/_/buckets/p3", None),
+            LookupResult::InFlight
+        );
+        drain_in_flight(&tiny).await;
+        assert!(tiny.peek("projects/_/buckets/p3").is_some());
+
+        // Verify `on_task_aborted` unpins a capacity-1 slot so a new bucket can
+        // evict the resulting `Cooldown` entry.
+        let started_abort = Arc::new(Notify::new());
+        let started_abort_for_fetcher = Arc::clone(&started_abort);
+        let cap1_abort = BucketMetadataCache::with_capacity_and_clock(
+            1,
+            move |bucket_id: String, _quota| {
+                let started = Arc::clone(&started_abort_for_fetcher);
+                async move {
+                    if bucket_id == "b1" {
+                        started.notify_one();
+                        return std::future::pending::<crate::Result<FetchedBucket>>().await;
+                    }
+                    Ok(sample_fetched(Some("2"), "US-EAST1", "region"))
+                }
+            },
+            clock.clock_fn(),
+        );
+        assert_eq!(
+            cap1_abort.lookup("projects/_/buckets/b1", None),
+            LookupResult::InFlight
+        );
+        started_abort.notified().await;
+        let handle = {
+            let state = cap1_abort.inner.lock().expect("lock unpoisoned");
+            match &state.entries.get("b1").expect("b1 exists").state {
+                EntryState::InFlight {
+                    abort_handle: Some(h),
+                    ..
+                } => h.clone(),
+                _ => panic!("expected InFlight with abort handle"),
+            }
+        };
+        handle.abort();
+        drain_in_flight(&cap1_abort).await;
+        assert_eq!(
+            cap1_abort.lookup("projects/_/buckets/b2", None),
+            LookupResult::InFlight
+        );
+        drain_in_flight(&cap1_abort).await;
+        assert!(cap1_abort.peek("projects/_/buckets/b2").is_some());
+
+        // Verify `on_foreground_error` unpins a capacity-1 InFlight slot so a
+        // new bucket can evict the resulting `NotFoundCooldown` entry.
+        let started_404 = Arc::new(Notify::new());
+        let started_404_for_fetcher = Arc::clone(&started_404);
+        let cap1_404 = BucketMetadataCache::with_capacity_and_clock(
+            1,
+            move |bucket_id: String, _quota| {
+                let started = Arc::clone(&started_404_for_fetcher);
+                async move {
+                    if bucket_id == "b1" {
+                        started.notify_one();
+                        return std::future::pending::<crate::Result<FetchedBucket>>().await;
+                    }
+                    Ok(sample_fetched(Some("3"), "US-EAST1", "region"))
+                }
+            },
+            clock.clock_fn(),
+        );
+        assert_eq!(
+            cap1_404.lookup("projects/_/buckets/b1", None),
+            LookupResult::InFlight
+        );
+        started_404.notified().await;
+        cap1_404.on_foreground_error(
+            "projects/_/buckets/b1",
+            &grpc_error(Code::NotFound, "Bucket b1 not found"),
+        );
+        drain_in_flight(&cap1_404).await;
+        assert_eq!(
+            cap1_404.lookup("projects/_/buckets/b2", None),
+            LookupResult::InFlight
+        );
+        drain_in_flight(&cap1_404).await;
+        assert!(cap1_404.peek("projects/_/buckets/b2").is_some());
     }
 
     #[test]
