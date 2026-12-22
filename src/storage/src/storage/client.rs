@@ -915,17 +915,20 @@ impl ClientBuilder {
     /// [with_tracing_enabled()][Self::with_tracing_enabled]. The client
     /// resolves the setting once, when it is built, in this order:
     ///
-    /// 1. `GOOGLE_CLOUD_RUST_STORAGE_ENABLE_TRACES`: `true` or `1` enables the
-    ///    signals. `false` or `0` disables them. An empty value is ignored. Any
-    ///    other value is ignored, and the client logs a warning once per
-    ///    process.
-    /// 1. `GOOGLE_CLOUD_RUST_LOGGING`: `true` enables the signals. `false`
-    ///    disables them. Any other value is ignored.
+    /// 1. `GOOGLE_CLOUD_RUST_STORAGE_ENABLE_TRACES`: trimmed and compared
+    ///    ignoring ASCII case. `true` or `1` enables the signals. `false` or
+    ///    `0` disables them. An empty value is ignored. Any other value is
+    ///    ignored, and the client logs a warning once per process.
+    /// 1. `GOOGLE_CLOUD_RUST_LOGGING`: exact `true` enables the signals. Exact
+    ///    `false` disables them. Any other value is ignored.
     /// 1. The last call to [with_tracing()][Self::with_tracing] or
     ///    [with_tracing_enabled()][Self::with_tracing_enabled].
     /// 1. The default: the signals are disabled.
     ///
-    /// The client trims the environment variable values and ignores ASCII case.
+    /// These environment variable rules apply only to [Storage] for now.
+    /// [StorageControl][crate::client::StorageControl] ignores
+    /// `GOOGLE_CLOUD_RUST_STORAGE_ENABLE_TRACES`, and
+    /// `GOOGLE_CLOUD_RUST_LOGGING=false` does not override its `with_tracing()`.
     ///
     /// # More information
     ///

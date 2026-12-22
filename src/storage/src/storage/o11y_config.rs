@@ -28,7 +28,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// The environment variable to enable or disable tracing in the Storage client.
 pub(crate) const STORAGE_ENABLE_TRACES_VAR: &str = "GOOGLE_CLOUD_RUST_STORAGE_ENABLE_TRACES";
 
-/// The environment variable to enable or disable tracing in all clients.
+/// The shared environment variable for enabling tracing across clients.
+///
+/// For [Storage][crate::client::Storage], exact `"true"` enables tracing and
+/// exact `"false"` disables it.
 pub(crate) const LOGGING_VAR: &str = "GOOGLE_CLOUD_RUST_LOGGING";
 
 static STORAGE_ENABLE_TRACES_WARNED: AtomicBool = AtomicBool::new(false);
