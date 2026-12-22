@@ -47,6 +47,54 @@ pub use attributes::{GCP_CLIENT_REPO_GOOGLEAPIS, SCHEMA_URL_VALUE};
 
 use std::future::Future;
 
+/// A no-op `tracing::Subscriber` registered once with `tracing-core`.
+///
+/// Unlike `tracing::Dispatch::none()`, registering a real `Dispatch` ensures
+/// `tracing-core` leaves its single-dispatcher `Rebuilder::JustOne` fast path
+/// whenever a user subscriber is installed. Otherwise, any callsite hit for
+/// the first time while an isolated future is polled would cache
+/// `Interest::never()` process-wide and drop future events for the user's
+/// real subscriber. Implementing `max_level_hint()` as `OFF` prevents raising
+/// the process-wide static max level filter.
+struct NoopSubscriber;
+
+impl tracing::Subscriber for NoopSubscriber {
+    #[inline]
+    fn register_callsite(
+        &self,
+        _: &'static tracing::Metadata<'static>,
+    ) -> tracing::subscriber::Interest {
+        tracing::subscriber::Interest::never()
+    }
+
+    #[inline]
+    fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+        false
+    }
+
+    #[inline]
+    fn max_level_hint(&self) -> Option<tracing::level_filters::LevelFilter> {
+        Some(tracing::level_filters::LevelFilter::OFF)
+    }
+
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(0xDEAD)
+    }
+
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn event(&self, _: &tracing::Event<'_>) {}
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
+fn noop_dispatch() -> tracing::Dispatch {
+    static DISPATCH: std::sync::OnceLock<tracing::Dispatch> = std::sync::OnceLock::new();
+    DISPATCH
+        .get_or_init(|| tracing::Dispatch::new(NoopSubscriber))
+        .clone()
+}
+
 /// Runs `fut` isolated from the caller's telemetry and request contexts.
 ///
 /// # Example
@@ -63,7 +111,7 @@ use std::future::Future;
 /// OpenTelemetry `traceparent` header, or update a caller's active
 /// `RequestRecorder` when awaited inline.
 ///
-/// While `fut` is polled, this wrapper installs [`tracing::Dispatch::none()`]
+/// While `fut` is polled, this wrapper installs a no-op `tracing` subscriber
 /// so [`tracing::Span::current()`] is empty and tracing spans or events inside
 /// `fut` are discarded. It also attaches an empty [`opentelemetry::Context`]
 /// so context propagation injects no trace headers, and clears any task-local
@@ -75,7 +123,7 @@ pub fn with_isolated_telemetry_context<F: Future>(fut: F) -> impl Future<Output 
 
     let fut = fut
         .with_context(opentelemetry::Context::new())
-        .with_subscriber(tracing::Dispatch::none());
+        .with_subscriber(noop_dispatch());
 
     #[cfg(any(feature = "_internal-http-client", feature = "_internal-grpc-client"))]
     let fut = RequestRecorder::clear_scope(fut);
