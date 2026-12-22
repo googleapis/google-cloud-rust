@@ -591,7 +591,7 @@ mod tests {
             .with_endpoint(format!("http://{}", server.addr()))
             .with_credentials(Anonymous::new().build())
             .with_tracing()
-            .build()
+            .build_without_env()
             .await?;
         let response = client
             .read_object("projects/_/buckets/test-bucket", "test-object")
@@ -635,7 +635,7 @@ mod tests {
             .with_endpoint(format!("http://{}", server.addr()))
             .with_credentials(Anonymous::new().build())
             .with_tracing()
-            .build()
+            .build_without_env()
             .await?;
         let mut got = Vec::new();
         let mut response = client
@@ -681,7 +681,7 @@ mod tests {
             .with_endpoint(format!("http://{}", server.addr()))
             .with_credentials(Anonymous::new().build())
             .with_tracing()
-            .build()
+            .build_without_env()
             .await?;
 
         // Act
@@ -730,7 +730,7 @@ mod tests {
             .with_endpoint(format!("http://{}", server.addr()))
             .with_credentials(Anonymous::new().build())
             .with_tracing()
-            .build()
+            .build_without_env()
             .await?;
         let response = client
             .write_object("projects/_/buckets/test-bucket", "test-object", "payload")
@@ -766,7 +766,7 @@ mod tests {
             .with_endpoint(format!("http://{}", server.addr()))
             .with_credentials(Anonymous::new().build())
             .with_tracing()
-            .build()
+            .build_without_env()
             .await?;
         let response = client
             .write_object("projects/_/buckets/test-bucket", "test-object", "payload")
@@ -802,7 +802,7 @@ mod tests {
             .with_credentials(Anonymous::new().build())
             .with_endpoint(endpoint.clone())
             .with_tracing()
-            .build()
+            .build_without_env()
             .await?;
         let response = client
             .open_object("projects/_/buckets/test-bucket", "test-object")
@@ -874,7 +874,7 @@ mod tests {
             .with_credentials(Anonymous::new().build())
             .with_endpoint(endpoint.clone())
             .with_tracing()
-            .build()
+            .build_without_env()
             .await?;
         let (descriptor, _reader0) = client
             .open_object(BUCKET_NAME, OBJECT_NAME)
@@ -957,7 +957,7 @@ mod tests {
             .with_credentials(Anonymous::new().build())
             .with_endpoint(endpoint.clone())
             .with_tracing()
-            .build()
+            .build_without_env()
             .await?;
         let response = client
             .open_appendable_object("projects/_/buckets/test-bucket", "test-object")
@@ -1032,7 +1032,7 @@ mod tests {
             .with_credentials(Anonymous::new().build())
             .with_endpoint(endpoint.clone())
             .with_tracing()
-            .build()
+            .build_without_env()
             .await?;
         let mut writer = client
             .open_appendable_object(BUCKET_NAME, OBJECT_NAME)
@@ -1123,7 +1123,7 @@ mod tests {
             .with_credentials(Anonymous::new().build())
             .with_endpoint(endpoint.clone())
             .with_tracing()
-            .build()
+            .build_without_env()
             .await?;
         let mut writer = client
             .open_appendable_object(BUCKET_NAME, OBJECT_NAME)
@@ -1166,7 +1166,7 @@ mod tests {
             .with_credentials(Anonymous::new().build())
             .with_endpoint(endpoint.clone())
             .with_tracing()
-            .build()
+            .build_without_env()
             .await?;
 
         // Act.
@@ -1250,7 +1250,7 @@ mod tests {
             .with_credentials(Anonymous::new().build())
             .with_endpoint(endpoint.clone())
             .with_tracing()
-            .build()
+            .build_without_env()
             .await?;
 
         // Act.
@@ -1292,7 +1292,7 @@ mod tests {
             .with_credentials(Anonymous::new().build())
             .with_endpoint(endpoint.clone())
             .with_tracing()
-            .build()
+            .build_without_env()
             .await?;
         let response = client
             .reopen_appendable_object("projects/_/buckets/test-bucket", "test-object", 12345)
@@ -1377,7 +1377,7 @@ mod tests {
             .with_credentials(Anonymous::new().build())
             .with_endpoint(endpoint.clone())
             .with_tracing()
-            .build()
+            .build_without_env()
             .await?;
 
         // Act.

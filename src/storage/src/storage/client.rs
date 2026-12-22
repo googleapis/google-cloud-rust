@@ -518,6 +518,14 @@ impl ClientBuilder {
         Storage::new(self).await
     }
 
+    /// Creates a new client without reading process tracing environment
+    /// variables.
+    #[cfg(test)]
+    pub(crate) async fn build_without_env(self) -> BuilderResult<Storage> {
+        let resolved = self.o11y.resolve_with(|_| None);
+        Storage::new_with_resolved(self, resolved).await
+    }
+
     /// Sets the endpoint.
     ///
     /// # Example
@@ -1139,14 +1147,21 @@ pub(crate) fn apply_customer_supplied_encryption_headers(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::storage::o11y_config::env as tracing_env;
+    use gaxi::grpc::tonic::Status as TonicStatus;
     use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
     use google_cloud_auth::credentials::{CacheableResource, EntityTag};
     use google_cloud_auth::errors::CredentialsError;
+    use google_cloud_gax::error::rpc::Code;
+    use google_cloud_gax::retry_policy::NeverRetry;
     use google_cloud_gax::retry_result::RetryResult;
     use google_cloud_gax::retry_state::RetryState;
-    use google_cloud_test_utils::test_layer::TestLayer;
+    use google_cloud_test_utils::test_layer::{AttributeValue, CapturedSpan, TestLayer};
+    use httptest::{Expectation, Server, matchers::request, responders::status_code};
     use pretty_assertions::assert_eq;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::{sync::Arc, time::Duration};
+    use storage_grpc_mock::{MockStorage, start};
     use test_case::test_case;
 
     #[test]
@@ -1302,6 +1317,27 @@ pub(crate) mod tests {
         Ok(())
     }
 
+    async fn execute_unary_grpc_expect_auth_error(inner: &StorageInner, context: &str) {
+        let result = inner
+            .grpc
+            .execute::<
+                crate::google::storage::v2::BidiReadObjectRequest,
+                crate::google::storage::v2::BidiReadObjectResponse,
+            >(
+                gaxi::grpc::tonic::Extensions::new(),
+                http::uri::PathAndQuery::from_static("/google.storage.v2.Storage/BidiReadObject"),
+                crate::google::storage::v2::BidiReadObjectRequest::default(),
+                google_cloud_gax::options::RequestOptions::default(),
+                "test-client",
+                "",
+            )
+            .await;
+        assert!(
+            matches!(result, Err(ref e) if e.is_authentication()),
+            "{context}{result:?}"
+        );
+    }
+
     #[test_case(None, None, "storage.googleapis.com"; "default universe domain")]
     #[test_case(Some("my-universe.com"), None, "storage.my-universe.com"; "custom universe domain via builder")]
     #[test_case(
@@ -1341,24 +1377,7 @@ pub(crate) mod tests {
         }
         let inner = StorageInner::from_parts(builder).await?;
 
-        let result = inner
-            .grpc
-            .execute::<
-                crate::google::storage::v2::BidiReadObjectRequest,
-                crate::google::storage::v2::BidiReadObjectResponse,
-            >(
-                gaxi::grpc::tonic::Extensions::new(),
-                http::uri::PathAndQuery::from_static("/google.storage.v2.Storage/BidiReadObject"),
-                crate::google::storage::v2::BidiReadObjectRequest::default(),
-                google_cloud_gax::options::RequestOptions::default(),
-                "test-client",
-                "",
-            )
-            .await;
-        assert!(
-            matches!(result, Err(ref e) if e.is_authentication()),
-            "{result:?}"
-        );
+        execute_unary_grpc_expect_auth_error(&inner, "").await;
 
         let captured = TestLayer::capture(&guard);
         let span = captured
@@ -1739,10 +1758,27 @@ pub(crate) mod tests {
         builder
     }
 
-    use crate::storage::o11y_config::env as tracing_env;
-
-    fn span_names(captured: &[google_cloud_test_utils::test_layer::CapturedSpan]) -> Vec<&str> {
+    fn span_names(captured: &[CapturedSpan]) -> Vec<&str> {
         captured.iter().map(|s| s.name.as_str()).collect()
+    }
+
+    fn assert_transport_span(captured: &[CapturedSpan], span_name: &str, want: bool, case: &str) {
+        let span = captured.iter().find(|s| s.name == span_name);
+        if want {
+            let span = span.unwrap_or_else(|| {
+                panic!("case={case}, missing `{span_name}` span in capture: {captured:#?}")
+            });
+            assert_eq!(
+                span.attributes.get("gcp.client.service"),
+                Some(&AttributeValue::from("storage")),
+                "case={case}, {span:?}"
+            );
+        } else {
+            assert!(
+                span.is_none(),
+                "case={case}, unexpected `{span_name}` span: {captured:?}"
+            );
+        }
     }
 
     /// A tracing resolution test case:
@@ -1759,8 +1795,6 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn tracing_resolution_http() -> anyhow::Result<()> {
         use TracingCall::{Enabled, WithTracing};
-        use google_cloud_gax::retry_policy::NeverRetry;
-        use httptest::{Expectation, Server, matchers::request, responders::status_code};
 
         // Run sequentially against one mock server with one gRPC subchannel to
         // keep open file descriptors low when running the full test binary.
@@ -1797,6 +1831,14 @@ pub(crate) mod tests {
                 Some("false"),
                 &[WithTracing],
                 false,
+            ),
+            TracingCase("logging TRUE ignored", None, Some("TRUE"), &[], false),
+            TracingCase(
+                "logging FALSE ignored",
+                None,
+                Some("FALSE"),
+                &[WithTracing],
+                true,
             ),
             TracingCase(
                 "logging invalid falls through",
@@ -1897,12 +1939,8 @@ pub(crate) mod tests {
                 want,
                 "case={name}, {names:?}"
             );
-            // The HTTP transport spans.
-            assert_eq!(
-                names.contains(&"http_request"),
-                want,
-                "case={name}, {names:?}"
-            );
+            // The HTTP transport span and its instrumentation.
+            assert_transport_span(&captured, "http_request", want, name);
         }
         Ok(())
     }
@@ -1910,11 +1948,6 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn tracing_resolution_grpc() -> anyhow::Result<()> {
         use TracingCall::{Enabled, WithTracing};
-        use gaxi::grpc::tonic::Status as TonicStatus;
-        use google_cloud_gax::error::rpc::Code;
-        use google_cloud_gax::retry_policy::NeverRetry;
-        use std::sync::atomic::{AtomicUsize, Ordering};
-        use storage_grpc_mock::{MockStorage, start};
 
         let cases = [
             TracingCase("default", None, None, &[], false),
@@ -2008,35 +2041,11 @@ pub(crate) mod tests {
                 .with_retry_policy(NeverRetry);
             let builder = apply_tracing_calls(builder, calls);
             let inner = StorageInner::from_parts_with_resolved(builder, &resolved).await?;
-            let result = inner
-                .grpc
-                .execute::<
-                    crate::google::storage::v2::BidiReadObjectRequest,
-                    crate::google::storage::v2::BidiReadObjectResponse,
-                >(
-                    gaxi::grpc::tonic::Extensions::new(),
-                    http::uri::PathAndQuery::from_static(
-                        "/google.storage.v2.Storage/BidiReadObject",
-                    ),
-                    crate::google::storage::v2::BidiReadObjectRequest::default(),
-                    google_cloud_gax::options::RequestOptions::default(),
-                    "test-client",
-                    "",
-                )
-                .await;
-            assert!(
-                matches!(result, Err(ref e) if e.is_authentication()),
-                "case={name}, {result:?}"
-            );
+            execute_unary_grpc_expect_auth_error(&inner, &format!("case={name}, ")).await;
             drop(inner);
 
             let captured = TestLayer::capture(&guard);
-            let names = span_names(&captured);
-            assert_eq!(
-                names.contains(&"grpc.request"),
-                want,
-                "case={name}, {names:?}"
-            );
+            assert_transport_span(&captured, "grpc.request", want, name);
         }
 
         assert_eq!(bidi_calls.load(Ordering::SeqCst), cases.len());

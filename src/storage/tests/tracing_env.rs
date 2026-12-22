@@ -48,13 +48,10 @@ mod tests {
         [traces, logging]
     }
 
-    /// Builds a client with `configure`, makes one request, and returns
-    /// whether the `Storage` stub and the HTTP transport emitted spans.
-    async fn traced(
-        configure: impl FnOnce(ClientBuilder) -> ClientBuilder,
-    ) -> anyhow::Result<(bool, bool)> {
+    /// Makes one read request against a mock 404 server and returns whether the
+    /// `Storage` stub and the HTTP transport emitted spans.
+    async fn send_and_check_spans(client: &Storage, server: &Server) -> (bool, bool) {
         let guard = TestLayer::initialize();
-        let server = Server::run();
         server.expect(
             Expectation::matching(request::method_path(
                 "GET",
@@ -63,22 +60,34 @@ mod tests {
             .times(1)
             .respond_with(status_code(404)),
         );
+        let response = client
+            .read_object("projects/_/buckets/test-bucket", "test-object")
+            .send()
+            .await;
+        assert!(
+            matches!(response, Err(ref e) if e.http_status_code() == Some(404)),
+            "{response:?}"
+        );
+
+        let captured = TestLayer::capture(&guard);
+        let stub = captured.iter().any(|s| s.name == "client_request");
+        let transport = captured.iter().any(|s| s.name == "http_request");
+        (stub, transport)
+    }
+
+    /// Builds a client with `configure`, makes one request, and returns
+    /// whether the `Storage` stub and the HTTP transport emitted spans.
+    async fn traced(
+        configure: impl FnOnce(ClientBuilder) -> ClientBuilder,
+    ) -> anyhow::Result<(bool, bool)> {
+        let server = Server::run();
         let builder = Storage::builder()
             .with_endpoint(format!("http://{}", server.addr()))
             .with_credentials(Anonymous::new().build())
             .with_grpc_subchannel_count(1)
             .with_retry_policy(NeverRetry);
         let client = configure(builder).build().await?;
-        let response = client
-            .read_object("projects/_/buckets/test-bucket", "test-object")
-            .send()
-            .await;
-        assert!(response.is_err(), "{response:?}");
-
-        let captured = TestLayer::capture(&guard);
-        let stub = captured.iter().any(|s| s.name == "client_request");
-        let transport = captured.iter().any(|s| s.name == "http_request");
-        Ok((stub, transport))
+        Ok(send_and_check_spans(&client, &server).await)
     }
 
     #[tokio::test]
@@ -161,6 +170,53 @@ mod tests {
             traced(|b| b.with_tracing_enabled(false).with_tracing()).await?,
             (true, true)
         );
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn logging_requires_exact_lowercase_match() -> anyhow::Result<()> {
+        let _env = set_env(None, Some("TRUE"));
+        assert_eq!(traced(|b| b).await?, (false, false));
+
+        let _env = set_env(None, Some("FALSE"));
+        assert_eq!(traced(|b| b.with_tracing()).await?, (true, true));
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn env_changes_after_build_do_not_affect_client() -> anyhow::Result<()> {
+        // Build with tracing disabled, then enable env vars before sending.
+        let server = Server::run();
+        let client = {
+            let _env = set_env(None, None);
+            Storage::builder()
+                .with_endpoint(format!("http://{}", server.addr()))
+                .with_credentials(Anonymous::new().build())
+                .with_grpc_subchannel_count(1)
+                .with_retry_policy(NeverRetry)
+                .build()
+                .await?
+        };
+        let _env = set_env(Some("true"), Some("true"));
+        assert_eq!(send_and_check_spans(&client, &server).await, (false, false));
+        drop(_env);
+
+        // Build with tracing enabled, then disable env vars before sending.
+        let server = Server::run();
+        let client = {
+            let _env = set_env(Some("true"), Some("true"));
+            Storage::builder()
+                .with_endpoint(format!("http://{}", server.addr()))
+                .with_credentials(Anonymous::new().build())
+                .with_grpc_subchannel_count(1)
+                .with_retry_policy(NeverRetry)
+                .build()
+                .await?
+        };
+        let _env = set_env(Some("false"), Some("false"));
+        assert_eq!(send_and_check_spans(&client, &server).await, (true, true));
         Ok(())
     }
 }
