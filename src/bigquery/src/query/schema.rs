@@ -37,13 +37,7 @@ impl Schema {
     }
 
     pub(crate) fn from_arrow_schema(schema_bytes: &[u8]) -> Result<Self, crate::error::RowError> {
-        let reader =
-            arrow::ipc::reader::StreamReader::try_new(schema_bytes, None).map_err(|e| {
-                crate::error::RowError::InvalidRowFormat(format!(
-                    "failed to decode arrow schema: {e}"
-                ))
-            })?;
-        Ok(Self::from_arrow_schema_ref(&reader.schema()))
+        table_schema_from_arrow_bytes(schema_bytes).map(Self::new)
     }
 
     pub(crate) fn from_arrow_schema_ref(arrow_schema: &arrow::datatypes::Schema) -> Self {
@@ -65,6 +59,15 @@ impl Schema {
     pub(crate) fn fields(&self) -> &[TableFieldSchema] {
         &self.schema.fields
     }
+}
+
+pub(crate) fn table_schema_from_arrow_bytes(
+    schema_bytes: &[u8],
+) -> Result<TableSchema, crate::error::RowError> {
+    let reader = arrow::ipc::reader::StreamReader::try_new(schema_bytes, None).map_err(|e| {
+        crate::error::RowError::InvalidRowFormat(format!("failed to decode arrow schema: {e}"))
+    })?;
+    Ok(table_schema_from_arrow_schema(&reader.schema()))
 }
 
 fn table_schema_from_arrow_schema(arrow_schema: &arrow::datatypes::Schema) -> TableSchema {
