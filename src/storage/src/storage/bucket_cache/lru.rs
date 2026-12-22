@@ -19,9 +19,9 @@ use std::sync::Arc;
 
 /// Default maximum number of cached buckets per client.
 ///
-/// Caps memory at a few megabytes while leaving at least 9,984 evictable slots
-/// when all 16 in-flight permits are pinned.
-pub(crate) const DEFAULT_CAPACITY: usize = 10_000;
+/// Typically uses a few megabytes at full capacity while leaving at least
+/// 9,984 evictable slots when up to 16 entries are pinned.
+pub(super) const DEFAULT_CAPACITY: usize = 10_000;
 
 /// Arena node backing [`BoundedLruMap`].
 struct Node<V> {
@@ -195,14 +195,6 @@ impl<V> BoundedLruMap<V> {
     }
 
     fn pin_idx(&mut self, idx: usize) {
-        let is_pinned = self
-            .nodes
-            .get(idx)
-            .and_then(Option::as_ref)
-            .is_none_or(|n| n.pinned);
-        if is_pinned {
-            return;
-        }
         self.unlink(idx);
         if let Some(node) = self.nodes.get_mut(idx).and_then(Option::as_mut) {
             node.pinned = true;
@@ -341,6 +333,7 @@ mod tests {
     #[test]
     fn test_bounded_lru_capacity_10000_eviction_and_pinning() {
         // Arrange: 16 pinned inserted first, then 9,984 unpinned (total 10,000).
+        assert_eq!(DEFAULT_CAPACITY, 10_000);
         let mut map = BoundedLruMap::new(DEFAULT_CAPACITY);
         for i in 0..PINNED_COUNT {
             assert!(map.insert(&format!("pinned-{i}"), i, true).is_ok());
@@ -458,6 +451,39 @@ mod tests {
         let mut vals: Vec<i32> = map.values().copied().collect();
         vals.sort_unstable();
         assert_eq!(vals, vec![11, 20]);
+        assert_lru_invariants(&map);
+    }
+
+    #[test]
+    fn test_bounded_lru_existing_key_pin_state_transitions() {
+        // Arrange: 3 entries where `a` is pinned and `b` -> `c` are unpinned
+        // (`c` is MRU, `b` is LRU).
+        let mut map = BoundedLruMap::new(3);
+        assert!(map.insert("a", 1, true).is_ok());
+        assert!(map.insert("b", 2, false).is_ok());
+        assert!(map.insert("c", 3, false).is_ok());
+        assert_lru_invariants(&map);
+
+        // Act & Assert: `(true, true)` updates a pinned entry in place.
+        assert_eq!(map.insert("a", 10, true), Ok(Some(1)));
+        assert_eq!(map.get("a"), Some(&10));
+        assert_lru_invariants(&map);
+
+        // `(false, false)` updates LRU `b` in place and promotes it to MRU
+        // (`b` -> `c`), making `c` the LRU entry.
+        assert_eq!(map.insert("b", 20, false), Ok(Some(2)));
+        assert_lru_invariants(&map);
+
+        // `(true, false)` unpins `a` and pushes it to MRU (`a` -> `b` -> `c`).
+        assert_eq!(map.insert("a", 100, false), Ok(Some(10)));
+        assert_lru_invariants(&map);
+
+        // Inserting `d` evicts `c` (LRU), confirming `a` and `b` are MRU.
+        assert_eq!(map.insert("d", 4, false), Ok(None));
+        assert_eq!(map.get("c"), None);
+        assert_eq!(map.get("a"), Some(&100));
+        assert_eq!(map.get("b"), Some(&20));
+        assert_eq!(map.get("d"), Some(&4));
         assert_lru_invariants(&map);
     }
 }

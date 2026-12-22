@@ -56,7 +56,7 @@ pub(crate) struct BucketInfo {
 
 impl BucketInfo {
     /// Converts raw `GetBucket` metadata into normalized [`BucketInfo`].
-    pub(crate) fn from_fetched(fetched: FetchedBucket) -> Self {
+    pub(super) fn from_fetched(fetched: FetchedBucket) -> Self {
         Self {
             project_number: normalize_project_number(fetched.project_number.as_deref()),
             location: normalize_location(&fetched.location_type, &fetched.location),
@@ -64,7 +64,7 @@ impl BucketInfo {
     }
 
     /// Returns the fallback metadata used for permanent client-default `403`s.
-    pub(crate) fn permanent_fallback() -> Self {
+    pub(super) fn permanent_fallback() -> Self {
         Self {
             project_number: None,
             location: GLOBAL_LOCATION.to_string(),
@@ -80,10 +80,10 @@ impl BucketInfo {
 /// Parses a GCS bucket ID from a `projects/_/buckets/{id}` resource name.
 ///
 /// Strips only the `"projects/_/buckets/"` prefix and requires the remainder to
-/// be non-empty and free of `'/'`.
-pub(crate) fn parse_bucket_id(raw: &str) -> Option<&str> {
+/// be non-empty, not `.` or `..`, and free of `'/'`.
+pub(super) fn parse_bucket_id(raw: &str) -> Option<&str> {
     let id = raw.strip_prefix(BUCKET_NAME_PREFIX)?;
-    if id.is_empty() || id.contains('/') {
+    if id.is_empty() || matches!(id, "." | "..") || id.contains('/') {
         return None;
     }
     Some(id)
@@ -96,7 +96,7 @@ pub(crate) fn parse_bucket_id(raw: &str) -> Option<&str> {
 /// without splitting on `'-'`, preserving multi-segment TPC regions such as
 /// `"u-france-east1"`. Dual-region, multi-region, and empty or unknown values
 /// map to `"global"`.
-pub(crate) fn normalize_location(location_type: &str, location: &str) -> String {
+fn normalize_location(location_type: &str, location: &str) -> String {
     if (location_type.eq_ignore_ascii_case("region") || location_type.eq_ignore_ascii_case("zone"))
         && !location.is_empty()
     {
@@ -108,12 +108,12 @@ pub(crate) fn normalize_location(location_type: &str, location: &str) -> String 
 
 /// Normalizes a raw `project_number` field.
 ///
-/// Missing, empty, `"0"`, `"_"`, and malformed values map to `None` so callers
-/// fall back to `projects/_`.
+/// Missing, empty, zero, non-numeric, and malformed values map to `None` so
+/// callers fall back to `projects/_`.
 fn normalize_project_number(raw: Option<&str>) -> Option<String> {
     let raw = raw?;
     let id = raw.strip_prefix("projects/").unwrap_or(raw);
-    if id.is_empty() || id == "0" || id == "_" || id.contains('/') {
+    if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) || id.bytes().all(|b| b == b'0') {
         return None;
     }
     Some(id.to_string())
@@ -121,7 +121,7 @@ fn normalize_project_number(raw: Option<&str>) -> Option<String> {
 
 /// Reports whether a foreground GCS error indicates that the bucket itself was
 /// not found (as opposed to an object not found).
-pub(crate) fn is_bucket_not_found(err: &Error) -> bool {
+pub(super) fn is_bucket_not_found(err: &Error) -> bool {
     let is_not_found = err.http_status_code() == Some(404)
         || err.status().is_some_and(|s| s.code == Code::NotFound);
     if !is_not_found {
@@ -217,6 +217,8 @@ mod tests {
     #[test_case("projects/_/buckets/my-bucket", Some("my-bucket"); "valid standard bucket")]
     #[test_case("projects/_/buckets/a.b_c-1", Some("a.b_c-1"); "valid punctuation")]
     #[test_case("projects/_/buckets/", None; "empty bucket id")]
+    #[test_case("projects/_/buckets/.", None; "single dot segment")]
+    #[test_case("projects/_/buckets/..", None; "double dot segment")]
     #[test_case("projects/_/buckets/my-bucket/extra", None; "nested slash")]
     #[test_case("projects/_/buckets/my-bucket/", None; "trailing slash")]
     #[test_case("projects/123456/buckets/my-bucket", None; "numeric project prefix rejected")]
@@ -256,6 +258,11 @@ mod tests {
     #[test_case(Some("_"), None, "_"; "wildcard project number")]
     #[test_case(Some("projects/0"), None, "_"; "v2 zero project number")]
     #[test_case(Some("projects/_"), None, "_"; "v2 wildcard project number")]
+    #[test_case(Some("projects/"), None, "_"; "v2 empty project number")]
+    #[test_case(Some("projects/123/extra"), None, "_"; "v2 trailing slash segment")]
+    #[test_case(Some("projects/my-project"), None, "_"; "non numeric project id")]
+    #[test_case(Some("00"), None, "_"; "all zero digits")]
+    #[test_case(Some(" 12 "), None, "_"; "whitespace padded digits")]
     fn test_bucket_info_project_number_normalization(
         raw: Option<&str>,
         want_project: Option<&str>,
@@ -396,16 +403,20 @@ mod tests {
         // Arrange.
         let min = Duration::from_secs(10);
         let max = Duration::from_secs(30);
-        let mut seen = HashSet::new();
+        let mut seen_fixed_salt = HashSet::new();
 
-        // Act.
-        for salt in 0..200_u64 {
-            let d = jittered_cooldown(salt);
+        // Act: reuse a fixed salt so variance proves the internal counter mixes
+        // into every call.
+        for _ in 0..200 {
+            let d = jittered_cooldown(1);
             assert!(d >= min && d <= max, "out of bounds: {d:?}");
-            seen.insert(d);
+            seen_fixed_salt.insert(d);
         }
 
         // Assert.
-        assert!(seen.len() > 10, "expected jitter variance, got {seen:?}");
+        assert!(
+            seen_fixed_salt.len() > 10,
+            "expected jitter variance for fixed salt, got {seen_fixed_salt:?}"
+        );
     }
 }
