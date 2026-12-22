@@ -14,9 +14,12 @@
 
 //! Client-scoped cache for bucket metadata (`project_number` and `location`).
 //!
-//! Lookups are non-blocking: a cold miss spawns a single background fetch per
-//! bucket and returns [`LookupResult::InFlight`] immediately. Callers can
-//! re-check [`BucketMetadataCache::peek`] when a request finishes.
+//! Lookups are non-blocking: a cold miss spawns at most one background fetch
+//! per bucket and returns [`LookupResult::InFlight`] while it is pending,
+//! [`LookupResult::Fallback`] if it cannot spawn (unparsable name, saturated
+//! permits, or outside a Tokio runtime), or [`LookupResult::Known`] if a fast
+//! fetch resolves before returning. Callers can re-check
+//! [`BucketMetadataCache::peek`] when a request finishes.
 
 mod lru;
 mod metadata;
@@ -42,9 +45,9 @@ use tokio::task::AbortHandle;
 /// Maximum concurrent background `GetBucket` fetches per client.
 ///
 /// Capped at 16 to avoid opening 32+ HTTP/1.1 TLS sockets or consuming roughly
-/// one-third of a 1-vCPU gRPC ~100-stream budget, while giving 2x the headroom
-/// of 8.
-pub(crate) const MAX_IN_FLIGHT_FETCHES: usize = 16;
+/// a third of a typical 100-stream gRPC connection limit, while giving 2x the
+/// headroom of 8.
+const MAX_IN_FLIGHT_FETCHES: usize = 16;
 
 /// Result of a non-blocking [`BucketMetadataCache::lookup`] call.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,6 +65,10 @@ pub(crate) enum LookupResult {
 }
 
 /// Fetches raw bucket metadata asynchronously for a single bucket ID.
+///
+/// Implementations must not retain a strong [`Arc<BucketMetadataCache>`] or
+/// owning client `Arc`, which would form a reference cycle preventing cache
+/// drop and in-flight task cancellation.
 pub(crate) trait BucketMetadataFetcher: Send + Sync + 'static {
     /// Issues a `GetBucket` lookup for `bucket_id` with an optional per-call
     /// `quota_project`.
@@ -216,7 +223,7 @@ impl Drop for ScopedInFlight {
 pub(crate) struct BucketMetadataCache {
     inner: Mutex<CacheState>,
     in_flight_permits: Arc<Semaphore>,
-    fetcher: Arc<dyn BucketMetadataFetcher>,
+    fetcher: Box<dyn BucketMetadataFetcher>,
     clock: ClockFn,
 }
 
@@ -238,11 +245,13 @@ impl fmt::Debug for BucketMetadataCache {
 
 impl Drop for BucketMetadataCache {
     fn drop(&mut self) {
-        let handles = if let Ok(state) = self.inner.lock() {
-            state.collect_in_flight_handles()
-        } else {
-            Vec::new()
-        };
+        // `Drop` has exclusive `&mut self`, so `get_mut()` avoids locking and
+        // still aborts active fetches even if `self.inner` was poisoned.
+        let handles = self
+            .inner
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .collect_in_flight_handles();
         for handle in handles {
             handle.abort();
         }
@@ -256,7 +265,7 @@ impl BucketMetadataCache {
     }
 
     /// Creates a cache with a custom capacity and clock.
-    pub(crate) fn with_capacity_and_clock(
+    fn with_capacity_and_clock(
         capacity: usize,
         fetcher: impl BucketMetadataFetcher,
         clock: ClockFn,
@@ -264,7 +273,7 @@ impl BucketMetadataCache {
         Arc::new(Self {
             inner: Mutex::new(CacheState::new(capacity)),
             in_flight_permits: Arc::new(Semaphore::new(MAX_IN_FLIGHT_FETCHES)),
-            fetcher: Arc::new(fetcher),
+            fetcher: Box::new(fetcher),
             clock,
         })
     }
@@ -446,8 +455,8 @@ impl BucketMetadataCache {
     /// Updates cache state after a foreground data-plane RPC returns an error.
     ///
     /// When `err` matches [`is_bucket_not_found`]:
-    /// - `Ready` is evicted back to `Absent` with an advanced generation token
-    ///   so recreated buckets refetch immediately.
+    /// - `Ready` is evicted back to `Absent` so recreated buckets refetch
+    ///   immediately with a fresh generation token.
     /// - `InFlight`, `Cooldown`, `PermanentFallback`, and
     ///   `NegativeNoQuotaProject` transition to `NotFoundCooldown` with a new
     ///   generation token (and any active `InFlight` fetch is aborted),
@@ -475,13 +484,13 @@ impl BucketMetadataCache {
                     | EntryState::NegativeNoQuotaProject { .. },
                 ) => false,
             };
-            let new_generation = state.allocate_generation();
             if evict_to_absent {
                 state.entries.remove(bucket_id);
                 None
             } else {
+                let new_generation = state.allocate_generation();
                 let until = (self.clock)() + jittered_cooldown(new_generation);
-                let old_handle = if let Some(entry) = state.entries.get_mut(bucket_id) {
+                let old_handle = state.entries.get_mut(bucket_id).and_then(|entry| {
                     entry.generation = new_generation;
                     let prev =
                         std::mem::replace(&mut entry.state, EntryState::NotFoundCooldown { until });
@@ -489,9 +498,7 @@ impl BucketMetadataCache {
                         EntryState::InFlight { abort_handle, .. } => abort_handle,
                         _ => None,
                     }
-                } else {
-                    None
-                };
+                });
                 state.entries.unpin(bucket_id);
                 old_handle
             }
@@ -515,7 +522,6 @@ impl BucketMetadataCache {
             Some(EntryState::NotFoundCooldown { .. })
         ) {
             state.entries.remove(bucket_id);
-            state.allocate_generation();
         }
     }
 
@@ -558,7 +564,8 @@ impl BucketMetadataCache {
 
         if let Some(err) = unexpected_err {
             tracing::debug!(
-                error = %err,
+                http_status = err.http_status_code(),
+                rpc_code = ?err.status().map(|s| s.code),
                 "unexpected non-retryable GetBucket error; entering cooldown"
             );
         }
@@ -1049,10 +1056,10 @@ mod tests {
         {
             let state = cache.inner.lock().expect("lock unpoisoned");
             assert!(state.entries.get("recreated").is_none());
-            assert!(state.next_generation > old_gen);
         }
 
-        // Start a new fetch (new_gen) and verify stale old_gen is still ignored.
+        // Start a new fetch (new_gen) and verify stale old_gen finish and abort
+        // notifications are both ignored while new_gen stays InFlight.
         assert_eq!(
             cache.lookup("projects/_/buckets/recreated", None),
             LookupResult::InFlight
@@ -1073,7 +1080,15 @@ mod tests {
             false,
             Ok(sample_fetched(Some("111"), "US-EAST1", "region")),
         );
+        cache.on_task_aborted("recreated", old_gen);
         assert_eq!(cache.peek("projects/_/buckets/recreated"), None);
+        {
+            let state = cache.inner.lock().expect("lock unpoisoned");
+            assert!(matches!(
+                state.entries.get("recreated").map(|e| (e.generation, &e.state)),
+                Some((g, EntryState::InFlight { .. })) if g == new_gen
+            ));
+        }
 
         // Finish new_gen with fresh metadata, then verify stale gen, 401, 503,
         // and object-404 never overwrite or evict Ready.
@@ -1377,7 +1392,9 @@ mod tests {
         };
 
         // Assert: returns Fallback without deadlocking, no zombie InFlight,
-        // and all semaphore permits are released.
+        // and all semaphore permits are released. Relying on `Fallback` and
+        // `Cooldown` assumes Tokio synchronously drops futures spawned onto a
+        // shut-down runtime.
         assert_eq!(result, LookupResult::Fallback);
         assert_eq!(
             cache.in_flight_permits.available_permits(),
@@ -1419,6 +1436,68 @@ mod tests {
         let debug = format!("{cache:?}");
         assert!(debug.contains("BucketMetadataCache"), "{debug}");
         drop(cache);
+    }
+
+    #[tokio::test]
+    async fn test_poisoned_mutex_drop_still_aborts_in_flight() {
+        // Arrange: start a hanging InFlight fetch, then poison the mutex while
+        // the task is active.
+        struct DropProbe {
+            dropped: Arc<AtomicBool>,
+            notify: Arc<Notify>,
+        }
+        impl Drop for DropProbe {
+            fn drop(&mut self) {
+                self.dropped.store(true, Ordering::SeqCst);
+                self.notify.notify_one();
+            }
+        }
+
+        let started = Arc::new(Notify::new());
+        let dropped = Arc::new(AtomicBool::new(false));
+        let drop_notify = Arc::new(Notify::new());
+
+        let started_for_fetcher = Arc::clone(&started);
+        let dropped_for_fetcher = Arc::clone(&dropped);
+        let drop_notify_for_fetcher = Arc::clone(&drop_notify);
+
+        let cache = BucketMetadataCache::new(move |_bucket_id, _quota| {
+            let started = Arc::clone(&started_for_fetcher);
+            let dropped = Arc::clone(&dropped_for_fetcher);
+            let drop_notify = Arc::clone(&drop_notify_for_fetcher);
+            async move {
+                let _probe = DropProbe {
+                    dropped,
+                    notify: drop_notify,
+                };
+                started.notify_one();
+                std::future::pending::<crate::Result<FetchedBucket>>().await
+            }
+        });
+
+        assert_eq!(
+            cache.lookup("projects/_/buckets/poisoned-drop", None),
+            LookupResult::InFlight
+        );
+        started.notified().await;
+
+        let cache_for_thread = Arc::clone(&cache);
+        let res = std::thread::spawn(move || {
+            let _guard = cache_for_thread.inner.lock().expect("lock unpoisoned");
+            panic!("intentional poison with active in-flight fetch");
+        })
+        .join();
+        assert!(res.is_err());
+
+        // Act: drop the poisoned cache.
+        drop(cache);
+
+        // Assert: Drop still recovers the arena via `get_mut()` and aborts the
+        // hanging task promptly without panicking.
+        tokio::time::timeout(Duration::from_secs(2), drop_notify.notified())
+            .await
+            .expect("poisoned cache drop must still abort active in-flight task");
+        assert!(dropped.load(Ordering::SeqCst));
     }
 
     // --- State machine transitions ---
@@ -1787,73 +1866,222 @@ mod tests {
 
     #[tokio::test]
     async fn test_get_bucket_404_not_found_cooldown_cleared_on_foreground_success() {
-        // Arrange: first GetBucket returns 404; second returns 200 OK.
+        // Arrange: test BOTH gRPC Code::NotFound and HTTP 404 calling
+        // `on_foreground_success` directly (no intervening `on_foreground_error`
+        // and no clock advance) so `GetBucket` 404 classification is falsifiable.
+        type ErrorFactory = fn() -> Error;
+        let cases: [(&str, ErrorFactory); 2] = [
+            ("grpc not found", || {
+                grpc_error(Code::NotFound, "Bucket not found")
+            }),
+            ("http 404", || {
+                http_error(404, "The specified bucket does not exist.")
+            }),
+        ];
+
+        for (label, first_err) in cases {
+            let clock = FakeClock::new();
+            let calls = Arc::new(AtomicUsize::new(0));
+            let calls_for_fetcher = Arc::clone(&calls);
+            let cache = BucketMetadataCache::with_capacity_and_clock(
+                DEFAULT_CAPACITY,
+                move |_bucket_id, _quota| {
+                    let calls = Arc::clone(&calls_for_fetcher);
+                    async move {
+                        let n = calls.fetch_add(1, Ordering::SeqCst);
+                        if n == 0 {
+                            Err(first_err())
+                        } else {
+                            Ok(sample_fetched(Some("4040"), "US-EAST1", "region"))
+                        }
+                    }
+                },
+                clock.clock_fn(),
+            );
+
+            // Act: GetBucket returns 404 -> NotFoundCooldown.
+            assert_eq!(
+                cache.lookup("projects/_/buckets/missing", None),
+                LookupResult::InFlight,
+                "{label}"
+            );
+            drain_in_flight(&cache).await;
+            assert_eq!(cache.peek("projects/_/buckets/missing"), None, "{label}");
+
+            // Confirm it is in cooldown before foreground success.
+            assert_eq!(
+                cache.lookup("projects/_/buckets/missing", None),
+                LookupResult::Fallback,
+                "{label}"
+            );
+            assert_eq!(calls.load(Ordering::SeqCst), 1, "{label}");
+
+            // Foreground success clears NotFoundCooldown immediately without
+            // advancing the clock or calling `on_foreground_error`.
+            cache.on_foreground_success("projects/_/buckets/missing");
+            assert_eq!(
+                cache.lookup("projects/_/buckets/missing", None),
+                LookupResult::InFlight,
+                "{label}"
+            );
+            drain_in_flight(&cache).await;
+
+            // Assert.
+            assert_eq!(calls.load(Ordering::SeqCst), 2, "{label}");
+            assert_eq!(
+                cache.peek("projects/_/buckets/missing"),
+                Some(BucketInfo {
+                    project_number: Some("4040".to_string()),
+                    location: "us-east1".to_string(),
+                }),
+                "{label}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn test_foreground_404_does_not_clear_not_found_cooldown_and_ok_keeps_cooldown() {
+        // Arrange: verify foreground 404 preserves NotFoundCooldown and
+        // `on_foreground_success` does NOT clear ordinary Cooldown (503 / 401).
         let clock = FakeClock::new();
         let calls = Arc::new(AtomicUsize::new(0));
         let calls_for_fetcher = Arc::clone(&calls);
         let cache = BucketMetadataCache::with_capacity_and_clock(
             DEFAULT_CAPACITY,
-            move |_bucket_id, _quota| {
+            move |bucket_id: String, _quota| {
                 let calls = Arc::clone(&calls_for_fetcher);
                 async move {
-                    let n = calls.fetch_add(1, Ordering::SeqCst);
-                    if n == 0 {
-                        Err(grpc_error(Code::NotFound, "Bucket not found"))
-                    } else {
-                        Ok(sample_fetched(Some("4040"), "US-EAST1", "region"))
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    match bucket_id.as_str() {
+                        "nf" => Err(grpc_error(Code::NotFound, "Bucket not found")),
+                        "cd-503" => Err(http_error(503, "service unavailable")),
+                        "cd-401" => Err(http_error(401, "unauthenticated")),
+                        other => panic!("unexpected bucket {other}"),
                     }
                 }
             },
             clock.clock_fn(),
         );
 
-        // Act: initial cold lookup hits GetBucket 404 -> NotFoundCooldown.
-        assert_eq!(
-            cache.lookup("projects/_/buckets/missing", None),
-            LookupResult::InFlight
-        );
-        drain_in_flight(&cache).await;
-        assert_eq!(cache.peek("projects/_/buckets/missing"), None);
-
-        // Foreground 404 must NOT clear NotFoundCooldown (prevents GetBucket storm).
-        cache.on_foreground_error(
-            "projects/_/buckets/missing",
-            &grpc_error(Code::NotFound, "Bucket missing not found"),
-        );
-        clock.advance(Duration::from_secs(5));
-        assert_eq!(
-            cache.lookup("projects/_/buckets/missing", None),
-            LookupResult::Fallback
-        );
-        assert_eq!(calls.load(Ordering::SeqCst), 1);
-
-        // Foreground success clears NotFoundCooldown immediately (advancing gen)
-        // before the 10..=30s window expires.
-        let gen_before = {
-            let state = cache.inner.lock().expect("lock unpoisoned");
-            state.next_generation
-        };
-        cache.on_foreground_success("projects/_/buckets/missing");
-        {
-            let state = cache.inner.lock().expect("lock unpoisoned");
-            assert!(state.entries.get("missing").is_none());
-            assert!(state.next_generation > gen_before);
+        for b in ["nf", "cd-503", "cd-401"] {
+            assert_eq!(cache.lookup(&bucket_name(b), None), LookupResult::InFlight);
         }
+        drain_in_flight(&cache).await;
+        assert_eq!(calls.load(Ordering::SeqCst), 3);
 
-        // Assert: next lookup immediately re-fetches and transitions to Ready.
+        // Act: foreground 404 on NotFoundCooldown and foreground Ok on Cooldown.
+        cache.on_foreground_error(
+            &bucket_name("nf"),
+            &grpc_error(Code::NotFound, "Bucket nf not found"),
+        );
+        cache.on_foreground_success(&bucket_name("cd-503"));
+        cache.on_foreground_success(&bucket_name("cd-401"));
+        clock.advance(Duration::from_secs(5));
+
+        // Assert: all three remain in cooldown with zero refetches.
+        for b in ["nf", "cd-503", "cd-401"] {
+            assert_eq!(
+                cache.lookup(&bucket_name(b), None),
+                LookupResult::Fallback,
+                "{b}"
+            );
+        }
+        assert_eq!(calls.load(Ordering::SeqCst), 3);
+    }
+
+    #[tokio::test]
+    async fn test_404_from_negative_no_quota_retry_enters_not_found_cooldown() {
+        // Arrange: client-default 400 -> NegativeNoQuotaProject, then per-call
+        // retry hits 404 -> NotFoundCooldown (404 takes precedence over
+        // `from_negative_no_quota`).
+        let clock = FakeClock::new();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let calls_for_fetcher = Arc::clone(&calls);
+        let cache = BucketMetadataCache::with_capacity_and_clock(
+            DEFAULT_CAPACITY,
+            move |_bucket_id, quota: Option<String>| {
+                let calls = Arc::clone(&calls_for_fetcher);
+                async move {
+                    let n = calls.fetch_add(1, Ordering::SeqCst);
+                    match (n, quota.as_deref()) {
+                        (0, None) => Err(http_error(400, "requester pays")),
+                        (1, Some("billing-a")) => Err(grpc_error(Code::NotFound, "not found")),
+                        (2, None) => Ok(sample_fetched(Some("700"), "US-EAST1", "region")),
+                        other => panic!("unexpected call {other:?}"),
+                    }
+                }
+            },
+            clock.clock_fn(),
+        );
+
+        // Act.
         assert_eq!(
-            cache.lookup("projects/_/buckets/missing", None),
+            cache.lookup("projects/_/buckets/rp-404", None),
             LookupResult::InFlight
         );
         drain_in_flight(&cache).await;
-        assert_eq!(calls.load(Ordering::SeqCst), 2);
+
         assert_eq!(
-            cache.peek("projects/_/buckets/missing"),
+            cache.lookup("projects/_/buckets/rp-404", Some("billing-a")),
+            LookupResult::InFlight
+        );
+        drain_in_flight(&cache).await;
+
+        // Assert: entered NotFoundCooldown so `on_foreground_success` clears it
+        // immediately and allows a client-default (`None`) lookup to refetch.
+        cache.on_foreground_success("projects/_/buckets/rp-404");
+        assert_eq!(
+            cache.lookup("projects/_/buckets/rp-404", None),
+            LookupResult::InFlight
+        );
+        drain_in_flight(&cache).await;
+        assert_eq!(calls.load(Ordering::SeqCst), 3);
+        assert_eq!(
+            cache.peek("projects/_/buckets/rp-404"),
             Some(BucketInfo {
-                project_number: Some("4040".to_string()),
+                project_number: Some("700".to_string()),
                 location: "us-east1".to_string(),
             })
         );
+    }
+
+    #[test]
+    fn test_classify_fetch_error_unexpected_logging_flag() {
+        // Arrange.
+        let until = Instant::now() + Duration::from_secs(15);
+        type ErrorFactory = fn() -> Error;
+        let expected_no_log: [(&str, ErrorFactory); 6] = [
+            ("http 401", || http_error(401, "unauthenticated")),
+            ("grpc unauthenticated", || {
+                grpc_error(Code::Unauthenticated, "unauthenticated")
+            }),
+            ("http 503", || http_error(503, "unavailable")),
+            ("grpc unavailable", || {
+                grpc_error(Code::Unavailable, "unavailable")
+            }),
+            ("grpc deadline exceeded", || {
+                grpc_error(Code::DeadlineExceeded, "deadline")
+            }),
+            ("transient credentials", || {
+                Error::authentication(CredentialsError::from_msg(true, "retryable"))
+            }),
+        ];
+        let expected_log: [(&str, ErrorFactory); 2] = [
+            ("deser", || Error::deser("malformed json")),
+            ("http 409", || http_error(409, "conflict")),
+        ];
+
+        // Act & Assert.
+        for (label, make_err) in expected_no_log {
+            let (state, unexpected) = classify_fetch_error(make_err(), false, false, until);
+            assert!(matches!(state, EntryState::Cooldown { .. }), "{label}");
+            assert!(unexpected.is_none(), "{label} should not log as unexpected");
+        }
+        for (label, make_err) in expected_log {
+            let (state, unexpected) = classify_fetch_error(make_err(), false, false, until);
+            assert!(matches!(state, EntryState::Cooldown { .. }), "{label}");
+            assert!(unexpected.is_some(), "{label} should log as unexpected");
+        }
     }
 
     #[tokio::test]
@@ -1965,10 +2193,6 @@ mod tests {
         }
 
         // Act: foreground bucket-not-found evicts Ready back to Absent.
-        let gen_before = {
-            let state = cache.inner.lock().expect("lock unpoisoned");
-            state.next_generation
-        };
         cache.on_foreground_error(
             "projects/_/buckets/rebuilt",
             &http_error(404, "The specified bucket does not exist."),
@@ -1976,7 +2200,6 @@ mod tests {
         {
             let state = cache.inner.lock().expect("lock unpoisoned");
             assert!(state.entries.get("rebuilt").is_none());
-            assert!(state.next_generation > gen_before);
         }
 
         // Assert: next lookup re-fetches and caches the recreated metadata.
@@ -2083,6 +2306,8 @@ mod tests {
             "bare-bucket",
             "projects/12345/buckets/my-bucket",
             "projects/_/buckets/",
+            "projects/_/buckets/.",
+            "projects/_/buckets/..",
             "projects/_/buckets/a/b",
         ] {
             assert_eq!(cache.lookup(bad, None), LookupResult::Fallback, "{bad}");
@@ -2090,6 +2315,7 @@ mod tests {
             cache.on_foreground_error(bad, &grpc_error(Code::NotFound, "Bucket not found"));
             cache.on_foreground_success(bad);
         }
+        drain_in_flight(&cache).await;
         assert_eq!(calls.load(Ordering::SeqCst), 0);
     }
 
