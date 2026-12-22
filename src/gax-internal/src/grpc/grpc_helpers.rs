@@ -167,9 +167,8 @@ pub(crate) fn unary_make_request_span(
         None
     };
 
-    let snapshot = RequestRecorder::current().map(|r| r.client_snapshot());
-    let destination = snapshot.as_ref().and_then(|s| s.destination());
-    let known = destination.and_then(|d| d.known());
+    let destination = RequestRecorder::current().and_then(|r| r.resource_destination());
+    let known = destination.as_ref().and_then(|d| d.known());
     let span = tracing::info_span!(
         "grpc.request",
         { OTEL_NAME } = rpc_method,

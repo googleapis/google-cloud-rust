@@ -158,6 +158,14 @@ impl RequestRecorder {
         guard.resource_name = attributes.resource_name;
     }
 
+    // Unary gRPC only needs the destination at span creation. Avoid copying the
+    // resource name and the previous attempt's transport data on each retry.
+    #[cfg(feature = "_internal-grpc-client")]
+    pub(crate) fn resource_destination(&self) -> Option<Arc<DestinationAttributes>> {
+        let snapshot = self.inner.lock().expect("never poisoned");
+        snapshot.destination.as_ref().map(|d| Arc::clone(&d.0))
+    }
+
     /// Sets the destination for subsequent transport attempt spans.
     ///
     /// # Example
@@ -432,6 +440,7 @@ impl ClientSnapshot {
         self.resource_name.as_deref()
     }
 
+    #[cfg(feature = "_internal-http-client")]
     pub(crate) fn destination(&self) -> Option<&DestinationAttributes> {
         self.destination.as_ref().map(|d| d.0.as_ref())
     }
