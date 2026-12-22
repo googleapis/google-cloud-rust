@@ -152,6 +152,7 @@ mod tests {
 
     #[test]
     fn with_isolated_telemetry_context_is_send() {
+        propagation::tests::ensure_otel_callsites_registered();
         fn assert_send<T: Send>(_: &T) {}
         fn check_generic<F: Future + Send>(fut: F) {
             let isolated = with_isolated_telemetry_context(fut);
@@ -273,6 +274,7 @@ mod tests {
     #[tokio::test]
     async fn with_isolated_telemetry_context_detaches_request_recorder() -> anyhow::Result<()> {
         // Arrange.
+        propagation::tests::ensure_otel_callsites_registered();
         const TEST_INFO: crate::options::InstrumentationClientInfo =
             crate::options::InstrumentationClientInfo {
                 service_name: "test-service",

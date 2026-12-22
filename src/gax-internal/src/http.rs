@@ -1080,7 +1080,13 @@ mod tests {
             .with_instrumentation(&TEST_INSTRUMENTATION_INFO);
         assert!(instrumented.instrumentation.is_some(), "{instrumented:?}");
         assert!(instrumented._tracing_enabled, "{instrumented:?}");
-        assert!(instrumented.transport_metric.is_some(), "{instrumented:?}");
+        assert!(
+            instrumented
+                .transport_metric
+                .as_ref()
+                .is_some_and(|m| m.is_enabled()),
+            "{instrumented:?}"
+        );
         instrumented.transport_metric =
             Some(crate::observability::TransportMetric::new_with_provider(
                 &TEST_INSTRUMENTATION_INFO,

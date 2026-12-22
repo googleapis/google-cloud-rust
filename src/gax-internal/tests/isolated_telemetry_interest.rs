@@ -132,7 +132,7 @@ mod tests {
         assert_eq!(
             LevelFilter::current(),
             LevelFilter::INFO,
-            "isolation must not raise the process-wide static max level"
+            "isolation must not raise the process-wide global max level"
         );
 
         // Hit the exact same callsites outside isolation.
