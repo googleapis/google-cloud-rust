@@ -433,9 +433,10 @@ impl ClientSnapshot {
         self.url_template
     }
 
-    /// Returns the resource name (e.g. "//storage.googleapis.com/projects/_/buckets/my-bucket").
+    /// Returns the resource name supplied to [`RequestRecorder::on_client_request`].
     ///
-    /// Use with the "gcp.resource.destination.id" attribute.
+    /// Spans use this name for `gcp.resource.destination.id` only when no explicit
+    /// destination was set via [`RequestRecorder::on_resource_destination`].
     pub fn resource_name(&self) -> Option<&str> {
         self.resource_name.as_deref()
     }

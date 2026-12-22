@@ -68,6 +68,9 @@ impl ResourceDestination {
 pub type DestinationResolver = Arc<dyn Fn() -> ResourceDestination + Send + Sync>;
 
 /// Specifies when to record the resource destination on request and attempt spans.
+///
+/// An explicit destination replaces the request's resource name. If the known
+/// or resolved destination has no ID, the span's destination ID stays empty.
 #[derive(Clone)]
 #[non_exhaustive]
 pub enum DestinationAttributes {

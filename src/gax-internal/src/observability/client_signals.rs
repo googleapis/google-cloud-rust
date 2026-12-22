@@ -53,10 +53,13 @@ pub use with_transport_span::WithTransportSpan;
 /// );
 /// ```
 ///
-/// Without `destination`, returns the span and future. With `destination`,
-/// returns the span, an optional shared guard, and the future. For a deferred
-/// destination, the future holds a clone of the guard. Dropping the last clone
-/// resolves the destination and releases the guard's reference to the span.
+/// With just `info:` and `method:`, returns a span. The `metric:` form returns
+/// the span and a future. Adding `destination:` to that form returns the span,
+/// an optional shared guard, and the future.
+///
+/// For a deferred destination, the future holds a clone of the guard. Dropping
+/// the last clone resolves the destination and releases the guard's reference
+/// to the span.
 ///
 /// For unary calls, you can drop the returned guard immediately. For streaming
 /// calls, keep it with the reader. Otherwise the lookup runs when the request
@@ -64,14 +67,14 @@ pub use with_transport_span::WithTransportSpan;
 ///
 /// # Parameters
 /// * `metric`: a handle to [DurationMetric] used to measure the request duration.
-/// * `info`: a reference to the [InstrumentationClientInfo] structure for this
-///   client.
+/// * `info`: the client's [InstrumentationClientInfo], passed by value in the `metric:` form.
 /// * `method` (`&' static str`): the name of the **Rust** method.
 ///   Examples:
 ///   - `"client::SecretManagerService::create_secret"`
 ///   - `"client::Storage::open_object"`
 ///   - `"client::PredictionService::predict"`
 /// * `destination`: optional [DestinationAttributes] or `Option<DestinationAttributes>`.
+///   An explicit destination disables the resource name fallback even if it has no ID.
 /// * `inner` (`impl Future<Output = google_cloud_gax::Result<T>>`): the pending RPC.
 ///
 /// This is typically used in the body of the `Tracing` stub, to simplify the
