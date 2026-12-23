@@ -210,4 +210,11 @@ mod tests {
         assert_eq!(creds.try_universe_domain().await?, None);
         Ok(())
     }
+
+    #[test]
+    #[parallel]
+    fn requires_secure_transport_is_true() {
+        let credentials = Builder::new("test-api-key").build();
+        assert!(credentials.requires_secure_transport());
+    }
 }

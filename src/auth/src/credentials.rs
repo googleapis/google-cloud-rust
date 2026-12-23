@@ -212,6 +212,19 @@ impl Credentials {
     pub async fn try_universe_domain(&self) -> Result<Option<String>> {
         self.inner.try_universe_domain().await
     }
+
+    /// Returns `true` if these credentials require a secure (encrypted)
+    /// transport such as HTTPS/TLS when transmitting authentication headers.
+    ///
+    /// Credentials that attach authentication material (such as OAuth 2.0
+    /// bearer tokens or API keys) return `true` so client transports can refuse
+    /// to send them over plaintext connections. Credentials that do not attach
+    /// authentication headers (such as [`anonymous`] credentials), or custom
+    /// [`CredentialsProvider`] implementations that explicitly opt out, return
+    /// `false`.
+    pub fn requires_secure_transport(&self) -> bool {
+        self.inner.requires_secure_transport()
+    }
 }
 
 /// An implementation of [crate::credentials::CredentialsProvider] that can also
@@ -265,6 +278,10 @@ impl CredentialsProvider for AccessTokenCredentials {
 
     async fn try_universe_domain(&self) -> Result<Option<String>> {
         self.inner.try_universe_domain().await
+    }
+
+    fn requires_secure_transport(&self) -> bool {
+        self.inner.requires_secure_transport()
     }
 }
 
@@ -409,6 +426,25 @@ pub trait CredentialsProvider: std::fmt::Debug {
             Ok(self.universe_domain().await)
         }
     }
+
+    /// Returns `true` if these credentials require a secure (encrypted)
+    /// transport such as HTTPS/TLS when transmitting authentication headers.
+    ///
+    /// The default implementation returns `true` (fail-closed) so custom
+    /// providers do not inadvertently transmit tokens over plaintext
+    /// connections. Providers that never attach authentication headers (such as
+    /// [`anonymous`] credentials) may override this to return `false`.
+    ///
+    /// Callers that intentionally send credentials over plaintext (for example,
+    /// to a trusted local TLS-terminating proxy) can wrap an existing
+    /// [`Credentials`] value in a custom `CredentialsProvider` that delegates
+    /// [`Self::headers`] and [`Self::try_universe_domain`] and returns `false`
+    /// here. Scope that wrapper to clients targeting the trusted endpoint so
+    /// credentials are not inadvertently reused over untrusted plaintext
+    /// connections.
+    fn requires_secure_transport(&self) -> bool {
+        true
+    }
 }
 
 pub(crate) mod dynamic {
@@ -451,6 +487,17 @@ pub(crate) mod dynamic {
         ///   anonymous credentials), or
         /// * `Err(...)` if the lookup fails.
         async fn try_universe_domain(&self) -> Result<Option<String>>;
+
+        /// Returns `true` if these credentials require a secure (encrypted)
+        /// transport such as HTTPS/TLS when transmitting authentication
+        /// headers.
+        ///
+        /// The default implementation returns `true` (fail-closed). Built-in
+        /// credential types that never emit authentication headers (such as
+        /// anonymous credentials) override this to return `false`.
+        fn requires_secure_transport(&self) -> bool {
+            true
+        }
     }
 
     /// The public CredentialsProvider implements the dyn-compatible CredentialsProvider.
@@ -464,6 +511,9 @@ pub(crate) mod dynamic {
         }
         async fn try_universe_domain(&self) -> Result<Option<String>> {
             T::try_universe_domain(self).await
+        }
+        fn requires_secure_transport(&self) -> bool {
+            T::requires_secure_transport(self)
         }
     }
 
@@ -1024,6 +1074,11 @@ pub mod testing {
         async fn try_universe_domain(&self) -> Result<Option<String>> {
             Ok(None)
         }
+
+        fn requires_secure_transport(&self) -> bool {
+            // Always returns an error in `headers()` and never emits auth headers.
+            false
+        }
     }
 }
 
@@ -1103,6 +1158,7 @@ pub(crate) mod tests {
         impl crate::credentials::CredentialsProvider for Credentials {
             async fn headers(&self, extensions: http::Extensions) -> std::result::Result<crate::credentials::CacheableResource<http::HeaderMap>, crate::errors::CredentialsError>;
             async fn universe_domain(&self) -> Option<String>;
+            fn requires_secure_transport(&self) -> bool;
         }
 
         impl crate::credentials::AccessTokenCredentialsProvider for Credentials {
@@ -1725,5 +1781,53 @@ pub(crate) mod tests {
         let legacy = creds.universe_domain().await;
         assert_eq!(legacy.as_deref(), Some("custom-universe.com"));
         Ok(())
+    }
+
+    #[test]
+    fn requires_secure_transport_defaults_to_true() {
+        #[derive(Debug)]
+        struct DefaultProvider;
+
+        impl CredentialsProvider for DefaultProvider {
+            async fn headers(
+                &self,
+                _extensions: Extensions,
+            ) -> Result<CacheableResource<HeaderMap>> {
+                unreachable!()
+            }
+        }
+
+        assert!(Credentials::from(DefaultProvider).requires_secure_transport());
+        assert!(!super::testing::error_credentials(false).requires_secure_transport());
+        assert!(!super::testing::error_credentials(true).requires_secure_transport());
+    }
+
+    #[test_case(true; "requires secure transport")]
+    #[test_case(false; "does not require secure transport")]
+    fn requires_secure_transport_delegates_through_wrappers(expected: bool) {
+        let mut credentials_mock = MockCredentials::new();
+        credentials_mock
+            .expect_requires_secure_transport()
+            .once()
+            .return_const(expected);
+        assert_eq!(
+            Credentials::from(credentials_mock).requires_secure_transport(),
+            expected
+        );
+
+        let mut access_token_mock = MockCredentials::new();
+        access_token_mock
+            .expect_requires_secure_transport()
+            .times(2)
+            .return_const(expected);
+        let access_token_credentials = AccessTokenCredentials::from(access_token_mock);
+        assert_eq!(
+            access_token_credentials.requires_secure_transport(),
+            expected
+        );
+        assert_eq!(
+            Credentials::from(access_token_credentials).requires_secure_transport(),
+            expected
+        );
     }
 }
