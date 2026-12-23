@@ -24,6 +24,7 @@ use crate::builder::storage::WriteObject;
 use crate::read_resume_policy::ReadResumePolicy;
 use crate::storage::bidi::{GrpcClient, OpenObject};
 use crate::storage::common_options::CommonOptions;
+use crate::storage::o11y_config::{ResolvedStorageO11y, StorageO11yConfig};
 use crate::streaming_source::Payload;
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
@@ -388,10 +389,23 @@ where
 
 impl Storage {
     pub(crate) async fn new(builder: ClientBuilder) -> BuilderResult<Self> {
-        let tracing = builder.config.tracing;
-        let inner = StorageInner::from_parts(builder).await?;
+        let resolved = builder.o11y.resolve();
+        Self::new_with_resolved(builder, resolved).await
+    }
+
+    /// Creates the client with observability settings that are already resolved.
+    ///
+    /// The HTTP and gRPC transports and the `Storage` stub must use the same
+    /// tracing setting. The `TracingOverride` extension makes the transports
+    /// use `resolved.tracing`, instead of checking `config.tracing` and
+    /// `GOOGLE_CLOUD_RUST_LOGGING` on their own.
+    async fn new_with_resolved(
+        builder: ClientBuilder,
+        resolved: ResolvedStorageO11y,
+    ) -> BuilderResult<Self> {
+        let inner = StorageInner::from_parts_with_resolved(builder, &resolved).await?;
         let options = inner.options.clone();
-        let stub = crate::storage::transport::Storage::new(Arc::new(inner), tracing);
+        let stub = crate::storage::transport::Storage::new(Arc::new(inner), resolved.tracing);
         Ok(Self { stub, options })
     }
 }
@@ -409,17 +423,25 @@ impl StorageInner {
         }
     }
 
-    pub(self) async fn from_parts(builder: ClientBuilder) -> BuilderResult<Self> {
+    /// Creates the HTTP and gRPC transports with the resolved tracing setting.
+    pub(self) async fn from_parts_with_resolved(
+        mut builder: ClientBuilder,
+        resolved: &ResolvedStorageO11y,
+    ) -> BuilderResult<Self> {
+        builder
+            .config
+            .extensions
+            .insert(gaxi::options::TracingOverride(resolved.tracing));
         let (mut config, options) = builder.into_parts()?;
         config.disable_automatic_decompression = true;
 
         let client = gaxi::http::ReqwestClient::new(config.clone(), super::DEFAULT_HOST).await?;
-        let client = if gaxi::options::tracing_enabled(&config) {
+        let client = if resolved.tracing {
             client.with_instrumentation(&super::info::INSTRUMENTATION)
         } else {
             client
         };
-        let grpc = if gaxi::options::tracing_enabled(&config) {
+        let grpc = if resolved.tracing {
             GrpcClient::new_with_instrumentation(
                 config,
                 super::DEFAULT_HOST,
@@ -432,6 +454,14 @@ impl StorageInner {
 
         let inner = StorageInner::new(client, options, grpc);
         Ok(inner)
+    }
+
+    /// Creates the transports in unit tests without reading process tracing
+    /// environment variables.
+    #[cfg(test)]
+    pub(self) async fn from_parts(builder: ClientBuilder) -> BuilderResult<Self> {
+        let resolved = builder.o11y.resolve_with(|_| None);
+        Self::from_parts_with_resolved(builder, &resolved).await
     }
 }
 
@@ -453,6 +483,9 @@ pub struct ClientBuilder {
     // Specific options for the storage client. `RequestOptions` also requires
     // these, it makes sense to share them.
     common_options: CommonOptions,
+    // Observability settings. `Storage::new()` resolves them against the
+    // environment variables.
+    o11y: StorageO11yConfig,
 }
 
 impl ClientBuilder {
@@ -468,6 +501,7 @@ impl ClientBuilder {
         Self {
             config,
             common_options,
+            o11y: StorageO11yConfig::default(),
         }
     }
 
@@ -482,6 +516,14 @@ impl ClientBuilder {
     /// ```
     pub async fn build(self) -> BuilderResult<Storage> {
         Storage::new(self).await
+    }
+
+    /// Creates a new client without reading process tracing environment
+    /// variables.
+    #[cfg(test)]
+    pub(crate) async fn build_without_env(self) -> BuilderResult<Storage> {
+        let resolved = self.o11y.resolve_with(|_| None);
+        Storage::new_with_resolved(self, resolved).await
     }
 
     /// Sets the endpoint.
@@ -838,6 +880,11 @@ impl ClientBuilder {
     /// # Ok(()) }
     /// ```
     ///
+    /// This is equivalent to [with_tracing_enabled(true)][Self::with_tracing_enabled].
+    /// If you call both methods, the last call wins. Environment variables
+    /// override this setting. The "Environment variables" section below
+    /// describes the precedence rules.
+    ///
     /// <div class="warning">
     ///
     /// Observability signals at any level may contain sensitive data such as resource names (bucket
@@ -873,6 +920,27 @@ impl ClientBuilder {
     /// data. These `DEBUG` spans use the `google_cloud_storage::tracing` as their target and the
     /// method name as the span name. You can use the name and/or target to set up your filters.
     ///
+    /// # Environment variables
+    ///
+    /// Environment variables take precedence over this method and
+    /// [with_tracing_enabled()][Self::with_tracing_enabled]. The client
+    /// resolves the setting once, when it is built, in this order:
+    ///
+    /// 1. `GOOGLE_CLOUD_RUST_STORAGE_ENABLE_TRACES`: trimmed and compared
+    ///    ignoring ASCII case. `true` or `1` enables the signals. `false` or
+    ///    `0` disables them. An empty value is ignored. Any other value is
+    ///    ignored, and the client logs a warning once per process.
+    /// 1. `GOOGLE_CLOUD_RUST_LOGGING`: exact `true` enables the signals. Exact
+    ///    `false` disables them. Any other value is ignored.
+    /// 1. The last call to [with_tracing()][Self::with_tracing] or
+    ///    [with_tracing_enabled()][Self::with_tracing_enabled].
+    /// 1. The default: the signals are disabled.
+    ///
+    /// These environment variable rules apply only to [Storage] for now.
+    /// [StorageControl][crate::client::StorageControl] ignores
+    /// `GOOGLE_CLOUD_RUST_STORAGE_ENABLE_TRACES`, and
+    /// `GOOGLE_CLOUD_RUST_LOGGING=false` does not override its `with_tracing()`.
+    ///
     /// # More information
     ///
     /// The [Enable logging] guide shows you how to initialize a subscriber to
@@ -880,8 +948,35 @@ impl ClientBuilder {
     ///
     /// [Enable logging]: https://docs.cloud.google.com/rust/enable-logging
     /// [tracing]: https://docs.rs/tracing
-    pub fn with_tracing(mut self) -> Self {
-        self.config.tracing = true;
+    pub fn with_tracing(self) -> Self {
+        self.with_tracing_enabled(true)
+    }
+
+    /// Enables or disables observability signals for the client.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_storage::client::Storage;
+    /// # async fn sample() -> anyhow::Result<()> {
+    /// // For example, read the setting from the application configuration.
+    /// let enabled = true;
+    /// let client = Storage::builder()
+    ///     .with_tracing_enabled(enabled)
+    ///     .build()
+    ///     .await?;
+    /// # Ok(()) }
+    /// ```
+    ///
+    /// `with_tracing_enabled(true)` is equivalent to
+    /// [with_tracing()][Self::with_tracing]. `with_tracing_enabled(false)`
+    /// disables the signals. If you call both methods, the last call wins.
+    ///
+    /// The `GOOGLE_CLOUD_RUST_STORAGE_ENABLE_TRACES` and
+    /// `GOOGLE_CLOUD_RUST_LOGGING` environment variables override this
+    /// setting. See [with_tracing()][Self::with_tracing] for the precedence
+    /// rules, and for a description of the signals.
+    pub fn with_tracing_enabled(mut self, enabled: bool) -> Self {
+        self.o11y.tracing = Some(enabled);
         self
     }
 
@@ -1052,14 +1147,21 @@ pub(crate) fn apply_customer_supplied_encryption_headers(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::storage::o11y_config::env as tracing_env;
+    use gaxi::grpc::tonic::Status as TonicStatus;
     use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
     use google_cloud_auth::credentials::{CacheableResource, EntityTag};
     use google_cloud_auth::errors::CredentialsError;
+    use google_cloud_gax::error::rpc::Code;
+    use google_cloud_gax::retry_policy::NeverRetry;
     use google_cloud_gax::retry_result::RetryResult;
     use google_cloud_gax::retry_state::RetryState;
-    use google_cloud_test_utils::test_layer::TestLayer;
+    use google_cloud_test_utils::test_layer::{AttributeValue, CapturedSpan, TestLayer};
+    use httptest::{Expectation, Server, matchers::request, responders::status_code};
     use pretty_assertions::assert_eq;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::{sync::Arc, time::Duration};
+    use storage_grpc_mock::{MockStorage, start};
     use test_case::test_case;
 
     #[test]
@@ -1215,6 +1317,27 @@ pub(crate) mod tests {
         Ok(())
     }
 
+    async fn execute_unary_grpc_expect_auth_error(inner: &StorageInner, context: &str) {
+        let result = inner
+            .grpc
+            .execute::<
+                crate::google::storage::v2::BidiReadObjectRequest,
+                crate::google::storage::v2::BidiReadObjectResponse,
+            >(
+                gaxi::grpc::tonic::Extensions::new(),
+                http::uri::PathAndQuery::from_static("/google.storage.v2.Storage/BidiReadObject"),
+                crate::google::storage::v2::BidiReadObjectRequest::default(),
+                google_cloud_gax::options::RequestOptions::default(),
+                "test-client",
+                "",
+            )
+            .await;
+        assert!(
+            matches!(result, Err(ref e) if e.is_authentication()),
+            "{context}{result:?}"
+        );
+    }
+
     #[test_case(None, None, "storage.googleapis.com"; "default universe domain")]
     #[test_case(Some("my-universe.com"), None, "storage.my-universe.com"; "custom universe domain via builder")]
     #[test_case(
@@ -1254,24 +1377,7 @@ pub(crate) mod tests {
         }
         let inner = StorageInner::from_parts(builder).await?;
 
-        let result = inner
-            .grpc
-            .execute::<
-                crate::google::storage::v2::BidiReadObjectRequest,
-                crate::google::storage::v2::BidiReadObjectResponse,
-            >(
-                gaxi::grpc::tonic::Extensions::new(),
-                http::uri::PathAndQuery::from_static("/google.storage.v2.Storage/BidiReadObject"),
-                crate::google::storage::v2::BidiReadObjectRequest::default(),
-                google_cloud_gax::options::RequestOptions::default(),
-                "test-client",
-                "",
-            )
-            .await;
-        assert!(
-            matches!(result, Err(ref e) if e.is_authentication()),
-            "{result:?}"
-        );
+        execute_unary_grpc_expect_auth_error(&inner, "").await;
 
         let captured = TestLayer::capture(&guard);
         let span = captured
@@ -1593,5 +1699,368 @@ pub(crate) mod tests {
             assert_key_absent(&output);
         }
         Ok(())
+    }
+
+    #[test]
+    fn tracing_builder_default() {
+        let builder = ClientBuilder::new();
+        assert_eq!(builder.o11y.tracing, None);
+        assert!(!builder.config.tracing);
+    }
+
+    #[test_case(true; "enabled")]
+    #[test_case(false; "disabled")]
+    fn tracing_builder_with_tracing_enabled(enabled: bool) {
+        let builder = ClientBuilder::new().with_tracing_enabled(enabled);
+        assert_eq!(builder.o11y.tracing, Some(enabled));
+        assert!(!builder.config.tracing);
+    }
+
+    #[test]
+    fn tracing_builder_last_call_wins() {
+        let builder = ClientBuilder::new().with_tracing();
+        assert_eq!(builder.o11y.tracing, Some(true));
+        assert!(!builder.config.tracing);
+
+        let builder = ClientBuilder::new()
+            .with_tracing()
+            .with_tracing_enabled(false);
+        assert_eq!(builder.o11y.tracing, Some(false));
+        assert!(!builder.config.tracing);
+
+        let builder = ClientBuilder::new()
+            .with_tracing_enabled(false)
+            .with_tracing();
+        assert_eq!(builder.o11y.tracing, Some(true));
+        assert!(!builder.config.tracing);
+
+        let builder = ClientBuilder::new()
+            .with_tracing_enabled(true)
+            .with_tracing_enabled(false);
+        assert_eq!(builder.o11y.tracing, Some(false));
+        assert!(!builder.config.tracing);
+    }
+
+    /// The builder calls in a test case, applied in order.
+    #[derive(Clone, Copy, Debug)]
+    enum TracingCall {
+        WithTracing,
+        Enabled(bool),
+    }
+
+    fn apply_tracing_calls(mut builder: ClientBuilder, calls: &[TracingCall]) -> ClientBuilder {
+        for call in calls {
+            builder = match call {
+                TracingCall::WithTracing => builder.with_tracing(),
+                TracingCall::Enabled(v) => builder.with_tracing_enabled(*v),
+            };
+        }
+        builder
+    }
+
+    fn span_names(captured: &[CapturedSpan]) -> Vec<&str> {
+        captured.iter().map(|s| s.name.as_str()).collect()
+    }
+
+    fn assert_transport_span(captured: &[CapturedSpan], span_name: &str, want: bool, case: &str) {
+        let span = captured.iter().find(|s| s.name == span_name);
+        if want {
+            let span = span.unwrap_or_else(|| {
+                panic!("case={case}, missing `{span_name}` span in capture: {captured:#?}")
+            });
+            assert_eq!(
+                span.attributes.get("gcp.client.service"),
+                Some(&AttributeValue::from("storage")),
+                "case={case}, {span:?}"
+            );
+        } else {
+            assert!(
+                span.is_none(),
+                "case={case}, unexpected `{span_name}` span: {captured:?}"
+            );
+        }
+    }
+
+    /// A tracing resolution test case:
+    /// `(name, traces_env, logging_env, builder_calls, want_traced)`.
+    #[derive(Clone, Copy)]
+    struct TracingCase(
+        &'static str,
+        Option<&'static str>,
+        Option<&'static str>,
+        &'static [TracingCall],
+        bool,
+    );
+
+    #[tokio::test]
+    async fn tracing_resolution_http() -> anyhow::Result<()> {
+        use TracingCall::{Enabled, WithTracing};
+
+        // Run sequentially against one mock server with one gRPC subchannel to
+        // keep open file descriptors low when running the full test binary.
+        let cases = [
+            TracingCase("default", None, None, &[], false),
+            TracingCase("with tracing", None, None, &[WithTracing], true),
+            TracingCase("enabled true", None, None, &[Enabled(true)], true),
+            TracingCase("enabled false", None, None, &[Enabled(false)], false),
+            TracingCase(
+                "with tracing then disabled",
+                None,
+                None,
+                &[WithTracing, Enabled(false)],
+                false,
+            ),
+            TracingCase(
+                "disabled then with tracing",
+                None,
+                None,
+                &[Enabled(false), WithTracing],
+                true,
+            ),
+            TracingCase("logging true", None, Some("true"), &[], true),
+            TracingCase(
+                "logging true over builder",
+                None,
+                Some("true"),
+                &[Enabled(false)],
+                true,
+            ),
+            TracingCase(
+                "logging false over builder",
+                None,
+                Some("false"),
+                &[WithTracing],
+                false,
+            ),
+            TracingCase("logging TRUE ignored", None, Some("TRUE"), &[], false),
+            TracingCase(
+                "logging FALSE ignored",
+                None,
+                Some("FALSE"),
+                &[WithTracing],
+                true,
+            ),
+            TracingCase(
+                "logging invalid falls through",
+                None,
+                Some("invalid"),
+                &[WithTracing],
+                true,
+            ),
+            TracingCase(
+                "traces true over logging false",
+                Some("true"),
+                Some("false"),
+                &[],
+                true,
+            ),
+            TracingCase(
+                "traces false over logging and builder",
+                Some("false"),
+                Some("true"),
+                &[WithTracing],
+                false,
+            ),
+            TracingCase(
+                "traces zero over builder",
+                Some("0"),
+                None,
+                &[Enabled(true)],
+                false,
+            ),
+            TracingCase(
+                "traces one over builder",
+                Some("1"),
+                None,
+                &[Enabled(false)],
+                true,
+            ),
+            TracingCase(
+                "traces empty falls through",
+                Some(""),
+                None,
+                &[WithTracing],
+                true,
+            ),
+            TracingCase(
+                "traces invalid falls through",
+                Some("invalid"),
+                Some("false"),
+                &[WithTracing],
+                false,
+            ),
+        ];
+
+        let guard = TestLayer::initialize();
+        let mut server = Server::run();
+        let endpoint = format!("http://{}", server.addr());
+
+        for TracingCase(name, traces, logging, calls, want) in cases {
+            server.expect(
+                Expectation::matching(request::method_path(
+                    "GET",
+                    "/storage/v1/b/test-bucket/o/test-object",
+                ))
+                .times(1)
+                .respond_with(status_code(404)),
+            );
+
+            let builder = Storage::builder()
+                .with_endpoint(&endpoint)
+                .with_credentials(Anonymous::new().build())
+                .with_grpc_subchannel_count(1)
+                .with_retry_policy(NeverRetry);
+            let builder = apply_tracing_calls(builder, calls);
+            let resolved = builder.o11y.resolve_with(tracing_env(traces, logging));
+            assert_eq!(resolved.tracing, want, "case={name}, {resolved:?}");
+            let client = Storage::new_with_resolved(builder, resolved).await?;
+
+            let response = client
+                .read_object("projects/_/buckets/test-bucket", "test-object")
+                .send()
+                .await;
+            assert!(
+                matches!(response, Err(ref e) if e.http_status_code() == Some(404)),
+                "case={name}, {response:?}"
+            );
+            drop(client);
+            server.verify_and_clear();
+
+            let captured = TestLayer::capture(&guard);
+            let names = span_names(&captured);
+            // The `Storage` stub spans.
+            assert_eq!(
+                names.contains(&"client_request"),
+                want,
+                "case={name}, {names:?}"
+            );
+            assert_eq!(
+                names.contains(&"read_object"),
+                want,
+                "case={name}, {names:?}"
+            );
+            // The HTTP transport span and its instrumentation.
+            assert_transport_span(&captured, "http_request", want, name);
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn tracing_resolution_grpc() -> anyhow::Result<()> {
+        use TracingCall::{Enabled, WithTracing};
+
+        let cases = [
+            TracingCase("default", None, None, &[], false),
+            TracingCase("with tracing", None, None, &[WithTracing], true),
+            TracingCase(
+                "with tracing then disabled",
+                None,
+                None,
+                &[WithTracing, Enabled(false)],
+                false,
+            ),
+            TracingCase("logging true", None, Some("true"), &[], true),
+            TracingCase(
+                "logging false over builder",
+                None,
+                Some("false"),
+                &[WithTracing],
+                false,
+            ),
+            TracingCase(
+                "traces true over all",
+                Some("true"),
+                Some("false"),
+                &[Enabled(false)],
+                true,
+            ),
+            TracingCase(
+                "traces false over all",
+                Some("false"),
+                Some("true"),
+                &[WithTracing],
+                false,
+            ),
+        ];
+
+        let guard = TestLayer::initialize();
+        let bidi_calls = Arc::new(AtomicUsize::new(0));
+        let bidi_calls_mock = bidi_calls.clone();
+        let mut mock = MockStorage::new();
+        mock.expect_bidi_read_object().returning(move |_| {
+            bidi_calls_mock.fetch_add(1, Ordering::SeqCst);
+            Err(TonicStatus::not_found("not here"))
+        });
+        let (endpoint, server) = start("0.0.0.0:0", mock).await?;
+
+        for TracingCase(name, traces, logging, calls, want) in cases {
+            let builder = Storage::builder()
+                .with_endpoint(&endpoint)
+                .with_credentials(Anonymous::new().build())
+                .with_grpc_subchannel_count(1)
+                .with_retry_policy(NeverRetry);
+            let builder = apply_tracing_calls(builder, calls);
+            let resolved = builder.o11y.resolve_with(tracing_env(traces, logging));
+            assert_eq!(resolved.tracing, want, "case={name}, {resolved:?}");
+            let client = Storage::new_with_resolved(builder, resolved.clone()).await?;
+
+            let response = client
+                .open_object("projects/_/buckets/test-bucket", "test-object")
+                .send()
+                .await;
+            assert!(
+                matches!(
+                    response,
+                    Err(ref e) if e.status().is_some_and(|s| s.code == Code::NotFound)
+                ),
+                "case={name}, {response:?}"
+            );
+            drop(client);
+
+            let captured = TestLayer::capture(&guard);
+            let names = span_names(&captured);
+            // The `Storage` stub spans.
+            assert_eq!(
+                names.contains(&"client_request"),
+                want,
+                "case={name}, {names:?}"
+            );
+            assert_eq!(
+                names.contains(&"open_object"),
+                want,
+                "case={name}, {names:?}"
+            );
+
+            // The gRPC transport only creates `grpc.request` spans for unary
+            // RPCs, so test it directly. A plaintext endpoint skips TLS root
+            // loading, and the mock credentials fail before any network I/O.
+            let builder = Storage::builder()
+                .with_endpoint(&endpoint)
+                .with_credentials(mock_credentials(None, true))
+                .with_grpc_subchannel_count(1)
+                .with_retry_policy(NeverRetry);
+            let builder = apply_tracing_calls(builder, calls);
+            let inner = StorageInner::from_parts_with_resolved(builder, &resolved).await?;
+            execute_unary_grpc_expect_auth_error(&inner, &format!("case={name}, ")).await;
+            drop(inner);
+
+            let captured = TestLayer::capture(&guard);
+            assert_transport_span(&captured, "grpc.request", want, name);
+        }
+
+        assert_eq!(bidi_calls.load(Ordering::SeqCst), cases.len());
+        server.abort();
+        let _ = server.await;
+        Ok(())
+    }
+
+    #[test]
+    fn build_future_is_send() {
+        fn assert_send<T: Send>(_: &T) {}
+        let future = Storage::builder()
+            .with_credentials(Anonymous::new().build())
+            .with_tracing_enabled(true)
+            .build();
+        assert_send(&future);
     }
 }
