@@ -436,12 +436,12 @@ impl StorageInner {
         config.disable_automatic_decompression = true;
 
         let client = gaxi::http::ReqwestClient::new(config.clone(), super::DEFAULT_HOST).await?;
-        let client = if gaxi::options::tracing_enabled(&config) {
+        let client = if resolved.tracing {
             client.with_instrumentation(&super::info::INSTRUMENTATION)
         } else {
             client
         };
-        let grpc = if gaxi::options::tracing_enabled(&config) {
+        let grpc = if resolved.tracing {
             GrpcClient::new_with_instrumentation(
                 config,
                 super::DEFAULT_HOST,
