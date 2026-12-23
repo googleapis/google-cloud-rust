@@ -624,6 +624,7 @@ impl SignedUrlBuilder {
                 .finish()
                 .replace("%7E", "~") // rollback to ~
                 .replace("+", "%20") // missing %20 in +
+                .replace("*", "%2A") // form_urlencoded leaves `*` as-is
         };
 
         let canonical_headers = headers.iter().fold("".to_string(), |acc, (k, v)| {
@@ -879,6 +880,35 @@ pub(crate) mod tests {
             .sign_with(&signer)
             .await?;
 
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_signed_url_query_param_encodes_asterisk() -> TestResult {
+        let mut mock = MockSigner::new();
+        mock.expect_client_email()
+            .return_once(|| Ok("test@example.com".to_string()));
+        mock.expect_sign()
+            .return_once(|_content| Ok(bytes::Bytes::from("test-signature")));
+
+        let signer = Signer::from(mock);
+        let url = SignedUrlBuilder::for_object("projects/_/buckets/test-bucket", "test-object")
+            .with_query_param(
+                "response-content-disposition",
+                "attachment; filename*=UTF-8''a.txt",
+            )
+            .with_endpoint("https://storage.googleapis.com")
+            .with_client_email("test@example.com")
+            .sign_with(&signer)
+            .await?;
+
+        // The V4 signing process percent-encodes every character other than
+        // `A-Za-z0-9-_.~`, including `*`.
+        assert!(
+            url.contains("filename%2A%3DUTF-8%27%27a.txt"),
+            "{url:?} should contain the percent-encoded asterisk"
+        );
+        assert!(!url.contains('*'), "{url:?} should not contain `*`");
         Ok(())
     }
 
