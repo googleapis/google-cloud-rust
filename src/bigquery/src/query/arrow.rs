@@ -16,6 +16,7 @@ use crate::error::ConvertError;
 use crate::error::RowError;
 use crate::query::ColumnIndex;
 use crate::query::from_sql::SqlValueInner;
+use crate::query::schema::ArrowExtension;
 use crate::query::{FromSql, SqlValue};
 use arrow::array::{
     ArrayRef, as_large_list_array, as_list_array, as_primitive_array, as_struct_array,
@@ -146,18 +147,46 @@ impl RecordBatchSource for ArrowReader {
 pub(crate) struct ArrowCell {
     array: ArrayRef,
     pub(crate) row_idx: usize,
+    extension: Option<ArrowExtension>,
 }
 
 impl PartialEq for ArrowCell {
     fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.array, &other.array) && self.row_idx == other.row_idx
+        Arc::ptr_eq(&self.array, &other.array)
+            && self.row_idx == other.row_idx
+            && self.extension == other.extension
     }
 }
 
 impl ArrowCell {
-    /// Creates a new `ArrowCell`.
-    pub(crate) fn new(array: ArrayRef, row_idx: usize) -> Self {
-        Self { array, row_idx }
+    /// Creates a new `ArrowCell` for a column in a `RecordBatch`, preserving
+    /// BigQuery extension metadata from the batch schema.
+    pub(crate) fn from_batch(batch: &RecordBatch, col_idx: usize, row_idx: usize) -> Option<Self> {
+        let col = batch.columns().get(col_idx)?;
+        let field = batch.schema_ref().field(col_idx);
+        Some(Self::from_field(col.clone(), field, row_idx))
+    }
+
+    fn from_field(array: ArrayRef, field: &arrow::datatypes::Field, row_idx: usize) -> Self {
+        Self {
+            array,
+            row_idx,
+            extension: ArrowExtension::from_field(field),
+        }
+    }
+
+    /// Returns the BigQuery Arrow extension metadata for this cell, if any.
+    pub(crate) fn extension(&self) -> Option<ArrowExtension> {
+        self.extension
+    }
+
+    fn list_element_extension(&self) -> Option<ArrowExtension> {
+        self.extension.or_else(|| match self.array.data_type() {
+            DataType::List(sub_field) | DataType::LargeList(sub_field) => {
+                ArrowExtension::from_field(sub_field)
+            }
+            _ => None,
+        })
     }
 
     /// Returns true if the cell is null.
@@ -395,11 +424,24 @@ impl ArrowCell {
                     frac
                 ))
             }
+            DataType::Struct(_) if self.extension == Some(ArrowExtension::Range) => {
+                let start = self.format_range_bound("start")?;
+                let end = self.format_range_bound("end")?;
+                Ok(format!("[{start}, {end})"))
+            }
             _ => Err(ConvertError::TypeMismatch {
                 expected: "StringArray or LargeStringArray".to_string(),
                 got: self.data_type_str(),
             }),
         }
+    }
+
+    fn format_range_bound(&self, field_name: &str) -> Result<String, ConvertError> {
+        let bound = self.struct_field_cell(&field_name)?;
+        if bound.is_null() {
+            return Ok("UNBOUNDED".to_string());
+        }
+        bound.to_sql_string()
     }
 
     /// Returns the cell's value as a byte slice (`&[u8]`).
@@ -612,7 +654,11 @@ impl ArrowCell {
                 let idx = index
                     .arrow_index(struct_arr)
                     .ok_or_else(|| ConvertError::MissingField(format!("{index}")))?;
-                Ok(ArrowCell::new(struct_arr.column(idx).clone(), self.row_idx))
+                Ok(ArrowCell::from_field(
+                    struct_arr.column(idx).clone(),
+                    &struct_arr.fields()[idx],
+                    self.row_idx,
+                ))
             }
             _ => Err(ConvertError::TypeMismatch {
                 expected: "StructArray".to_string(),
@@ -622,7 +668,7 @@ impl ArrowCell {
     }
 
     /// Returns a reference to the nested array slice for this cell from a `ListArray` or `LargeListArray`.
-    pub(crate) fn list_array_ref(&self) -> Result<ArrayRef, ConvertError> {
+    fn list_array_ref(&self) -> Result<ArrayRef, ConvertError> {
         if self.is_null() {
             return Err(ConvertError::NotNull);
         }
@@ -642,13 +688,30 @@ impl ArrowCell {
         }
     }
 
+    /// Returns an iterator over element cells of a `ListArray` or `LargeListArray`.
+    pub(crate) fn list_elements(
+        &self,
+    ) -> Result<impl ExactSizeIterator<Item = ArrowCell>, ConvertError> {
+        let value_arr = self.list_array_ref()?;
+        let extension = self.list_element_extension();
+        Ok((0..value_arr.len()).map(move |row_idx| ArrowCell {
+            array: value_arr.clone(),
+            row_idx,
+            extension,
+        }))
+    }
+
     /// Extracts a child `ArrowCell` by element index from a `ListArray` or `LargeListArray`.
     pub(crate) fn list_element_cell(&self, index: usize) -> Result<ArrowCell, ConvertError> {
         let value_arr = self.list_array_ref()?;
         if index >= value_arr.len() {
             return Err(ConvertError::MissingField(index.to_string()));
         }
-        Ok(ArrowCell::new(value_arr, index))
+        Ok(ArrowCell {
+            array: value_arr,
+            row_idx: index,
+            extension: self.list_element_extension(),
+        })
     }
 }
 
@@ -665,8 +728,20 @@ mod tests {
     use arrow::buffer::{NullBuffer, OffsetBuffer};
     use arrow::datatypes::{DataType, Field, Fields, Schema as ArrowSchema, i256};
     use arrow::ipc::writer::StreamWriter;
+    use std::collections::HashMap;
     use std::sync::Arc;
     use test_case::test_case;
+
+    impl ArrowCell {
+        /// Creates a new `ArrowCell` without extension metadata.
+        pub(crate) fn new(array: ArrayRef, row_idx: usize) -> Self {
+            Self {
+                array,
+                row_idx,
+                extension: None,
+            }
+        }
+    }
 
     fn decimal128_array(values: Vec<Option<i128>>, precision: u8, scale: i8) -> ArrayRef {
         Arc::new(
@@ -1141,5 +1216,107 @@ mod tests {
             .await
             .expect_err("should fail on malformed IPC");
         assert!(matches!(err, RowError::InvalidRowFormat(_)), "{err:?}");
+    }
+
+    #[test_case(Some(20601), Some(20602) => "[2026-05-28, 2026-05-29)" ; "bounded date range")]
+    #[test_case(Some(20601), None => "[2026-05-28, UNBOUNDED)" ; "unbounded end date range")]
+    #[test_case(None, Some(20602) => "[UNBOUNDED, 2026-05-29)" ; "unbounded start date range")]
+    #[test_case(None, None => "[UNBOUNDED, UNBOUNDED)" ; "unbounded both date range")]
+    fn range_to_sql_string_date(start: Option<i32>, end: Option<i32>) -> String {
+        let fields = Fields::from(vec![
+            Field::new("start", DataType::Date32, true),
+            Field::new("end", DataType::Date32, true),
+        ]);
+        let struct_arr: ArrayRef = Arc::new(StructArray::new(
+            fields.clone(),
+            vec![
+                Arc::new(Date32Array::from(vec![start])),
+                Arc::new(Date32Array::from(vec![end])),
+            ],
+            None,
+        ));
+        let field =
+            Field::new("r", DataType::Struct(fields), true).with_metadata(HashMap::from([(
+                "google:sqlType".to_string(),
+                "range".to_string(),
+            )]));
+        let cell = ArrowCell::from_field(struct_arr, &field, 0);
+        cell.to_sql_string().expect("range should format as string")
+    }
+
+    #[test]
+    fn range_metadata_propagates_from_batch_struct_and_list() -> anyhow::Result<()> {
+        let range_meta = HashMap::from([("google:sqlType".to_string(), "range".to_string())]);
+        let range_fields = Fields::from(vec![
+            Field::new("start", DataType::Date32, true),
+            Field::new("end", DataType::Date32, true),
+        ]);
+        let range_arr: ArrayRef = Arc::new(StructArray::new(
+            range_fields.clone(),
+            vec![
+                Arc::new(Date32Array::from(vec![Some(20601)])),
+                Arc::new(Date32Array::from(vec![Some(20602)])),
+            ],
+            None,
+        ));
+
+        // Top-level RANGE column.
+        let top_field = Field::new("r", DataType::Struct(range_fields.clone()), true)
+            .with_metadata(range_meta.clone());
+
+        // ARRAY<RANGE<DATE>> with metadata on the outer List field (BigQuery wire layout).
+        let list_item_field = Arc::new(Field::new(
+            "item",
+            DataType::Struct(range_fields.clone()),
+            true,
+        ));
+        let list_arr: ArrayRef = Arc::new(ListArray::new(
+            list_item_field.clone(),
+            OffsetBuffer::from_lengths([1]),
+            range_arr.clone(),
+            None,
+        ));
+        let list_field = Field::new("rs", DataType::List(list_item_field), true)
+            .with_metadata(range_meta.clone());
+
+        // Nested STRUCT containing a RANGE field.
+        let nested_range_field =
+            Field::new("inner_r", DataType::Struct(range_fields), true).with_metadata(range_meta);
+        let outer_struct_fields = Fields::from(vec![nested_range_field]);
+        let outer_struct_arr: ArrayRef = Arc::new(StructArray::new(
+            outer_struct_fields.clone(),
+            vec![range_arr.clone()],
+            None,
+        ));
+        let outer_struct_field = Field::new("s", DataType::Struct(outer_struct_fields), true);
+
+        let schema = Arc::new(ArrowSchema::new(vec![
+            top_field,
+            list_field,
+            outer_struct_field,
+        ]));
+        let batch = RecordBatch::try_new(schema, vec![range_arr, list_arr, outer_struct_arr])?;
+
+        let top_cell = ArrowCell::from_batch(&batch, 0, 0).expect("top range cell");
+        assert_eq!(top_cell.extension(), Some(ArrowExtension::Range));
+        assert_eq!(top_cell.to_sql_string()?, "[2026-05-28, 2026-05-29)");
+
+        let list_cell = ArrowCell::from_batch(&batch, 1, 0).expect("list range cell");
+        assert_eq!(
+            list_cell.list_element_extension(),
+            Some(ArrowExtension::Range)
+        );
+        assert_eq!(
+            list_cell.list_element_cell(0)?.to_sql_string()?,
+            "[2026-05-28, 2026-05-29)"
+        );
+
+        let struct_cell = ArrowCell::from_batch(&batch, 2, 0).expect("outer struct cell");
+        assert_eq!(struct_cell.extension(), None);
+        assert_eq!(
+            struct_cell.struct_field_cell(&"inner_r")?.to_sql_string()?,
+            "[2026-05-28, 2026-05-29)"
+        );
+        Ok(())
     }
 }
