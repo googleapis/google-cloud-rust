@@ -1920,7 +1920,7 @@ pub(crate) mod tests {
                 .send()
                 .await;
             assert!(
-                matches!(response, Err(ref e) if e.is_transport()),
+                matches!(response, Err(ref e) if e.http_status_code() == Some(404)),
                 "case={name}, {response:?}"
             );
             drop(client);
