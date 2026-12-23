@@ -372,6 +372,13 @@ The libraries include configurable policies for retrying failed requests and for
 polling the status of long-running operations. These policies can be customized
 by the application.
 
+### Changing the Rust Version
+
+Before you raise, add, or drop a supported Rust version, follow
+[go/sdk-platform:language-runtime](http://go/sdk-platform:language-runtime)
+(Google internal). It lists every place to update, in order, so presubmits and
+releases keep working. The language team decides when to change the runtime.
+
 ### Contribution Guidelines
 
 Contributions are welcome. The [CONTRIBUTING.md](CONTRIBUTING.md) file provides
