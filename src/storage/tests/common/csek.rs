@@ -111,8 +111,9 @@ pub(crate) fn assert_debug_omits_key(v: &dyn std::fmt::Debug) {
     }
 }
 
-/// Builds a `Targets` filter capped at `DEBUG` with noisy transport crates
-/// silenced so span checks stay fast and focused.
+/// Builds a `Targets` filter capped at `DEBUG`. It excludes the listed
+/// transport crates at all levels so their warnings and errors don't count
+/// as SDK output.
 pub(crate) fn default_debug_targets() -> Targets {
     Targets::new()
         .with_default(LevelFilter::DEBUG)

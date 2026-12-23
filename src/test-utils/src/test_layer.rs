@@ -251,22 +251,19 @@ impl Subscriber for MaxLevelTraceSubscriber {
     fn exit(&self, _span: &span::Id) {}
 }
 
-/// A tracing layer for capturing and inspecting spans within tests.
+/// A tracing layer for capturing and inspecting spans and events in tests.
 ///
-/// Each call to [`TestLayer::initialize()`] installs an isolated thread-local
-/// `tracing_subscriber::Registry` and span buffer via
-/// `tracing::dispatcher::set_default`, avoiding any global `Registry` or global
-/// span log contention across parallel tests.
+/// Each guard has its own thread-local `tracing_subscriber::Registry` and log
+/// so parallel tests don't share captured data.
 ///
 /// # Usage
 ///
-/// 1.  **Initialize:** In each test function, call `TestLayer::initialize()`.
-///     This returns an RAII [`TestLayerGuard`]. The layer will capture spans on
-///     the current thread while this guard is in scope.
-/// 2.  **Execute Code:** Run the code you want to test, which emits tracing spans.
-/// 3.  **Capture Spans:** Use `TestLayer::capture(&guard)` to retrieve all spans
-///     captured during the test.
-/// 4.  **Assert:** Make assertions on the captured [`CapturedSpan`] data.
+/// 1. Call [`TestLayer::initialize()`] or use
+///    [`TestLayer::initialize_with_filter()`] to limit what the layer captures.
+/// 2. Run the code under test on the current thread with the returned
+///    [`TestLayerGuard`] in scope.
+/// 3. Use [`TestLayer::capture()`] for [`CapturedSpan`] values and
+///    [`TestLayer::capture_events()`] for [`CapturedEvent`] values.
 ///
 /// # Example
 ///
@@ -714,6 +711,10 @@ mod tests {
                 .get("detail")
                 .and_then(AttributeValue::as_str),
             Some("event-value")
+        );
+        assert_eq!(
+            events[0].recorded_attributes,
+            vec![("detail".to_string(), "event-value".into())]
         );
         assert!(TestLayer::capture_events(&guard).is_empty());
     }
