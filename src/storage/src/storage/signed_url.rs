@@ -184,10 +184,11 @@ impl SigningScope {
                 UrlStyle::PathStyle => {
                     format!("/{bucket_id}")
                 }
-                // The bucket is in the host name and the path is empty. Clients
-                // send `/` as the request path, and the signature must match.
-                UrlStyle::BucketBoundHostname => "/".to_string(),
-                UrlStyle::VirtualHostedStyle => "/".to_string(),
+                UrlStyle::BucketBoundHostname | UrlStyle::VirtualHostedStyle => {
+                    // The bucket is in the host name and the path is empty. Clients
+                    // send `/` as the request path, and the signature must match.
+                    "/".to_string()
+                }
             },
         }
     }
