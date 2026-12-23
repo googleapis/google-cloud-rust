@@ -86,6 +86,14 @@ impl AttributeValue {
             _ => None,
         }
     }
+
+    /// Returns the string slice if the variant is [`AttributeValue::String`].
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            AttributeValue::String(s) => Some(s.as_ref()),
+            _ => None,
+        }
+    }
     /// Helper to get the i64 value if the variant is Int64.
     pub fn as_i64(&self) -> Option<i64> {
         match self {
@@ -110,64 +118,73 @@ pub struct CapturedSpan {
     pub id: span::Id,
     /// The name of the span.
     pub name: String,
-    /// A map of attribute keys to their typed values.
+    /// The target of the span.
+    pub target: &'static str,
+    /// The level of the span.
+    pub level: tracing::Level,
+    /// A map of attribute keys to their latest typed values.
     pub attributes: HashMap<String, AttributeValue>,
+    /// All attribute values recorded on this span in order, including values
+    /// later overwritten in `attributes`.
+    pub recorded_attributes: Vec<(String, AttributeValue)>,
     /// The count of events in the span.
     pub events: usize,
 }
 
-/// A `tracing::field::Visit` implementation to extract attribute key-value pairs from span events.
-///
-/// This visitor is used by the `TestLayer` to populate the `attributes` map
-/// in a `CapturedSpan`. It converts various field types (str, debug, i64, u64, bool)
-/// into String representations.
-struct TestVisitor<'a>(&'a mut HashMap<String, AttributeValue>);
+/// Represents a captured tracing event with its attributes.
+#[derive(Debug, Clone)]
+pub struct CapturedEvent {
+    /// The target of the event.
+    pub target: &'static str,
+    /// The level of the event.
+    pub level: tracing::Level,
+    /// A map of attribute keys to their typed values.
+    pub attributes: HashMap<String, AttributeValue>,
+    /// All attribute values recorded on this event in order.
+    pub recorded_attributes: Vec<(String, AttributeValue)>,
+}
 
-impl<'a> field::Visit for TestVisitor<'a> {
-    fn record_str(&mut self, field: &field::Field, value: &str) {
-        self.0.insert(
-            field.name().to_string(),
-            AttributeValue::String(Cow::Owned(value.to_string())),
-        );
-    }
+/// Collects typed attribute pairs in recording order for [`TestLayer`].
+struct TestVisitor<'a>(&'a mut Vec<(String, AttributeValue)>);
 
-    fn record_i64(&mut self, field: &field::Field, value: i64) {
-        self.0
-            .insert(field.name().to_string(), AttributeValue::from(value));
-    }
-
-    fn record_u64(&mut self, field: &field::Field, value: u64) {
-        self.0
-            .insert(field.name().to_string(), AttributeValue::from(value));
-    }
-
-    fn record_bool(&mut self, field: &field::Field, value: bool) {
-        self.0
-            .insert(field.name().to_string(), AttributeValue::from(value));
-    }
-
-    fn record_f64(&mut self, field: &field::Field, value: f64) {
-        self.0
-            .insert(field.name().to_string(), AttributeValue::from(value));
-    }
-
-    fn record_debug(&mut self, field: &field::Field, value: &dyn std::fmt::Debug) {
-        self.0.insert(
-            field.name().to_string(),
-            AttributeValue::String(Cow::Owned(format!("{:?}", value))),
-        );
+impl TestVisitor<'_> {
+    fn push(&mut self, field: &field::Field, value: impl Into<AttributeValue>) {
+        self.0.push((field.name().to_string(), value.into()));
     }
 }
 
-/// A thread-safe log to store `CapturedSpan` instances for a single test guard.
+impl field::Visit for TestVisitor<'_> {
+    fn record_str(&mut self, field: &field::Field, value: &str) {
+        self.push(field, value.to_string());
+    }
+    fn record_i64(&mut self, field: &field::Field, value: i64) {
+        self.push(field, value);
+    }
+    fn record_u64(&mut self, field: &field::Field, value: u64) {
+        self.push(field, value);
+    }
+    fn record_bool(&mut self, field: &field::Field, value: bool) {
+        self.push(field, value);
+    }
+    fn record_f64(&mut self, field: &field::Field, value: f64) {
+        self.push(field, value);
+    }
+    fn record_debug(&mut self, field: &field::Field, value: &dyn std::fmt::Debug) {
+        self.push(field, format!("{value:?}"));
+    }
+}
+
+/// A thread-safe log to store captured spans and events for a single test guard.
 struct CapturedSpanLog {
     spans: Mutex<Vec<CapturedSpan>>,
+    events: Mutex<Vec<CapturedEvent>>,
 }
 
 impl CapturedSpanLog {
     const fn new() -> Self {
         CapturedSpanLog {
             spans: Mutex::new(Vec::new()),
+            events: Mutex::new(Vec::new()),
         }
     }
 
@@ -176,9 +193,19 @@ impl CapturedSpanLog {
         self.spans.lock().unwrap().push(span);
     }
 
+    /// Adds a `CapturedEvent` to the log.
+    fn push_event(&self, event: CapturedEvent) {
+        self.events.lock().unwrap().push(event);
+    }
+
     /// Retrieves and removes all captured spans from the log.
     fn take_all(&self) -> Vec<CapturedSpan> {
         std::mem::take(&mut *self.spans.lock().unwrap())
+    }
+
+    /// Retrieves and removes all captured events from the log.
+    fn take_events(&self) -> Vec<CapturedEvent> {
+        std::mem::take(&mut *self.events.lock().unwrap())
     }
 
     /// Updates an existing `CapturedSpan` in the log by its `span::Id`.
@@ -224,22 +251,19 @@ impl Subscriber for MaxLevelTraceSubscriber {
     fn exit(&self, _span: &span::Id) {}
 }
 
-/// A tracing layer for capturing and inspecting spans within tests.
+/// A tracing layer for capturing and inspecting spans and events in tests.
 ///
-/// Each call to [`TestLayer::initialize()`] installs an isolated thread-local
-/// `tracing_subscriber::Registry` and span buffer via
-/// `tracing::dispatcher::set_default`, avoiding any global `Registry` or global
-/// span log contention across parallel tests.
+/// Each guard has its own thread-local `tracing_subscriber::Registry` and log
+/// so parallel tests don't share captured data.
 ///
 /// # Usage
 ///
-/// 1.  **Initialize:** In each test function, call `TestLayer::initialize()`.
-///     This returns an RAII [`TestLayerGuard`]. The layer will capture spans on
-///     the current thread while this guard is in scope.
-/// 2.  **Execute Code:** Run the code you want to test, which emits tracing spans.
-/// 3.  **Capture Spans:** Use `TestLayer::capture(&guard)` to retrieve all spans
-///     captured during the test.
-/// 4.  **Assert:** Make assertions on the captured [`CapturedSpan`] data.
+/// 1. Call [`TestLayer::initialize()`] or use
+///    [`TestLayer::initialize_with_filter()`] to limit what the layer captures.
+/// 2. Run the code under test on the current thread with the returned
+///    [`TestLayerGuard`] in scope.
+/// 3. Use [`TestLayer::capture()`] for [`CapturedSpan`] values and
+///    [`TestLayer::capture_events()`] for [`CapturedEvent`] values.
 ///
 /// # Example
 ///
@@ -280,12 +304,23 @@ impl TestLayer {
     ///
     /// Returns a [`TestLayerGuard`] which must be kept in scope for the duration of the test.
     pub fn initialize() -> TestLayerGuard {
+        Self::initialize_with_filter(tracing_subscriber::layer::Identity::new())
+    }
+
+    /// Initializes an isolated [`TestLayer`] for the current thread with `filter`
+    /// applied to the subscriber registry.
+    ///
+    /// Returns a [`TestLayerGuard`] which must be kept in scope for the duration of the test.
+    pub fn initialize_with_filter<F>(filter: F) -> TestLayerGuard
+    where
+        F: Layer<tracing_subscriber::Registry> + Send + Sync + 'static,
+    {
         Self::ensure_max_level_trace();
         let log = Arc::new(CapturedSpanLog::new());
         let layer = TestLayer {
             log: Arc::clone(&log),
         };
-        let subscriber = tracing_subscriber::registry().with(layer);
+        let subscriber = tracing_subscriber::registry().with(filter).with(layer);
         let subscriber_guard = tracing::subscriber::set_default(subscriber);
         TestLayerGuard {
             _subscriber_guard: subscriber_guard,
@@ -300,6 +335,13 @@ impl TestLayer {
     pub fn capture(guard: &TestLayerGuard) -> Vec<CapturedSpan> {
         guard.log.take_all()
     }
+
+    /// Retrieves all events captured for the given [`TestLayerGuard`].
+    ///
+    /// Consumes the captured events from the guard's log, matching [`TestLayer::capture`].
+    pub fn capture_events(guard: &TestLayerGuard) -> Vec<CapturedEvent> {
+        guard.log.take_events()
+    }
 }
 
 impl<S> Layer<S> for TestLayer
@@ -309,18 +351,19 @@ where
     /// Called when a new span is created.
     ///
     /// Captures the span's attributes in this layer's private log.
-    fn on_new_span(&self, attrs: &span::Attributes<'_>, id: &span::Id, ctx: Context<'_, S>) {
-        let mut span_map = HashMap::new();
-        let mut visitor = TestVisitor(&mut span_map);
-        attrs.record(&mut visitor);
-
-        let span_ref = ctx.span(id).expect("Span not found in registry");
-        let name = span_ref.name().to_string();
+    fn on_new_span(&self, attrs: &span::Attributes<'_>, id: &span::Id, _ctx: Context<'_, S>) {
+        let mut recorded_attributes = Vec::new();
+        attrs.record(&mut TestVisitor(&mut recorded_attributes));
+        let attributes = recorded_attributes.iter().cloned().collect();
+        let meta = attrs.metadata();
 
         let captured_span = CapturedSpan {
             id: id.clone(),
-            name,
-            attributes: span_map,
+            name: meta.name().to_string(),
+            target: meta.target(),
+            level: *meta.level(),
+            attributes,
+            recorded_attributes,
             events: 0_usize,
         };
         self.log.push(captured_span);
@@ -328,9 +371,13 @@ where
 
     /// Updates the attributes of the existing captured span.
     fn on_record(&self, id: &span::Id, values: &span::Record<'_>, _ctx: Context<'_, S>) {
+        let mut recorded = Vec::new();
+        values.record(&mut TestVisitor(&mut recorded));
         self.log.update_span(id, |captured_span| {
-            let mut visitor = TestVisitor(&mut captured_span.attributes);
-            values.record(&mut visitor);
+            for (k, v) in recorded {
+                captured_span.attributes.insert(k.clone(), v.clone());
+                captured_span.recorded_attributes.push((k, v));
+            }
         });
     }
 
@@ -341,6 +388,17 @@ where
 
     /// Notifies this layer that an event has occurred.
     fn on_event(&self, event: &tracing::Event<'_>, _ctx: Context<'_, S>) {
+        let mut recorded_attributes = Vec::new();
+        event.record(&mut TestVisitor(&mut recorded_attributes));
+        let attributes = recorded_attributes.iter().cloned().collect();
+        let meta = event.metadata();
+        self.log.push_event(CapturedEvent {
+            target: meta.target(),
+            level: *meta.level(),
+            attributes,
+            recorded_attributes,
+        });
+
         let Some(id) = event.parent() else {
             return;
         };
@@ -355,13 +413,17 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
     use tracing::info_span;
+    use tracing_subscriber::filter::Targets;
 
     /// Helper to create a dummy CapturedSpan for testing the log.
     fn dummy_span(id: u64, name: &str) -> CapturedSpan {
         CapturedSpan {
             id: tracing::Id::from_u64(id),
             name: name.to_string(),
+            target: "test_target",
+            level: tracing::Level::INFO,
             attributes: HashMap::new(),
+            recorded_attributes: Vec::new(),
             events: 0_usize,
         }
     }
@@ -544,6 +606,8 @@ mod tests {
             Some("hello".to_string())
         );
         assert_eq!(AttributeValue::from(123_i64).as_string(), None);
+        assert_eq!(AttributeValue::from("hello").as_str(), Some("hello"));
+        assert_eq!(AttributeValue::from(123_i64).as_str(), None);
     }
 
     #[test]
@@ -574,5 +638,84 @@ mod tests {
         let captured = TestLayer::capture(&guard);
         assert_eq!(captured.len(), 1, "{captured:?}");
         assert_eq!(captured[0].name, "main_span");
+    }
+
+    #[test]
+    fn test_layer_captures_target_level_overwrites_events_and_filter() {
+        // Arrange
+        let filter = Targets::new()
+            .with_default(LevelFilter::DEBUG)
+            .with_target("filtered::drop", LevelFilter::OFF);
+        let guard = TestLayer::initialize_with_filter(filter);
+
+        // Act
+        let _dropped_target = tracing::error_span!(target: "filtered::drop", "dropped_target");
+        let _dropped_level = tracing::trace_span!(target: "filtered::keep", "dropped_level");
+        let span = tracing::debug_span!(
+            target: "filtered::keep",
+            "recorded_span",
+            stage = "first",
+            later = field::Empty,
+        );
+        span.in_scope(|| {
+            tracing::Span::current().record("stage", "second");
+            tracing::Span::current().record("later", "added");
+            tracing::event!(
+                target: "filtered::keep",
+                tracing::Level::WARN,
+                detail = "event-value",
+            );
+            tracing::event!(
+                target: "filtered::drop",
+                tracing::Level::ERROR,
+                detail = "dropped-event",
+            );
+        });
+
+        // Assert
+        let spans = TestLayer::capture(&guard);
+        assert_eq!(spans.len(), 1, "{spans:?}");
+        assert_eq!(spans[0].name, "recorded_span");
+        assert_eq!(spans[0].target, "filtered::keep");
+        assert_eq!(spans[0].level, tracing::Level::DEBUG);
+        assert_eq!(
+            spans[0]
+                .attributes
+                .get("stage")
+                .and_then(AttributeValue::as_str),
+            Some("second")
+        );
+        assert_eq!(
+            spans[0]
+                .attributes
+                .get("later")
+                .and_then(AttributeValue::as_str),
+            Some("added")
+        );
+        assert_eq!(
+            spans[0].recorded_attributes,
+            vec![
+                ("stage".to_string(), "first".into()),
+                ("stage".to_string(), "second".into()),
+                ("later".to_string(), "added".into()),
+            ]
+        );
+
+        let events = TestLayer::capture_events(&guard);
+        assert_eq!(events.len(), 1, "{events:?}");
+        assert_eq!(events[0].target, "filtered::keep");
+        assert_eq!(events[0].level, tracing::Level::WARN);
+        assert_eq!(
+            events[0]
+                .attributes
+                .get("detail")
+                .and_then(AttributeValue::as_str),
+            Some("event-value")
+        );
+        assert_eq!(
+            events[0].recorded_attributes,
+            vec![("detail".to_string(), "event-value".into())]
+        );
+        assert!(TestLayer::capture_events(&guard).is_empty());
     }
 }
