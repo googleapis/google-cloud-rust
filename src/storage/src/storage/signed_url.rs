@@ -184,8 +184,11 @@ impl SigningScope {
                 UrlStyle::PathStyle => {
                     format!("/{bucket_id}")
                 }
-                UrlStyle::BucketBoundHostname => "".to_string(),
-                UrlStyle::VirtualHostedStyle => "".to_string(),
+                UrlStyle::BucketBoundHostname | UrlStyle::VirtualHostedStyle => {
+                    // The bucket is in the host name and the path is empty. Clients
+                    // send `/` as the request path, and the signature must match.
+                    "/".to_string()
+                }
             },
         }
     }
@@ -879,6 +882,35 @@ pub(crate) mod tests {
             .sign_with(&signer)
             .await?;
 
+        Ok(())
+    }
+
+    #[test_case::test_case(UrlStyle::VirtualHostedStyle; "virtual hosted style")]
+    #[test_case::test_case(UrlStyle::BucketBoundHostname; "bucket bound hostname")]
+    #[tokio::test]
+    async fn test_signed_url_bucket_canonical_uri_is_slash(url_style: UrlStyle) -> TestResult {
+        let mut mock = MockSigner::new();
+        mock.expect_client_email()
+            .return_once(|| Ok("test@example.com".to_string()));
+        mock.expect_sign()
+            .return_once(|_content| Ok(bytes::Bytes::from("test-signature")));
+
+        let signer = Signer::from(mock);
+        let components = SignedUrlBuilder::for_bucket("projects/_/buckets/test-bucket")
+            .with_url_style(url_style)
+            .with_endpoint("https://storage.googleapis.com")
+            .sign_internal(&signer)
+            .await?;
+
+        // The canonical URI is the request path. When the path is empty it is
+        // a single forward slash, because that is what clients send.
+        let canonical_uri = components.canonical_request.lines().nth(1);
+        assert_eq!(
+            canonical_uri,
+            Some("/"),
+            "canonical_request={}",
+            components.canonical_request
+        );
         Ok(())
     }
 
