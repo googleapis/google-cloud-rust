@@ -33,6 +33,15 @@ const AWS_DEFAULT_REGION: &str = "AWS_DEFAULT_REGION";
 const AWS_ACCESS_KEY_ID: &str = "AWS_ACCESS_KEY_ID";
 const AWS_SECRET_ACCESS_KEY: &str = "AWS_SECRET_ACCESS_KEY";
 const AWS_SESSION_TOKEN: &str = "AWS_SESSION_TOKEN";
+const AWS_CONTAINER_CREDENTIALS_RELATIVE_URI: &str = "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI";
+
+/// The link-local host serving credentials to Amazon ECS tasks, including tasks
+/// running on AWS Fargate.
+///
+/// See the [ECS task IAM role] documentation.
+///
+/// [ECS task IAM role]: https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html
+const DEFAULT_CONTAINER_CREDENTIALS_HOST: &str = "http://169.254.170.2";
 
 const IMDSV2_TOKEN_TTL_HEADER: &str = "x-aws-ec2-metadata-token-ttl-seconds";
 const IMDSV2_TOKEN_HEADER: &str = "x-aws-ec2-metadata-token";
@@ -69,6 +78,11 @@ pub(crate) struct AwsSourcedCredentials {
     pub imdsv2_session_token_url: Option<String>,
     /// The audience for the x-goog-cloud-target-resource header.
     pub audience: String,
+    /// The host serving container credentials (Amazon ECS and AWS Fargate).
+    ///
+    /// The path comes from the `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI`
+    /// environment variable.
+    pub container_credentials_host: String,
 }
 
 impl AwsSourcedCredentials {
@@ -85,6 +99,7 @@ impl AwsSourcedCredentials {
             regional_cred_verification_url,
             imdsv2_session_token_url,
             audience,
+            container_credentials_host: DEFAULT_CONTAINER_CREDENTIALS_HOST.to_string(),
         }
     }
 }
@@ -119,7 +134,11 @@ impl SubjectTokenProvider for AwsSourcedCredentials {
     async fn subject_token(&self) -> Result<SubjectToken> {
         let client = mds_client().map_err(|e| errors::from_http_error(e, MSG))?;
 
-        let imdsv2_token = self.resolve_imdsv2_token(&client).await?;
+        let imdsv2_token = if requires_metadata_server() {
+            self.resolve_imdsv2_token(&client).await?
+        } else {
+            None
+        };
 
         let region = self
             .resolve_region(&client, imdsv2_token.as_deref())
@@ -219,6 +238,49 @@ impl SubjectTokenProvider for AwsSourcedCredentials {
 
         Ok(SubjectTokenBuilder::new(subject_token).build())
     }
+}
+
+/// Returns the AWS credentials set in the environment, if any.
+fn env_credentials() -> Option<AwsSecurityCredentials> {
+    let access_key_id = std::env::var(AWS_ACCESS_KEY_ID).ok()?;
+    let secret_access_key = std::env::var(AWS_SECRET_ACCESS_KEY).ok()?;
+    Some(AwsSecurityCredentials {
+        access_key_id,
+        secret_access_key,
+        token: std::env::var(AWS_SESSION_TOKEN).ok(),
+    })
+}
+
+/// Returns the relative URI of the container credentials endpoint, if set.
+fn container_credentials_relative_uri() -> Option<String> {
+    std::env::var(AWS_CONTAINER_CREDENTIALS_RELATIVE_URI)
+        .ok()
+        .filter(|uri| !uri.trim().is_empty())
+}
+
+/// Returns true if AWS credentials are set in the environment.
+fn has_env_credentials() -> bool {
+    std::env::var_os(AWS_ACCESS_KEY_ID).is_some()
+        && std::env::var_os(AWS_SECRET_ACCESS_KEY).is_some()
+}
+
+/// Returns true if the container credentials endpoint is configured.
+fn has_container_credentials() -> bool {
+    std::env::var_os(AWS_CONTAINER_CREDENTIALS_RELATIVE_URI)
+        .is_some_and(|uri| !uri.to_string_lossy().trim().is_empty())
+}
+
+/// Returns true if the region or the credentials must come from the EC2
+/// metadata server.
+///
+/// When both are available without it, the IMDSv2 session token is not
+/// requested. This matters on AWS Fargate, where there is no EC2 metadata
+/// server at all.
+fn requires_metadata_server() -> bool {
+    let region_in_env =
+        std::env::var(AWS_REGION).is_ok() || std::env::var(AWS_DEFAULT_REGION).is_ok();
+    let credentials_without_imds = has_env_credentials() || has_container_credentials();
+    !(region_in_env && credentials_without_imds)
 }
 
 fn resolve_sts_url(template: Option<&str>, region: &str) -> Result<url::Url> {
@@ -417,19 +479,56 @@ impl AwsSourcedCredentials {
         ))
     }
 
+    async fn resolve_container_credentials(
+        &self,
+        client: &Client,
+        relative_uri: &str,
+    ) -> Result<AwsSecurityCredentials> {
+        let relative_uri = relative_uri.trim();
+        let separator = if relative_uri.starts_with('/') {
+            ""
+        } else {
+            "/"
+        };
+        let url = format!(
+            "{}{separator}{relative_uri}",
+            self.container_credentials_host.trim_end_matches('/')
+        );
+        let response = client
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| errors::from_http_error(e, MSG))?;
+        if !response.status().is_success() {
+            return Err(errors::from_http_response(
+                response,
+                "could not resolve AWS container credentials",
+            )
+            .await);
+        }
+        response.json().await.map_err(|e| {
+            errors::from_http_error(e, "failed to parse AWS container credentials JSON")
+        })
+    }
+
+    /// Resolves the AWS credentials used to sign the `GetCallerIdentity` request.
+    ///
+    /// The sources are tried in the order the AWS SDKs use: the environment, the
+    /// container credentials endpoint (Amazon ECS and AWS Fargate), then the EC2
+    /// metadata server.
     async fn resolve_credentials(
         &self,
         client: &Client,
         imdsv2_token: Option<&str>,
     ) -> Result<AwsSecurityCredentials> {
-        if let Ok(ak) = std::env::var(AWS_ACCESS_KEY_ID)
-            && let Ok(sk) = std::env::var(AWS_SECRET_ACCESS_KEY)
-        {
-            return Ok(AwsSecurityCredentials {
-                access_key_id: ak,
-                secret_access_key: sk,
-                token: std::env::var(AWS_SESSION_TOKEN).ok(),
-            });
+        if let Some(creds) = env_credentials() {
+            return Ok(creds);
+        }
+
+        if let Some(relative_uri) = container_credentials_relative_uri() {
+            return self
+                .resolve_container_credentials(client, &relative_uri)
+                .await;
         }
 
         let role_name = self.resolve_role_name(client, imdsv2_token).await?;
@@ -583,6 +682,235 @@ mod tests {
             "{resolved:?}"
         );
         Ok(())
+    }
+
+    fn container_test_credentials(
+        server: &Server,
+        role_url: Option<String>,
+        imdsv2_session_token_url: Option<String>,
+    ) -> AwsSourcedCredentials {
+        AwsSourcedCredentials {
+            container_credentials_host: server.url("/").to_string(),
+            ..AwsSourcedCredentials::new(
+                None,
+                role_url,
+                Some("sts.{region}.amazonaws.com".into()),
+                imdsv2_session_token_url,
+                "aud".into(),
+            )
+        }
+    }
+
+    fn container_credentials_body() -> String {
+        json!({
+            "AccessKeyId": "ACCESS_KEY_ID_CONTAINER",
+            "SecretAccessKey": "SECRET_CONTAINER",
+            "Token": "TOKEN_CONTAINER",
+            "Expiration": "2026-11-30T12:00:00Z",
+            "RoleArn": "arn:aws:iam::123456789012:role/task-role"
+        })
+        .to_string()
+    }
+
+    #[test]
+    fn test_default_container_credentials_host() {
+        let creds = AwsSourcedCredentials::new(None, None, None, None, "aud".into());
+        assert_eq!(
+            creds.container_credentials_host, "http://169.254.170.2",
+            "{creds:?}"
+        );
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_resolve_credentials_container() -> TestResult {
+        let _e1 = ScopedEnv::remove(AWS_ACCESS_KEY_ID);
+        let _e2 = ScopedEnv::remove(AWS_SECRET_ACCESS_KEY);
+        let _e3 = ScopedEnv::set(AWS_CONTAINER_CREDENTIALS_RELATIVE_URI, "/v2/credentials/id");
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/v2/credentials/id"))
+                .respond_with(status_code(200).body(container_credentials_body())),
+        );
+
+        let creds = container_test_credentials(&server, None, None);
+        let client = Client::new();
+        let resolved = creds.resolve_credentials(&client, None).await?;
+        assert_eq!(
+            resolved.access_key_id, "ACCESS_KEY_ID_CONTAINER",
+            "{resolved:?}"
+        );
+        assert_eq!(
+            resolved.secret_access_key, "SECRET_CONTAINER",
+            "{resolved:?}"
+        );
+        assert_eq!(
+            resolved.token,
+            Some("TOKEN_CONTAINER".to_string()),
+            "{resolved:?}"
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_resolve_credentials_container_before_imds() -> TestResult {
+        let _e1 = ScopedEnv::remove(AWS_ACCESS_KEY_ID);
+        let _e2 = ScopedEnv::remove(AWS_SECRET_ACCESS_KEY);
+        let _e3 = ScopedEnv::set(AWS_CONTAINER_CREDENTIALS_RELATIVE_URI, "/v2/credentials/id");
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/v2/credentials/id"))
+                .respond_with(status_code(200).body(container_credentials_body())),
+        );
+        server.expect(
+            Expectation::matching(request::path(matches("^/role")))
+                .times(0)
+                .respond_with(status_code(500)),
+        );
+
+        let creds =
+            container_test_credentials(&server, Some(server.url("/role").to_string()), None);
+        let client = Client::new();
+        let resolved = creds.resolve_credentials(&client, None).await?;
+        assert_eq!(
+            resolved.access_key_id, "ACCESS_KEY_ID_CONTAINER",
+            "{resolved:?}"
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_resolve_credentials_env_before_container() -> TestResult {
+        let _e1 = ScopedEnv::set(AWS_ACCESS_KEY_ID, "ACCESS_KEY_ID");
+        let _e2 = ScopedEnv::set(AWS_SECRET_ACCESS_KEY, "SECRET");
+        let _e3 = ScopedEnv::remove(AWS_SESSION_TOKEN);
+        let _e4 = ScopedEnv::set(AWS_CONTAINER_CREDENTIALS_RELATIVE_URI, "/v2/credentials/id");
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::path(matches(".*")))
+                .times(0)
+                .respond_with(status_code(500)),
+        );
+
+        let creds = container_test_credentials(&server, None, None);
+        let client = Client::new();
+        let resolved = creds.resolve_credentials(&client, None).await?;
+        assert_eq!(resolved.access_key_id, "ACCESS_KEY_ID", "{resolved:?}");
+        assert_eq!(resolved.secret_access_key, "SECRET", "{resolved:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_resolve_credentials_container_error() -> TestResult {
+        let _e1 = ScopedEnv::remove(AWS_ACCESS_KEY_ID);
+        let _e2 = ScopedEnv::remove(AWS_SECRET_ACCESS_KEY);
+        let _e3 = ScopedEnv::set(AWS_CONTAINER_CREDENTIALS_RELATIVE_URI, "/v2/credentials/id");
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/v2/credentials/id"))
+                .respond_with(status_code(404).body("not found")),
+        );
+
+        let creds = container_test_credentials(&server, None, None);
+        let client = Client::new();
+        let err = creds
+            .resolve_credentials(&client, None)
+            .await
+            .expect_err("a 404 should fail");
+        assert!(err.to_string().contains("container credentials"), "{err:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_subject_token_container_skips_imds() -> TestResult {
+        let _e1 = ScopedEnv::set(AWS_REGION, "us-west-2");
+        let _e2 = ScopedEnv::remove(AWS_ACCESS_KEY_ID);
+        let _e3 = ScopedEnv::remove(AWS_SECRET_ACCESS_KEY);
+        let _e4 = ScopedEnv::set(AWS_CONTAINER_CREDENTIALS_RELATIVE_URI, "/v2/credentials/id");
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/v2/credentials/id"))
+                .respond_with(status_code(200).body(container_credentials_body())),
+        );
+        // There is no EC2 metadata server on AWS Fargate, so a configured IMDSv2
+        // session token URL must not be called when nothing needs it.
+        server.expect(
+            Expectation::matching(request::path("/token"))
+                .times(0)
+                .respond_with(status_code(500)),
+        );
+
+        let creds =
+            container_test_credentials(&server, None, Some(server.url("/token").to_string()));
+        let subject_token = creds.subject_token().await?;
+        let decoded_json: String = url::form_urlencoded::parse(subject_token.token.as_bytes())
+            .map(|(k, _)| k)
+            .collect();
+        let val: serde_json::Value = serde_json::from_str(&decoded_json)?;
+        assert_eq!(
+            val["url"], "https://sts.us-west-2.amazonaws.com/",
+            "{val:?}"
+        );
+        let headers = val["headers"]
+            .as_array()
+            .ok_or("headers should be an array")?;
+        let security_token = headers
+            .iter()
+            .find(|h| h["key"] == X_AMZ_SECURITY_TOKEN)
+            .ok_or("missing security token header")?;
+        assert_eq!(security_token["value"], "TOKEN_CONTAINER", "{val:?}");
+        let auth = headers
+            .iter()
+            .find(|h| h["key"] == "Authorization")
+            .ok_or("missing auth header")?;
+        assert!(
+            auth["value"]
+                .as_str()
+                .unwrap()
+                .contains("ACCESS_KEY_ID_CONTAINER"),
+            "{val:?}"
+        );
+        Ok(())
+    }
+
+    #[test_case(true, false, true, false, false; "env_region_env_credentials")]
+    #[test_case(true, false, false, true, false; "env_region_container_credentials")]
+    #[test_case(false, true, false, true, false; "default_region_container_credentials")]
+    #[test_case(false, false, false, true, true; "no_region")]
+    #[test_case(true, false, false, false, true; "no_credentials")]
+    #[serial]
+    fn test_requires_metadata_server(
+        region: bool,
+        default_region: bool,
+        env_credentials: bool,
+        container_credentials: bool,
+        expected: bool,
+    ) {
+        fn set_or_remove(
+            name: &'static str,
+            value: &'static str,
+            set: bool,
+        ) -> ScopedEnv<&'static str> {
+            if set {
+                ScopedEnv::set(name, value)
+            } else {
+                ScopedEnv::remove(name)
+            }
+        }
+        let _e1 = set_or_remove(AWS_REGION, "us-east-1", region);
+        let _e2 = set_or_remove(AWS_DEFAULT_REGION, "us-east-1", default_region);
+        let _e3 = set_or_remove(AWS_ACCESS_KEY_ID, "ACCESS_KEY_ID", env_credentials);
+        let _e4 = set_or_remove(AWS_SECRET_ACCESS_KEY, "SECRET", env_credentials);
+        let _e5 = set_or_remove(
+            AWS_CONTAINER_CREDENTIALS_RELATIVE_URI,
+            "/v2/credentials/id",
+            container_credentials,
+        );
+        assert_eq!(requires_metadata_server(), expected);
     }
 
     #[tokio::test]
