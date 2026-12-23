@@ -66,9 +66,12 @@ pub(crate) async fn try_create_read_session(
         return Ok(None);
     };
 
+    // Storage Read `CreateReadSession` does not support partition (`$`) or
+    // snapshot (`@`) table decorators; keep those jobs on the `_default` stream.
     if dest_table.project_id.is_empty()
         || dest_table.dataset_id.is_empty()
         || dest_table.table_id.is_empty()
+        || dest_table.table_id.contains(['$', '@'])
     {
         return Ok(None);
     }
@@ -230,6 +233,8 @@ mod tests {
     #[test_case::test_case(JobReference::new(), None; "empty job reference")]
     #[test_case::test_case(JobReference::new().set_project_id("p1").set_job_id("j1"), Some(Job::new()); "no destination table")]
     #[test_case::test_case(JobReference::new().set_project_id("p1").set_job_id("j1"), Some(job_with_dest_table("p1", "ds1", "")); "empty destination table id")]
+    #[test_case::test_case(JobReference::new().set_project_id("p1").set_job_id("j1"), Some(job_with_dest_table("p1", "ds1", "t1$20261221")); "partition decorator table id")]
+    #[test_case::test_case(JobReference::new().set_project_id("p1").set_job_id("j1"), Some(job_with_dest_table("p1", "ds1", "t1@1700000000000")); "snapshot decorator table id")]
     #[test_case::test_case(JobReference::new().set_project_id("p1").set_job_id("j1"), Some(job_with_query("SELECT id FROM t ORDER BY id")); "order by query")]
     #[test_case::test_case(JobReference::new().set_project_id("p1").set_job_id("j1"), Some(job_with_query("")); "empty query sql")]
     #[tokio::test]
