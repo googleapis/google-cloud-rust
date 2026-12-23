@@ -206,12 +206,15 @@ impl TokenProvider for GdchServiceAccountTokenProvider {
             .exchange_token(req)
             .await?;
 
-        let expires_at = Instant::now() + tokio::time::Duration::from_secs(resp.expires_in);
+        // An `expires_in` too large to represent means the token does not
+        // expire.
+        let expires_at =
+            Instant::now().checked_add(tokio::time::Duration::from_secs(resp.expires_in));
 
         Ok(Token {
             token: resp.access_token,
             token_type: resp.token_type,
-            expires_at: Some(expires_at),
+            expires_at,
             metadata: None,
         })
     }
@@ -601,6 +604,32 @@ mod tests {
             .get(http::header::AUTHORIZATION)
             .ok_or_else(|| anyhow::anyhow!("missing auth header"))?;
         assert_eq!(token, http::HeaderValue::from_static("Bearer sts-token"));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn token_provider_expires_in_overflow() -> TestResult {
+        let server = Server::run();
+        let mut key_json = get_mock_key_json();
+        key_json["token_uri"] = json!(server.url("/token").to_string());
+        let key = serde_json::from_value::<GdchServiceAccountKey>(key_json)?;
+
+        let response_body = json!({
+            "access_token": "sts-token",
+            "issued_token_type": "urn:ietf:params:oauth:token-type:access_token",
+            "token_type": "Bearer",
+            "expires_in": u64::MAX
+        })
+        .to_string();
+        server.expect(
+            Expectation::matching(request::method_path("POST", "/token"))
+                .respond_with(status_code(200).body(response_body)),
+        );
+
+        let tp = GdchServiceAccountTokenProvider::new("test-audience".to_string(), key);
+        let token = tp.token().await?;
+        assert_eq!(token.token, "sts-token");
+        assert_eq!(token.expires_at, None);
         Ok(())
     }
 
