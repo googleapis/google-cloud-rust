@@ -57,9 +57,13 @@ pub use with_transport_span::WithTransportSpan;
 /// the span and a future. Adding `destination:` to that form returns the span,
 /// an optional shared guard, and the future.
 ///
-/// For a deferred destination, the future holds a clone of the guard. Dropping
-/// the last clone resolves the destination and releases the guard's reference
-/// to the span.
+/// Only an enabled client span with a deferred destination gets a guard.
+/// A missing guard does not mean the destination is known. Transport attempts
+/// receive the destination even if the client span is disabled.
+/// See [`DestinationAttributes::backfill`] for filtering details.
+///
+/// The future holds a clone of the guard when present. Dropping the last clone
+/// resolves the destination and releases the guard's reference to the span.
 ///
 /// For unary calls, you can drop the returned guard immediately. For streaming
 /// calls, keep it with the reader. Otherwise the lookup runs when the request
@@ -125,6 +129,7 @@ macro_rules! client_request_signals {
         let recorder = $crate::observability::RequestRecorder::new(info);
         let backfill = destination.and_then(|d| {
             let guard = d.backfill(&span).map(::std::sync::Arc::new);
+            // An attempt span can be enabled even if the client span is disabled.
             recorder.on_resource_destination(d);
             guard
         });
