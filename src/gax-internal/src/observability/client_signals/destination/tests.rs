@@ -14,7 +14,9 @@
 
 use super::super::tests::TEST_INFO;
 use super::*;
-use crate::observability::attributes::keys::RPC_RESPONSE_STATUS_CODE;
+use crate::observability::attributes::keys::{
+    ERROR_TYPE, OTEL_STATUS_CODE, RPC_RESPONSE_STATUS_CODE,
+};
 use crate::observability::{
     ClientRequestAttributes, DurationMetric, RequestRecorder, WithTransportSpan,
 };
@@ -200,6 +202,11 @@ async fn client_destination_precedence() -> Result<()> {
             Some(LOCATION),
         ),
         (
+            Some(DestinationAttributes::Deferred(Arc::new(resource))),
+            Some(ID),
+            Some(LOCATION),
+        ),
+        (
             Some(DestinationAttributes::Deferred(Arc::new(
                 ResourceDestination::default,
             ))),
@@ -227,47 +234,69 @@ async fn client_destination_precedence() -> Result<()> {
 
 #[tokio::test]
 async fn client_error_preserves_destination_precedence() {
-    // Arrange. A missing ID must not fall back to the legacy resource name.
-    let layer = TestLayer::initialize();
-    let destination = ResourceDestination::default().set_location(LOCATION);
-    let (span, guard, pending) = crate::client_request_signals!(
-        metric: DurationMetric::new(&TEST_INFO), info: TEST_INFO, method: "test",
-        destination: DestinationAttributes::Known(destination), async {
-            request().await?;
-            Err::<(), _>(google_cloud_gax::error::Error::io("request failed"))
-        }
-    );
+    // Arrange. Neither a missing nor a deferred ID should use the legacy name.
+    let location_only = ResourceDestination::default().set_location(LOCATION);
+    for (destination, id) in [
+        (DestinationAttributes::Known(location_only), None),
+        (
+            DestinationAttributes::Deferred(Arc::new(resource)),
+            Some(ID),
+        ),
+    ] {
+        let layer = TestLayer::initialize();
+        let (span, guard, pending) = crate::client_request_signals!(
+            metric: DurationMetric::new(&TEST_INFO), info: TEST_INFO, method: "test",
+            destination: destination, async {
+                request().await?;
+                Err::<(), _>(google_cloud_gax::error::Error::io("request failed"))
+            }
+        );
 
-    // Act.
-    let result = pending.await;
-    drop((span, guard));
+        // Act.
+        let result = pending.await;
+        drop((span, guard));
 
-    // Assert.
-    assert!(result.is_err());
-    assert_destination(&layer, None, Some(LOCATION));
+        // Assert.
+        assert!(result.is_err());
+        assert_destination(&layer, id, Some(LOCATION));
+    }
 }
 
 // TestLayer retains only the latest values. Also check the exact sequence of writes and close.
 #[derive(Clone, Default)]
-struct Lifecycle(Arc<Mutex<Vec<&'static str>>>);
+struct Lifecycle(Arc<Mutex<Vec<String>>>);
 
 impl Lifecycle {
-    fn take(&self) -> Vec<&'static str> {
+    fn take(&self) -> Vec<String> {
         std::mem::take(&mut *self.0.lock().unwrap())
     }
 }
 
+struct LifecycleVisitor<'a> {
+    name: &'static str,
+    events: &'a mut Vec<String>,
+}
+
+impl field::Visit for LifecycleVisitor<'_> {
+    fn record_str(&mut self, field: &field::Field, value: &str) {
+        match (self.name, field.name()) {
+            (_, GCP_RESOURCE_DESTINATION_ID | GCP_RESOURCE_DESTINATION_LOCATION)
+            | ("grpc.request", RPC_RESPONSE_STATUS_CODE) => self.events.push(field.name().into()),
+            ("test_attempt", OTEL_STATUS_CODE | ERROR_TYPE) => {
+                self.events.push(format!("{}={value}", field.name()));
+            }
+            _ => {}
+        }
+    }
+
+    fn record_debug(&mut self, _: &field::Field, _: &dyn fmt::Debug) {}
+}
+
 impl Layer<Registry> for Lifecycle {
     fn on_record(&self, id: &span::Id, values: &span::Record<'_>, ctx: Context<'_, Registry>) {
-        let grpc = ctx.span(id).unwrap().name() == "grpc.request";
-        values.record(&mut |field: &field::Field, _: &dyn fmt::Debug| {
-            if matches!(
-                field.name(),
-                GCP_RESOURCE_DESTINATION_ID | GCP_RESOURCE_DESTINATION_LOCATION
-            ) || (grpc && field.name() == RPC_RESPONSE_STATUS_CODE)
-            {
-                self.0.lock().unwrap().push(field.name());
-            }
+        values.record(&mut LifecycleVisitor {
+            name: ctx.span(id).unwrap().name(),
+            events: &mut self.0.lock().unwrap(),
         });
     }
 
@@ -277,7 +306,7 @@ impl Layer<Registry> for Lifecycle {
             "grpc.request" => "grpc.close",
             _ => return,
         };
-        self.0.lock().unwrap().push(event);
+        self.0.lock().unwrap().push(event.into());
     }
 }
 
@@ -334,7 +363,7 @@ async fn grpc_request_inherits_deferred_destination() -> anyhow::Result<()> {
     let _subscriber = tracing::subscriber::set_default(Registry::default().with(events.clone()));
     let log = events.0.clone();
     let destination = DestinationAttributes::Deferred(Arc::new(move || {
-        log.lock().unwrap().push("resolve");
+        log.lock().unwrap().push("resolve".into());
         resource()
     }));
 
@@ -370,6 +399,55 @@ async fn grpc_request_inherits_deferred_destination() -> anyhow::Result<()> {
     Ok(())
 }
 
+#[cfg(all(feature = "_internal-http-client", feature = "_internal-grpc-client"))]
+#[tokio::test]
+async fn disabled_client_propagates_destination_to_enabled_attempts() -> anyhow::Result<()> {
+    use super::super::tests::recorded_request_grpc_stub_success;
+    use crate::observability::create_http_attempt_span;
+    use google_cloud_gax::options::RequestOptions;
+    use tracing::subscriber::{NoSubscriber, with_default};
+
+    // Arrange. Disable tracing only during client span creation. Poll under TestLayer
+    // so both transport spans are enabled and their final attributes are visible.
+    let (endpoint, _server) = grpc_server::start_echo_server().await?;
+    let http = reqwest::Request::new(http::Method::GET, "https://example.com/".parse()?);
+    for destination in [
+        DestinationAttributes::Known(resource()),
+        DestinationAttributes::Deferred(Arc::new(resource)),
+    ] {
+        let layer = TestLayer::initialize();
+        let inner = async {
+            request().await?;
+            let attempt = create_http_attempt_span(&http, &RequestOptions::default(), None, 0);
+            drop(attempt);
+            recorded_request_grpc_stub_success(&endpoint).await
+        };
+        let (span, guard, pending) = with_default(NoSubscriber::default(), || {
+            crate::client_request_signals!(
+                metric: DurationMetric::new(&TEST_INFO), info: TEST_INFO, method: "Client::echo",
+                destination: destination, inner
+            )
+        });
+
+        // Act.
+        assert!(span.is_disabled());
+        assert!(guard.is_none());
+        pending.await?;
+
+        // Assert. A missing client guard must not suppress either attempt's destination.
+        let spans = TestLayer::capture(&layer);
+        for name in ["http_request", "grpc.request"] {
+            let attempt = spans.iter().find(|s| s.name == name).unwrap();
+            assert_eq!(attempt.attributes[GCP_RESOURCE_DESTINATION_ID], ID.into());
+            assert_eq!(
+                attempt.attributes[GCP_RESOURCE_DESTINATION_LOCATION],
+                LOCATION.into()
+            );
+        }
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn transport_backfills_before_close() -> Result<()> {
     // Arrange.
@@ -384,6 +462,8 @@ async fn transport_backfills_before_close() -> Result<()> {
     for completed in [false, true] {
         let span = tracing::info_span!(
             "test_attempt",
+            { OTEL_STATUS_CODE } = field::Empty,
+            { ERROR_TYPE } = field::Empty,
             { GCP_RESOURCE_DESTINATION_ID } = field::Empty,
             { GCP_RESOURCE_DESTINATION_LOCATION } = field::Empty,
         );
@@ -407,15 +487,16 @@ async fn transport_backfills_before_close() -> Result<()> {
         }
 
         // Assert. Recording the legacy name during poll would add a second ID write.
-        assert_eq!(
-            events.take(),
-            [
-                GCP_RESOURCE_DESTINATION_ID,
-                GCP_RESOURCE_DESTINATION_LOCATION,
-                "close"
-            ],
-            "completed={completed}"
-        );
+        let mut expected = Vec::new();
+        if !completed {
+            expected.extend(["otel.status_code=ERROR", "error.type=CLIENT_CANCELLED"]);
+        }
+        expected.extend([
+            GCP_RESOURCE_DESTINATION_ID,
+            GCP_RESOURCE_DESTINATION_LOCATION,
+            "close",
+        ]);
+        assert_eq!(events.take(), expected, "completed={completed}");
     }
     Ok(())
 }

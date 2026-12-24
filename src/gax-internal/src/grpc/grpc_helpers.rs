@@ -760,6 +760,13 @@ mod tests {
             // Assert.
             let spans = TestLayer::capture(&layer);
             let fields = &spans[0].attributes;
+            if cancel {
+                assert_eq!(fields[OTEL_STATUS_CODE], "ERROR".into());
+                assert_eq!(fields[ERROR_TYPE], "CLIENT_CANCELLED".into());
+            } else {
+                assert_eq!(fields[OTEL_STATUS_CODE], "UNSET".into());
+                assert!(!fields.contains_key(ERROR_TYPE));
+            }
             assert_eq!(fields[GCP_RESOURCE_DESTINATION_ID], expected.into());
             assert_eq!(
                 fields.get(GCP_RESOURCE_DESTINATION_LOCATION).cloned(),
@@ -782,10 +789,11 @@ mod tests {
         let prior_attempt_count = 0;
 
         // Act
-        let (span, _) = unary_make_request_span(attrs, &path, prior_attempt_count);
+        let (span, backfill) = unary_make_request_span(attrs, &path, prior_attempt_count);
 
         // Assert
         assert!(span.is_none());
+        assert!(backfill.is_none());
 
         let captured = TestLayer::capture(&guard);
         assert!(captured.is_empty());
