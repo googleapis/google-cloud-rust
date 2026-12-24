@@ -87,7 +87,12 @@ impl Dispatcher {
         }
     }
 
-    fn spawn_actor(&mut self, key: String, tasks: &mut JoinMap<String, ()>) -> BatchActorHandle {
+    fn spawn_actor(
+        &mut self,
+        key: String,
+        tasks: &mut JoinMap<String, ()>,
+        idle: &mpsc::UnboundedSender<(String, u64)>,
+    ) -> BatchActorHandle {
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
         if key.is_empty() {
             tasks.spawn(
@@ -104,17 +109,21 @@ impl Dispatcher {
             );
         } else {
             tasks.spawn(
-                key,
+                key.clone(),
                 SequentialBatchActor::new(
                     self.topic_name.clone(),
                     self.client.clone(),
                     self.batching_options.clone(),
                     rx,
                 )
+                .with_cleanup(key, idle.clone())
                 .run(),
             );
         }
-        BatchActorHandle { sender: tx }
+        BatchActorHandle {
+            sender: tx,
+            sent: 0,
+        }
     }
 
     /// The main loop of the Dispatcher.
@@ -138,13 +147,17 @@ impl Dispatcher {
         // We batch publish operations on the same ordering key together.
         // Publish without ordering keys are treated as having the key "".
         let mut batch_actors: HashMap<String, BatchActorHandle> = HashMap::new();
+        let (idle_tx, mut idle_rx) = mpsc::unbounded_channel::<(String, u64)>();
         let mut actor_tasks: JoinMap<String, ()> = JoinMap::new();
         loop {
             tokio::select! {
-                _ = actor_tasks.join_next(), if !actor_tasks.is_empty() => {
-                    // TODO(#4012): Remove batch actors when there are no outstanding operations
-                    // on the ordering key.
-                    continue;
+                _ = actor_tasks.join_next(), if !actor_tasks.is_empty() => {}
+                Some((key, received)) = idle_rx.recv() => {
+                    // Only the dispatcher sends commands. A publish, flush, or resume
+                    // queued since the actor reported idle invalidates that report.
+                    if batch_actors.get(&key).is_some_and(|actor| actor.sent == received) {
+                        batch_actors.remove(&key);
+                    }
                 }
                 // Handle receiving a message from the channel.
                 msg = self.rx.recv() => {
@@ -153,16 +166,16 @@ impl Dispatcher {
                             let ordering_key = msg.msg.ordering_key.clone();
                             let batch_actor = batch_actors
                                 .entry(ordering_key.clone())
-                                .or_insert_with(|| self.spawn_actor(ordering_key.clone(), &mut actor_tasks));
-                            if batch_actor.sender.send(ToBatchActor::Publish(msg)).is_err() {
+                                .or_insert_with(|| self.spawn_actor(ordering_key.clone(), &mut actor_tasks, &idle_tx));
+                            if !batch_actor.send(ToBatchActor::Publish(msg)) {
                                 return; // Stop the dispatcher if a batch actor is dropped.
                             }
                         },
                         Some(ToDispatcher::Flush(tx)) => {
                             let mut flush_set = JoinSet::new();
-                            for batch_actor in batch_actors.values() {
+                            for batch_actor in batch_actors.values_mut() {
                                 let (tx, rx) = oneshot::channel();
-                                if batch_actor.sender.send(ToBatchActor::Flush(tx)).is_err() {
+                                if !batch_actor.send(ToBatchActor::Flush(tx)) {
                                     return; // Stop the dispatcher if a batch actor is dropped.
                                 }
                                 flush_set.spawn(rx);
@@ -177,7 +190,7 @@ impl Dispatcher {
                             if let Some(batch_actor) = batch_actors.get_mut(&ordering_key) {
                                 // Send down the same tx for the BatchActors to directly signal completion
                                 // instead of spawning a new task.
-                                if batch_actor.sender.send(ToBatchActor::ResumePublish()).is_err() {
+                                if !batch_actor.send(ToBatchActor::ResumePublish()) {
                                     return; // Stop the dispatcher if a batch actor is dropped.
                                 }
                             }
@@ -205,6 +218,14 @@ impl Dispatcher {
 #[derive(Debug)]
 struct BatchActorHandle {
     sender: mpsc::UnboundedSender<ToBatchActor>,
+    sent: u64,
+}
+
+impl BatchActorHandle {
+    fn send(&mut self, command: ToBatchActor) -> bool {
+        self.sent += 1;
+        self.sender.send(command).is_ok()
+    }
 }
 
 #[derive(Debug)]
@@ -386,7 +407,10 @@ struct SequentialBatchActor {
     context: BatchActorContext,
     pending_msgs: VecDeque<BundledMessage>,
     paused: bool,
+    cleanup: Option<IdleNotification>,
 }
+
+type IdleNotification = (String, mpsc::UnboundedSender<(String, u64)>);
 
 impl SequentialBatchActor {
     fn new(
@@ -399,7 +423,13 @@ impl SequentialBatchActor {
             context: BatchActorContext::new(topic, client, batching_options, rx),
             pending_msgs: VecDeque::new(),
             paused: false,
+            cleanup: None,
         }
+    }
+
+    fn with_cleanup(mut self, key: String, tx: mpsc::UnboundedSender<(String, u64)>) -> Self {
+        self.cleanup = Some((key, tx));
+        self
     }
 
     /// The main loop of the sequential batch actor.
@@ -434,11 +464,15 @@ impl SequentialBatchActor {
             self.context.topic.len() as u32,
             self.context.batching_options.clone(),
         );
+        let mut received = 0_u64;
+        let mut reported = false;
         loop {
             if self.paused {
                 // When paused, we do not need to check inflight as handle_inflight_join()
                 // ensures that there are no inflight batch.
                 let msg = self.context.rx.recv().await;
+                received += 1;
+                reported = false;
                 match msg {
                     Some(ToBatchActor::Publish(msg)) => {
                         let _ = msg
@@ -461,7 +495,18 @@ impl SequentialBatchActor {
                 }
                 continue;
             }
+            let idle = self.cleanup.is_some()
+                && !reported
+                && inflight.is_empty()
+                && batch.is_empty()
+                && self.pending_msgs.is_empty();
             tokio::select! {
+                _ = async { tokio::time::sleep(std::time::Duration::from_secs(1)).await }, if idle => {
+                    if let Some((key, tx)) = &self.cleanup {
+                        let _ = tx.send((key.clone(), received));
+                        reported = true;
+                    }
+                }
                 join = inflight.join_next(), if !inflight.is_empty() => {
                     self.handle_inflight_join(join);
                     self.move_to_batch_and_flush(&mut inflight, &mut batch);
@@ -478,6 +523,8 @@ impl SequentialBatchActor {
                     timer = None;
                 }
                 msg = self.context.rx.recv() => {
+                    received += 1;
+                    reported = false;
                     match msg {
                         Some(ToBatchActor::Publish(msg)) => {
                             self.pending_msgs.push_back(msg);
@@ -846,6 +893,144 @@ mod tests {
 
         let (_, rx) = tokio::sync::mpsc::unbounded_channel();
         let _ = SequentialBatchActor::new("topic".to_string(), client, batching_options, rx);
+        Ok(())
+    }
+
+    #[tokio_test_no_panics(start_paused = true)]
+    async fn retire_inactive_ordering_keys() -> anyhow::Result<()> {
+        use super::{Dispatcher, ToDispatcher};
+        let mut mock = MockGapicPublisher::new();
+        mock.expect_publish().returning(publish_ok);
+        let (tx, rx) = unbounded_channel();
+        let dispatcher = Dispatcher::new(
+            TOPIC.to_string(),
+            GapicPublisher::from_stub(mock),
+            BatchingOptions::default().set_message_count_threshold(1_u32),
+            None,
+            None,
+            rx,
+        );
+        let task = tokio::spawn(dispatcher.run());
+        let metrics = tokio::runtime::Handle::current().metrics();
+        let baseline = metrics.num_alive_tasks();
+        for i in 0..128 {
+            let (done, result) = tokio::sync::oneshot::channel();
+            let msg = Message::new().set_ordering_key(i.to_string()).set_data("x");
+            assert!(
+                tx.send(ToDispatcher::Publish(BundledMessage { msg, tx: done }))
+                    .is_ok()
+            );
+            assert_eq!(result.await??, "x");
+        }
+        tokio::time::advance(Duration::from_secs(2)).await;
+        for _ in 0..256 {
+            tokio::task::yield_now().await;
+        }
+        let retained = metrics.num_alive_tasks().saturating_sub(baseline);
+        drop(tx);
+        task.await?;
+        assert_eq!(retained, 0, "retained idle publisher tasks");
+        Ok(())
+    }
+
+    #[tokio_test_no_panics(start_paused = true)]
+    async fn publish_and_flush_at_idle_deadline() -> anyhow::Result<()> {
+        use super::{Dispatcher, ToDispatcher};
+        let (observed, mut messages) = unbounded_channel();
+        let mut mock = MockGapicPublisherWithFuture::new();
+        mock.expect_publish().returning(move |req, opts| {
+            let observed = observed.clone();
+            Box::pin(async move {
+                // A replacement actor must not overtake an earlier publish.
+                if req.messages[0].data.as_ref() == b"first" {
+                    tokio::time::sleep(TIME_PER_BATCH).await;
+                }
+                track_publish_msg_seq(&req, observed);
+                publish_ok(req, opts)
+            })
+        });
+        let (tx, rx) = unbounded_channel();
+        let dispatcher = Dispatcher::new(
+            TOPIC.to_string(),
+            GapicPublisher::from_stub(mock),
+            BatchingOptions::default().set_message_count_threshold(1_u32),
+            None,
+            None,
+            rx,
+        );
+        let task = tokio::spawn(dispatcher.run());
+        let publish = |data: &'static str| {
+            let (done, result) = tokio::sync::oneshot::channel();
+            let msg = Message::new().set_ordering_key("key").set_data(data);
+            assert!(
+                tx.send(ToDispatcher::Publish(BundledMessage { msg, tx: done }))
+                    .is_ok()
+            );
+            result
+        };
+        for _ in 0..32 {
+            assert_eq!(publish("warm").await??, "warm");
+            assert_eq!(messages.try_recv()?.data.as_ref(), b"warm");
+            tokio::task::yield_now().await;
+            tokio::time::advance(Duration::from_secs(1)).await;
+            let first = publish("first");
+            tokio::task::yield_now().await;
+            let second = publish("second");
+            let (flush, flushed) = tokio::sync::oneshot::channel();
+            assert!(tx.send(ToDispatcher::Flush(flush)).is_ok());
+            flushed.await?;
+            assert_eq!(messages.try_recv()?.data.as_ref(), b"first");
+            assert_eq!(messages.try_recv()?.data.as_ref(), b"second");
+            assert_eq!(first.await??, "first");
+            assert_eq!(second.await??, "second");
+        }
+        drop(tx);
+        task.await?;
+        Ok(())
+    }
+
+    #[tokio_test_no_panics(start_paused = true)]
+    async fn idle_cleanup_preserves_paused_keys() -> anyhow::Result<()> {
+        use super::{Dispatcher, ToDispatcher};
+        let mut mock = MockGapicPublisher::new();
+        let mut sequence = Sequence::new();
+        mock.expect_publish()
+            .once()
+            .in_sequence(&mut sequence)
+            .returning(publish_err);
+        mock.expect_publish()
+            .once()
+            .in_sequence(&mut sequence)
+            .returning(publish_ok);
+        let (tx, rx) = unbounded_channel();
+        let dispatcher = Dispatcher::new(
+            TOPIC.to_string(),
+            GapicPublisher::from_stub(mock),
+            BatchingOptions::default().set_message_count_threshold(1_u32),
+            None,
+            None,
+            rx,
+        );
+        let task = tokio::spawn(dispatcher.run());
+        let publish = || {
+            let (done, result) = tokio::sync::oneshot::channel();
+            let msg = Message::new().set_ordering_key("key").set_data("x");
+            assert!(
+                tx.send(ToDispatcher::Publish(BundledMessage { msg, tx: done }))
+                    .is_ok()
+            );
+            result
+        };
+        assert!(publish().await?.is_err());
+        tokio::time::advance(Duration::from_secs(2)).await;
+        assert!(matches!(
+            publish().await?,
+            Err(crate::error::PublishError::OrderingKeyPaused)
+        ));
+        assert!(tx.send(ToDispatcher::ResumePublish("key".into())).is_ok());
+        assert_eq!(publish().await??, "x");
+        drop(tx);
+        task.await?;
         Ok(())
     }
 
