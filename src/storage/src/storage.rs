@@ -15,6 +15,14 @@
 pub(crate) mod bidi;
 #[cfg(google_cloud_unstable_storage_bidi)]
 pub(crate) mod bidi_write;
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "wired into Storage transport in a follow-up change"
+    )
+)]
+pub(crate) mod bucket_cache;
 pub(crate) mod checksum;
 pub(crate) mod client;
 pub(crate) mod common_options;
