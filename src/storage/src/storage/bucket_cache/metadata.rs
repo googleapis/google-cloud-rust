@@ -17,13 +17,10 @@
 use google_cloud_gax::error::Error;
 use google_cloud_gax::error::rpc::Code;
 use std::collections::hash_map::RandomState;
-use std::hash::{BuildHasher, Hasher};
+use std::hash::BuildHasher;
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
-
-/// Prefix required on bucket resource names accepted by the cache.
-pub(super) const BUCKET_NAME_PREFIX: &str = "projects/_/buckets/";
 
 /// Lower bound for jittered cooldowns, in milliseconds.
 const COOLDOWN_MIN_MS: u64 = 10_000;
@@ -45,7 +42,7 @@ pub(crate) struct FetchedBucket {
     pub(crate) location_type: String,
 }
 
-/// Resolved bucket metadata stored in a `Ready` or `PermanentFallback` entry.
+/// Normalized bucket metadata cached for telemetry attribution.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct BucketInfo {
     /// Owning project number, or `None` when callers should use `projects/_`.
@@ -79,14 +76,10 @@ impl BucketInfo {
 
 /// Parses a GCS bucket ID from a `projects/_/buckets/{id}` resource name.
 ///
-/// Strips only the `"projects/_/buckets/"` prefix and requires the remainder to
-/// be non-empty, not `.` or `..`, and free of `'/'`.
+/// Delegates to [`crate::storage::client::bucket_id`] so prefix and
+/// path-segment checks match request URL construction.
 pub(super) fn parse_bucket_id(raw: &str) -> Option<&str> {
-    let id = raw.strip_prefix(BUCKET_NAME_PREFIX)?;
-    if id.is_empty() || matches!(id, "." | "..") || id.contains('/') {
-        return None;
-    }
-    Some(id)
+    crate::storage::client::bucket_id(raw).ok()
 }
 
 /// Normalizes GCS bucket `location_type` and `location` into a telemetry region.
@@ -141,28 +134,30 @@ pub(super) fn is_bucket_not_found(err: &Error) -> bool {
     };
 
     let lower = message.trim().to_ascii_lowercase();
-    // GCS bucket names cannot contain spaces or colons, so object-not-found
-    // errors ("No such object: <bucket>/<object>") never match even when the
-    // object name contains bucket-error phrases.
+    // GCS object-not-found errors start with "No such object: " and bucket
+    // names cannot contain spaces or colons, so object errors never match
+    // even when the object name contains bucket-error phrases.
     if lower.contains("no such object:") {
         return false;
     }
-    if lower.contains("bucket not found") || lower.contains("bucket does not exist") {
+    if lower.contains("bucket not found")
+        || lower.contains("bucket does not exist")
+        || (lower.contains("but bucket ")
+            && lower.contains(" does not exist or was created in a different location"))
+    {
         return true;
     }
     let trimmed = lower.trim_end_matches('.');
-    trimmed.starts_with("bucket ") && trimmed.ends_with(" not found")
+    trimmed.starts_with("bucket ")
+        && (trimmed.ends_with(" not found") || trimmed.ends_with(" does not exist"))
 }
 
 /// Returns a jittered cooldown duration in `10..=30s` using `std` SipHash.
-pub(super) fn jittered_cooldown(salt: u64) -> Duration {
+pub(super) fn jittered_cooldown() -> Duration {
     static HASHER_STATE: LazyLock<RandomState> = LazyLock::new(RandomState::new);
     static COUNTER: AtomicU64 = AtomicU64::new(1);
     let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let mut hasher = HASHER_STATE.build_hasher();
-    hasher.write_u64(salt);
-    hasher.write_u64(seq);
-    let offset_ms = hasher.finish() % (COOLDOWN_SPAN_MS + 1);
+    let offset_ms = HASHER_STATE.hash_one(seq) % (COOLDOWN_SPAN_MS + 1);
     Duration::from_millis(COOLDOWN_MIN_MS + offset_ms)
 }
 
@@ -237,7 +232,7 @@ mod tests {
     #[test_case("Zone", "us-west1", "us-west1"; "rapid zone mixed case")]
     #[test_case("region", "u-france-east1", "u-france-east1"; "tpc three segment lowercase")]
     #[test_case("region", "U-FRANCE-EAST1", "u-france-east1"; "tpc three segment uppercase")]
-    #[test_case("zone", "u-germany-central1", "u-germany-central1"; "tpc zonal region")]
+    #[test_case("zone", "u-example-central1", "u-example-central1"; "tpc zonal region")]
     #[test_case("dual-region", "NAM4", "global"; "dual region maps to global")]
     #[test_case("multi-region", "US", "global"; "multi region maps to global")]
     #[test_case("MULTI-REGION", "EU", "global"; "multi region uppercase maps to global")]
@@ -288,6 +283,11 @@ mod tests {
         assert_eq!(info.location, "global");
     }
 
+    const REGIONAL_ENDPOINT_404: &str = concat!(
+        "Request specified endpoint location us-east1, ",
+        "but bucket prod-logs does not exist or was created in a different location.",
+    );
+
     #[test_case(
         grpc_error(Code::NotFound, "Bucket not found: projects/_/buckets/b"),
         true;
@@ -296,7 +296,7 @@ mod tests {
     #[test_case(
         http_error(404, "Bucket not found"),
         true;
-        "http arm 1 bucket not found"
+        "http plain text arm 1 bucket not found"
     )]
     #[test_case(
         grpc_error(Code::NotFound, "The specified bucket does not exist."),
@@ -304,32 +304,59 @@ mod tests {
         "grpc arm 2 bucket does not exist"
     )]
     #[test_case(
-        http_error(
-            404,
-            r#"{"error":{"code":404,"message":"The specified bucket does not exist."}}"#,
-        ),
+        service_http_error(Code::Unknown, 404, "The specified bucket does not exist."),
         true;
-        "http json payload arm 2 bucket does not exist"
+        "json v1 unknown code 404 bucket does not exist"
     )]
     #[test_case(
-        grpc_error(Code::NotFound, "Bucket my-bucket not found"),
+        http_error(404, "The specified bucket does not exist."),
+        true;
+        "http plain text payload arm 2 bucket does not exist"
+    )]
+    #[test_case(
+        service_http_error(Code::Unknown, 404, REGIONAL_ENDPOINT_404),
+        true;
+        "json v1 regional endpoint bucket not found"
+    )]
+    #[test_case(
+        grpc_error(Code::NotFound, REGIONAL_ENDPOINT_404),
+        true;
+        "grpc regional endpoint bucket not found"
+    )]
+    #[test_case(
+        http_error(404, REGIONAL_ENDPOINT_404),
+        true;
+        "http plain text regional endpoint bucket not found"
+    )]
+    #[test_case(
+        grpc_error(Code::NotFound, "Bucket prod-logs not found"),
         true;
         "grpc arm 3 bucket name not found"
     )]
     #[test_case(
-        service_http_error(Code::NotFound, 404, "Bucket my-bucket not found."),
+        service_http_error(Code::NotFound, 404, "Bucket prod-logs not found."),
         true;
         "service http arm 3 trailing period"
     )]
     #[test_case(
-        service_http_error(Code::Unknown, 404, "Bucket 'my-bucket' not found"),
+        service_http_error(Code::Unknown, 404, "Bucket 'prod-logs' not found"),
         true;
         "json v1 unknown code 404 quoted bucket name"
     )]
     #[test_case(
-        http_error(404, "  Bucket my-bucket not found  "),
+        http_error(404, "  Bucket prod-logs not found  "),
         true;
         "http arm 3 trimmed whitespace"
+    )]
+    #[test_case(
+        grpc_error(Code::NotFound, "Bucket prod-logs does not exist."),
+        true;
+        "grpc arm 3 bucket name does not exist"
+    )]
+    #[test_case(
+        service_http_error(Code::Unknown, 404, "Bucket 'prod-logs' does not exist."),
+        true;
+        "json v1 arm 3 quoted bucket name does not exist"
     )]
     #[test_case(
         grpc_error(Code::NotFound, "No such object: my-bucket/not found"),
@@ -347,12 +374,18 @@ mod tests {
         "object 404 with bucket does not exist in object name must not match"
     )]
     #[test_case(
-        http_error(
+        service_http_error(
+            Code::Unknown,
             404,
-            r#"{"error":{"code":404,"message":"No such object: my-bucket/logs/bucket not found"}}"#,
+            "No such object: my-bucket/logs/bucket not found",
         ),
         false;
-        "http json object 404 with bucket not found in object name must not match"
+        "json v1 object 404 with bucket not found in object name must not match"
+    )]
+    #[test_case(
+        http_error(404, "No such object: my-bucket/logs/bucket not found"),
+        false;
+        "http plain text object 404 with bucket not found in object name must not match"
     )]
     #[test_case(
         service_http_error(
@@ -372,6 +405,26 @@ mod tests {
         grpc_error(Code::NotFound, "No such object: my-bucket/file.txt"),
         false;
         "standard object 404"
+    )]
+    #[test_case(
+        service_http_error(Code::Unknown, 404, "The requested upload was not found."),
+        false;
+        "non bucket upload 404 ignored"
+    )]
+    #[test_case(
+        grpc_error(Code::NotFound, "The specified key does not exist."),
+        false;
+        "non bucket key 404 ignored"
+    )]
+    #[test_case(
+        http_error(404, "Object not found"),
+        false;
+        "plain object not found ignored"
+    )]
+    #[test_case(
+        grpc_error(Code::NotFound, "BucketEncryptionKeyMetadata does not exist"),
+        false;
+        "bucket prefix without space ignored"
     )]
     #[test_case(
         grpc_error(Code::NotFound, ""),
@@ -403,20 +456,27 @@ mod tests {
         // Arrange.
         let min = Duration::from_secs(10);
         let max = Duration::from_secs(30);
-        let mut seen_fixed_salt = HashSet::new();
+        let mut seen = HashSet::new();
+        let mut min_seen = Duration::MAX;
+        let mut max_seen = Duration::ZERO;
 
-        // Act: reuse a fixed salt so variance proves the internal counter mixes
-        // into every call.
+        // Act.
         for _ in 0..200 {
-            let d = jittered_cooldown(1);
+            let d = jittered_cooldown();
             assert!(d >= min && d <= max, "out of bounds: {d:?}");
-            seen_fixed_salt.insert(d);
+            min_seen = min_seen.min(d);
+            max_seen = max_seen.max(d);
+            seen.insert(d);
         }
 
         // Assert.
         assert!(
-            seen_fixed_salt.len() > 10,
-            "expected jitter variance for fixed salt, got {seen_fixed_salt:?}"
+            seen.len() > 10,
+            "expected jitter variance across samples, got {seen:?}"
+        );
+        assert!(
+            max_seen - min_seen > Duration::from_secs(10),
+            "expected jitter spread > 10s, got {min_seen:?}..={max_seen:?}"
         );
     }
 }

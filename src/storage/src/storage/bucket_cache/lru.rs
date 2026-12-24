@@ -48,6 +48,7 @@ pub(super) struct BoundedLruMap<V> {
 }
 
 impl<V> BoundedLruMap<V> {
+    /// Creates an empty map holding at most `capacity` entries.
     pub(super) fn new(capacity: usize) -> Self {
         Self {
             capacity,
@@ -59,51 +60,60 @@ impl<V> BoundedLruMap<V> {
         }
     }
 
+    /// Returns the total number of stored entries, including pinned entries.
     pub(super) fn len(&self) -> usize {
         self.index.len()
     }
 
+    /// Returns a shared reference to the value for `key` without updating recency.
     pub(super) fn get(&self, key: &str) -> Option<&V> {
         let &idx = self.index.get(key)?;
-        self.nodes
-            .get(idx)
-            .and_then(Option::as_ref)
-            .map(|n| &n.value)
+        self.node(idx).map(|n| &n.value)
     }
 
+    /// Returns a mutable reference to the value for `key` without updating recency.
     pub(super) fn get_mut(&mut self, key: &str) -> Option<&mut V> {
         let &idx = self.index.get(key)?;
-        self.nodes
-            .get_mut(idx)
-            .and_then(Option::as_mut)
-            .map(|n| &mut n.value)
+        self.node_mut(idx).map(|n| &mut n.value)
     }
 
+    /// Returns a mutable reference to the value for `key` and promotes it to MRU if unpinned.
     pub(super) fn get_mut_and_touch(&mut self, key: &str) -> Option<&mut V> {
         let &idx = self.index.get(key)?;
         self.touch(idx);
-        self.nodes
-            .get_mut(idx)
-            .and_then(Option::as_mut)
-            .map(|n| &mut n.value)
+        self.node_mut(idx).map(|n| &mut n.value)
     }
 
+    /// Reports whether a new key can be inserted into free capacity or by evicting LRU.
     pub(super) fn can_insert_new(&self) -> bool {
         self.capacity > 0 && (self.index.len() < self.capacity || self.tail.is_some())
     }
 
-    pub(super) fn insert(&mut self, key: &str, value: V, pinned: bool) -> Result<Option<V>, V> {
+    /// Inserts or replaces `key` as a pinned entry excluded from LRU eviction.
+    ///
+    /// Returns `Ok(Some(old))` when replacing an existing key, `Ok(None)` when
+    /// inserting a new key (evicting the LRU unpinned entry if at capacity),
+    /// or `Err(value)` when capacity is zero or all slots are pinned.
+    pub(super) fn insert_pinned(&mut self, key: &str, value: V) -> Result<Option<V>, V> {
+        self.insert_entry(key, value, true)
+    }
+
+    /// Inserts or replaces `key` as an unpinned MRU entry.
+    ///
+    /// Returns `Ok(Some(old))` when replacing an existing key, `Ok(None)` when
+    /// inserting a new key (evicting the LRU unpinned entry if at capacity),
+    /// or `Err(value)` when capacity is zero or all slots are pinned.
+    #[cfg(test)]
+    pub(super) fn insert(&mut self, key: &str, value: V) -> Result<Option<V>, V> {
+        self.insert_entry(key, value, false)
+    }
+
+    fn insert_entry(&mut self, key: &str, value: V, pinned: bool) -> Result<Option<V>, V> {
         if let Some(&idx) = self.index.get(key) {
-            let was_pinned = self
-                .nodes
-                .get(idx)
-                .and_then(Option::as_ref)
-                .is_some_and(|n| n.pinned);
-            let old = self
-                .nodes
-                .get_mut(idx)
-                .and_then(Option::as_mut)
-                .map(|n| std::mem::replace(&mut n.value, value));
+            let (was_pinned, old) = match self.node_mut(idx) {
+                Some(node) => (node.pinned, Some(std::mem::replace(&mut node.value, value))),
+                None => (false, None),
+            };
             match (was_pinned, pinned) {
                 (false, true) => self.pin_idx(idx),
                 (true, false) => self.unpin_idx(idx),
@@ -144,13 +154,10 @@ impl<V> BoundedLruMap<V> {
         Ok(None)
     }
 
+    /// Removes `key` from the map and returns its value, freeing its arena slot.
     pub(super) fn remove(&mut self, key: &str) -> Option<V> {
         let idx = self.index.remove(key)?;
-        let was_pinned = self
-            .nodes
-            .get(idx)
-            .and_then(Option::as_ref)
-            .is_some_and(|n| n.pinned);
+        let was_pinned = self.node(idx).is_some_and(|n| n.pinned);
         if !was_pinned {
             self.unlink(idx);
         }
@@ -159,16 +166,26 @@ impl<V> BoundedLruMap<V> {
         Some(node.value)
     }
 
+    /// Marks `key` as unpinned and pushes it to the MRU front of the eviction list.
     pub(super) fn unpin(&mut self, key: &str) {
         if let Some(&idx) = self.index.get(key) {
             self.unpin_idx(idx);
         }
     }
 
+    /// Iterates over all stored values in arbitrary arena order, including pinned entries.
     pub(super) fn values(&self) -> impl Iterator<Item = &V> {
         self.nodes
             .iter()
             .filter_map(|slot| slot.as_ref().map(|n| &n.value))
+    }
+
+    fn node(&self, idx: usize) -> Option<&Node<V>> {
+        self.nodes.get(idx).and_then(Option::as_ref)
+    }
+
+    fn node_mut(&mut self, idx: usize) -> Option<&mut Node<V>> {
+        self.nodes.get_mut(idx).and_then(Option::as_mut)
     }
 
     fn evict_lru(&mut self) -> Option<(Arc<str>, V)> {
@@ -182,11 +199,7 @@ impl<V> BoundedLruMap<V> {
     }
 
     fn touch(&mut self, idx: usize) {
-        let is_pinned = self
-            .nodes
-            .get(idx)
-            .and_then(Option::as_ref)
-            .is_none_or(|n| n.pinned);
+        let is_pinned = self.node(idx).is_none_or(|n| n.pinned);
         if is_pinned || self.head == Some(idx) {
             return;
         }
@@ -196,35 +209,37 @@ impl<V> BoundedLruMap<V> {
 
     fn pin_idx(&mut self, idx: usize) {
         self.unlink(idx);
-        if let Some(node) = self.nodes.get_mut(idx).and_then(Option::as_mut) {
+        if let Some(node) = self.node_mut(idx) {
             node.pinned = true;
         }
     }
 
     fn unpin_idx(&mut self, idx: usize) {
-        let is_pinned = self
-            .nodes
-            .get(idx)
-            .and_then(Option::as_ref)
-            .is_some_and(|n| n.pinned);
-        if !is_pinned {
+        let Some(node) = self.node_mut(idx) else {
+            return;
+        };
+        if !node.pinned {
             return;
         }
-        if let Some(node) = self.nodes.get_mut(idx).and_then(Option::as_mut) {
-            node.pinned = false;
-        }
+        node.pinned = false;
         self.push_front(idx);
     }
 
     fn unlink(&mut self, idx: usize) {
-        let Some(node) = self.nodes.get_mut(idx).and_then(Option::as_mut) else {
+        let node = self.node_mut(idx);
+        debug_assert!(node.is_some(), "unlink called on empty slot {idx}");
+        let Some(node) = node else {
             return;
         };
+        debug_assert!(!node.pinned, "unlink called on pinned slot {idx}");
+        if node.pinned {
+            return;
+        }
         let prev = node.prev.take();
         let next = node.next.take();
         match prev {
             Some(p) => {
-                if let Some(prev_node) = self.nodes.get_mut(p).and_then(Option::as_mut) {
+                if let Some(prev_node) = self.node_mut(p) {
                     prev_node.next = next;
                 }
             }
@@ -232,7 +247,7 @@ impl<V> BoundedLruMap<V> {
         }
         match next {
             Some(n) => {
-                if let Some(next_node) = self.nodes.get_mut(n).and_then(Option::as_mut) {
+                if let Some(next_node) = self.node_mut(n) {
                     next_node.prev = prev;
                 }
             }
@@ -242,13 +257,20 @@ impl<V> BoundedLruMap<V> {
 
     fn push_front(&mut self, idx: usize) {
         let old_head = self.head;
-        if let Some(node) = self.nodes.get_mut(idx).and_then(Option::as_mut) {
-            node.prev = None;
-            node.next = old_head;
+        let node = self.node_mut(idx);
+        debug_assert!(node.is_some(), "push_front called on empty slot {idx}");
+        let Some(node) = node else {
+            return;
+        };
+        debug_assert!(!node.pinned, "push_front called on pinned slot {idx}");
+        if node.pinned {
+            return;
         }
+        node.prev = None;
+        node.next = old_head;
         match old_head {
             Some(h) => {
-                if let Some(head_node) = self.nodes.get_mut(h).and_then(Option::as_mut) {
+                if let Some(head_node) = self.node_mut(h) {
                     head_node.prev = Some(idx);
                 }
             }
@@ -263,6 +285,7 @@ pub(super) fn assert_lru_invariants<V>(map: &BoundedLruMap<V>) {
     use std::collections::HashSet;
 
     assert!(map.index.len() <= map.capacity);
+    assert!(map.nodes.len() <= map.capacity);
     assert_eq!(map.index.len() + map.freelist.len(), map.nodes.len());
 
     let mut live_indices = HashSet::new();
@@ -282,7 +305,12 @@ pub(super) fn assert_lru_invariants<V>(map: &BoundedLruMap<V>) {
         }
     }
 
+    let mut free_indices = HashSet::new();
     for &free_idx in &map.freelist {
+        assert!(
+            free_indices.insert(free_idx),
+            "duplicate freelist index {free_idx}"
+        );
         assert!(map.nodes[free_idx].is_none(), "freelist slot must be None");
         assert!(!live_indices.contains(&free_idx));
     }
@@ -330,17 +358,28 @@ mod tests {
 
     const PINNED_COUNT: usize = 16;
 
+    fn lru_order<V>(map: &BoundedLruMap<V>) -> Vec<&str> {
+        let mut order = Vec::new();
+        let mut cur = map.head;
+        while let Some(idx) = cur {
+            let node = map.nodes[idx].as_ref().expect("list node must be Some");
+            order.push(node.key.as_ref());
+            cur = node.next;
+        }
+        order
+    }
+
     #[test]
     fn test_bounded_lru_capacity_10000_eviction_and_pinning() {
         // Arrange: 16 pinned inserted first, then 9,984 unpinned (total 10,000).
         assert_eq!(DEFAULT_CAPACITY, 10_000);
         let mut map = BoundedLruMap::new(DEFAULT_CAPACITY);
         for i in 0..PINNED_COUNT {
-            assert!(map.insert(&format!("pinned-{i}"), i, true).is_ok());
+            assert!(map.insert_pinned(&format!("pinned-{i}"), i).is_ok());
         }
         let unpinned_count = DEFAULT_CAPACITY - PINNED_COUNT;
         for i in 0..unpinned_count {
-            assert!(map.insert(&format!("ready-{i}"), i, false).is_ok());
+            assert!(map.insert(&format!("ready-{i}"), i).is_ok());
         }
         assert_eq!(map.len(), DEFAULT_CAPACITY);
         assert_lru_invariants(&map);
@@ -349,7 +388,7 @@ mod tests {
         assert_eq!(map.get_mut_and_touch("ready-0"), Some(&mut 0));
 
         // Act: insert the 10,001st bucket.
-        assert!(map.insert("bucket-10001", 10_001, false).is_ok());
+        assert!(map.insert("bucket-10001", 10_001).is_ok());
 
         // Assert: capacity stays 10,000, all 16 pinned and `ready-0` survive,
         // and `ready-1` was evicted.
@@ -365,30 +404,34 @@ mod tests {
 
     #[test]
     fn test_bounded_lru_pin_unpin_freelist_and_all_pinned() {
-        // Arrange: capacity 3 with 2 pinned slots and 1 evictable slot.
+        // Arrange: capacity 3 starts empty (`tail == None`), then fills with 2
+        // pinned slots (still `tail == None`) and 1 evictable slot.
         let mut map = BoundedLruMap::new(3);
-        assert!(map.insert("a", 1, true).is_ok());
-        assert!(map.insert("b", 2, true).is_ok());
-        assert!(map.insert("c", 3, false).is_ok());
+        assert!(map.can_insert_new());
+        assert!(map.insert_pinned("a", 1).is_ok());
+        assert!(map.insert_pinned("b", 2).is_ok());
+        assert!(map.can_insert_new());
+        assert!(map.insert("c", 3).is_ok());
         assert_lru_invariants(&map);
 
         // Act & Assert: pinning `c` leaves zero evictable slots, so inserting `d` fails safely.
-        assert_eq!(map.insert("c", 30, true), Ok(Some(3)));
+        assert_eq!(map.insert_pinned("c", 30), Ok(Some(3)));
         assert!(!map.can_insert_new());
-        assert_eq!(map.insert("d", 4, false), Err(4));
+        assert_eq!(map.insert("d", 4), Err(4));
         assert_lru_invariants(&map);
 
         // Unpin `a`, then insert `d`: `a` is evicted and its arena slot is reused via freelist.
         map.unpin("a");
         assert!(map.can_insert_new());
-        assert!(map.insert("d", 4, false).is_ok());
+        assert!(map.insert("d", 4).is_ok());
         assert_eq!(map.get("a"), None);
         assert_eq!(map.get("d"), Some(&4));
         assert_eq!(map.nodes.len(), 3, "freelist should reuse freed arena slot");
         assert_lru_invariants(&map);
 
-        // Remove pinned `b` and unpinned `d`, verifying freelist tracks both.
+        // Remove pinned `b` and unpinned `d`, verifying invariants after each removal.
         assert_eq!(map.remove("b"), Some(2));
+        assert_lru_invariants(&map);
         assert_eq!(map.remove("d"), Some(4));
         assert_eq!(map.len(), 1);
         assert_eq!(map.freelist.len(), 2);
@@ -396,37 +439,132 @@ mod tests {
     }
 
     #[test]
+    fn test_bounded_lru_insert_pinned_at_full_capacity() {
+        // Arrange: full map with 3 unpinned entries (MRU -> LRU: c -> b -> a).
+        let mut map = BoundedLruMap::new(3);
+        assert!(map.insert("a", 1).is_ok());
+        assert!(map.insert("b", 2).is_ok());
+        assert!(map.insert("c", 3).is_ok());
+        assert_eq!(lru_order(&map), vec!["c", "b", "a"]);
+
+        // Act: insert a new pinned entry when at full capacity.
+        assert_eq!(map.insert_pinned("p", 99), Ok(None));
+
+        // Assert: LRU `a` is evicted, its slot is reused, and `p` stays out of the eviction list.
+        assert_eq!(map.len(), 3);
+        assert_eq!(
+            map.nodes.len(),
+            3,
+            "pinned insert should reuse evicted slot"
+        );
+        assert_eq!(map.get("a"), None);
+        assert_eq!(map.get("p"), Some(&99));
+        assert_eq!(lru_order(&map), vec!["c", "b"]);
+        assert_lru_invariants(&map);
+    }
+
+    #[test]
+    fn test_bounded_lru_pin_unpinned_middle_entry() {
+        // Arrange: 3 unpinned entries (MRU -> LRU: c -> b -> a).
+        let mut map = BoundedLruMap::new(3);
+        assert!(map.insert("a", 1).is_ok());
+        assert!(map.insert("b", 2).is_ok());
+        assert!(map.insert("c", 3).is_ok());
+        assert_eq!(lru_order(&map), vec!["c", "b", "a"]);
+
+        // Act: pin middle unpinned entry `b` while both neighbours remain unpinned.
+        assert_eq!(map.insert_pinned("b", 20), Ok(Some(2)));
+
+        // Assert: `b` is unlinked cleanly and `c -> a` remain linked.
+        assert_eq!(map.get("b"), Some(&20));
+        assert_eq!(lru_order(&map), vec!["c", "a"]);
+        assert_lru_invariants(&map);
+    }
+
+    #[test]
     fn test_bounded_lru_unlink_head_and_middle_nodes() {
         // Arrange: 3 unpinned nodes ordered MRU -> LRU as c -> b -> a.
         let mut map = BoundedLruMap::new(3);
-        assert!(map.insert("a", 1, false).is_ok());
-        assert!(map.insert("b", 2, false).is_ok());
-        assert!(map.insert("c", 3, false).is_ok());
+        assert!(map.insert("a", 1).is_ok());
+        assert!(map.insert("b", 2).is_ok());
+        assert!(map.insert("c", 3).is_ok());
         assert_lru_invariants(&map);
 
         // Act & Assert: touch middle node `b` (unlinks with both prev and next),
         // giving b -> c -> a.
         assert_eq!(map.get_mut_and_touch("b"), Some(&mut 2));
+        assert_eq!(lru_order(&map), vec!["b", "c", "a"]);
         assert_lru_invariants(&map);
 
         // Remove middle node `c` (unlinks with both prev and next), giving b -> a.
         assert_eq!(map.remove("c"), Some(3));
+        assert_eq!(lru_order(&map), vec!["b", "a"]);
         assert_lru_invariants(&map);
 
         // Re-insert `d` as head (d -> b -> a), then remove head `d` (unlinks
         // with prev = None and next = Some), leaving b -> a.
-        assert!(map.insert("d", 4, false).is_ok());
+        assert!(map.insert("d", 4).is_ok());
+        assert_eq!(lru_order(&map), vec!["d", "b", "a"]);
         assert_lru_invariants(&map);
         assert_eq!(map.remove("d"), Some(4));
+        assert_eq!(lru_order(&map), vec!["b", "a"]);
         assert_lru_invariants(&map);
 
         // Re-insert `e` (e -> b -> a), then insert `f` to verify `a` is LRU.
-        assert!(map.insert("e", 5, false).is_ok());
-        assert!(map.insert("f", 6, false).is_ok());
+        assert!(map.insert("e", 5).is_ok());
+        assert!(map.insert("f", 6).is_ok());
         assert_eq!(map.get("a"), None);
         assert_eq!(map.get("b"), Some(&2));
         assert_eq!(map.get("e"), Some(&5));
         assert_eq!(map.get("f"), Some(&6));
+        assert_eq!(lru_order(&map), vec!["f", "e", "b"]);
+        assert_lru_invariants(&map);
+    }
+
+    #[test]
+    fn test_bounded_lru_touch_and_unpin_noops() {
+        // Arrange: pinned `p` plus unpinned MRU -> LRU `b` -> `a`.
+        let mut map = BoundedLruMap::new(4);
+        assert!(map.insert_pinned("p", 1).is_ok());
+        assert!(map.insert("a", 2).is_ok());
+        assert!(map.insert("b", 3).is_ok());
+        assert_eq!(lru_order(&map), vec!["b", "a"]);
+
+        // Act & Assert: touching a pinned entry keeps it pinned and leaves order unchanged.
+        assert_eq!(map.get_mut_and_touch("p"), Some(&mut 1));
+        assert_eq!(lru_order(&map), vec!["b", "a"]);
+        assert_lru_invariants(&map);
+
+        // Touching the current MRU head is a no-op.
+        assert_eq!(map.get_mut_and_touch("b"), Some(&mut 3));
+        assert_eq!(lru_order(&map), vec!["b", "a"]);
+        assert_lru_invariants(&map);
+
+        // Unpinning an already-unpinned LRU entry or a missing key is a no-op.
+        map.unpin("a");
+        assert_eq!(lru_order(&map), vec!["b", "a"]);
+        assert_lru_invariants(&map);
+        map.unpin("missing");
+        assert_eq!(lru_order(&map), vec!["b", "a"]);
+        assert_lru_invariants(&map);
+    }
+
+    #[test]
+    fn test_bounded_lru_get_and_get_mut_do_not_update_recency() {
+        // Arrange: 2 unpinned entries (MRU -> LRU: b -> a).
+        let mut map = BoundedLruMap::new(3);
+        assert!(map.insert("a", 1).is_ok());
+        assert!(map.insert("b", 2).is_ok());
+        assert_eq!(lru_order(&map), vec!["b", "a"]);
+
+        // Act & Assert: neither `get` nor `get_mut` promotes LRU entry `a`.
+        assert_eq!(map.get("a"), Some(&1));
+        assert_eq!(lru_order(&map), vec!["b", "a"]);
+        if let Some(v) = map.get_mut("a") {
+            *v = 10;
+        }
+        assert_eq!(map.get("a"), Some(&10));
+        assert_eq!(lru_order(&map), vec!["b", "a"]);
         assert_lru_invariants(&map);
     }
 
@@ -438,13 +576,14 @@ mod tests {
 
         // Act & Assert: zero capacity refuses all inserts safely.
         assert!(!zero.can_insert_new());
-        assert_eq!(zero.insert("a", 1, false), Err(1));
+        assert_eq!(zero.insert("a", 1), Err(1));
+        assert_eq!(zero.insert_pinned("a", 1), Err(1));
         assert_eq!(zero.len(), 0);
         assert_lru_invariants(&zero);
 
         // `get_mut` and `values` expose stored values without panicking.
-        assert!(map.insert("x", 10, true).is_ok());
-        assert!(map.insert("y", 20, false).is_ok());
+        assert!(map.insert_pinned("x", 10).is_ok());
+        assert!(map.insert("y", 20).is_ok());
         if let Some(v) = map.get_mut("x") {
             *v = 11;
         }
@@ -456,34 +595,38 @@ mod tests {
 
     #[test]
     fn test_bounded_lru_existing_key_pin_state_transitions() {
-        // Arrange: 3 entries where `a` is pinned and `b` -> `c` are unpinned
-        // (`c` is MRU, `b` is LRU).
+        // Arrange: 3 entries where `a` is pinned and MRU -> LRU is `c` -> `b`.
         let mut map = BoundedLruMap::new(3);
-        assert!(map.insert("a", 1, true).is_ok());
-        assert!(map.insert("b", 2, false).is_ok());
-        assert!(map.insert("c", 3, false).is_ok());
+        assert!(map.insert_pinned("a", 1).is_ok());
+        assert!(map.insert("b", 2).is_ok());
+        assert!(map.insert("c", 3).is_ok());
+        assert_eq!(lru_order(&map), vec!["c", "b"]);
         assert_lru_invariants(&map);
 
-        // Act & Assert: `(true, true)` updates a pinned entry in place.
-        assert_eq!(map.insert("a", 10, true), Ok(Some(1)));
+        // Act & Assert: `(true, true)` updates a pinned entry in place without unpinning it.
+        assert_eq!(map.insert_pinned("a", 10), Ok(Some(1)));
         assert_eq!(map.get("a"), Some(&10));
+        assert_eq!(lru_order(&map), vec!["c", "b"]);
         assert_lru_invariants(&map);
 
         // `(false, false)` updates LRU `b` in place and promotes it to MRU
         // (`b` -> `c`), making `c` the LRU entry.
-        assert_eq!(map.insert("b", 20, false), Ok(Some(2)));
+        assert_eq!(map.insert("b", 20), Ok(Some(2)));
+        assert_eq!(lru_order(&map), vec!["b", "c"]);
         assert_lru_invariants(&map);
 
         // `(true, false)` unpins `a` and pushes it to MRU (`a` -> `b` -> `c`).
-        assert_eq!(map.insert("a", 100, false), Ok(Some(10)));
+        assert_eq!(map.insert("a", 100), Ok(Some(10)));
+        assert_eq!(lru_order(&map), vec!["a", "b", "c"]);
         assert_lru_invariants(&map);
 
-        // Inserting `d` evicts `c` (LRU), confirming `a` and `b` are MRU.
-        assert_eq!(map.insert("d", 4, false), Ok(None));
+        // Inserting `d` evicts `c` (LRU), leaving `d` -> `a` -> `b`.
+        assert_eq!(map.insert("d", 4), Ok(None));
         assert_eq!(map.get("c"), None);
         assert_eq!(map.get("a"), Some(&100));
         assert_eq!(map.get("b"), Some(&20));
         assert_eq!(map.get("d"), Some(&4));
+        assert_eq!(lru_order(&map), vec!["d", "a", "b"]);
         assert_lru_invariants(&map);
     }
 }
