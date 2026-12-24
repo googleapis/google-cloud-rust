@@ -839,6 +839,14 @@ mod tests {
             self.metric_provider.force_flush()?;
             Ok(())
         }
+
+        pub(crate) fn has_attempt_metric(metrics: &[ResourceMetrics]) -> bool {
+            metrics
+                .iter()
+                .flat_map(|r| r.scope_metrics())
+                .flat_map(|s| s.metrics())
+                .any(|m| m.name() == "gcp.client.attempt.duration")
+        }
     }
 
     #[track_caller]
