@@ -365,7 +365,8 @@ impl ReqwestClient {
         options: RequestOptions,
         attempt_info: AttemptInfo,
     ) -> Result<reqwest::Response> {
-        let span = create_http_attempt_span(
+        // Keep `_backfill` bound across `.await`. Using `_` would resolve before the request.
+        let (span, _backfill) = create_http_attempt_span(
             &request,
             &options,
             self.instrumentation,
@@ -551,7 +552,8 @@ impl ReqwestClient {
         options: &RequestOptions,
         attempt_count: u32,
     ) -> Result<reqwest::Response> {
-        let span = create_http_attempt_span(&request, options, self.instrumentation, attempt_count);
+        let (span, backfill) =
+            create_http_attempt_span(&request, options, self.instrumentation, attempt_count);
         if let Some(recorder) = RequestRecorder::current() {
             recorder.on_http_request(&request);
         }
@@ -563,7 +565,9 @@ impl ReqwestClient {
             .unwrap_or_else(|| crate::observability::TransportMetric::new(None));
         let pending =
             crate::observability::WithTransportMetric::new(metric, pending, attempt_count);
-        crate::observability::WithTransportSpan::new(span, pending).await
+        crate::observability::WithTransportSpan::new(span, pending)
+            .with_backfill(backfill)
+            .await
     }
 
     async fn request_attempt_inner(
@@ -786,16 +790,25 @@ mod tests {
     }
 
     use super::*;
+    use crate::observability::attributes::keys::{
+        ERROR_TYPE, HTTP_REQUEST_RESEND_COUNT, OTEL_STATUS_CODE,
+    };
+    use crate::observability::{
+        ClientRequestAttributes, DestinationAttributes, GCP_RESOURCE_DESTINATION_ID,
+        GCP_RESOURCE_DESTINATION_LOCATION, ResourceDestination,
+    };
     use crate::options::ClientConfig;
     use crate::options::InstrumentationClientInfo;
     use google_cloud_api::model::HttpBody;
     use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
     use google_cloud_auth::credentials::{CacheableResource, CredentialsProvider};
     use google_cloud_auth::errors::CredentialsError;
+    use google_cloud_test_utils::test_layer::TestLayer;
     use http::{HeaderMap, HeaderValue, Method};
     use httptest::{Expectation, Server, matchers::*, responders::*};
     use scoped_env::ScopedEnv;
     use serial_test::serial;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use test_case::test_case;
 
     type AuthResult<T> = std::result::Result<T, CredentialsError>;
@@ -939,6 +952,129 @@ mod tests {
         client_artifact: "test-artifact",
         default_host: "test.googleapis.com",
     };
+
+    fn deferred_http_destination() -> (RequestRecorder, Arc<AtomicUsize>) {
+        let recorder = RequestRecorder::new(TEST_INSTRUMENTATION_INFO);
+        recorder.on_client_request(
+            ClientRequestAttributes::default().set_resource_name("legacy".into()),
+        );
+        let calls = Arc::new(AtomicUsize::new(0));
+        let count = calls.clone();
+        recorder.on_resource_destination(DestinationAttributes::Deferred(Arc::new(move || {
+            count.fetch_add(1, Ordering::Relaxed);
+            ResourceDestination::default()
+                .set_id("resolved")
+                .set_location("us-east1")
+        })));
+
+        (recorder, calls)
+    }
+
+    #[tokio::test]
+    async fn completed_http_destination() -> TestResult {
+        // Arrange. Use one server for both HTTP paths.
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/"))
+                .times(2)
+                .respond_with(status_code(200)),
+        );
+        let url = server.url("/").to_string();
+        let mut config = ClientConfig::default();
+        config.cred = Some(Anonymous::new().build());
+        let client = ReqwestClient::new(config, &url).await?;
+        let options = RequestOptions::default();
+        let layer = TestLayer::initialize();
+        for execute in [true, false] {
+            let (recorder, calls) = deferred_http_destination();
+            let request = client.inner.get(&url).build()?;
+
+            // Act.
+            let response = if execute {
+                recorder
+                    .scope(client.execute_http_traced(
+                        request,
+                        options.clone(),
+                        AttemptInfo::new(0),
+                    ))
+                    .await?
+            } else {
+                recorder
+                    .scope(client.request_attempt_traced(request, &options, 0))
+                    .await?
+            };
+
+            // Assert. The attempt resolves exactly once before handing back the response.
+            assert_eq!(response.status(), reqwest::StatusCode::OK);
+            assert_eq!(calls.load(Ordering::Relaxed), 1);
+            let spans = TestLayer::capture(&layer);
+            let span = spans.iter().find(|s| s.name == "http_request").unwrap();
+            assert_eq!(
+                span.attributes[GCP_RESOURCE_DESTINATION_ID],
+                "resolved".into()
+            );
+            assert_eq!(
+                span.attributes[GCP_RESOURCE_DESTINATION_LOCATION],
+                "us-east1".into()
+            );
+            assert!(!span.attributes.contains_key(ERROR_TYPE));
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn cancelled_http_destination() -> TestResult {
+        // Arrange. Keep both attempts pending without spawning a server.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let url = format!("http://{}/", listener.local_addr()?);
+        let mut config = ClientConfig::default();
+        config.cred = Some(Anonymous::new().build());
+        let client = ReqwestClient::new(config, &url).await?;
+        let (recorder, calls) = deferred_http_destination();
+
+        // Act. Cancel each live path after the request starts.
+        let layer = TestLayer::initialize();
+        let options = RequestOptions::default();
+        let request = || client.inner.get(&url).build();
+        let mut execute = Box::pin(recorder.clone().scope(client.execute_http_traced(
+            request()?,
+            options.clone(),
+            AttemptInfo::new(0),
+        )));
+        assert!(futures::poll!(&mut execute).is_pending());
+        assert_eq!(calls.load(Ordering::Relaxed), 0);
+        drop(execute);
+        assert_eq!(calls.load(Ordering::Relaxed), 1);
+        let mut attempt =
+            Box::pin(recorder.scope(client.request_attempt_traced(request()?, &options, 1)));
+        assert!(futures::poll!(&mut attempt).is_pending());
+        assert_eq!(calls.load(Ordering::Relaxed), 1);
+        drop(attempt);
+
+        // Assert.
+        assert_eq!(calls.load(Ordering::Relaxed), 2);
+        let spans = TestLayer::capture(&layer);
+        let attempts = spans.iter().filter(|s| s.name == "http_request");
+        assert_eq!(attempts.clone().count(), 2);
+        // Only request_attempt_traced uses WithTransportSpan to record cancellation.
+        let attempt = attempts
+            .clone()
+            .find(|s| s.attributes.get(HTTP_REQUEST_RESEND_COUNT) == Some(&1_i64.into()))
+            .unwrap();
+        assert_eq!(attempt.attributes[OTEL_STATUS_CODE], "ERROR".into());
+        assert_eq!(attempt.attributes[ERROR_TYPE], "CLIENT_CANCELLED".into());
+        for span in attempts {
+            assert_eq!(
+                span.attributes[GCP_RESOURCE_DESTINATION_ID],
+                "resolved".into()
+            );
+            assert_eq!(
+                span.attributes[GCP_RESOURCE_DESTINATION_LOCATION],
+                "us-east1".into()
+            );
+        }
+        Ok(())
+    }
 
     #[tokio::test]
     async fn reqwest_client_new() {

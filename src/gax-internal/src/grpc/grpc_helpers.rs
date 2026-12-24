@@ -16,7 +16,10 @@ use crate::headers::{
     X_GOOG_API_CLIENT, X_GOOG_REQUEST_PARAMS, X_GOOG_USER_PROJECT, sanitize_custom_headers,
 };
 use crate::observability::attributes::{self, keys::*, otel_status_codes};
-use crate::observability::{WithTransportLogging, WithTransportMetric, WithTransportSpan};
+use crate::observability::{
+    DestinationBackfill, RequestRecorder, WithTransportLogging, WithTransportMetric,
+    WithTransportSpan,
+};
 use crate::options::ClientConfig;
 use google_cloud_auth::credentials::{
     Builder as CredentialsBuilder, CacheableResource, Credentials,
@@ -130,17 +133,17 @@ pub(crate) fn make_headers(
     Ok(headers)
 }
 
-/// Creates an OpenTelemetry tracing span for a unary gRPC request attempt.
+/// Returns a unary gRPC attempt span and an optional destination backfill guard.
 ///
-/// If `attrs` is `Some`, returns an info-level span named `grpc.request`;
-/// otherwise, returns an empty (disabled) span.
+/// Keep the guard with the `grpc.request` span until the attempt ends.
+/// Without `attrs`, returns a disabled span and no guard.
 pub(crate) fn unary_make_request_span(
     attrs: Option<&super::TracingAttributes>,
     path: &http::uri::PathAndQuery,
     prior_attempt_count: i64,
-) -> tracing::Span {
+) -> (tracing::Span, Option<DestinationBackfill>) {
     let Some(attrs) = attrs else {
-        return tracing::Span::none();
+        return (tracing::Span::none(), None);
     };
 
     let rpc_method = path.path().trim_start_matches('/');
@@ -164,8 +167,9 @@ pub(crate) fn unary_make_request_span(
         None
     };
 
-    // Construct the span.
-    tracing::info_span!(
+    let destination = RequestRecorder::current().and_then(|r| r.resource_destination());
+    let known = destination.as_ref().and_then(|d| d.known());
+    let span = tracing::info_span!(
         "grpc.request",
         { OTEL_NAME } = rpc_method,
         { RPC_SYSTEM_NAME } = attributes::RPC_SYSTEM_GRPC,
@@ -182,19 +186,24 @@ pub(crate) fn unary_make_request_span(
         { GCP_CLIENT_REPO } = repo,
         { GCP_CLIENT_ARTIFACT } = artifact,
         { GCP_GRPC_RESEND_COUNT } = resend_count,
-        { GCP_RESOURCE_DESTINATION_ID } = tracing::field::Empty,
-    )
+        { GCP_RESOURCE_DESTINATION_ID } = known.and_then(|d| d.id()),
+        { GCP_RESOURCE_DESTINATION_LOCATION } = known.and_then(|d| d.location()),
+    );
+    let backfill = destination.and_then(|d| d.backfill(&span));
+    (span, backfill)
 }
 
 /// Wraps a unary gRPC request future with observability instrumentation.
 ///
 /// * `metric` - The [`TransportMetric`] instance used to record transport-level duration metrics.
 /// * `span` - The [`tracing::Span`] for the attempt, attached to the request execution context.
+/// * `backfill` - The guard created with the attempt span, if needed.
 /// * `prior_attempt_count` - The zero-based count of prior request attempts.
 /// * `pending` - The [`Future`] for the pending unary gRPC call execution.
 pub(crate) async fn unary_wrap_and_record_request<Fut, Response>(
     metric: crate::observability::TransportMetric,
     span: tracing::Span,
+    backfill: Option<DestinationBackfill>,
     prior_attempt_count: i64,
     pending: Fut,
 ) -> Result<Response>
@@ -203,10 +212,10 @@ where
 {
     let pending = WithTransportMetric::new(metric, pending, prior_attempt_count as u32);
     let pending = WithTransportLogging::new(pending);
-    let pending = WithTransportSpan::new(span, pending);
+    let pending = WithTransportSpan::new(span, pending).with_backfill(backfill);
 
     // Use the request recorder context if present.
-    if let Some(recorder) = crate::observability::RequestRecorder::current() {
+    if let Some(recorder) = RequestRecorder::current() {
         recorder.scope(pending).await
     } else {
         pending.await
@@ -657,6 +666,120 @@ mod tests {
     use google_cloud_test_utils::test_layer::{AttributeValue, TestLayer};
     use std::collections::HashMap;
 
+    #[tokio::test]
+    async fn unary_destination() -> TestResult {
+        use crate::observability::{
+            ClientRequestAttributes, DestinationAttributes, ResourceDestination, TransportMetric,
+        };
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        // Arrange.
+        let attrs = super::super::TracingAttributes {
+            server_address: "example.com".into(),
+            server_port: Some(443),
+            url_domain: "example.com".into(),
+            instrumentation: None,
+        };
+        let path = http::uri::PathAndQuery::from_static("/test.Service/Method");
+        let resource = || {
+            ResourceDestination::default()
+                .set_id("resolved")
+                .set_location("us-east1")
+        };
+        let calls = Arc::new(AtomicUsize::new(0));
+        let count = calls.clone();
+        let cold = DestinationAttributes::Deferred(Arc::new(move || {
+            count.fetch_add(1, Ordering::Relaxed);
+            resource()
+        }));
+        for (destination, initial, expected, cancel) in [
+            (None, None, "legacy", false),
+            (
+                Some(DestinationAttributes::Known(resource())),
+                Some("resolved"),
+                "resolved",
+                false,
+            ),
+            (Some(cold.clone()), None, "resolved", false),
+            (Some(cold), None, "resolved", true),
+        ] {
+            let recorder = RequestRecorder::new(Default::default());
+            recorder.on_client_request(
+                ClientRequestAttributes::default().set_resource_name("legacy".into()),
+            );
+            if let Some(destination) = destination {
+                recorder.on_resource_destination(destination);
+            }
+            calls.store(0, Ordering::Relaxed);
+
+            // Act. Take a separate creation snapshot because TestLayer drains the log.
+            let layer = TestLayer::initialize();
+            recorder
+                .scope(async {
+                    let first = unary_make_request_span(Some(&attrs), &path, 0);
+                    let spans = TestLayer::capture(&layer);
+                    let fields = &spans[0].attributes;
+                    assert_eq!(
+                        fields.get(GCP_RESOURCE_DESTINATION_ID).cloned(),
+                        initial.map(Into::into)
+                    );
+                    assert_eq!(
+                        fields.get(GCP_RESOURCE_DESTINATION_LOCATION).cloned(),
+                        initial.map(|_| "us-east1".into())
+                    );
+                    assert_eq!(calls.load(Ordering::Relaxed), 0);
+                    drop(first);
+                    calls.store(0, Ordering::Relaxed);
+
+                    let (span, backfill) = unary_make_request_span(Some(&attrs), &path, 0);
+                    RequestRecorder::current().unwrap().on_grpc_request(&path);
+                    let mut future = Box::pin(unary_wrap_and_record_request(
+                        TransportMetric::new(None),
+                        span,
+                        backfill,
+                        0,
+                        async {
+                            if cancel {
+                                std::future::pending::<()>().await;
+                            }
+                            Ok(())
+                        },
+                    ));
+                    if cancel {
+                        assert!(futures::poll!(&mut future).is_pending());
+                        assert_eq!(calls.load(Ordering::Relaxed), 0);
+                        drop(future);
+                    } else {
+                        future.await?;
+                    }
+                    Ok(())
+                })
+                .await?;
+
+            // Assert.
+            let spans = TestLayer::capture(&layer);
+            let fields = &spans[0].attributes;
+            if cancel {
+                assert_eq!(fields[OTEL_STATUS_CODE], "ERROR".into());
+                assert_eq!(fields[ERROR_TYPE], "CLIENT_CANCELLED".into());
+            } else {
+                assert_eq!(fields[OTEL_STATUS_CODE], "UNSET".into());
+                assert!(!fields.contains_key(ERROR_TYPE));
+            }
+            assert_eq!(fields[GCP_RESOURCE_DESTINATION_ID], expected.into());
+            assert_eq!(
+                fields.get(GCP_RESOURCE_DESTINATION_LOCATION).cloned(),
+                (expected == "resolved").then(|| "us-east1".into())
+            );
+            assert_eq!(
+                calls.load(Ordering::Relaxed),
+                usize::from(initial.is_none() && expected == "resolved")
+            );
+        }
+        Ok(())
+    }
+
     #[test]
     fn test_unary_make_request_span_none_attrs() {
         // Arrange
@@ -666,10 +789,11 @@ mod tests {
         let prior_attempt_count = 0;
 
         // Act
-        let span = unary_make_request_span(attrs, &path, prior_attempt_count);
+        let (span, backfill) = unary_make_request_span(attrs, &path, prior_attempt_count);
 
         // Assert
         assert!(span.is_none());
+        assert!(backfill.is_none());
 
         let captured = TestLayer::capture(&guard);
         assert!(captured.is_empty());

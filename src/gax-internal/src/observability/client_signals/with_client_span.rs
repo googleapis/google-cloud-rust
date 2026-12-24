@@ -16,7 +16,7 @@
 //!
 //! This is a private module, it is not exposed in the public API.
 
-use super::RequestRecorder;
+use super::{DestinationBackfill, RequestRecorder};
 use crate::observability::attributes::SCHEMA_URL_VALUE;
 use crate::observability::attributes::keys::{
     ERROR_TYPE, GCP_CLIENT_ARTIFACT, GCP_CLIENT_REPO, GCP_CLIENT_VERSION,
@@ -33,6 +33,7 @@ use opentelemetry_semantic_conventions::attribute::{
 use pin_project::pin_project;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::Arc;
 use std::task::{Context, Poll};
 use tracing::Span;
 
@@ -43,6 +44,7 @@ pub struct WithClientSpan<F> {
     #[pin]
     inner: F,
     span: Span,
+    backfill: Option<Arc<DestinationBackfill>>,
 }
 
 impl<F, R> WithClientSpan<F>
@@ -50,7 +52,18 @@ where
     F: Future<Output = Result<R, Error>>,
 {
     pub fn new(span: Span, inner: F) -> Self {
-        Self { inner, span }
+        Self {
+            inner,
+            span,
+            backfill: None,
+        }
+    }
+
+    /// Shares the span's backfill guard with a caller that may outlive this future.
+    #[doc(hidden)]
+    pub fn with_backfill(mut self, backfill: Option<Arc<DestinationBackfill>>) -> Self {
+        self.backfill = backfill;
+        self
     }
 }
 
@@ -86,7 +99,7 @@ where
                     { HTTP_RESPONSE_STATUS_CODE } = snapshot.http_status_code().map(|v| v as i64),
                     { HTTP_REQUEST_METHOD } = snapshot.http_method(),
                     { HTTP_REQUEST_RESEND_COUNT } = snapshot.http_resend_count().map(|v| v as i64),
-                    { GCP_RESOURCE_DESTINATION_ID } = snapshot.resource_name(),
+                    { GCP_RESOURCE_DESTINATION_ID } = snapshot.fallback_resource_name(),
                     { OTEL_STATUS_CODE } = otel_status_codes::UNSET
                 );
             }
@@ -112,7 +125,7 @@ where
                     { HTTP_RESPONSE_STATUS_CODE } = snapshot.http_status_code().map(|v| v as i64),
                     { HTTP_REQUEST_METHOD } = snapshot.http_method(),
                     { HTTP_REQUEST_RESEND_COUNT } = snapshot.http_resend_count().map(|v| v as i64),
-                    { GCP_RESOURCE_DESTINATION_ID } = snapshot.resource_name(),
+                    { GCP_RESOURCE_DESTINATION_ID } = snapshot.fallback_resource_name(),
                     { OTEL_STATUS_CODE } = otel_status_codes::ERROR,
                     { OTEL_STATUS_DESCRIPTION } = error.to_string()
                 );

@@ -14,7 +14,7 @@
 
 use crate::observability::attributes::keys::*;
 use crate::observability::errors::ErrorType;
-use crate::observability::{RequestRecorder, attributes::*};
+use crate::observability::{DestinationBackfill, RequestRecorder, attributes::*};
 use crate::options::InstrumentationClientInfo;
 use google_cloud_gax::Result;
 use google_cloud_gax::options::RequestOptions;
@@ -42,24 +42,28 @@ fn is_redacted_query_parameter(name: &str) -> bool {
         .any(|p| p.eq_ignore_ascii_case(name))
 }
 
-/// Creates a new tracing span for an HTTP request attempt.
+/// Returns an HTTP attempt span and an optional destination backfill guard.
 ///
-/// Populates the span with attributes available before the request is sent,
-/// adhering to OpenTelemetry semantic conventions.
+/// Records known attributes before sending the request. Keep the guard until
+/// the attempt ends to record a deferred destination, even on cancellation.
 pub(crate) fn create_http_attempt_span(
     request: &reqwest::Request,
     options: &RequestOptions,
     instrumentation: Option<&'static InstrumentationClientInfo>,
     prior_attempt_count: u32,
-) -> Span {
+) -> (Span, Option<DestinationBackfill>) {
     let url = sanitize_url(request.url());
     let method = request.method();
 
     let snapshot = RequestRecorder::current().map(|r| r.client_snapshot());
+    let destination = snapshot.as_ref().and_then(|s| s.destination());
+    let known = destination.and_then(|d| d.known());
     let resource_name;
     let url_template;
     if let Some(snapshot) = &snapshot {
-        resource_name = snapshot.resource_name();
+        resource_name = known
+            .and_then(|d| d.id())
+            .or_else(|| snapshot.fallback_resource_name());
         url_template = snapshot.url_template();
     } else {
         // TODO(#5177) - remove this code once nothing else uses the extensions.
@@ -89,7 +93,7 @@ pub(crate) fn create_http_attempt_span(
             )
         });
 
-    tracing::info_span!(
+    let span = tracing::info_span!(
         "http_request",
         { OTEL_NAME } = otel_name,
         { OTEL_KIND } = OTEL_KIND_CLIENT,
@@ -110,6 +114,7 @@ pub(crate) fn create_http_attempt_span(
         { GCP_CLIENT_ARTIFACT } = gcp_client_artifact,
         { GCP_SCHEMA_URL } = SCHEMA_URL_VALUE,
         { GCP_RESOURCE_DESTINATION_ID } = resource_name,
+        { GCP_RESOURCE_DESTINATION_LOCATION } = known.and_then(|d| d.location()),
         { otel_trace::HTTP_REQUEST_RESEND_COUNT } = http_request_resend_count,
         // Fields to be recorded later
         { OTEL_STATUS_CODE } = otel_status_codes::UNSET, // Initial state
@@ -117,7 +122,9 @@ pub(crate) fn create_http_attempt_span(
         { otel_trace::HTTP_RESPONSE_STATUS_CODE } = field::Empty,
         { otel_trace::HTTP_RESPONSE_BODY_SIZE } = field::Empty,
         { otel_trace::ERROR_TYPE } = field::Empty,
-    )
+    );
+    let backfill = destination.and_then(|d| d.backfill(&span));
+    (span, backfill)
 }
 
 /// Records additional attributes to the span based on the `Result`.
@@ -219,6 +226,69 @@ mod tests {
             .find(|s| s.name == "http_request")
             .unwrap_or_else(|| panic!("missing `http_request` span in {captured:?}"));
         BTreeMap::from_iter(span.attributes.clone())
+    }
+
+    #[tokio::test]
+    async fn http_destination_at_creation() -> Result<()> {
+        use crate::observability::{
+            ClientRequestAttributes, DestinationAttributes, ResourceDestination,
+        };
+        use std::sync::Arc;
+
+        // Arrange.
+        let request = reqwest::Request::new(Method::GET, "https://example.com/".parse().unwrap());
+        let resource = ResourceDestination::default()
+            .set_id("resolved")
+            .set_location("us-east1");
+        for (destination, id, location) in [
+            (
+                Some(DestinationAttributes::Known(resource)),
+                Some("resolved"),
+                Some("us-east1"),
+            ),
+            (
+                Some(DestinationAttributes::Deferred(Arc::new(
+                    ResourceDestination::default,
+                ))),
+                None,
+                None,
+            ),
+            (None, Some("legacy"), None),
+        ] {
+            let layer = TestLayer::initialize();
+            let recorder = RequestRecorder::new(TEST_INFO);
+            recorder.on_client_request(
+                ClientRequestAttributes::default().set_resource_name("legacy".into()),
+            );
+            if let Some(destination) = destination {
+                recorder.on_resource_destination(destination);
+            }
+
+            // Act.
+            let attempt = recorder
+                .scope(async {
+                    Ok(create_http_attempt_span(
+                        &request,
+                        &RequestOptions::default(),
+                        None,
+                        0,
+                    ))
+                })
+                .await?;
+            let fields = http_request_attributes(&layer);
+
+            // Assert.
+            assert_eq!(
+                fields.get(GCP_RESOURCE_DESTINATION_ID).cloned(),
+                id.map(Into::into)
+            );
+            assert_eq!(
+                fields.get(GCP_RESOURCE_DESTINATION_LOCATION).cloned(),
+                location.map(Into::into)
+            );
+            drop(attempt);
+        }
+        Ok(())
     }
 
     #[tokio::test]
@@ -371,7 +441,7 @@ mod tests {
         let guard = TestLayer::initialize();
         let request = reqwest::Request::new(Method::GET, "https://example.com/test".parse()?);
         let options = RequestOptions::default();
-        let span = create_http_attempt_span(&request, &options, None, 0);
+        let (span, _) = create_http_attempt_span(&request, &options, None, 0);
         let _enter = span.enter();
 
         let response = http::Response::builder().status(status_code).body("")?;
@@ -410,7 +480,7 @@ mod tests {
         let request =
             reqwest::Request::new(Method::GET, "https://example.com/test".parse().unwrap());
         let options = RequestOptions::default();
-        let span = create_http_attempt_span(&request, &options, None, 0);
+        let (span, _) = create_http_attempt_span(&request, &options, None, 0);
         let _enter = span.enter();
 
         // Simulate a timeout error as a gax::Error
@@ -459,7 +529,7 @@ mod tests {
         let request =
             reqwest::Request::new(Method::GET, "https://example.com/test".parse().unwrap());
         let options = RequestOptions::default();
-        let span = create_http_attempt_span(&request, &options, None, 0);
+        let (span, _) = create_http_attempt_span(&request, &options, None, 0);
         let _enter = span.enter();
 
         // Simulate what to_http_error would return: a gax::Error with HTTP metadata
@@ -516,7 +586,7 @@ mod tests {
         let request =
             reqwest::Request::new(Method::GET, "https://example.com/test".parse().unwrap());
         let options = RequestOptions::default();
-        let span = create_http_attempt_span(&request, &options, None, 0);
+        let (span, _) = create_http_attempt_span(&request, &options, None, 0);
         let _enter = span.enter();
 
         let error_info = google_cloud_rpc::model::ErrorInfo::default()
