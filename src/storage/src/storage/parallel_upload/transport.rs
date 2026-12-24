@@ -431,7 +431,10 @@ fn session_request_params(name: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::super::mocks::{MockStream, MockTestClient, SharedMockClient};
-    use super::super::tests::{permanent_error, test_options, transient_status};
+    use super::super::tests::{
+        BUCKET, OBJECT, ROUTING, SESSION, permanent_error, proto_session, segment_response,
+        test_options, transient_status,
+    };
     use super::*;
     use crate::model::CommonObjectRequestParams;
     use crate::streaming_source::{Payload, Seek};
@@ -446,11 +449,7 @@ mod tests {
     use test_case::test_case;
     use tokio::sync::oneshot;
 
-    const BUCKET: &str = "projects/_/buckets/test-bucket";
-    const OBJECT: &str = "test-object";
-    const SESSION: &str = "projects/_/buckets/test-bucket/objectWriteSessions/test-session";
     const SEGMENT_SIZE: u64 = 1024;
-    const ROUTING: &str = "bucket=projects%2F_%2Fbuckets%2Ftest-bucket";
 
     async fn write_segment(
         transport: &ParallelUploadSessionTransport<SharedMockClient>,
@@ -487,14 +486,6 @@ mod tests {
             .set_resource(Object::new().set_bucket(BUCKET).set_name(OBJECT))
     }
 
-    fn proto_session(segment_size_bytes: i64) -> v2::ObjectWriteSession {
-        v2::ObjectWriteSession {
-            name: SESSION.to_string(),
-            segment_size_bytes,
-            ..v2::ObjectWriteSession::default()
-        }
-    }
-
     fn proto_params() -> v2::CommonObjectRequestParams {
         v2::CommonObjectRequestParams {
             encryption_algorithm: "AES256".to_string(),
@@ -527,20 +518,6 @@ mod tests {
             segment_size_bytes: SEGMENT_SIZE,
             params: None,
             completed_segments: Mutex::new(segments.iter().copied().collect()),
-        }
-    }
-
-    fn segment_response(
-        segment_number: u32,
-        size_bytes: i64,
-        crc32c: u32,
-    ) -> v2::BidiWriteSegmentResponse {
-        v2::BidiWriteSegmentResponse {
-            segment: Some(v2::Segment {
-                name: format!("{SESSION}/segments/{segment_number}"),
-                size_bytes,
-                segment_crc32c: crc32c,
-            }),
         }
     }
 
