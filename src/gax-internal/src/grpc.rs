@@ -120,7 +120,9 @@ impl Client {
     /// underlying dependencies still flow to the active subscriber. Wrap
     /// requests with
     /// [with_isolated_telemetry_context][crate::observability::with_isolated_telemetry_context]
-    /// to detach those caller contexts as well.
+    /// to detach inline caller contexts and prevent `execute_bidi_streaming`
+    /// from inheriting the caller's span; work inside the spawned bidi task
+    /// still runs under the global subscriber.
     pub fn without_instrumentation(mut self) -> Self {
         self.tracing_attributes = None;
         self.metric = crate::observability::TransportMetric::new(None);

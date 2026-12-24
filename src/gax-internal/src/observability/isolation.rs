@@ -28,8 +28,12 @@ use std::task::{Context, Poll};
 /// whenever a user subscriber is installed. Otherwise, any callsite hit for
 /// the first time while an isolated future is polled would cache
 /// `Interest::never()` process-wide and drop future events for the user's
-/// real subscriber. Implementing `max_level_hint()` as `OFF` prevents raising
-/// the process-wide global max level (`LevelFilter::current()`).
+/// real subscriber. Once registered while a user subscriber is active,
+/// `tracing-core` combines `Interest::always()` with `Interest::never()` into
+/// `Interest::sometimes()` process-wide so each callsite checks the active
+/// thread-local dispatcher dynamically. Implementing `max_level_hint()` as
+/// `OFF` prevents raising the process-wide global max level
+/// (`LevelFilter::current()`).
 struct NoopSubscriber;
 
 impl tracing::Subscriber for NoopSubscriber {
@@ -122,24 +126,28 @@ impl<F: Future> Future for IsolatedTracing<F> {
 /// whenever a real subscriber is active so [`tracing::Span::current()`] is
 /// empty and new tracing spans or events inside `fut` are discarded. It also
 /// attaches an empty [`opentelemetry::Context`] with telemetry suppression
-/// enabled ([`opentelemetry::Context::with_telemetry_suppressed`]), so context
-/// propagation injects no trace headers and direct OpenTelemetry tracer and
-/// logger calls inside `fut` are suppressed. Finally, it clears any task-local
-/// `RequestRecorder`. The caller's contexts are restored whenever `fut` yields
-/// or completes.
+/// enabled ([`opentelemetry::Context::with_telemetry_suppressed`]), so ambient
+/// context propagation injects no trace headers and ambient direct
+/// OpenTelemetry tracer and logger calls inside `fut` are suppressed. Finally,
+/// it clears any task-local `RequestRecorder`. The caller's contexts are
+/// restored whenever `fut` yields or completes.
 ///
 /// Tasks spawned from `fut` are not isolated. Pre-existing [`tracing::Span`]
 /// handles created before entering `fut` retain their creating
-/// [`tracing::Dispatch`] and still emit if entered inside `fut`. If the
-/// returned future is dropped before completion, Tokio's task-local wrapper
-/// keeps `RequestRecorder` cleared while dropping `fut` when possible, whereas
-/// `tracing` and OpenTelemetry context guards are not active during drop.
-/// OpenTelemetry metrics recorded directly inside `fut` are not suppressed by
-/// OpenTelemetry's [`Context`][opentelemetry::Context]. Transport metrics stop
-/// when `RequestRecorder::current()` is cleared unless `fut` opens its own
-/// recorder scope (for example, a traced client call); call
-/// `without_instrumentation` on cloned transport clients to disable transport
-/// metrics regardless.
+/// [`tracing::Dispatch`] and still emit if entered inside `fut`; under
+/// `tracing-opentelemetry` with context activation enabled, entering such a
+/// span can also re-attach an unsuppressed OpenTelemetry context within that
+/// scope. Direct OpenTelemetry calls that pass an explicit unsuppressed parent
+/// [`Context`][opentelemetry::Context] can likewise emit or propagate within
+/// that call. If the returned future is dropped before completion, Tokio's
+/// task-local wrapper keeps `RequestRecorder` cleared while dropping `fut`
+/// when possible, whereas `tracing` and OpenTelemetry context guards are not
+/// active during drop. OpenTelemetry metrics recorded directly inside `fut`
+/// are not suppressed by OpenTelemetry's [`Context`][opentelemetry::Context].
+/// Transport metrics stop when `RequestRecorder::current()` is cleared unless
+/// `fut` opens its own recorder scope (for example, a client tracing stub);
+/// call `without_instrumentation` on cloned transport clients to disable
+/// transport metrics regardless.
 pub fn with_isolated_telemetry_context<F: Future>(fut: F) -> impl Future<Output = F::Output> {
     use opentelemetry::context::FutureExt as _;
 
