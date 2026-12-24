@@ -367,7 +367,7 @@ impl BucketMetadataCache {
                     from_negative_no_quota,
                 },
             };
-            if state.entries.insert(bucket_id, entry, true).is_err() {
+            if state.entries.insert_pinned(bucket_id, entry).is_err() {
                 return LookupResult::Fallback;
             }
             (handle, permit, generation)
@@ -494,7 +494,7 @@ impl BucketMetadataCache {
                 None
             } else {
                 let new_generation = state.allocate_generation();
-                let until = (self.clock)() + jittered_cooldown(new_generation);
+                let until = (self.clock)() + jittered_cooldown();
                 let old_handle = state.entries.get_mut(bucket_id).and_then(|entry| {
                     entry.generation = new_generation;
                     let prev =
@@ -558,7 +558,7 @@ impl BucketMetadataCache {
             let (next_state, unexpected_err) = match result {
                 Ok(fetched) => (EntryState::Ready(BucketInfo::from_fetched(fetched)), None),
                 Err(err) => {
-                    let until = (self.clock)() + jittered_cooldown(generation);
+                    let until = (self.clock)() + jittered_cooldown();
                     classify_fetch_error(err, quota_project_was_set, from_negative_no_quota, until)
                 }
             };
@@ -594,7 +594,7 @@ impl BucketMetadataCache {
             return;
         };
 
-        let until = (self.clock)() + jittered_cooldown(generation);
+        let until = (self.clock)() + jittered_cooldown();
         entry.state = if from_negative_no_quota {
             EntryState::NegativeNoQuotaProject {
                 retry_after: Some(until),
@@ -688,8 +688,9 @@ fn classify_fetch_error(
 #[cfg(test)]
 mod tests {
     use super::lru::assert_lru_invariants;
-    use super::metadata::{BUCKET_NAME_PREFIX, grpc_error, http_error, sample_fetched};
+    use super::metadata::{grpc_error, http_error, sample_fetched};
     use super::*;
+    use crate::storage::client::BUCKET_NAME_PREFIX;
     use google_cloud_gax::error::CredentialsError;
     use std::collections::VecDeque;
     use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -775,12 +776,7 @@ mod tests {
                         location: "us-east1".to_string(),
                     }),
                 };
-                assert!(
-                    state
-                        .entries
-                        .insert(&format!("ready-{i}"), entry, false)
-                        .is_ok()
-                );
+                assert!(state.entries.insert(&format!("ready-{i}"), entry).is_ok());
             }
             assert_eq!(state.entries.len(), DEFAULT_CAPACITY);
         }
