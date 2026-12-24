@@ -54,6 +54,32 @@ use transport_policies::TransportPolicies;
 // A tonic::transport::Channel always has a Buffer layer.
 const DEFAULT_REQUEST_BUFFER_CAPACITY: usize = 1024;
 
+#[derive(Clone, Debug, Default)]
+pub struct ChannelOptions {
+    pub connect_timeout: Option<Duration>,
+    pub keep_alive_interval: Option<Duration>,
+    pub keep_alive_timeout: Option<Duration>,
+    pub keep_alive_while_idle: Option<bool>,
+}
+
+impl ChannelOptions {
+    fn apply(&self, mut endpoint: ::tonic::transport::Endpoint) -> ::tonic::transport::Endpoint {
+        if let Some(timeout) = self.connect_timeout {
+            endpoint = endpoint.connect_timeout(timeout);
+        }
+        if let Some(interval) = self.keep_alive_interval {
+            endpoint = endpoint.http2_keep_alive_interval(interval);
+        }
+        if let Some(timeout) = self.keep_alive_timeout {
+            endpoint = endpoint.keep_alive_timeout(timeout);
+        }
+        if let Some(enabled) = self.keep_alive_while_idle {
+            endpoint = endpoint.keep_alive_while_idle(enabled);
+        }
+        endpoint
+    }
+}
+
 pub type GrpcService = Channel;
 
 /// The inner gRPC client type.
@@ -624,6 +650,10 @@ impl Client {
                 .cloned(),
         )
         .await?;
+        let endpoint = match config.extensions.get::<ChannelOptions>() {
+            Some(options) => options.apply(endpoint),
+            None => endpoint,
+        };
         let (channel, tx) = Channel::balance_channel(
             config
                 .grpc_request_buffer_capacity
@@ -736,6 +766,19 @@ mod tests {
     use test_case::test_case;
 
     type TestResult = anyhow::Result<()>;
+
+    #[test]
+    fn channel_connect_timeout() {
+        let endpoint = ::tonic::transport::Endpoint::from_static("http://localhost");
+        let options = ChannelOptions::default();
+        assert_eq!(options.apply(endpoint.clone()).get_connect_timeout(), None);
+        let timeout = Duration::from_secs(5);
+        let options = ChannelOptions {
+            connect_timeout: Some(timeout),
+            ..Default::default()
+        };
+        assert_eq!(options.apply(endpoint).get_connect_timeout(), Some(timeout));
+    }
 
     #[tokio::test]
     #[test_case(None, DEFAULT_UNIVERSE_DOMAIN, "https://test.googleapis.com/"; "default GDU")]
