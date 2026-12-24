@@ -78,8 +78,8 @@ pub enum RowError {
         source: ConvertError,
     },
 
-    /// The JSON format returned by the service did not match expectations.
-    #[error("internal service JSON layout is invalid: {0}")]
+    /// The row format returned by the service did not match expectations.
+    #[error("internal service row layout is invalid: {0}")]
     InvalidRowFormat(String),
 
     /// The underlying RPC failed.
@@ -209,7 +209,7 @@ mod tests {
         let err = RowError::InvalidRowFormat("missing f field".to_string());
         assert_eq!(
             err.to_string(),
-            "internal service JSON layout is invalid: missing f field"
+            "internal service row layout is invalid: missing f field"
         );
 
         let status = Status::default()

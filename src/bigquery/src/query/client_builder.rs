@@ -213,10 +213,28 @@ impl ClientBuilder {
         self
     }
 
-    /// Enables or disables BigQuery Storage Read API acceleration for query result reading.
+    /// Enables or disables BigQuery Storage Read API acceleration for reading query results.
     ///
-    /// When enabled, large query result sets will be streamed directly using the high-performance
-    /// gRPC Storage Read API in Arrow format, using the same [`Row`][crate::query::Row] interface.
+    /// Defaults to `false`.
+    ///
+    /// When enabled, large query results (over 10,000 rows) are streamed over gRPC
+    /// through the BigQuery Storage Read API in Arrow format, using the same
+    /// [`Row`][crate::query::Row] interface. Storage Read errors are returned directly
+    /// without falling back to REST pagination.
+    ///
+    /// # Prerequisites
+    ///
+    /// - Enable the `bigquerystorage.googleapis.com` API in your project.
+    /// - Grant `bigquery.readsessions.getData` for reading results up to 5,000,000 rows
+    ///   (or ordered queries) via the job's `_default` stream.
+    /// - For unordered results larger than 5,000,000 rows, the client creates a
+    ///   multi-stream `ReadSession` against the job's destination table, which also
+    ///   requires `bigquery.jobs.get` and `bigquery.readsessions.create` (for example,
+    ///   `roles/bigquery.readSessionUser`).
+    ///
+    /// If you configure a custom endpoint via [`with_endpoint`](Self::with_endpoint)
+    /// (for example, for Private Google Access or VPC Service Controls), you must also
+    /// call [`with_storage_read_endpoint`](Self::with_storage_read_endpoint).
     ///
     /// # Example
     /// ```
@@ -235,6 +253,13 @@ impl ClientBuilder {
     }
 
     /// Sets the endpoint for the BigQuery Storage Read API.
+    ///
+    /// This setting only takes effect when [`with_storage_read(true)`](Self::with_storage_read)
+    /// is also set.
+    ///
+    /// When using a custom [`with_endpoint`](Self::with_endpoint) (such as a private or
+    /// VPC Service Controls endpoint), also configure this endpoint so Storage Read
+    /// requests do not use the default `https://bigquerystorage.googleapis.com` host.
     ///
     /// # Example
     /// ```
