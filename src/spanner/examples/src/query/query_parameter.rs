@@ -16,6 +16,11 @@
 use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::statement::Statement;
 
+/// Queries `Singers` using a parameterized GoogleSQL statement.
+///
+/// Parameter names passed to `add_param` omit the `@` prefix (`"lastName"`, not
+/// `"@lastName"`). Using parameters prevents SQL injection and lets Spanner
+/// reuse cached query plans.
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let statement = Statement::builder(
         "SELECT SingerId, FirstName, LastName \

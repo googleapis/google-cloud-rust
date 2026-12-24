@@ -16,6 +16,11 @@
 use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::statement::Statement;
 
+/// Queries `Singers` on a PostgreSQL-dialect database using a positional
+/// parameter.
+///
+/// Positional placeholders map to `"p1"`, `"p2"`, and so on in `add_param`
+/// (`$1` maps to `"p1"`).
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let statement = Statement::builder(
         r#"SELECT singerid AS "SingerId", firstname as "FirstName", lastname as "LastName"

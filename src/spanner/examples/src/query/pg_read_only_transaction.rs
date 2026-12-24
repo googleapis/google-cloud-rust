@@ -18,6 +18,14 @@ use google_cloud_spanner::key::KeySet;
 use google_cloud_spanner::read::ReadRequest;
 use google_cloud_spanner::statement::Statement;
 
+/// Executes a SQL query and a Read API call in one multi-use read-only
+/// transaction on a PostgreSQL-dialect database so both observe the same
+/// point-in-time snapshot without locks.
+///
+/// Unquoted PostgreSQL identifiers fold to lowercase, so `row.get` uses
+/// lowercase names (`singerid`, `albumid`, `albumtitle`). The SQL query has no
+/// `ORDER BY` clause (arbitrary order); the key read returns rows in
+/// primary-key order.
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let transaction = client.read_only_transaction().build().await?;
 
@@ -26,22 +34,22 @@ pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let mut result_set = transaction.execute_query(statement).await?;
     println!("Results from query:");
     while let Some(row) = result_set.next().await.transpose()? {
-        let singer_id: i64 = row.get(0)?;
-        let album_id: i64 = row.get(1)?;
-        let album_title: String = row.get(2)?;
+        let singer_id: i64 = row.get("singerid")?;
+        let album_id: i64 = row.get("albumid")?;
+        let album_title: String = row.get("albumtitle")?;
         println!("{singer_id} {album_id} {album_title}");
     }
 
     // 2. Execute a read using the same read-only transaction
-    let read_request = ReadRequest::builder("Albums", ["SingerId", "AlbumId", "AlbumTitle"])
+    let read_request = ReadRequest::builder("albums", ["singerid", "albumid", "albumtitle"])
         .with_keys(KeySet::all())
         .build();
     let mut result_set = transaction.execute_read(read_request).await?;
     println!("Results from read:");
     while let Some(row) = result_set.next().await.transpose()? {
-        let singer_id: i64 = row.get(0)?;
-        let album_id: i64 = row.get(1)?;
-        let album_title: String = row.get(2)?;
+        let singer_id: i64 = row.get("singerid")?;
+        let album_id: i64 = row.get("albumid")?;
+        let album_title: String = row.get("albumtitle")?;
         println!("{singer_id} {album_id} {album_title}");
     }
 

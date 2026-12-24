@@ -16,6 +16,16 @@
 use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::mutation::Mutation;
 
+/// Updates `MarketingBudget` on existing `Albums` rows using a write-only
+/// mutation transaction (no reads; use `read_write_transaction` for
+/// read-modify-write).
+///
+/// Works on both GoogleSQL and PostgreSQL databases because Spanner mutations
+/// match table and column names case-insensitively.
+///
+/// # Errors
+/// Returns `Code::NotFound` if either target row is missing; because the
+/// mutation write is atomic, neither row is updated.
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let mutations = vec![
         Mutation::new_update_builder("Albums")

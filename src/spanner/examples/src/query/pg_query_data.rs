@@ -16,6 +16,13 @@
 use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::statement::Statement;
 
+/// Queries rows from `Singers` on a PostgreSQL-dialect database using a
+/// single-use read-only transaction.
+///
+/// Quoted aliases (`AS "SingerId"`) preserve mixed-case column names in the
+/// result set; otherwise PostgreSQL folds unquoted names to lowercase, and
+/// `row.get` matches column names case-sensitively. Because the query has no
+/// `ORDER BY` clause, rows can be returned in any order.
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let statement = Statement::builder(
         r#"SELECT singerid AS "SingerId", firstname as "FirstName", lastname as "LastName"

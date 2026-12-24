@@ -17,6 +17,12 @@ use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::key::KeySet;
 use google_cloud_spanner::read::ReadRequest;
 
+/// Reads `AlbumId`, `AlbumTitle`, and nullable `MarketingBudget` using the
+/// `AlbumsByAlbumTitle2` storing index.
+///
+/// Because the Read API never reads back from the base table on an index read,
+/// storing `MarketingBudget` in the index is required to fetch it here. Rows
+/// are returned in index-key order (`AlbumTitle`).
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let read_request = ReadRequest::builder("Albums", ["AlbumId", "AlbumTitle", "MarketingBudget"])
         .with_index("AlbumsByAlbumTitle2", KeySet::all())
@@ -26,9 +32,9 @@ pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let mut result_set = transaction.execute_read(read_request).await?;
 
     while let Some(row) = result_set.next().await.transpose()? {
-        let album_id: i64 = row.get(0)?;
-        let album_title: String = row.get(1)?;
-        let marketing_budget: Option<i64> = row.get(2)?;
+        let album_id: i64 = row.get("AlbumId")?;
+        let album_title: String = row.get("AlbumTitle")?;
+        let marketing_budget: Option<i64> = row.get("MarketingBudget")?;
 
         match marketing_budget {
             Some(budget) => println!("{album_id} {album_title} {budget}"),

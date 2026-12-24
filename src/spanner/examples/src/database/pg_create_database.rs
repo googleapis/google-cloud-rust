@@ -17,6 +17,15 @@ use google_cloud_lro::Poller;
 use google_cloud_spanner_admin_database_v1::client::DatabaseAdmin;
 use google_cloud_spanner_admin_database_v1::model::DatabaseDialect;
 
+/// Creates a PostgreSQL-dialect Spanner database and adds the `Singers` and
+/// `Albums` tables.
+///
+/// Because this runs as two separate long-running operations, a failure in
+/// `update_database_ddl` leaves the empty database behind.
+///
+/// # Errors
+/// Returns `Code::AlreadyExists` if the database already exists (including when
+/// retrying after `update_database_ddl` fails on the empty database).
 pub async fn sample(
     admin_client: &DatabaseAdmin,
     instance_name: &str,
@@ -27,7 +36,7 @@ pub async fn sample(
     println!("Creating PostgreSQL dialect database {database_id}...");
     let database = admin_client
         .create_database()
-        .set_parent(instance_name.to_string())
+        .set_parent(instance_name)
         .set_create_statement(create_statement)
         .set_database_dialect(DatabaseDialect::Postgresql)
         .poller()
@@ -67,7 +76,7 @@ pub async fn sample(
     );
     admin_client
         .update_database_ddl()
-        .set_database(database.name.clone())
+        .set_database(database.name)
         .set_statements(ddl_statements)
         .poller()
         .until_done()

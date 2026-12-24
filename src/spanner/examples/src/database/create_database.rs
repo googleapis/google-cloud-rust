@@ -16,6 +16,11 @@
 use google_cloud_lro::Poller;
 use google_cloud_spanner_admin_database_v1::client::DatabaseAdmin;
 
+/// Creates a GoogleSQL-dialect Spanner database with `Singers` and `Albums`
+/// tables and waits for the long-running operation to finish.
+///
+/// One operation creates both the database and its tables; if a DDL statement
+/// in `extra_statements` fails, no database is created.
 pub async fn sample(
     admin_client: &DatabaseAdmin,
     instance_name: &str,
@@ -43,7 +48,7 @@ pub async fn sample(
     println!("Creating database {database_id}...");
     let database = admin_client
         .create_database()
-        .set_parent(instance_name.to_string())
+        .set_parent(instance_name)
         .set_create_statement(create_statement)
         .set_extra_statements(extra_statements)
         .poller()
