@@ -39,6 +39,7 @@ pub struct WithTransportSpan<F> {
     inner: F,
     span: Span,
     completed: bool,
+    // Drops after `inner` and keeps the span open until the destination is recorded.
     backfill: Option<DestinationBackfill>,
 }
 
@@ -146,8 +147,6 @@ where
 impl<F> PinnedDrop for WithTransportSpan<F> {
     fn drop(self: Pin<&mut Self>) {
         let this = self.project();
-        // Record the destination before marking an unfinished attempt as cancelled.
-        drop(this.backfill.take());
         if !*this.completed {
             this.span.record(OTEL_STATUS_CODE, otel_status_codes::ERROR);
             this.span.record(

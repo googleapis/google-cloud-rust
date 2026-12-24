@@ -109,26 +109,31 @@ fn known_snapshot_compares_by_value() {
 }
 
 #[test]
-fn debug_does_not_resolve_backfill() {
-    // Arrange.
+fn backfill_only_resolves_enabled_spans() {
+    // Arrange. Construct a disabled span with metadata even without tracing's log feature.
+    let layer = TestLayer::initialize();
+    let span = crate::client_request_signals!(info: TEST_INFO, method: "test");
+    let disabled = Span::new_disabled(span.metadata().unwrap());
+    assert!(disabled.is_disabled() && !disabled.is_none());
     let calls = Arc::new(AtomicUsize::new(0));
     let count = calls.clone();
-    let guard = DestinationBackfill::new(
-        Span::none(),
-        Arc::new(move || {
-            count.fetch_add(1, Ordering::Relaxed);
-            resource()
-        }),
-    );
+    let destination = DestinationAttributes::Deferred(Arc::new(move || {
+        count.fetch_add(1, Ordering::Relaxed);
+        resource()
+    }));
 
-    // Act.
-    let debug = format!("{guard:?}");
+    // Act. Neither kind of disabled span needs a guard.
+    assert!(destination.backfill(&Span::none()).is_none());
+    assert!(destination.backfill(&disabled).is_none());
+    assert_eq!(calls.load(Ordering::Relaxed), 0);
 
-    // Assert. Formatting must not trigger an extra lookup.
-    assert!(debug.contains("DestinationBackfill"));
+    // Assert. Only dropping the enabled guard triggers a lookup, not formatting it.
+    let guard = destination.backfill(&span).unwrap();
+    assert!(format!("{guard:?}").contains("DestinationBackfill"));
     assert_eq!(calls.load(Ordering::Relaxed), 0);
     drop(guard);
     assert_eq!(calls.load(Ordering::Relaxed), 1);
+    assert_destination(&layer, Some(ID), Some(LOCATION));
 }
 
 #[track_caller]
