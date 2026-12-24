@@ -12,9 +12,17 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// This integration test runs in its own binary without `TestLayer` so that a
-// single global `tracing` subscriber is the only user subscriber in the
-// process. That exercises `tracing-core`'s `Rebuilder::JustOne` fast path.
+// This integration test runs in its own binary without `TestLayer` so it can
+// observe process-wide `tracing-core` dispatcher state directly:
+// 1. Before any subscriber is installed, isolation must not set a default
+//    dispatcher (`has_been_set()` remains `false`).
+// 2. Once a single global subscriber is installed (`Rebuilder::JustOne`),
+//    both previously warmed (`Interest::always()`) callsites and cold
+//    callsites first hit inside isolation must be suppressed inside isolation
+//    and remain active for the global subscriber afterward, without raising
+//    `LevelFilter::current()`.
+// Keep this as the only test in this binary so global `tracing` state is never
+// polluted by parallel tests.
 #[cfg(all(test, feature = "_internal-common"))]
 mod tests {
     use google_cloud_gax_internal::observability::with_isolated_telemetry_context;
@@ -87,18 +95,44 @@ mod tests {
         fn exit(&self, _: &span::Id) {}
     }
 
+    // Do not inline or duplicate these probe macros at call sites: `tracing`
+    // caches callsite `Interest` per macro invocation, so each helper must be
+    // invoked before/inside/after isolation to share a single callsite.
+    fn emit_warm_probe_event(tag: &'static str) {
+        tracing::info!(target: "isolated_interest_probe", tag);
+    }
+
+    fn warm_probe_span_enabled(tag: &'static str) -> bool {
+        let span = tracing::info_span!(target: "isolated_interest_probe", "warm_probe_span", tag);
+        !span.is_disabled()
+    }
+
     fn emit_probe_event(tag: &'static str) {
         tracing::info!(target: "isolated_interest_probe", tag);
     }
 
-    fn enter_probe_span(tag: &'static str) -> bool {
+    fn probe_span_enabled(tag: &'static str) -> bool {
         let span = tracing::info_span!(target: "isolated_interest_probe", "probe_span", tag);
         !span.is_disabled()
     }
 
     #[tokio::test]
-    async fn first_hit_inside_isolation_does_not_poison_single_global_subscriber() {
-        // Arrange: install a single global subscriber capped at INFO.
+    async fn isolation_preserves_callsite_interest_and_no_subscriber_fast_path() {
+        // Phase 1: with no subscriber installed, isolation must not install a
+        // dispatcher or flip `tracing::dispatcher::has_been_set()`.
+        assert!(
+            !tracing::dispatcher::has_been_set(),
+            "expected no tracing dispatcher set at test startup"
+        );
+        let pre_val = with_isolated_telemetry_context(async { 7_u32 }).await;
+        assert_eq!(pre_val, 7);
+        assert!(
+            !tracing::dispatcher::has_been_set(),
+            "isolation with no active subscriber must not set a dispatcher"
+        );
+
+        // Phase 2: install a single global subscriber capped at INFO and warm
+        // one pair of callsites so `tracing` caches `Interest::always()`.
         let subscriber = RecordingSubscriber::default();
         let events = subscriber.events.clone();
         let spans = subscriber.spans.clone();
@@ -106,18 +140,35 @@ mod tests {
             .expect("single global subscriber should install cleanly");
         assert_eq!(LevelFilter::current(), LevelFilter::INFO);
 
-        // Act: hit both fresh callsites for the very first time inside isolation.
-        let inner_span_enabled = with_isolated_telemetry_context(async {
+        emit_warm_probe_event("warm_before");
+        assert!(
+            warm_probe_span_enabled("warm_before_span"),
+            "warm span callsite must be enabled before isolation"
+        );
+        assert_eq!(*events.lock().unwrap(), vec!["warm_before"]);
+        assert_eq!(*spans.lock().unwrap(), vec!["warm_before_span"]);
+        events.lock().unwrap().clear();
+        spans.lock().unwrap().clear();
+
+        // Phase 3: hit both the warmed callsites and fresh cold callsites
+        // inside isolation.
+        let (warm_inner_enabled, cold_inner_enabled) = with_isolated_telemetry_context(async {
+            emit_warm_probe_event("warm_inside");
+            let warm_enabled = warm_probe_span_enabled("warm_inside_span");
             emit_probe_event("inside_isolated");
-            let enabled = enter_probe_span("inside_isolated_span");
+            let cold_enabled = probe_span_enabled("inside_isolated_span");
             tracing::debug!(target: "isolated_interest_probe", tag = "inside_debug");
-            enabled
+            (warm_enabled, cold_enabled)
         })
         .await;
 
         assert!(
-            !inner_span_enabled,
-            "span inside isolation must be disabled"
+            !warm_inner_enabled,
+            "warm span inside isolation must be disabled"
+        );
+        assert!(
+            !cold_inner_enabled,
+            "cold span inside isolation must be disabled"
         );
         assert!(
             events.lock().unwrap().is_empty(),
@@ -135,25 +186,31 @@ mod tests {
             "isolation must not raise the process-wide global max level"
         );
 
-        // Hit the exact same callsites outside isolation.
+        // Phase 4: hit the exact same warmed and cold callsites outside isolation.
+        emit_warm_probe_event("warm_after");
+        let warm_outer_enabled = warm_probe_span_enabled("warm_after_span");
         emit_probe_event("outside_after_isolated");
-        let outer_span_enabled = enter_probe_span("outside_after_isolated_span");
+        let cold_outer_enabled = probe_span_enabled("outside_after_isolated_span");
         tracing::debug!(target: "isolated_interest_probe", tag = "outside_debug");
 
-        // Assert: outer callsites remain enabled for the global subscriber.
+        // Assert: both warmed and cold callsites remain active outside isolation.
         assert!(
-            outer_span_enabled,
-            "span callsite must remain enabled outside isolation"
+            warm_outer_enabled,
+            "warm span callsite must remain enabled outside isolation"
+        );
+        assert!(
+            cold_outer_enabled,
+            "cold span callsite must remain enabled outside isolation"
         );
         assert_eq!(
             *events.lock().unwrap(),
-            vec!["outside_after_isolated"],
-            "event callsite must not be poisoned by first hit inside isolation"
+            vec!["warm_after", "outside_after_isolated"],
+            "event callsites must not be poisoned by isolation"
         );
         assert_eq!(
             *spans.lock().unwrap(),
-            vec!["outside_after_isolated_span"],
-            "span callsite must not be poisoned by first hit inside isolation"
+            vec!["warm_after_span", "outside_after_isolated_span"],
+            "span callsites must not be poisoned by isolation"
         );
     }
 }
