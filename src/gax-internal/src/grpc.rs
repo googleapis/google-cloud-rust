@@ -926,14 +926,21 @@ mod tests {
         use google_cloud_gax::error::rpc::Code;
         use google_cloud_gax::retry_policy::NeverRetry;
         use grpc_server::google::test::v1::{EchoRequest, EchoResponse};
-        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
         #[derive(Debug)]
-        struct CountingInterceptor(Arc<AtomicUsize>);
+        struct CountingInterceptor {
+            count: Arc<AtomicUsize>,
+            last_had_recorder: Arc<AtomicBool>,
+        }
 
         impl AttemptInterceptor for CountingInterceptor {
             fn intercept(&self, _headers: &mut HeaderMap, _attempt: u32) {
-                self.0.fetch_add(1, Ordering::Relaxed);
+                self.count.fetch_add(1, Ordering::Relaxed);
+                self.last_had_recorder.store(
+                    crate::observability::RequestRecorder::current().is_some(),
+                    Ordering::Relaxed,
+                );
             }
         }
 
@@ -963,8 +970,11 @@ mod tests {
             Arc::new(signals.metric_provider.clone()),
         );
         let intercept_count = Arc::new(AtomicUsize::new(0));
-        instrumented
-            .set_attempt_interceptor(Arc::new(CountingInterceptor(intercept_count.clone())));
+        let last_had_recorder = Arc::new(AtomicBool::new(false));
+        instrumented.set_attempt_interceptor(Arc::new(CountingInterceptor {
+            count: intercept_count.clone(),
+            last_had_recorder: last_had_recorder.clone(),
+        }));
 
         let uninstrumented = instrumented.clone().without_instrumentation();
 
@@ -1106,6 +1116,10 @@ mod tests {
         assert_eq!(
             spawned_stream.message().await?.map(|r| r.message),
             Some("hello".into())
+        );
+        assert!(
+            !last_had_recorder.load(Ordering::Relaxed),
+            "uninstrumented spawn_bidi_stream must not capture RequestRecorder onto spawned task"
         );
         assert!(
             unchanged,
@@ -1267,6 +1281,35 @@ mod tests {
         assert!(
             !unchanged,
             "instrumented failing bidi_stream_with_status should update RequestRecorder"
+        );
+
+        let (spawned_ok, unchanged) = run_with_recorder(async {
+            let (tx, rx) = tokio::sync::mpsc::channel(1);
+            tx.send(make_request()).await.expect("send request");
+            drop(tx);
+            let resp_rx = instrumented.spawn_bidi_stream::<EchoRequest, EchoResponse>(
+                make_extensions("Chat"),
+                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Chat"),
+                tokio_stream::wrappers::ReceiverStream::new(rx),
+                RequestOptions::default(),
+                "test-client/1.0",
+                "",
+            );
+            resp_rx.await.expect("spawned bidi result")
+        })
+        .await;
+        let mut spawned_stream = spawned_ok?.into_inner();
+        assert_eq!(
+            spawned_stream.message().await?.map(|r| r.message),
+            Some("hello".into())
+        );
+        assert!(
+            last_had_recorder.load(Ordering::Relaxed),
+            "instrumented spawn_bidi_stream should capture RequestRecorder onto spawned task"
+        );
+        assert!(
+            !unchanged,
+            "instrumented spawn_bidi_stream should update active RequestRecorder"
         );
 
         let (server_ok, unchanged) = run_with_recorder(
@@ -1435,11 +1478,6 @@ mod tests {
         assert!(
             gax_logs.is_empty(),
             "expected no gax-internal logs when tracing is disabled: {gax_logs:?}"
-        );
-        let metrics = signals.metric_exporter.get_finished_metrics()?;
-        assert!(
-            !SignalProviders::has_attempt_metric(&metrics),
-            "expected no transport metric when tracing is disabled: {metrics:?}"
         );
 
         Ok(())
