@@ -116,7 +116,7 @@ http                               = { workspace = true, optional = true }
 http-body                          = { workspace = true, optional = true }
 http-body-util                     = { workspace = true, optional = true }
 hyper                              = { workspace = true, optional = true }
-opentelemetry                      = { workspace = true, optional = true, features = ["internal-logs", "metrics"] }
+opentelemetry                      = { workspace = true, optional = true, features = ["internal-logs", "metrics", "trace"] }
 opentelemetry_sdk                  = { workspace = true, optional = true, features = ["trace"] }
 opentelemetry-semantic-conventions = { workspace = true, optional = true, features = ["semconv_experimental"] }
 percent-encoding                   = { workspace = true, optional = true }
@@ -132,7 +132,7 @@ tokio-stream                       = { workspace = true, optional = true }
 tonic                              = { workspace = true, optional = true }
 tonic-prost                        = { workspace = true, optional = true }
 tower                              = { workspace = true, optional = true }
-tracing                            = { workspace = true, optional = true }
+tracing                            = { workspace = true, optional = true, features = ["std"] }
 tracing-opentelemetry              = { workspace = true, optional = true }
 # Local crates
 google-cloud-api  = { workspace = true, optional = true }

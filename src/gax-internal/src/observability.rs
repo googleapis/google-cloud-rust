@@ -24,6 +24,10 @@ pub(crate) mod attributes;
 #[cfg(feature = "_internal-common")]
 pub mod errors;
 
+mod isolation;
+
+pub use isolation::with_isolated_telemetry_context;
+
 #[cfg(feature = "_internal-http-client")]
 pub(crate) mod http_tracing;
 
@@ -41,6 +45,12 @@ pub use client_signals::{
     ClientRequestAttributes, DurationMetric, RequestRecorder, TransportMetric, WithClientLogging,
     WithClientMetric, WithClientSpan, WithTransportLogging, WithTransportMetric, WithTransportSpan,
 };
+
+#[cfg(all(
+    test,
+    any(feature = "_internal-http-client", feature = "_internal-grpc-client")
+))]
+pub(crate) use client_signals::SignalProviders;
 
 #[doc(hidden)]
 pub use attributes::{GCP_CLIENT_REPO_GOOGLEAPIS, SCHEMA_URL_VALUE};

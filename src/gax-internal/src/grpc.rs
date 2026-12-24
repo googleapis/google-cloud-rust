@@ -96,6 +96,39 @@ impl Client {
         Self::build(config, default_endpoint, Some(instrumentation)).await
     }
 
+    /// Returns a client with transport instrumentation disabled.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_gax_internal::grpc::Client;
+    /// fn uninstrumented(client: &Client) -> Client {
+    ///     client.clone().without_instrumentation()
+    /// }
+    /// ```
+    ///
+    /// Clears tracing attributes and disables transport metric recording while
+    /// preserving the underlying gRPC channel, credentials, policies,
+    /// extensions, and any configured `AttemptInterceptor`. Requests made
+    /// through the returned client do not emit transport spans, logs, or
+    /// metrics and do not mutate any active `RequestRecorder` in the current
+    /// task.
+    ///
+    /// Outbound requests still propagate ambient `traceparent` headers,
+    /// `execute_bidi_streaming` still inherits [`tracing::Span::current()`]
+    /// onto its spawned task, hooks on a preserved `AttemptInterceptor` still
+    /// run and may emit their own telemetry, and spans or events emitted by
+    /// underlying dependencies still flow to the active subscriber. Wrap
+    /// requests with
+    /// [with_isolated_telemetry_context][crate::observability::with_isolated_telemetry_context]
+    /// to detach inline caller contexts and prevent `execute_bidi_streaming`
+    /// from inheriting the caller's span; work inside the spawned bidi task
+    /// still runs under the global subscriber.
+    pub fn without_instrumentation(mut self) -> Self {
+        self.tracing_attributes = None;
+        self.metric = crate::observability::TransportMetric::new(None);
+        self
+    }
+
     async fn build(
         config: crate::options::ClientConfig,
         default_endpoint: &str,
@@ -118,7 +151,9 @@ impl Client {
 
         Ok(Self {
             inner,
-            metric: crate::observability::TransportMetric::new(instrumentation),
+            metric: crate::observability::TransportMetric::new(
+                tracing_enabled.then_some(instrumentation).flatten(),
+            ),
             tracing_attributes,
             credentials,
             transport_policies: TransportPolicies::from_config(&config),
@@ -215,13 +250,17 @@ impl Client {
         let codec = tonic_prost::ProstCodec::<Request, Response>::default();
         let mut inner = self.inner.clone();
         inner.ready().await.map_err(Error::io)?;
-        if let Some(recorder) = crate::observability::RequestRecorder::current() {
+        if self.tracing_attributes.is_some()
+            && let Some(recorder) = crate::observability::RequestRecorder::current()
+        {
             recorder.on_grpc_request(&path);
         }
         let result = inner
             .streaming(request.into_streaming_request(), path, codec)
             .await;
-        if let Some(recorder) = crate::observability::RequestRecorder::current() {
+        if self.tracing_attributes.is_some()
+            && let Some(recorder) = crate::observability::RequestRecorder::current()
+        {
             match &result {
                 Ok(_) => recorder.on_grpc_response(),
                 Err(e) => recorder.on_grpc_error(&to_gax_error(e.clone())),
@@ -281,7 +320,11 @@ impl Client {
         let client = self.clone();
         let request_params = request_params.to_string();
         let span = tracing::Span::current();
-        let recorder = crate::observability::RequestRecorder::current();
+        let recorder = self
+            .tracing_attributes
+            .is_some()
+            .then(crate::observability::RequestRecorder::current)
+            .flatten();
         tokio::spawn(
             async move {
                 let stream_fut = async move {
@@ -377,13 +420,17 @@ impl Client {
         let codec = tonic_prost::ProstCodec::<Request, Response>::default();
         let mut inner = self.inner.clone();
         inner.ready().await.map_err(Error::io)?;
-        if let Some(recorder) = crate::observability::RequestRecorder::current() {
+        if self.tracing_attributes.is_some()
+            && let Some(recorder) = crate::observability::RequestRecorder::current()
+        {
             recorder.on_grpc_request(&path);
         }
         let result = inner
             .server_streaming(request.into_request(), path, codec)
             .await;
-        if let Some(recorder) = crate::observability::RequestRecorder::current() {
+        if self.tracing_attributes.is_some()
+            && let Some(recorder) = crate::observability::RequestRecorder::current()
+        {
             match &result {
                 Ok(_) => recorder.on_grpc_response(),
                 Err(e) => recorder.on_grpc_error(&to_gax_error(e.clone())),
@@ -502,7 +549,14 @@ impl Client {
         #[allow(unused_mut)]
         let mut headers = add_auth_headers(headers, &self.credentials).await?;
 
-        crate::observability::propagation::inject_context(&span, &mut headers);
+        if self.tracing_attributes.is_some() {
+            crate::observability::propagation::inject_context(&span, &mut headers);
+        } else {
+            crate::observability::propagation::inject_context(
+                &tracing::Span::current(),
+                &mut headers,
+            );
+        }
         let attempt_number = prior_attempt_count as u32 + 1;
         let start_time = self.on_attempt_start(path.path(), attempt_number, &mut headers, options);
 
@@ -521,7 +575,9 @@ impl Client {
             let mut inner = self.inner.clone();
             inner.ready().await.map_err(Error::io)?;
 
-            if let Some(recorder) = crate::observability::RequestRecorder::current() {
+            if self.tracing_attributes.is_some()
+                && let Some(recorder) = crate::observability::RequestRecorder::current()
+            {
                 recorder.on_grpc_request(&path);
             }
 
@@ -529,13 +585,17 @@ impl Client {
                 .unary(request, path.clone(), codec)
                 .map_err(to_gax_error);
 
-            grpc_helpers::unary_wrap_and_record_request(
-                self.metric.clone(),
-                span,
-                prior_attempt_count,
-                pending,
-            )
-            .await
+            if self.tracing_attributes.is_some() {
+                grpc_helpers::unary_wrap_and_record_request(
+                    self.metric.clone(),
+                    span,
+                    prior_attempt_count,
+                    pending,
+                )
+                .await
+            } else {
+                pending.await
+            }
         }
         .await;
 
@@ -737,6 +797,24 @@ mod tests {
 
     type TestResult = anyhow::Result<()>;
 
+    static TEST_INFO: InstrumentationClientInfo = InstrumentationClientInfo {
+        service_name: "test-service",
+        client_version: "1.0.0",
+        client_artifact: "test-artifact",
+        default_host: "example.com",
+    };
+
+    async fn run_with_recorder<T, F>(f: F) -> (Result<T>, bool)
+    where
+        F: std::future::Future<Output = Result<T>>,
+    {
+        let recorder = crate::observability::RequestRecorder::new(TEST_INFO);
+        let before = recorder.client_snapshot();
+        let result = recorder.clone().scope(f).await;
+        let unchanged = recorder.client_snapshot() == before;
+        (result, unchanged)
+    }
+
     #[tokio::test]
     #[test_case(None, DEFAULT_UNIVERSE_DOMAIN, "https://test.googleapis.com/"; "default GDU")]
     #[test_case(None, "my-custom-universe.com", "https://test.my-custom-universe.com/"; "default custom universe domain")]
@@ -835,17 +913,643 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn test_new_with_instrumentation() {
         let config = crate::options::ClientConfig::default();
-        static TEST_INFO: InstrumentationClientInfo = InstrumentationClientInfo {
-            service_name: "test-service",
-            client_version: "1.0.0",
-            client_artifact: "test-artifact",
-            default_host: "example.com",
-        };
         let _client = Client::new_with_instrumentation(config, "http://example.com", &TEST_INFO)
             .await
             .unwrap();
         // We can't easily assert the internal state without exposing more internals,
         // but this verifies the method exists and runs.
+    }
+
+    #[tokio::test]
+    async fn client_without_instrumentation() -> TestResult {
+        // Arrange.
+        use crate::observability::{SignalProviders, TransportMetric};
+        use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
+        use google_cloud_gax::error::rpc::Code;
+        use google_cloud_gax::retry_policy::NeverRetry;
+        use grpc_server::google::test::v1::{EchoRequest, EchoResponse};
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+        #[derive(Debug)]
+        struct CountingInterceptor {
+            count: Arc<AtomicUsize>,
+            last_had_recorder: Arc<AtomicBool>,
+        }
+
+        impl AttemptInterceptor for CountingInterceptor {
+            fn intercept(&self, _headers: &mut HeaderMap, _attempt: u32) {
+                self.count.fetch_add(1, Ordering::Relaxed);
+                self.last_had_recorder.store(
+                    crate::observability::RequestRecorder::current().is_some(),
+                    Ordering::Relaxed,
+                );
+            }
+        }
+
+        let (endpoint, _server) = grpc_server::start_echo_server().await?;
+        let signals = SignalProviders::new();
+
+        let mut config = crate::options::ClientConfig::default();
+        config.tracing = true;
+        config.cred = Some(Anonymous::new().build());
+        config.grpc_subchannel_count = Some(1);
+        config.retry_policy = Some(Arc::new(NeverRetry));
+        config.extensions.insert(crate::api_header::XGoogApiClient {
+            name: "storage",
+            library_type: crate::api_header::GCCL,
+            version: "1.0.0",
+        });
+
+        let mut instrumented =
+            Client::new_with_instrumentation(config, &endpoint, &TEST_INFO).await?;
+        assert!(
+            instrumented.tracing_attributes.is_some(),
+            "{instrumented:?}"
+        );
+        assert!(instrumented.metric.is_enabled(), "{instrumented:?}");
+        instrumented.metric = TransportMetric::new_with_provider(
+            &TEST_INFO,
+            Arc::new(signals.metric_provider.clone()),
+        );
+        let intercept_count = Arc::new(AtomicUsize::new(0));
+        let last_had_recorder = Arc::new(AtomicBool::new(false));
+        instrumented.set_attempt_interceptor(Arc::new(CountingInterceptor {
+            count: intercept_count.clone(),
+            last_had_recorder: last_had_recorder.clone(),
+        }));
+
+        let uninstrumented = instrumented.clone().without_instrumentation();
+
+        // Verify tracing attributes and transport metric are disabled while config stays intact.
+        assert!(
+            uninstrumented.tracing_attributes.is_none(),
+            "{uninstrumented:?}"
+        );
+        assert!(!uninstrumented.metric.is_enabled(), "{uninstrumented:?}");
+        assert!(uninstrumented.attempt_interceptor.is_some());
+        assert!(
+            uninstrumented
+                .extensions
+                .get::<crate::api_header::XGoogApiClient>()
+                .is_some()
+        );
+
+        let make_extensions = |method: &'static str| {
+            let mut e = tonic::Extensions::new();
+            e.insert(tonic::GrpcMethod::new("google.test.v1.EchoService", method));
+            e
+        };
+        let make_request = || EchoRequest {
+            message: "hello".into(),
+            ..Default::default()
+        };
+
+        // Phase 1: unary, bidi, and server streaming through the uninstrumented clone.
+        let (uninstrumented_resp, unchanged) =
+            run_with_recorder(uninstrumented.execute::<EchoRequest, EchoResponse>(
+                make_extensions("Echo"),
+                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
+                make_request(),
+                RequestOptions::default(),
+                "test-client/1.0",
+                "",
+            ))
+            .await;
+        let uninstrumented_body = uninstrumented_resp?.into_inner();
+        assert_eq!(uninstrumented_body.message, "hello");
+        assert!(
+            uninstrumented_body
+                .metadata
+                .get("x-goog-api-client")
+                .is_some_and(|v| v.contains("gccl/1.0.0")),
+            "expected preserved extensions header: {:?}",
+            uninstrumented_body.metadata
+        );
+        assert!(
+            unchanged,
+            "uninstrumented unary execute must not mutate active RequestRecorder"
+        );
+
+        // An empty EchoRequest returns InvalidArgument to test error log suppression.
+        let (uninstrumented_err, unchanged) =
+            run_with_recorder(uninstrumented.execute::<EchoRequest, EchoResponse>(
+                make_extensions("Echo"),
+                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
+                EchoRequest::default(),
+                RequestOptions::default(),
+                "test-client/1.0",
+                "",
+            ))
+            .await;
+        assert_eq!(
+            uninstrumented_err
+                .as_ref()
+                .unwrap_err()
+                .status()
+                .map(|s| s.code),
+            Some(Code::InvalidArgument),
+            "{uninstrumented_err:?}"
+        );
+        assert!(
+            unchanged,
+            "uninstrumented failing unary execute must not mutate active RequestRecorder"
+        );
+        assert_eq!(intercept_count.load(Ordering::Relaxed), 2);
+
+        // Bidi streaming (ok + error + spawned) must not mutate RequestRecorder.
+        let (bidi_ok, unchanged) = run_with_recorder(
+            uninstrumented.bidi_stream_with_status::<EchoRequest, EchoResponse>(
+                make_extensions("Chat"),
+                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Chat"),
+                tokio_stream::iter(vec![make_request()]),
+                RequestOptions::default(),
+                "test-client/1.0",
+                "",
+            ),
+        )
+        .await;
+        let mut bidi_stream = bidi_ok??.into_inner();
+        assert_eq!(
+            bidi_stream.message().await?.map(|r| r.message),
+            Some("hello".into())
+        );
+        assert!(
+            unchanged,
+            "uninstrumented bidi_stream_with_status must not mutate active RequestRecorder"
+        );
+
+        let (bidi_err, unchanged) = run_with_recorder(
+            uninstrumented.bidi_stream_with_status::<EchoRequest, EchoResponse>(
+                make_extensions("Chat"),
+                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Chat"),
+                tokio_stream::iter(vec![make_request()]),
+                RequestOptions::default(),
+                "test-client/1.0",
+                "resource=error",
+            ),
+        )
+        .await;
+        assert_eq!(
+            bidi_err?.unwrap_err().code(),
+            ::tonic::Code::Aborted,
+            "expected initial Aborted status from Chat"
+        );
+        assert!(
+            unchanged,
+            "uninstrumented failing bidi_stream_with_status must not mutate active RequestRecorder"
+        );
+
+        let (spawned_ok, unchanged) = run_with_recorder(async {
+            let (tx, rx) = tokio::sync::mpsc::channel(1);
+            tx.send(make_request()).await.expect("send request");
+            drop(tx);
+            let resp_rx = uninstrumented.spawn_bidi_stream::<EchoRequest, EchoResponse>(
+                make_extensions("Chat"),
+                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Chat"),
+                tokio_stream::wrappers::ReceiverStream::new(rx),
+                RequestOptions::default(),
+                "test-client/1.0",
+                "",
+            );
+            resp_rx.await.expect("spawned bidi result")
+        })
+        .await;
+        let mut spawned_stream = spawned_ok?.into_inner();
+        assert_eq!(
+            spawned_stream.message().await?.map(|r| r.message),
+            Some("hello".into())
+        );
+        assert!(
+            !last_had_recorder.load(Ordering::Relaxed),
+            "uninstrumented spawn_bidi_stream must not capture RequestRecorder onto spawned task"
+        );
+        assert!(
+            unchanged,
+            "uninstrumented spawn_bidi_stream must not mutate active RequestRecorder"
+        );
+
+        // Server streaming (ok + error) must not mutate RequestRecorder.
+        let (server_ok, unchanged) = run_with_recorder(
+            uninstrumented.server_streaming_with_status::<EchoRequest, EchoResponse>(
+                make_extensions("Expand"),
+                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Expand"),
+                make_request(),
+                RequestOptions::default(),
+                "test-client/1.0",
+                "",
+            ),
+        )
+        .await;
+        let mut server_stream = server_ok??.into_inner();
+        assert_eq!(
+            server_stream.message().await?.map(|r| r.message),
+            Some("hello".into())
+        );
+        assert!(
+            unchanged,
+            "uninstrumented server_streaming_with_status must not mutate active RequestRecorder"
+        );
+
+        let (server_err, unchanged) = run_with_recorder(
+            uninstrumented.server_streaming_with_status::<EchoRequest, EchoResponse>(
+                make_extensions("Expand"),
+                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Expand"),
+                make_request(),
+                RequestOptions::default(),
+                "test-client/1.0",
+                "resource=error",
+            ),
+        )
+        .await;
+        assert_eq!(
+            server_err?.unwrap_err().code(),
+            ::tonic::Code::Aborted,
+            "expected initial Aborted status from Expand"
+        );
+        assert!(
+            unchanged,
+            "uninstrumented failing server_streaming_with_status must not mutate RequestRecorder"
+        );
+
+        // Assert: zero gax-internal spans, metrics, and error logs from uninstrumented.
+        signals.force_flush()?;
+        let spans = signals.trace_exporter.get_finished_spans()?;
+        let gax_spans: Vec<_> = spans
+            .iter()
+            .filter(|s| {
+                s.name.as_ref() == "google.test.v1.EchoService/Echo"
+                    || s.name.as_ref() == "grpc.request"
+                    || s.attributes.iter().any(|kv| {
+                        kv.key.as_str() == "target"
+                            && kv.value.as_str().starts_with("google_cloud_gax_internal")
+                    })
+            })
+            .collect();
+        assert!(
+            gax_spans.is_empty(),
+            "expected no gax-internal spans from uninstrumented client: {gax_spans:?}"
+        );
+        let logs = signals.logs_exporter.get_emitted_logs()?;
+        let gax_logs: Vec<_> = logs
+            .iter()
+            .filter(|r| {
+                r.record.target().is_some_and(|t| {
+                    t == "experimental.transport.request"
+                        || t.starts_with("google_cloud_gax_internal")
+                })
+            })
+            .collect();
+        assert!(
+            gax_logs.is_empty(),
+            "expected no gax-internal logs from uninstrumented client: {gax_logs:?}"
+        );
+        let metrics = signals.metric_exporter.get_finished_metrics()?;
+        assert!(
+            !SignalProviders::has_attempt_metric(&metrics),
+            "expected no transport metrics from uninstrumented client: {metrics:?}"
+        );
+
+        // Phase 2 (falsifiability): original instrumented client updates recorder and emits all
+        // signals across unary and streaming paths.
+        let (instrumented_resp, unchanged) =
+            run_with_recorder(instrumented.execute::<EchoRequest, EchoResponse>(
+                make_extensions("Echo"),
+                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
+                make_request(),
+                RequestOptions::default(),
+                "test-client/1.0",
+                "",
+            ))
+            .await;
+        assert_eq!(instrumented_resp?.into_inner().message, "hello");
+        assert!(
+            !unchanged,
+            "instrumented unary execute should update active RequestRecorder"
+        );
+
+        let (instrumented_err, unchanged) =
+            run_with_recorder(instrumented.execute::<EchoRequest, EchoResponse>(
+                make_extensions("Echo"),
+                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
+                EchoRequest::default(),
+                RequestOptions::default(),
+                "test-client/1.0",
+                "",
+            ))
+            .await;
+        assert_eq!(
+            instrumented_err
+                .as_ref()
+                .unwrap_err()
+                .status()
+                .map(|s| s.code),
+            Some(Code::InvalidArgument),
+            "{instrumented_err:?}"
+        );
+        assert!(
+            !unchanged,
+            "instrumented failing unary execute should update active RequestRecorder"
+        );
+
+        let (bidi_ok, unchanged) = run_with_recorder(
+            instrumented.bidi_stream_with_status::<EchoRequest, EchoResponse>(
+                make_extensions("Chat"),
+                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Chat"),
+                tokio_stream::iter(vec![make_request()]),
+                RequestOptions::default(),
+                "test-client/1.0",
+                "",
+            ),
+        )
+        .await;
+        let _ = bidi_ok??;
+        assert!(
+            !unchanged,
+            "instrumented bidi_stream_with_status should update RequestRecorder"
+        );
+
+        let (bidi_err, unchanged) = run_with_recorder(
+            instrumented.bidi_stream_with_status::<EchoRequest, EchoResponse>(
+                make_extensions("Chat"),
+                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Chat"),
+                tokio_stream::iter(vec![make_request()]),
+                RequestOptions::default(),
+                "test-client/1.0",
+                "resource=error",
+            ),
+        )
+        .await;
+        assert_eq!(bidi_err?.unwrap_err().code(), ::tonic::Code::Aborted);
+        assert!(
+            !unchanged,
+            "instrumented failing bidi_stream_with_status should update RequestRecorder"
+        );
+
+        let (spawned_ok, unchanged) = run_with_recorder(async {
+            let (tx, rx) = tokio::sync::mpsc::channel(1);
+            tx.send(make_request()).await.expect("send request");
+            drop(tx);
+            let resp_rx = instrumented.spawn_bidi_stream::<EchoRequest, EchoResponse>(
+                make_extensions("Chat"),
+                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Chat"),
+                tokio_stream::wrappers::ReceiverStream::new(rx),
+                RequestOptions::default(),
+                "test-client/1.0",
+                "",
+            );
+            resp_rx.await.expect("spawned bidi result")
+        })
+        .await;
+        let mut spawned_stream = spawned_ok?.into_inner();
+        assert_eq!(
+            spawned_stream.message().await?.map(|r| r.message),
+            Some("hello".into())
+        );
+        assert!(
+            last_had_recorder.load(Ordering::Relaxed),
+            "instrumented spawn_bidi_stream should capture RequestRecorder onto spawned task"
+        );
+        assert!(
+            !unchanged,
+            "instrumented spawn_bidi_stream should update active RequestRecorder"
+        );
+
+        let (server_ok, unchanged) = run_with_recorder(
+            instrumented.server_streaming_with_status::<EchoRequest, EchoResponse>(
+                make_extensions("Expand"),
+                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Expand"),
+                make_request(),
+                RequestOptions::default(),
+                "test-client/1.0",
+                "",
+            ),
+        )
+        .await;
+        let _ = server_ok??;
+        assert!(
+            !unchanged,
+            "instrumented server_streaming_with_status should update RequestRecorder"
+        );
+
+        let (server_err, unchanged) = run_with_recorder(
+            instrumented.server_streaming_with_status::<EchoRequest, EchoResponse>(
+                make_extensions("Expand"),
+                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Expand"),
+                make_request(),
+                RequestOptions::default(),
+                "test-client/1.0",
+                "resource=error",
+            ),
+        )
+        .await;
+        assert_eq!(server_err?.unwrap_err().code(), ::tonic::Code::Aborted);
+        assert!(
+            !unchanged,
+            "instrumented failing server_streaming_with_status should update RequestRecorder"
+        );
+
+        signals.force_flush()?;
+
+        let spans = signals.trace_exporter.get_finished_spans()?;
+        assert!(
+            spans
+                .iter()
+                .any(|s| s.name.as_ref() == "google.test.v1.EchoService/Echo"),
+            "expected gRPC span from original instrumented client: {spans:?}"
+        );
+        let logs = signals.logs_exporter.get_emitted_logs()?;
+        assert!(
+            logs.iter().any(|r| {
+                r.record
+                    .target()
+                    .is_some_and(|t| t == "experimental.transport.request")
+            }),
+            "expected transport error log from original instrumented client: {logs:?}"
+        );
+        assert!(
+            logs.iter().any(|r| {
+                r.record
+                    .target()
+                    .is_some_and(|t| t == "google_cloud_gax_internal::observability::errors")
+            }),
+            "expected span error log from original instrumented client: {logs:?}"
+        );
+        let metrics = signals.metric_exporter.get_finished_metrics()?;
+        assert!(
+            SignalProviders::has_attempt_metric(&metrics),
+            "expected transport metric from original instrumented client: {metrics:?}"
+        );
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn client_untraced_with_instrumentation_suppresses_telemetry() -> TestResult {
+        use crate::observability::SignalProviders;
+        use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
+        use google_cloud_gax::error::rpc::Code;
+        use google_cloud_gax::retry_policy::NeverRetry;
+        use grpc_server::google::test::v1::{EchoRequest, EchoResponse};
+
+        let (endpoint, _server) = grpc_server::start_echo_server().await?;
+        let signals = SignalProviders::new();
+
+        let mut config = crate::options::ClientConfig::default();
+        config.tracing = false;
+        config
+            .extensions
+            .insert(crate::options::TracingOverride(false));
+        config.cred = Some(Anonymous::new().build());
+        config.grpc_subchannel_count = Some(1);
+        config.retry_policy = Some(Arc::new(NeverRetry));
+
+        let client = Client::new_with_instrumentation(config, &endpoint, &TEST_INFO).await?;
+        assert!(client.tracing_attributes.is_none(), "{client:?}");
+        assert!(!client.metric.is_enabled(), "{client:?}");
+
+        let make_extensions = || {
+            let mut e = tonic::Extensions::new();
+            e.insert(tonic::GrpcMethod::new("google.test.v1.EchoService", "Echo"));
+            e
+        };
+
+        let (resp, unchanged) = run_with_recorder(client.execute::<EchoRequest, EchoResponse>(
+            make_extensions(),
+            http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
+            EchoRequest {
+                message: "hello".into(),
+                ..Default::default()
+            },
+            RequestOptions::default(),
+            "test-client/1.0",
+            "",
+        ))
+        .await;
+        assert_eq!(resp?.into_inner().message, "hello");
+        assert!(
+            unchanged,
+            "untraced client must not mutate active RequestRecorder"
+        );
+
+        let (err, unchanged) = run_with_recorder(client.execute::<EchoRequest, EchoResponse>(
+            make_extensions(),
+            http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
+            EchoRequest::default(),
+            RequestOptions::default(),
+            "test-client/1.0",
+            "",
+        ))
+        .await;
+        assert_eq!(
+            err.as_ref().unwrap_err().status().map(|s| s.code),
+            Some(Code::InvalidArgument),
+            "{err:?}"
+        );
+        assert!(
+            unchanged,
+            "untraced failing client must not mutate active RequestRecorder"
+        );
+
+        signals.force_flush()?;
+        let spans = signals.trace_exporter.get_finished_spans()?;
+        let gax_spans: Vec<_> = spans
+            .iter()
+            .filter(|s| {
+                s.name.as_ref() == "google.test.v1.EchoService/Echo"
+                    || s.name.as_ref() == "grpc.request"
+                    || s.attributes.iter().any(|kv| {
+                        kv.key.as_str() == "target"
+                            && kv.value.as_str().starts_with("google_cloud_gax_internal")
+                    })
+            })
+            .collect();
+        assert!(
+            gax_spans.is_empty(),
+            "expected no gax-internal spans when tracing is disabled: {gax_spans:?}"
+        );
+        let logs = signals.logs_exporter.get_emitted_logs()?;
+        let gax_logs: Vec<_> = logs
+            .iter()
+            .filter(|r| {
+                r.record.target().is_some_and(|t| {
+                    t == "experimental.transport.request"
+                        || t.starts_with("google_cloud_gax_internal")
+                })
+            })
+            .collect();
+        assert!(
+            gax_logs.is_empty(),
+            "expected no gax-internal logs when tracing is disabled: {gax_logs:?}"
+        );
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn client_untraced_propagates_traceparent_without_context_activation() -> TestResult {
+        use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
+        use google_cloud_gax::retry_policy::NeverRetry;
+        use grpc_server::google::test::v1::{EchoRequest, EchoResponse};
+        use opentelemetry::trace::{TraceContextExt as _, TracerProvider as _};
+        use opentelemetry_sdk::trace::SdkTracerProvider;
+        use tracing_subscriber::Registry;
+        use tracing_subscriber::layer::SubscriberExt;
+
+        crate::observability::propagation::tests::ensure_otel_callsites_registered();
+        let trace_provider = SdkTracerProvider::builder().build();
+        let _guard = tracing::subscriber::set_default(
+            Registry::default().with(
+                tracing_opentelemetry::layer()
+                    .with_tracer(trace_provider.tracer("test-no-context-activation"))
+                    .with_context_activation(false),
+            ),
+        );
+
+        let (endpoint, _server) = grpc_server::start_echo_server().await?;
+        let mut config = crate::options::ClientConfig::default();
+        config.cred = Some(Anonymous::new().build());
+        config.grpc_subchannel_count = Some(1);
+        config.retry_policy = Some(Arc::new(NeverRetry));
+        config
+            .extensions
+            .insert(crate::options::TracingOverride(false));
+
+        let client = Client::new(config, &endpoint)
+            .await?
+            .without_instrumentation();
+
+        let caller_span = tracing::info_span!("caller_without_context_activation");
+        let resp = async {
+            assert!(
+                !opentelemetry::Context::current().has_active_span(),
+                "expected no thread-local OTel context when context activation is disabled"
+            );
+            let mut extensions = tonic::Extensions::new();
+            extensions.insert(tonic::GrpcMethod::new("google.test.v1.EchoService", "Echo"));
+            client
+                .execute::<EchoRequest, EchoResponse>(
+                    extensions,
+                    http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
+                    EchoRequest {
+                        message: "hello".into(),
+                        ..Default::default()
+                    },
+                    RequestOptions::default(),
+                    "test-client/1.0",
+                    "",
+                )
+                .await
+        }
+        .instrument(caller_span)
+        .await?;
+
+        let meta = resp.into_inner().metadata;
+        assert!(
+            meta.contains_key("traceparent"),
+            "expected traceparent from current span without context activation: {meta:?}"
+        );
+
+        Ok(())
     }
 
     #[tokio::test]

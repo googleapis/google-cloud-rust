@@ -46,18 +46,23 @@ pub struct TransportMetric(Option<Histogram<f64>>);
 impl TransportMetric {
     /// Creates a new instance based on the instrumentation info.
     pub fn new(info: Option<&InstrumentationClientInfo>) -> Self {
+        let Some(info) = info else {
+            return Self(None);
+        };
         let provider = opentelemetry::global::meter_provider();
         Self::new_with_provider(info, provider)
     }
 
+    #[cfg(test)]
+    pub(crate) fn is_enabled(&self) -> bool {
+        self.0.is_some()
+    }
+
     /// Used in the unit tests to avoid a global meter provider.
     pub(crate) fn new_with_provider(
-        info: Option<&InstrumentationClientInfo>,
+        info: &InstrumentationClientInfo,
         provider: Arc<dyn MeterProvider + Send + Sync>,
     ) -> Self {
-        let Some(info) = info else {
-            return Self(None);
-        };
         let scope = InstrumentationScope::builder(info.client_artifact)
             .with_version(info.client_version)
             .with_schema_url(SCHEMA_URL_VALUE)
@@ -209,8 +214,7 @@ mod tests {
         let provider = SdkMeterProvider::builder()
             .with_reader(PeriodicReader::builder(exporter.clone()).build())
             .build();
-        let metric =
-            TransportMetric::new_with_provider(Some(&TEST_INFO), Arc::new(provider.clone()));
+        let metric = TransportMetric::new_with_provider(&TEST_INFO, Arc::new(provider.clone()));
         let recorder = RequestRecorder::new(TEST_INFO);
         recorder.on_client_request(
             ClientRequestAttributes::default()
@@ -271,8 +275,7 @@ mod tests {
         let provider = SdkMeterProvider::builder()
             .with_reader(PeriodicReader::builder(exporter.clone()).build())
             .build();
-        let metric =
-            TransportMetric::new_with_provider(Some(&TEST_INFO), Arc::new(provider.clone()));
+        let metric = TransportMetric::new_with_provider(&TEST_INFO, Arc::new(provider.clone()));
         let recorder = RequestRecorder::new(TEST_INFO);
         recorder.on_client_request(
             ClientRequestAttributes::default()
@@ -318,8 +321,7 @@ mod tests {
         let provider = SdkMeterProvider::builder()
             .with_reader(PeriodicReader::builder(exporter.clone()).build())
             .build();
-        let metric =
-            TransportMetric::new_with_provider(Some(&TEST_INFO), Arc::new(provider.clone()));
+        let metric = TransportMetric::new_with_provider(&TEST_INFO, Arc::new(provider.clone()));
 
         // No recorder in scope
         metric.with_recorder_ok(1);
@@ -333,6 +335,33 @@ mod tests {
             .flat_map(|r| r.metrics())
             .any(|m| m.name() == "gcp.client.attempt.duration");
         assert!(!found);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn disabled_metric_is_noop() -> anyhow::Result<()> {
+        // Arrange.
+        let metric = TransportMetric::new(None);
+        assert!(!metric.is_enabled(), "{metric:?}");
+
+        let recorder = RequestRecorder::new(TEST_INFO);
+        let request = reqwest::Request::new(
+            reqwest::Method::GET,
+            "https://example.com/v1/projects/p/topics/t".parse()?,
+        );
+        recorder.on_http_request(&request);
+        let err =
+            google_cloud_gax::error::Error::http(503, http::HeaderMap::new(), bytes::Bytes::new());
+
+        // Act.
+        recorder
+            .scope(async {
+                metric.with_recorder_ok(1);
+                metric.with_recorder_error(&err, 1);
+                Ok(())
+            })
+            .await?;
 
         Ok(())
     }
