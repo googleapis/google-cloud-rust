@@ -365,6 +365,7 @@ impl ReqwestClient {
         options: RequestOptions,
         attempt_info: AttemptInfo,
     ) -> Result<reqwest::Response> {
+        // Keep `_backfill` bound across `.await`. Using `_` would resolve before the request.
         let (span, _backfill) = create_http_attempt_span(
             &request,
             &options,
