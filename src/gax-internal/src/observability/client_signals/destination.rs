@@ -64,7 +64,8 @@ impl ResourceDestination {
 /// Looks up the latest destination when a span ends.
 ///
 /// Each attempt and the client request can call the same resolver. It must not
-/// block or panic, as it runs during drop, including on cancellation.
+/// block or panic, as it runs during drop, including on cancellation. Do not
+/// rely on side effects: disabled spans skip the lookup.
 pub type DestinationResolver = Arc<dyn Fn() -> ResourceDestination + Send + Sync>;
 
 /// Specifies when to record the resource destination on request and attempt spans.
@@ -76,7 +77,7 @@ pub type DestinationResolver = Arc<dyn Fn() -> ResourceDestination + Send + Sync
 pub enum DestinationAttributes {
     /// Record the available attributes when creating the span.
     Known(ResourceDestination),
-    /// Leave both fields empty until the span's backfill guard is dropped.
+    /// Resolve the destination when an enabled span's backfill guard is dropped.
     Deferred(DestinationResolver),
 }
 
@@ -98,13 +99,25 @@ impl DestinationAttributes {
         }
     }
 
-    /// Creates a guard only if this span needs a deferred lookup.
+    /// Creates a guard for a deferred destination on an enabled span.
+    ///
+    /// Returns `None` for a known destination or a [disabled span][Span::is_disabled].
+    /// This checks `tracing` filtering, not OpenTelemetry sampling. Disabled spans
+    /// skip the lookup even when `tracing` forwards records to `log`.
+    ///
+    /// Declare both destination fields when creating the span, as shown in
+    /// [`DestinationBackfill`]. The span ignores undeclared fields.
+    #[must_use = "dropping the guard immediately resolves the destination"]
     pub fn backfill(&self, span: &Span) -> Option<DestinationBackfill> {
+        if span.is_disabled() {
+            return None;
+        }
         match self {
             Self::Known(_) => None,
-            Self::Deferred(resolve) => {
-                Some(DestinationBackfill::new(span.clone(), resolve.clone()))
-            }
+            Self::Deferred(resolve) => Some(DestinationBackfill {
+                span: span.clone(),
+                resolve: resolve.clone(),
+            }),
         }
     }
 }
@@ -113,7 +126,7 @@ impl DestinationAttributes {
 ///
 /// # Example
 /// ```
-/// # use google_cloud_gax_internal::observability::{DestinationBackfill, ResourceDestination};
+/// # use google_cloud_gax_internal::observability::{DestinationAttributes, ResourceDestination};
 /// # use std::sync::Arc;
 /// # use tracing::field::Empty;
 /// let span = tracing::info_span!("request",
@@ -121,25 +134,16 @@ impl DestinationAttributes {
 ///     "gcp.resource.destination.location" = Empty,
 /// );
 /// let resolve = Arc::new(|| ResourceDestination::default().set_location("us-east1"));
-/// let guard = Arc::new(DestinationBackfill::new(span, resolve));
+/// let guard = DestinationAttributes::Deferred(resolve).backfill(&span).map(Arc::new);
 /// ```
 ///
+/// [`DestinationAttributes::backfill`] returns no guard for disabled spans.
 /// Share the guard with a response stream using [`Arc`]. Only the last owner
 /// triggers the lookup, even when the request future is cancelled.
 #[must_use = "dropping the guard immediately resolves the destination"]
 pub struct DestinationBackfill {
     span: Span,
     resolve: DestinationResolver,
-}
-
-impl DestinationBackfill {
-    /// Keeps `span` open until the guard records the destination.
-    ///
-    /// Declare both destination fields when creating the span, as shown in
-    /// the [`DestinationBackfill`] example. Undeclared fields are ignored.
-    pub fn new(span: Span, resolve: DestinationResolver) -> Self {
-        Self { span, resolve }
-    }
 }
 
 impl fmt::Debug for DestinationBackfill {
