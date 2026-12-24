@@ -452,9 +452,9 @@ mod tests {
             });
         let session = ParallelUploadSession::new(mock);
 
-        // Act: test both concrete `SegmentSource` and generic `S: ParallelUploadSource`.
-        let concrete_seg = source.slice(6, 5)?;
-        let r1 = session.write_segment(2, concrete_seg).send().await?;
+        // Act: exercise `slice` directly and via a generic `S: ParallelUploadSource` helper.
+        let seg = source.slice(6, 5)?;
+        let r1 = session.write_segment(2, seg).send().await?;
         let r2 = generic_write_first_segment(&session, source).await?;
 
         // Assert.

@@ -187,6 +187,7 @@ pub(crate) mod tests {
     use super::mocks::SharedMockClient;
     use super::*;
     use crate::Error;
+    use crate::google::storage::v2;
     use crate::request_options::RequestOptions;
     use crate::storage::info::X_GOOG_API_CLIENT_HEADER;
     use gaxi::grpc::tonic::Status as TonicStatus;
@@ -197,6 +198,34 @@ pub(crate) mod tests {
     use static_assertions::assert_impl_all;
     use std::sync::Arc;
     use std::time::Duration;
+
+    pub(super) const BUCKET: &str = "projects/_/buckets/test-bucket";
+    pub(super) const OBJECT: &str = "test-object";
+    pub(super) const SESSION: &str =
+        "projects/_/buckets/test-bucket/objectWriteSessions/test-session";
+    pub(super) const ROUTING: &str = "bucket=projects%2F_%2Fbuckets%2Ftest-bucket";
+
+    pub(super) fn proto_session(segment_size_bytes: i64) -> v2::ObjectWriteSession {
+        v2::ObjectWriteSession {
+            name: SESSION.to_string(),
+            segment_size_bytes,
+            ..v2::ObjectWriteSession::default()
+        }
+    }
+
+    pub(super) fn segment_response(
+        segment_number: u32,
+        size_bytes: i64,
+        crc32c: u32,
+    ) -> v2::BidiWriteSegmentResponse {
+        v2::BidiWriteSegmentResponse {
+            segment: Some(v2::Segment {
+                name: format!("{SESSION}/segments/{segment_number}"),
+                size_bytes,
+                segment_crc32c: crc32c,
+            }),
+        }
+    }
 
     pub(crate) fn permanent_error() -> Error {
         Error::service(

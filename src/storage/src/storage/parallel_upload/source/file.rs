@@ -746,4 +746,34 @@ mod tests {
         // Act & Assert.
         assert_works_with_parallel_upload_session_write_segment(&source).await
     }
+
+    #[tokio::test]
+    async fn write_only_file_handle_errors_on_read() -> anyhow::Result<()> {
+        // Arrange: a write-only handle passes `metadata()` during `from_file()`
+        // and must fail with an OS read error without advancing `seg.pos`.
+        let tmp = write_temp_file(b"hello")?;
+        let write_only = std::fs::OpenOptions::new().write(true).open(tmp.path())?;
+        let source = from_file(Arc::new(write_only)).await?;
+        let mut seg = source.slice(0, 5)?;
+
+        // Act.
+        let err = seg
+            .next()
+            .await
+            .transpose()
+            .expect_err("reading from a write-only file handle should fail");
+
+        // Assert.
+        #[cfg(unix)]
+        {
+            assert!(err.raw_os_error().is_some(), "{err:?}");
+            assert_ne!(err.kind(), ErrorKind::UnexpectedEof, "{err:?}");
+        }
+        #[cfg(windows)]
+        {
+            assert_eq!(err.kind(), ErrorKind::PermissionDenied, "{err:?}");
+        }
+        assert_eq!(seg.pos, 0);
+        Ok(())
+    }
 }
