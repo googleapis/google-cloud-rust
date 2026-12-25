@@ -64,7 +64,7 @@ use crate::build_errors::Error as BuilderError;
 use crate::constants::{DEFAULT_UNIVERSE_DOMAIN, STS_OAUTH_TOKEN_URL};
 use crate::credentials::dynamic::{AccessTokenCredentialsProvider, CredentialsProvider};
 use crate::credentials::{AccessToken, AccessTokenCredentials, CacheableResource, Credentials};
-use crate::errors::{self, CredentialsError};
+use crate::errors;
 use crate::headers_util::AuthHeadersBuilder;
 use crate::http_client::client;
 use crate::retry::Builder as RetryTokenProviderBuilder;
@@ -429,10 +429,7 @@ impl TokenProvider for ExternalAccountAuthorizedUserTokenProvider {
             let err = errors::from_http_response(resp, MSG).await;
             return Err(err);
         }
-        let response = resp.json::<RefreshResponse>().await.map_err(|e| {
-            let retryable = !e.is_decode();
-            CredentialsError::from_source(retryable, e)
-        })?;
+        let response = errors::json_from_response::<RefreshResponse>(resp, MSG).await?;
 
         if let Some(new_refresh_token) = response.refresh_token {
             *self

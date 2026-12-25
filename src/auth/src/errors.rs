@@ -109,6 +109,28 @@ pub(crate) fn non_retryable_from_str<T: Into<String>>(message: T) -> Credentials
     CredentialsError::from_msg(false, message)
 }
 
+/// Creates a transient error for a failure to read a response body.
+pub(crate) fn from_body_read_error(err: reqwest::Error, msg: &str) -> CredentialsError {
+    CredentialsError::new(true, msg, err)
+}
+
+/// Reads the body of a successful response and parses it as JSON.
+///
+/// `reqwest` reports a failure to read the body, such as a dropped connection,
+/// as a decode error, the same as an invalid payload. Reading the bytes first
+/// tells them apart: the read may succeed if retried, while parsing the same
+/// payload again would fail again.
+pub(crate) async fn json_from_response<T: serde::de::DeserializeOwned>(
+    response: reqwest::Response,
+    msg: &str,
+) -> Result<T, CredentialsError> {
+    let body = response
+        .bytes()
+        .await
+        .map_err(|e| from_body_read_error(e, msg))?;
+    serde_json::from_slice(&body).map_err(|e| CredentialsError::new(false, msg, e))
+}
+
 pub(crate) fn is_gax_error_retryable(err: &GaxError) -> bool {
     if err
         .http_status_code()
@@ -236,5 +258,75 @@ mod tests {
         assert!(display.contains("failed to fetch"), "{display}");
         assert!(display.contains(&status.to_string()), "{display}");
         assert!(display.contains("redirect body"), "{display}");
+    }
+
+    #[derive(Debug, serde::Deserialize, PartialEq)]
+    struct TestPayload {
+        value: String,
+    }
+
+    async fn get(url: String) -> reqwest::Response {
+        Client::new()
+            .get(url)
+            .send()
+            .await
+            .expect("request should succeed")
+    }
+
+    #[tokio::test]
+    async fn json_from_response_success() {
+        use httptest::{Expectation, Server, matchers::*, responders::*};
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/json"))
+                .respond_with(json_encoded(serde_json::json!({"value": "test-value"}))),
+        );
+
+        let response = get(server.url("/json").to_string()).await;
+        let payload = json_from_response::<TestPayload>(response, "failed to fetch")
+            .await
+            .expect("valid JSON should parse");
+        let want = TestPayload {
+            value: "test-value".to_string(),
+        };
+        assert_eq!(payload, want);
+    }
+
+    #[tokio::test]
+    async fn json_from_response_invalid_json_is_non_retryable() {
+        use httptest::{Expectation, Server, matchers::*, responders::*};
+
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(request::method_path("GET", "/json"))
+                .respond_with(status_code(200).body("not valid json")),
+        );
+
+        let response = get(server.url("/json").to_string()).await;
+        let err = json_from_response::<TestPayload>(response, "failed to fetch")
+            .await
+            .unwrap_err();
+        assert!(!err.is_transient(), "{err:?}");
+        assert!(err.to_string().contains("failed to fetch"), "{err}");
+        assert!(
+            err.source().is_some_and(|e| e.is::<serde_json::Error>()),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn json_from_response_truncated_body_is_retryable() {
+        use crate::credentials::tests::{is_body_read_error, truncated_body_server};
+
+        let base_url = truncated_body_server().await;
+
+        let response = get(format!("{base_url}/json")).await;
+        let err = json_from_response::<TestPayload>(response, "failed to fetch")
+            .await
+            .unwrap_err();
+        assert!(err.is_transient(), "{err:?}");
+        assert!(err.to_string().contains("failed to fetch"), "{err}");
+        assert!(is_body_read_error(&err), "{err:?}");
     }
 }
