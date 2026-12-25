@@ -145,10 +145,8 @@ impl TokenProvider for ServiceAccountTokenProvider {
             return Err(err);
         }
 
-        let token_res: IdTokenResponse = response
-            .json()
-            .await
-            .map_err(|e| CredentialsError::from_source(!e.is_decode(), e))?;
+        let token_res: IdTokenResponse =
+            crate::errors::json_from_response(response, "failed to fetch id token").await?;
 
         parse_id_token_from_str(token_res.id_token)
     }

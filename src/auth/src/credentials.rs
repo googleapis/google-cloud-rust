@@ -1065,6 +1065,61 @@ pub(crate) mod tests {
         last_err
     }
 
+    /// Starts a server that answers every request with a 200 whose body is cut
+    /// short: it promises more bytes than it sends, then closes the connection.
+    ///
+    /// `httptest` always sends complete responses, so this uses a raw socket.
+    /// Returns the server's base URL.
+    pub(crate) async fn truncated_body_server() -> String {
+        use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+
+        const PARTIAL_BODY: &str = r#"{"access"#;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind succeeds");
+        let addr = listener.local_addr().expect("listener has an address");
+        tokio::spawn(async move {
+            // Keep accepting: callers may retry the request.
+            while let Ok((socket, _)) = listener.accept().await {
+                // Read the whole request first. Closing a socket with unread
+                // data resets the connection, which the client may report as a
+                // request error instead of a body error.
+                let mut reader = BufReader::new(socket);
+                let mut content_length = 0;
+                let mut line = String::new();
+                while reader.read_line(&mut line).await.unwrap_or(0) > 0 {
+                    let header = line.trim_end();
+                    if header.is_empty() {
+                        break;
+                    }
+                    if let Some((name, value)) = header.split_once(':')
+                        && name.eq_ignore_ascii_case("content-length")
+                    {
+                        content_length = value.trim().parse().unwrap_or(0);
+                    }
+                    line.clear();
+                }
+                let mut request_body = vec![0_u8; content_length];
+                let _ = reader.read_exact(&mut request_body).await;
+
+                let mut socket = reader.into_inner();
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{PARTIAL_BODY}",
+                    PARTIAL_BODY.len() + 1
+                );
+                let _ = socket.write_all(response.as_bytes()).await;
+                let _ = socket.shutdown().await;
+            }
+        });
+        format!("http://{addr}")
+    }
+
+    /// Returns true if `err` was caused by a failure to read a response body,
+    /// which `reqwest` reports as a decode error.
+    pub(crate) fn is_body_read_error(err: &(dyn Error + 'static)) -> bool {
+        find_source_error::<reqwest::Error>(err).is_some_and(|e| e.is_decode())
+    }
+
     mock! {
         #[derive(Debug)]
         pub RetryPolicy {}
