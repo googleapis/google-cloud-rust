@@ -100,7 +100,8 @@ impl ObjectDescriptorTransport {
         checksum: crate::storage::checksum::details::Checksum,
     ) -> (ActiveRead, ReadObjectResponse) {
         let (tx, rx) = tokio::sync::mpsc::channel(READER_CHANNEL_CAPACITY);
-        let active = ActiveRead::new(tx, range);
+        let (terminal_tx, terminal_rx) = tokio::sync::oneshot::channel();
+        let active = ActiveRead::new(tx, terminal_tx, range);
 
         // Skip checksums for partial ranged reads.
         // Note: We do not skip checksums for gzip-encoded objects (decompressive transcoding)
@@ -115,7 +116,7 @@ impl ObjectDescriptorTransport {
             crate::storage::checksum::details::Checksum::default()
         };
 
-        let reader = RangeReader::new(rx, object.clone(), requests.clone(), checksum);
+        let reader = RangeReader::new(rx, terminal_rx, object.clone(), requests.clone(), checksum);
         (active, ReadObjectResponse::new(Box::new(reader)))
     }
 }
@@ -131,10 +132,12 @@ impl ObjectDescriptor for ObjectDescriptorTransport {
     async fn read_range(&self, range: ReadRange) -> ReadObjectResponse {
         let (active, response) =
             Self::map_range(range.0, &self.tx, &self.object, self.checksum.clone());
-        self.tx
-            .send(active)
-            .await
-            .expect("worker never exits while ObjectDescriptor is live");
+        if self.tx.send(active).await.is_err() {
+            // The worker exited unexpectedly; dropping `active` drops both its
+            // data and terminal senders so the returned reader yields an
+            // interruption error instead of panicking or returning EOF.
+            tracing::debug!("worker exited while ObjectDescriptor was still live");
+        }
         response
     }
 
@@ -465,7 +468,14 @@ mod tests {
         let err = readers[0].next().await.transpose().unwrap_err();
         let source = err.source().and_then(|e| e.downcast_ref::<ReadError>());
         assert!(
-            matches!(source, Some(ReadError::UnrecoverableBidiReadInterrupt(_))),
+            matches!(
+                source,
+                Some(ReadError::UnrecoverableBidiReadInterrupt(inner))
+                    if matches!(
+                        inner.source().and_then(|e| e.downcast_ref::<ReadError>()),
+                        Some(ReadError::InvalidBidiStreamingReadResponse(_))
+                    )
+            ),
             "{err:?}"
         );
 
@@ -473,9 +483,625 @@ mod tests {
         let err = later.next().await.transpose().unwrap_err();
         let source = err.source().and_then(|e| e.downcast_ref::<ReadError>());
         assert!(
-            matches!(source, Some(ReadError::UnrecoverableBidiReadInterrupt(_))),
+            matches!(
+                source,
+                Some(ReadError::UnrecoverableBidiReadInterrupt(inner))
+                    if matches!(
+                        inner.source().and_then(|e| e.downcast_ref::<ReadError>()),
+                        Some(ReadError::InvalidBidiStreamingReadResponse(_))
+                    )
+            ),
             "{err:?}"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn worker_drop_after_partial_delivery_is_error() -> anyhow::Result<()> {
+        use std::error::Error as _;
+        use std::time::Duration;
+
+        let worker_rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+
+        let (_transport, mut partial_reader, mut completed_reader, _test_context) = worker_rt
+            .block_on(async {
+                let (connector, test_context) = BidiTestContext::new();
+                let mut initial = base_response();
+                initial.object_data_ranges = vec![
+                    ObjectRangeData {
+                        checksummed_data: Some(ChecksummedData {
+                            content: bytes::Bytes::from_static(b"0123"),
+                            ..ChecksummedData::default()
+                        }),
+                        read_range: Some(proto_range_id(0, 4, 0)),
+                        range_end: false,
+                    },
+                    ObjectRangeData {
+                        checksummed_data: Some(ChecksummedData {
+                            content: bytes::Bytes::from_static(b"abcd"),
+                            ..ChecksummedData::default()
+                        }),
+                        read_range: Some(proto_range_id(10, 4, 1)),
+                        range_end: true,
+                    },
+                ];
+                test_context.connect_tx.send(Ok(initial)).await?;
+
+                let (transport, mut readers) = ObjectDescriptorTransport::new(
+                    connector,
+                    vec![ReadRange::segment(0, 200), ReadRange::segment(10, 4)],
+                )
+                .await?;
+                let mut completed_reader = readers.pop().unwrap();
+                let mut partial_reader = readers.pop().unwrap();
+
+                // Read the delivered chunks on the single-threaded worker runtime so we
+                // know the worker has processed both frames before shutting it down.
+                let got_partial = partial_reader.next().await.transpose()?;
+                assert_eq!(got_partial, Some(bytes::Bytes::from_static(b"0123")));
+                let got_completed = completed_reader.next().await.transpose()?;
+                assert_eq!(got_completed, Some(bytes::Bytes::from_static(b"abcd")));
+                tokio::task::yield_now().await;
+
+                anyhow::Ok((transport, partial_reader, completed_reader, test_context))
+            })?;
+
+        // Shut down the worker runtime before range 0 completes.
+        worker_rt.shutdown_timeout(Duration::from_secs(5));
+
+        let reader_rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        reader_rt.block_on(async {
+            // Range 0 (4/200 delivered, no range_end) MUST fail instead of silent EOF.
+            let err = partial_reader
+                .next()
+                .await
+                .transpose()
+                .expect_err("partial range must fail when worker drops before completion");
+            assert!(err.is_io(), "{err:?}");
+            let source = err.source().and_then(|e| e.downcast_ref::<ReadError>());
+            assert!(
+                matches!(source, Some(ReadError::UnrecoverableBidiReadInterrupt(e)) if e.is_io()),
+                "{err:?}"
+            );
+            assert!(partial_reader.next().await.is_none());
+
+            // Range 1 (4/4 delivered with range_end: true) MUST still return EOF cleanly.
+            let got = completed_reader.next().await.transpose()?;
+            assert!(got.is_none(), "{got:?}");
+
+            anyhow::Ok(())
+        })
+    }
+
+    #[test_case::test_case(false; "worker_already_gone")]
+    #[test_case::test_case(true; "reader_already_waiting")]
+    #[tokio::test(start_paused = true)]
+    async fn handoff_during_worker_shutdown_returns_interruption(
+        waiting: bool,
+    ) -> anyhow::Result<()> {
+        use std::error::Error as _;
+        use std::time::Duration;
+
+        let (requests, worker) = channel(1);
+        let (active, mut reader) = ObjectDescriptorTransport::map_range(
+            ReadRange::head(1).0,
+            &requests,
+            &Arc::new(Object::new()),
+            Default::default(),
+        );
+        // Split Sender::send at the point where it has reserved capacity. The
+        // worker can exit on another thread before the permit publishes the read.
+        let permit = requests.reserve().await?;
+        let err = {
+            let mut next = std::pin::pin!(reader.next());
+            if waiting {
+                assert!(futures::poll!(&mut next).is_pending());
+            }
+            drop(worker);
+            permit.send(active);
+            drop(requests);
+
+            // Only the reader still holds the request queue alive.
+            tokio::time::timeout(Duration::from_secs(1), next)
+                .await
+                .expect("a stranded request must not wait for data")
+                .transpose()
+                .expect_err("worker did not complete this range")
+        };
+        assert!(err.is_io());
+        assert!(
+            matches!(err.source().and_then(|e| e.downcast_ref::<ReadError>()),
+            Some(ReadError::UnrecoverableBidiReadInterrupt(e)) if e.is_io())
+        );
+        assert!(reader.next().await.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn worker_drop_before_any_chunk_is_error() -> anyhow::Result<()> {
+        use std::error::Error as _;
+        use std::time::Duration;
+
+        let worker_rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+
+        let (transport, mut reader, _test_context) = worker_rt.block_on(async {
+            let (connector, test_context) = BidiTestContext::new();
+            test_context.connect_tx.send(Ok(base_response())).await?;
+
+            let (transport, mut readers) =
+                ObjectDescriptorTransport::new(connector, vec![ReadRange::segment(0, 200)]).await?;
+            tokio::task::yield_now().await;
+
+            anyhow::Ok((transport, readers.pop().unwrap(), test_context))
+        })?;
+
+        worker_rt.shutdown_timeout(Duration::from_secs(5));
+
+        let reader_rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        reader_rt.block_on(async {
+            let err = reader
+                .next()
+                .await
+                .transpose()
+                .expect_err("range with no chunks delivered must fail when worker drops");
+            assert!(err.is_io(), "{err:?}");
+            let source = err.source().and_then(|e| e.downcast_ref::<ReadError>());
+            assert!(
+                matches!(source, Some(ReadError::UnrecoverableBidiReadInterrupt(e)) if e.is_io()),
+                "{err:?}"
+            );
+            assert!(reader.next().await.is_none());
+
+            // Issuing a new read_range after worker shutdown must yield an interruption error
+            // instead of panicking or returning EOF.
+            let mut later = transport.read_range(ReadRange::segment(0, 10)).await;
+            let err = later
+                .next()
+                .await
+                .transpose()
+                .expect_err("new range after worker shutdown must fail");
+            assert!(err.is_io(), "{err:?}");
+            let source = err.source().and_then(|e| e.downcast_ref::<ReadError>());
+            assert!(
+                matches!(source, Some(ReadError::UnrecoverableBidiReadInterrupt(e)) if e.is_io()),
+                "{err:?}"
+            );
+            assert!(later.next().await.is_none());
+
+            anyhow::Ok(())
+        })
+    }
+
+    #[test]
+    fn worker_drop_while_last_chunk_waiting_to_enqueue_is_error() -> anyhow::Result<()> {
+        use std::error::Error as _;
+        use std::time::Duration;
+
+        const CHUNK_COUNT: usize = READER_CHANNEL_CAPACITY + 1;
+        let worker_rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+
+        let (_transport, mut reader, _test_context) = worker_rt.block_on(async {
+            let (connect_tx, connect_rx) = channel::<TonicResult<BidiReadObjectResponse>>(1);
+            let connect_stream = TonicResponse::from(connect_rx);
+            let mut mock = MockTestClient::new();
+            mock.expect_start()
+                .return_once(move |_, _, _rx, _, _, _| Ok(Ok(connect_stream)));
+            let connector = mock_connector(mock);
+
+            // Initial response contains the first 100 chunks (filling the bounded queue)
+            // plus the 101st final chunk (`range_end: true`) which must park on `send()`.
+            let mut initial = base_response();
+            initial.object_data_ranges = (0..CHUNK_COUNT)
+                .map(|i| ObjectRangeData {
+                    checksummed_data: Some(ChecksummedData {
+                        content: bytes::Bytes::from(vec![(i % 251) as u8]),
+                        ..ChecksummedData::default()
+                    }),
+                    read_range: Some(proto_range_id(i as i64, 1, 0)),
+                    range_end: i + 1 == CHUNK_COUNT,
+                })
+                .collect();
+            connect_tx.send(Ok(initial)).await?;
+
+            let (transport, mut readers) = ObjectDescriptorTransport::new(
+                connector,
+                vec![ReadRange::segment(0, CHUNK_COUNT as u64)],
+            )
+            .await?;
+
+            // Drive the single-threaded worker runtime until the worker has queued 100 chunks
+            // and is parked waiting on `send()` for the 101st (`range_end: true`) chunk.
+            for _ in 0..16 {
+                tokio::task::yield_now().await;
+            }
+            // Confirm the worker is indeed parked (not pulling new responses from `connect_rx`):
+            connect_tx.try_send(Ok(BidiReadObjectResponse::default()))?;
+            for _ in 0..8 {
+                tokio::task::yield_now().await;
+            }
+            assert!(
+                connect_tx
+                    .try_send(Ok(BidiReadObjectResponse::default()))
+                    .is_err(),
+                "worker should be blocked on send() for the 101st chunk"
+            );
+
+            anyhow::Ok((transport, readers.pop().unwrap(), connect_tx))
+        })?;
+
+        // Shut down the worker while the 101st (`range_end: true`) chunk is still waiting to enqueue.
+        worker_rt.shutdown_timeout(Duration::from_secs(5));
+
+        let reader_rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        reader_rt.block_on(async {
+            // Drain the 100 buffered chunks.
+            let mut received = Vec::with_capacity(READER_CHANNEL_CAPACITY);
+            for _ in 0..READER_CHANNEL_CAPACITY {
+                let chunk = reader
+                    .next()
+                    .await
+                    .transpose()?
+                    .expect("expected all 100 buffered chunks");
+                received.extend_from_slice(&chunk);
+            }
+            let expected: Vec<u8> = (0..READER_CHANNEL_CAPACITY)
+                .map(|i| (i % 251) as u8)
+                .collect();
+            assert_eq!(received, expected);
+
+            // The 101st chunk was never enqueued, so the reader MUST report an interruption error,
+            // NOT silent EOF.
+            let err =
+                reader.next().await.transpose().expect_err(
+                    "dropped worker before final chunk enqueued must yield error, not EOF",
+                );
+            assert!(err.is_io(), "{err:?}");
+            let source = err.source().and_then(|e| e.downcast_ref::<ReadError>());
+            assert!(
+                matches!(source, Some(ReadError::UnrecoverableBidiReadInterrupt(e)) if e.is_io()),
+                "{err:?}"
+            );
+            assert!(reader.next().await.is_none());
+
+            anyhow::Ok(())
+        })
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn full_reader_blocks_sibling_until_consumed() -> anyhow::Result<()> {
+        use std::time::Duration;
+
+        const OVERFLOW_CHUNKS: usize = READER_CHANNEL_CAPACITY + 1;
+        let (connector, test_context) = BidiTestContext::new();
+        test_context.connect_tx.send(Ok(base_response())).await?;
+
+        let (_transport, mut readers) = ObjectDescriptorTransport::new(
+            connector,
+            vec![
+                ReadRange::segment(0, OVERFLOW_CHUNKS as u64),
+                ReadRange::segment(1000, 5),
+            ],
+        )
+        .await?;
+        let mut reader_b = readers.pop().unwrap();
+        let mut reader_a = readers.pop().unwrap();
+
+        let mut ranges: Vec<ObjectRangeData> = (0..OVERFLOW_CHUNKS)
+            .map(|i| ObjectRangeData {
+                checksummed_data: Some(ChecksummedData {
+                    content: bytes::Bytes::from(vec![(i % 251) as u8]),
+                    ..ChecksummedData::default()
+                }),
+                read_range: Some(proto_range_id(i as i64, 1, 0)),
+                range_end: i + 1 == OVERFLOW_CHUNKS,
+            })
+            .collect();
+        ranges.push(ObjectRangeData {
+            checksummed_data: Some(ChecksummedData {
+                content: bytes::Bytes::from_static(b"hello"),
+                ..ChecksummedData::default()
+            }),
+            read_range: Some(proto_range_id(1000, 5, 1)),
+            range_end: true,
+        });
+        test_context
+            .connect_tx
+            .send(Ok(BidiReadObjectResponse {
+                object_data_ranges: ranges,
+                ..BidiReadObjectResponse::default()
+            }))
+            .await?;
+
+        // Sibling B must be blocked by shared-stream backpressure while A's 100-msg queue is full.
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), reader_b.next())
+                .await
+                .is_err(),
+            "sibling B should wait while A's bounded queue is full"
+        );
+
+        // Consuming one chunk from A frees a slot for A's 101st chunk and unblocks B.
+        let first_a = reader_a.next().await.transpose()?;
+        assert_eq!(first_a, Some(bytes::Bytes::from(vec![0u8])));
+
+        let got_b = tokio::time::timeout(Duration::from_secs(2), reader_b.next())
+            .await
+            .expect("consuming A should unblock B")
+            .transpose()?;
+        assert_eq!(got_b, Some(bytes::Bytes::from_static(b"hello")));
+        assert!(reader_b.next().await.transpose()?.is_none());
+
+        // Drain the rest of A and confirm clean EOF.
+        let mut rest_a = Vec::new();
+        while let Some(chunk) = reader_a.next().await.transpose()? {
+            rest_a.extend_from_slice(&chunk);
+        }
+        let expected_rest: Vec<u8> = (1..OVERFLOW_CHUNKS).map(|i| (i % 251) as u8).collect();
+        assert_eq!(rest_a, expected_rest);
+
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn dropping_full_reader_unblocks_sibling_and_excludes_from_reconnect()
+    -> anyhow::Result<()> {
+        use crate::storage::bidi::tests::redirect_status;
+        use std::time::Duration;
+
+        const OVERFLOW_CHUNKS: usize = READER_CHANNEL_CAPACITY + 1;
+
+        let (stream1_tx, stream1_rx) = channel::<TonicResult<BidiReadObjectResponse>>(8);
+        let (stream2_tx, stream2_rx) = channel::<TonicResult<BidiReadObjectResponse>>(8);
+        let receivers = Arc::new(Mutex::new(Vec::<Receiver<BidiReadObjectRequest>>::new()));
+        let save1 = receivers.clone();
+        let save2 = receivers.clone();
+
+        let mut mock = MockTestClient::new();
+        let mut seq = mockall::Sequence::new();
+        mock.expect_start()
+            .once()
+            .in_sequence(&mut seq)
+            .return_once(move |_, _, rx, _, _, _| {
+                save1.lock().expect("never poisoned").push(rx);
+                Ok(Ok(TonicResponse::from(stream1_rx)))
+            });
+        mock.expect_start()
+            .once()
+            .in_sequence(&mut seq)
+            .return_once(move |_, _, rx, _, _, _| {
+                save2.lock().expect("never poisoned").push(rx);
+                Ok(Ok(TonicResponse::from(stream2_rx)))
+            });
+        let connector = mock_connector(mock);
+
+        stream1_tx.send(Ok(base_response())).await?;
+
+        let (_transport, mut readers) = ObjectDescriptorTransport::new(
+            connector,
+            vec![ReadRange::segment(0, 200), ReadRange::segment(1000, 20)],
+        )
+        .await?;
+        let mut reader_b = readers.pop().unwrap();
+        let reader_a = readers.pop().unwrap();
+
+        // Fill A's 100-message queue + 1 pending chunk, followed by B's first 5 bytes.
+        let mut ranges: Vec<ObjectRangeData> = (0..OVERFLOW_CHUNKS)
+            .map(|i| ObjectRangeData {
+                checksummed_data: Some(ChecksummedData {
+                    content: bytes::Bytes::from(vec![b'a']),
+                    ..ChecksummedData::default()
+                }),
+                read_range: Some(proto_range_id(i as i64, 1, 0)),
+                range_end: false,
+            })
+            .collect();
+        ranges.push(ObjectRangeData {
+            checksummed_data: Some(ChecksummedData {
+                content: bytes::Bytes::from_static(b"01234"),
+                ..ChecksummedData::default()
+            }),
+            read_range: Some(proto_range_id(1000, 5, 1)),
+            range_end: false,
+        });
+        stream1_tx
+            .send(Ok(BidiReadObjectResponse {
+                object_data_ranges: ranges,
+                ..BidiReadObjectResponse::default()
+            }))
+            .await?;
+
+        // Confirm B is blocked while A is full and alive.
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), reader_b.next())
+                .await
+                .is_err(),
+            "sibling B should wait while A is full and alive"
+        );
+
+        // Dropping A must unblock B immediately.
+        drop(reader_a);
+        let chunk1 = tokio::time::timeout(Duration::from_secs(2), reader_b.next())
+            .await
+            .expect("dropping A should immediately unblock B")
+            .transpose()?;
+        assert_eq!(chunk1, Some(bytes::Bytes::from_static(b"01234")));
+
+        // Another frame for cancelled A on the same stream must NOT trigger "unknown read id",
+        // and B's next frame must be delivered normally.
+        stream1_tx
+            .send(Ok(BidiReadObjectResponse {
+                object_data_ranges: vec![
+                    ObjectRangeData {
+                        checksummed_data: Some(ChecksummedData {
+                            content: bytes::Bytes::from_static(b"aaaaa"),
+                            ..ChecksummedData::default()
+                        }),
+                        read_range: Some(proto_range_id(OVERFLOW_CHUNKS as i64, 5, 0)),
+                        range_end: false,
+                    },
+                    ObjectRangeData {
+                        checksummed_data: Some(ChecksummedData {
+                            content: bytes::Bytes::from_static(b"56789"),
+                            ..ChecksummedData::default()
+                        }),
+                        read_range: Some(proto_range_id(1005, 5, 1)),
+                        range_end: false,
+                    },
+                ],
+                ..BidiReadObjectResponse::default()
+            }))
+            .await?;
+
+        let chunk2 = tokio::time::timeout(Duration::from_secs(2), reader_b.next())
+            .await
+            .expect("B should receive next chunk after frame for cancelled A")
+            .transpose()?;
+        assert_eq!(chunk2, Some(bytes::Bytes::from_static(b"56789")));
+
+        // Prepare reconnect response with the remaining 10 bytes for B.
+        let mut reconnect_initial = base_response();
+        reconnect_initial.object_data_ranges = vec![ObjectRangeData {
+            checksummed_data: Some(ChecksummedData {
+                content: bytes::Bytes::from_static(b"abcdefghij"),
+                ..ChecksummedData::default()
+            }),
+            read_range: Some(proto_range_id(1010, 10, 1)),
+            range_end: true,
+        }];
+        stream2_tx.send(Ok(reconnect_initial)).await?;
+
+        // Trigger reconnect via redirect status.
+        stream1_tx.send(Err(redirect_status("redirect-01"))).await?;
+
+        let chunk3 = tokio::time::timeout(Duration::from_secs(2), reader_b.next())
+            .await
+            .expect("B should complete after reconnect")
+            .transpose()?;
+        assert_eq!(chunk3, Some(bytes::Bytes::from_static(b"abcdefghij")));
+        assert!(reader_b.next().await.transpose()?.is_none());
+
+        // Inspect the reconnect request: cancelled A MUST NOT be resent, and B's progress
+        // must be exact (offset 1010, length 10, read_id 1).
+        let mut reconnect_rx = {
+            let mut guard = receivers.lock().expect("never poisoned");
+            assert_eq!(guard.len(), 2, "expected initial and reconnect streams");
+            guard.pop().unwrap()
+        };
+        let resumed = reconnect_rx
+            .recv()
+            .await
+            .expect("expected reconnect initial request");
+        assert_eq!(
+            resumed.read_ranges,
+            vec![proto_range_id(1010, 10, 1)],
+            "cancelled range A must not be resent on reconnect: {resumed:?}"
+        );
+
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn close_readers_notifies_full_reader_without_blocking_worker() -> anyhow::Result<()> {
+        use std::error::Error as _;
+        use std::time::Duration;
+
+        let (connector, test_context) = BidiTestContext::new();
+        test_context.connect_tx.send(Ok(base_response())).await?;
+
+        let (transport, mut readers) =
+            ObjectDescriptorTransport::new(connector, vec![ReadRange::segment(0, 200)]).await?;
+        let mut reader_a = readers.pop().unwrap();
+
+        // Fill A's 100-message queue completely without draining it.
+        let chunks: Vec<ObjectRangeData> = (0..READER_CHANNEL_CAPACITY)
+            .map(|i| ObjectRangeData {
+                checksummed_data: Some(ChecksummedData {
+                    content: bytes::Bytes::from(vec![(i % 251) as u8]),
+                    ..ChecksummedData::default()
+                }),
+                read_range: Some(proto_range_id(i as i64, 1, 0)),
+                range_end: false,
+            })
+            .collect();
+        test_context
+            .connect_tx
+            .send(Ok(BidiReadObjectResponse {
+                object_data_ranges: chunks,
+                ..BidiReadObjectResponse::default()
+            }))
+            .await?;
+
+        // Fail the stream with an unrecoverable error while A's 100-message queue is full.
+        test_context
+            .connect_tx
+            .send(Err(Status::permission_denied("stream failed")))
+            .await?;
+
+        // `close_readers` must finish immediately without waiting for A's full queue to drain,
+        // allowing the worker to drop `connect_rx` and enter the post-failure `requests.recv()` loop.
+        tokio::time::timeout(Duration::from_secs(2), test_context.connect_tx.closed())
+            .await
+            .expect("worker blocked in close_readers on full reader queue");
+
+        // While A is STILL completely full and unconsumed, issuing a new read_range MUST
+        // receive the error promptly via the post-failure `requests.recv()` loop.
+        let mut later = transport.read_range(ReadRange::segment(500, 10)).await;
+        let err = tokio::time::timeout(Duration::from_secs(2), later.next())
+            .await
+            .expect("post-failure read_range blocked while A's queue was full")
+            .transpose()
+            .expect_err("later read after stream failure must error");
+        let source = err.source().and_then(|e| e.downcast_ref::<ReadError>());
+        assert!(
+            matches!(
+                source,
+                Some(ReadError::UnrecoverableBidiReadInterrupt(e)) if e.status().is_some()
+            ),
+            "{err:?}"
+        );
+
+        // Now drain A: all 100 queued chunks come out first, followed by the terminal error.
+        let mut received = Vec::with_capacity(READER_CHANNEL_CAPACITY);
+        for _ in 0..READER_CHANNEL_CAPACITY {
+            let chunk = reader_a
+                .next()
+                .await
+                .transpose()?
+                .expect("expected all 100 queued chunks before terminal error");
+            received.extend_from_slice(&chunk);
+        }
+        let expected: Vec<u8> = (0..READER_CHANNEL_CAPACITY)
+            .map(|i| (i % 251) as u8)
+            .collect();
+        assert_eq!(received, expected);
+
+        let err = reader_a
+            .next()
+            .await
+            .transpose()
+            .expect_err("full reader must receive terminal error after draining queued chunks");
+        let source = err.source().and_then(|e| e.downcast_ref::<ReadError>());
+        assert!(
+            matches!(
+                source,
+                Some(ReadError::UnrecoverableBidiReadInterrupt(e)) if e.status().is_some()
+            ),
+            "{err:?}"
+        );
+        assert!(reader_a.next().await.is_none());
+
         Ok(())
     }
 

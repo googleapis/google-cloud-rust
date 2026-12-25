@@ -18,86 +18,95 @@ use crate::google::storage::v2::{ChecksummedData, ReadRange as ProtoRange};
 use crate::model_ext::RequestedRange;
 use std::sync::Arc;
 use tokio::sync::mpsc::Sender;
+use tokio::sync::oneshot;
 
 type ReadResult<T> = std::result::Result<T, ReadError>;
 
+/// A closed range stays in the worker's map until its last frame or a
+/// reconnect, so late frames for a dropped reader are not unknown IDs.
 #[derive(Debug)]
-pub(crate) struct ActiveRead {
-    state: RemainingRange,
-    sender: Sender<ReadResult<bytes::Bytes>>,
+pub(crate) enum ActiveRead {
+    Open {
+        range: RemainingRange,
+        sender: Sender<bytes::Bytes>,
+        terminal: oneshot::Sender<ReadResult<()>>,
+    },
+    Closed,
 }
 
 impl ActiveRead {
     pub(super) fn new(
-        sender: Sender<ReadResult<bytes::Bytes>>,
+        sender: Sender<bytes::Bytes>,
+        terminal: oneshot::Sender<ReadResult<()>>,
         requested_range: RequestedRange,
     ) -> Self {
-        Self {
+        Self::Open {
+            range: RemainingRange::Requested(requested_range),
             sender,
-            state: RemainingRange::Requested(requested_range),
+            terminal,
         }
     }
 
-    pub(super) fn handle_data(
+    pub(super) async fn handle_data(
         &mut self,
         data: Option<ChecksummedData>,
         received_range: ProtoRange,
         end: bool,
-    ) -> ReadResult<Handler> {
-        self.state.update(received_range)?;
-        let Some(data) = data else {
-            self.state.handle_empty(end)?;
-            return Ok(Handler(InnerHandler::NoData));
+    ) -> ReadResult<()> {
+        let Self::Open { range, sender, .. } = self else {
+            return Ok(());
         };
-        if let Some(want) = data.crc32c {
-            let got = crc32c::crc32c(&data.content);
-            if want != got {
-                return Err(ReadError::ChecksumMismatch(ChecksumMismatch::Crc32c {
-                    got,
-                    want,
-                }));
+        if sender.is_closed() {
+            *self = Self::Closed;
+            return Ok(());
+        }
+        range.update(received_range)?;
+        if let Some(data) = data {
+            if let Some(want) = data.crc32c {
+                let got = crc32c::crc32c(&data.content);
+                if want != got {
+                    return Err(ReadError::ChecksumMismatch(ChecksumMismatch::Crc32c {
+                        got,
+                        want,
+                    }));
+                }
             }
-        };
-        Ok(Handler(InnerHandler::Send(
-            self.sender.clone(),
-            data.content,
-        )))
+            // Never commit success while the last chunk is waiting for capacity.
+            if sender.send(data.content).await.is_err() {
+                *self = Self::Closed;
+                return Ok(());
+            }
+        } else {
+            range.handle_empty(end)?;
+        }
+        if end {
+            self.finish(Ok(()));
+        }
+        Ok(())
     }
 
-    pub(super) async fn interrupted(&mut self, error: Arc<crate::Error>) {
-        if let Err(e) = self
-            .sender
-            .send(Err(ReadError::UnrecoverableBidiReadInterrupt(error)))
-            .await
+    pub(super) fn interrupted(&mut self, error: Arc<crate::Error>) {
+        self.finish(Err(ReadError::UnrecoverableBidiReadInterrupt(error)));
+    }
+
+    fn finish(&mut self, result: ReadResult<()>) {
+        if let Self::Open {
+            sender, terminal, ..
+        } = std::mem::replace(self, Self::Closed)
         {
-            tracing::error!("cannot notify reader (dropped?) about: {e:?}");
-        }
-    }
-
-    pub(super) fn as_proto(&self, id: i64) -> ProtoRange {
-        self.state.as_proto(id)
-    }
-}
-
-#[derive(Debug)]
-pub struct Handler(InnerHandler);
-impl Handler {
-    pub async fn send(self) {
-        match self.0 {
-            InnerHandler::NoData => {}
-            InnerHandler::Send(tx, data) => {
-                // Ignore errors, the application can drop the reader (which
-                // holds the other side of the `tx` channel) at any time.
-                let _ = tx.send(Ok(data)).await;
+            if let Err(Err(e)) = terminal.send(result) {
+                tracing::error!("cannot notify reader (dropped?) about: {e:?}");
             }
+            drop(sender);
         }
     }
-}
 
-#[derive(Debug)]
-enum InnerHandler {
-    NoData,
-    Send(Sender<ReadResult<bytes::Bytes>>, bytes::Bytes),
+    pub(super) fn as_proto(&self, id: i64) -> Option<ProtoRange> {
+        match self {
+            Self::Open { range, sender, .. } if !sender.is_closed() => Some(range.as_proto(id)),
+            _ => None,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -111,35 +120,96 @@ mod tests {
     #[tokio::test]
     async fn normal() -> anyhow::Result<()> {
         let (tx, mut rx) = tokio::sync::mpsc::channel(1);
+        let (terminal_tx, mut terminal_rx) = oneshot::channel();
         let requested = ReadRange::all().0;
-        let mut range = ActiveRead::new(tx, requested);
+        let mut range = ActiveRead::new(tx, terminal_tx, requested);
         let response = proto_range(0, 25);
         let content = String::from_iter((0..25).map(|_| '0'));
         let data = ChecksummedData {
             content: bytes::Bytes::from_owner(content.clone()),
             ..ChecksummedData::default()
         };
-        let handler = range.handle_data(Some(data), response, false)?;
-        assert_eq!(range.as_proto(0), proto_range(25, 0));
-        assert!(
-            matches!(handler, Handler(InnerHandler::Send(_, ref data)) if *data == content),
-            "{handler:?}"
-        );
-        handler.send().await;
+        range.handle_data(Some(data), response, false).await?;
+        assert_eq!(range.as_proto(0), Some(proto_range(25, 0)));
 
         let recv = rx.recv().await;
-        assert!(matches!(recv, Some(Ok(ref b)) if *b == content), "{recv:?}");
+        assert_eq!(recv, Some(bytes::Bytes::from_owner(content)));
+        assert!(matches!(
+            terminal_rx.try_recv(),
+            Err(oneshot::error::TryRecvError::Empty)
+        ));
 
-        rx.close();
         let response = proto_range(25, 25);
         let content = String::from_iter((0..25).map(|_| '1'));
         let data = ChecksummedData {
             content: bytes::Bytes::from_owner(content.clone()),
             crc32c: Some(crc32c::crc32c(content.as_bytes())),
         };
-        let _ = range.handle_data(Some(data), response, false)?;
-        assert_eq!(range.as_proto(0), proto_range(50, 0));
+        range.handle_data(Some(data), response, true).await?;
+        assert!(range.as_proto(0).is_none());
 
+        assert_eq!(rx.recv().await, Some(bytes::Bytes::from_owner(content)));
+        assert!(rx.recv().await.is_none());
+        assert!(matches!(terminal_rx.await, Ok(Ok(()))));
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn closed_reader_cancels_active_read() -> anyhow::Result<()> {
+        let (tx, rx) = tokio::sync::mpsc::channel(1);
+        let (terminal_tx, mut terminal_rx) = oneshot::channel();
+        let mut range = ActiveRead::new(tx, terminal_tx, ReadRange::segment(0, 100).0);
+        assert_eq!(range.as_proto(0), Some(proto_range(0, 100)));
+        assert!(matches!(
+            terminal_rx.try_recv(),
+            Err(oneshot::error::TryRecvError::Empty)
+        ));
+
+        drop(rx);
+        assert_eq!(range.as_proto(0), None);
+        assert!(matches!(
+            terminal_rx.try_recv(),
+            Err(oneshot::error::TryRecvError::Empty)
+        ));
+
+        // Deliver an empty end frame that would otherwise return `ShortRead` to
+        // verify the `sender.is_closed()` fast path skips range validation.
+        range.handle_data(None, proto_range(0, 0), true).await?;
+        assert!(matches!(
+            terminal_rx.try_recv(),
+            Err(oneshot::error::TryRecvError::Closed)
+        ));
+        assert_eq!(range.as_proto(0), None);
+
+        Ok(())
+    }
+
+    #[test_case::test_case(false; "intermediate_chunk")]
+    #[test_case::test_case(true; "final_chunk")]
+    #[tokio::test]
+    async fn drop_while_sending_releases_terminal(end: bool) -> anyhow::Result<()> {
+        let (tx, rx) = tokio::sync::mpsc::channel(1);
+        tx.send(bytes::Bytes::from_static(b"0")).await?;
+        let (terminal_tx, mut terminal_rx) = oneshot::channel();
+        let mut range = ActiveRead::new(tx, terminal_tx, ReadRange::all().0);
+        let data = ChecksummedData {
+            content: bytes::Bytes::from_static(b"1"),
+            ..ChecksummedData::default()
+        };
+        // Poll once to block on the full queue, without scheduler timing assumptions.
+        let mut send = std::pin::pin!(range.handle_data(Some(data), proto_range(0, 1), end));
+        assert!(futures::poll!(&mut send).is_pending());
+        drop(rx);
+        assert!(matches!(
+            terminal_rx.try_recv(),
+            Err(oneshot::error::TryRecvError::Empty)
+        ));
+        send.await?;
+        assert!(matches!(
+            terminal_rx.try_recv(),
+            Err(oneshot::error::TryRecvError::Closed)
+        ));
         Ok(())
     }
 
@@ -148,10 +218,11 @@ mod tests {
         // An empty response, that is also the end of the range, while the
         // range has a known, non-zero number of bytes remaining is a problem.
         let (tx, _rx) = tokio::sync::mpsc::channel(1);
+        let (terminal_tx, _terminal_rx) = oneshot::channel();
         let requested = ReadRange::segment(0, 100).0;
-        let mut range = ActiveRead::new(tx, requested);
+        let mut range = ActiveRead::new(tx, terminal_tx, requested);
         let response = proto_range(0, 0);
-        let result = range.handle_data(None, response, true);
+        let result = range.handle_data(None, response, true).await;
         assert!(
             matches!(result, Err(ReadError::ShortRead(ref l)) if *l == 100),
             "result={result:?} {range:?}"
@@ -161,27 +232,31 @@ mod tests {
 
     #[tokio::test]
     async fn harmless_empty_read() -> anyhow::Result<()> {
-        let (tx, _rx) = tokio::sync::mpsc::channel(1);
+        let (tx, mut rx) = tokio::sync::mpsc::channel(1);
+        let (terminal_tx, terminal_rx) = oneshot::channel();
         let requested = ReadRange::offset(100).0;
-        let mut range = ActiveRead::new(tx, requested);
+        let mut range = ActiveRead::new(tx, terminal_tx, requested);
         let proto_range = ProtoRange {
             read_offset: 100,
             read_length: 0,
             read_id: 0,
         };
-        let handler = range.handle_data(None, proto_range, false)?;
-        assert!(
-            matches!(handler, Handler(InnerHandler::NoData)),
-            "{handler:?}"
-        );
-        handler.send().await; // Just for coverage, it is a no-op.
+        range.handle_data(None, proto_range, false).await?;
+        assert!(matches!(
+            rx.try_recv(),
+            Err(tokio::sync::mpsc::error::TryRecvError::Empty)
+        ));
+        range.handle_data(None, proto_range, true).await?;
+        assert!(rx.recv().await.is_none());
+        assert!(matches!(terminal_rx.await, Ok(Ok(()))));
         Ok(())
     }
 
     #[tokio::test]
     async fn checksum_mismatch() -> anyhow::Result<()> {
         let (tx, _rx) = tokio::sync::mpsc::channel(1);
-        let mut range = ActiveRead::new(tx, ReadRange::all().0);
+        let (terminal_tx, _terminal_rx) = oneshot::channel();
+        let mut range = ActiveRead::new(tx, terminal_tx, ReadRange::all().0);
         let proto_range = ProtoRange {
             read_offset: 0,
             read_length: 25,
@@ -195,6 +270,7 @@ mod tests {
         };
         let err = range
             .handle_data(Some(data), proto_range, false)
+            .await
             .unwrap_err();
         assert!(
             matches!(err, ReadError::ChecksumMismatch(ChecksumMismatch::Crc32c {ref got, ..}) if *got == actual),
@@ -206,7 +282,8 @@ mod tests {
     #[tokio::test]
     async fn offset_mismatch() -> anyhow::Result<()> {
         let (tx, _rx) = tokio::sync::mpsc::channel(1);
-        let mut range = ActiveRead::new(tx, ReadRange::all().0);
+        let (terminal_tx, _terminal_rx) = oneshot::channel();
+        let mut range = ActiveRead::new(tx, terminal_tx, ReadRange::all().0);
         let proto_range = ProtoRange {
             read_offset: 25,
             read_length: 25,
@@ -219,6 +296,7 @@ mod tests {
         };
         let err = range
             .handle_data(Some(data), proto_range, false)
+            .await
             .unwrap_err();
         assert!(
             matches!(err, ReadError::InvalidBidiStreamingReadResponse(_)),
@@ -230,12 +308,13 @@ mod tests {
     #[tokio::test]
     async fn interrupted() {
         let (tx, mut rx) = tokio::sync::mpsc::channel(1);
+        let (terminal_tx, terminal_rx) = oneshot::channel();
         let requested = ReadRange::all().0;
-        let mut range = ActiveRead::new(tx, requested);
+        let mut range = ActiveRead::new(tx, terminal_tx, requested);
         let error = Arc::new(permanent_error());
-        range.interrupted(error.clone()).await;
-        let got = rx
-            .recv()
+        range.interrupted(error.clone());
+        assert!(rx.recv().await.is_none());
+        let got = terminal_rx
             .await
             .expect("the active reader propagates error messages")
             .unwrap_err();
@@ -244,11 +323,14 @@ mod tests {
             "{got:?}"
         );
 
-        // Sending errors on closed stream does not panic and gets logged.
+        // Sending errors on dropped/closed terminal channel does not panic and gets logged.
+        let (tx2, _rx2) = tokio::sync::mpsc::channel(1);
+        let (terminal_tx2, mut terminal_rx2) = oneshot::channel();
+        let mut range2 = ActiveRead::new(tx2, terminal_tx2, ReadRange::all().0);
         let capture = CaptureEvents::new();
         let _guard = tracing::subscriber::set_default(capture.clone());
-        rx.close();
-        range.interrupted(error.clone()).await;
+        terminal_rx2.close();
+        range2.interrupted(error);
         let events = capture.events();
         let got = events
             .iter()
