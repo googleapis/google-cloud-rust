@@ -31,8 +31,8 @@ ergonomic wrappers, trait implementations, and custom logic (like
   - `src/control/`: Implementations for the control plane client.
   - `src/generated/` & `src/google/`: Auto-generated protobuf code (do not edit
     directly).
-  - `src/stub/`: Defines traits and structures for mocking client interactions
-    during tests.
+  - `stub` (module in `src/lib.rs`): Defines traits and structures for mocking
+    client interactions during tests.
 - **`tests/`**: Contains unit and integration tests (e.g., `mocking.rs`,
   `binding.rs`, `grpc_mock_idempotency.rs`).
   - **`tests/scenarios/`**: A standalone binary package (`storage-scenarios`)
@@ -90,8 +90,9 @@ cargo run --release --package storage-scenarios -- --bucket-name <BUCKET_NAME> [
   share one `x-goog-gcs-idempotency-token`.
   `google.storage.control.v2.StorageControl` RPCs do not use the hook.
 - **Mocking Strategy:** The library provides robust mocking capabilities for
-  developers using the crate. The `src/stub/` module defines traits that can be
-  implemented or mocked using `mockall` to simulate GCP behavior in unit tests.
+  developers using the crate. The `stub` module in `src/lib.rs` defines traits
+  that can be implemented or mocked using `mockall` to simulate GCP behavior in
+  unit tests.
 - **Networking & Crypto:** The `default-rustls-provider` feature is enabled by
   default, using `aws-lc-rs` for TLS.
 - **Configuration Defaults:** The `Storage` client provides a `builder()`
