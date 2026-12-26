@@ -22,21 +22,22 @@ use crate::model_ext::RequestedRange;
 /// arrives, they must be usable to resume connections.
 impl RequestedRange {
     pub fn as_proto(&self, id: i64) -> ProtoRange {
+        // Clamping is safe, see `ReadObjectRequest::with_range()`.
         match self {
             Self::Offset(o) => ProtoRange {
                 read_id: id,
-                read_offset: *o as i64,
+                read_offset: (*o).clamp(0, i64::MAX as u64) as i64,
                 ..ProtoRange::default()
             },
             Self::Tail(o) => ProtoRange {
                 read_id: id,
-                read_offset: -(*o as i64),
+                read_offset: -((*o).clamp(0, i64::MAX as u64) as i64),
                 ..ProtoRange::default()
             },
             Self::Segment { offset, limit } => ProtoRange {
                 read_id: id,
-                read_offset: *offset as i64,
-                read_length: *limit as i64,
+                read_offset: (*offset).clamp(0, i64::MAX as u64) as i64,
+                read_length: (*limit).clamp(0, i64::MAX as u64) as i64,
             },
         }
     }
@@ -53,6 +54,9 @@ mod tests {
     #[test_case(ReadRange::head(100).0, ProtoRange { read_offset: 0, read_length: 100, ..ProtoRange::default()})]
     #[test_case(ReadRange::tail(100).0, ProtoRange { read_offset: -100, ..ProtoRange::default()})]
     #[test_case(ReadRange::segment(100, 50).0, ProtoRange { read_offset: 100, read_length: 50, ..ProtoRange::default()})]
+    #[test_case(ReadRange::offset(u64::MAX).0, ProtoRange { read_offset: i64::MAX, ..ProtoRange::default()})]
+    #[test_case(ReadRange::tail(1 << 63).0, ProtoRange { read_offset: -i64::MAX, ..ProtoRange::default()})]
+    #[test_case(ReadRange::segment(u64::MAX, u64::MAX).0, ProtoRange { read_offset: i64::MAX, read_length: i64::MAX, ..ProtoRange::default()})]
     fn as_proto(input: RequestedRange, want: ProtoRange) {
         let mut want = want;
         want.read_id = 123456;
