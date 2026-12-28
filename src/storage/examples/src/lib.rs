@@ -23,7 +23,8 @@ use google_cloud_gax::options::RequestOptionsBuilder;
 use google_cloud_gax::paginator::ItemPaginator as _;
 use google_cloud_gax::throttle_result::ThrottleResult;
 use google_cloud_gax::{
-    exponential_backoff::ExponentialBackoffBuilder, retry_policy::RetryPolicyExt,
+    exponential_backoff::{ExponentialBackoff, ExponentialBackoffBuilder},
+    retry_policy::RetryPolicyExt,
     retry_state::RetryState,
 };
 use google_cloud_storage::client::{Storage, StorageControl};
@@ -851,23 +852,46 @@ pub async fn run_client_examples(buckets: &mut Vec<String>) -> anyhow::Result<()
     Ok(())
 }
 
-async fn control_client() -> anyhow::Result<StorageControl> {
-    // Avoid creating more than one bucket every 2 seconds:
-    //     https://cloud.google.com/storage/quotas
+/// Returns an exponential backoff policy suitable for integration tests that
+/// create, mutate, or delete buckets under GCS project-level rate limits.
+///
+/// GCS enforces project-level rate limits on bucket creation (at most one
+/// bucket every 2 seconds) and bucket mutations (at most once per second):
+/// <https://cloud.google.com/storage/quotas>
+pub fn test_backoff_policy() -> ExponentialBackoff {
     const BUCKET_CREATION_DELAY: Duration = Duration::from_secs(2);
-    // Avoid mutating a bucket more than once per second:
-    //     https://cloud.google.com/storage/quotas
     const BUCKET_MUTATION_DELAY: Duration = Duration::from_secs(1);
 
-    // Use a longer than normal initial backoff, to better handle rate limit
-    // errors.
-    let backoff = ExponentialBackoffBuilder::new()
+    // Use a longer than normal initial backoff to handle bucket creation and
+    // mutation rate limit errors.
+    ExponentialBackoffBuilder::new()
         .with_initial_delay(std::cmp::max(BUCKET_CREATION_DELAY, BUCKET_MUTATION_DELAY))
         .with_maximum_delay(Duration::from_secs(60))
-        .build()?;
+        .build()
+        .expect("static backoff policy configuration should succeed")
+}
 
+/// Returns a retry policy suitable for integration tests that create, mutate,
+/// or delete buckets against a shared CI project.
+///
+/// Uses a time limit rather than a small attempt count so transient
+/// `RESOURCE_EXHAUSTED` bursts from concurrent CI runs can back off and
+/// succeed while permanent errors still fail immediately.
+pub fn test_retry_policy() -> impl RetryPolicy {
+    RetryableErrors.with_time_limit(Duration::from_secs(300))
+}
+
+/// Returns a [`StorageControl`] client builder pre-configured with
+/// [`test_backoff_policy()`] and [`test_retry_policy()`].
+pub fn test_control_builder() -> google_cloud_storage::builder::storage_control::ClientBuilder {
+    StorageControl::builder()
+        .with_backoff_policy(test_backoff_policy())
+        .with_retry_policy(test_retry_policy())
+}
+
+async fn control_client() -> anyhow::Result<StorageControl> {
     let control = StorageControl::builder()
-        .with_backoff_policy(backoff)
+        .with_backoff_policy(test_backoff_policy())
         .with_retry_policy(
             // Retry all errors, the examples are tested with on newly created
             // buckets, using a static configuration. Most likely the errors are
@@ -920,7 +944,7 @@ async fn create_bucket_kms_key(
 
 pub async fn create_test_bucket() -> anyhow::Result<(StorageControl, Bucket)> {
     let project_id = std::env::var("GOOGLE_CLOUD_PROJECT")?;
-    let client = client_for_create_bucket().await?;
+    let client = test_control_builder().with_tracing().build().await?;
     cleanup_stale_buckets(&client, &project_id).await;
 
     let bucket_id = crate::random_bucket_id();
@@ -951,7 +975,7 @@ pub async fn create_test_hns_bucket_in_location(
     location: &str,
 ) -> anyhow::Result<(StorageControl, Bucket)> {
     let project_id = std::env::var("GOOGLE_CLOUD_PROJECT")?;
-    let client = client_for_create_bucket().await?;
+    let client = test_control_builder().with_tracing().build().await?;
     cleanup_stale_buckets(&client, &project_id).await;
 
     let bucket_id = crate::random_bucket_id();
@@ -979,7 +1003,7 @@ pub async fn create_test_hns_bucket_in_location(
 
 pub async fn create_test_rapid_bucket() -> anyhow::Result<(StorageControl, Bucket)> {
     let project_id = std::env::var("GOOGLE_CLOUD_PROJECT")?;
-    let client = client_for_create_bucket().await?;
+    let client = test_control_builder().with_tracing().build().await?;
     cleanup_stale_buckets(&client, &project_id).await;
 
     let (_, create) = create_rapid_bucket(&client, &project_id).await?;
@@ -1041,6 +1065,9 @@ async fn create_rapid_bucket_in_zones(
                         UniformBucketLevelAccess::new().set_enabled(true),
                     )),
             )
+            // Limit attempts per zone so zonal stockout errors fall back to
+            // the next candidate zone quickly instead of retrying one zone for
+            // the full time limit.
             .with_retry_policy(RetryableErrors.with_attempt_limit(5))
             .with_idempotency(true)
             .send()
@@ -1061,22 +1088,6 @@ async fn create_rapid_bucket_in_zones(
     Err(last_error
         .map(anyhow::Error::from)
         .unwrap_or_else(|| anyhow::anyhow!("no candidate zones available")))
-}
-
-async fn client_for_create_bucket() -> anyhow::Result<StorageControl> {
-    let client = StorageControl::builder()
-        .with_tracing()
-        .with_backoff_policy(
-            google_cloud_gax::exponential_backoff::ExponentialBackoffBuilder::new()
-                .with_initial_delay(Duration::from_secs(2))
-                .with_maximum_delay(Duration::from_secs(8))
-                .build()
-                .unwrap(),
-        )
-        .with_retry_policy(RetryableErrors.with_attempt_limit(5))
-        .build()
-        .await?;
-    Ok(client)
 }
 
 pub async fn cleanup_stale_buckets(client: &StorageControl, project_id: &str) {
