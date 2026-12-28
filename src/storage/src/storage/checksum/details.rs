@@ -61,6 +61,26 @@ pub fn validate(
     }
 }
 
+/// Combines two CRC32C checksums for adjacent byte streams where `len2` is
+/// the byte length of the second stream.
+#[cfg(any(google_cloud_unstable_storage_parallel_upload, test))]
+pub(crate) fn crc32c_combine(crc1: u32, crc2: u32, len2: u64) -> u32 {
+    crc32c_combine_with_step(crc1, crc2, len2, usize::MAX)
+}
+
+#[cfg(any(google_cloud_unstable_storage_parallel_upload, test))]
+fn crc32c_combine_with_step(mut crc1: u32, crc2: u32, mut len2: u64, max_step: usize) -> u32 {
+    if len2 == 0 {
+        return crc1;
+    }
+    let max_step_u64 = max_step as u64;
+    while len2 > max_step_u64 {
+        crc1 = crc32c::crc32c_combine(crc1, 0, max_step);
+        len2 -= max_step_u64;
+    }
+    crc32c::crc32c_combine(crc1, crc2, len2 as usize)
+}
+
 /// Computes a checksum or hash for [Cloud Storage] transfers.
 #[derive(Clone, Debug, Default)]
 pub struct Checksum {
@@ -540,5 +560,61 @@ mod tests {
         assert!(source.checksum.md5_hash.is_none());
 
         Ok(())
+    }
+
+    #[test]
+    fn crc32c_combine_zero_len() {
+        let want = crc32c::crc32c(&data());
+        assert_eq!(crc32c_combine(0, 0, 0), 0);
+        assert_eq!(crc32c_combine(want, 0, 0), want);
+        assert_eq!(crc32c_combine(want, 0x1234_5678, 0), want);
+    }
+
+    #[test]
+    fn crc32c_combine_identity_left() {
+        let input = data();
+        let want = crc32c::crc32c(&input);
+        assert_eq!(crc32c_combine(0, want, input.len() as u64), want);
+    }
+
+    #[test]
+    fn crc32c_combine_splits() {
+        let input = data();
+        let want = crc32c::crc32c(&input);
+
+        for split in [0, 1, 13, input.len() - 1, input.len()] {
+            let crc1 = crc32c::crc32c(&input[..split]);
+            let crc2 = crc32c::crc32c(&input[split..]);
+            assert_eq!(
+                crc32c_combine(crc1, crc2, (input.len() - split) as u64),
+                want,
+                "split={split}"
+            );
+        }
+
+        let mut combined = 0_u32;
+        for chunk in input.chunks(7) {
+            let chunk_crc = crc32c::crc32c(chunk);
+            combined = crc32c_combine(combined, chunk_crc, chunk.len() as u64);
+        }
+        assert_eq!(combined, want);
+    }
+
+    #[test]
+    fn crc32c_combine_with_step_matches_full() {
+        let input = data();
+        let want = crc32c::crc32c(&input);
+        let split = 11;
+        let crc1 = crc32c::crc32c(&input[..split]);
+        let crc2 = crc32c::crc32c(&input[split..]);
+        let len2 = (input.len() - split) as u64;
+
+        for max_step in [1, 5, 7] {
+            assert_eq!(
+                crc32c_combine_with_step(crc1, crc2, len2, max_step),
+                want,
+                "max_step={max_step}"
+            );
+        }
     }
 }

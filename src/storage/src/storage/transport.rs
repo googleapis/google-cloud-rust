@@ -1412,7 +1412,7 @@ mod tests {
         use crate::google::storage::v2::{
             AbortObjectWriteSessionRequest, BidiWriteSegmentRequest, BidiWriteSegmentResponse,
             ChecksummedData, CreateObjectWriteSessionRequest, FinalizeObjectWriteSessionRequest,
-            Object, ObjectWriteSession, ObjectWriteSessionSpec, Segment,
+            Object, ObjectChecksums, ObjectWriteSession, ObjectWriteSessionSpec, Segment,
         };
         use crate::model_ext::AbortSessionResponse;
         use crate::parallel_upload_session::ParallelUploadSession;
@@ -1510,12 +1510,13 @@ mod tests {
 
         #[tokio::test]
         async fn create_write_segment_and_finalize() -> anyhow::Result<()> {
+            let crc = crc32c::crc32c(b"hello");
             let mut want_write_body = grpc_frame(&BidiWriteSegmentRequest {
                 name: format!("{SESSION_NAME}/segments/1"),
                 write_offset: 0,
                 checksummed_data: Some(ChecksummedData {
                     content: bytes::Bytes::from_static(b"hello"),
-                    crc32c: None,
+                    crc32c: Some(crc),
                 }),
                 finish_write: false,
                 common_object_request_params: None,
@@ -1531,11 +1532,15 @@ mod tests {
                 segment: Some(Segment {
                     name: format!("{SESSION_NAME}/segments/1"),
                     size_bytes: 5,
-                    segment_crc32c: 42,
+                    segment_crc32c: crc,
                 }),
             };
             let want_finalize = FinalizeObjectWriteSessionRequest {
                 name: SESSION_NAME.to_string(),
+                final_object_checksums: Some(ObjectChecksums {
+                    crc32c: Some(crc),
+                    ..ObjectChecksums::default()
+                }),
                 total_segment_count: 1,
                 ..FinalizeObjectWriteSessionRequest::default()
             };
@@ -1543,6 +1548,10 @@ mod tests {
                 bucket: BUCKET_NAME.to_string(),
                 name: OBJECT_NAME.to_string(),
                 size: 5,
+                checksums: Some(ObjectChecksums {
+                    crc32c: Some(crc),
+                    ..ObjectChecksums::default()
+                }),
                 ..Object::default()
             };
 
@@ -1574,12 +1583,13 @@ mod tests {
             let segment = session.write_segment(1, "hello").send().await?;
             assert_eq!(segment.name, format!("{SESSION_NAME}/segments/1"));
             assert_eq!(segment.size_bytes, 5);
-            assert_eq!(segment.segment_crc32c, 42);
+            assert_eq!(segment.segment_crc32c, crc);
 
             let object = session.finalize().send().await?;
             assert_eq!(object.bucket, BUCKET_NAME);
             assert_eq!(object.name, OBJECT_NAME);
             assert_eq!(object.size, 5);
+            assert_eq!(object.checksums.as_ref().and_then(|c| c.crc32c), Some(crc));
 
             Ok(())
         }

@@ -16,13 +16,15 @@
 
 use super::segment_payload::SegmentPayload;
 use super::{Client, GrpcClient, TonicStreaming};
+use crate::error::WriteError;
 use crate::google::storage::v2;
-use crate::model::Object;
+use crate::model::{Object, ObjectChecksums};
 use crate::model_ext::{
     AbortSessionRequest, AbortSessionResponse, CreateObjectWriteSessionRequest,
     FinalizeSessionRequest, Segment, WriteSegmentRequest,
 };
 use crate::request_options::RequestOptions;
+use crate::storage::checksum::details::{crc32c_combine, validate as checksum_validate};
 use crate::storage::info::X_GOOG_API_CLIENT_HEADER;
 use crate::streaming_source::StreamingSource;
 use crate::stub::ParallelUploadSession;
@@ -49,11 +51,18 @@ const WRITE_CHANNEL_CAPACITY: usize = 2;
 
 /// The result of sending the requests for one segment.
 enum SendOutcome {
-    /// All the requests were sent. Holds the number of bytes sent.
-    Sent(u64),
+    /// All the requests were sent. Holds the byte count and combined CRC32C.
+    Sent { bytes_written: u64, crc32c: u32 },
     /// The stream closed before all the requests were sent. This is not an
     /// error on its own, so that an error in the response takes precedence.
     StreamClosed,
+}
+
+/// Metadata recorded locally for a completed segment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct CompletedSegment {
+    size_bytes: u64,
+    crc32c: u32,
 }
 
 /// Implements [crate::stub::ParallelUploadSession] using gRPC.
@@ -68,8 +77,8 @@ pub(crate) struct ParallelUploadSessionTransport<T = GrpcClient> {
     /// The parameters from the request that created the session. They apply to
     /// the requests that write and finalize the object too.
     params: Option<v2::CommonObjectRequestParams>,
-    /// The size in bytes of each completed segment, by segment number.
-    completed_segments: Mutex<BTreeMap<u32, u64>>,
+    /// The byte count and CRC32C of each completed segment, by segment number.
+    completed_segments: Mutex<BTreeMap<u32, CompletedSegment>>,
 }
 
 impl<T> ParallelUploadSessionTransport<T>
@@ -115,23 +124,24 @@ where
         })
     }
 
-    /// Validates the completed segments and returns their count.
-    ///
-    /// A session can only be finalized if segments `1..=N` are complete.
-    fn validated_segment_count(&self) -> Result<i32> {
+    /// Validates completed segments (`1..=N`) and returns `(count, crc32c)`.
+    fn validated_finalization(&self) -> Result<(i32, u32)> {
         // TODO: return a typed validation error instead of plain strings.
         let segments = self.completed_segments.lock().expect("never poisoned");
         if segments.is_empty() {
             return Err(Error::binding("cannot finalize a session without segments"));
         }
-        for (&number, want) in segments.keys().zip(1_u32..) {
+        let mut full_object_crc = 0_u32;
+        for ((&number, &segment), want) in segments.iter().zip(1_u32..) {
             if number != want {
                 return Err(Error::binding(format!(
                     "cannot finalize a session with missing segments: expected segment {want}, found segment {number}"
                 )));
             }
+            full_object_crc = crc32c_combine(full_object_crc, segment.crc32c, segment.size_bytes);
         }
-        i32::try_from(segments.len()).map_err(Error::binding)
+        let count = i32::try_from(segments.len()).map_err(Error::binding)?;
+        Ok((count, full_object_crc))
     }
 
     /// Makes a single attempt to write a segment.
@@ -153,7 +163,11 @@ where
             self.send_segment_requests(segment_number, segment_payload, tx),
             self.recv_segment_response(options, rx),
         )?;
-        let SendOutcome::Sent(bytes_written) = outcome else {
+        let SendOutcome::Sent {
+            bytes_written,
+            crc32c: computed_crc32c,
+        } = outcome
+        else {
             return Err(Error::io(
                 "segment write stream closed before finish_write was sent",
             ));
@@ -165,12 +179,25 @@ where
                 "segment {segment_number} size mismatch: sent {bytes_written} bytes, server acknowledged {acknowledged} bytes"
             )));
         }
+        if segment.segment_crc32c != computed_crc32c {
+            // Treat a checksum mismatch as an I/O error so retries can re-upload the segment.
+            return Err(Error::io(format!(
+                "segment {segment_number} checksum mismatch: computed 0x{computed_crc32c:08x}, server acknowledged 0x{:08x}",
+                segment.segment_crc32c
+            )));
+        }
 
         // Allow overwriting an existing entry for re-uploads and hedged attempts.
         self.completed_segments
             .lock()
             .expect("never poisoned")
-            .insert(segment_number, bytes_written);
+            .insert(
+                segment_number,
+                CompletedSegment {
+                    size_bytes: bytes_written,
+                    crc32c: computed_crc32c,
+                },
+            );
         Ok(Segment::from(segment))
     }
 
@@ -181,6 +208,7 @@ where
         tx: Sender<v2::BidiWriteSegmentRequest>,
     ) -> Result<SendOutcome> {
         let mut bytes_written: u64 = 0;
+        let mut running_crc: u32 = 0;
         let mut is_first = true;
 
         while let Some(chunk) = segment_payload.next().await {
@@ -192,6 +220,7 @@ where
                 if piece_len > self.segment_size_bytes - bytes_written {
                     return Err(self.oversized_segment_error(segment_number));
                 }
+                let chunk_crc = crc32c::crc32c(&piece);
 
                 let request = self.build_segment_request(
                     segment_number,
@@ -199,14 +228,14 @@ where
                     bytes_written,
                     Some(v2::ChecksummedData {
                         content: piece,
-                        // TODO: compute per-chunk CRC32C.
-                        crc32c: None,
+                        crc32c: Some(chunk_crc),
                     }),
                     false,
                 )?;
                 if tx.send(request).await.is_err() {
                     return Ok(SendOutcome::StreamClosed);
                 }
+                running_crc = crc32c_combine(running_crc, chunk_crc, piece_len);
                 bytes_written += piece_len;
             }
         }
@@ -216,7 +245,10 @@ where
         if tx.send(final_request).await.is_err() {
             return Ok(SendOutcome::StreamClosed);
         }
-        Ok(SendOutcome::Sent(bytes_written))
+        Ok(SendOutcome::Sent {
+            bytes_written,
+            crc32c: running_crc,
+        })
     }
 
     async fn recv_segment_response(
@@ -313,10 +345,14 @@ where
         options: RequestOptions,
     ) -> Result<Object> {
         // TODO: apply `FinalizeSessionRequest` fields once setters are added.
-        let total_segment_count = self.validated_segment_count()?;
+        let (total_segment_count, full_object_crc) = self.validated_finalization()?;
         let request = v2::FinalizeObjectWriteSessionRequest {
             name: self.session_name.clone(),
             common_object_request_params: self.params.clone(),
+            final_object_checksums: Some(v2::ObjectChecksums {
+                crc32c: Some(full_object_crc),
+                ..v2::ObjectChecksums::default()
+            }),
             total_segment_count,
             ..v2::FinalizeObjectWriteSessionRequest::default()
         };
@@ -333,7 +369,15 @@ where
                 &self.request_params,
             )
             .await?;
-        FromProto::<Object>::cnv(response.into_inner()).map_err(Error::deser)
+        let object = FromProto::<Object>::cnv(response.into_inner()).map_err(Error::deser)?;
+        let expected = ObjectChecksums::new().set_crc32c(full_object_crc);
+        if let Err(mismatch) = checksum_validate(&expected, &object.checksums) {
+            return Err(Error::ser(WriteError::ChecksumMismatch {
+                mismatch,
+                object: object.into(),
+            }));
+        }
+        Ok(object)
     }
 
     async fn abort(
@@ -436,6 +480,7 @@ mod tests {
         test_options, transient_status,
     };
     use super::*;
+    use crate::error::ChecksumMismatch;
     use crate::model::CommonObjectRequestParams;
     use crate::streaming_source::{Payload, Seek};
     use bytes::Bytes;
@@ -509,7 +554,7 @@ mod tests {
     fn transport(
         mock: MockTestClient,
         session_name: &str,
-        segments: &[(u32, u64)],
+        segments: &[(u32, u64, u32)],
     ) -> ParallelUploadSessionTransport<SharedMockClient> {
         ParallelUploadSessionTransport {
             client: SharedMockClient::new(mock),
@@ -517,13 +562,20 @@ mod tests {
             request_params: session_request_params(session_name).expect("valid test session name"),
             segment_size_bytes: SEGMENT_SIZE,
             params: None,
-            completed_segments: Mutex::new(segments.iter().copied().collect()),
+            completed_segments: Mutex::new(
+                segments
+                    .iter()
+                    .map(|&(num, size_bytes, crc32c)| {
+                        (num, CompletedSegment { size_bytes, crc32c })
+                    })
+                    .collect(),
+            ),
         }
     }
 
     fn completed(
         transport: &ParallelUploadSessionTransport<SharedMockClient>,
-    ) -> BTreeMap<u32, u64> {
+    ) -> BTreeMap<u32, CompletedSegment> {
         transport
             .completed_segments
             .lock()
@@ -684,7 +736,7 @@ mod tests {
         let t = transport(
             MockTestClient::new(),
             SESSION,
-            &[(1, SEGMENT_SIZE), (2, 123)],
+            &[(1, SEGMENT_SIZE, 10), (2, 123, 20)],
         );
         let unlocked = format!("{t:?}");
         assert!(unlocked.contains("completed_segments: 2"), "{unlocked}");
@@ -796,6 +848,9 @@ mod tests {
     async fn write_segment_success() -> anyhow::Result<()> {
         let params = proto_params();
         let (captured_tx, captured_rx) = oneshot::channel();
+        let crc1 = crc32c::crc32c(b"hello");
+        let crc2 = crc32c::crc32c(b" world");
+        let segment_crc = crc32c::crc32c(b"hello world");
 
         let mut mock = MockTestClient::new();
         mock.expect_bidi_write_segment().times(1).return_once(
@@ -804,7 +859,7 @@ mod tests {
                 assert_eq!(header, X_GOOG_API_CLIENT_HEADER.as_str());
                 assert_eq!(routing, ROUTING);
                 assert_eq!(options.user_agent().as_deref(), Some("test-agent"));
-                let response = segment_response(1, 11, 42);
+                let response = segment_response(1, 11, segment_crc);
                 Ok(Ok(collect_and_respond(rx, Some(response), captured_tx)))
             },
         );
@@ -830,9 +885,18 @@ mod tests {
         let want = Segment::new()
             .set_name(format!("{SESSION}/segments/1"))
             .set_size_bytes(11)
-            .set_segment_crc32c(42);
+            .set_segment_crc32c(segment_crc);
         assert_eq!(got, want);
-        assert_eq!(completed(&transport), BTreeMap::from([(1, 11)]));
+        assert_eq!(
+            completed(&transport),
+            BTreeMap::from([(
+                1,
+                CompletedSegment {
+                    size_bytes: 11,
+                    crc32c: segment_crc,
+                },
+            )])
+        );
 
         // Only the first request includes the name and the parameters.
         let want = vec![
@@ -840,7 +904,7 @@ mod tests {
                 name: format!("{SESSION}/segments/1"),
                 checksummed_data: Some(v2::ChecksummedData {
                     content: Bytes::from_static(b"hello"),
-                    crc32c: None,
+                    crc32c: Some(crc1),
                 }),
                 common_object_request_params: Some(params),
                 ..v2::BidiWriteSegmentRequest::default()
@@ -849,7 +913,7 @@ mod tests {
                 write_offset: 5,
                 checksummed_data: Some(v2::ChecksummedData {
                     content: Bytes::from_static(b" world"),
-                    crc32c: None,
+                    crc32c: Some(crc2),
                 }),
                 ..v2::BidiWriteSegmentRequest::default()
             },
@@ -870,15 +934,18 @@ mod tests {
         let total_len: usize = expected_lens.iter().sum();
         let data = (0..total_len).map(|i| (i % 251) as u8).collect::<Bytes>();
         let size = data.len() as i64;
+        let segment_crc = crc32c::crc32c(&data);
 
         let mut mock = MockTestClient::new();
-        let requests = expect_segment_stream(&mut mock, Some(segment_response(2, size, 99)));
+        let requests =
+            expect_segment_stream(&mut mock, Some(segment_response(2, size, segment_crc)));
 
         let mut transport = transport(mock, SESSION, &[]);
         transport.segment_size_bytes = data.len() as u64;
         let payload = SegmentPayload::new(Payload::from(data.clone()));
         let got = write_segment(&transport, 2, payload).await?;
         assert_eq!(got.size_bytes, size);
+        assert_eq!(got.segment_crc32c, segment_crc);
 
         let requests = requests.await?;
         let got = requests
@@ -896,6 +963,11 @@ mod tests {
         }
         want.push((size, None, true));
         assert_eq!(got, want);
+        assert!(requests.iter().all(|r| {
+            r.checksummed_data
+                .as_ref()
+                .is_none_or(|d| d.crc32c == Some(crc32c::crc32c(&d.content)))
+        }));
         let sent = requests
             .into_iter()
             .filter_map(|r| r.checksummed_data)
@@ -916,7 +988,16 @@ mod tests {
         let payload = SegmentPayload::new(Payload::from(Bytes::new()));
         let got = write_segment(&transport, 1, payload).await?;
         assert_eq!(got.size_bytes, 0);
-        assert_eq!(completed(&transport), BTreeMap::from([(1, 0)]));
+        assert_eq!(
+            completed(&transport),
+            BTreeMap::from([(
+                1,
+                CompletedSegment {
+                    size_bytes: 0,
+                    crc32c: 0,
+                },
+            )])
+        );
 
         // A single request has the name, the parameters, and `finish_write`.
         let want = v2::BidiWriteSegmentRequest {
@@ -931,14 +1012,24 @@ mod tests {
 
     #[tokio::test]
     async fn write_segment_overwrites_existing_entry() -> anyhow::Result<()> {
+        let crc = crc32c::crc32c(b"override");
         let mut mock = MockTestClient::new();
-        let _requests = expect_segment_stream(&mut mock, Some(segment_response(1, 8, 20)));
+        let _requests = expect_segment_stream(&mut mock, Some(segment_response(1, 8, crc)));
 
-        let transport = transport(mock, SESSION, &[(1, 5)]);
+        let transport = transport(mock, SESSION, &[(1, 5, 10)]);
         let payload = SegmentPayload::new(Payload::from("override"));
         let got = write_segment(&transport, 1, payload).await?;
         assert_eq!(got.size_bytes, 8);
-        assert_eq!(completed(&transport), BTreeMap::from([(1, 8)]));
+        assert_eq!(
+            completed(&transport),
+            BTreeMap::from([(
+                1,
+                CompletedSegment {
+                    size_bytes: 8,
+                    crc32c: crc,
+                },
+            )])
+        );
         Ok(())
     }
 
@@ -1117,7 +1208,9 @@ mod tests {
                             break;
                         }
                     }
-                    let _ = resp_tx.send(Ok(segment_response(1, 5, 42))).await;
+                    let _ = resp_tx
+                        .send(Ok(segment_response(1, 5, crc32c::crc32c(b"hello"))))
+                        .await;
                     let _ = resp_tx.send(Err(transient_status())).await;
                 });
                 Ok(Ok(TonicResponse::new(resp_rx)))
@@ -1139,6 +1232,7 @@ mod tests {
     #[test_case(Some(segment_response(1, 4, 0)), true; "short ack")]
     #[test_case(Some(segment_response(1, 6, 0)), true; "long ack")]
     #[test_case(Some(segment_response(1, -1, 0)), false; "negative ack")]
+    #[test_case(Some(segment_response(1, 5, crc32c::crc32c(b"hello") ^ 1)), true; "checksum mismatch")]
     #[tokio::test]
     async fn write_segment_invalid_response(
         response: Option<v2::BidiWriteSegmentResponse>,
@@ -1160,16 +1254,29 @@ mod tests {
 
     #[tokio::test]
     async fn finalize_success() -> anyhow::Result<()> {
+        let segments = [
+            (1, SEGMENT_SIZE, 0x1111_2222),
+            (2, SEGMENT_SIZE, 0x3333_4444),
+            (3, 5, 0x5555_6666),
+        ];
+        let full_crc = segments
+            .iter()
+            .fold(0_u32, |acc, &(_, len, crc)| crc32c_combine(acc, crc, len));
+
         let mut mock = MockTestClient::new();
         mock.expect_finalize_object_write_session()
             .times(1)
-            .return_once(|extensions, path, request, options, header, params| {
+            .return_once(move |extensions, path, request, options, header, params| {
                 assert_method(&extensions, &path, "FinalizeObjectWriteSession");
                 assert_eq!(header, X_GOOG_API_CLIENT_HEADER.as_str());
                 assert_eq!(params, ROUTING);
                 assert_eq!(options.user_agent().as_deref(), Some("test-agent"));
                 let want = v2::FinalizeObjectWriteSessionRequest {
                     name: SESSION.to_string(),
+                    final_object_checksums: Some(v2::ObjectChecksums {
+                        crc32c: Some(full_crc),
+                        ..v2::ObjectChecksums::default()
+                    }),
                     total_segment_count: 3,
                     ..v2::FinalizeObjectWriteSessionRequest::default()
                 };
@@ -1178,11 +1285,14 @@ mod tests {
                     bucket: BUCKET.to_string(),
                     name: OBJECT.to_string(),
                     size: 2 * SEGMENT_SIZE as i64 + 5,
+                    checksums: Some(v2::ObjectChecksums {
+                        crc32c: Some(full_crc),
+                        ..v2::ObjectChecksums::default()
+                    }),
                     ..v2::Object::default()
                 }))
             });
 
-        let segments = [(1, SEGMENT_SIZE), (2, SEGMENT_SIZE), (3, 5)];
         let transport = transport(mock, SESSION, &segments);
         let mut options = test_options();
         options.with_user_agent("test-agent");
@@ -1192,22 +1302,33 @@ mod tests {
         let want = Object::new()
             .set_bucket(BUCKET)
             .set_name(OBJECT)
-            .set_size(2 * SEGMENT_SIZE as i64 + 5);
+            .set_size(2 * SEGMENT_SIZE as i64 + 5)
+            .set_checksums(ObjectChecksums::new().set_crc32c(full_crc));
         assert_eq!(got, want);
         Ok(())
     }
 
-    #[test_case(&[(1, 0)], 1; "a single empty segment")]
-    #[test_case(&[(1, SEGMENT_SIZE)], 1; "a single full segment")]
-    #[test_case(&[(1, SEGMENT_SIZE), (2, SEGMENT_SIZE)], 2; "only full segments")]
-    #[test_case(&[(1, 5), (2, 5)], 2; "segment sizes left to the server")]
+    #[test_case(&[(1, 0, 0)], 1; "a single empty segment")]
+    #[test_case(&[(1, SEGMENT_SIZE, 0x1234_5678)], 1; "a single full segment")]
+    #[test_case(&[(1, SEGMENT_SIZE, 0x1111_2222), (2, SEGMENT_SIZE, 0x3333_4444)], 2; "only full segments")]
+    #[test_case(&[(1, 5, 0xaaaa_bbbb), (2, 5, 0xcccc_dddd)], 2; "segment sizes left to the server")]
     #[tokio::test]
-    async fn finalize_segment_count(segments: &[(u32, u64)], want: i32) -> anyhow::Result<()> {
+    async fn finalize_segment_count(
+        segments: &[(u32, u64, u32)],
+        want_count: i32,
+    ) -> anyhow::Result<()> {
+        let want_crc = segments
+            .iter()
+            .fold(0_u32, |acc, &(_, len, crc)| crc32c_combine(acc, crc, len));
         let mut mock = MockTestClient::new();
         mock.expect_finalize_object_write_session()
             .times(1)
             .return_once(move |_, _, request, _, _, _| {
-                assert_eq!(request.total_segment_count, want);
+                assert_eq!(request.total_segment_count, want_count);
+                assert_eq!(
+                    request.final_object_checksums.and_then(|c| c.crc32c),
+                    Some(want_crc)
+                );
                 Ok(TonicResponse::new(v2::Object::default()))
             });
 
@@ -1242,7 +1363,13 @@ mod tests {
             .completed_segments
             .lock()
             .expect("never poisoned")
-            .insert(1, 5);
+            .insert(
+                1,
+                CompletedSegment {
+                    size_bytes: 5,
+                    crc32c: 42,
+                },
+            );
         let _ = finalize(&transport).await?;
         Ok(())
     }
@@ -1279,17 +1406,23 @@ mod tests {
             .completed_segments
             .lock()
             .expect("never poisoned")
-            .insert(1, 5);
+            .insert(
+                1,
+                CompletedSegment {
+                    size_bytes: 5,
+                    crc32c: 42,
+                },
+            );
         let _ = finalize(&transport).await?;
         Ok(())
     }
 
     #[test_case(&[]; "no segments")]
-    #[test_case(&[(2, 5)]; "missing first segment")]
-    #[test_case(&[(1, SEGMENT_SIZE), (3, 5)]; "missing middle segment")]
-    #[test_case(&[(0, SEGMENT_SIZE), (1, 5)]; "segment zero")]
+    #[test_case(&[(2, 5, 1)]; "missing first segment")]
+    #[test_case(&[(1, SEGMENT_SIZE, 1), (3, 5, 2)]; "missing middle segment")]
+    #[test_case(&[(0, SEGMENT_SIZE, 1), (1, 5, 2)]; "segment zero")]
     #[tokio::test]
-    async fn finalize_invalid_segments(segments: &[(u32, u64)]) {
+    async fn finalize_invalid_segments(segments: &[(u32, u64, u32)]) {
         let mut mock = MockTestClient::new();
         // The problem is detected before a request is sent.
         mock.expect_finalize_object_write_session().never();
@@ -1306,9 +1439,116 @@ mod tests {
             .times(1)
             .return_once(|_, _, _, _, _, _| Err(permanent_error()));
 
-        let transport = transport(mock, SESSION, &[(1, 5)]);
+        let transport = transport(mock, SESSION, &[(1, 5, 42)]);
         let err = finalize(&transport).await.unwrap_err();
         assert_eq!(err.status(), permanent_error().status(), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn write_segment_and_finalize_combines_out_of_order() -> anyhow::Result<()> {
+        let mut mock = MockTestClient::new();
+        let crc1 = crc32c::crc32c(b"hello");
+        let crc2 = crc32c::crc32c(b"world");
+        let full_crc = crc32c::crc32c(b"helloworld");
+
+        let _req2 = expect_segment_stream(&mut mock, Some(segment_response(2, 5, crc2)));
+        let _req1 = expect_segment_stream(&mut mock, Some(segment_response(1, 5, crc1)));
+        mock.expect_finalize_object_write_session()
+            .times(1)
+            .return_once(move |_, _, request, _, _, _| {
+                assert_eq!(request.total_segment_count, 2);
+                assert_eq!(
+                    request.final_object_checksums.and_then(|c| c.crc32c),
+                    Some(full_crc)
+                );
+                Ok(TonicResponse::new(v2::Object {
+                    bucket: BUCKET.to_string(),
+                    name: OBJECT.to_string(),
+                    size: 10,
+                    checksums: Some(v2::ObjectChecksums {
+                        crc32c: Some(full_crc),
+                        ..v2::ObjectChecksums::default()
+                    }),
+                    ..v2::Object::default()
+                }))
+            });
+
+        let transport = transport(mock, SESSION, &[]);
+        // Write segment 2 before segment 1 to ensure finalize combines checksums in 1..=N order.
+        let _ = write_segment(&transport, 2, SegmentPayload::new(Payload::from("world"))).await?;
+        let _ = write_segment(&transport, 1, SegmentPayload::new(Payload::from("hello"))).await?;
+        let object = finalize(&transport).await?;
+        assert_eq!(
+            object.checksums.as_ref().and_then(|c| c.crc32c),
+            Some(full_crc)
+        );
+        Ok(())
+    }
+
+    #[test_case(None; "missing checksums")]
+    #[test_case(Some(v2::ObjectChecksums { crc32c: None, md5_hash: Bytes::from_static(b"md5") }); "missing crc32c")]
+    #[tokio::test]
+    async fn finalize_optional_server_checksums(
+        server_checksums: Option<v2::ObjectChecksums>,
+    ) -> anyhow::Result<()> {
+        let mut mock = MockTestClient::new();
+        mock.expect_finalize_object_write_session()
+            .times(1)
+            .return_once(move |_, _, _, _, _, _| {
+                Ok(TonicResponse::new(v2::Object {
+                    bucket: BUCKET.to_string(),
+                    name: OBJECT.to_string(),
+                    size: 5,
+                    checksums: server_checksums,
+                    ..v2::Object::default()
+                }))
+            });
+
+        let transport = transport(mock, SESSION, &[(1, 5, 42)]);
+        let object = finalize(&transport).await?;
+        assert_eq!(object.size, 5);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn finalize_checksum_mismatch() {
+        let want_crc = 0x1234_5678;
+        let bad_crc = want_crc ^ 1;
+        let server_object = v2::Object {
+            bucket: BUCKET.to_string(),
+            name: OBJECT.to_string(),
+            size: 5,
+            checksums: Some(v2::ObjectChecksums {
+                crc32c: Some(bad_crc),
+                ..v2::ObjectChecksums::default()
+            }),
+            ..v2::Object::default()
+        };
+        let want_object = Object::new()
+            .set_bucket(BUCKET)
+            .set_name(OBJECT)
+            .set_size(5)
+            .set_checksums(ObjectChecksums::new().set_crc32c(bad_crc));
+
+        let mut mock = MockTestClient::new();
+        mock.expect_finalize_object_write_session()
+            .times(1)
+            .return_once(move |_, _, _, _, _, _| Ok(TonicResponse::new(server_object)));
+
+        let transport = transport(mock, SESSION, &[(1, 5, want_crc)]);
+        let err = finalize(&transport).await.unwrap_err();
+        assert!(err.is_serialization(), "{err:?}");
+        let source = err.source().and_then(|e| e.downcast_ref::<WriteError>());
+        assert!(
+            matches!(
+                source,
+                Some(WriteError::ChecksumMismatch {
+                    mismatch: ChecksumMismatch::Crc32c { got, want },
+                    object,
+                }) if *got == bad_crc && *want == want_crc && object.as_ref() == &want_object
+            ),
+            "{err:?}"
+        );
     }
 
     #[tokio::test]
