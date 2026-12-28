@@ -295,6 +295,7 @@ impl std::fmt::Display for Code {
     }
 }
 
+#[allow(clippy::try_from_instead_of_from_str)] // Kept for semver compatibility.
 impl std::convert::TryFrom<&str> for Code {
     type Error = String;
     fn try_from(value: &str) -> std::result::Result<Code, Self::Error> {

@@ -283,6 +283,7 @@ impl From<Duration> for String {
 /// assert_eq!(d.nanos(), 340_000_000);
 /// # Ok::<(), DurationError>(())
 /// ```
+#[allow(clippy::try_from_instead_of_from_str)] // Kept for semver compatibility.
 impl TryFrom<&str> for Duration {
     type Error = DurationError;
     fn try_from(value: &str) -> Result<Self, Self::Error> {
