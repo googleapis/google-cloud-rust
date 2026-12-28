@@ -165,3 +165,228 @@ pub fn report(
 
     Ok(())
 }
+
+#[cfg(test)]
+pub(super) mod tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn test_args(output_dir: Option<String>) -> Args {
+        Args {
+            bucket_name: "test-bucket".to_string(),
+            warmup_iterations: 5,
+            measured_iterations: 10,
+            object_size: 4096,
+            chunk_size: 1024,
+            output_dir,
+        }
+    }
+
+    pub(in super::super) fn find_single_file(dir: &Path, suffix: &str) -> std::path::PathBuf {
+        let matches: Vec<_> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| {
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.ends_with(suffix))
+            })
+            .collect();
+        assert_eq!(matches.len(), 1, "expected 1 *{suffix} file in {dir:?}");
+        matches.into_iter().next().unwrap()
+    }
+
+    #[test]
+    fn write_json_populated_metrics() -> anyhow::Result<()> {
+        // Arrange.
+        let report = BenchmarkReport {
+            scenario: "scenario1_basic_steady_state",
+            object_size: 4096,
+            chunk_size: 1024,
+            warmup_iterations: 5,
+            measured_iterations: 10,
+            errors: 3,
+            warmup_errors: 1,
+            measured_errors: 2,
+            metrics: Some(Metrics {
+                mean: Duration::from_millis(12),
+                p50: Duration::from_millis(10),
+                p90: Duration::from_millis(18),
+                p99: Duration::from_millis(25),
+            }),
+        };
+        let mut buf = Vec::new();
+
+        // Act.
+        report.write_json(&mut buf)?;
+
+        // Assert.
+        let parsed: Value = serde_json::from_slice(&buf)?;
+        assert_eq!(
+            parsed.get("scenario"),
+            Some(&json!("scenario1_basic_steady_state"))
+        );
+        assert_eq!(parsed.get("object_size_bytes"), Some(&json!(4096)));
+        assert_eq!(parsed.get("chunk_size_bytes"), Some(&json!(1024)));
+        assert_eq!(parsed.get("warmup_iterations"), Some(&json!(5)));
+        assert_eq!(parsed.get("measured_iterations"), Some(&json!(10)));
+        assert_eq!(parsed.get("errors"), Some(&json!(3)));
+        assert_eq!(parsed.get("warmup_errors"), Some(&json!(1)));
+        assert_eq!(parsed.get("measured_errors"), Some(&json!(2)));
+        assert_eq!(parsed.get("mean_latency_ms"), Some(&json!(12)));
+        assert_eq!(parsed.get("p50_latency_ms"), Some(&json!(10)));
+        assert_eq!(parsed.get("p90_latency_ms"), Some(&json!(18)));
+        assert_eq!(parsed.get("p99_latency_ms"), Some(&json!(25)));
+        assert_eq!(parsed.get("metrics"), None);
+        Ok(())
+    }
+
+    #[test]
+    fn write_json_null_metrics() -> anyhow::Result<()> {
+        // Arrange.
+        let report = BenchmarkReport {
+            scenario: "scenario1_basic_steady_state",
+            object_size: 4096,
+            chunk_size: 1024,
+            warmup_iterations: 5,
+            measured_iterations: 10,
+            errors: 12,
+            warmup_errors: 2,
+            measured_errors: 10,
+            metrics: None,
+        };
+        let mut buf = Vec::new();
+
+        // Act.
+        report.write_json(&mut buf)?;
+
+        // Assert.
+        let parsed: Value = serde_json::from_slice(&buf)?;
+        assert_eq!(
+            parsed.get("scenario"),
+            Some(&json!("scenario1_basic_steady_state"))
+        );
+        assert_eq!(parsed.get("errors"), Some(&json!(12)));
+        assert_eq!(parsed.get("warmup_errors"), Some(&json!(2)));
+        assert_eq!(parsed.get("measured_errors"), Some(&json!(10)));
+        assert_eq!(parsed.get("metrics"), Some(&Value::Null));
+        assert_eq!(parsed.get("mean_latency_ms"), None);
+        assert_eq!(parsed.get("p50_latency_ms"), None);
+        assert_eq!(parsed.get("p90_latency_ms"), None);
+        assert_eq!(parsed.get("p99_latency_ms"), None);
+        Ok(())
+    }
+
+    #[test]
+    fn write_summary_includes_split_error_counts() -> anyhow::Result<()> {
+        // Arrange.
+        let report = BenchmarkReport {
+            scenario: "scenario1_basic_steady_state",
+            object_size: 4096,
+            chunk_size: 1024,
+            warmup_iterations: 5,
+            measured_iterations: 10,
+            errors: 3,
+            warmup_errors: 1,
+            measured_errors: 2,
+            metrics: None,
+        };
+        let mut buf = Vec::new();
+
+        // Act.
+        report.write_summary(&mut buf)?;
+
+        // Assert.
+        let output = String::from_utf8(buf)?;
+        assert!(output.contains("Errors Recorded:     3\n"), "{output}");
+        assert!(output.contains("Warmup Errors:       1\n"), "{output}");
+        assert!(output.contains("Measured Errors:     2\n"), "{output}");
+        assert!(output.contains("No metrics to report\n"), "{output}");
+        Ok(())
+    }
+
+    #[test]
+    fn write_csv_with_latencies() -> anyhow::Result<()> {
+        // Arrange.
+        let latencies = [Duration::from_millis(12), Duration::from_millis(34)];
+        let mut buf = Vec::new();
+
+        // Act.
+        write_csv(&mut buf, &latencies)?;
+
+        // Assert.
+        assert_eq!(
+            String::from_utf8(buf)?,
+            "iteration,latency_ms\n0,12\n1,34\n"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn write_csv_empty_latencies() -> anyhow::Result<()> {
+        // Arrange.
+        let latencies: [Duration; 0] = [];
+        let mut buf = Vec::new();
+
+        // Act.
+        write_csv(&mut buf, &latencies)?;
+
+        // Assert.
+        assert_eq!(String::from_utf8(buf)?, "iteration,latency_ms\n");
+        Ok(())
+    }
+
+    #[test]
+    fn report_writes_populated_csv_and_json_files() -> anyhow::Result<()> {
+        // Arrange.
+        let dir = tempfile::tempdir()?;
+        let args = test_args(Some(dir.path().to_string_lossy().into_owned()));
+        let latencies = [Duration::from_millis(10), Duration::from_millis(30)];
+        let metrics = Some(Metrics {
+            mean: Duration::from_millis(20),
+            p50: Duration::from_millis(30),
+            p90: Duration::from_millis(30),
+            p99: Duration::from_millis(30),
+        });
+
+        // Act.
+        report(metrics, &latencies, 1, 2, &args)?;
+
+        // Assert.
+        let csv_path = find_single_file(dir.path(), "_raw.csv");
+        assert_eq!(
+            std::fs::read_to_string(csv_path)?,
+            "iteration,latency_ms\n0,10\n1,30\n"
+        );
+        let json_path = find_single_file(dir.path(), "_summary.json");
+        let parsed: Value = serde_json::from_str(&std::fs::read_to_string(json_path)?)?;
+        assert_eq!(parsed.get("errors"), Some(&json!(3)));
+        assert_eq!(parsed.get("warmup_errors"), Some(&json!(1)));
+        assert_eq!(parsed.get("measured_errors"), Some(&json!(2)));
+        assert_eq!(parsed.get("mean_latency_ms"), Some(&json!(20)));
+        assert_eq!(parsed.get("metrics"), None);
+        Ok(())
+    }
+
+    #[test]
+    fn report_writes_null_metrics_json_and_header_only_csv() -> anyhow::Result<()> {
+        // Arrange.
+        let dir = tempfile::tempdir()?;
+        let args = test_args(Some(dir.path().to_string_lossy().into_owned()));
+
+        // Act.
+        report(None, &[], 2, 10, &args)?;
+
+        // Assert.
+        let csv_path = find_single_file(dir.path(), "_raw.csv");
+        assert_eq!(std::fs::read_to_string(csv_path)?, "iteration,latency_ms\n");
+        let json_path = find_single_file(dir.path(), "_summary.json");
+        let parsed: Value = serde_json::from_str(&std::fs::read_to_string(json_path)?)?;
+        assert_eq!(parsed.get("errors"), Some(&json!(12)));
+        assert_eq!(parsed.get("warmup_errors"), Some(&json!(2)));
+        assert_eq!(parsed.get("measured_errors"), Some(&json!(10)));
+        assert_eq!(parsed.get("metrics"), Some(&Value::Null));
+        assert_eq!(parsed.get("mean_latency_ms"), None);
+        Ok(())
+    }
+}
