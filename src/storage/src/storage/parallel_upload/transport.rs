@@ -539,6 +539,23 @@ mod tests {
         }
     }
 
+    fn proto_checksums(crc32c: u32) -> v2::ObjectChecksums {
+        v2::ObjectChecksums {
+            crc32c: Some(crc32c),
+            ..v2::ObjectChecksums::default()
+        }
+    }
+
+    fn proto_object(size: i64, checksums: Option<v2::ObjectChecksums>) -> v2::Object {
+        v2::Object {
+            bucket: BUCKET.to_string(),
+            name: OBJECT.to_string(),
+            size,
+            checksums,
+            ..v2::Object::default()
+        }
+    }
+
     async fn create(
         mock: MockTestClient,
         request: CreateObjectWriteSessionRequest,
@@ -581,6 +598,19 @@ mod tests {
             .lock()
             .expect("never poisoned")
             .clone()
+    }
+
+    fn record_segment(
+        transport: &ParallelUploadSessionTransport<SharedMockClient>,
+        segment_number: u32,
+        size_bytes: u64,
+        crc32c: u32,
+    ) {
+        transport
+            .completed_segments
+            .lock()
+            .expect("never poisoned")
+            .insert(segment_number, CompletedSegment { size_bytes, crc32c });
     }
 
     /// Simulates the service side of a segment stream.
@@ -1229,8 +1259,8 @@ mod tests {
 
     #[test_case(None, true; "stream closed without response")]
     #[test_case(Some(v2::BidiWriteSegmentResponse::default()), false; "missing segment metadata")]
-    #[test_case(Some(segment_response(1, 4, 0)), true; "short ack")]
-    #[test_case(Some(segment_response(1, 6, 0)), true; "long ack")]
+    #[test_case(Some(segment_response(1, 4, crc32c::crc32c(b"hello"))), true; "short ack")]
+    #[test_case(Some(segment_response(1, 6, crc32c::crc32c(b"hello"))), true; "long ack")]
     #[test_case(Some(segment_response(1, -1, 0)), false; "negative ack")]
     #[test_case(Some(segment_response(1, 5, crc32c::crc32c(b"hello") ^ 1)), true; "checksum mismatch")]
     #[tokio::test]
@@ -1273,24 +1303,15 @@ mod tests {
                 assert_eq!(options.user_agent().as_deref(), Some("test-agent"));
                 let want = v2::FinalizeObjectWriteSessionRequest {
                     name: SESSION.to_string(),
-                    final_object_checksums: Some(v2::ObjectChecksums {
-                        crc32c: Some(full_crc),
-                        ..v2::ObjectChecksums::default()
-                    }),
+                    final_object_checksums: Some(proto_checksums(full_crc)),
                     total_segment_count: 3,
                     ..v2::FinalizeObjectWriteSessionRequest::default()
                 };
                 assert_eq!(request, want);
-                Ok(TonicResponse::new(v2::Object {
-                    bucket: BUCKET.to_string(),
-                    name: OBJECT.to_string(),
-                    size: 2 * SEGMENT_SIZE as i64 + 5,
-                    checksums: Some(v2::ObjectChecksums {
-                        crc32c: Some(full_crc),
-                        ..v2::ObjectChecksums::default()
-                    }),
-                    ..v2::Object::default()
-                }))
+                Ok(TonicResponse::new(proto_object(
+                    2 * SEGMENT_SIZE as i64 + 5,
+                    Some(proto_checksums(full_crc)),
+                )))
             });
 
         let transport = transport(mock, SESSION, &segments);
@@ -1359,17 +1380,7 @@ mod tests {
             });
 
         let transport = create(mock, create_request()).await?;
-        transport
-            .completed_segments
-            .lock()
-            .expect("never poisoned")
-            .insert(
-                1,
-                CompletedSegment {
-                    size_bytes: 5,
-                    crc32c: 42,
-                },
-            );
+        record_segment(&transport, 1, 5, 42);
         let _ = finalize(&transport).await?;
         Ok(())
     }
@@ -1401,19 +1412,62 @@ mod tests {
                 .set_encryption_key_bytes(Bytes::from_static(b"test-only-key")),
         );
         let transport = create(mock, request).await?;
-
-        transport
-            .completed_segments
-            .lock()
-            .expect("never poisoned")
-            .insert(
-                1,
-                CompletedSegment {
-                    size_bytes: 5,
-                    crc32c: 42,
-                },
-            );
+        record_segment(&transport, 1, 5, 42);
         let _ = finalize(&transport).await?;
+        Ok(())
+    }
+
+    #[test_case(None; "missing checksums")]
+    #[test_case(Some(v2::ObjectChecksums { crc32c: None, md5_hash: Bytes::from_static(b"md5") }); "missing crc32c")]
+    #[tokio::test]
+    async fn finalize_optional_server_checksums(
+        server_checksums: Option<v2::ObjectChecksums>,
+    ) -> anyhow::Result<()> {
+        let mut mock = MockTestClient::new();
+        mock.expect_finalize_object_write_session()
+            .times(1)
+            .return_once(move |_, _, _, _, _, _| {
+                Ok(TonicResponse::new(proto_object(5, server_checksums)))
+            });
+
+        let transport = transport(mock, SESSION, &[(1, 5, 42)]);
+        let object = finalize(&transport).await?;
+        assert_eq!(object.size, 5);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn write_segment_and_finalize_combines_out_of_order() -> anyhow::Result<()> {
+        let crc1 = crc32c::crc32c(b"hello");
+        let crc2 = crc32c::crc32c(b"world");
+        let full_crc = crc32c::crc32c(b"helloworld");
+
+        let mut mock = MockTestClient::new();
+        let _req2 = expect_segment_stream(&mut mock, Some(segment_response(2, 5, crc2)));
+        let _req1 = expect_segment_stream(&mut mock, Some(segment_response(1, 5, crc1)));
+        mock.expect_finalize_object_write_session()
+            .times(1)
+            .return_once(move |_, _, request, _, _, _| {
+                assert_eq!(request.total_segment_count, 2);
+                assert_eq!(
+                    request.final_object_checksums.and_then(|c| c.crc32c),
+                    Some(full_crc)
+                );
+                Ok(TonicResponse::new(proto_object(
+                    10,
+                    Some(proto_checksums(full_crc)),
+                )))
+            });
+
+        let transport = transport(mock, SESSION, &[]);
+        // Write segment 2 before segment 1 to ensure finalize combines checksums in 1..=N order.
+        let _ = write_segment(&transport, 2, SegmentPayload::new(Payload::from("world"))).await?;
+        let _ = write_segment(&transport, 1, SegmentPayload::new(Payload::from("hello"))).await?;
+        let object = finalize(&transport).await?;
+        assert_eq!(
+            object.checksums.as_ref().and_then(|c| c.crc32c),
+            Some(full_crc)
+        );
         Ok(())
     }
 
@@ -1445,85 +1499,10 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn write_segment_and_finalize_combines_out_of_order() -> anyhow::Result<()> {
-        let mut mock = MockTestClient::new();
-        let crc1 = crc32c::crc32c(b"hello");
-        let crc2 = crc32c::crc32c(b"world");
-        let full_crc = crc32c::crc32c(b"helloworld");
-
-        let _req2 = expect_segment_stream(&mut mock, Some(segment_response(2, 5, crc2)));
-        let _req1 = expect_segment_stream(&mut mock, Some(segment_response(1, 5, crc1)));
-        mock.expect_finalize_object_write_session()
-            .times(1)
-            .return_once(move |_, _, request, _, _, _| {
-                assert_eq!(request.total_segment_count, 2);
-                assert_eq!(
-                    request.final_object_checksums.and_then(|c| c.crc32c),
-                    Some(full_crc)
-                );
-                Ok(TonicResponse::new(v2::Object {
-                    bucket: BUCKET.to_string(),
-                    name: OBJECT.to_string(),
-                    size: 10,
-                    checksums: Some(v2::ObjectChecksums {
-                        crc32c: Some(full_crc),
-                        ..v2::ObjectChecksums::default()
-                    }),
-                    ..v2::Object::default()
-                }))
-            });
-
-        let transport = transport(mock, SESSION, &[]);
-        // Write segment 2 before segment 1 to ensure finalize combines checksums in 1..=N order.
-        let _ = write_segment(&transport, 2, SegmentPayload::new(Payload::from("world"))).await?;
-        let _ = write_segment(&transport, 1, SegmentPayload::new(Payload::from("hello"))).await?;
-        let object = finalize(&transport).await?;
-        assert_eq!(
-            object.checksums.as_ref().and_then(|c| c.crc32c),
-            Some(full_crc)
-        );
-        Ok(())
-    }
-
-    #[test_case(None; "missing checksums")]
-    #[test_case(Some(v2::ObjectChecksums { crc32c: None, md5_hash: Bytes::from_static(b"md5") }); "missing crc32c")]
-    #[tokio::test]
-    async fn finalize_optional_server_checksums(
-        server_checksums: Option<v2::ObjectChecksums>,
-    ) -> anyhow::Result<()> {
-        let mut mock = MockTestClient::new();
-        mock.expect_finalize_object_write_session()
-            .times(1)
-            .return_once(move |_, _, _, _, _, _| {
-                Ok(TonicResponse::new(v2::Object {
-                    bucket: BUCKET.to_string(),
-                    name: OBJECT.to_string(),
-                    size: 5,
-                    checksums: server_checksums,
-                    ..v2::Object::default()
-                }))
-            });
-
-        let transport = transport(mock, SESSION, &[(1, 5, 42)]);
-        let object = finalize(&transport).await?;
-        assert_eq!(object.size, 5);
-        Ok(())
-    }
-
-    #[tokio::test]
     async fn finalize_checksum_mismatch() {
         let want_crc = 0x1234_5678;
         let bad_crc = want_crc ^ 1;
-        let server_object = v2::Object {
-            bucket: BUCKET.to_string(),
-            name: OBJECT.to_string(),
-            size: 5,
-            checksums: Some(v2::ObjectChecksums {
-                crc32c: Some(bad_crc),
-                ..v2::ObjectChecksums::default()
-            }),
-            ..v2::Object::default()
-        };
+        let server_object = proto_object(5, Some(proto_checksums(bad_crc)));
         let want_object = Object::new()
             .set_bucket(BUCKET)
             .set_name(OBJECT)

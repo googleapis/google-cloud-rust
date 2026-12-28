@@ -70,8 +70,12 @@ pub(crate) fn crc32c_combine(crc1: u32, crc2: u32, len2: u64) -> u32 {
 
 #[cfg(any(google_cloud_unstable_storage_parallel_upload, test))]
 fn crc32c_combine_with_step(mut crc1: u32, crc2: u32, mut len2: u64, max_step: usize) -> u32 {
+    debug_assert!(max_step > 0);
     if len2 == 0 {
         return crc1;
+    }
+    if crc1 == 0 {
+        return crc2;
     }
     let max_step_u64 = max_step as u64;
     while len2 > max_step_u64 {
@@ -609,7 +613,7 @@ mod tests {
         let crc2 = crc32c::crc32c(&input[split..]);
         let len2 = (input.len() - split) as u64;
 
-        for max_step in [1, 5, 7] {
+        for max_step in [1, 5, 7, len2 as usize] {
             assert_eq!(
                 crc32c_combine_with_step(crc1, crc2, len2, max_step),
                 want,
