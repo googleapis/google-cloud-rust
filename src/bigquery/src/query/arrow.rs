@@ -232,8 +232,13 @@ impl ArrowCell {
                     arrow::array::as_primitive_array::<arrow::datatypes::Int64Type>(&self.array);
                 Ok(arr.value(self.row_idx))
             }
+            arrow::datatypes::DataType::Int32 => {
+                let arr =
+                    arrow::array::as_primitive_array::<arrow::datatypes::Int32Type>(&self.array);
+                Ok(i64::from(arr.value(self.row_idx)))
+            }
             _ => Err(ConvertError::TypeMismatch {
-                expected: "Int64Array".to_string(),
+                expected: "Int64Array or Int32Array".to_string(),
                 got: self.data_type_str(),
             }),
         }
@@ -274,8 +279,23 @@ impl ArrowCell {
                     arrow::array::as_primitive_array::<arrow::datatypes::Float64Type>(&self.array);
                 Ok(arr.value(self.row_idx))
             }
+            arrow::datatypes::DataType::Float32 => {
+                let arr =
+                    arrow::array::as_primitive_array::<arrow::datatypes::Float32Type>(&self.array);
+                Ok(f64::from(arr.value(self.row_idx)))
+            }
+            arrow::datatypes::DataType::Int64 => {
+                let arr =
+                    arrow::array::as_primitive_array::<arrow::datatypes::Int64Type>(&self.array);
+                Ok(arr.value(self.row_idx) as f64)
+            }
+            arrow::datatypes::DataType::Int32 => {
+                let arr =
+                    arrow::array::as_primitive_array::<arrow::datatypes::Int32Type>(&self.array);
+                Ok(f64::from(arr.value(self.row_idx)))
+            }
             _ => Err(ConvertError::TypeMismatch {
-                expected: "Float64Array".to_string(),
+                expected: "Float64Array, Float32Array, Int64Array, or Int32Array".to_string(),
                 got: self.data_type_str(),
             }),
         }
@@ -297,8 +317,18 @@ impl ArrowCell {
                     arrow::array::as_primitive_array::<arrow::datatypes::Float64Type>(&self.array);
                 Ok(arr.value(self.row_idx) as f32)
             }
+            arrow::datatypes::DataType::Int64 => {
+                let arr =
+                    arrow::array::as_primitive_array::<arrow::datatypes::Int64Type>(&self.array);
+                Ok(arr.value(self.row_idx) as f32)
+            }
+            arrow::datatypes::DataType::Int32 => {
+                let arr =
+                    arrow::array::as_primitive_array::<arrow::datatypes::Int32Type>(&self.array);
+                Ok(arr.value(self.row_idx) as f32)
+            }
             _ => Err(ConvertError::TypeMismatch {
-                expected: "Float64Array or Float32Array".to_string(),
+                expected: "Float32Array, Float64Array, Int64Array, or Int32Array".to_string(),
                 got: self.data_type_str(),
             }),
         }
@@ -815,8 +845,9 @@ mod tests {
     }
 
     #[test_case(Arc::new(Int64Array::from(vec![Some(42)])), 0 => Ok(42) ; "i64 valid")]
+    #[test_case(Arc::new(Int32Array::from(vec![Some(7)])), 0 => Ok(7) ; "i64 from Int32Array")]
     #[test_case(Arc::new(Int64Array::from(vec![None])), 0 => Err(TestConvertError::NotNull) ; "i64 null")]
-    #[test_case(Arc::new(BooleanArray::from(vec![true])), 0 => Err(TestConvertError::type_mismatch("Int64Array", "Boolean")) ; "i64 type mismatch")]
+    #[test_case(Arc::new(BooleanArray::from(vec![true])), 0 => Err(TestConvertError::type_mismatch("Int64Array or Int32Array", "Boolean")) ; "i64 type mismatch")]
     fn as_i64(arr: ArrayRef, row_idx: usize) -> Result<i64, TestConvertError> {
         ArrowCell::new(arr, row_idx)
             .as_i64()
@@ -835,8 +866,11 @@ mod tests {
     }
 
     #[test_case(Arc::new(Float64Array::from(vec![Some(3.25)])), 0 => Ok(3.25) ; "f64 valid")]
+    #[test_case(Arc::new(Float32Array::from(vec![Some(1.5_f32)])), 0 => Ok(1.5) ; "f64 from Float32Array")]
+    #[test_case(Arc::new(Int64Array::from(vec![Some(42)])), 0 => Ok(42.0) ; "f64 from Int64Array")]
+    #[test_case(Arc::new(Int32Array::from(vec![Some(7)])), 0 => Ok(7.0) ; "f64 from Int32Array")]
     #[test_case(Arc::new(Float64Array::from(vec![None])), 0 => Err(TestConvertError::NotNull) ; "f64 null")]
-    #[test_case(Arc::new(Int64Array::from(vec![1])), 0 => Err(TestConvertError::type_mismatch("Float64Array", "Int64")) ; "f64 type mismatch")]
+    #[test_case(Arc::new(BooleanArray::from(vec![true])), 0 => Err(TestConvertError::type_mismatch("Float64Array, Float32Array, Int64Array, or Int32Array", "Boolean")) ; "f64 type mismatch")]
     fn as_f64(arr: ArrayRef, row_idx: usize) -> Result<f64, TestConvertError> {
         ArrowCell::new(arr, row_idx)
             .as_f64()
@@ -844,9 +878,11 @@ mod tests {
     }
 
     #[test_case(Arc::new(Float32Array::from(vec![Some(1.5_f32)])), 0 => Ok(1.5) ; "f32 from Float32Array")]
-    #[test_case(Arc::new(Float32Array::from(vec![None])), 0 => Err(TestConvertError::NotNull) ; "f32 null")]
     #[test_case(Arc::new(Float64Array::from(vec![Some(2.5_f64)])), 0 => Ok(2.5) ; "f32 from Float64Array")]
-    #[test_case(Arc::new(Int64Array::from(vec![1])), 0 => Err(TestConvertError::type_mismatch("Float64Array or Float32Array", "Int64")) ; "f32 type mismatch")]
+    #[test_case(Arc::new(Int64Array::from(vec![Some(42)])), 0 => Ok(42.0) ; "f32 from Int64Array")]
+    #[test_case(Arc::new(Int32Array::from(vec![Some(7)])), 0 => Ok(7.0) ; "f32 from Int32Array")]
+    #[test_case(Arc::new(Float32Array::from(vec![None])), 0 => Err(TestConvertError::NotNull) ; "f32 null")]
+    #[test_case(Arc::new(BooleanArray::from(vec![true])), 0 => Err(TestConvertError::type_mismatch("Float32Array, Float64Array, Int64Array, or Int32Array", "Boolean")) ; "f32 type mismatch")]
     fn as_f32(arr: ArrayRef, row_idx: usize) -> Result<f32, TestConvertError> {
         ArrowCell::new(arr, row_idx)
             .as_f32()
