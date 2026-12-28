@@ -32,31 +32,45 @@ pub struct BenchmarkReport<'a> {
     pub warmup_iterations: usize,
     /// Number of measured iterations.
     pub measured_iterations: usize,
-    /// Number of error occurrences recorded.
+    /// Total number of error occurrences recorded (warmup + measured).
     pub errors: usize,
-    /// Calculated latency metrics (if any iterations succeeded).
+    /// Number of error occurrences recorded during warmup iterations.
+    pub warmup_errors: usize,
+    /// Number of error occurrences recorded during measured iterations.
+    pub measured_errors: usize,
+    /// Calculated latency metrics (if any measured iterations succeeded).
     pub metrics: Option<Metrics>,
 }
 
 impl BenchmarkReport<'_> {
+    /// Writes the report summary in human-readable format to a writer.
+    pub fn write_summary<W: Write>(&self, writer: &mut W) -> std::io::Result<()> {
+        writeln!(writer, "-----------------------------------------")?;
+        writeln!(writer, "Scenario:            {}", self.scenario)?;
+        writeln!(writer, "Object Size:         {} bytes", self.object_size)?;
+        writeln!(writer, "Chunk Size:          {} bytes", self.chunk_size)?;
+        writeln!(writer, "Warmup Iterations:   {}", self.warmup_iterations)?;
+        writeln!(writer, "Measured Iterations: {}", self.measured_iterations)?;
+        writeln!(writer, "Errors Recorded:     {}", self.errors)?;
+        writeln!(writer, "Warmup Errors:       {}", self.warmup_errors)?;
+        writeln!(writer, "Measured Errors:     {}", self.measured_errors)?;
+        if let Some(m) = &self.metrics {
+            writeln!(writer, "Mean Latency:         {:?}", m.mean)?;
+            writeln!(writer, "P50 (Median) Latency: {:?}", m.p50)?;
+            writeln!(writer, "P90 Latency:          {:?}", m.p90)?;
+            writeln!(writer, "P99 Latency:          {:?}", m.p99)?;
+        } else {
+            writeln!(writer, "No metrics to report")?;
+        }
+        writeln!(writer, "-----------------------------------------")
+    }
+
     /// Prints the report summary to standard output.
     pub fn print_stdout(&self) {
-        println!("-----------------------------------------");
-        println!("Scenario:            {}", self.scenario);
-        println!("Object Size:         {} bytes", self.object_size);
-        println!("Chunk Size:          {} bytes", self.chunk_size);
-        println!("Warmup Iterations:   {}", self.warmup_iterations);
-        println!("Measured Iterations: {}", self.measured_iterations);
-        println!("Errors Recorded:     {}", self.errors);
-        if let Some(m) = &self.metrics {
-            println!("Mean Latency:         {:?}", m.mean);
-            println!("P50 (Median) Latency: {:?}", m.p50);
-            println!("P90 Latency:          {:?}", m.p90);
-            println!("P99 Latency:          {:?}", m.p99);
-        } else {
-            println!("No metrics to report");
+        let mut buf = Vec::new();
+        if self.write_summary(&mut buf).is_ok() {
+            print!("{}", String::from_utf8_lossy(&buf));
         }
-        println!("-----------------------------------------");
     }
 
     /// Writes the report summary in JSON format to a writer.
@@ -76,6 +90,8 @@ impl BenchmarkReport<'_> {
             self.measured_iterations
         )?;
         writeln!(writer, "  \"errors\": {},", self.errors)?;
+        writeln!(writer, "  \"warmup_errors\": {},", self.warmup_errors)?;
+        writeln!(writer, "  \"measured_errors\": {},", self.measured_errors)?;
         if let Some(m) = &self.metrics {
             writeln!(writer, "  \"mean_latency_ms\": {},", m.mean.as_millis())?;
             writeln!(writer, "  \"p50_latency_ms\": {},", m.p50.as_millis())?;
@@ -88,11 +104,21 @@ impl BenchmarkReport<'_> {
     }
 }
 
+/// Writes raw per-iteration latencies in CSV format to a writer.
+pub fn write_csv<W: Write>(writer: &mut W, latencies: &[Duration]) -> std::io::Result<()> {
+    writeln!(writer, "iteration,latency_ms")?;
+    for (i, l) in latencies.iter().enumerate() {
+        writeln!(writer, "{},{}", i, l.as_millis())?;
+    }
+    Ok(())
+}
+
 /// Formats and outputs the benchmark metrics to stdout and optionally to output files.
 pub fn report(
     metrics: Option<Metrics>,
     latencies: &[Duration],
-    errors: usize,
+    warmup_errors: usize,
+    measured_errors: usize,
     args: &Args,
 ) -> anyhow::Result<()> {
     let report = BenchmarkReport {
@@ -101,18 +127,16 @@ pub fn report(
         chunk_size: args.chunk_size,
         warmup_iterations: args.warmup_iterations,
         measured_iterations: args.measured_iterations,
-        errors,
+        errors: warmup_errors + measured_errors,
+        warmup_errors,
+        measured_errors,
         metrics,
     };
 
     report.print_stdout();
 
     // If output directory is provided, write raw CSV and summary JSON.
-    if let Some(dir_str) = args
-        .output_dir
-        .as_deref()
-        .filter(|s| !s.is_empty() && !latencies.is_empty())
-    {
+    if let Some(dir_str) = args.output_dir.as_deref().filter(|s| !s.trim().is_empty()) {
         let timestamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
@@ -126,10 +150,7 @@ pub fn report(
             args.object_size, args.chunk_size, timestamp
         ));
         let mut csv_file = File::create(&csv_path)?;
-        writeln!(csv_file, "iteration,latency_ms")?;
-        for (i, l) in latencies.iter().enumerate() {
-            writeln!(csv_file, "{},{}", i, l.as_millis())?;
-        }
+        write_csv(&mut csv_file, latencies)?;
         println!("Raw latencies written to {}", csv_path.display());
 
         // Write summary JSON.

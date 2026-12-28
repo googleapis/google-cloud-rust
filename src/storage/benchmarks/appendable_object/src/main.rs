@@ -26,22 +26,70 @@ mod app {
     use args::Args;
     use clap::Parser;
     use google_cloud_storage::client::Storage;
+    use std::time::Duration;
     use uuid::Uuid;
+
+    // At least 100 successful measured iterations are recommended so that percentile
+    // calculations (specifically P99) correspond to at least 1 discrete sample.
+    const RECOMMENDED_MIN_MEASURED_ITERATIONS: usize = 100;
+
+    #[derive(Debug, Default)]
+    struct RunStats {
+        latencies: Vec<Duration>,
+        warmup_errors: usize,
+        measured_errors: usize,
+    }
+
+    impl RunStats {
+        fn record(&mut self, warmup: bool, result: anyhow::Result<Duration>) {
+            match result {
+                Ok(elapsed) => {
+                    if !warmup {
+                        self.latencies.push(elapsed);
+                    }
+                }
+                Err(_) => {
+                    if warmup {
+                        self.warmup_errors += 1;
+                    } else {
+                        self.measured_errors += 1;
+                    }
+                }
+            }
+        }
+
+        fn finish(&self, args: &Args) -> anyhow::Result<()> {
+            let metrics = metrics::compute_metrics(&self.latencies);
+            reporter::report(
+                metrics,
+                &self.latencies,
+                self.warmup_errors,
+                self.measured_errors,
+                args,
+            )?;
+            if self.latencies.is_empty() {
+                anyhow::bail!(
+                    "all {} measured iterations failed (warmup errors: {}, measured errors: {})",
+                    args.measured_iterations,
+                    self.warmup_errors,
+                    self.measured_errors
+                );
+            }
+            if self.latencies.len() < RECOMMENDED_MIN_MEASURED_ITERATIONS {
+                eprintln!(
+                    "WARNING: Completed {} successful measured iterations (fewer than {RECOMMENDED_MIN_MEASURED_ITERATIONS}); percentiles (P50/P90/P99) may lack statistical significance.",
+                    self.latencies.len()
+                );
+            }
+            Ok(())
+        }
+    }
 
     pub async fn run() -> anyhow::Result<()> {
         tracing_subscriber::fmt::init();
         let args = Args::parse();
         if args.measured_iterations == 0 {
             anyhow::bail!("Measured iterations must be greater than 0");
-        }
-        // At least 100 measured iterations are recommended so that percentile calculations
-        // (specifically P99) correspond to at least 1 discrete sample.
-        const RECOMMENDED_MIN_MEASURED_ITERATIONS: usize = 100;
-        if args.measured_iterations < RECOMMENDED_MIN_MEASURED_ITERATIONS {
-            eprintln!(
-                "WARNING: Running with fewer than {RECOMMENDED_MIN_MEASURED_ITERATIONS} measured iterations ({}); percentiles (P50/P90/P99) may lack statistical significance.",
-                args.measured_iterations
-            );
         }
 
         let credentials = google_cloud_auth::credentials::Builder::default().build()?;
@@ -64,24 +112,24 @@ mod app {
             args.warmup_iterations, args.measured_iterations
         );
 
-        let mut latencies = Vec::new();
-        let mut errors = 0;
+        let mut stats = RunStats::default();
         let total_iterations = args.warmup_iterations + args.measured_iterations;
 
         let formatted_bucket = format!("projects/_/buckets/{}", args.bucket_name);
         for i in 0..total_iterations {
+            let warmup = i < args.warmup_iterations;
             let object_name = format!("benchmark-appendable-object-{}", Uuid::new_v4());
-            match scenarios::scenario_1_basic_steady_state(
+            let result = scenarios::scenario_1_basic_steady_state(
                 client,
                 &formatted_bucket,
                 &object_name,
                 args.object_size,
                 args.chunk_size,
             )
-            .await
-            {
+            .await;
+            match &result {
                 Ok(elapsed) => {
-                    if i < args.warmup_iterations {
+                    if warmup {
                         println!("Warmup {:>2}: {:?}", i + 1, elapsed);
                     } else {
                         println!(
@@ -89,20 +137,23 @@ mod app {
                             i - args.warmup_iterations + 1,
                             elapsed
                         );
-                        latencies.push(elapsed);
                     }
                 }
                 Err(err) => {
-                    eprintln!("Error during iteration {}: {err:#}", i + 1);
-                    errors += 1;
+                    if warmup {
+                        eprintln!("Error during warmup iteration {}: {err:#}", i + 1);
+                    } else {
+                        eprintln!(
+                            "Error during measured iteration {}: {err:#}",
+                            i - args.warmup_iterations + 1
+                        );
+                    }
                 }
             }
+            stats.record(warmup, result);
         }
 
-        let metrics = metrics::compute_metrics(&latencies);
-        reporter::report(metrics, &latencies, errors, args)?;
-
-        Ok(())
+        stats.finish(args)
     }
 }
 
@@ -113,6 +164,6 @@ async fn main() -> anyhow::Result<()> {
 }
 
 #[cfg(not(google_cloud_unstable_storage_bidi))]
-fn main() {
-    println!("This benchmark requires the 'google_cloud_unstable_storage_bidi' cfg flag.");
+fn main() -> anyhow::Result<()> {
+    anyhow::bail!("This benchmark requires the 'google_cloud_unstable_storage_bidi' cfg flag.");
 }
