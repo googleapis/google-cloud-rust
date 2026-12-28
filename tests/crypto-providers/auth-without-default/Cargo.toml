@@ -27,11 +27,11 @@ categories.workspace   = true
 rust-version.workspace = true
 
 [dependencies]
-anyhow        = { workspace = true, features = ["std"] }
-rustls        = { workspace = true, features = ["ring"] }
-tokio         = { workspace = true, features = ["test-util"] }
-test-metadata = { default-features = false, path = "../test-metadata" }
-test-auth     = { default-features = false, path = "../test-auth" }
+anyhow          = { workspace = true, features = ["std"] }
+rustls-graviola = { workspace = true }
+tokio           = { workspace = true, features = ["test-util"] }
+test-metadata   = { default-features = false, path = "../test-metadata" }
+test-auth       = { default-features = false, path = "../test-auth" }
 
 [lints]
 workspace = true

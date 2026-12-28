@@ -208,9 +208,9 @@ impl InProgressUpload {
                     skip -= n;
                     None
                 }
-                (s, n) => {
+                (s, _) => {
                     skip = 0;
-                    Some(b.split_off(n - s))
+                    Some(b.split_off(s))
                 }
             })
             .chain(self.remainder.drain(0..))
@@ -587,8 +587,10 @@ mod tests {
         Ok(())
     }
 
+    #[test_case(24)]
+    #[test_case(32)]
     #[tokio::test]
-    async fn handle_partial_partial_with_remainder() -> Result {
+    async fn handle_partial_partial_with_remainder(persisted: usize) -> Result {
         const LEN: usize = 32;
         let stream = IterSource::new((0..8).map(|i| new_line(i, 4 * LEN)));
         let mut payload = Payload::from(stream);
@@ -600,15 +602,15 @@ mod tests {
             vec![new_line(0, 4 * LEN).split_off(2 * LEN)],
             "{upload:?}"
         );
-        upload.handle_partial(LEN as u64)?;
-        assert_eq!(upload.persisted_size, Some(LEN as u64));
-        assert_eq!(upload.offset, LEN as u64);
+        upload.handle_partial(persisted as u64)?;
+        assert_eq!(upload.persisted_size, Some(persisted as u64));
+        assert_eq!(upload.offset, persisted as u64);
         assert!(upload.buffer.is_empty(), "{upload:?}");
         assert_eq!(upload.buffer_size, 0, "{upload:?}");
         assert_eq!(
             upload.remainder,
             vec![
-                new_line(0, 4 * LEN).split_to(2 * LEN).split_off(LEN),
+                new_line(0, 4 * LEN).split_to(2 * LEN).split_off(persisted),
                 new_line(0, 4 * LEN).split_off(2 * LEN)
             ]
         );
@@ -616,16 +618,65 @@ mod tests {
         assert_eq!(
             upload.buffer,
             vec![
-                new_line(0, 4 * LEN).split_to(2 * LEN).split_off(LEN),
-                new_line(0, 4 * LEN).split_off(2 * LEN).split_to(LEN),
+                new_line(0, 4 * LEN).split_to(2 * LEN).split_off(persisted),
+                new_line(0, 4 * LEN).split_off(2 * LEN).split_to(persisted),
             ]
         );
         assert_eq!(
             upload.remainder,
-            vec![new_line(0, 4 * LEN).split_off(3 * LEN)],
+            vec![new_line(0, 4 * LEN).split_off(2 * LEN + persisted)],
             "{upload:?}"
         );
 
+        Ok(())
+    }
+
+    #[test_case(1; "persisted less than half of chunk")]
+    #[test_case(2; "persisted more than half of chunk")]
+    #[tokio::test]
+    async fn handle_partial_asymmetric_split(persisted_units: usize) -> Result {
+        // Arrange
+        const LEN: usize = 32;
+        const TARGET: usize = 3 * LEN;
+        const FULL: usize = 4 * LEN + LEN / 2;
+        let persisted = persisted_units * LEN;
+        let data = bytes::Bytes::from_owner((0..FULL).map(|i| (i % 251) as u8).collect::<Vec<_>>());
+        let mut payload = Payload::from(IterSource::new(vec![data.clone()]));
+        let mut upload = InProgressUpload::fake(TARGET);
+        upload.next_buffer(&mut payload).await?;
+        assert_eq!(upload.buffer, vec![data.slice(0..TARGET)]);
+        assert_eq!(upload.remainder, vec![data.slice(TARGET..FULL)]);
+
+        // Act
+        upload.handle_partial(persisted as u64)?;
+
+        // Assert
+        assert_eq!(upload.persisted_size, Some(persisted as u64));
+        assert_eq!(upload.offset, persisted as u64);
+        assert!(upload.buffer.is_empty(), "{upload:?}");
+        assert_eq!(upload.buffer_size, 0, "{upload:?}");
+        assert_eq!(
+            upload.remainder,
+            vec![data.slice(persisted..TARGET), data.slice(TARGET..FULL)],
+            "{upload:?}"
+        );
+
+        // Act: fill the next buffer from the split tail plus original remainder.
+        upload.next_buffer(&mut payload).await?;
+
+        // Assert
+        let next_end = (persisted + TARGET).min(FULL);
+        assert_eq!(
+            upload.buffer,
+            vec![data.slice(persisted..TARGET), data.slice(TARGET..next_end)],
+            "{upload:?}"
+        );
+        assert_eq!(upload.buffer_size, next_end - persisted, "{upload:?}");
+        if next_end < FULL {
+            assert_eq!(upload.remainder, vec![data.slice(next_end..FULL)]);
+        } else {
+            assert!(upload.remainder.is_empty(), "{upload:?}");
+        }
         Ok(())
     }
 

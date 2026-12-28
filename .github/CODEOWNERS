@@ -18,6 +18,9 @@
 /librarian.yaml @googleapis/cloud-sdk-rust-team @googleapis/cloud-sdk-librarian-team
 /src/auth/  @googleapis/cloud-sdk-rust-team @googleapis/cloud-sdk-auth-team
 
+/src/bigtable/ @googleapis/bigtable-team @googleapis/cloud-sdk-rust-team
+/tests/bigtable/ @googleapis/bigtable-team @googleapis/cloud-sdk-rust-team
+
 /src/spanner/ @googleapis/spanner-team @googleapis/cloud-sdk-rust-team
 /tests/spanner/ @googleapis/spanner-team @googleapis/cloud-sdk-rust-team
 

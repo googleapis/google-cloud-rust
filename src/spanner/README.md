@@ -66,15 +66,20 @@ export SPANNER_EMULATOR_HOST=localhost:9010
 ```
 
 The client builder automatically detects this variable, connects to the emulator
-endpoint, configures anonymous credentials, and defaults to a single static
-channel instead of a dynamic pool.
+endpoint, unconditionally configures anonymous credentials (bypassing
+universe-domain validation), and defaults to a single static channel instead of
+a dynamic pool. `SPANNER_EMULATOR_HOST` takes higher precedence than
+programmatic `with_endpoint()`, `with_credentials()`, `with_universe_domain()`,
+and `with_omni_tls()` settings, and `Spanner::builder().build()` fails fast if
+the variable is set to an empty, malformed, or non-`http://` value.
 
 ### Configuring the Channel Pool
 
 By default, the client uses a dynamic channel pool starting with 4 channels and
 scaling up to 256 channels based on RPC concurrency and error feedback. You can
 customize the dynamic channel pool or configure a static pool using
-`with_channel_pool`:
+`with_channel_pool` (the `SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL` and
+`SPANNER_NUM_CHANNELS` environment variables take higher precedence if set):
 
 ```rust
 use google_cloud_spanner::client::{Spanner, SpannerBuilderExt};

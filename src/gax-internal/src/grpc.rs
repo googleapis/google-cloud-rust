@@ -777,7 +777,11 @@ mod tests {
     async fn make_endpoint_with_universe_domain_mismatch() -> TestResult {
         let mut config = crate::options::ClientConfig::default();
         config.universe_domain = Some("my-custom-universe.com".to_string());
-        config.cred = Some(google_cloud_auth::credentials::anonymous::Builder::new().build());
+        config.cred = Some(
+            google_cloud_auth::credentials::mds::Builder::default()
+                .with_universe_domain("googleapis.com")
+                .build()?,
+        );
 
         let err = Client::new(config, "https://language.googleapis.com")
             .await
@@ -785,6 +789,46 @@ mod tests {
 
         assert!(err.is_universe_domain_mismatch(), "{err:?}");
 
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn make_endpoint_with_anonymous_custom_universe_domain() -> TestResult {
+        let mut config = crate::options::ClientConfig::default();
+        config.universe_domain = Some("my-custom-universe.com".to_string());
+        config.cred = Some(google_cloud_auth::credentials::anonymous::Builder::new().build());
+
+        let _client = Client::new(config, "https://language.googleapis.com").await?;
+
+        Ok(())
+    }
+
+    #[test_case(Some("true"), true, Some(false), false; "override false wins over env and config")]
+    #[test_case(None, false, Some(true), true; "override true wins over unset env and config")]
+    #[test_case(Some("false"), false, Some(true), true; "override true wins over false env")]
+    #[test_case(None, true, None, true; "no override uses config")]
+    #[test_case(Some("true"), false, None, true; "no override uses env")]
+    #[test_case(None, false, None, false; "no override default")]
+    #[serial_test::serial]
+    #[tokio::test]
+    async fn client_tracing_override(
+        env: Option<&str>,
+        tracing: bool,
+        tracing_override: Option<bool>,
+        want: bool,
+    ) -> TestResult {
+        let _env = match env {
+            None => scoped_env::ScopedEnv::remove(crate::options::LOGGING_VAR),
+            Some(v) => scoped_env::ScopedEnv::set(crate::options::LOGGING_VAR, v),
+        };
+        let mut config = crate::options::ClientConfig::default();
+        config.cred = Some(google_cloud_auth::credentials::anonymous::Builder::new().build());
+        config.tracing = tracing;
+        if let Some(v) = tracing_override {
+            config.extensions.insert(crate::options::TracingOverride(v));
+        }
+        let client = Client::new(config, "https://test.googleapis.com").await?;
+        assert_eq!(client.tracing_attributes.is_some(), want, "{client:?}");
         Ok(())
     }
 

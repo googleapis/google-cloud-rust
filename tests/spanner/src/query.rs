@@ -556,6 +556,8 @@ pub async fn inline_begin_fallback(_db_client: &DatabaseClient) -> anyhow::Resul
 
     let begin_transaction_count = Arc::new(AtomicUsize::new(0));
     let begin_count_clone = Arc::clone(&begin_transaction_count);
+    let proxy_request_count = Arc::new(AtomicUsize::new(0));
+    let proxy_request_count_clone = Arc::clone(&proxy_request_count);
 
     // Create a raw gRPC client that connects to the Spanner Emulator or real Spanner.
     // This will be used by the proxy server to forward requests.
@@ -570,7 +572,9 @@ pub async fn inline_begin_fallback(_db_client: &DatabaseClient) -> anyhow::Resul
     // Define an interceptor that checks for `BeginTransaction` requests.
     let interceptor = move |req: http::Request<tonic::body::Body>| {
         let count = begin_count_clone.clone();
+        let total_count = proxy_request_count_clone.clone();
         Box::pin(async move {
+            total_count.fetch_add(1, Ordering::SeqCst);
             if req.uri().path() == "/google.spanner.v1.Spanner/BeginTransaction" {
                 count.fetch_add(1, Ordering::SeqCst);
             }
@@ -592,10 +596,15 @@ pub async fn inline_begin_fallback(_db_client: &DatabaseClient) -> anyhow::Resul
     let proxy_server = proxy.start("127.0.0.1:0").await?;
 
     // We build the Spanner DatabaseClient pointing directly to our proxy address over gRPC.
-    let proxy_db_client = Spanner::builder()
-        .with_endpoint(proxy_server.uri())
-        .build()
-        .await?
+    // Temporarily clear `SPANNER_EMULATOR_HOST` so it does not override the proxy endpoint.
+    let proxy_spanner = {
+        let _emu = scoped_env::ScopedEnv::remove("SPANNER_EMULATOR_HOST");
+        Spanner::builder()
+            .with_endpoint(proxy_server.uri())
+            .build()
+            .await
+    }?;
+    let proxy_db_client = proxy_spanner
         .database_client(format!(
             "projects/{}/instances/{}/databases/{}",
             project_id,
@@ -625,7 +634,11 @@ pub async fn inline_begin_fallback(_db_client: &DatabaseClient) -> anyhow::Resul
         "Expected initial query on non-existent table to fail"
     );
 
-    // Verify that BeginTransaction was NEVER called as a fallback.
+    // Verify that traffic actually traversed the proxy and BeginTransaction was NEVER called.
+    assert!(
+        proxy_request_count.load(Ordering::SeqCst) > 0,
+        "Expected requests to traverse the pass-through proxy"
+    );
     assert_eq!(
         begin_transaction_count.load(Ordering::SeqCst),
         0,

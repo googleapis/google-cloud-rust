@@ -19,6 +19,7 @@ pub(crate) const X_GOOG_API_KEY: HeaderName = HeaderName::from_static("x-goog-ap
 pub(crate) const X_GOOG_REQUEST_PARAMS: HeaderName =
     HeaderName::from_static("x-goog-request-params");
 pub(crate) const X_GOOG_API_CLIENT: HeaderName = HeaderName::from_static("x-goog-api-client");
+pub(crate) const X_ALLOWED_LOCATIONS: HeaderName = HeaderName::from_static("x-allowed-locations");
 
 /// Strips all reserved system and telemetry keys from the provided custom headers map.
 ///
@@ -26,12 +27,14 @@ pub(crate) const X_GOOG_API_CLIENT: HeaderName = HeaderName::from_static("x-goog
 /// sanitization behavior covered by transport test suites on both sides.
 pub(crate) fn sanitize_custom_headers(headers: &mut HeaderMap) {
     for key in [
+        http::header::HOST,
         http::header::USER_AGENT,
         http::header::AUTHORIZATION,
         X_GOOG_API_KEY,
         X_GOOG_USER_PROJECT,
         X_GOOG_REQUEST_PARAMS,
         X_GOOG_API_CLIENT,
+        X_ALLOWED_LOCATIONS,
     ] {
         headers.remove(key);
     }

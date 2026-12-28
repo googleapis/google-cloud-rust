@@ -412,7 +412,6 @@ impl StorageInner {
     pub(self) async fn from_parts(builder: ClientBuilder) -> BuilderResult<Self> {
         let (mut config, options) = builder.into_parts()?;
         config.disable_automatic_decompression = true;
-        config.disable_follow_redirects = true;
 
         let client = gaxi::http::ReqwestClient::new(config.clone(), super::DEFAULT_HOST).await?;
         let client = if gaxi::options::tracing_enabled(&config) {
@@ -1012,19 +1011,37 @@ pub(crate) fn encoded_bucket_id(bucket: &str) -> crate::Result<String> {
     Ok(enc(bucket_id))
 }
 
+/// Percent-encodes an object name for use as a single URL path segment.
+///
+/// Returns a binding error if the object name is empty, `.`, or `..`. This is a
+/// path-building check rather than service-side object validation: URL parsers
+/// resolve `.` and `..` as dot segments, and an empty name leaves the path ending
+/// in `/o/`. Unlike bucket IDs, object names may contain `/` and other special
+/// characters, which are percent-encoded via [`enc`] so the encoded value remains
+/// a single path segment.
+pub(crate) fn encoded_object_name(object: &str) -> crate::Result<String> {
+    if matches!(object, "" | "." | "..") {
+        return Err(crate::Error::binding(format!(
+            "malformed object name, it must be non-empty and must not be `.` or `..`: {object:?}"
+        )));
+    }
+    Ok(enc(object))
+}
+
 pub(crate) fn apply_customer_supplied_encryption_headers(
     builder: HttpRequestBuilder,
     common_object_request_params: &Option<crate::model::CommonObjectRequestParams>,
 ) -> HttpRequestBuilder {
     common_object_request_params.iter().fold(builder, |b, v| {
+        // Hide the key value in `HeaderMap` `Debug` output.
+        let mut key = http::HeaderValue::from_str(&BASE64_STANDARD.encode(&v.encryption_key_bytes))
+            .expect("base64-encoded key is valid ASCII");
+        key.set_sensitive(true);
         b.header(
             "x-goog-encryption-algorithm",
             v.encryption_algorithm.clone(),
         )
-        .header(
-            "x-goog-encryption-key",
-            BASE64_STANDARD.encode(v.encryption_key_bytes.clone()),
-        )
+        .header("x-goog-encryption-key", key)
         .header(
             "x-goog-encryption-key-sha256",
             BASE64_STANDARD.encode(v.encryption_key_sha256_bytes.clone()),
@@ -1447,6 +1464,40 @@ pub(crate) mod tests {
         assert!(err.is_binding(), "bucket={bucket}, err={err:?}");
     }
 
+    #[test_case("my-object", "my-object"; "simple name")]
+    #[test_case("/", "%2F"; "single slash")]
+    #[test_case("./foo", ".%2Ffoo"; "dot slash prefix")]
+    #[test_case("../foo", "..%2Ffoo"; "dot-dot slash prefix")]
+    #[test_case("a/./b", "a%2F.%2Fb"; "inner dot segment")]
+    #[test_case("a/../b", "a%2F..%2Fb"; "inner dot-dot segment")]
+    #[test_case("a/.", "a%2F."; "trailing slash dot")]
+    #[test_case("a/..", "a%2F.."; "trailing slash dot-dot")]
+    #[test_case("...", "..."; "triple dot")]
+    #[test_case(".hidden", ".hidden"; "leading dot")]
+    #[test_case("a.", "a."; "trailing dot")]
+    #[test_case("..a", "..a"; "leading double dot")]
+    #[test_case("a..", "a.."; "trailing double dot")]
+    #[test_case("a..b", "a..b"; "inner double dot")]
+    #[test_case("%2e", "%252e"; "percent-encoded dot")]
+    #[test_case(".%2e", ".%252e"; "dot and percent-encoded dot")]
+    #[test_case("%2e%2e", "%252e%252e"; "percent-encoded double dot")]
+    #[test_case(".\t.", ".%09."; "tab between dots")]
+    #[test_case(".\n.", ".%0A."; "newline between dots")]
+    #[test_case("..\r", "..%0D"; "double dot with cr")]
+    fn encoded_object_name_valid(object: &str, want: &str) -> anyhow::Result<()> {
+        let got = encoded_object_name(object)?;
+        assert_eq!(got, want);
+        Ok(())
+    }
+
+    #[test_case(""; "empty object name")]
+    #[test_case("."; "dot segment")]
+    #[test_case(".."; "dot-dot segment")]
+    fn encoded_object_name_invalid(object: &str) {
+        let err = encoded_object_name(object).expect_err("malformed object name should error");
+        assert!(err.is_binding(), "object={object:?}, err={err:?}");
+    }
+
     #[tokio::test]
     async fn malformed_bucket_sends_no_http_requests() -> anyhow::Result<()> {
         let server = httptest::Server::run();
@@ -1500,6 +1551,47 @@ pub(crate) mod tests {
             .expect_err("resumable buffered upload with malformed bucket should fail locally");
         assert!(err.is_binding(), "{err:?}");
 
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn csek_header_debug_omits_key() -> anyhow::Result<()> {
+        use crate::csek_test_helpers::{TEST_CSEK_KEY, assert_key_absent};
+
+        // Arrange
+        let key = crate::model_ext::KeyAes256::new(&TEST_CSEK_KEY)?;
+        let params = Some(crate::model::CommonObjectRequestParams::from(key));
+        let inner = test_inner_client(test_builder()).await;
+        let builder = inner
+            .client
+            .http_builder(http::Method::GET, "/b/test/o/obj");
+
+        // Act
+        let builder = apply_customer_supplied_encryption_headers(builder, &params);
+        let builder_compact = format!("{builder:?}");
+        let builder_pretty = format!("{builder:#?}");
+        let request = builder.build_for_tests().await?;
+        let request_compact = format!("{request:?}");
+        let request_pretty = format!("{request:#?}");
+
+        // Assert
+        let header = request
+            .headers()
+            .get("x-goog-encryption-key")
+            .expect("x-goog-encryption-key header should be present");
+        assert!(header.is_sensitive());
+        assert_eq!(
+            header.as_bytes(),
+            BASE64_STANDARD.encode(TEST_CSEK_KEY).as_bytes()
+        );
+        for output in [
+            builder_compact,
+            builder_pretty,
+            request_compact,
+            request_pretty,
+        ] {
+            assert_key_absent(&output);
+        }
         Ok(())
     }
 }

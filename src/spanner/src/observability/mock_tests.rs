@@ -2235,7 +2235,7 @@ async fn setup_mock_client_with_metrics(
         caller_meter_provider: None,
     };
 
-    database_client.o11y = Arc::new(observability);
+    database_client.set_o11y_for_test(Arc::new(observability));
 
     Ok((database_client, exporter, meter_provider, server_handle))
 }

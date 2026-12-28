@@ -77,6 +77,7 @@ use crate::{
     },
     errors,
     headers_util::{self, ID_TOKEN_REQUEST_TYPE, metrics_header_value},
+    http_client::client,
     retry::{Builder as RetryTokenProviderBuilder, TokenProviderWithRetry},
     token::{CachedTokenProvider, Token, TokenProvider},
     token_cache::TokenCache,
@@ -476,7 +477,7 @@ impl GenerateIdTokenClient {
     }
 
     async fn fetch(self) -> Result<Token> {
-        let client = Client::new();
+        let client = client().map_err(|e| errors::from_http_error(e, MSG))?;
         let body = GenerateIdTokenRequest {
             audience: self.audience,
             delegates: self.delegates,

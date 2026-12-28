@@ -17902,6 +17902,538 @@ impl ScheduleService {
 ///
 /// # Example
 /// ```
+/// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+/// use google_cloud_gax::paginator::ItemPaginator as _;
+/// async fn sample(
+///    project_id: &str,
+///    location_id: &str,
+/// ) -> anyhow::Result<()> {
+///     let client = SemanticGovernancePolicyService::builder().build().await?;
+///     let mut list = client.list_semantic_governance_policies()
+///         .set_parent(format!("projects/{project_id}/locations/{location_id}"))
+///         .by_item();
+///     while let Some(item) = list.next().await.transpose()? {
+///         println!("{:?}", item);
+///     }
+///     Ok(())
+/// }
+/// ```
+///
+/// # Service Description
+///
+/// Manages SemanticGovernancePolicies.
+/// A SemanticGovernancePolicy is a resource that represents a user-specified
+/// policy applied to an Agent and optionally a specific Tool within that Agent.
+///
+/// # Configuration
+///
+/// To configure `SemanticGovernancePolicyService` use the `with_*` methods in the type returned
+/// by [builder()][SemanticGovernancePolicyService::builder]. The default configuration should
+/// work for most applications. Common configuration changes include
+///
+/// * [with_endpoint()]: by default this client uses the global default endpoint
+///   (`https://aiplatform.googleapis.com`). Applications using regional
+///   endpoints or running in restricted networks (e.g. a network configured
+///   with [Private Google Access with VPC Service Controls]) may want to
+///   override this default.
+/// * [with_credentials()]: by default this client uses
+///   [Application Default Credentials]. Applications using custom
+///   authentication may need to override this default.
+///
+/// [with_endpoint()]: super::builder::semantic_governance_policy_service::ClientBuilder::with_endpoint
+/// [with_credentials()]: super::builder::semantic_governance_policy_service::ClientBuilder::with_credentials
+/// [Private Google Access with VPC Service Controls]: https://cloud.google.com/vpc-service-controls/docs/private-connectivity
+/// [Application Default Credentials]: https://cloud.google.com/docs/authentication#adc
+///
+/// # Pooling and Cloning
+///
+/// `SemanticGovernancePolicyService` holds a connection pool internally, it is advised to
+/// create one and reuse it. You do not need to wrap `SemanticGovernancePolicyService` in
+/// an [Rc](std::rc::Rc) or [Arc](std::sync::Arc) to reuse it, because it
+/// already uses an `Arc` internally.
+#[cfg(feature = "semantic-governance-policy-service")]
+#[cfg_attr(docsrs, doc(cfg(feature = "semantic-governance-policy-service")))]
+#[derive(Clone, Debug)]
+pub struct SemanticGovernancePolicyService {
+    inner: std::sync::Arc<dyn super::stub::dynamic::SemanticGovernancePolicyService>,
+}
+
+#[cfg(feature = "semantic-governance-policy-service")]
+impl SemanticGovernancePolicyService {
+    /// Returns a builder for [SemanticGovernancePolicyService].
+    ///
+    /// ```
+    /// # async fn sample() -> google_cloud_gax::client_builder::Result<()> {
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// let client = SemanticGovernancePolicyService::builder().build().await?;
+    /// # Ok(()) }
+    /// ```
+    pub fn builder() -> super::builder::semantic_governance_policy_service::ClientBuilder {
+        crate::new_client_builder(
+            super::builder::semantic_governance_policy_service::client::Factory,
+        )
+    }
+
+    /// Creates a new client from the provided stub.
+    ///
+    /// The most common case for calling this function is in tests mocking the
+    /// client's behavior. See the [mocking guide] for more information.
+    ///
+    /// [mocking guide]: https://docs.cloud.google.com/rust/docs/mocking
+    pub fn from_stub<T>(stub: impl Into<std::sync::Arc<T>>) -> Self
+    where
+        T: super::stub::SemanticGovernancePolicyService + 'static,
+    {
+        Self { inner: stub.into() }
+    }
+
+    pub(crate) async fn new(
+        config: gaxi::options::ClientConfig,
+    ) -> crate::ClientBuilderResult<Self> {
+        let inner = Self::build_inner(config).await?;
+        Ok(Self { inner })
+    }
+
+    async fn build_inner(
+        conf: gaxi::options::ClientConfig,
+    ) -> crate::ClientBuilderResult<
+        std::sync::Arc<dyn super::stub::dynamic::SemanticGovernancePolicyService>,
+    > {
+        if gaxi::options::tracing_enabled(&conf) {
+            return Ok(std::sync::Arc::new(Self::build_with_tracing(conf).await?));
+        }
+        Ok(std::sync::Arc::new(Self::build_transport(conf).await?))
+    }
+
+    async fn build_transport(
+        conf: gaxi::options::ClientConfig,
+    ) -> crate::ClientBuilderResult<impl super::stub::SemanticGovernancePolicyService> {
+        super::transport::SemanticGovernancePolicyService::new(conf).await
+    }
+
+    async fn build_with_tracing(
+        conf: gaxi::options::ClientConfig,
+    ) -> crate::ClientBuilderResult<impl super::stub::SemanticGovernancePolicyService> {
+        Self::build_transport(conf)
+            .await
+            .map(super::tracing::SemanticGovernancePolicyService::new)
+    }
+
+    /// Creates a SemanticGovernancePolicy.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService, project_id: &str, location_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.create_semantic_governance_policy()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}"))
+    ///         .set_semantic_governance_policy(
+    ///             SemanticGovernancePolicy::new()/* set fields */
+    ///         )
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn create_semantic_governance_policy(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::CreateSemanticGovernancePolicy {
+        super::builder::semantic_governance_policy_service::CreateSemanticGovernancePolicy::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Gets a SemanticGovernancePolicy.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService, project_id: &str, location_id: &str, semantic_governance_policy_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.get_semantic_governance_policy()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/semanticGovernancePolicies/{semantic_governance_policy_id}"))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_semantic_governance_policy(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::GetSemanticGovernancePolicy {
+        super::builder::semantic_governance_policy_service::GetSemanticGovernancePolicy::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Lists SemanticGovernancePolicies in a given location.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService, project_id: &str, location_id: &str
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_semantic_governance_policies()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}"))
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_semantic_governance_policies(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::ListSemanticGovernancePolicies {
+        super::builder::semantic_governance_policy_service::ListSemanticGovernancePolicies::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Updates a SemanticGovernancePolicy.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_lro::Poller;
+    /// # extern crate wkt as google_cloud_wkt;
+    /// use google_cloud_wkt::FieldMask;
+    /// use google_cloud_aiplatform_v1::model::SemanticGovernancePolicy;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService, project_id: &str, location_id: &str, semantic_governance_policy_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.update_semantic_governance_policy()
+    ///         .set_semantic_governance_policy(
+    ///             SemanticGovernancePolicy::new().set_name(format!("projects/{project_id}/locations/{location_id}/semanticGovernancePolicies/{semantic_governance_policy_id}"))/* set fields */
+    ///         )
+    ///         .set_update_mask(FieldMask::default().set_paths(["updated.field.path1", "updated.field.path2"]))
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn update_semantic_governance_policy(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::UpdateSemanticGovernancePolicy {
+        super::builder::semantic_governance_policy_service::UpdateSemanticGovernancePolicy::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Deletes a SemanticGovernancePolicy.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService, project_id: &str, location_id: &str, semantic_governance_policy_id: &str
+    /// ) -> Result<()> {
+    ///     client.delete_semantic_governance_policy()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/semanticGovernancePolicies/{semantic_governance_policy_id}"))
+    ///         .poller().until_done().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn delete_semantic_governance_policy(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::DeleteSemanticGovernancePolicy {
+        super::builder::semantic_governance_policy_service::DeleteSemanticGovernancePolicy::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Lists information about the supported locations for this service.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_locations()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_locations(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::ListLocations {
+        super::builder::semantic_governance_policy_service::ListLocations::new(self.inner.clone())
+    }
+
+    /// Gets information about a location.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     let response = client.get_location()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_location(&self) -> super::builder::semantic_governance_policy_service::GetLocation {
+        super::builder::semantic_governance_policy_service::GetLocation::new(self.inner.clone())
+    }
+
+    /// Sets the access control policy on the specified resource. Replaces
+    /// any existing policy.
+    ///
+    /// Can return `NOT_FOUND`, `INVALID_ARGUMENT`, and `PERMISSION_DENIED`
+    /// errors.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     let response = client.set_iam_policy()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn set_iam_policy(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::SetIamPolicy {
+        super::builder::semantic_governance_policy_service::SetIamPolicy::new(self.inner.clone())
+    }
+
+    /// Gets the access control policy for a resource. Returns an empty policy
+    /// if the resource exists and does not have a policy set.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     let response = client.get_iam_policy()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_iam_policy(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::GetIamPolicy {
+        super::builder::semantic_governance_policy_service::GetIamPolicy::new(self.inner.clone())
+    }
+
+    /// Returns permissions that a caller has on the specified resource. If the
+    /// resource does not exist, this will return an empty set of
+    /// permissions, not a `NOT_FOUND` error.
+    ///
+    /// Note: This operation is designed to be used for building
+    /// permission-aware UIs and command-line tools, not for authorization
+    /// checking. This operation may "fail open" without warning.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     let response = client.test_iam_permissions()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn test_iam_permissions(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::TestIamPermissions {
+        super::builder::semantic_governance_policy_service::TestIamPermissions::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+    ///
+    /// [google.longrunning.Operations]: google-cloud-longrunning::client::Operations
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_operations()
+    ///         /* set fields */
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_operations(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::ListOperations {
+        super::builder::semantic_governance_policy_service::ListOperations::new(self.inner.clone())
+    }
+
+    /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+    ///
+    /// [google.longrunning.Operations]: google-cloud-longrunning::client::Operations
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     let response = client.get_operation()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_operation(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::GetOperation {
+        super::builder::semantic_governance_policy_service::GetOperation::new(self.inner.clone())
+    }
+
+    /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+    ///
+    /// [google.longrunning.Operations]: google-cloud-longrunning::client::Operations
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     client.delete_operation()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn delete_operation(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::DeleteOperation {
+        super::builder::semantic_governance_policy_service::DeleteOperation::new(self.inner.clone())
+    }
+
+    /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+    ///
+    /// [google.longrunning.Operations]: google-cloud-longrunning::client::Operations
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     client.cancel_operation()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn cancel_operation(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::CancelOperation {
+        super::builder::semantic_governance_policy_service::CancelOperation::new(self.inner.clone())
+    }
+
+    /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+    ///
+    /// [google.longrunning.Operations]: google-cloud-longrunning::client::Operations
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_aiplatform_v1::client::SemanticGovernancePolicyService;
+    /// use google_cloud_aiplatform_v1::Result;
+    /// async fn sample(
+    ///    client: &SemanticGovernancePolicyService
+    /// ) -> Result<()> {
+    ///     let response = client.wait_operation()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn wait_operation(
+        &self,
+    ) -> super::builder::semantic_governance_policy_service::WaitOperation {
+        super::builder::semantic_governance_policy_service::WaitOperation::new(self.inner.clone())
+    }
+}
+
+/// Implements a client for the Vertex AI API.
+///
+/// # Example
+/// ```
 /// # use google_cloud_aiplatform_v1::client::SessionService;
 /// use google_cloud_gax::paginator::ItemPaginator as _;
 /// async fn sample(

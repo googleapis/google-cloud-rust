@@ -18,7 +18,7 @@ use crate::error::internal_error;
 use crate::from_row::FromRow;
 use crate::google::spanner::v1::{self, PartialResultSet};
 use crate::model::result_set_stats::RowCount;
-use crate::model::{CacheUpdate, MultiplexedSessionPrecommitToken, ResultSetStats};
+use crate::model::{MultiplexedSessionPrecommitToken, ResultSetStats};
 use crate::precommit::PrecommitTokenTracker;
 use crate::read_only_transaction::{AbortedInfo, AbortedState, ReadContextTransactionSelector};
 use crate::request_id_interceptor::update_request_id_attempt;
@@ -27,6 +27,7 @@ use crate::retry_delay::extract_retry_delay_from_error;
 use crate::retry_policy::SpannerRetryPolicy;
 use crate::row::Row;
 use crate::server_streaming::stream::PartialResultSetStream;
+use crate::value::Value as RowValue;
 use bytes::Bytes;
 use gaxi::prost::FromProto;
 use google_cloud_gax::backoff_policy::BackoffPolicy;
@@ -40,8 +41,12 @@ use prost_types::Value;
 use prost_types::value::Kind;
 use std::collections::VecDeque;
 use std::mem::take;
+use std::pin::pin;
 use std::sync::Arc;
+use std::task::{Context, Poll, Waker};
+use std::thread::panicking;
 use std::time::{Duration, Instant};
+use std::vec;
 use tokio::runtime::Handle;
 use tokio::time::{sleep, timeout};
 
@@ -64,11 +69,20 @@ use futures::Stream;
 /// ```
 #[derive(Debug)]
 pub struct ResultSet {
+    inner: Box<ResultSetInner>,
+}
+
+#[derive(Debug)]
+struct ResultSetInner {
     stream: Option<PartialResultSetStream>,
-    buffered_values: VecDeque<Value>,
-    chunked: bool,
+    // Complete values awaiting row assembly. Whenever `current_values` is `Some`, it and
+    // every queued chunk in `pending_value_chunks` are non-empty; when `current_values` is
+    // `None`, `pending_value_chunks` is empty.
+    current_values: Option<vec::IntoIter<Value>>,
+    pending_value_chunks: VecDeque<Vec<Value>>,
+    partial_row: Vec<RowValue>,
+    chunked_value: Option<Value>,
     seen_last: bool,
-    ready_rows: VecDeque<Row>,
     local_metadata: Option<ResultSetMetadata>,
     stats: Option<ResultSetStats>,
     precommit_token_tracker: PrecommitTokenTracker,
@@ -90,8 +104,7 @@ pub struct ResultSet {
     operation_start_time: Instant,
     attempt_recorded: bool,
     operation_recorded: bool,
-    affinity: Arc<TransactionAffinity>,
-    affinity_configured: bool,
+    affinity: Option<Arc<TransactionAffinity>>,
     aborted_state: AbortedState,
 }
 
@@ -123,17 +136,19 @@ const DEFAULT_ATTEMPT_LIMIT: u32 = 10;
 impl ResultSet {
     /// Creates a new result set asynchronously, waiting for the first chunk to arrive.
     pub(crate) async fn create(params: ResultSetParams) -> crate::Result<Self> {
-        let mut result_set = Self::new(params);
-        if let Err(error) = result_set.init_stream().await {
-            result_set.record_if_aborted(&error);
-            result_set.record_current_attempt(Some(&error));
-            result_set.record_operation_complete(Some(&error));
+        let mut inner = Box::new(ResultSetInner::new(params));
+        if let Err(error) = inner.init_stream().await {
+            inner.record_if_aborted(&error);
+            inner.record_current_attempt(Some(&error));
+            inner.record_operation_complete(Some(&error));
             return Err(error);
         }
-        Ok(result_set)
+        Ok(Self { inner })
     }
+}
 
-    /// Creates a new result set.
+impl ResultSetInner {
+    /// Creates a new result set inner state.
     fn new(params: ResultSetParams) -> Self {
         let ResultSetParams {
             transaction_selector,
@@ -148,15 +163,14 @@ impl ResultSet {
 
         let gax_options = Self::apply_defaults(gax_options);
         let now = Instant::now();
-        let affinity_configured = affinity.is_some();
-        let affinity = affinity.unwrap_or_else(|| Arc::new(TransactionAffinity::new_read_only()));
 
         Self {
             stream: None,
-            buffered_values: VecDeque::new(),
-            chunked: false,
+            current_values: None,
+            pending_value_chunks: VecDeque::new(),
+            partial_row: Vec::new(),
+            chunked_value: None,
             seen_last: false,
-            ready_rows: VecDeque::new(),
             local_metadata: None,
             stats: None,
             precommit_token_tracker,
@@ -177,7 +191,6 @@ impl ResultSet {
             attempt_recorded: false,
             operation_recorded: false,
             affinity,
-            affinity_configured,
             aborted_state,
         }
     }
@@ -213,7 +226,7 @@ impl ResultSet {
         self.attempt_recorded = true;
         let elapsed = self.attempt_start_time.elapsed();
         self.client
-            .o11y
+            .o11y()
             .record_attempt(self.method_name, elapsed, error, Some(&self.headers));
     }
 
@@ -224,18 +237,19 @@ impl ResultSet {
         self.operation_recorded = true;
         let elapsed = self.operation_start_time.elapsed();
         self.client
-            .o11y
+            .o11y()
             .record_operation(self.method_name, elapsed, error);
     }
 
     fn record_error_and_return(&mut self, error: crate::Error) -> Option<crate::Result<Row>> {
         self.seen_last = true;
         self.stream = None;
-        self.ready_rows.clear();
-        self.buffered_values.clear();
-        self.chunked = false;
+        self.current_values = None;
+        self.pending_value_chunks = VecDeque::new();
+        self.partial_row = Vec::new();
+        self.chunked_value = None;
         self.last_resume_token = Bytes::new();
-        self.partial_result_sets_buffer.clear();
+        self.partial_result_sets_buffer = VecDeque::new();
         self.safe_to_retry = false;
         self.record_current_attempt(Some(&error));
         self.record_operation_complete(Some(&error));
@@ -244,7 +258,8 @@ impl ResultSet {
 
     async fn init_stream(&mut self) -> crate::Result<()> {
         if let Err(error) = self.restart_stream().await {
-            self.handle_stream_error(error).await?;
+            // Box the cold error-recovery path so `init_stream` stays compact.
+            Box::pin(self.handle_stream_error(error)).await?;
         }
 
         // We loop here because if an initial stream failure occurs and is retriable (e.g., UNAVAILABLE),
@@ -271,16 +286,18 @@ impl ResultSet {
                     return Ok(());
                 }
                 Some(Err(e)) => {
-                    self.handle_stream_error(e).await?;
+                    Box::pin(self.handle_stream_error(e)).await?;
                 }
                 None => {
                     let err = internal_error("Query stream ended without metadata or error");
-                    self.handle_stream_error(err).await?;
+                    Box::pin(self.handle_stream_error(err)).await?;
                 }
             }
         }
     }
+}
 
+impl ResultSet {
     /// Returns the metadata of the result set.
     ///
     /// # Example
@@ -296,7 +313,8 @@ impl ResultSet {
     /// # }
     /// ```
     pub fn metadata(&self) -> &ResultSetMetadata {
-        self.local_metadata
+        self.inner
+            .local_metadata
             .as_ref()
             .expect("metadata is guaranteed on initialized ResultSet")
     }
@@ -322,7 +340,7 @@ impl ResultSet {
     /// Stats are only available after the results have been fully consumed
     /// and the query was run in PLAN or PROFILE mode.
     pub fn stats(&self) -> Option<&ResultSetStats> {
-        self.stats.as_ref()
+        self.inner.stats.as_ref()
     }
 
     /// Returns the number of rows modified by the DML statement, if available.
@@ -354,7 +372,7 @@ impl ResultSet {
     /// Returns the number of rows modified when this [`ResultSet`] was produced from a
     /// DML statement with a `THEN RETURN` clause.
     pub fn update_count(&self) -> Option<i64> {
-        self.stats.as_ref().and_then(|s| {
+        self.inner.stats.as_ref().and_then(|s| {
             s.row_count.as_ref().map(|rc| match rc {
                 RowCount::RowCountExact(c) => *c,
                 RowCount::RowCountLowerBound(c) => *c,
@@ -378,44 +396,43 @@ impl ResultSet {
     ///
     /// Returns `None` when all rows have been retrieved.
     pub async fn next(&mut self) -> Option<crate::Result<Row>> {
+        let inner = &mut *self.inner;
         loop {
-            if let Some(row) = self.ready_rows.pop_front() {
+            if let Some(row) = inner.next_row() {
                 return Some(Ok(row));
             }
 
-            if self.seen_last {
-                let stream = self.stream.take();
-                if let Some(handle) = &self.tokio_handle
-                    && let Some(stream) = stream
-                {
-                    drain_stream_in_background(handle, stream);
+            if inner.seen_last {
+                if let Some(stream) = inner.stream.take() {
+                    drain_stream(inner.tokio_handle.as_ref(), stream);
                 }
-                if let Err(error) = self.validate_stream_termination() {
-                    return self.record_error_and_return(error);
+                if let Err(error) = inner.validate_stream_termination() {
+                    return inner.record_error_and_return(error);
                 }
-                self.record_current_attempt(None);
-                self.record_operation_complete(None);
+                inner.record_current_attempt(None);
+                inner.record_operation_complete(None);
                 return None;
             }
 
-            if let Some(info) = self.aborted_info() {
-                return self.record_error_and_return(info.to_error());
+            if let Some(info) = inner.aborted_info() {
+                return inner.record_error_and_return(info.to_error());
             }
 
-            let Some(stream) = &mut self.stream else {
+            let Some(stream) = &mut inner.stream else {
                 return None;
             };
 
             let stream_result = stream.next_message().await;
 
             let result = match stream_result {
-                Some(Ok(partial_result_set)) => self.handle_partial_result_set(partial_result_set),
-                Some(Err(stream_error)) => self.handle_stream_error(stream_error).await,
-                None => self.handle_stream_end(),
+                Some(Ok(partial_result_set)) => inner.handle_partial_result_set(partial_result_set),
+                // Keep stream recovery state out of the future for each row.
+                Some(Err(stream_error)) => Box::pin(inner.handle_stream_error(stream_error)).await,
+                None => inner.handle_stream_end(),
             };
 
             if let Err(error) = result {
-                return self.record_error_and_return(error);
+                return inner.record_error_and_return(error);
             }
         }
     }
@@ -499,7 +516,7 @@ impl ResultSet {
     }
 }
 
-impl ResultSet {
+impl ResultSetInner {
     fn handle_partial_result_set(
         &mut self,
         mut partial_result_set: PartialResultSet,
@@ -518,11 +535,8 @@ impl ResultSet {
             self.seen_last = true;
         }
 
-        let cache_update = partial_result_set
-            .cache_update
-            .take()
-            .and_then(|cache_update| FromProto::<CacheUpdate>::cnv(cache_update).ok());
-        self.client.observe_cache_update(cache_update);
+        self.client
+            .observe_proto_cache_update(&mut partial_result_set.cache_update);
 
         match (
             self.local_metadata.as_ref(),
@@ -534,7 +548,11 @@ impl ResultSet {
                     "First PartialResultSet did not contain metadata",
                 ));
             }
-            (Some(_), Some(m)) if self.last_resume_token.is_empty() => {
+            (Some(_), Some(m))
+                if self.last_resume_token.is_empty()
+                    && self.safe_to_retry
+                    && self.partial_result_sets_buffer.is_empty() =>
+            {
                 self.handle_metadata(m)?;
             }
             (Some(_), Some(_)) => {
@@ -549,13 +567,14 @@ impl ResultSet {
         // in case of a transient error. Most PartialResultSets will have a resume token,
         // but the API contract is not explicitly guaranteeing that each of them will have
         // one.
-        if !partial_result_set.resume_token.is_empty() {
-            self.last_resume_token = partial_result_set.resume_token.clone();
+        let has_resume_token = !partial_result_set.resume_token.is_empty();
+        if has_resume_token {
+            self.last_resume_token = take(&mut partial_result_set.resume_token);
             self.safe_to_retry = true;
-            self.partial_result_sets_buffer
-                .push_back(partial_result_set);
+        }
+        if has_resume_token || self.seen_last {
             self.flush_buffer()?;
-            return Ok(());
+            return self.process_partial_result_set(partial_result_set);
         }
 
         // The PartialResultSet did not have a resume_token. Buffer the result
@@ -571,16 +590,12 @@ impl ResultSet {
         self.partial_result_sets_buffer
             .push_back(partial_result_set);
 
-        if self.seen_last {
-            self.flush_buffer()?;
-        }
-
         Ok(())
     }
 
     fn handle_metadata(&mut self, mut m: v1::ResultSetMetadata) -> crate::Result<()> {
         let transaction = m.transaction.take();
-        let meta = ResultSetMetadata::new(Some(m));
+        let meta = ResultSetMetadata::new(m);
         if let Some(selector) = &self.transaction_selector {
             if let Some(transaction) = transaction.filter(|t| !t.id.is_empty()) {
                 selector.update(
@@ -664,21 +679,62 @@ impl ResultSet {
     }
 
     fn validate_stream_termination(&self) -> crate::Result<()> {
-        if self.chunked {
+        if self.chunked_value.is_some() {
             return Err(internal_error("Stream ended with chunked_value=true"));
         }
-        if !self.buffered_values.is_empty() {
+        if !self.partial_row.is_empty() {
             return Err(internal_error("Stream ended before row is complete"));
         }
         Ok(())
     }
 
     fn flush_buffer(&mut self) -> crate::Result<()> {
-        let mut buffer_to_flush = take(&mut self.partial_result_sets_buffer);
-        while let Some(partial_result_set) = buffer_to_flush.pop_front() {
+        while let Some(partial_result_set) = self.partial_result_sets_buffer.pop_front() {
             self.process_partial_result_set(partial_result_set)?;
         }
         Ok(())
+    }
+
+    fn push_value_chunk(&mut self, values: Vec<Value>) {
+        if values.is_empty() {
+            return;
+        }
+        if self.current_values.is_none() {
+            self.current_values = Some(values.into_iter());
+            return;
+        }
+        self.pending_value_chunks.push_back(values);
+    }
+
+    fn next_row(&mut self) -> Option<Row> {
+        self.current_values.as_ref()?;
+        let metadata = self
+            .local_metadata
+            .as_ref()
+            .expect("metadata is guaranteed on initialized ResultSet");
+        let column_count = metadata.column_types().len();
+        if self.partial_row.is_empty() {
+            self.partial_row.reserve_exact(column_count);
+        }
+
+        while self.partial_row.len() < column_count
+            && let Some(current_values) = self.current_values.as_mut()
+        {
+            let needed = column_count - self.partial_row.len();
+            self.partial_row
+                .extend(current_values.by_ref().take(needed).map(RowValue));
+            if current_values.as_slice().is_empty() {
+                self.current_values = self.pending_value_chunks.pop_front().map(Vec::into_iter);
+            }
+        }
+
+        if self.partial_row.len() < column_count {
+            return None;
+        }
+        Some(Row {
+            values: take(&mut self.partial_row),
+            metadata: metadata.clone(),
+        })
     }
 
     fn process_partial_result_set(
@@ -687,7 +743,7 @@ impl ResultSet {
     ) -> crate::Result<()> {
         let PartialResultSet {
             stats,
-            values,
+            mut values,
             chunked_value,
             ..
         } = partial_result_set;
@@ -704,48 +760,29 @@ impl ResultSet {
             _ => {}
         }
 
-        if values.is_empty() {
+        let Some(first_slot) = values.first_mut() else {
             return Ok(());
-        }
+        };
         let metadata = self
             .local_metadata
             .as_ref()
             .expect("metadata is guaranteed on initialized ResultSet");
-        if metadata.column_types.is_empty() {
+        if metadata.column_types().is_empty() {
             return Err(internal_error(
                 "PartialResultSet contained values but no column metadata was provided",
             ));
         }
 
-        let mut values_iter = values.into_iter();
-        if self.chunked
-            && let Some(last_val) = self.buffered_values.back_mut()
-            && let Some(first_new) = values_iter.next()
-        {
-            merge_values(last_val, first_new)?;
+        if let Some(mut pending) = self.chunked_value.take() {
+            merge_values(&mut pending, take(first_slot))?;
+            *first_slot = pending;
         }
 
-        self.buffered_values.extend(values_iter);
-        self.chunked = chunked_value;
-
-        let column_count = metadata.column_types.len();
-        self.ready_rows
-            .reserve(self.buffered_values.len() / column_count);
-        while self.buffered_values.len() >= column_count {
-            if self.buffered_values.len() == column_count && self.chunked {
-                break;
-            }
-
-            let row_values: Vec<crate::value::Value> = self
-                .buffered_values
-                .drain(..column_count)
-                .map(crate::value::Value)
-                .collect();
-            self.ready_rows.push_back(Row {
-                values: row_values,
-                metadata: metadata.clone(),
-            });
+        if chunked_value {
+            self.chunked_value = values.pop();
         }
+
+        self.push_value_chunk(values);
         Ok(())
     }
 
@@ -764,7 +801,7 @@ impl ResultSet {
         // When retrying a streaming SQL/read RPC after a transient failure, we manually increment
         // the attempt number suffix on the existing `x-goog-spanner-request-id` header in `RequestOptions`.
         // When `gaxi` invokes `SpannerRequestIdInterceptor` with attempt 1 for the retried stream,
-        // the interceptor takes the maximum (`existing_attempt.max(attempt)`), preserving our bumped attempt number.
+        // the interceptor returns early without modifying the header, preserving our bumped attempt number.
         if self.retry_count > 0 {
             update_request_id_attempt(&mut self.gax_options, (self.retry_count + 1) as u32);
         }
@@ -773,12 +810,7 @@ impl ResultSet {
         self.attempt_recorded = false;
         self.headers.clear();
 
-        let affinity_target =
-            if self.affinity_configured || self.affinity.pinned_entry_id().is_some() {
-                Some(&*self.affinity)
-            } else {
-                None
-            };
+        let affinity_target = self.affinity.as_deref();
 
         if let Some(selector) = transaction_selector {
             match &mut self.operation {
@@ -792,7 +824,7 @@ impl ResultSet {
                 req.resume_token = self.last_resume_token.clone();
                 let builder = self.client.execute_streaming_sql(
                     req.clone(),
-                    self.gax_options.clone(),
+                    take(&mut self.gax_options),
                     affinity_target,
                 );
                 self.gax_options = builder.options().clone();
@@ -802,21 +834,21 @@ impl ResultSet {
                 req.resume_token = self.last_resume_token.clone();
                 let builder = self.client.streaming_read(
                     req.clone(),
-                    self.gax_options.clone(),
+                    take(&mut self.gax_options),
                     affinity_target,
                 );
                 self.gax_options = builder.options().clone();
                 builder.send().await
             }
         };
-        let stream = match stream_result {
+        let mut stream = match stream_result {
             Ok(s) => s,
             Err(e) => {
                 self.record_current_attempt(Some(&e));
                 return Err(e);
             }
         };
-        self.headers = stream.headers().clone();
+        self.headers = stream.take_headers();
         self.stream = Some(stream);
         Ok(())
     }
@@ -834,15 +866,9 @@ impl ResultSet {
         }
         Err(e)
     }
-
-    /// Returns a reference to the transaction affinity handle attached to this result set.
-    #[allow(dead_code)]
-    pub(crate) fn affinity(&self) -> &TransactionAffinity {
-        &self.affinity
-    }
 }
 
-impl Drop for ResultSet {
+impl Drop for ResultSetInner {
     fn drop(&mut self) {
         if !self.attempt_recorded {
             self.record_current_attempt(None);
@@ -857,18 +883,43 @@ impl Drop for ResultSet {
         // If an application often executes a query that it knows only returns one or a
         // few rows, and the application stops reading after that many rows, then these
         // stream resets could trigger GFE/frontend security protection (too_many_internal_resets).
-        // To prevent this, we drain the remaining trailers asynchronously in a background task.
+        // To prevent this, drain an already-buffered EOF right away and otherwise
+        // finish draining the remaining trailers asynchronously in a background task.
         // Note: We only do this if seen_last is true, to prevent a background task from potentially
         // iterating through a large number of partial results.
         if self.seen_last
-            && let Some(handle) = &self.tokio_handle
-            && let Some(s) = self.stream.take()
+            && let Some(stream) = self.stream.take()
         {
-            drain_stream_in_background(handle, s);
+            drain_stream(self.tokio_handle.as_ref(), stream);
         }
     }
 }
 
+// Try one non-blocking poll with a no-op waker so we skip spawning a task,
+// reading the clock, and building a `Timeout` when trailers are already here.
+// Dropping the future on `Poll::Pending` relies on `next_message` keeping all
+// partial stream state on `stream` itself. Skip the inline poll while unwinding
+// so polling, locks, and guard callbacks stay off the unwinding thread whenever
+// `handle` is live to take ownership. Otherwise (including an unexpected message
+// after `last`), finish draining on `handle` so we don't block the caller or
+// send an HTTP/2 RST_STREAM.
+fn drain_stream(handle: Option<&Handle>, mut stream: PartialResultSetStream) {
+    if !panicking() {
+        let mut context = Context::from_waker(Waker::noop());
+        let drained = matches!(
+            pin!(stream.next_message()).poll(&mut context),
+            Poll::Ready(None | Some(Err(_)))
+        );
+        if drained {
+            return;
+        }
+    }
+    if let Some(handle) = handle {
+        drain_stream_in_background(handle, stream);
+    }
+}
+
+#[inline(never)]
 fn drain_stream_in_background(handle: &Handle, mut stream: PartialResultSetStream) {
     handle.spawn(async move {
         let _ = timeout(Duration::from_secs(5), async move {
@@ -933,8 +984,13 @@ fn merge_values(target: &mut Value, source: Value) -> crate::Result<()> {
 
 #[cfg(test)]
 impl ResultSet {
+    /// Returns a reference to the transaction affinity handle attached to this result set, if set.
+    pub(crate) fn affinity(&self) -> Option<&TransactionAffinity> {
+        self.inner.affinity.as_deref()
+    }
+
     pub(crate) fn set_max_buffered_partial_result_sets(&mut self, limit: usize) {
-        self.max_buffered_partial_result_sets = limit;
+        self.inner.max_buffered_partial_result_sets = limit;
     }
 }
 
@@ -948,6 +1004,9 @@ pub(crate) mod tests {
     use crate::observability::metrics::{Observability, SpannerMetrics};
     use crate::read::ReadRequest;
     use crate::row::RowError;
+    use crate::server_streaming::stream::{
+        DynamicStream, SpannerServerStream, StreamGuard, StreamLifetimeGuard, StreamSource,
+    };
     use crate::statement::Statement;
     use crate::transaction::BeginTransactionOption;
     use crate::transaction_retry_policy::is_aborted;
@@ -959,6 +1018,7 @@ pub(crate) mod tests {
     use google_cloud_gax::retry_state::RetryState;
     use google_cloud_test_macros::tokio_test_no_panics;
     use http::HeaderValue;
+    use mockall::Sequence;
     #[cfg(feature = "builtin-metrics")]
     use opentelemetry::KeyValue;
     #[cfg(feature = "builtin-metrics")]
@@ -979,7 +1039,14 @@ pub(crate) mod tests {
     use spanner_grpc_mock::start;
     use spanner_v1::result_set_stats::RowCount;
     use std::fmt::Debug;
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::pin::Pin;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::time::Duration;
+    use test_case::test_case;
+    use tokio::runtime::{Builder as RuntimeBuilder, Runtime};
+    use tokio::sync::{Notify, mpsc, oneshot};
+    use tokio::task::{spawn_blocking, yield_now};
 
     mockall::mock! {
         #[derive(Debug)]
@@ -1092,6 +1159,25 @@ pub(crate) mod tests {
     #[test]
     fn auto_traits() {
         static_assertions::assert_impl_all!(ResultSet: Debug, Send, Sync);
+    }
+
+    #[test]
+    fn next_future_size() {
+        fn future_size<F>(_: fn(&'static mut ResultSet) -> F) -> usize {
+            size_of::<F>()
+        }
+
+        let size = future_size(ResultSet::next);
+        assert!(size < 1024, "ResultSet::next() future is {size} bytes");
+    }
+
+    #[test]
+    fn result_set_is_pointer_sized() {
+        assert_eq!(
+            std::mem::size_of::<ResultSet>(),
+            std::mem::size_of::<usize>(),
+            "ResultSet should stay a single Box pointer"
+        );
     }
 
     #[tokio_test_no_panics]
@@ -1459,28 +1545,41 @@ pub(crate) mod tests {
         assert!(response.is_err(), "Expected error response");
 
         assert!(
-            result_set.seen_last,
+            result_set.inner.seen_last,
             "seen_last must be true after terminal error"
         );
         assert!(
-            result_set.stream.is_none(),
+            result_set.inner.stream.is_none(),
             "stream must be dropped after terminal error"
         );
-        assert!(result_set.ready_rows.is_empty(), "ready_rows must be empty");
         assert!(
-            result_set.buffered_values.is_empty(),
-            "buffered_values must be empty"
+            result_set.inner.current_values.is_none(),
+            "current_values must be none"
         );
-        assert!(!result_set.chunked, "chunked must be false");
         assert!(
-            result_set.partial_result_sets_buffer.is_empty(),
+            result_set.inner.pending_value_chunks.is_empty(),
+            "pending_value_chunks must be empty"
+        );
+        assert!(
+            result_set.inner.partial_row.is_empty(),
+            "partial_row must be empty"
+        );
+        assert!(
+            result_set.inner.chunked_value.is_none(),
+            "chunked_value must be none"
+        );
+        assert!(
+            result_set.inner.partial_result_sets_buffer.is_empty(),
             "partial_result_sets_buffer must be empty"
         );
         assert!(
-            result_set.last_resume_token.is_empty(),
+            result_set.inner.last_resume_token.is_empty(),
             "last_resume_token must be empty"
         );
-        assert!(!result_set.safe_to_retry, "safe_to_retry must be false");
+        assert!(
+            !result_set.inner.safe_to_retry,
+            "safe_to_retry must be false"
+        );
         assert!(
             result_set.next().await.is_none(),
             "Stream must remain fused on first poll"
@@ -1841,11 +1940,11 @@ pub(crate) mod tests {
         .await;
 
         assert!(
-            rs.gax_options.retry_policy().is_some(),
+            rs.inner.gax_options.retry_policy().is_some(),
             "Default retry policy should be applied"
         );
         assert!(
-            rs.gax_options.backoff_policy().is_some(),
+            rs.inner.gax_options.backoff_policy().is_some(),
             "Default backoff policy should be applied"
         );
 
@@ -2707,6 +2806,415 @@ pub(crate) mod tests {
         // 5. Drop the sender to close the stream.
         drop(tx);
 
+        Ok(())
+    }
+
+    #[derive(Debug, Default)]
+    struct DrainGuardState {
+        succeeded: AtomicBool,
+        errored: AtomicBool,
+        dropped: AtomicBool,
+        dropped_notify: Notify,
+    }
+
+    #[derive(Debug)]
+    struct RecordingStreamGuard(Arc<DrainGuardState>);
+
+    impl StreamGuard for RecordingStreamGuard {
+        fn record_error(&self, _error: &Error) {
+            self.0.errored.store(true, Ordering::Release);
+        }
+
+        fn record_success(&self) {
+            self.0.succeeded.store(true, Ordering::Release);
+        }
+    }
+
+    impl Drop for RecordingStreamGuard {
+        fn drop(&mut self) {
+            self.0.dropped.store(true, Ordering::Release);
+            self.0.dropped_notify.notify_one();
+        }
+    }
+
+    #[derive(Debug)]
+    struct ChannelStream {
+        receiver: mpsc::Receiver<crate::Result<v1::PartialResultSet>>,
+        next_message_calls: Arc<AtomicUsize>,
+    }
+
+    impl DynamicStream<v1::PartialResultSet> for ChannelStream {
+        fn next_message<'a>(
+            &'a mut self,
+        ) -> Pin<Box<dyn Future<Output = Option<crate::Result<v1::PartialResultSet>>> + Send + 'a>>
+        {
+            Box::pin(async move {
+                self.next_message_calls.fetch_add(1, Ordering::Relaxed);
+                self.receiver.recv().await
+            })
+        }
+    }
+
+    fn channel_server_stream(
+        capacity: usize,
+    ) -> (
+        mpsc::Sender<crate::Result<v1::PartialResultSet>>,
+        PartialResultSetStream,
+        Arc<DrainGuardState>,
+        Arc<AtomicUsize>,
+    ) {
+        let (sender, receiver) = mpsc::channel(capacity);
+        let guard_state = Arc::new(DrainGuardState::default());
+        let next_message_calls = Arc::new(AtomicUsize::new(0));
+        let stream = SpannerServerStream {
+            inner: StreamSource::Stub(Box::new(ChannelStream {
+                receiver,
+                next_message_calls: Arc::clone(&next_message_calls),
+            })),
+            headers: HeaderMap::new(),
+            lifetime_guard: Some(StreamLifetimeGuard::from(Arc::new(RecordingStreamGuard(
+                Arc::clone(&guard_state),
+            )))),
+            on_first_transaction_id: None,
+        };
+        (sender, stream, guard_state, next_message_calls)
+    }
+
+    struct DrainRuntime(Option<Runtime>);
+
+    impl DrainRuntime {
+        fn new() -> anyhow::Result<Self> {
+            Ok(Self(Some(
+                RuntimeBuilder::new_current_thread().enable_time().build()?,
+            )))
+        }
+
+        fn handle(&self) -> &Handle {
+            self.0.as_ref().expect("runtime is active").handle()
+        }
+
+        fn into_inner(mut self) -> Runtime {
+            self.0.take().expect("runtime is active")
+        }
+    }
+
+    impl Drop for DrainRuntime {
+        fn drop(&mut self) {
+            if let Some(runtime) = self.0.take() {
+                runtime.shutdown_background();
+            }
+        }
+    }
+
+    async fn wait_for_drain(handle: &Handle, guard_state: &DrainGuardState) {
+        timeout(Duration::from_secs(2), async {
+            let notified = guard_state.dropped_notify.notified();
+            if !guard_state.dropped.load(Ordering::Acquire) {
+                notified.await;
+            }
+            while handle.metrics().num_alive_tasks() > 0 {
+                yield_now().await;
+            }
+        })
+        .await
+        .expect("background drain task should finish");
+    }
+
+    #[test_case(false, false; "eof outside runtime")]
+    #[test_case(true, false; "trailing error outside runtime")]
+    #[test_case(false, true; "eof inside entered runtime")]
+    fn drain_stream_skips_spawn_when_ready(
+        trailing_error: bool,
+        enter_runtime: bool,
+    ) -> anyhow::Result<()> {
+        let runtime = RuntimeBuilder::new_current_thread().enable_time().build()?;
+        let (sender, stream, guard_state, next_message_calls) = channel_server_stream(1);
+        if trailing_error {
+            sender.try_send(Err(internal_error("trailing error")))?;
+        }
+        drop(sender);
+
+        {
+            let _entered = enter_runtime.then(|| runtime.enter());
+            drain_stream(Some(runtime.handle()), stream);
+        }
+
+        assert_eq!(runtime.metrics().num_alive_tasks(), 0);
+        assert_eq!(next_message_calls.load(Ordering::Relaxed), 1);
+        assert_eq!(
+            guard_state.succeeded.load(Ordering::Acquire),
+            !trailing_error
+        );
+        assert_eq!(guard_state.errored.load(Ordering::Acquire), trailing_error);
+        assert!(guard_state.dropped.load(Ordering::Acquire));
+        Ok(())
+    }
+
+    #[test_case(false, false; "eof before first poll")]
+    #[test_case(true, false; "eof after first poll")]
+    #[test_case(true, true; "entered runtime")]
+    fn drain_stream_spawns_when_pending_and_finishes_on_eof(
+        poll_before_eof: bool,
+        enter_runtime: bool,
+    ) -> anyhow::Result<()> {
+        let runtime = RuntimeBuilder::new_current_thread().enable_time().build()?;
+        let handle = runtime.handle().clone();
+        let (sender, stream, guard_state, next_message_calls) = channel_server_stream(1);
+
+        {
+            let _entered = enter_runtime.then(|| runtime.enter());
+            drain_stream(Some(&handle), stream);
+        }
+        assert_eq!(handle.metrics().num_alive_tasks(), 1);
+        assert_eq!(next_message_calls.load(Ordering::Relaxed), 1);
+        assert!(!sender.is_closed());
+        assert!(!guard_state.dropped.load(Ordering::Acquire));
+
+        if poll_before_eof {
+            runtime.block_on(yield_now());
+            assert_eq!(handle.metrics().num_alive_tasks(), 1);
+            assert_eq!(next_message_calls.load(Ordering::Relaxed), 2);
+            assert!(!guard_state.dropped.load(Ordering::Acquire));
+        }
+
+        drop(sender);
+        runtime.block_on(wait_for_drain(&handle, &guard_state));
+        assert!(guard_state.succeeded.load(Ordering::Acquire));
+        assert!(!guard_state.errored.load(Ordering::Acquire));
+        assert_eq!(next_message_calls.load(Ordering::Relaxed), 2);
+        Ok(())
+    }
+
+    #[test]
+    fn drain_stream_polls_once_when_unexpected_message_is_buffered() -> anyhow::Result<()> {
+        let runtime = RuntimeBuilder::new_current_thread().enable_time().build()?;
+        let handle = runtime.handle().clone();
+        let (sender, stream, guard_state, next_message_calls) = channel_server_stream(2);
+        sender.try_send(Ok(v1::PartialResultSet::default()))?;
+        sender.try_send(Ok(v1::PartialResultSet::default()))?;
+        drop(sender);
+
+        drain_stream(Some(&handle), stream);
+        assert_eq!(next_message_calls.load(Ordering::Relaxed), 1);
+        assert_eq!(handle.metrics().num_alive_tasks(), 1);
+        assert!(!guard_state.dropped.load(Ordering::Acquire));
+
+        runtime.block_on(wait_for_drain(&handle, &guard_state));
+        assert_eq!(next_message_calls.load(Ordering::Relaxed), 3);
+        assert!(guard_state.succeeded.load(Ordering::Acquire));
+        Ok(())
+    }
+
+    #[test_case(true; "ready eof")]
+    #[test_case(false; "pending")]
+    fn drain_stream_without_runtime_handle(close_before_drain: bool) {
+        let (sender, stream, guard_state, next_message_calls) = channel_server_stream(1);
+        if close_before_drain {
+            drop(sender);
+            drain_stream(None, stream);
+        } else {
+            drain_stream(None, stream);
+            assert!(sender.is_closed());
+        }
+        assert_eq!(next_message_calls.load(Ordering::Relaxed), 1);
+        assert_eq!(
+            guard_state.succeeded.load(Ordering::Acquire),
+            close_before_drain
+        );
+        assert!(guard_state.dropped.load(Ordering::Acquire));
+    }
+
+    #[test_case(true; "with runtime handle")]
+    #[test_case(false; "without runtime handle")]
+    fn drain_stream_skips_inline_poll_while_unwinding(with_handle: bool) -> anyhow::Result<()> {
+        struct DrainOnDrop(Option<(Option<Handle>, PartialResultSetStream)>);
+
+        impl Drop for DrainOnDrop {
+            fn drop(&mut self) {
+                if let Some((handle, stream)) = self.0.take() {
+                    drain_stream(handle.as_ref(), stream);
+                }
+            }
+        }
+
+        let runtime = RuntimeBuilder::new_current_thread().enable_time().build()?;
+        let handle = runtime.handle().clone();
+        let (sender, stream, guard_state, next_message_calls) = channel_server_stream(1);
+        drop(sender);
+        let drain_handle = with_handle.then(|| handle.clone());
+
+        let result = catch_unwind(AssertUnwindSafe(move || {
+            let _guard = DrainOnDrop(Some((drain_handle, stream)));
+            panic!("simulated unwind");
+        }));
+        assert!(result.is_err());
+        assert_eq!(next_message_calls.load(Ordering::Relaxed), 0);
+
+        if with_handle {
+            assert_eq!(handle.metrics().num_alive_tasks(), 1);
+            assert!(!guard_state.dropped.load(Ordering::Acquire));
+            runtime.block_on(wait_for_drain(&handle, &guard_state));
+            assert!(guard_state.succeeded.load(Ordering::Acquire));
+            assert_eq!(next_message_calls.load(Ordering::Relaxed), 1);
+        } else {
+            assert_eq!(handle.metrics().num_alive_tasks(), 0);
+            assert!(!guard_state.succeeded.load(Ordering::Acquire));
+            assert!(guard_state.dropped.load(Ordering::Acquire));
+        }
+        Ok(())
+    }
+
+    #[test_case(true, true; "ready eof on next")]
+    #[test_case(false, true; "ready eof on drop with unread row")]
+    #[test_case(false, false; "pending eof on drop")]
+    #[tokio_test_no_panics]
+    async fn result_set_last_flag_drains_on_next_and_drop(
+        exhaust_with_next: bool,
+        close_before_drain: bool,
+    ) -> anyhow::Result<()> {
+        let drain_runtime = DrainRuntime::new()?;
+        let mut result_set = run_mock_query(vec![PartialResultSet {
+            metadata: metadata(1),
+            values: vec![string_val("first")],
+            resume_token: b"tok-1".to_vec(),
+            last: false,
+            ..Default::default()
+        }])
+        .await;
+
+        let (sender, stream, guard_state, next_message_calls) = channel_server_stream(1);
+        sender.try_send(Ok(v1::PartialResultSet {
+            values: vec![string_val("second"), string_val("third")],
+            last: true,
+            ..Default::default()
+        }))?;
+        let pending_sender = (!close_before_drain).then_some(sender);
+        result_set.inner.stream = Some(stream);
+        result_set.inner.tokio_handle = Some(drain_runtime.handle().clone());
+
+        let first = result_set.next().await.expect("expected first row")?;
+        assert_eq!(first.raw_values()[0].0, string_val("first"));
+        let second = result_set.next().await.expect("expected second row")?;
+        assert_eq!(second.raw_values()[0].0, string_val("second"));
+        assert_eq!(next_message_calls.load(Ordering::Relaxed), 1);
+        assert!(!guard_state.dropped.load(Ordering::Acquire));
+
+        if exhaust_with_next {
+            let third = result_set.next().await.expect("expected third row")?;
+            assert_eq!(third.raw_values()[0].0, string_val("third"));
+            assert!(result_set.next().await.is_none());
+        } else {
+            drop(result_set);
+        }
+
+        assert_eq!(next_message_calls.load(Ordering::Relaxed), 2);
+        if close_before_drain {
+            assert_eq!(drain_runtime.handle().metrics().num_alive_tasks(), 0);
+            assert!(guard_state.succeeded.load(Ordering::Acquire));
+            assert!(guard_state.dropped.load(Ordering::Acquire));
+            return Ok(());
+        }
+
+        assert_eq!(drain_runtime.handle().metrics().num_alive_tasks(), 1);
+        assert!(
+            !pending_sender
+                .as_ref()
+                .expect("sender stays open")
+                .is_closed()
+        );
+        assert!(!guard_state.dropped.load(Ordering::Acquire));
+        drop(pending_sender);
+        let guard_for_thread = Arc::clone(&guard_state);
+        spawn_blocking(move || {
+            let runtime = drain_runtime.into_inner();
+            let handle = runtime.handle().clone();
+            runtime.block_on(wait_for_drain(&handle, &guard_for_thread));
+        })
+        .await?;
+        assert!(guard_state.succeeded.load(Ordering::Acquire));
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn result_set_last_flag_grpc_pending_drain_finishes_on_eof() -> anyhow::Result<()> {
+        let mut mock = MockSpanner::new();
+        let (sender, receiver) = mpsc::channel(2);
+        mock.expect_execute_streaming_sql()
+            .return_once(move |_request| Ok(Response::from(receiver)));
+        mock.expect_create_session().returning(|_| {
+            Ok(Response::new(Session {
+                name: "session".to_string(),
+                multiplexed: true,
+                ..Default::default()
+            }))
+        });
+
+        let (address, _server) = start("127.0.0.1:0", mock).await?;
+        let client = Spanner::builder()
+            .with_endpoint(address)
+            .with_credentials(Anonymous::new().build())
+            .build()
+            .await?;
+        let db_client = client.database_client("db").build().await?;
+        let transaction = db_client.single_use().build();
+
+        sender
+            .send(Ok(PartialResultSet {
+                metadata: metadata(1),
+                values: vec![string_val("only")],
+                last: true,
+                ..Default::default()
+            }))
+            .await?;
+
+        let mut result_set = transaction.execute_query("SELECT 1").await?;
+        let guard_state = Arc::new(DrainGuardState::default());
+        let stream = result_set
+            .inner
+            .stream
+            .as_mut()
+            .expect("stream should remain open after last: true");
+        assert!(matches!(stream.inner, StreamSource::Grpc(_)));
+        stream.lifetime_guard = Some(StreamLifetimeGuard::from(Arc::new(RecordingStreamGuard(
+            Arc::clone(&guard_state),
+        ))));
+
+        let drain_runtime = DrainRuntime::new()?;
+        result_set.inner.tokio_handle = Some(drain_runtime.handle().clone());
+
+        let row = result_set.next().await.expect("expected row")?;
+        assert_eq!(row.raw_values()[0].0, string_val("only"));
+        assert!(result_set.next().await.is_none());
+        assert_eq!(drain_runtime.handle().metrics().num_alive_tasks(), 1);
+        assert_eq!(drain_runtime.handle().metrics().global_queue_depth(), 1);
+        assert!(!sender.is_closed());
+        assert!(!guard_state.dropped.load(Ordering::Acquire));
+
+        let (polled_sender, polled_receiver) = oneshot::channel();
+        let guard_for_thread = Arc::clone(&guard_state);
+        let drain_task = spawn_blocking(move || {
+            let runtime = drain_runtime.into_inner();
+            runtime.block_on(async {
+                let handle = Handle::current();
+                timeout(Duration::from_secs(2), async {
+                    while handle.metrics().global_queue_depth() > 0 {
+                        yield_now().await;
+                    }
+                })
+                .await
+                .expect("spawned drain task should be dequeued");
+                let _ = polled_sender.send(());
+                wait_for_drain(&handle, &guard_for_thread).await;
+            });
+        });
+
+        polled_receiver.await?;
+        assert!(!guard_state.dropped.load(Ordering::Acquire));
+        drop(sender);
+        drain_task.await?;
+
+        assert!(guard_state.succeeded.load(Ordering::Acquire));
+        assert!(!guard_state.errored.load(Ordering::Acquire));
         Ok(())
     }
 
@@ -4160,7 +4668,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let tx = db_client.single_use().build();
         let mut result_set = tx.execute_query("SELECT 1").await?;
@@ -4267,7 +4775,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let tx = db_client.single_use().build();
         let mut mock_backoff = MockBackoffPolicy::new();
@@ -4393,7 +4901,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let tx = db_client.single_use().build();
         let read = ReadRequest::builder("Singers", ["SingerId"])
@@ -4513,7 +5021,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let tx = db_client.single_use().build();
         let mut mock_backoff = MockBackoffPolicy::new();
@@ -4631,7 +5139,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let tx = db_client.single_use().build();
         let result = tx.execute_query("SELECT 1").await;
@@ -4741,7 +5249,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let tx = db_client.single_use().build();
         let mut result_set = tx.execute_query("SELECT 1").await?;
@@ -4817,7 +5325,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let tx = db_client.single_use().build();
         let result = tx.execute_query("SELECT 1").await;
@@ -4935,7 +5443,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let tx = db_client.single_use().build();
         let mut mock_backoff = MockBackoffPolicy::new();
@@ -5026,7 +5534,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let mut mock_backoff = MockBackoffPolicy::new();
         mock_backoff
@@ -5175,7 +5683,7 @@ pub(crate) mod tests {
             meter_provider: Some(Arc::new(provider.clone())),
             caller_meter_provider: None,
         };
-        db_client.o11y = Arc::new(o11y);
+        db_client.set_o11y_for_test(Arc::new(o11y));
 
         let tx = db_client.single_use().build();
         let result_set = tx.execute_query("SELECT 1").await?;
@@ -6126,8 +6634,8 @@ pub(crate) mod tests {
             .await
             .expect("stream should yield first row")?;
         assert_eq!(first_row.raw_values()[0].as_str(), Some("row1"));
-        assert!(!result_set.attempt_recorded);
-        assert!(!result_set.operation_recorded);
+        assert!(!result_set.inner.attempt_recorded);
+        assert!(!result_set.inner.operation_recorded);
 
         // Second item encounters the Aborted stream error
         let second_result = result_set
@@ -6136,15 +6644,21 @@ pub(crate) mod tests {
             .expect("stream should yield error result");
         assert!(second_result.is_err(), "expected error result");
         assert!(
-            result_set.attempt_recorded,
+            result_set.inner.attempt_recorded,
             "attempt must be recorded after stream error"
         );
         assert!(
-            result_set.operation_recorded,
+            result_set.inner.operation_recorded,
             "operation must be recorded after stream error"
         );
-        assert!(result_set.seen_last, "stream must be marked seen_last");
-        assert!(result_set.stream.is_none(), "stream must be fused to None");
+        assert!(
+            result_set.inner.seen_last,
+            "stream must be marked seen_last"
+        );
+        assert!(
+            result_set.inner.stream.is_none(),
+            "stream must be fused to None"
+        );
 
         // Third poll on fused stream returns None
         let third_poll = result_set.next().await;
@@ -6153,11 +6667,11 @@ pub(crate) mod tests {
             "subsequent poll on fused stream must return None"
         );
         assert!(
-            result_set.attempt_recorded,
+            result_set.inner.attempt_recorded,
             "attempt_recorded must remain true and not be reset"
         );
         assert!(
-            result_set.operation_recorded,
+            result_set.inner.operation_recorded,
             "operation_recorded must remain true and not be reset"
         );
 
@@ -6201,7 +6715,7 @@ pub(crate) mod tests {
         let transaction = db_client.single_use().build();
         let mut result_set = transaction.execute_query("SELECT 1").await?;
 
-        result_set.aborted_state = AbortedState::new();
+        result_set.inner.aborted_state = AbortedState::new();
 
         let first_row = result_set
             .next()
@@ -6214,9 +6728,9 @@ pub(crate) mod tests {
         );
 
         let aborted_error = Error::service(GaxStatus::default().set_code(GaxCode::Aborted));
-        result_set.record_if_aborted(&aborted_error);
+        result_set.inner.record_if_aborted(&aborted_error);
 
-        let restart_result = result_set.restart_stream().await;
+        let restart_result = result_set.inner.restart_stream().await;
         let restart_error = restart_result.expect_err("restart_stream must fail fast when aborted");
         assert!(
             is_aborted(&restart_error),
@@ -6233,6 +6747,680 @@ pub(crate) mod tests {
             "expected Aborted error: {next_error:?}"
         );
 
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn resumable_and_final_chunks_bypass_buffers_and_materialize_lazily() -> anyhow::Result<()>
+    {
+        let mut result_set = run_mock_query(vec![
+            PartialResultSet {
+                metadata: metadata(2),
+                values: vec![
+                    string_val("r1c1"),
+                    string_val("r1c2"),
+                    string_val("r2c1"),
+                    string_val("r2c2"),
+                ],
+                resume_token: b"token-1".to_vec(),
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("r3c1"), string_val("r3c2")],
+                resume_token: b"token-2".to_vec(),
+                last: true,
+                ..Default::default()
+            },
+        ])
+        .await;
+
+        // `flush_buffer` drains in place without freeing the deque, so a zero
+        // capacity here confirms resumable chunks never pushed to the buffer.
+        assert_eq!(
+            result_set.inner.partial_result_sets_buffer.capacity(),
+            0,
+            "resumable chunk must bypass partial_result_sets_buffer without allocating"
+        );
+        assert_eq!(
+            result_set.inner.pending_value_chunks.capacity(),
+            0,
+            "single active chunk must not allocate pending_value_chunks"
+        );
+        assert_eq!(
+            result_set
+                .inner
+                .current_values
+                .as_ref()
+                .map(ExactSizeIterator::len),
+            Some(4),
+            "rows must remain unmaterialized until next() is called"
+        );
+
+        assert_next_row_values(&mut result_set, "r1c1", "r1c2").await?;
+        assert_eq!(
+            result_set
+                .inner
+                .current_values
+                .as_ref()
+                .map(ExactSizeIterator::len),
+            Some(2),
+            "first next() must consume only one row of values"
+        );
+
+        assert_next_row_values(&mut result_set, "r2c1", "r2c2").await?;
+        assert!(
+            result_set.inner.current_values.is_none(),
+            "exhausted chunk must be released immediately"
+        );
+
+        assert_next_row_values(&mut result_set, "r3c1", "r3c2").await?;
+        assert!(result_set.next().await.is_none(), "expected end of stream");
+        assert_eq!(
+            result_set.inner.partial_result_sets_buffer.capacity(),
+            0,
+            "resumable multi-chunk stream must never allocate partial_result_sets_buffer"
+        );
+        assert_eq!(
+            result_set.inner.pending_value_chunks.capacity(),
+            0,
+            "sequential resumable chunks must never allocate pending_value_chunks"
+        );
+
+        let mut single_last_chunk = run_mock_query(vec![PartialResultSet {
+            metadata: metadata(2),
+            values: vec![string_val("only1"), string_val("only2")],
+            last: true,
+            ..Default::default()
+        }])
+        .await;
+        assert_eq!(
+            single_last_chunk
+                .inner
+                .partial_result_sets_buffer
+                .capacity(),
+            0,
+            "final chunk without resume_token must bypass partial_result_sets_buffer"
+        );
+        assert_next_row_values(&mut single_last_chunk, "only1", "only2").await?;
+        assert!(
+            single_last_chunk.next().await.is_none(),
+            "expected end of stream"
+        );
+
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn flush_buffer_drains_in_place_and_reassembles_multi_chunk_row() -> anyhow::Result<()> {
+        let mut result_set = run_mock_query(vec![
+            PartialResultSet {
+                metadata: string_metadata(5),
+                values: vec![string_val("r1c0"), string_val("r1c1_part1")],
+                chunked_value: true,
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("_part2")],
+                chunked_value: true,
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("_part3"), string_val("r1c2")],
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![
+                    string_val("r1c3"),
+                    string_val("r1c4"),
+                    string_val("r2c0"),
+                    string_val("r2c1"),
+                    string_val("r2c2"),
+                    string_val("r2c3"),
+                    string_val("r2c4"),
+                ],
+                resume_token: b"flush-token".to_vec(),
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![],
+                resume_token: b"final-token".to_vec(),
+                last: true,
+                ..Default::default()
+            },
+        ])
+        .await;
+
+        let first_row = result_set
+            .next()
+            .await
+            .expect("expected first reassembled row")?;
+        let first_values: Vec<String> = (0..5)
+            .map(|index| first_row.get::<String>(index))
+            .collect::<Result<_, _>>()?;
+        assert_eq!(
+            first_values,
+            vec!["r1c0", "r1c1_part1_part2_part3", "r1c2", "r1c3", "r1c4"]
+        );
+        assert!(
+            result_set.inner.partial_result_sets_buffer.is_empty(),
+            "buffer must be empty after flush"
+        );
+        assert!(
+            result_set.inner.partial_result_sets_buffer.capacity() > 0,
+            "flush_buffer must drain in place instead of freeing the buffer"
+        );
+        assert!(
+            result_set.inner.pending_value_chunks.is_empty(),
+            "flushed chunks must be promoted into current_values as they are consumed"
+        );
+        assert_eq!(
+            result_set
+                .inner
+                .current_values
+                .as_ref()
+                .map(ExactSizeIterator::len),
+            Some(5),
+            "second row from the flushing chunk must remain lazy until next() is called"
+        );
+
+        let second_row = result_set.next().await.expect("expected second row")?;
+        let second_values: Vec<String> = (0..5)
+            .map(|index| second_row.get::<String>(index))
+            .collect::<Result<_, _>>()?;
+        assert_eq!(second_values, vec!["r2c0", "r2c1", "r2c2", "r2c3", "r2c4"]);
+        assert!(result_set.next().await.is_none(), "expected end of stream");
+
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn row_spanning_chunks_survives_stream_retry() -> anyhow::Result<()> {
+        let mut mock = MockSpanner::new();
+        let mut sequence = Sequence::new();
+
+        let first_attempt = adapt(vec![
+            Ok(PartialResultSet {
+                metadata: string_metadata(3),
+                values: vec![string_val("r1c0"), string_val("r1c1")],
+                resume_token: b"tok-1".to_vec(),
+                ..Default::default()
+            }),
+            // Buffered without a resume token; must be discarded on retry without
+            // corrupting `partial_row` already collected from the committed chunk.
+            Ok(PartialResultSet {
+                values: vec![string_val("stale_r1c2")],
+                ..Default::default()
+            }),
+            Err(Status::unavailable("transient error mid-row")),
+        ]);
+        mock.expect_execute_streaming_sql()
+            .times(1)
+            .in_sequence(&mut sequence)
+            .return_once(move |request| {
+                assert!(request.into_inner().resume_token.is_empty());
+                Ok(Response::from(first_attempt))
+            });
+
+        let second_attempt = adapt(vec![Ok(PartialResultSet {
+            values: vec![
+                string_val("r1c2"),
+                string_val("r2c0"),
+                string_val("r2c1"),
+                string_val("r2c2"),
+            ],
+            resume_token: b"tok-2".to_vec(),
+            last: true,
+            ..Default::default()
+        })]);
+        mock.expect_execute_streaming_sql()
+            .times(1)
+            .in_sequence(&mut sequence)
+            .return_once(move |request| {
+                assert_eq!(request.into_inner().resume_token, b"tok-1");
+                Ok(Response::from(second_attempt))
+            });
+
+        mock.expect_create_session().returning(|_| {
+            Ok(Response::new(Session {
+                name: "session".to_string(),
+                multiplexed: true,
+                ..Default::default()
+            }))
+        });
+
+        let (address, _server) = start("127.0.0.1:0", mock).await?;
+        let client = Spanner::builder()
+            .with_endpoint(address)
+            .with_credentials(Anonymous::new().build())
+            .build()
+            .await?;
+        let db_client = client.database_client("db").build().await?;
+        let transaction = db_client.single_use().build();
+        let mut mock_backoff = MockBackoffPolicy::new();
+        mock_backoff
+            .expect_on_failure()
+            .returning(|_| Duration::from_nanos(1));
+        let statement = Statement::builder("SELECT a, b, c")
+            .with_backoff_policy(mock_backoff)
+            .build();
+        let mut result_set = transaction.execute_query(statement).await?;
+
+        let first_row = result_set.next().await.expect("expected first row")?;
+        assert_eq!(first_row.get::<String>(0)?, "r1c0");
+        assert_eq!(first_row.get::<String>(1)?, "r1c1");
+        assert_eq!(first_row.get::<String>(2)?, "r1c2");
+
+        let second_row = result_set.next().await.expect("expected second row")?;
+        assert_eq!(second_row.get::<String>(0)?, "r2c0");
+        assert_eq!(second_row.get::<String>(1)?, "r2c1");
+        assert_eq!(second_row.get::<String>(2)?, "r2c2");
+
+        assert!(result_set.next().await.is_none(), "expected end of stream");
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn flush_buffer_error_clears_remaining_buffered_chunks() -> anyhow::Result<()> {
+        let mut result_set = run_mock_query(vec![
+            // Populates `partial_row` (1 of 2 columns) before the buffered chunks arrive.
+            PartialResultSet {
+                metadata: metadata(2),
+                values: vec![string_val("p0")],
+                resume_token: b"tok-0".to_vec(),
+                ..Default::default()
+            },
+            // Flushed into `current_values`.
+            PartialResultSet {
+                values: vec![string_val("p1")],
+                ..Default::default()
+            },
+            // Flushed into `pending_value_chunks` with a pending `chunked_value`.
+            PartialResultSet {
+                values: vec![string_val("a"), string_val("b")],
+                chunked_value: true,
+                ..Default::default()
+            },
+            // Triggers an incompatible merge mid-flush while the next chunk is still buffered.
+            PartialResultSet {
+                values: vec![Value {
+                    kind: Some(Kind::BoolValue(true)),
+                }],
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("unprocessed_1"), string_val("unprocessed_2")],
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("c"), string_val("d")],
+                resume_token: b"flush-token".to_vec(),
+                last: true,
+                ..Default::default()
+            },
+        ])
+        .await;
+
+        assert_stream_error(
+            &mut result_set,
+            "Incompatible types for merging chunked values",
+        )
+        .await;
+        assert!(
+            result_set.inner.partial_result_sets_buffer.is_empty(),
+            "remaining buffered chunks must be cleared after a mid-flush error"
+        );
+        assert_eq!(
+            result_set.inner.partial_result_sets_buffer.capacity(),
+            0,
+            "partial_result_sets_buffer backing allocation must be released on terminal error"
+        );
+        assert!(
+            result_set.inner.current_values.is_none(),
+            "current_values must be cleared after a mid-flush error"
+        );
+        assert!(
+            result_set.inner.pending_value_chunks.is_empty(),
+            "pending_value_chunks must be cleared after a mid-flush error"
+        );
+        assert_eq!(
+            result_set.inner.pending_value_chunks.capacity(),
+            0,
+            "pending_value_chunks backing allocation must be released on terminal error"
+        );
+        assert!(
+            result_set.inner.partial_row.is_empty(),
+            "partial_row must be cleared after a mid-flush error"
+        );
+        assert_eq!(
+            result_set.inner.partial_row.capacity(),
+            0,
+            "partial_row backing allocation must be released on terminal error"
+        );
+        assert!(
+            result_set.inner.chunked_value.is_none(),
+            "chunked_value must be cleared after a mid-flush error"
+        );
+
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn cancelling_next_mid_row_preserves_partial_row() -> anyhow::Result<()> {
+        let mut mock = MockSpanner::new();
+        let (sender, receiver) = mpsc::channel(4);
+        sender
+            .send(Ok(PartialResultSet {
+                metadata: string_metadata(3),
+                values: vec![string_val("r1c0"), string_val("r1c1")],
+                resume_token: b"tok-1".to_vec(),
+                ..Default::default()
+            }))
+            .await?;
+
+        mock.expect_execute_streaming_sql()
+            .times(1)
+            .return_once(move |_request| Ok(Response::from(receiver)));
+        mock.expect_create_session().returning(|_| {
+            Ok(Response::new(Session {
+                name: "session".to_string(),
+                multiplexed: true,
+                ..Default::default()
+            }))
+        });
+
+        let (address, _server) = start("127.0.0.1:0", mock).await?;
+        let client = Spanner::builder()
+            .with_endpoint(address)
+            .with_credentials(Anonymous::new().build())
+            .build()
+            .await?;
+        let db_client = client.database_client("db").build().await?;
+        let transaction = db_client.single_use().build();
+        let mut result_set = transaction.execute_query("SELECT a, b, c").await?;
+
+        {
+            let mut pending_next = pin!(result_set.next());
+            let mut context = Context::from_waker(Waker::noop());
+            assert!(
+                pending_next.as_mut().poll(&mut context).is_pending(),
+                "next() should be pending while waiting for the rest of the row"
+            );
+        }
+        assert!(
+            result_set.inner.current_values.is_none(),
+            "first chunk values must have moved into partial_row"
+        );
+        assert_eq!(
+            result_set.inner.partial_row.len(),
+            2,
+            "partial_row must retain the two values already read"
+        );
+
+        sender
+            .send(Ok(PartialResultSet {
+                values: vec![string_val("r1c2")],
+                resume_token: b"tok-2".to_vec(),
+                last: true,
+                ..Default::default()
+            }))
+            .await?;
+        drop(sender);
+
+        let row = result_set.next().await.expect("expected resumed row")?;
+        assert_eq!(row.get::<String>(0)?, "r1c0");
+        assert_eq!(row.get::<String>(1)?, "r1c1");
+        assert_eq!(row.get::<String>(2)?, "r1c2");
+        assert!(result_set.next().await.is_none(), "expected end of stream");
+
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn resumable_chunks_straddling_row_boundary_never_allocate_pending_queue()
+    -> anyhow::Result<()> {
+        let mut result_set = run_mock_query(vec![
+            PartialResultSet {
+                metadata: metadata(2),
+                values: vec![string_val("r1c1"), string_val("r1c2"), string_val("r2c1")],
+                resume_token: b"tok-1".to_vec(),
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("r2c2"), string_val("r3c1"), string_val("r3c2")],
+                resume_token: b"tok-2".to_vec(),
+                last: true,
+                ..Default::default()
+            },
+        ])
+        .await;
+
+        assert_next_row_values(&mut result_set, "r1c1", "r1c2").await?;
+        assert!(
+            result_set.inner.partial_row.is_empty(),
+            "partial_row must remain empty after a complete in-chunk row"
+        );
+        assert_next_row_values(&mut result_set, "r2c1", "r2c2").await?;
+        assert!(
+            result_set.inner.partial_row.is_empty(),
+            "partial_row must be empty after completing the cross-chunk row"
+        );
+        assert_next_row_values(&mut result_set, "r3c1", "r3c2").await?;
+        assert!(result_set.next().await.is_none(), "expected end of stream");
+        assert_eq!(
+            result_set.inner.pending_value_chunks.capacity(),
+            0,
+            "sequential resumable chunks straddling a row must never allocate pending_value_chunks"
+        );
+        assert_eq!(
+            result_set.inner.partial_result_sets_buffer.capacity(),
+            0,
+            "resumable chunks must never allocate partial_result_sets_buffer"
+        );
+
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn empty_intermediate_chunk_preserves_pending_chunked_value() -> anyhow::Result<()> {
+        let mut result_set = run_mock_query(vec![
+            PartialResultSet {
+                metadata: metadata(2),
+                values: vec![string_val("r1c1"), string_val("hello-")],
+                chunked_value: true,
+                resume_token: b"tok-1".to_vec(),
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![],
+                chunked_value: false,
+                resume_token: b"tok-2".to_vec(),
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("world")],
+                resume_token: b"tok-3".to_vec(),
+                last: true,
+                ..Default::default()
+            },
+        ])
+        .await;
+
+        assert_next_row_values(&mut result_set, "r1c1", "hello-world").await?;
+        assert!(result_set.next().await.is_none(), "expected end of stream");
+
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn final_unresumable_chunk_flushes_full_buffer() -> anyhow::Result<()> {
+        let mut result_set = run_mock_query(vec![
+            PartialResultSet {
+                metadata: string_metadata(1),
+                values: vec![string_val("r1")],
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("r2")],
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("r3")],
+                last: true,
+                ..Default::default()
+            },
+        ])
+        .await;
+        result_set.set_max_buffered_partial_result_sets(2);
+
+        let mut rows = Vec::new();
+        while let Some(row) = result_set.next().await {
+            rows.push(row?.get::<String>(0)?);
+        }
+        assert_eq!(rows, vec!["r1", "r2", "r3"]);
+        assert!(
+            result_set.inner.partial_result_sets_buffer.is_empty(),
+            "full buffer must be flushed when final unresumable chunk arrives"
+        );
+
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn duplicate_metadata_rejected_after_buffer_overflow() -> anyhow::Result<()> {
+        let mut result_set = run_mock_query(vec![
+            PartialResultSet {
+                metadata: metadata(2),
+                values: vec![string_val("r1c1"), string_val("r1c2")],
+                ..Default::default()
+            },
+            PartialResultSet {
+                values: vec![string_val("r2c1")],
+                ..Default::default()
+            },
+            PartialResultSet {
+                metadata: metadata(0),
+                values: vec![],
+                last: true,
+                ..Default::default()
+            },
+        ])
+        .await;
+        result_set.set_max_buffered_partial_result_sets(1);
+
+        assert_next_row_values(&mut result_set, "r1c1", "r1c2").await?;
+        assert_stream_error(
+            &mut result_set,
+            "Additional metadata after first result set",
+        )
+        .await;
+
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn duplicate_metadata_rejected_before_buffer_overflow() -> anyhow::Result<()> {
+        let mut result_set = run_mock_query(vec![
+            PartialResultSet {
+                metadata: metadata(2),
+                values: vec![string_val("r1c1"), string_val("r1c2")],
+                ..Default::default()
+            },
+            PartialResultSet {
+                metadata: metadata(3),
+                values: vec![string_val("r2c1"), string_val("r2c2"), string_val("r2c3")],
+                last: true,
+                ..Default::default()
+            },
+        ])
+        .await;
+
+        assert_stream_error(
+            &mut result_set,
+            "Additional metadata after first result set",
+        )
+        .await;
+
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn chunked_value_survives_stream_retry_discarding_stale_buffered_chunk()
+    -> anyhow::Result<()> {
+        let mut mock = MockSpanner::new();
+        let mut sequence = Sequence::new();
+
+        let first_attempt = adapt(vec![
+            Ok(PartialResultSet {
+                metadata: string_metadata(2),
+                values: vec![string_val("r1c0"), string_val("hello-")],
+                chunked_value: true,
+                resume_token: b"tok-1".to_vec(),
+                ..Default::default()
+            }),
+            // Buffered without a resume token; must be discarded on retry without
+            // mutating the committed `chunked_value`.
+            Ok(PartialResultSet {
+                values: vec![string_val("stale-suffix")],
+                ..Default::default()
+            }),
+            Err(Status::unavailable("transient error mid-chunked-value")),
+        ]);
+        mock.expect_execute_streaming_sql()
+            .times(1)
+            .in_sequence(&mut sequence)
+            .return_once(move |request| {
+                assert!(request.into_inner().resume_token.is_empty());
+                Ok(Response::from(first_attempt))
+            });
+
+        let second_attempt = adapt(vec![Ok(PartialResultSet {
+            values: vec![string_val("world"), string_val("r2c0"), string_val("r2c1")],
+            resume_token: b"tok-2".to_vec(),
+            last: true,
+            ..Default::default()
+        })]);
+        mock.expect_execute_streaming_sql()
+            .times(1)
+            .in_sequence(&mut sequence)
+            .return_once(move |request| {
+                assert_eq!(request.into_inner().resume_token, b"tok-1");
+                Ok(Response::from(second_attempt))
+            });
+
+        mock.expect_create_session().returning(|_| {
+            Ok(Response::new(Session {
+                name: "session".to_string(),
+                multiplexed: true,
+                ..Default::default()
+            }))
+        });
+
+        let (address, _server) = start("127.0.0.1:0", mock).await?;
+        let client = Spanner::builder()
+            .with_endpoint(address)
+            .with_credentials(Anonymous::new().build())
+            .build()
+            .await?;
+        let db_client = client.database_client("db").build().await?;
+        let transaction = db_client.single_use().build();
+        let mut mock_backoff = MockBackoffPolicy::new();
+        mock_backoff
+            .expect_on_failure()
+            .returning(|_| Duration::from_nanos(1));
+        let statement = Statement::builder("SELECT a, b")
+            .with_backoff_policy(mock_backoff)
+            .build();
+        let mut result_set = transaction.execute_query(statement).await?;
+
+        let first_row = result_set.next().await.expect("expected first row")?;
+        assert_eq!(first_row.get::<String>(0)?, "r1c0");
+        assert_eq!(first_row.get::<String>(1)?, "hello-world");
+
+        let second_row = result_set.next().await.expect("expected second row")?;
+        assert_eq!(second_row.get::<String>(0)?, "r2c0");
+        assert_eq!(second_row.get::<String>(1)?, "r2c1");
+
+        assert!(result_set.next().await.is_none(), "expected end of stream");
         Ok(())
     }
 }

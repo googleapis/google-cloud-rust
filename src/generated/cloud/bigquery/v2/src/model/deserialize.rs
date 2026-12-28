@@ -906,6 +906,8 @@ impl<'de> serde::de::Deserialize<'de> for super::Dataset {
             __last_modified_time,
             __location,
             __default_encryption_configuration,
+            __replicas,
+            __failover_reservation_id,
             __satisfies_pzs,
             __satisfies_pzi,
             __type,
@@ -977,6 +979,9 @@ impl<'de> serde::de::Deserialize<'de> for super::Dataset {
                             "default_encryption_configuration" => {
                                 Ok(__FieldTag::__default_encryption_configuration)
                             }
+                            "replicas" => Ok(__FieldTag::__replicas),
+                            "failoverReservationId" => Ok(__FieldTag::__failover_reservation_id),
+                            "failover_reservation_id" => Ok(__FieldTag::__failover_reservation_id),
                             "satisfiesPzs" => Ok(__FieldTag::__satisfies_pzs),
                             "satisfies_pzs" => Ok(__FieldTag::__satisfies_pzs),
                             "satisfiesPzi" => Ok(__FieldTag::__satisfies_pzi),
@@ -1226,6 +1231,23 @@ impl<'de> serde::de::Deserialize<'de> for super::Dataset {
                             }
                             result.default_encryption_configuration = map.next_value::<std::option::Option<crate::model::EncryptionConfiguration>>()?
                                 ;
+                        }
+                        __FieldTag::__replicas => {
+                            if !fields.insert(__FieldTag::__replicas) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for replicas",
+                                ));
+                            }
+                            result.replicas = map.next_value::<std::option::Option<std::vec::Vec<crate::model::Replica>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__failover_reservation_id => {
+                            if !fields.insert(__FieldTag::__failover_reservation_id) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for failover_reservation_id",
+                                ));
+                            }
+                            result.failover_reservation_id =
+                                map.next_value::<std::option::Option<std::string::String>>()?;
                         }
                         __FieldTag::__satisfies_pzs => {
                             if !fields.insert(__FieldTag::__satisfies_pzs) {
@@ -1566,6 +1588,268 @@ impl<'de> serde::de::Deserialize<'de> for super::LinkedDatasetSource {
                             result.source_dataset = map
                                 .next_value::<std::option::Option<crate::model::DatasetReference>>(
                                 )?;
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::Replica {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __id,
+            __location,
+            __primary_assignment_time,
+            __primary_assignment_completion_time,
+            __replica_state,
+            __creation_time,
+            __backfill_completion_time,
+            __failover_reservation_uri,
+            __replica_options,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for Replica")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "id" => Ok(__FieldTag::__id),
+                            "location" => Ok(__FieldTag::__location),
+                            "primaryAssignmentTime" => Ok(__FieldTag::__primary_assignment_time),
+                            "primary_assignment_time" => Ok(__FieldTag::__primary_assignment_time),
+                            "primaryAssignmentCompletionTime" => {
+                                Ok(__FieldTag::__primary_assignment_completion_time)
+                            }
+                            "primary_assignment_completion_time" => {
+                                Ok(__FieldTag::__primary_assignment_completion_time)
+                            }
+                            "replicaState" => Ok(__FieldTag::__replica_state),
+                            "replica_state" => Ok(__FieldTag::__replica_state),
+                            "creationTime" => Ok(__FieldTag::__creation_time),
+                            "creation_time" => Ok(__FieldTag::__creation_time),
+                            "backfillCompletionTime" => Ok(__FieldTag::__backfill_completion_time),
+                            "backfill_completion_time" => {
+                                Ok(__FieldTag::__backfill_completion_time)
+                            }
+                            "failoverReservationUri" => Ok(__FieldTag::__failover_reservation_uri),
+                            "failover_reservation_uri" => {
+                                Ok(__FieldTag::__failover_reservation_uri)
+                            }
+                            "replicaOptions" => Ok(__FieldTag::__replica_options),
+                            "replica_options" => Ok(__FieldTag::__replica_options),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::Replica;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct Replica")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__id => {
+                            if !fields.insert(__FieldTag::__id) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for id",
+                                ));
+                            }
+                            result.id =
+                                map.next_value::<std::option::Option<std::string::String>>()?;
+                        }
+                        __FieldTag::__location => {
+                            if !fields.insert(__FieldTag::__location) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for location",
+                                ));
+                            }
+                            result.location =
+                                map.next_value::<std::option::Option<std::string::String>>()?;
+                        }
+                        __FieldTag::__primary_assignment_time => {
+                            if !fields.insert(__FieldTag::__primary_assignment_time) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for primary_assignment_time",
+                                ));
+                            }
+                            result.primary_assignment_time =
+                                map.next_value::<std::option::Option<wkt::Timestamp>>()?;
+                        }
+                        __FieldTag::__primary_assignment_completion_time => {
+                            if !fields.insert(__FieldTag::__primary_assignment_completion_time) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for primary_assignment_completion_time",
+                                ));
+                            }
+                            result.primary_assignment_completion_time =
+                                map.next_value::<std::option::Option<wkt::Timestamp>>()?;
+                        }
+                        __FieldTag::__replica_state => {
+                            if !fields.insert(__FieldTag::__replica_state) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for replica_state",
+                                ));
+                            }
+                            result.replica_state = map.next_value::<std::option::Option<crate::model::replica::ReplicaState>>()?
+                                ;
+                        }
+                        __FieldTag::__creation_time => {
+                            if !fields.insert(__FieldTag::__creation_time) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for creation_time",
+                                ));
+                            }
+                            result.creation_time =
+                                map.next_value::<std::option::Option<wkt::Timestamp>>()?;
+                        }
+                        __FieldTag::__backfill_completion_time => {
+                            if !fields.insert(__FieldTag::__backfill_completion_time) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for backfill_completion_time",
+                                ));
+                            }
+                            result.backfill_completion_time =
+                                map.next_value::<std::option::Option<wkt::Timestamp>>()?;
+                        }
+                        __FieldTag::__failover_reservation_uri => {
+                            if !fields.insert(__FieldTag::__failover_reservation_uri) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for failover_reservation_uri",
+                                ));
+                            }
+                            result.failover_reservation_uri =
+                                map.next_value::<std::option::Option<std::string::String>>()?;
+                        }
+                        __FieldTag::__replica_options => {
+                            if !fields.insert(__FieldTag::__replica_options) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for replica_options",
+                                ));
+                            }
+                            result.replica_options = map.next_value::<std::option::Option<crate::model::replica::ReplicaOptions>>()?
+                                ;
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::replica::ReplicaOptions {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __default_kms_key_name,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for ReplicaOptions")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "defaultKmsKeyName" => Ok(__FieldTag::__default_kms_key_name),
+                            "default_kms_key_name" => Ok(__FieldTag::__default_kms_key_name),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::replica::ReplicaOptions;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct ReplicaOptions")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__default_kms_key_name => {
+                            if !fields.insert(__FieldTag::__default_kms_key_name) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for default_kms_key_name",
+                                ));
+                            }
+                            result.default_kms_key_name =
+                                map.next_value::<std::option::Option<std::string::String>>()?;
                         }
                         __FieldTag::Unknown(key) => {
                             let value = map.next_value::<serde_json::Value>()?;

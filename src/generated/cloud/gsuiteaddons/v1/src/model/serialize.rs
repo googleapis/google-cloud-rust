@@ -512,6 +512,9 @@ impl serde::ser::Serialize for super::InteractiveFeatureConfig {
                 &self.allowlisted_testing_principals,
             )?;
         }
+        if self.agentic_config.is_some() {
+            state.serialize_entry("agenticConfig", &self.agentic_config)?;
+        }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
                 state.serialize_entry(key, &value)?;
@@ -784,6 +787,28 @@ impl serde::ser::Serialize for super::UrlPattern {
         }
         if !self.path_prefix.is_empty() {
             state.serialize_entry("pathPrefix", &self.path_prefix)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::AgenticConfig {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !wkt::internal::is_default(&self.is_agentic) {
+            state.serialize_entry("isAgentic", &self.is_agentic)?;
         }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {

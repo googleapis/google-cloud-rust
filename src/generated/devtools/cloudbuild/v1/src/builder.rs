@@ -1379,6 +1379,248 @@ pub mod cloud_build {
         }
     }
 
+    /// The request builder for [CloudBuild::receive_git_hub_dot_com_webhook][crate::client::CloudBuild::receive_git_hub_dot_com_webhook] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::builder::cloud_build::ReceiveGitHubDotComWebhook;
+    /// # async fn sample() -> google_cloud_build_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> ReceiveGitHubDotComWebhook {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct ReceiveGitHubDotComWebhook(RequestBuilder<crate::model::WebhookRequest>);
+
+    impl ReceiveGitHubDotComWebhook {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::CloudBuild>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::WebhookRequest>>(mut self, v: V) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<()> {
+            (*self.0.stub)
+                .receive_git_hub_dot_com_webhook(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [body][crate::model::WebhookRequest::body].
+        pub fn set_body<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<google_cloud_api::model::HttpBody>,
+        {
+            self.0.request.body = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [body][crate::model::WebhookRequest::body].
+        pub fn set_or_clear_body<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<google_cloud_api::model::HttpBody>,
+        {
+            self.0.request.body = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [webhook_key][crate::model::WebhookRequest::webhook_key].
+        pub fn set_webhook_key<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.webhook_key = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for ReceiveGitHubDotComWebhook {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [CloudBuild::receive_regional_webhook][crate::client::CloudBuild::receive_regional_webhook] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::builder::cloud_build::ReceiveRegionalWebhook;
+    /// # async fn sample() -> google_cloud_build_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> ReceiveRegionalWebhook {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct ReceiveRegionalWebhook(RequestBuilder<crate::model::RegionalWebhookRequest>);
+
+    impl ReceiveRegionalWebhook {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::CloudBuild>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::RegionalWebhookRequest>>(mut self, v: V) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<()> {
+            (*self.0.stub)
+                .receive_regional_webhook(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [location][crate::model::RegionalWebhookRequest::location].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_location<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.location = v.into();
+            self
+        }
+
+        /// Sets the value of [body][crate::model::RegionalWebhookRequest::body].
+        pub fn set_body<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<google_cloud_api::model::HttpBody>,
+        {
+            self.0.request.body = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [body][crate::model::RegionalWebhookRequest::body].
+        pub fn set_or_clear_body<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<google_cloud_api::model::HttpBody>,
+        {
+            self.0.request.body = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [webhook_key][crate::model::RegionalWebhookRequest::webhook_key].
+        pub fn set_webhook_key<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.webhook_key = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for ReceiveRegionalWebhook {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [CloudBuild::receive_webhook][crate::client::CloudBuild::receive_webhook] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::builder::cloud_build::ReceiveWebhook;
+    /// # async fn sample() -> google_cloud_build_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> ReceiveWebhook {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct ReceiveWebhook(RequestBuilder<crate::model::WebhookRequest>);
+
+    impl ReceiveWebhook {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::CloudBuild>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::WebhookRequest>>(mut self, v: V) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<()> {
+            (*self.0.stub)
+                .receive_webhook(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [body][crate::model::WebhookRequest::body].
+        pub fn set_body<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<google_cloud_api::model::HttpBody>,
+        {
+            self.0.request.body = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [body][crate::model::WebhookRequest::body].
+        pub fn set_or_clear_body<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<google_cloud_api::model::HttpBody>,
+        {
+            self.0.request.body = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [webhook_key][crate::model::WebhookRequest::webhook_key].
+        pub fn set_webhook_key<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.webhook_key = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for ReceiveWebhook {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
     /// The request builder for [CloudBuild::receive_trigger_webhook][crate::client::CloudBuild::receive_trigger_webhook] calls.
     ///
     /// # Example
@@ -1473,6 +1715,1553 @@ pub mod cloud_build {
 
     #[doc(hidden)]
     impl crate::RequestBuilder for ReceiveTriggerWebhook {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [CloudBuild::create_bitbucket_server_config][crate::client::CloudBuild::create_bitbucket_server_config] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::builder::cloud_build::CreateBitbucketServerConfig;
+    /// # async fn sample() -> google_cloud_build_v1::Result<()> {
+    /// use google_cloud_lro::Poller;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.poller().until_done().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> CreateBitbucketServerConfig {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct CreateBitbucketServerConfig(
+        RequestBuilder<crate::model::CreateBitbucketServerConfigRequest>,
+    );
+
+    impl CreateBitbucketServerConfig {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::CloudBuild>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::CreateBitbucketServerConfigRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        ///
+        /// # Long running operations
+        ///
+        /// This starts, but does not poll, a longrunning operation. More information
+        /// on [create_bitbucket_server_config][crate::client::CloudBuild::create_bitbucket_server_config].
+        pub async fn send(self) -> Result<google_cloud_longrunning::model::Operation> {
+            (*self.0.stub)
+                .create_bitbucket_server_config(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Creates a [Poller][google_cloud_lro::Poller] to work with `create_bitbucket_server_config`.
+        pub fn poller(
+            self,
+        ) -> impl google_cloud_lro::Poller<
+            crate::model::BitbucketServerConfig,
+            crate::model::CreateBitbucketServerConfigOperationMetadata,
+        > {
+            type Operation = google_cloud_lro::internal::Operation<
+                crate::model::BitbucketServerConfig,
+                crate::model::CreateBitbucketServerConfigOperationMetadata,
+            >;
+            let polling_error_policy = self.0.stub.get_polling_error_policy(&self.0.options);
+            let polling_backoff_policy = self.0.stub.get_polling_backoff_policy(&self.0.options);
+            let mut poller_options = self.0.stub.get_poller_options(&self.0.options);
+            if let Some(ref mut details) = poller_options.tracing {
+                details.method_name = "google_cloud_build_v1::client::CloudBuild::create_bitbucket_server_config::until_done";
+            }
+
+            let stub = self.0.stub.clone();
+            let mut options = self.0.options.clone();
+            options.set_retry_policy(google_cloud_gax::retry_policy::NeverRetry);
+            let query = move |name| {
+                let stub = stub.clone();
+                let options = options.clone();
+                async {
+                    let op = GetOperation::new(stub)
+                        .set_name(name)
+                        .with_options(options)
+                        .send()
+                        .await?;
+                    Ok(Operation::new(op))
+                }
+            };
+
+            let start = move || async {
+                let op = self.send().await?;
+                Ok(Operation::new(op))
+            };
+
+            use google_cloud_lro::internal::PollerExt;
+            {
+                google_cloud_lro::internal::new_poller(
+                    polling_error_policy,
+                    polling_backoff_policy,
+                    start,
+                    query,
+                )
+            }
+            .with_options(poller_options)
+        }
+
+        /// Sets the value of [parent][crate::model::CreateBitbucketServerConfigRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [bitbucket_server_config][crate::model::CreateBitbucketServerConfigRequest::bitbucket_server_config].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_bitbucket_server_config<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<crate::model::BitbucketServerConfig>,
+        {
+            self.0.request.bitbucket_server_config = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [bitbucket_server_config][crate::model::CreateBitbucketServerConfigRequest::bitbucket_server_config].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_or_clear_bitbucket_server_config<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<crate::model::BitbucketServerConfig>,
+        {
+            self.0.request.bitbucket_server_config = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [bitbucket_server_config_id][crate::model::CreateBitbucketServerConfigRequest::bitbucket_server_config_id].
+        pub fn set_bitbucket_server_config_id<T: Into<std::string::String>>(
+            mut self,
+            v: T,
+        ) -> Self {
+            self.0.request.bitbucket_server_config_id = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for CreateBitbucketServerConfig {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [CloudBuild::update_bitbucket_server_config][crate::client::CloudBuild::update_bitbucket_server_config] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::builder::cloud_build::UpdateBitbucketServerConfig;
+    /// # async fn sample() -> google_cloud_build_v1::Result<()> {
+    /// use google_cloud_lro::Poller;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.poller().until_done().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> UpdateBitbucketServerConfig {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct UpdateBitbucketServerConfig(
+        RequestBuilder<crate::model::UpdateBitbucketServerConfigRequest>,
+    );
+
+    impl UpdateBitbucketServerConfig {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::CloudBuild>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::UpdateBitbucketServerConfigRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        ///
+        /// # Long running operations
+        ///
+        /// This starts, but does not poll, a longrunning operation. More information
+        /// on [update_bitbucket_server_config][crate::client::CloudBuild::update_bitbucket_server_config].
+        pub async fn send(self) -> Result<google_cloud_longrunning::model::Operation> {
+            (*self.0.stub)
+                .update_bitbucket_server_config(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Creates a [Poller][google_cloud_lro::Poller] to work with `update_bitbucket_server_config`.
+        pub fn poller(
+            self,
+        ) -> impl google_cloud_lro::Poller<
+            crate::model::BitbucketServerConfig,
+            crate::model::UpdateBitbucketServerConfigOperationMetadata,
+        > {
+            type Operation = google_cloud_lro::internal::Operation<
+                crate::model::BitbucketServerConfig,
+                crate::model::UpdateBitbucketServerConfigOperationMetadata,
+            >;
+            let polling_error_policy = self.0.stub.get_polling_error_policy(&self.0.options);
+            let polling_backoff_policy = self.0.stub.get_polling_backoff_policy(&self.0.options);
+            let mut poller_options = self.0.stub.get_poller_options(&self.0.options);
+            if let Some(ref mut details) = poller_options.tracing {
+                details.method_name = "google_cloud_build_v1::client::CloudBuild::update_bitbucket_server_config::until_done";
+            }
+
+            let stub = self.0.stub.clone();
+            let mut options = self.0.options.clone();
+            options.set_retry_policy(google_cloud_gax::retry_policy::NeverRetry);
+            let query = move |name| {
+                let stub = stub.clone();
+                let options = options.clone();
+                async {
+                    let op = GetOperation::new(stub)
+                        .set_name(name)
+                        .with_options(options)
+                        .send()
+                        .await?;
+                    Ok(Operation::new(op))
+                }
+            };
+
+            let start = move || async {
+                let op = self.send().await?;
+                Ok(Operation::new(op))
+            };
+
+            use google_cloud_lro::internal::PollerExt;
+            {
+                google_cloud_lro::internal::new_poller(
+                    polling_error_policy,
+                    polling_backoff_policy,
+                    start,
+                    query,
+                )
+            }
+            .with_options(poller_options)
+        }
+
+        /// Sets the value of [bitbucket_server_config][crate::model::UpdateBitbucketServerConfigRequest::bitbucket_server_config].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_bitbucket_server_config<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<crate::model::BitbucketServerConfig>,
+        {
+            self.0.request.bitbucket_server_config = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [bitbucket_server_config][crate::model::UpdateBitbucketServerConfigRequest::bitbucket_server_config].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_or_clear_bitbucket_server_config<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<crate::model::BitbucketServerConfig>,
+        {
+            self.0.request.bitbucket_server_config = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [update_mask][crate::model::UpdateBitbucketServerConfigRequest::update_mask].
+        pub fn set_update_mask<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.update_mask = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [update_mask][crate::model::UpdateBitbucketServerConfigRequest::update_mask].
+        pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.update_mask = v.map(|x| x.into());
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for UpdateBitbucketServerConfig {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [CloudBuild::get_bitbucket_server_config][crate::client::CloudBuild::get_bitbucket_server_config] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::builder::cloud_build::GetBitbucketServerConfig;
+    /// # async fn sample() -> google_cloud_build_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> GetBitbucketServerConfig {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct GetBitbucketServerConfig(
+        RequestBuilder<crate::model::GetBitbucketServerConfigRequest>,
+    );
+
+    impl GetBitbucketServerConfig {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::CloudBuild>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::GetBitbucketServerConfigRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::BitbucketServerConfig> {
+            (*self.0.stub)
+                .get_bitbucket_server_config(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::GetBitbucketServerConfigRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for GetBitbucketServerConfig {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [CloudBuild::list_bitbucket_server_configs][crate::client::CloudBuild::list_bitbucket_server_configs] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::builder::cloud_build::ListBitbucketServerConfigs;
+    /// # async fn sample() -> google_cloud_build_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> ListBitbucketServerConfigs {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct ListBitbucketServerConfigs(
+        RequestBuilder<crate::model::ListBitbucketServerConfigsRequest>,
+    );
+
+    impl ListBitbucketServerConfigs {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::CloudBuild>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::ListBitbucketServerConfigsRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::ListBitbucketServerConfigsResponse> {
+            (*self.0.stub)
+                .list_bitbucket_server_configs(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::ListBitbucketServerConfigsResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::ListBitbucketServerConfigsResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [parent][crate::model::ListBitbucketServerConfigsRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::ListBitbucketServerConfigsRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::ListBitbucketServerConfigsRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for ListBitbucketServerConfigs {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [CloudBuild::delete_bitbucket_server_config][crate::client::CloudBuild::delete_bitbucket_server_config] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::builder::cloud_build::DeleteBitbucketServerConfig;
+    /// # async fn sample() -> google_cloud_build_v1::Result<()> {
+    /// use google_cloud_lro::Poller;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.poller().until_done().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> DeleteBitbucketServerConfig {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct DeleteBitbucketServerConfig(
+        RequestBuilder<crate::model::DeleteBitbucketServerConfigRequest>,
+    );
+
+    impl DeleteBitbucketServerConfig {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::CloudBuild>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::DeleteBitbucketServerConfigRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        ///
+        /// # Long running operations
+        ///
+        /// This starts, but does not poll, a longrunning operation. More information
+        /// on [delete_bitbucket_server_config][crate::client::CloudBuild::delete_bitbucket_server_config].
+        pub async fn send(self) -> Result<google_cloud_longrunning::model::Operation> {
+            (*self.0.stub)
+                .delete_bitbucket_server_config(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Creates a [Poller][google_cloud_lro::Poller] to work with `delete_bitbucket_server_config`.
+        pub fn poller(
+            self,
+        ) -> impl google_cloud_lro::Poller<(), crate::model::DeleteBitbucketServerConfigOperationMetadata>
+        {
+            type Operation = google_cloud_lro::internal::Operation<
+                wkt::Empty,
+                crate::model::DeleteBitbucketServerConfigOperationMetadata,
+            >;
+            let polling_error_policy = self.0.stub.get_polling_error_policy(&self.0.options);
+            let polling_backoff_policy = self.0.stub.get_polling_backoff_policy(&self.0.options);
+            let mut poller_options = self.0.stub.get_poller_options(&self.0.options);
+            if let Some(ref mut details) = poller_options.tracing {
+                details.method_name = "google_cloud_build_v1::client::CloudBuild::delete_bitbucket_server_config::until_done";
+            }
+
+            let stub = self.0.stub.clone();
+            let mut options = self.0.options.clone();
+            options.set_retry_policy(google_cloud_gax::retry_policy::NeverRetry);
+            let query = move |name| {
+                let stub = stub.clone();
+                let options = options.clone();
+                async {
+                    let op = GetOperation::new(stub)
+                        .set_name(name)
+                        .with_options(options)
+                        .send()
+                        .await?;
+                    Ok(Operation::new(op))
+                }
+            };
+
+            let start = move || async {
+                let op = self.send().await?;
+                Ok(Operation::new(op))
+            };
+
+            use google_cloud_lro::internal::PollerExt;
+            {
+                google_cloud_lro::internal::new_unit_response_poller(
+                    polling_error_policy,
+                    polling_backoff_policy,
+                    start,
+                    query,
+                )
+            }
+            .with_options(poller_options)
+        }
+
+        /// Sets the value of [name][crate::model::DeleteBitbucketServerConfigRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for DeleteBitbucketServerConfig {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [CloudBuild::list_bitbucket_server_repositories][crate::client::CloudBuild::list_bitbucket_server_repositories] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::builder::cloud_build::ListBitbucketServerRepositories;
+    /// # async fn sample() -> google_cloud_build_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> ListBitbucketServerRepositories {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct ListBitbucketServerRepositories(
+        RequestBuilder<crate::model::ListBitbucketServerRepositoriesRequest>,
+    );
+
+    impl ListBitbucketServerRepositories {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::CloudBuild>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::ListBitbucketServerRepositoriesRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::ListBitbucketServerRepositoriesResponse> {
+            (*self.0.stub)
+                .list_bitbucket_server_repositories(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::ListBitbucketServerRepositoriesResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::ListBitbucketServerRepositoriesResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [parent][crate::model::ListBitbucketServerRepositoriesRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::ListBitbucketServerRepositoriesRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::ListBitbucketServerRepositoriesRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for ListBitbucketServerRepositories {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [CloudBuild::remove_bitbucket_server_connected_repository][crate::client::CloudBuild::remove_bitbucket_server_connected_repository] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::builder::cloud_build::RemoveBitbucketServerConnectedRepository;
+    /// # async fn sample() -> google_cloud_build_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> RemoveBitbucketServerConnectedRepository {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct RemoveBitbucketServerConnectedRepository(
+        RequestBuilder<crate::model::RemoveBitbucketServerConnectedRepositoryRequest>,
+    );
+
+    impl RemoveBitbucketServerConnectedRepository {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::CloudBuild>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::RemoveBitbucketServerConnectedRepositoryRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<()> {
+            (*self.0.stub)
+                .remove_bitbucket_server_connected_repository(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [config][crate::model::RemoveBitbucketServerConnectedRepositoryRequest::config].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_config<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.config = v.into();
+            self
+        }
+
+        /// Sets the value of [connected_repository][crate::model::RemoveBitbucketServerConnectedRepositoryRequest::connected_repository].
+        pub fn set_connected_repository<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<crate::model::BitbucketServerRepositoryId>,
+        {
+            self.0.request.connected_repository = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [connected_repository][crate::model::RemoveBitbucketServerConnectedRepositoryRequest::connected_repository].
+        pub fn set_or_clear_connected_repository<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<crate::model::BitbucketServerRepositoryId>,
+        {
+            self.0.request.connected_repository = v.map(|x| x.into());
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for RemoveBitbucketServerConnectedRepository {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [CloudBuild::batch_create_bitbucket_server_connected_repositories][crate::client::CloudBuild::batch_create_bitbucket_server_connected_repositories] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::builder::cloud_build::BatchCreateBitbucketServerConnectedRepositories;
+    /// # async fn sample() -> google_cloud_build_v1::Result<()> {
+    /// use google_cloud_lro::Poller;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.poller().until_done().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> BatchCreateBitbucketServerConnectedRepositories {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct BatchCreateBitbucketServerConnectedRepositories(
+        RequestBuilder<crate::model::BatchCreateBitbucketServerConnectedRepositoriesRequest>,
+    );
+
+    impl BatchCreateBitbucketServerConnectedRepositories {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::CloudBuild>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::BatchCreateBitbucketServerConnectedRepositoriesRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        ///
+        /// # Long running operations
+        ///
+        /// This starts, but does not poll, a longrunning operation. More information
+        /// on [batch_create_bitbucket_server_connected_repositories][crate::client::CloudBuild::batch_create_bitbucket_server_connected_repositories].
+        pub async fn send(self) -> Result<google_cloud_longrunning::model::Operation> {
+            (*self.0.stub)
+                .batch_create_bitbucket_server_connected_repositories(
+                    self.0.request,
+                    self.0.options,
+                )
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Creates a [Poller][google_cloud_lro::Poller] to work with `batch_create_bitbucket_server_connected_repositories`.
+        pub fn poller(
+            self,
+        ) -> impl google_cloud_lro::Poller<
+            crate::model::BatchCreateBitbucketServerConnectedRepositoriesResponse,
+            crate::model::BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata,
+        > {
+            type Operation = google_cloud_lro::internal::Operation<
+                crate::model::BatchCreateBitbucketServerConnectedRepositoriesResponse,
+                crate::model::BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata,
+            >;
+            let polling_error_policy = self.0.stub.get_polling_error_policy(&self.0.options);
+            let polling_backoff_policy = self.0.stub.get_polling_backoff_policy(&self.0.options);
+            let mut poller_options = self.0.stub.get_poller_options(&self.0.options);
+            if let Some(ref mut details) = poller_options.tracing {
+                details.method_name = "google_cloud_build_v1::client::CloudBuild::batch_create_bitbucket_server_connected_repositories::until_done";
+            }
+
+            let stub = self.0.stub.clone();
+            let mut options = self.0.options.clone();
+            options.set_retry_policy(google_cloud_gax::retry_policy::NeverRetry);
+            let query = move |name| {
+                let stub = stub.clone();
+                let options = options.clone();
+                async {
+                    let op = GetOperation::new(stub)
+                        .set_name(name)
+                        .with_options(options)
+                        .send()
+                        .await?;
+                    Ok(Operation::new(op))
+                }
+            };
+
+            let start = move || async {
+                let op = self.send().await?;
+                Ok(Operation::new(op))
+            };
+
+            use google_cloud_lro::internal::PollerExt;
+            {
+                google_cloud_lro::internal::new_poller(
+                    polling_error_policy,
+                    polling_backoff_policy,
+                    start,
+                    query,
+                )
+            }
+            .with_options(poller_options)
+        }
+
+        /// Sets the value of [parent][crate::model::BatchCreateBitbucketServerConnectedRepositoriesRequest::parent].
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [requests][crate::model::BatchCreateBitbucketServerConnectedRepositoriesRequest::requests].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_requests<T, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = V>,
+            V: std::convert::Into<crate::model::CreateBitbucketServerConnectedRepositoryRequest>,
+        {
+            use std::iter::Iterator;
+            self.0.request.requests = v.into_iter().map(|i| i.into()).collect();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for BatchCreateBitbucketServerConnectedRepositories {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [CloudBuild::create_git_hub_enterprise_config][crate::client::CloudBuild::create_git_hub_enterprise_config] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::builder::cloud_build::CreateGitHubEnterpriseConfig;
+    /// # async fn sample() -> google_cloud_build_v1::Result<()> {
+    /// use google_cloud_lro::Poller;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.poller().until_done().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> CreateGitHubEnterpriseConfig {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct CreateGitHubEnterpriseConfig(
+        RequestBuilder<crate::model::CreateGitHubEnterpriseConfigRequest>,
+    );
+
+    impl CreateGitHubEnterpriseConfig {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::CloudBuild>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::CreateGitHubEnterpriseConfigRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        ///
+        /// # Long running operations
+        ///
+        /// This starts, but does not poll, a longrunning operation. More information
+        /// on [create_git_hub_enterprise_config][crate::client::CloudBuild::create_git_hub_enterprise_config].
+        pub async fn send(self) -> Result<google_cloud_longrunning::model::Operation> {
+            (*self.0.stub)
+                .create_git_hub_enterprise_config(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Creates a [Poller][google_cloud_lro::Poller] to work with `create_git_hub_enterprise_config`.
+        pub fn poller(
+            self,
+        ) -> impl google_cloud_lro::Poller<
+            crate::model::GitHubEnterpriseConfig,
+            crate::model::CreateGitHubEnterpriseConfigOperationMetadata,
+        > {
+            type Operation = google_cloud_lro::internal::Operation<
+                crate::model::GitHubEnterpriseConfig,
+                crate::model::CreateGitHubEnterpriseConfigOperationMetadata,
+            >;
+            let polling_error_policy = self.0.stub.get_polling_error_policy(&self.0.options);
+            let polling_backoff_policy = self.0.stub.get_polling_backoff_policy(&self.0.options);
+            let mut poller_options = self.0.stub.get_poller_options(&self.0.options);
+            if let Some(ref mut details) = poller_options.tracing {
+                details.method_name = "google_cloud_build_v1::client::CloudBuild::create_git_hub_enterprise_config::until_done";
+            }
+
+            let stub = self.0.stub.clone();
+            let mut options = self.0.options.clone();
+            options.set_retry_policy(google_cloud_gax::retry_policy::NeverRetry);
+            let query = move |name| {
+                let stub = stub.clone();
+                let options = options.clone();
+                async {
+                    let op = GetOperation::new(stub)
+                        .set_name(name)
+                        .with_options(options)
+                        .send()
+                        .await?;
+                    Ok(Operation::new(op))
+                }
+            };
+
+            let start = move || async {
+                let op = self.send().await?;
+                Ok(Operation::new(op))
+            };
+
+            use google_cloud_lro::internal::PollerExt;
+            {
+                google_cloud_lro::internal::new_poller(
+                    polling_error_policy,
+                    polling_backoff_policy,
+                    start,
+                    query,
+                )
+            }
+            .with_options(poller_options)
+        }
+
+        /// Sets the value of [project_id][crate::model::CreateGitHubEnterpriseConfigRequest::project_id].
+        #[deprecated]
+        pub fn set_project_id<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.project_id = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::CreateGitHubEnterpriseConfigRequest::parent].
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [config][crate::model::CreateGitHubEnterpriseConfigRequest::config].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_config<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<crate::model::GitHubEnterpriseConfig>,
+        {
+            self.0.request.config = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [config][crate::model::CreateGitHubEnterpriseConfigRequest::config].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_or_clear_config<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<crate::model::GitHubEnterpriseConfig>,
+        {
+            self.0.request.config = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [ghe_config_id][crate::model::CreateGitHubEnterpriseConfigRequest::ghe_config_id].
+        pub fn set_ghe_config_id<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.ghe_config_id = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for CreateGitHubEnterpriseConfig {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [CloudBuild::update_git_hub_enterprise_config][crate::client::CloudBuild::update_git_hub_enterprise_config] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::builder::cloud_build::UpdateGitHubEnterpriseConfig;
+    /// # async fn sample() -> google_cloud_build_v1::Result<()> {
+    /// use google_cloud_lro::Poller;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.poller().until_done().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> UpdateGitHubEnterpriseConfig {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct UpdateGitHubEnterpriseConfig(
+        RequestBuilder<crate::model::UpdateGitHubEnterpriseConfigRequest>,
+    );
+
+    impl UpdateGitHubEnterpriseConfig {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::CloudBuild>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::UpdateGitHubEnterpriseConfigRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        ///
+        /// # Long running operations
+        ///
+        /// This starts, but does not poll, a longrunning operation. More information
+        /// on [update_git_hub_enterprise_config][crate::client::CloudBuild::update_git_hub_enterprise_config].
+        pub async fn send(self) -> Result<google_cloud_longrunning::model::Operation> {
+            (*self.0.stub)
+                .update_git_hub_enterprise_config(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Creates a [Poller][google_cloud_lro::Poller] to work with `update_git_hub_enterprise_config`.
+        pub fn poller(
+            self,
+        ) -> impl google_cloud_lro::Poller<
+            crate::model::GitHubEnterpriseConfig,
+            crate::model::UpdateGitHubEnterpriseConfigOperationMetadata,
+        > {
+            type Operation = google_cloud_lro::internal::Operation<
+                crate::model::GitHubEnterpriseConfig,
+                crate::model::UpdateGitHubEnterpriseConfigOperationMetadata,
+            >;
+            let polling_error_policy = self.0.stub.get_polling_error_policy(&self.0.options);
+            let polling_backoff_policy = self.0.stub.get_polling_backoff_policy(&self.0.options);
+            let mut poller_options = self.0.stub.get_poller_options(&self.0.options);
+            if let Some(ref mut details) = poller_options.tracing {
+                details.method_name = "google_cloud_build_v1::client::CloudBuild::update_git_hub_enterprise_config::until_done";
+            }
+
+            let stub = self.0.stub.clone();
+            let mut options = self.0.options.clone();
+            options.set_retry_policy(google_cloud_gax::retry_policy::NeverRetry);
+            let query = move |name| {
+                let stub = stub.clone();
+                let options = options.clone();
+                async {
+                    let op = GetOperation::new(stub)
+                        .set_name(name)
+                        .with_options(options)
+                        .send()
+                        .await?;
+                    Ok(Operation::new(op))
+                }
+            };
+
+            let start = move || async {
+                let op = self.send().await?;
+                Ok(Operation::new(op))
+            };
+
+            use google_cloud_lro::internal::PollerExt;
+            {
+                google_cloud_lro::internal::new_poller(
+                    polling_error_policy,
+                    polling_backoff_policy,
+                    start,
+                    query,
+                )
+            }
+            .with_options(poller_options)
+        }
+
+        /// Sets the value of [github_enterprise_config][crate::model::UpdateGitHubEnterpriseConfigRequest::github_enterprise_config].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_github_enterprise_config<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<crate::model::GitHubEnterpriseConfig>,
+        {
+            self.0.request.github_enterprise_config = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [github_enterprise_config][crate::model::UpdateGitHubEnterpriseConfigRequest::github_enterprise_config].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_or_clear_github_enterprise_config<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<crate::model::GitHubEnterpriseConfig>,
+        {
+            self.0.request.github_enterprise_config = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [update_mask][crate::model::UpdateGitHubEnterpriseConfigRequest::update_mask].
+        pub fn set_update_mask<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.update_mask = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [update_mask][crate::model::UpdateGitHubEnterpriseConfigRequest::update_mask].
+        pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.update_mask = v.map(|x| x.into());
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for UpdateGitHubEnterpriseConfig {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [CloudBuild::get_git_hub_enterprise_config][crate::client::CloudBuild::get_git_hub_enterprise_config] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::builder::cloud_build::GetGitHubEnterpriseConfig;
+    /// # async fn sample() -> google_cloud_build_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> GetGitHubEnterpriseConfig {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct GetGitHubEnterpriseConfig(
+        RequestBuilder<crate::model::GetGitHubEnterpriseConfigRequest>,
+    );
+
+    impl GetGitHubEnterpriseConfig {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::CloudBuild>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::GetGitHubEnterpriseConfigRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::GitHubEnterpriseConfig> {
+            (*self.0.stub)
+                .get_git_hub_enterprise_config(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [project_id][crate::model::GetGitHubEnterpriseConfigRequest::project_id].
+        #[deprecated]
+        pub fn set_project_id<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.project_id = v.into();
+            self
+        }
+
+        /// Sets the value of [config_id][crate::model::GetGitHubEnterpriseConfigRequest::config_id].
+        #[deprecated]
+        pub fn set_config_id<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.config_id = v.into();
+            self
+        }
+
+        /// Sets the value of [name][crate::model::GetGitHubEnterpriseConfigRequest::name].
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for GetGitHubEnterpriseConfig {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [CloudBuild::list_git_hub_enterprise_configs][crate::client::CloudBuild::list_git_hub_enterprise_configs] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::builder::cloud_build::ListGitHubEnterpriseConfigs;
+    /// # async fn sample() -> google_cloud_build_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> ListGitHubEnterpriseConfigs {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct ListGitHubEnterpriseConfigs(
+        RequestBuilder<crate::model::ListGithubEnterpriseConfigsRequest>,
+    );
+
+    impl ListGitHubEnterpriseConfigs {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::CloudBuild>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::ListGithubEnterpriseConfigsRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::ListGithubEnterpriseConfigsResponse> {
+            (*self.0.stub)
+                .list_git_hub_enterprise_configs(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [project_id][crate::model::ListGithubEnterpriseConfigsRequest::project_id].
+        #[deprecated]
+        pub fn set_project_id<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.project_id = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::ListGithubEnterpriseConfigsRequest::parent].
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for ListGitHubEnterpriseConfigs {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [CloudBuild::delete_git_hub_enterprise_config][crate::client::CloudBuild::delete_git_hub_enterprise_config] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::builder::cloud_build::DeleteGitHubEnterpriseConfig;
+    /// # async fn sample() -> google_cloud_build_v1::Result<()> {
+    /// use google_cloud_lro::Poller;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.poller().until_done().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> DeleteGitHubEnterpriseConfig {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct DeleteGitHubEnterpriseConfig(
+        RequestBuilder<crate::model::DeleteGitHubEnterpriseConfigRequest>,
+    );
+
+    impl DeleteGitHubEnterpriseConfig {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::CloudBuild>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::DeleteGitHubEnterpriseConfigRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        ///
+        /// # Long running operations
+        ///
+        /// This starts, but does not poll, a longrunning operation. More information
+        /// on [delete_git_hub_enterprise_config][crate::client::CloudBuild::delete_git_hub_enterprise_config].
+        pub async fn send(self) -> Result<google_cloud_longrunning::model::Operation> {
+            (*self.0.stub)
+                .delete_git_hub_enterprise_config(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Creates a [Poller][google_cloud_lro::Poller] to work with `delete_git_hub_enterprise_config`.
+        pub fn poller(
+            self,
+        ) -> impl google_cloud_lro::Poller<(), crate::model::DeleteGitHubEnterpriseConfigOperationMetadata>
+        {
+            type Operation = google_cloud_lro::internal::Operation<
+                wkt::Empty,
+                crate::model::DeleteGitHubEnterpriseConfigOperationMetadata,
+            >;
+            let polling_error_policy = self.0.stub.get_polling_error_policy(&self.0.options);
+            let polling_backoff_policy = self.0.stub.get_polling_backoff_policy(&self.0.options);
+            let mut poller_options = self.0.stub.get_poller_options(&self.0.options);
+            if let Some(ref mut details) = poller_options.tracing {
+                details.method_name = "google_cloud_build_v1::client::CloudBuild::delete_git_hub_enterprise_config::until_done";
+            }
+
+            let stub = self.0.stub.clone();
+            let mut options = self.0.options.clone();
+            options.set_retry_policy(google_cloud_gax::retry_policy::NeverRetry);
+            let query = move |name| {
+                let stub = stub.clone();
+                let options = options.clone();
+                async {
+                    let op = GetOperation::new(stub)
+                        .set_name(name)
+                        .with_options(options)
+                        .send()
+                        .await?;
+                    Ok(Operation::new(op))
+                }
+            };
+
+            let start = move || async {
+                let op = self.send().await?;
+                Ok(Operation::new(op))
+            };
+
+            use google_cloud_lro::internal::PollerExt;
+            {
+                google_cloud_lro::internal::new_unit_response_poller(
+                    polling_error_policy,
+                    polling_backoff_policy,
+                    start,
+                    query,
+                )
+            }
+            .with_options(poller_options)
+        }
+
+        /// Sets the value of [project_id][crate::model::DeleteGitHubEnterpriseConfigRequest::project_id].
+        #[deprecated]
+        pub fn set_project_id<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.project_id = v.into();
+            self
+        }
+
+        /// Sets the value of [config_id][crate::model::DeleteGitHubEnterpriseConfigRequest::config_id].
+        #[deprecated]
+        pub fn set_config_id<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.config_id = v.into();
+            self
+        }
+
+        /// Sets the value of [name][crate::model::DeleteGitHubEnterpriseConfigRequest::name].
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for DeleteGitHubEnterpriseConfig {
         fn request_options(&mut self) -> &mut crate::RequestOptions {
             &mut self.0.options
         }

@@ -41,7 +41,7 @@ impl<T> super::stub::StorageControl for StorageControl<T>
 where
     T: super::stub::StorageControl + std::fmt::Debug + Send + Sync,
 {
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn delete_bucket(
         &self,
         req: crate::model::DeleteBucketRequest,
@@ -55,7 +55,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn get_bucket(
         &self,
         req: crate::model::GetBucketRequest,
@@ -69,7 +69,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn create_bucket(
         &self,
         req: crate::model::CreateBucketRequest,
@@ -83,7 +83,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn list_buckets(
         &self,
         req: crate::model::ListBucketsRequest,
@@ -97,7 +97,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn lock_bucket_retention_policy(
         &self,
         req: crate::model::LockBucketRetentionPolicyRequest,
@@ -111,7 +111,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn update_bucket(
         &self,
         req: crate::model::UpdateBucketRequest,
@@ -125,7 +125,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn compose_object(
         &self,
         req: crate::model::ComposeObjectRequest,
@@ -139,7 +139,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn delete_object(
         &self,
         req: crate::model::DeleteObjectRequest,
@@ -153,7 +153,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn restore_object(
         &self,
         req: crate::model::RestoreObjectRequest,
@@ -167,7 +167,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn get_object(
         &self,
         req: crate::model::GetObjectRequest,
@@ -181,7 +181,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn update_object(
         &self,
         req: crate::model::UpdateObjectRequest,
@@ -195,7 +195,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn list_objects(
         &self,
         req: crate::model::ListObjectsRequest,
@@ -209,7 +209,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn rewrite_object(
         &self,
         req: crate::model::RewriteObjectRequest,
@@ -223,7 +223,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn move_object(
         &self,
         req: crate::model::MoveObjectRequest,

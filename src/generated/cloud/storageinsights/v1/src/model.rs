@@ -46,20 +46,20 @@ mod serialize;
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct ListReportConfigsRequest {
-    /// Required. Parent value for ListReportConfigsRequest
+    /// Required. Parent value for `ListReportConfigsRequest`
     pub parent: std::string::String,
 
-    /// Requested page size. Server may return fewer items than requested.
-    /// If unspecified, server will pick an appropriate default.
+    /// Optional. Requested page size. Server may return fewer items than
+    /// requested. If unspecified, the server picks the default value.
     pub page_size: i32,
 
-    /// A token identifying a page of results the server should return.
+    /// Optional. A token identifying a page of results the server should return.
     pub page_token: std::string::String,
 
-    /// Filtering results
+    /// Optional. Filtering results
     pub filter: std::string::String,
 
-    /// Hint for how to order the results
+    /// Optional. Hint for how to order the results
     pub order_by: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -140,11 +140,14 @@ impl wkt::message::Message for ListReportConfigsRequest {
     }
 }
 
-/// Message for response to listing ReportConfigs
+/// Response message for
+/// [`ListReportConfigs`][google.cloud.storageinsights.v1.StorageInsights.ListReportConfigs]
+///
+/// [google.cloud.storageinsights.v1.StorageInsights.ListReportConfigs]: crate::client::StorageInsights::list_report_configs
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct ListReportConfigsResponse {
-    /// The list of ReportConfig
+    /// The list of `ReportConfig`
     pub report_configs: std::vec::Vec<crate::model::ReportConfig>,
 
     /// A token identifying a page of results the server should return.
@@ -234,7 +237,10 @@ impl google_cloud_gax::paginator::internal::PageableResponse for ListReportConfi
     }
 }
 
-/// Message for getting a ReportConfig
+/// Request message for
+/// [`GetReportConfig`][google.cloud.storageinsights.v1.StorageInsights.GetReportConfig]
+///
+/// [google.cloud.storageinsights.v1.StorageInsights.GetReportConfig]: crate::client::StorageInsights::get_report_config
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct GetReportConfigRequest {
@@ -272,7 +278,10 @@ impl wkt::message::Message for GetReportConfigRequest {
     }
 }
 
-/// Message for creating a ReportConfig
+/// Request message for
+/// [`CreateReportConfig`][google.cloud.storageinsights.v1.StorageInsights.CreateReportConfig]
+///
+/// [google.cloud.storageinsights.v1.StorageInsights.CreateReportConfig]: crate::client::StorageInsights::create_report_config
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct CreateReportConfigRequest {
@@ -282,19 +291,17 @@ pub struct CreateReportConfigRequest {
     /// Required. The resource being created
     pub report_config: std::option::Option<crate::model::ReportConfig>,
 
-    /// Optional. An optional request ID to identify requests. Specify a unique
-    /// request ID so that if you must retry your request, the server will know to
-    /// ignore the request if it has already been completed. The server will
-    /// guarantee that for at least 60 minutes since the first request.
+    /// Optional. A unique identifier for your request.
+    /// Specify the request ID if you need to retry the request.
+    /// If you retry the request with the same ID within 60 minutes, the server
+    /// ignores the request if it has already completed the original request.
     ///
-    /// For example, consider a situation where you make an initial request and
-    /// the request times out. If you make the request again with the same request
-    /// ID, the server can check if original operation with the same request ID
-    /// was received, and if so, will ignore the second request. This prevents
-    /// clients from accidentally creating duplicate commitments.
+    /// For example, if your initial request times out and you retry the request
+    /// using the same request ID, the server recognizes the original request and
+    /// does not process the new request.
     ///
-    /// The request ID must be a valid UUID with the exception that zero UUID is
-    /// not supported (00000000-0000-0000-0000-000000000000).
+    /// The request ID must be a valid UUID and cannot be a zero UUID
+    /// (00000000-0000-0000-0000-000000000000).
     pub request_id: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -372,33 +379,35 @@ impl wkt::message::Message for CreateReportConfigRequest {
     }
 }
 
-/// Message for updating a ReportConfig
+/// Request message for
+/// [`UpdateReportConfig`][google.cloud.storageinsights.v1.StorageInsights.UpdateReportConfig]
+///
+/// [google.cloud.storageinsights.v1.StorageInsights.UpdateReportConfig]: crate::client::StorageInsights::update_report_config
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct UpdateReportConfigRequest {
-    /// Required. Field mask is used to specify the fields to be overwritten in the
-    /// ReportConfig resource by the update.
-    /// The fields specified in the update_mask are relative to the resource, not
-    /// the full request. A field will be overwritten if it is in the mask. If the
-    /// user does not provide a mask then all fields will be overwritten.
+    /// Required. A mask specifying a list of fields to be updated in the
+    /// [`ReportConfig`][StorageInsights.UpdateReportConfigRequest.ReportConfig]
+    /// resource.
+    /// The fields specified in the `update_mask` are relative to the resource, not
+    /// the full request. A field is overwritten if it is in the mask. The
+    /// `update_mask` is required.
     pub update_mask: std::option::Option<wkt::FieldMask>,
 
     /// Required. The resource being updated
     pub report_config: std::option::Option<crate::model::ReportConfig>,
 
-    /// Optional. An optional request ID to identify requests. Specify a unique
-    /// request ID so that if you must retry your request, the server will know to
-    /// ignore the request if it has already been completed. The server will
-    /// guarantee that for at least 60 minutes since the first request.
+    /// Optional. A unique identifier for your request.
+    /// Specify the request ID if you need to retry the request.
+    /// If you retry the request with the same ID within 60 minutes, the server
+    /// ignores the request if it has already completed the original request.
     ///
-    /// For example, consider a situation where you make an initial request and
-    /// the request times out. If you make the request again with the same request
-    /// ID, the server can check if original operation with the same request ID
-    /// was received, and if so, will ignore the second request. This prevents
-    /// clients from accidentally creating duplicate commitments.
+    /// For example, if your initial request times out and you retry the request
+    /// using the same request ID, the server recognizes the original request and
+    /// does not process the new request.
     ///
-    /// The request ID must be a valid UUID with the exception that zero UUID is
-    /// not supported (00000000-0000-0000-0000-000000000000).
+    /// The request ID must be a valid UUID and cannot be a zero UUID
+    /// (00000000-0000-0000-0000-000000000000).
     pub request_id: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -495,29 +504,31 @@ impl wkt::message::Message for UpdateReportConfigRequest {
     }
 }
 
-/// Message for deleting a ReportConfig
+/// Request message for
+/// [`DeleteReportConfig`][google.cloud.storageinsights.v1.StorageInsights.DeleteReportConfig]
+///
+/// [google.cloud.storageinsights.v1.StorageInsights.DeleteReportConfig]: crate::client::StorageInsights::delete_report_config
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct DeleteReportConfigRequest {
     /// Required. Name of the resource
     pub name: std::string::String,
 
-    /// Optional. If set, all ReportDetails for this ReportConfig will be deleted.
+    /// Optional. If set, all the inventory report details associated with this
+    /// report configuration are deleted.
     pub force: bool,
 
-    /// Optional. An optional request ID to identify requests. Specify a unique
-    /// request ID so that if you must retry your request, the server will know to
-    /// ignore the request if it has already been completed. The server will
-    /// guarantee that for at least 60 minutes after the first request.
+    /// Optional. A unique identifier for your request.
+    /// Specify the request ID if you need to retry the request.
+    /// If you retry the request with the same ID within 60 minutes, the server
+    /// ignores the request if it has already completed the original request.
     ///
-    /// For example, consider a situation where you make an initial request and
-    /// the request times out. If you make the request again with the same request
-    /// ID, the server can check if original operation with the same request ID
-    /// was received, and if so, will ignore the second request. This prevents
-    /// clients from accidentally creating duplicate commitments.
+    /// For example, if your initial request times out and you retry the request
+    /// using the same request ID, the server recognizes the original request and
+    /// does not process the new request.
     ///
-    /// The request ID must be a valid UUID with the exception that zero UUID is
-    /// not supported (00000000-0000-0000-0000-000000000000).
+    /// The request ID must be a valid UUID and cannot be a zero UUID
+    /// (00000000-0000-0000-0000-000000000000).
     pub request_id: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -575,43 +586,43 @@ impl wkt::message::Message for DeleteReportConfigRequest {
     }
 }
 
-/// Message describing ReportDetail object. ReportDetail represents metadata of
-/// generated reports for a ReportConfig.
-/// Next ID: 10
+/// Message describing the `ReportDetail` object. `ReportDetail` represents the
+/// metadata of the generated inventory report for a report configuration.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct ReportDetail {
-    /// Name of resource. It will be of form
-    /// projects/\<project\>/locations/\<location\>/reportConfigs/\<report-config-id\>/reportDetails/\<report-detail-id\>.
+    /// Identifier. Name of resource.
+    /// Format:
+    /// `projects/{project_number}/locations/{location}/reportConfigs/{report-config-id}/reportDetails/{report-detail-id}`.
     pub name: std::string::String,
 
-    /// The snapshot time.
-    /// All the report data is referenced at this point of time.
+    /// Output only. The snapshot time.
+    /// All the inventory report data is referenced at this point of time.
     pub snapshot_time: std::option::Option<wkt::Timestamp>,
 
-    /// Prefix of the object name of each report's shard. This will have full
-    /// prefix except the "extension" and "shard_id".
-    /// For example, if the `destination_path` is
-    /// `{{report-config-id}}/dt={{datetime}}`, the shard object name would be
+    /// Output only. Prefix of the object name of each report's shard. This has the
+    /// full prefix except the `extension` and `shard_id`. For example, if the
+    /// `destination_path` is
+    /// `{report-config-id}/dt={datetime}`, then the shard object name is
     /// `gs://my-insights/1A34-F2E456-12B456-1C3D/dt=2022-05-20T06:35/1A34-F2E456-12B456-1C3D_2022-05-20T06:35_5.csv`
-    /// and the value of `report_path_prefix` field would be
+    /// and the value of `reportPathPrefix` field is
     /// `gs://my-insights/1A34-F2E456-12B456-1C3D/dt=2022-05-20T06:35/1A34-F2E456-12B456-1C3D_2022-05-20T06:35_`.
     pub report_path_prefix: std::string::String,
 
-    /// Total shards generated for the report.
+    /// Output only. Total shards generated for the inventory report.
     pub shards_count: i64,
 
-    /// Status of the ReportDetail.
+    /// Output only. Status of the inventory report.
     pub status: std::option::Option<google_cloud_rpc::model::Status>,
 
-    /// Labels as key value pairs
+    /// Output only. Labels as key value pairs
     pub labels: std::collections::HashMap<std::string::String, std::string::String>,
 
-    /// The date for which report is generated. The time part of target_datetime
-    /// will be zero till we support multiple reports per day.
+    /// Output only. The date and time of the inventory report generation. This
+    /// field is auto-populated. The time part of `target_datetime` is always `0`.
     pub target_datetime: std::option::Option<google_cloud_type::model::DateTime>,
 
-    /// Metrics of the report.
+    /// Output only. Metrics of the inventory report.
     pub report_metrics: std::option::Option<crate::model::report_detail::Metrics>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -831,11 +842,12 @@ pub mod report_detail {
     #[allow(unused_imports)]
     use super::*;
 
-    /// Different metrics associated with the generated report.
+    /// Metrics associated with the generated report.
     #[derive(Clone, Default, PartialEq)]
     #[non_exhaustive]
     pub struct Metrics {
-        /// Count of Cloud Storage objects which are part of the report.
+        /// Output only. Count of Cloud Storage objects that are part of the
+        /// inventory report.
         pub processed_records_count: i64,
 
         pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -867,24 +879,27 @@ pub mod report_detail {
     }
 }
 
-/// Message for requesting list of ReportDetails
+/// Request message for
+/// [`ListReportDetails`][google.cloud.storageinsights.v1.StorageInsights.ListReportDetails].
+///
+/// [google.cloud.storageinsights.v1.StorageInsights.ListReportDetails]: crate::client::StorageInsights::list_report_details
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct ListReportDetailsRequest {
-    /// Required. Parent value for ListReportDetailsRequest
+    /// Required. Parent value for `ListReportDetailsRequest`
     pub parent: std::string::String,
 
-    /// Requested page size. Server may return fewer items than requested.
-    /// If unspecified, server will pick an appropriate default.
+    /// Optional. Requested page size. The server might return fewer items than
+    /// requested. If unspecified, the server picks the default value.
     pub page_size: i32,
 
-    /// A token identifying a page of results the server should return.
+    /// Optional. A token identifying a page of results the server should return.
     pub page_token: std::string::String,
 
-    /// Filtering results
+    /// Optional. Filtering results
     pub filter: std::string::String,
 
-    /// Hint for how to order the results
+    /// Optional. Hint for how to order the results
     pub order_by: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -966,11 +981,14 @@ impl wkt::message::Message for ListReportDetailsRequest {
     }
 }
 
-/// Message for response to listing ReportDetails
+/// Response message for
+/// [`ListReportDetails`][google.cloud.storageinsights.v1.StorageInsights.ListReportDetails].
+///
+/// [google.cloud.storageinsights.v1.StorageInsights.ListReportDetails]: crate::client::StorageInsights::list_report_details
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct ListReportDetailsResponse {
-    /// The list of ReportDetail
+    /// The list of `ReportDetail`
     pub report_details: std::vec::Vec<crate::model::ReportDetail>,
 
     /// A token identifying a page of results the server should return.
@@ -1060,7 +1078,10 @@ impl google_cloud_gax::paginator::internal::PageableResponse for ListReportDetai
     }
 }
 
-/// Message for getting a ReportDetail
+/// Request message for
+/// [`GetReportDetail`][google.cloud.storageinsights.v1.StorageInsights.GetReportDetail].
+///
+/// [google.cloud.storageinsights.v1.StorageInsights.GetReportDetail]: crate::client::StorageInsights::get_report_detail
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct GetReportDetailRequest {
@@ -1103,10 +1124,10 @@ impl wkt::message::Message for GetReportDetailRequest {
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct OperationMetadata {
-    /// Output only. The time the operation was created.
+    /// Output only. Operation create time.
     pub create_time: std::option::Option<wkt::Timestamp>,
 
-    /// Output only. The time the operation finished running.
+    /// Output only. Operation end time.
     pub end_time: std::option::Option<wkt::Timestamp>,
 
     /// Output only. Server-defined resource path for the target of the operation.
@@ -1120,7 +1141,7 @@ pub struct OperationMetadata {
 
     /// Output only. Identifies whether the user has requested cancellation
     /// of the operation. Operations that have been cancelled successfully
-    /// have [Operation.error][] value with a
+    /// have an [Operation.error][] value with a
     /// [google.rpc.Status.code][google.rpc.Status.code] of 1, corresponding to
     /// `Code.CANCELLED`.
     pub requested_cancellation: bool,
@@ -1270,21 +1291,21 @@ impl wkt::message::Message for OperationMetadata {
     }
 }
 
-/// ReportConfig Resource:
+/// `FrequencyOptions` resource
 ///
-/// Options to setup frequency of report generation.
+/// Frequency configuration for inventory report generation.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct FrequencyOptions {
-    /// Frequency of report generation.
+    /// Optional. Frequency of inventory report generation.
     pub frequency: crate::model::frequency_options::Frequency,
 
-    /// The date from which report generation should start.
-    /// UTC time zone.
+    /// Optional. The UTC date to start generating inventory reports. For
+    /// example,`{"day": 15, "month": 8, "year": 2022}`.
     pub start_date: std::option::Option<google_cloud_type::model::Date>,
 
-    /// The date on which report generation should stop (Inclusive).
-    /// UTC time zone.
+    /// Optional. The UTC date to stop generating inventory reports. For
+    /// example,`{"day": 15, "month": 8, "year": 2022}`.
     pub end_date: std::option::Option<google_cloud_type::model::Date>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -1391,7 +1412,8 @@ pub mod frequency_options {
     #[allow(unused_imports)]
     use super::*;
 
-    /// This ENUM specifies possible frequencies of report generation.
+    /// The frequency at which the inventory reports are generated. Values are
+    /// `FREQUENCY_UNSPECIFIED`, `DAILY` or `WEEKLY`.
     ///
     /// # Working with unknown values
     ///
@@ -1411,9 +1433,9 @@ pub mod frequency_options {
     pub enum Frequency {
         /// Unspecified.
         Unspecified,
-        /// Report will be generated daily.
+        /// Inventory report is generated daily.
         Daily,
-        /// Report will be generated weekly.
+        /// Inventory report is generated weekly.
         Weekly,
         /// If set, the enum was initialized with an unknown value.
         ///
@@ -1524,17 +1546,17 @@ pub mod frequency_options {
     }
 }
 
-/// Options to configure CSV formatted reports.
+/// Options to configure inventory reports in CSV format.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct CSVOptions {
-    /// Record separator characters in CSV.
+    /// Optional. Record separator characters in CSV.
     pub record_separator: std::string::String,
 
-    /// Delimiter characters in CSV.
+    /// Optional. Delimiter characters in CSV.
     pub delimiter: std::string::String,
 
-    /// If set, will include a header row in the CSV report.
+    /// Optional. If set, includes a header row in the CSV report.
     pub header_required: bool,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -1592,7 +1614,7 @@ impl wkt::message::Message for CSVOptions {
     }
 }
 
-/// Options to configure Parquet formatted reports.
+/// Options to configure inventory reports in Parquet format.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct ParquetOptions {
@@ -1612,12 +1634,11 @@ impl wkt::message::Message for ParquetOptions {
     }
 }
 
-/// Options to filter data on storage systems.
-/// Next ID: 2
+/// Filters buckets to generate inventory reports for Cloud Storage.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct CloudStorageFilters {
-    /// Bucket for which the report will be generated.
+    /// Optional. Bucket for which the inventory report is generated.
     pub bucket: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -1648,16 +1669,15 @@ impl wkt::message::Message for CloudStorageFilters {
     }
 }
 
-/// Options to store reports in storage systems.
-/// Next ID: 3
+/// Options to store inventory reports in Cloud Storage.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct CloudStorageDestinationOptions {
-    /// Destination bucket.
+    /// Optional. The destination bucket for the inventory reports.
     pub bucket: std::string::String,
 
-    /// Destination path is the path in the bucket where the report should be
-    /// generated.
+    /// Optional. The destination path within the bucket where the inventory
+    /// reports are stored.
     pub destination_path: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -1703,18 +1723,17 @@ impl wkt::message::Message for CloudStorageDestinationOptions {
     }
 }
 
-/// Report specification for exporting object metadata.
-/// Next ID: 4
+/// Options for including metadata in an inventory report.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct ObjectMetadataReportOptions {
-    /// Metadata fields to be included in the report.
+    /// Optional. The metadata fields included in an inventory report.
     pub metadata_fields: std::vec::Vec<std::string::String>,
 
-    /// Filter options for storage systems.
+    /// Filters buckets to generate inventory reports for Cloud Storage.
     pub filter: std::option::Option<crate::model::object_metadata_report_options::Filter>,
 
-    /// Options on destination for storage systems.
+    /// Options to store reports in Cloud Storage.
     pub destination_options:
         std::option::Option<crate::model::object_metadata_report_options::DestinationOptions>,
 
@@ -1886,56 +1905,58 @@ pub mod object_metadata_report_options {
     #[allow(unused_imports)]
     use super::*;
 
-    /// Filter options for storage systems.
+    /// Filters buckets to generate inventory reports for Cloud Storage.
     #[derive(Clone, Debug, PartialEq)]
     #[non_exhaustive]
     pub enum Filter {
-        /// Cloud Storage as the storage system.
+        /// Filters buckets to generate inventory reports for Cloud Storage.
         StorageFilters(std::boxed::Box<crate::model::CloudStorageFilters>),
     }
 
-    /// Options on destination for storage systems.
+    /// Options to store reports in Cloud Storage.
     #[derive(Clone, Debug, PartialEq)]
     #[non_exhaustive]
     pub enum DestinationOptions {
-        /// Cloud Storage as the storage system.
+        /// Options to store reports in Cloud Storage.
         StorageDestinationOptions(std::boxed::Box<crate::model::CloudStorageDestinationOptions>),
     }
 }
 
-/// Message describing ReportConfig object. ReportConfig is the configuration to
-/// generate reports.
-/// See
-/// <https://cloud.google.com/storage/docs/insights/using-inventory-reports#create-config-rest>
-/// for more details on how to set various fields.
-/// Next ID: 12
+/// Message describing the `ReportConfig` object. `ReportConfig` is the
+/// configuration used to generate inventory reports. For information about
+/// how to set various fields, see [Create an inventory report
+/// configuration](https://cloud.google.com/storage/docs/insights/using-inventory-reports#create-report-config).
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct ReportConfig {
-    /// name of resource. It will be of form
-    /// projects/\<project\>/locations/\<location\>/reportConfigs/\<report-config-id\>.
+    /// Identifier. Name of resource.
+    ///
+    /// Format:
+    /// `projects/{project_id}/locations/{location}/reportConfigs/{report-config-id}`.
     pub name: std::string::String,
 
-    /// Output only. [Output only] Create time stamp
+    /// Output only. The UTC time at which the inventory report configuration was
+    /// created. This is auto-populated.
     pub create_time: std::option::Option<wkt::Timestamp>,
 
-    /// Output only. [Output only] Update time stamp
+    /// Output only. The UTC time at which the inventory report configuration was
+    /// updated. This is auto-populated.
     pub update_time: std::option::Option<wkt::Timestamp>,
 
-    /// The frequency of report generation.
+    /// Optional. The frequency of the inventory report generation.
     pub frequency_options: std::option::Option<crate::model::FrequencyOptions>,
 
-    /// Labels as key value pairs
+    /// Optional. Labels as key value pairs
     pub labels: std::collections::HashMap<std::string::String, std::string::String>,
 
-    /// User provided display name which can be empty and limited to 256 characters
-    /// that is editable.
+    /// Optional. User provided display name that can be empty and limited to 256
+    /// characters that is editable..
     pub display_name: std::string::String,
 
-    /// Format in which report will be published.
+    /// Format in which the inventory report is generated.
     pub report_format: std::option::Option<crate::model::report_config::ReportFormat>,
 
-    /// Configuration options for report contents.
+    /// Configuration options for inventory report contents.
     pub report_kind: std::option::Option<crate::model::report_config::ReportKind>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -2268,7 +2289,7 @@ pub mod report_config {
     #[allow(unused_imports)]
     use super::*;
 
-    /// Format in which report will be published.
+    /// Format in which the inventory report is generated.
     #[derive(Clone, Debug, PartialEq)]
     #[non_exhaustive]
     pub enum ReportFormat {
@@ -2278,11 +2299,11 @@ pub mod report_config {
         ParquetOptions(std::boxed::Box<crate::model::ParquetOptions>),
     }
 
-    /// Configuration options for report contents.
+    /// Configuration options for inventory report contents.
     #[derive(Clone, Debug, PartialEq)]
     #[non_exhaustive]
     pub enum ReportKind {
-        /// Report for exporting object metadata.
+        /// Options for including object metadata in an inventory report.
         ObjectMetadataReportOptions(std::boxed::Box<crate::model::ObjectMetadataReportOptions>),
     }
 }
@@ -2295,7 +2316,7 @@ pub struct Identity {
     /// Output only. Name of the identity.
     pub name: std::string::String,
 
-    /// Type of identity to use for the datasetConfig.
+    /// Optional. Type of identity to use for the datasetConfig.
     pub r#type: crate::model::identity::IdentityType,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -2498,7 +2519,7 @@ pub struct DatasetConfig {
     /// updated. This is auto-populated.
     pub update_time: std::option::Option<wkt::Timestamp>,
 
-    /// Labels as key value pairs
+    /// Optional. Labels as key value pairs
     pub labels: std::collections::HashMap<std::string::String, std::string::String>,
 
     /// Output only. System generated unique identifier for the resource.
@@ -2509,8 +2530,8 @@ pub struct DatasetConfig {
     /// considered when creating the dataset.
     pub organization_number: i64,
 
-    /// If set to `true`, the request includes all the newly created buckets in the
-    /// dataset that meet the inclusion and exclusion rules.
+    /// Optional. If set to `true`, the request includes all the newly created
+    /// buckets in the dataset that meet the inclusion and exclusion rules.
     pub include_newly_created_buckets: bool,
 
     /// Optional. If set to `false`, then all the permission checks must be
@@ -2520,13 +2541,18 @@ pub struct DatasetConfig {
     #[deprecated]
     pub skip_verification_and_ingest: bool,
 
-    /// Number of days of history that must be retained.
+    /// Optional. Number of days of history that must be retained.
     pub retention_period_days: i32,
 
-    /// Details of the linked dataset.
+    /// Optional. When set, overrides the retention period for activity data.
+    /// Otherwise, the `retention_period_days` value is used for activity data as
+    /// well.
+    pub activity_data_retention_period_days: std::option::Option<i32>,
+
+    /// Output only. Details of the linked dataset.
     pub link: std::option::Option<crate::model::dataset_config::Link>,
 
-    /// Identity used by this `datasetConfig`.
+    /// Optional. Identity used by this `datasetConfig`.
     pub identity: std::option::Option<crate::model::Identity>,
 
     /// Output only. Status of the `datasetConfig`.
@@ -2720,6 +2746,40 @@ impl DatasetConfig {
     /// ```
     pub fn set_retention_period_days<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
         self.retention_period_days = v.into();
+        self
+    }
+
+    /// Sets the value of [activity_data_retention_period_days][crate::model::DatasetConfig::activity_data_retention_period_days].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_storageinsights_v1::model::DatasetConfig;
+    /// let x = DatasetConfig::new().set_activity_data_retention_period_days(42);
+    /// ```
+    pub fn set_activity_data_retention_period_days<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.activity_data_retention_period_days = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [activity_data_retention_period_days][crate::model::DatasetConfig::activity_data_retention_period_days].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_storageinsights_v1::model::DatasetConfig;
+    /// let x = DatasetConfig::new().set_or_clear_activity_data_retention_period_days(Some(42));
+    /// let x = DatasetConfig::new().set_or_clear_activity_data_retention_period_days(None::<i32>);
+    /// ```
+    pub fn set_or_clear_activity_data_retention_period_days<T>(
+        mut self,
+        v: std::option::Option<T>,
+    ) -> Self
+    where
+        T: std::convert::Into<i32>,
+    {
+        self.activity_data_retention_period_days = v.map(|x| x.into());
         self
     }
 
@@ -3270,7 +3330,7 @@ pub mod dataset_config {
     #[derive(Clone, Default, PartialEq)]
     #[non_exhaustive]
     pub struct SourceProjects {
-        #[allow(missing_docs)]
+        /// Optional. The list of project numbers to include in the dataset.
         pub project_numbers: std::vec::Vec<i64>,
 
         pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -3350,7 +3410,7 @@ pub mod dataset_config {
     #[derive(Clone, Default, PartialEq)]
     #[non_exhaustive]
     pub struct CloudStorageLocations {
-        #[allow(missing_docs)]
+        /// Optional. The list of Cloud Storage locations.
         pub locations: std::vec::Vec<std::string::String>,
 
         pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -3390,7 +3450,7 @@ pub mod dataset_config {
     #[derive(Clone, Default, PartialEq)]
     #[non_exhaustive]
     pub struct CloudStorageBuckets {
-        #[allow(missing_docs)]
+        /// Optional. The list of Cloud Storage buckets.
         pub cloud_storage_buckets:
             std::vec::Vec<crate::model::dataset_config::cloud_storage_buckets::CloudStorageBucket>,
 
@@ -3444,7 +3504,7 @@ pub mod dataset_config {
         #[non_exhaustive]
         pub struct CloudStorageBucket {
 
-            #[allow(missing_docs)]
+            /// Cloud Storage bucket name or regex pattern.
             pub cloud_storage_bucket: std::option::Option<crate::model::dataset_config::cloud_storage_buckets::cloud_storage_bucket::CloudStorageBucket>,
 
             pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
@@ -3557,7 +3617,7 @@ pub mod dataset_config {
             #[allow(unused_imports)]
             use super::*;
 
-            #[allow(missing_docs)]
+            /// Cloud Storage bucket name or regex pattern.
             #[derive(Clone, Debug, PartialEq)]
             #[non_exhaustive]
             pub enum CloudStorageBucket {
@@ -4435,11 +4495,11 @@ pub mod dataset_config {
     #[derive(Clone, Debug, PartialEq)]
     #[non_exhaustive]
     pub enum CloudStorageLocationsOneOf {
-        #[allow(missing_docs)]
+        /// Cloud Storage locations to include in the dataset.
         IncludeCloudStorageLocations(
             std::boxed::Box<crate::model::dataset_config::CloudStorageLocations>,
         ),
-        #[allow(missing_docs)]
+        /// Cloud Storage locations to exclude from the dataset.
         ExcludeCloudStorageLocations(
             std::boxed::Box<crate::model::dataset_config::CloudStorageLocations>,
         ),
@@ -4449,11 +4509,11 @@ pub mod dataset_config {
     #[derive(Clone, Debug, PartialEq)]
     #[non_exhaustive]
     pub enum CloudStorageBucketsOneOf {
-        #[allow(missing_docs)]
+        /// Cloud Storage buckets to include in the dataset.
         IncludeCloudStorageBuckets(
             std::boxed::Box<crate::model::dataset_config::CloudStorageBuckets>,
         ),
-        #[allow(missing_docs)]
+        /// Cloud Storage buckets to exclude from the dataset.
         ExcludeCloudStorageBuckets(
             std::boxed::Box<crate::model::dataset_config::CloudStorageBuckets>,
         ),
@@ -4470,17 +4530,17 @@ pub struct ListDatasetConfigsRequest {
     /// Required. Parent value for ListDatasetConfigsRequest
     pub parent: std::string::String,
 
-    /// Requested page size. Server might return fewer items than requested.
-    /// If unspecified, server picks an appropriate default.
+    /// Optional. Requested page size. Server might return fewer items than
+    /// requested. If unspecified, server picks an appropriate default.
     pub page_size: i32,
 
-    /// A token identifying a page of results the server should return.
+    /// Optional. A token identifying a page of results the server should return.
     pub page_token: std::string::String,
 
-    /// Filtering results
+    /// Optional. Filtering results
     pub filter: std::string::String,
 
-    /// Hint for how to order the results
+    /// Optional. Hint for how to order the results
     pub order_by: std::string::String,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,

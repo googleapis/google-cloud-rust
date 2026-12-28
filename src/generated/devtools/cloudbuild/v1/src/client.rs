@@ -142,6 +142,11 @@ impl CloudBuild {
     /// ID. Pass the build ID to `GetBuild` to determine the build status (such as
     /// `SUCCESS` or `FAILURE`).
     ///
+    /// Note: This method only creates builds in the "global" region when using the
+    /// legacy resource path projects/{project_id}/builds. For all regions,
+    /// use the regional resource path:
+    /// `projects/{project_id}/locations/{location}/builds`.
+    ///
     /// # Long running operations
     ///
     /// This method is used to start, and/or poll a [long-running Operation].
@@ -180,6 +185,12 @@ impl CloudBuild {
     /// The `Build` that is returned includes its status (such as `SUCCESS`,
     /// `FAILURE`, or `WORKING`), and timing information.
     ///
+    /// Note: This method only gets builds in the "global" region when using
+    /// the legacy resource path projects/{project_id}/builds/{id}. For all
+    /// regions,
+    /// use the regional resource path:
+    /// `projects/{project_id}/locations/{location}/builds/{id}`.
+    ///
     /// # Example
     /// ```
     /// # use google_cloud_build_v1::client::CloudBuild;
@@ -202,6 +213,11 @@ impl CloudBuild {
     ///
     /// Previously requested builds may still be in-progress, or may have finished
     /// successfully or unsuccessfully.
+    ///
+    /// Note: This method only lists builds in the "global" region when using the
+    /// legacy resource path projects/{project_id}/builds. For all regions,
+    /// use the regional resource path:
+    /// `projects/{project_id}/locations/{location}/builds`.
     ///
     /// # Example
     /// ```
@@ -226,6 +242,11 @@ impl CloudBuild {
 
     /// Cancels a build in progress.
     ///
+    /// Note: This method only cancels builds in the "global" region when using the
+    /// legacy resource path projects/{project_id}/builds/{id}:cancel. For all
+    /// regions, use the regional resource path:
+    /// `projects/{project_id}/locations/{location}/builds/{id}:cancel`.
+    ///
     /// # Example
     /// ```
     /// # use google_cloud_build_v1::client::CloudBuild;
@@ -245,6 +266,11 @@ impl CloudBuild {
     }
 
     /// Creates a new build based on the specified build.
+    ///
+    /// Note: This method only creates builds in the "global" region when using the
+    /// legacy resource path projects/{project_id}/builds/{id}:retry. For all
+    /// regions, use the regional resource path:
+    /// `projects/{project_id}/locations/{location}/builds/{id}:retry`.
     ///
     /// This method creates a new build using the original build request, which may
     /// or may not result in an identical build.
@@ -308,6 +334,12 @@ impl CloudBuild {
     ///
     /// If rejected, the returned LRO will be immediately done.
     ///
+    /// Note: This method only approves or rejects builds in the "global" region
+    /// when using the legacy resource path
+    /// projects/{project_id}/builds/{id}:approve. For all regions, use the
+    /// regional resource path:
+    /// `projects/{project_id}/locations/{location}/builds/{id}:approve`.
+    ///
     /// # Long running operations
     ///
     /// This method is used to start, and/or poll a [long-running Operation].
@@ -339,6 +371,11 @@ impl CloudBuild {
 
     /// Creates a new `BuildTrigger`.
     ///
+    /// Note: This method only creates triggers in the "global" region when using
+    /// the legacy resource path projects/{project_id}/triggers. For all regions,
+    /// use the regional resource path:
+    /// `projects/{project_id}/locations/{location}/triggers`.
+    ///
     /// # Example
     /// ```
     /// # use google_cloud_build_v1::client::CloudBuild;
@@ -359,6 +396,11 @@ impl CloudBuild {
 
     /// Returns information about a `BuildTrigger`.
     ///
+    /// Note: This method only gets triggers in the "global" region when using the
+    /// legacy resource path projects/{project_id}/triggers/{trigger_id}. For all
+    /// regions, use the regional resource path:
+    /// `projects/{project_id}/locations/{location}/triggers/{trigger_id}`.
+    ///
     /// # Example
     /// ```
     /// # use google_cloud_build_v1::client::CloudBuild;
@@ -378,6 +420,11 @@ impl CloudBuild {
     }
 
     /// Lists existing `BuildTrigger`s.
+    ///
+    /// Note: This method only lists triggers in the "global" region when using the
+    /// legacy resource path projects/{project_id}/triggers. For all regions,
+    /// use the regional resource path:
+    /// `projects/{project_id}/locations/{location}/triggers`.
     ///
     /// # Example
     /// ```
@@ -402,6 +449,11 @@ impl CloudBuild {
 
     /// Deletes a `BuildTrigger` by its project ID and trigger ID.
     ///
+    /// Note: This method only deletes triggers in the "global" region when using
+    /// the legacy resource path projects/{project_id}/triggers/{trigger_id}. For
+    /// all regions, use the regional resource path:
+    /// `projects/{project_id}/locations/{location}/triggers/{trigger_id}`.
+    ///
     /// # Example
     /// ```
     /// # use google_cloud_build_v1::client::CloudBuild;
@@ -420,6 +472,11 @@ impl CloudBuild {
     }
 
     /// Updates a `BuildTrigger` by its project ID and trigger ID.
+    ///
+    /// Note: This method only updates triggers in the "global" region when using
+    /// the legacy resource path projects/{project_id}/triggers/{trigger_id}. For
+    /// all regions, use the regional resource path:
+    /// `projects/{project_id}/locations/{location}/triggers/{trigger_id}`.
     ///
     /// # Example
     /// ```
@@ -476,6 +533,67 @@ impl CloudBuild {
         super::builder::cloud_build::RunBuildTrigger::new(self.inner.clone())
     }
 
+    /// ReceiveGitHubDotComWebhook is called when the API receives a github.com
+    /// webhook.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::client::CloudBuild;
+    /// use google_cloud_build_v1::Result;
+    /// async fn sample(
+    ///    client: &CloudBuild
+    /// ) -> Result<()> {
+    ///     client.receive_git_hub_dot_com_webhook()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn receive_git_hub_dot_com_webhook(
+        &self,
+    ) -> super::builder::cloud_build::ReceiveGitHubDotComWebhook {
+        super::builder::cloud_build::ReceiveGitHubDotComWebhook::new(self.inner.clone())
+    }
+
+    /// ReceiveRegionalWebhook is called when the API receives a regional GitHub
+    /// webhook.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::client::CloudBuild;
+    /// use google_cloud_build_v1::Result;
+    /// async fn sample(
+    ///    client: &CloudBuild
+    /// ) -> Result<()> {
+    ///     client.receive_regional_webhook()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn receive_regional_webhook(&self) -> super::builder::cloud_build::ReceiveRegionalWebhook {
+        super::builder::cloud_build::ReceiveRegionalWebhook::new(self.inner.clone())
+    }
+
+    /// ReceiveWebhook is called when the API receives a GitHub webhook.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::client::CloudBuild;
+    /// use google_cloud_build_v1::Result;
+    /// async fn sample(
+    ///    client: &CloudBuild
+    /// ) -> Result<()> {
+    ///     client.receive_webhook()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn receive_webhook(&self) -> super::builder::cloud_build::ReceiveWebhook {
+        super::builder::cloud_build::ReceiveWebhook::new(self.inner.clone())
+    }
+
     /// ReceiveTriggerWebhook [Experimental] is called when the API receives a
     /// webhook request targeted at a specific trigger.
     ///
@@ -495,6 +613,411 @@ impl CloudBuild {
     /// ```
     pub fn receive_trigger_webhook(&self) -> super::builder::cloud_build::ReceiveTriggerWebhook {
         super::builder::cloud_build::ReceiveTriggerWebhook::new(self.inner.clone())
+    }
+
+    /// Creates a new `BitbucketServerConfig`.
+    ///
+    /// This API is experimental.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::client::CloudBuild;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// use google_cloud_build_v1::Result;
+    /// async fn sample(
+    ///    client: &CloudBuild, parent: &str
+    /// ) -> Result<()> {
+    ///     let response = client.create_bitbucket_server_config()
+    ///         .set_parent(parent)
+    ///         .set_bitbucket_server_config(
+    ///             BitbucketServerConfig::new()/* set fields */
+    ///         )
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn create_bitbucket_server_config(
+        &self,
+    ) -> super::builder::cloud_build::CreateBitbucketServerConfig {
+        super::builder::cloud_build::CreateBitbucketServerConfig::new(self.inner.clone())
+    }
+
+    /// Updates an existing `BitbucketServerConfig`.
+    ///
+    /// This API is experimental.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::client::CloudBuild;
+    /// use google_cloud_lro::Poller;
+    /// # extern crate wkt as google_cloud_wkt;
+    /// use google_cloud_wkt::FieldMask;
+    /// use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// use google_cloud_build_v1::Result;
+    /// async fn sample(
+    ///    client: &CloudBuild, project_id: &str, location_id: &str, config_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.update_bitbucket_server_config()
+    ///         .set_bitbucket_server_config(
+    ///             BitbucketServerConfig::new().set_name(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}"))/* set fields */
+    ///         )
+    ///         .set_update_mask(FieldMask::default().set_paths(["updated.field.path1", "updated.field.path2"]))
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn update_bitbucket_server_config(
+        &self,
+    ) -> super::builder::cloud_build::UpdateBitbucketServerConfig {
+        super::builder::cloud_build::UpdateBitbucketServerConfig::new(self.inner.clone())
+    }
+
+    /// Retrieve a `BitbucketServerConfig`.
+    ///
+    /// This API is experimental.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::client::CloudBuild;
+    /// use google_cloud_build_v1::Result;
+    /// async fn sample(
+    ///    client: &CloudBuild, project_id: &str, location_id: &str, config_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.get_bitbucket_server_config()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}"))
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_bitbucket_server_config(
+        &self,
+    ) -> super::builder::cloud_build::GetBitbucketServerConfig {
+        super::builder::cloud_build::GetBitbucketServerConfig::new(self.inner.clone())
+    }
+
+    /// List all `BitbucketServerConfigs` for a given project.
+    ///
+    /// This API is experimental.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::client::CloudBuild;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_build_v1::Result;
+    /// async fn sample(
+    ///    client: &CloudBuild, parent: &str
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_bitbucket_server_configs()
+    ///         .set_parent(parent)
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_bitbucket_server_configs(
+        &self,
+    ) -> super::builder::cloud_build::ListBitbucketServerConfigs {
+        super::builder::cloud_build::ListBitbucketServerConfigs::new(self.inner.clone())
+    }
+
+    /// Delete a `BitbucketServerConfig`.
+    ///
+    /// This API is experimental.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::client::CloudBuild;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_build_v1::Result;
+    /// async fn sample(
+    ///    client: &CloudBuild, project_id: &str, location_id: &str, config_id: &str
+    /// ) -> Result<()> {
+    ///     client.delete_bitbucket_server_config()
+    ///         .set_name(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}"))
+    ///         .poller().until_done().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn delete_bitbucket_server_config(
+        &self,
+    ) -> super::builder::cloud_build::DeleteBitbucketServerConfig {
+        super::builder::cloud_build::DeleteBitbucketServerConfig::new(self.inner.clone())
+    }
+
+    /// List all repositories for a given `BitbucketServerConfig`.
+    ///
+    /// This API is experimental.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::client::CloudBuild;
+    /// use google_cloud_gax::paginator::ItemPaginator as _;
+    /// use google_cloud_build_v1::Result;
+    /// async fn sample(
+    ///    client: &CloudBuild, project_id: &str, location_id: &str, config_id: &str
+    /// ) -> Result<()> {
+    ///     let mut list = client.list_bitbucket_server_repositories()
+    ///         .set_parent(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}"))
+    ///         .by_item();
+    ///     while let Some(item) = list.next().await.transpose()? {
+    ///         println!("{:?}", item);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_bitbucket_server_repositories(
+        &self,
+    ) -> super::builder::cloud_build::ListBitbucketServerRepositories {
+        super::builder::cloud_build::ListBitbucketServerRepositories::new(self.inner.clone())
+    }
+
+    /// Remove a Bitbucket Server repository from a given
+    /// BitbucketServerConfig's connected repositories.
+    ///
+    /// This API is experimental.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::client::CloudBuild;
+    /// use google_cloud_build_v1::Result;
+    /// async fn sample(
+    ///    client: &CloudBuild
+    /// ) -> Result<()> {
+    ///     client.remove_bitbucket_server_connected_repository()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn remove_bitbucket_server_connected_repository(
+        &self,
+    ) -> super::builder::cloud_build::RemoveBitbucketServerConnectedRepository {
+        super::builder::cloud_build::RemoveBitbucketServerConnectedRepository::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Batch connecting Bitbucket Server repositories to Cloud Build.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::client::CloudBuild;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_build_v1::Result;
+    /// async fn sample(
+    ///    client: &CloudBuild
+    /// ) -> Result<()> {
+    ///     let response = client.batch_create_bitbucket_server_connected_repositories()
+    ///         /* set fields */
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn batch_create_bitbucket_server_connected_repositories(
+        &self,
+    ) -> super::builder::cloud_build::BatchCreateBitbucketServerConnectedRepositories {
+        super::builder::cloud_build::BatchCreateBitbucketServerConnectedRepositories::new(
+            self.inner.clone(),
+        )
+    }
+
+    /// Create an association between a GCP project and a GitHub Enterprise server.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::client::CloudBuild;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_build_v1::model::GitHubEnterpriseConfig;
+    /// use google_cloud_build_v1::Result;
+    /// async fn sample(
+    ///    client: &CloudBuild, parent: &str
+    /// ) -> Result<()> {
+    ///     let response = client.create_git_hub_enterprise_config()
+    ///         .set_parent(parent)
+    ///         .set_config(
+    ///             GitHubEnterpriseConfig::new()/* set fields */
+    ///         )
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn create_git_hub_enterprise_config(
+        &self,
+    ) -> super::builder::cloud_build::CreateGitHubEnterpriseConfig {
+        super::builder::cloud_build::CreateGitHubEnterpriseConfig::new(self.inner.clone())
+    }
+
+    /// Update an association between a GCP project and a GitHub Enterprise server.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::client::CloudBuild;
+    /// use google_cloud_lro::Poller;
+    /// # extern crate wkt as google_cloud_wkt;
+    /// use google_cloud_wkt::FieldMask;
+    /// use google_cloud_build_v1::model::GitHubEnterpriseConfig;
+    /// use google_cloud_build_v1::Result;
+    /// async fn sample(
+    ///    client: &CloudBuild, project_id: &str, config_id: &str
+    /// ) -> Result<()> {
+    ///     let response = client.update_git_hub_enterprise_config()
+    ///         .set_github_enterprise_config(
+    ///             GitHubEnterpriseConfig::new().set_name(format!("projects/{project_id}/githubEnterpriseConfigs/{config_id}"))/* set fields */
+    ///         )
+    ///         .set_update_mask(FieldMask::default().set_paths(["updated.field.path1", "updated.field.path2"]))
+    ///         .poller().until_done().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn update_git_hub_enterprise_config(
+        &self,
+    ) -> super::builder::cloud_build::UpdateGitHubEnterpriseConfig {
+        super::builder::cloud_build::UpdateGitHubEnterpriseConfig::new(self.inner.clone())
+    }
+
+    /// Retrieve a GitHubEnterpriseConfig.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::client::CloudBuild;
+    /// use google_cloud_build_v1::Result;
+    /// async fn sample(
+    ///    client: &CloudBuild
+    /// ) -> Result<()> {
+    ///     let response = client.get_git_hub_enterprise_config()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn get_git_hub_enterprise_config(
+        &self,
+    ) -> super::builder::cloud_build::GetGitHubEnterpriseConfig {
+        super::builder::cloud_build::GetGitHubEnterpriseConfig::new(self.inner.clone())
+    }
+
+    /// List all GitHubEnterpriseConfigs for a given project.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::client::CloudBuild;
+    /// use google_cloud_build_v1::Result;
+    /// async fn sample(
+    ///    client: &CloudBuild
+    /// ) -> Result<()> {
+    ///     let response = client.list_git_hub_enterprise_configs()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn list_git_hub_enterprise_configs(
+        &self,
+    ) -> super::builder::cloud_build::ListGitHubEnterpriseConfigs {
+        super::builder::cloud_build::ListGitHubEnterpriseConfigs::new(self.inner.clone())
+    }
+
+    /// Delete an association between a GCP project and a GitHub Enterprise server.
+    ///
+    /// # Long running operations
+    ///
+    /// This method is used to start, and/or poll a [long-running Operation].
+    /// The [Working with long-running operations] chapter in the [user guide]
+    /// covers these operations in detail.
+    ///
+    /// [long-running operation]: https://google.aip.dev/151
+    /// [user guide]: https://googleapis.github.io/google-cloud-rust/
+    /// [working with long-running operations]: https://googleapis.github.io/google-cloud-rust/working_with_long_running_operations.html
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_build_v1::client::CloudBuild;
+    /// use google_cloud_lro::Poller;
+    /// use google_cloud_build_v1::Result;
+    /// async fn sample(
+    ///    client: &CloudBuild
+    /// ) -> Result<()> {
+    ///     client.delete_git_hub_enterprise_config()
+    ///         /* set fields */
+    ///         .poller().until_done().await?;
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn delete_git_hub_enterprise_config(
+        &self,
+    ) -> super::builder::cloud_build::DeleteGitHubEnterpriseConfig {
+        super::builder::cloud_build::DeleteGitHubEnterpriseConfig::new(self.inner.clone())
     }
 
     /// Creates a `WorkerPool`.

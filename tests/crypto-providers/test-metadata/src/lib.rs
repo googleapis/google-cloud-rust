@@ -19,6 +19,7 @@ use cargo_metadata::{
 use semver::{Comparator, Op};
 
 const RING_CRATE_NAME: &str = "ring";
+const GRAVIOLA_CRATE_NAME: &str = "graviola";
 const AWS_LC_RS_CRATE_NAME: &str = "aws-lc-rs";
 const REQWEST_DEFAULT_FEATURE: &str = "default-tls";
 const RUSTLS_DEFAULT_FEATURE: &str = "aws_lc_rs";
@@ -54,6 +55,9 @@ pub fn only_aws_lc_rs(cargo: &str, dir: &str, pruned: bool) -> anyhow::Result<()
     if pruned && stdout.contains(format!(" {RING_CRATE_NAME} ").as_str()) {
         bail!("{RING_CRATE_NAME} should **not** be a dependency")
     }
+    if pruned && stdout.contains(format!(" {GRAVIOLA_CRATE_NAME} ").as_str()) {
+        bail!("{GRAVIOLA_CRATE_NAME} should **not** be a dependency")
+    }
     if !stdout.contains(format!(" {AWS_LC_RS_CRATE_NAME} ").as_str()) {
         bail!(
             "{AWS_LC_RS_CRATE_NAME} should be a dependency: {}",
@@ -63,7 +67,7 @@ pub fn only_aws_lc_rs(cargo: &str, dir: &str, pruned: bool) -> anyhow::Result<()
     Ok(())
 }
 
-pub fn only_ring(cargo: &str, dir: &str, pruned: bool) -> anyhow::Result<()> {
+pub fn only_graviola(cargo: &str, dir: &str, pruned: bool) -> anyhow::Result<()> {
     use std::process::Stdio;
     let output = std::process::Command::new(cargo)
         .args(["tree"])
@@ -74,11 +78,14 @@ pub fn only_ring(cargo: &str, dir: &str, pruned: bool) -> anyhow::Result<()> {
         bail!("cargo tree failed: {output:?}")
     }
     let stdout = String::try_from(output.stdout)?;
-    if !stdout.contains(format!(" {RING_CRATE_NAME} ").as_str()) {
-        bail!("{RING_CRATE_NAME} should be a dependency")
+    if !stdout.contains(format!(" {GRAVIOLA_CRATE_NAME} ").as_str()) {
+        bail!("{GRAVIOLA_CRATE_NAME} should be a dependency")
     }
     if pruned && stdout.contains(format!(" {AWS_LC_RS_CRATE_NAME} ").as_str()) {
         bail!("{AWS_LC_RS_CRATE_NAME} should **not** be a dependency")
+    }
+    if pruned && stdout.contains(format!(" {RING_CRATE_NAME} ").as_str()) {
+        bail!("{RING_CRATE_NAME} should **not** be a dependency")
     }
     Ok(())
 }

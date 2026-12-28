@@ -171,6 +171,7 @@ impl std::fmt::Debug for super::AccountManagerDetails {
         let mut debug_struct = f.debug_struct("AccountManagerDetails");
         debug_struct.field("num_accounts", &self.num_accounts);
         debug_struct.field("token_manager_id", &self.token_manager_id);
+        debug_struct.field("currency_operator_id", &self.currency_operator_id);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -183,6 +184,8 @@ impl std::fmt::Debug for super::TokenManagerDetails {
         let mut debug_struct = f.debug_struct("TokenManagerDetails");
         debug_struct.field("issuance_limit", &self.issuance_limit);
         debug_struct.field("issued_tokens", &self.issued_tokens);
+        debug_struct.field("currency_operator_id", &self.currency_operator_id);
+        debug_struct.field("clearinghouse_id", &self.clearinghouse_id);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -263,6 +266,7 @@ impl std::fmt::Debug for super::ClearingHouseDetails {
         debug_struct.field("account_status", &self.account_status);
         debug_struct.field("balances", &self.balances);
         debug_struct.field("settlement_mode", &self.settlement_mode);
+        debug_struct.field("currency_operator_id", &self.currency_operator_id);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }

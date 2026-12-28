@@ -23,17 +23,22 @@ use crate::model::{
 use crate::query::query_handle::build_get_job;
 use google_cloud_bigquery_v2::client::JobService;
 use google_cloud_bigquery_v2::model::JobReference;
+use google_cloud_gax::options::RequestOptionsBuilder;
 
-// TODO(#7039): wire into StorageReader once concurrent stream reading lands.
-#[allow(dead_code)]
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct ReadSessionInfo {
     pub(crate) streams: Vec<String>,
     pub(crate) arrow_schema: Option<bytes::Bytes>,
 }
 
-// TODO(#7039): wire into StorageReader once concurrent stream reading lands.
-#[allow(dead_code)]
+/// Returns `true` if `sql` contains an `ORDER BY` clause.
+fn contains_order_by(sql: &str) -> bool {
+    static ORDER_BY_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"(?i)\border\s+by\b").expect("static regex is valid")
+    });
+    ORDER_BY_RE.is_match(sql)
+}
+
 pub(crate) async fn try_create_read_session(
     read_client: &ReadClient,
     job_service: &JobService,
@@ -46,18 +51,27 @@ pub(crate) async fn try_create_read_session(
 
     let job = get_job.send().await?;
 
-    let dest_table = job
-        .configuration
-        .and_then(|c| c.query)
-        .and_then(|q| q.destination_table);
-
-    let Some(dest_table) = dest_table else {
+    let Some(query_config) = job.configuration.and_then(|c| c.query) else {
         return Ok(None);
     };
 
+    // Multi-stream `ReadSession` reads do not preserve row ordering across
+    // streams, so keep ordered queries (or jobs without SQL text) on the
+    // single `_default` job stream.
+    if query_config.query.trim().is_empty() || contains_order_by(&query_config.query) {
+        return Ok(None);
+    }
+
+    let Some(dest_table) = query_config.destination_table else {
+        return Ok(None);
+    };
+
+    // Storage Read `CreateReadSession` does not support partition (`$`) or
+    // snapshot (`@`) table decorators; keep those jobs on the `_default` stream.
     if dest_table.project_id.is_empty()
         || dest_table.dataset_id.is_empty()
         || dest_table.table_id.is_empty()
+        || dest_table.table_id.contains(['$', '@'])
     {
         return Ok(None);
     }
@@ -70,6 +84,7 @@ pub(crate) async fn try_create_read_session(
     let session = read_client
         .create_read_session()
         .with_options(options.clone())
+        .with_idempotency(true)
         .set_parent(format!("projects/{}", job_ref.project_id))
         .set_read_session(
             ReadSession::new()
@@ -102,27 +117,12 @@ pub(crate) async fn try_create_read_session(
 mod tests {
     use super::*;
     use crate::model::{ArrowSchema, ReadStream};
-    use crate::query::storage_reader::tests::TestResult;
+    use crate::query::storage_reader::tests::{TestResult, job_with_dest_table};
     use crate::query::tests::{MockJobService, MockRead, create_job_service};
-    use google_cloud_bigquery_v2::model::{
-        Job, JobConfiguration, JobConfigurationQuery, TableReference,
-    };
+    use google_cloud_bigquery_v2::model::Job;
     use google_cloud_gax::error::Error as GaxError;
     use google_cloud_gax::error::rpc::{Code, Status};
     use google_cloud_gax::response::Response;
-
-    fn job_with_dest_table(project_id: &str, dataset_id: &str, table_id: &str) -> Job {
-        Job::new().set_configuration(
-            JobConfiguration::new().set_query(
-                JobConfigurationQuery::new().set_destination_table(
-                    TableReference::new()
-                        .set_project_id(project_id)
-                        .set_dataset_id(dataset_id)
-                        .set_table_id(table_id),
-                ),
-            ),
-        )
-    }
 
     #[test_case::test_case(0; "zero streams")]
     #[test_case::test_case(1; "single stream")]
@@ -157,6 +157,7 @@ mod tests {
             .return_once(move |req, opts| {
                 assert_eq!(req.parent, "projects/billing-proj");
                 assert_eq!(opts.quota_project().as_deref(), Some("quota-proj"));
+                assert_eq!(opts.idempotent(), Some(true));
                 let session_req = req.read_session.expect("read_session must be set");
                 assert_eq!(
                     session_req.table,
@@ -200,11 +201,44 @@ mod tests {
         Ok(())
     }
 
+    #[test_case::test_case("SELECT id FROM t ORDER BY id" => true; "simple order by")]
+    #[test_case::test_case("SELECT id FROM t order\n\tby id DESC" => true; "multiline order by")]
+    #[test_case::test_case("SELECT ROW_NUMBER() OVER (ORDER BY(x)) FROM t" => true; "parenthesized order by")]
+    #[test_case::test_case("SELECT id FROM t" => false; "no order by")]
+    #[test_case::test_case("SELECT order_by FROM t" => false; "identifier containing order_by")]
+    #[test_case::test_case("SELECT my_order by_id FROM t" => false; "partial word match")]
+    #[test_case::test_case("SELECT order, by FROM t" => false; "comma separated")]
+    fn test_contains_order_by(sql: &str) -> bool {
+        contains_order_by(sql)
+    }
+
+    fn job_with_query(sql: &str) -> Job {
+        use google_cloud_bigquery_v2::model::{
+            JobConfiguration, JobConfigurationQuery, TableReference,
+        };
+        Job::new().set_configuration(
+            JobConfiguration::new().set_query(
+                JobConfigurationQuery::new()
+                    .set_query(sql)
+                    .set_destination_table(
+                        TableReference::new()
+                            .set_project_id("p1")
+                            .set_dataset_id("ds1")
+                            .set_table_id("t1"),
+                    ),
+            ),
+        )
+    }
+
     #[test_case::test_case(JobReference::new(), None; "empty job reference")]
     #[test_case::test_case(JobReference::new().set_project_id("p1").set_job_id("j1"), Some(Job::new()); "no destination table")]
     #[test_case::test_case(JobReference::new().set_project_id("p1").set_job_id("j1"), Some(job_with_dest_table("p1", "ds1", "")); "empty destination table id")]
+    #[test_case::test_case(JobReference::new().set_project_id("p1").set_job_id("j1"), Some(job_with_dest_table("p1", "ds1", "t1$20261221")); "partition decorator table id")]
+    #[test_case::test_case(JobReference::new().set_project_id("p1").set_job_id("j1"), Some(job_with_dest_table("p1", "ds1", "t1@1700000000000")); "snapshot decorator table id")]
+    #[test_case::test_case(JobReference::new().set_project_id("p1").set_job_id("j1"), Some(job_with_query("SELECT id FROM t ORDER BY id")); "order by query")]
+    #[test_case::test_case(JobReference::new().set_project_id("p1").set_job_id("j1"), Some(job_with_query("")); "empty query sql")]
     #[tokio::test]
-    async fn test_try_create_read_session_returns_none_without_destination_table(
+    async fn test_try_create_read_session_returns_none_when_ineligible(
         job_ref: JobReference,
         job_response: Option<Job>,
     ) -> TestResult {

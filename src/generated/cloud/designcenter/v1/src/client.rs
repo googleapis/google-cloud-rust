@@ -1336,6 +1336,30 @@ impl DesignCenter {
         super::builder::design_center::ListSharedTemplateRevisions::new(self.inner.clone())
     }
 
+    /// Fetches the assessment report of a shared template revision if present.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_designcenter_v1::client::DesignCenter;
+    /// use google_cloud_designcenter_v1::Result;
+    /// async fn sample(
+    ///    client: &DesignCenter
+    /// ) -> Result<()> {
+    ///     let response = client.fetch_shared_template_revision_assessment_report()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn fetch_shared_template_revision_assessment_report(
+        &self,
+    ) -> super::builder::design_center::FetchSharedTemplateRevisionAssessmentReport {
+        super::builder::design_center::FetchSharedTemplateRevisionAssessmentReport::new(
+            self.inner.clone(),
+        )
+    }
+
     /// Creates a template revision.
     ///
     /// # Long running operations
@@ -1418,6 +1442,30 @@ impl DesignCenter {
         &self,
     ) -> super::builder::design_center::ListCatalogTemplateRevisions {
         super::builder::design_center::ListCatalogTemplateRevisions::new(self.inner.clone())
+    }
+
+    /// Fetches the assessment report of a catalog template revision if present.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_designcenter_v1::client::DesignCenter;
+    /// use google_cloud_designcenter_v1::Result;
+    /// async fn sample(
+    ///    client: &DesignCenter
+    /// ) -> Result<()> {
+    ///     let response = client.fetch_catalog_template_revision_assessment_report()
+    ///         /* set fields */
+    ///         .send().await?;
+    ///     println!("response {:?}", response);
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn fetch_catalog_template_revision_assessment_report(
+        &self,
+    ) -> super::builder::design_center::FetchCatalogTemplateRevisionAssessmentReport {
+        super::builder::design_center::FetchCatalogTemplateRevisionAssessmentReport::new(
+            self.inner.clone(),
+        )
     }
 
     /// Deletes a template revision.

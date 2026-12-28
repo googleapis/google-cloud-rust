@@ -30,14 +30,18 @@ impl super::sealed::DataFormat for Proto {
         "proto"
     }
 
-    fn make_request(&self, write_stream: &str, rows: ProtoRows) -> AppendRowsRequest {
-        AppendRowsRequest::new()
+    fn make_request(
+        &self,
+        write_stream: &str,
+        rows: ProtoRows,
+    ) -> Result<AppendRowsRequest, super::RequestError> {
+        Ok(AppendRowsRequest::new()
             .set_write_stream(write_stream)
             .set_proto_rows(
                 ProtoData::new()
                     .set_writer_schema(self.schema.clone())
                     .set_rows(rows),
-            )
+            ))
     }
 }
 
@@ -63,14 +67,18 @@ mod tests {
             schema: proto_schema(),
         };
 
-        let req = f.make_request(&write_stream(), rows(1));
+        let req = f
+            .make_request(&write_stream(), rows(1))
+            .expect("proto request should succeed");
         let data = req.proto_rows().expect("proto rows should be set");
         let s = data.writer_schema.as_ref().expect("schema should be set");
         assert_eq!(s.proto_descriptor.as_ref().unwrap().name, "TestMessage");
         let r = data.rows.as_ref().expect("rows should be set");
         assert_eq!(r.serialized_rows, vec![bytes::Bytes::from("1")]);
 
-        let req = f.make_request(&write_stream(), rows(2));
+        let req = f
+            .make_request(&write_stream(), rows(2))
+            .expect("proto request should succeed");
         let data = req.proto_rows().expect("proto rows should be set");
         let s = data.writer_schema.as_ref().expect("schema should be set");
         assert_eq!(s.proto_descriptor.as_ref().unwrap().name, "TestMessage");

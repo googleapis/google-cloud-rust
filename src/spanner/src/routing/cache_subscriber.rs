@@ -405,7 +405,7 @@ async fn execute_subscriber_iteration(
             config.request_options.clone(),
             channel_lease.channel(),
         )
-        .with_lifetime_guard(Arc::new(channel_lease.into_guard()))
+        .with_lifetime_guard(channel_lease.into_guard())
         .send();
     tokio::pin!(connect_future);
 

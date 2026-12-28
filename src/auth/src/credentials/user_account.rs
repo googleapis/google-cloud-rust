@@ -98,6 +98,7 @@ use crate::credentials::dynamic::{AccessTokenCredentialsProvider, CredentialsPro
 use crate::credentials::{AccessToken, AccessTokenCredentials, CacheableResource, Credentials};
 use crate::errors::{self, CredentialsError};
 use crate::headers_util::AuthHeadersBuilder;
+use crate::http_client::client;
 use crate::retry::Builder as RetryTokenProviderBuilder;
 use crate::token::{CachedTokenProvider, Token, TokenProvider};
 use crate::token_cache::TokenCache;
@@ -107,7 +108,7 @@ use google_cloud_gax::retry_policy::RetryPolicyArg;
 use google_cloud_gax::retry_throttler::RetryThrottlerArg;
 use http::header::CONTENT_TYPE;
 use http::{Extensions, HeaderMap, HeaderValue};
-use reqwest::{Client, Method};
+use reqwest::Method;
 use serde_json::Value;
 use std::sync::Arc;
 use tokio::time::{Duration, Instant};
@@ -453,7 +454,7 @@ impl UserTokenProvider {
 #[async_trait::async_trait]
 impl TokenProvider for UserTokenProvider {
     async fn token(&self) -> Result<Token> {
-        let client = Client::new();
+        let client = client().map_err(|e| errors::from_http_error(e, MSG))?;
 
         // Make the request
         let req = Oauth2RefreshRequest {
@@ -530,9 +531,9 @@ where
             .build()
     }
 
-    async fn universe_domain(&self) -> Option<String> {
+    async fn try_universe_domain(&self) -> Result<Option<String>> {
         // User account credentials only support the default universe domain (`googleapis.com`).
-        Some(DEFAULT_UNIVERSE_DOMAIN.to_string())
+        Ok(Some(DEFAULT_UNIVERSE_DOMAIN.to_string()))
     }
 }
 
@@ -563,7 +564,7 @@ pub(crate) struct AuthorizedUser {
 }
 
 fn validate_universe_domain(universe_domain: Option<&str>) -> BuildResult<()> {
-    if !crate::universe_domain::is_default_universe_domain(universe_domain) {
+    if universe_domain.is_some_and(|ud| !crate::universe_domain::is_default_universe_domain(ud)) {
         return Err(BuilderError::not_supported(
             "User Account Credentials are not supported in universes other than googleapis.com",
         ));
@@ -808,7 +809,10 @@ mod tests {
             token_provider: mock,
             quota_project_id: None,
         };
-        assert_eq!(uc.universe_domain().await.unwrap(), DEFAULT_UNIVERSE_DOMAIN);
+        assert_eq!(
+            uc.try_universe_domain().await.unwrap().as_deref(),
+            Some(DEFAULT_UNIVERSE_DOMAIN)
+        );
     }
 
     #[test_case(None, None, true; "neither set")]

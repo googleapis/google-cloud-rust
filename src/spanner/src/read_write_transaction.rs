@@ -17,7 +17,7 @@ use crate::RequestOptions;
 use crate::Result;
 use crate::batch::BatchDml;
 use crate::batch_dml::process_response;
-use crate::channel_pool::{ChannelTarget, TransactionAffinity};
+use crate::channel_pool::TransactionAffinity;
 use crate::client::amend_request_options_for_lar;
 use crate::database_client::DatabaseClient;
 use crate::error::internal_error;
@@ -27,6 +27,7 @@ use crate::model::ExecuteBatchDmlRequest;
 use crate::model::ExecuteBatchDmlResponse;
 use crate::model::MultiplexedSessionPrecommitToken;
 use crate::model::Mutation as ProtoMutation;
+use crate::model::RequestOptions as ProtoRequestOptions;
 use crate::model::ResultSet as ProtoResultSet;
 use crate::model::RollbackRequest;
 use crate::model::TransactionOptions;
@@ -35,7 +36,6 @@ use crate::model::execute_batch_dml_request::Statement as ExecuteBatchDmlStateme
 use crate::model::request_options::Priority;
 use crate::model::result_set_stats::RowCount;
 use crate::model::transaction_options::IsolationLevel;
-use crate::model::transaction_options::Mode;
 use crate::model::transaction_options::ReadWrite;
 use crate::model::transaction_options::read_write::ReadLockMode;
 use crate::model::transaction_selector::Selector;
@@ -46,7 +46,8 @@ use crate::precommit::{
 use crate::read::ReadRequest;
 use crate::read_only_transaction::{
     AbortedInfo, AbortedState, BeginTransactionOption, CommitAction, LazyTransactionStartGuard,
-    ReadContext, ReadContextTransactionSelector, TransactionState, execute_begin_transaction,
+    ReadContext, ReadContextTransactionSelector, TransactionState, amend_transaction_tag,
+    execute_begin_transaction,
 };
 use crate::result_set::ResultSet;
 use crate::retry_policy::SpannerRetryPolicy;
@@ -55,7 +56,6 @@ use crate::write_only_transaction::create_commit_request;
 use bytes::Bytes;
 use google_cloud_gax::error::Error as GaxError;
 use google_cloud_gax::error::rpc::{Code, Status};
-use google_cloud_gax::options::RequestOptions as GaxRequestOptions;
 use google_cloud_gax::retry_policy::RetryPolicy;
 use google_cloud_gax::retry_result::RetryResult;
 use google_cloud_gax::retry_state::RetryState;
@@ -70,207 +70,57 @@ use tokio::runtime::Handle;
 use tokio::time::Instant;
 use tracing::debug;
 
-/// A builder for [ReadWriteTransaction].
-#[derive(Clone, Debug)]
-pub(crate) struct ReadWriteTransactionBuilder {
+/// Immutable configuration shared across all attempts of a read-write transaction.
+#[derive(Debug)]
+pub(crate) struct ReadWriteTransactionConfig {
     pub(crate) client: DatabaseClient,
-    options: TransactionOptions,
-    transaction_tag: Option<String>,
-    max_commit_delay: Option<Duration>,
-    pub(crate) session_name: String,
-    return_commit_stats: bool,
-    commit_priority: Priority,
-    begin_transaction_option: BeginTransactionOption,
-    begin_gax_options: Option<crate::RequestOptions>,
-    commit_gax_options: Option<crate::RequestOptions>,
-    rollback_gax_options: Option<RequestOptions>,
-    affinity: Option<Arc<TransactionAffinity>>,
+    session_name: String,
+    pub(crate) isolation_level: IsolationLevel,
+    pub(crate) read_lock_mode: ReadLockMode,
+    pub(crate) exclude_txn_from_change_streams: bool,
+    pub(crate) transaction_tag: Option<String>,
+    pub(crate) max_commit_delay: Option<Duration>,
+    pub(crate) return_commit_stats: bool,
+    pub(crate) commit_priority: Priority,
+    pub(crate) begin_transaction_option: BeginTransactionOption,
+    pub(crate) begin_gax_options: Option<RequestOptions>,
+    pub(crate) commit_gax_options: Option<RequestOptions>,
+    pub(crate) rollback_gax_options: Option<RequestOptions>,
 }
 
-impl ReadWriteTransactionBuilder {
+impl ReadWriteTransactionConfig {
     pub(crate) fn new(client: DatabaseClient) -> Self {
         let session_name = client.session_name();
         Self {
             client,
-            options: TransactionOptions::default().set_read_write(ReadWrite::default()),
+            session_name,
+            isolation_level: IsolationLevel::default(),
+            read_lock_mode: ReadLockMode::default(),
+            exclude_txn_from_change_streams: false,
             transaction_tag: None,
             max_commit_delay: None,
-            session_name,
             return_commit_stats: false,
             commit_priority: Priority::Unspecified,
             begin_transaction_option: BeginTransactionOption::InlineBegin,
             begin_gax_options: None,
             commit_gax_options: None,
             rollback_gax_options: None,
-            affinity: None,
         }
     }
 
-    pub(crate) fn set_isolation_level(mut self, isolation_level: IsolationLevel) -> Self {
-        self.options = self.options.set_isolation_level(isolation_level);
-        self
-    }
-
-    pub(crate) fn set_read_lock_mode(mut self, read_lock_mode: ReadLockMode) -> Self {
-        if let Some(Mode::ReadWrite(rw)) = self.options.mode.take() {
-            self.options = self
-                .options
-                .set_read_write(rw.set_read_lock_mode(read_lock_mode));
-        }
-        self
-    }
-
-    pub(crate) fn set_previous_transaction_id(mut self, id: Bytes) -> Self {
-        if let Some(Mode::ReadWrite(read_write)) = &mut self.options.mode {
-            read_write.multiplexed_session_previous_transaction_id = id;
-        }
-        self
-    }
-
-    pub(crate) fn set_transaction_tag(mut self, tag: impl Into<String>) -> Self {
-        self.transaction_tag = Some(tag.into());
-        self
-    }
-
-    pub(crate) fn set_commit_priority(mut self, priority: Priority) -> Self {
-        self.commit_priority = priority;
-        self
-    }
-
-    pub(crate) fn set_max_commit_delay(mut self, delay: Duration) -> Self {
-        self.max_commit_delay = Some(delay);
-        self
-    }
-
-    pub(crate) fn set_exclude_txn_from_change_streams(mut self, exclude: bool) -> Self {
-        self.options = self.options.set_exclude_txn_from_change_streams(exclude);
-        self
-    }
-
-    pub(crate) fn set_return_commit_stats(mut self, return_stats: bool) -> Self {
-        self.return_commit_stats = return_stats;
-        self
-    }
-
-    pub(crate) fn set_begin_transaction_option(mut self, option: BeginTransactionOption) -> Self {
-        self.begin_transaction_option = option;
-        self
-    }
-
-    pub(crate) fn with_begin_transaction_request_options(
-        mut self,
-        options: Option<crate::RequestOptions>,
-    ) -> Self {
-        self.begin_gax_options = options;
-        self
-    }
-
-    pub(crate) fn with_commit_request_options(
-        mut self,
-        options: Option<crate::RequestOptions>,
-    ) -> Self {
-        self.commit_gax_options = options;
-        self
-    }
-
-    pub(crate) fn with_rollback_request_options(mut self, options: Option<RequestOptions>) -> Self {
-        self.rollback_gax_options = options;
-        self
-    }
-
-    async fn begin<'a>(
-        &self,
-        session_name: String,
-        channel_target: impl Into<ChannelTarget<'a>>,
-        request_options: RequestOptions,
-        precommit_token_tracker: &PrecommitTokenTracker,
-    ) -> Result<ReadContextTransactionSelector> {
-        let response = execute_begin_transaction(
-            &self.client,
-            session_name,
-            self.options.clone(),
-            self.transaction_tag.clone(),
-            channel_target,
-            request_options,
-            None,
-        )
-        .await?;
-
-        precommit_token_tracker.update(response.precommit_token);
-
-        Ok(ReadContextTransactionSelector::Fixed(
-            TransactionSelector::default().set_id(response.id),
-            None,
-        ))
-    }
-
-    pub(crate) async fn build(mut self, deadline: Option<Instant>) -> Result<ReadWriteTransaction> {
-        let affinity = Some(
-            self.affinity
-                .take()
-                .unwrap_or_else(|| Arc::new(TransactionAffinity::new_read_write())),
-        );
-        let precommit_token_tracker = PrecommitTokenTracker::new();
-        let transaction_selector = match self.begin_transaction_option {
-            BeginTransactionOption::ExplicitBegin => {
-                let mut options = self.begin_gax_options.clone().unwrap_or_default();
-                amend_gax_options(
-                    self.client.leader_aware_routing_enabled,
-                    deadline,
-                    &mut options,
-                );
-
-                self.begin(
-                    self.session_name.clone(),
-                    &affinity,
-                    options,
-                    &precommit_token_tracker,
-                )
-                .await?
-            }
-            BeginTransactionOption::InlineBegin => ReadContextTransactionSelector::Lazy(Arc::new(
-                Mutex::new(TransactionState::NotStarted(self.options)),
-            )),
-        };
-
-        let tokio_handle = Handle::try_current().ok();
-        let drop_guard = Arc::new(ReadWriteTransactionDropGuard::new(
-            self.client.clone(),
-            self.session_name.clone(),
-            transaction_selector.clone(),
-            affinity.as_ref().map(Arc::clone),
-            self.rollback_gax_options,
-            tokio_handle,
-        ));
-
-        Ok(ReadWriteTransaction {
-            context: ReadContext {
-                session_name: self.session_name,
-                client: self.client,
-                transaction_selector,
-                precommit_token_tracker,
-                transaction_tag: self.transaction_tag,
-                begin_transaction_request_options: None,
-                affinity,
-                aborted_state: AbortedState::new(),
-            },
-            seqno: Arc::new(AtomicI64::new(1)),
-            max_commit_delay: self.max_commit_delay,
-            return_commit_stats: self.return_commit_stats,
-            deadline,
-            commit_priority: self.commit_priority,
-            mutations: Arc::new(Mutex::new(Vec::new())),
-            begin_gax_options: self.begin_gax_options,
-            commit_gax_options: self.commit_gax_options,
-            drop_guard,
-        })
-    }
-
-    pub(crate) fn with_affinity(mut self, affinity: Arc<TransactionAffinity>) -> Self {
-        self.affinity = Some(affinity);
-        self
+    fn transaction_options(&self, previous_transaction_id: Bytes) -> TransactionOptions {
+        let read_write = ReadWrite::default()
+            .set_read_lock_mode(self.read_lock_mode.clone())
+            .set_multiplexed_session_previous_transaction_id(previous_transaction_id);
+        TransactionOptions::default()
+            .set_isolation_level(self.isolation_level.clone())
+            .set_exclude_txn_from_change_streams(self.exclude_txn_from_change_streams)
+            .set_read_write(read_write)
     }
 }
+
+#[cfg(test)]
+pub(crate) use tests::ReadWriteTransactionBuilder;
 
 trait CheckServiceError {
     fn check_service_error(&self) -> Option<Error>;
@@ -316,22 +166,20 @@ macro_rules! execute_with_retry {
         );
 
         let mut guard = LazyTransactionStartGuard::new(
-            is_starting.then(|| $self.context.transaction_selector.clone()),
+            is_starting.then(|| $self.inner.context.transaction_selector.clone()),
         );
 
         let response_result = $self
+            .inner
             .context
             .client
-            .$rpc_method(
-                $request.clone(),
-                $gax_options.clone(),
-                $self.context.affinity(),
-            )
+            .$rpc_method($request, $gax_options, $self.inner.context.affinity())
             .await;
 
         let response = match response_result {
             Ok(mut response) => {
                 $self
+                    .inner
                     .context
                     .precommit_token_tracker
                     .update(response.precommit_token.take());
@@ -341,26 +189,28 @@ macro_rules! execute_with_retry {
                     let transaction_id = $extract_id(&response);
 
                     if let Some(ref error) = service_error {
-                        $self.context.record_if_aborted(error);
+                        $self.inner.context.record_if_aborted(error);
                     }
 
                     match (transaction_id, service_error) {
                         (Some(id), _) => {
-                            $self.context.transaction_selector.update(id, None)?;
+                            $self.inner.context.transaction_selector.update(id, None)?;
                         }
                         (None, Some(error)) => {
                             $self
+                                .inner
                                 .context
                                 .transaction_selector
-                                .set_failed(&error, $self.context.client.is_emulator());
+                                .set_failed(&error, $self.inner.context.client.is_emulator());
                         }
                         (None, None) => {
                             let error =
                                 internal_error("Transaction ID was not returned by Spanner");
                             $self
+                                .inner
                                 .context
                                 .transaction_selector
-                                .set_failed(&error, $self.context.client.is_emulator());
+                                .set_failed(&error, $self.inner.context.client.is_emulator());
                             return Err(error);
                         }
                     }
@@ -368,13 +218,14 @@ macro_rules! execute_with_retry {
                 response
             }
             Err(error) => {
-                $self.context.record_if_aborted(&error);
+                $self.inner.context.record_if_aborted(&error);
                 if is_starting {
                     guard.disarm();
                     $self
+                        .inner
                         .context
                         .transaction_selector
-                        .set_failed(&error, $self.context.client.is_emulator());
+                        .set_failed(&error, $self.inner.context.client.is_emulator());
                 }
                 return Err(error);
             }
@@ -384,11 +235,17 @@ macro_rules! execute_with_retry {
     }};
 }
 
-/// RAII drop guard for read-write transactions.
+/// A read-write transaction.
+#[derive(Clone, Debug)]
+pub struct ReadWriteTransaction {
+    inner: Arc<ReadWriteTransactionInner>,
+}
+
+/// Shared state and RAII drop guard for [`ReadWriteTransaction`].
 ///
-/// When a [`ReadWriteTransaction`] is dropped without being committed or rolled back
-/// (for example, due to async cancellation via `tokio::time::timeout`, task abortion,
-/// early return, or panic), this guard releases held resources:
+/// When the last clone of a [`ReadWriteTransaction`] is dropped without being committed or
+/// rolled back (for example, due to async cancellation via `tokio::time::timeout`, task
+/// abortion, early return, or panic), its [`Drop`] implementation releases held resources:
 /// 1. Synchronously releases client-side channel pool active RW guard accounting, allowing
 ///    draining channels to close while preserving the pinned channel for routing.
 /// 2. Cleans up the transaction ID entry in [`LocationRouter`]'s affinity table.
@@ -417,38 +274,88 @@ macro_rules! execute_with_retry {
 ///      completes (commit, rollback, abort, or drop). Each retry attempt gets a new transaction ID from Spanner,
 ///      so location routing affinity is strictly scoped to a single transaction ID.
 #[derive(Debug)]
-struct ReadWriteTransactionDropGuard {
-    client: DatabaseClient,
-    session_name: String,
-    selector: ReadContextTransactionSelector,
-    affinity: Option<Arc<TransactionAffinity>>,
-    rollback_gax_options: Option<RequestOptions>,
+struct ReadWriteTransactionInner {
+    context: ReadContext,
+    config: Arc<ReadWriteTransactionConfig>,
+    deadline: Option<Instant>,
+    seqno: AtomicI64,
+    mutations: Mutex<Vec<ProtoMutation>>,
     tokio_handle: Option<Handle>,
-    disarmed: AtomicBool,
+    rollback_disarmed: AtomicBool,
 }
 
-impl ReadWriteTransactionDropGuard {
-    fn new(
-        client: DatabaseClient,
-        session_name: String,
-        selector: ReadContextTransactionSelector,
-        affinity: Option<Arc<TransactionAffinity>>,
-        rollback_gax_options: Option<RequestOptions>,
-        tokio_handle: Option<Handle>,
-    ) -> Self {
-        Self {
-            client,
-            session_name,
-            selector,
-            affinity,
-            rollback_gax_options,
-            tokio_handle,
-            disarmed: AtomicBool::new(false),
+impl Drop for ReadWriteTransactionInner {
+    fn drop(&mut self) {
+        // Synchronously release client-side channel pool active RW guard accounting,
+        // allowing draining channels to close while preserving the pinned entry ID for routing.
+        // This runs unconditionally, even if the transaction never established a transaction ID
+        // (for example, if the initial statement failed or was cancelled before returning an ID).
+        if let Some(affinity) = &self.context.affinity {
+            affinity.release_rw_guard();
         }
-    }
 
-    fn disarm(&self) {
-        self.disarmed.store(true, Ordering::Release);
+        let rollback_disarmed = *self.rollback_disarmed.get_mut();
+        if rollback_disarmed && !self.context.client.is_location_aware_routing_enabled() {
+            return;
+        }
+
+        let Ok(Some(transaction_id)) = self.context.transaction_selector.get_id_no_wait() else {
+            return;
+        };
+
+        if rollback_disarmed {
+            // Rollback was disarmed (e.g. committed, explicitly rolled back, or aborted).
+            // Location router affinity is cleaned up here if not already cleared.
+            self.context
+                .client
+                .clear_transaction_affinity_routing(Some(transaction_id.as_ref()));
+            return;
+        }
+
+        // We only reach this point if the transaction was not committed,
+        // rolled back, or aborted.
+        let handle = self
+            .tokio_handle
+            .take()
+            .or_else(|| Handle::try_current().ok());
+        let Some(handle) = handle else {
+            self.context
+                .client
+                .clear_transaction_affinity_routing(Some(transaction_id.as_ref()));
+            return;
+        };
+
+        let client = self.context.client.clone();
+        let session_name = take(&mut self.context.session_name);
+        let affinity = self.context.affinity.take();
+        let mut gax_options = self.config.rollback_gax_options.clone().unwrap_or_default();
+        amend_gax_options_for_rollback(client.leader_aware_routing_enabled(), &mut gax_options);
+
+        let cleanup_guard = AffinityCleanupGuard {
+            client,
+            transaction_id,
+        };
+
+        let _ = catch_unwind(AssertUnwindSafe(move || {
+            handle.spawn(async move {
+                let cleanup_guard = cleanup_guard;
+                let request = RollbackRequest::default()
+                    .set_session(session_name)
+                    .set_transaction_id(cleanup_guard.transaction_id.clone());
+                // When location-aware routing is enabled, client.rollback calls pre_route_rollback
+                // (which routes to the tablet holding the locks using the transaction affinity)
+                // and post_route_rollback (which clears the transaction affinity upon completion).
+                // Channel pool affinity ensures routing over the same pinned channel.
+                let target = affinity.as_deref();
+                if let Err(error) = cleanup_guard
+                    .client
+                    .rollback(request, gax_options, target)
+                    .await
+                {
+                    debug!(%error, "Background rollback on drop failed");
+                }
+            });
+        }));
     }
 }
 
@@ -464,86 +371,96 @@ impl Drop for AffinityCleanupGuard {
     }
 }
 
-impl Drop for ReadWriteTransactionDropGuard {
-    fn drop(&mut self) {
-        // Synchronously release client-side channel pool active RW guard accounting,
-        // allowing draining channels to close while preserving the pinned entry ID for routing.
-        // This runs unconditionally, even if the transaction never established a transaction ID
-        // (for example, if the initial statement failed or was cancelled before returning an ID).
-        if let Some(affinity) = &self.affinity {
-            affinity.release_rw_guard();
-        }
-
-        let Ok(Some(transaction_id)) = self.selector.get_id_no_wait() else {
-            return;
-        };
-
-        if *self.disarmed.get_mut() {
-            // Rollback was disarmed (e.g. committed, explicitly rolled back, or aborted).
-            // Location router affinity is cleaned up here if not already cleared.
-            self.client
-                .clear_transaction_affinity_routing(Some(transaction_id.as_ref()));
-            return;
-        }
-
-        // We only reach this point if the transaction was not committed,
-        // rolled back, or aborted.
-        let handle = self
-            .tokio_handle
-            .take()
-            .or_else(|| Handle::try_current().ok());
-        let Some(handle) = handle else {
-            self.client
-                .clear_transaction_affinity_routing(Some(transaction_id.as_ref()));
-            return;
-        };
-
-        let client = self.client.clone();
-        let session_name = take(&mut self.session_name);
-        let affinity = self.affinity.take();
-        let mut gax_options = self.rollback_gax_options.take().unwrap_or_default();
-        amend_gax_options_for_rollback(client.leader_aware_routing_enabled, &mut gax_options);
-
-        let cleanup_guard = AffinityCleanupGuard {
-            client: client.clone(),
-            transaction_id,
-        };
-
-        let _ = catch_unwind(AssertUnwindSafe(move || {
-            handle.spawn(async move {
-                let _cleanup_guard = cleanup_guard;
-                let request = RollbackRequest::default()
-                    .set_session(session_name)
-                    .set_transaction_id(_cleanup_guard.transaction_id.clone());
-                // When location-aware routing is enabled, client.rollback calls pre_route_rollback
-                // (which routes to the tablet holding the locks using the transaction affinity)
-                // and post_route_rollback (which clears the transaction affinity upon completion).
-                // Channel pool affinity ensures routing over the same pinned channel.
-                let target = affinity.as_deref();
-                if let Err(error) = client.rollback(request, gax_options, target).await {
-                    debug!(%error, "Background rollback on drop failed");
-                }
-            });
-        }));
-    }
-}
-
-/// A read-write transaction.
-#[derive(Clone, Debug)]
-pub struct ReadWriteTransaction {
-    pub(crate) context: ReadContext,
-    pub(crate) deadline: Option<Instant>,
-    seqno: Arc<AtomicI64>,
-    max_commit_delay: Option<Duration>,
-    return_commit_stats: bool,
-    commit_priority: Priority,
-    mutations: Arc<Mutex<Vec<ProtoMutation>>>,
-    begin_gax_options: Option<crate::RequestOptions>,
-    commit_gax_options: Option<crate::RequestOptions>,
-    drop_guard: Arc<ReadWriteTransactionDropGuard>,
-}
-
 impl ReadWriteTransaction {
+    fn from_parts(
+        config: Arc<ReadWriteTransactionConfig>,
+        transaction_selector: ReadContextTransactionSelector,
+        precommit_token_tracker: PrecommitTokenTracker,
+        affinity: Arc<TransactionAffinity>,
+        deadline: Option<Instant>,
+    ) -> Self {
+        let tokio_handle = Handle::try_current().ok();
+        let session_name = config.session_name.clone();
+        let client = config.client.clone();
+        Self {
+            inner: Arc::new(ReadWriteTransactionInner {
+                context: ReadContext {
+                    session_name,
+                    client,
+                    transaction_selector,
+                    precommit_token_tracker,
+                    affinity: Some(affinity),
+                    aborted_state: AbortedState::new(),
+                },
+                config,
+                deadline,
+                seqno: AtomicI64::new(1),
+                mutations: Mutex::new(Vec::new()),
+                tokio_handle,
+                rollback_disarmed: AtomicBool::new(false),
+            }),
+        }
+    }
+
+    pub(crate) fn new_inline(
+        config: Arc<ReadWriteTransactionConfig>,
+        affinity: Arc<TransactionAffinity>,
+        previous_transaction_id: Bytes,
+        deadline: Option<Instant>,
+    ) -> Self {
+        let transaction_options = config.transaction_options(previous_transaction_id);
+        let transaction_selector = ReadContextTransactionSelector::Lazy(Arc::new(Mutex::new(
+            TransactionState::NotStarted(transaction_options),
+        )));
+        Self::from_parts(
+            config,
+            transaction_selector,
+            PrecommitTokenTracker::new(),
+            affinity,
+            deadline,
+        )
+    }
+
+    pub(crate) async fn begin_explicit(
+        config: Arc<ReadWriteTransactionConfig>,
+        affinity: Arc<TransactionAffinity>,
+        previous_transaction_id: Bytes,
+        deadline: Option<Instant>,
+    ) -> Result<Self> {
+        let mut options = config.begin_gax_options.clone().unwrap_or_default();
+        amend_gax_options(
+            config.client.leader_aware_routing_enabled(),
+            deadline,
+            &mut options,
+        );
+        let transaction_options = config.transaction_options(previous_transaction_id);
+        let response = execute_begin_transaction(
+            &config.client,
+            config.session_name.clone(),
+            transaction_options,
+            config.transaction_tag.as_deref(),
+            &affinity,
+            options,
+            None,
+        )
+        .await?;
+
+        let precommit_token_tracker = PrecommitTokenTracker::new();
+        precommit_token_tracker.update(response.precommit_token);
+
+        let transaction_selector = ReadContextTransactionSelector::Fixed(
+            TransactionSelector::default().set_id(response.id),
+            None,
+        );
+        Ok(Self::from_parts(
+            config,
+            transaction_selector,
+            precommit_token_tracker,
+            affinity,
+            deadline,
+        ))
+    }
+
     /// Buffers one or more mutations to be applied when the transaction commits.
     ///
     /// # Example
@@ -573,37 +490,66 @@ impl ReadWriteTransaction {
 
     /// Executes a query using this transaction.
     pub async fn execute_query(&self, statement: impl Into<Statement>) -> Result<ResultSet> {
-        let stmt = statement.into();
-        let mut gax_options = stmt.gax_options().clone();
-        self.amend_gax_options(&mut gax_options);
-        let stmt = stmt.with_gax_options(gax_options);
-        let seqno = self.seqno.fetch_add(1, Ordering::SeqCst);
-        self.context.execute_query(stmt, Some(seqno)).await
+        self.execute_query_future(statement).await
+    }
+
+    // Prepare the statement synchronously outside the `async fn` so the outer future does
+    // not retain both the `impl Into<Statement>` argument and a converted `Statement` local.
+    fn execute_query_future(
+        &self,
+        statement: impl Into<Statement>,
+    ) -> impl Future<Output = Result<ResultSet>> + Send {
+        let mut statement = statement.into();
+        self.amend_gax_options(&mut statement.gax_options);
+        let seqno = self.inner.seqno.fetch_add(1, Ordering::SeqCst);
+        self.inner.context.execute_query(
+            statement,
+            Some(seqno),
+            self.inner.config.transaction_tag.as_deref(),
+        )
     }
 
     /// Reads rows from the database using key lookups and scans, as a simple key/value style alternative to execute_query.
     pub async fn execute_read(&self, read: impl Into<ReadRequest>) -> Result<ResultSet> {
-        let mut req = read.into();
-        self.amend_gax_options(&mut req.gax_options);
-        self.context.execute_read(req).await
+        self.execute_read_future(read).await
+    }
+
+    // Prepare the request synchronously outside the `async fn` so the outer future does
+    // not retain both the `impl Into<ReadRequest>` argument and a converted `ReadRequest` local.
+    fn execute_read_future(
+        &self,
+        read: impl Into<ReadRequest>,
+    ) -> impl Future<Output = Result<ResultSet>> + Send {
+        let mut request = read.into();
+        self.amend_gax_options(&mut request.gax_options);
+        self.inner
+            .context
+            .execute_read(request, self.inner.config.transaction_tag.as_deref())
     }
 
     /// Executes an update using this transaction.
     pub async fn execute_update(&self, statement: impl Into<Statement>) -> Result<i64> {
+        // Box the DML body so callers do not inline `ExecuteSqlRequest` and retry state.
+        Box::pin(self.execute_update_inner(statement.into())).await
+    }
+
+    async fn execute_update_inner(&self, mut statement: Statement) -> Result<i64> {
         if let Some(info) = self.aborted_info() {
             return Err(info.to_error());
         }
-        let statement = statement.into();
-        let mut gax_options = statement.gax_options().clone();
+        let seqno = self.inner.seqno.fetch_add(1, Ordering::SeqCst);
+        let selector = self.inner.context.selector().await?;
+        let mut gax_options = take(&mut statement.gax_options);
         self.amend_gax_options(&mut gax_options);
-        let seqno = self.seqno.fetch_add(1, Ordering::SeqCst);
-        let selector = self.context.selector().await?;
         let mut request = statement
             .into_request()
-            .set_session(self.context.session_name.clone())
+            .set_session(self.inner.context.session_name.clone())
             .set_transaction(selector)
             .set_seqno(seqno);
-        request.request_options = self.context.amend_request_options(request.request_options);
+        request.request_options = amend_transaction_tag(
+            request.request_options,
+            self.inner.config.transaction_tag.as_deref(),
+        );
 
         let response = execute_with_retry!(
             self,
@@ -699,12 +645,16 @@ impl ReadWriteTransaction {
     /// # }
     /// ```
     pub async fn execute_batch_update(&self, batch: impl Into<BatchDml>) -> Result<Vec<i64>> {
+        // Box the batch DML body so callers do not inline `ExecuteBatchDmlRequest` and retry state.
+        Box::pin(self.execute_batch_update_inner(batch.into())).await
+    }
+
+    async fn execute_batch_update_inner(&self, mut batch: BatchDml) -> Result<Vec<i64>> {
         if let Some(info) = self.aborted_info() {
             return Err(info.to_error());
         }
-        let mut batch = batch.into();
         self.amend_gax_options(&mut batch.gax_options);
-        let seqno = self.seqno.fetch_add(1, Ordering::SeqCst);
+        let seqno = self.inner.seqno.fetch_add(1, Ordering::SeqCst);
 
         let statements: Vec<ExecuteBatchDmlStatement> = batch
             .statements
@@ -712,14 +662,17 @@ impl ReadWriteTransaction {
             .map(Statement::into_batch_statement)
             .collect();
 
-        let selector = self.context.selector().await?;
+        let selector = self.inner.context.selector().await?;
 
         let request = ExecuteBatchDmlRequest::default()
-            .set_session(self.context.session_name.clone())
+            .set_session(self.inner.context.session_name.clone())
             .set_transaction(selector)
             .set_seqno(seqno)
             .set_statements(statements)
-            .set_or_clear_request_options(self.context.amend_request_options(batch.request_options))
+            .set_or_clear_request_options(amend_transaction_tag(
+                batch.request_options,
+                self.inner.config.transaction_tag.as_deref(),
+            ))
             .set_last_statements(batch.last_statements);
 
         let response = execute_with_retry!(
@@ -739,12 +692,16 @@ impl ReadWriteTransaction {
         );
 
         process_response(response).inspect_err(|error| {
-            self.context.record_if_aborted(error);
+            self.inner.context.record_if_aborted(error);
         })
     }
 
+    pub(crate) fn context(&self) -> &ReadContext {
+        &self.inner.context
+    }
+
     pub(crate) fn aborted_info(&self) -> Option<&AbortedInfo> {
-        self.context.aborted_info()
+        self.inner.context.aborted_info()
     }
 
     /// Acquires an exclusive mutex lock on the buffered mutations, recovering from lock poisoning via `into_inner()`.
@@ -757,18 +714,18 @@ impl ReadWriteTransaction {
     /// subsequent statements, error handlers, or rollback routines to inspect or clear the transaction
     /// state cleanly without crashing.
     fn lock_mutations(&self) -> MutexGuard<'_, Vec<ProtoMutation>> {
-        match self.mutations.lock() {
+        match self.inner.mutations.lock() {
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
         }
     }
 
-    fn commit_request_options(&self) -> Option<crate::model::RequestOptions> {
-        let mut options = self.context.amend_request_options(None);
-        if self.commit_priority != Priority::Unspecified {
+    fn commit_request_options(&self) -> Option<ProtoRequestOptions> {
+        let mut options = amend_transaction_tag(None, self.inner.config.transaction_tag.as_deref());
+        if self.inner.config.commit_priority != Priority::Unspecified {
             options
-                .get_or_insert_with(crate::model::RequestOptions::default)
-                .priority = self.commit_priority.clone();
+                .get_or_insert_with(ProtoRequestOptions::default)
+                .priority = self.inner.config.commit_priority.clone();
         }
         options
     }
@@ -780,13 +737,13 @@ impl ReadWriteTransaction {
         precommit_token: Option<MultiplexedSessionPrecommitToken>,
     ) -> CommitRequest {
         create_commit_request(
-            self.context.session_name.clone(),
+            self.inner.context.session_name.clone(),
             transaction_id,
             mutations,
             precommit_token,
             self.commit_request_options(),
-            self.max_commit_delay,
-            self.return_commit_stats,
+            self.inner.config.max_commit_delay,
+            self.inner.config.return_commit_stats,
         )
     }
 
@@ -796,18 +753,18 @@ impl ReadWriteTransaction {
         precommit_token: Option<MultiplexedSessionPrecommitToken>,
     ) -> CommitRequest {
         create_retry_commit_request(
-            self.context.session_name.clone(),
+            self.inner.context.session_name.clone(),
             transaction_id,
             precommit_token,
             self.commit_request_options(),
-            self.max_commit_delay,
-            self.return_commit_stats,
+            self.inner.config.max_commit_delay,
+            self.inner.config.return_commit_stats,
         )
     }
 
     /// Disarms the automatic rollback-on-drop guard.
     pub(crate) fn disarm_rollback(&self) {
-        self.drop_guard.disarm();
+        self.inner.rollback_disarmed.store(true, Ordering::Release);
     }
 
     /// Commits the transaction.
@@ -826,7 +783,12 @@ impl ReadWriteTransaction {
         if let Some(info) = self.aborted_info() {
             return Err(info.to_error());
         }
-        let transaction_id = match self.context.transaction_selector.prepare_for_commit()? {
+        let transaction_id = match self
+            .inner
+            .context
+            .transaction_selector
+            .prepare_for_commit()?
+        {
             CommitAction::Ready(transaction_id) => transaction_id,
             CommitAction::Starting => {
                 return Err(internal_error(
@@ -835,33 +797,59 @@ impl ReadWriteTransaction {
             }
             CommitAction::Begin(options, notify) => {
                 let mutation_key = Mutation::select_mutation_key(&self.lock_mutations());
-                let mut begin_options = self.begin_gax_options.clone().unwrap_or_default();
+                let mut begin_options = self
+                    .inner
+                    .config
+                    .begin_gax_options
+                    .clone()
+                    .unwrap_or_default();
                 self.amend_gax_options(&mut begin_options);
-                self.context
-                    .begin_explicitly_for_commit(options, notify, begin_options, mutation_key)
+                self.inner
+                    .context
+                    .begin_explicitly_for_commit(
+                        options,
+                        notify,
+                        begin_options,
+                        self.inner.config.transaction_tag.as_deref(),
+                        mutation_key,
+                    )
                     .await?
             }
         };
         let mutations = take(&mut *self.lock_mutations());
-        let precommit_token = self.context.precommit_token_tracker.get();
+        let precommit_token = self.inner.context.precommit_token_tracker.get();
 
         let request = self.build_commit_request(transaction_id.clone(), mutations, precommit_token);
 
-        let mut gax_options = self.commit_gax_options.clone().unwrap_or_default();
-        self.amend_gax_options(&mut gax_options);
+        let build_commit_gax_options = || {
+            let mut gax_options = self
+                .inner
+                .config
+                .commit_gax_options
+                .clone()
+                .unwrap_or_default();
+            self.amend_gax_options(&mut gax_options);
+            gax_options
+        };
+        let gax_options = build_commit_gax_options();
 
         // Disarm rollback immediately before sending the commit RPC.
         // Once commit is dispatched, the transaction must not be rolled back.
         self.disarm_rollback();
 
         commit_with_precommit_retry(
-            &self.context.client,
+            &self.inner.context.client,
             request,
             gax_options,
             self.affinity(),
-            &self.context.precommit_token_tracker,
-            |error| self.context.record_if_aborted(error),
-            |token| self.build_retry_commit_request(transaction_id, token),
+            &self.inner.context.precommit_token_tracker,
+            |error| self.inner.context.record_if_aborted(error),
+            |token| {
+                (
+                    self.build_retry_commit_request(transaction_id, token),
+                    build_commit_gax_options(),
+                )
+            },
         )
         .await
     }
@@ -879,7 +867,7 @@ impl ReadWriteTransaction {
     }
 
     async fn rollback_internal(&self) -> Result<()> {
-        let Some(transaction_id) = self.context.transaction_selector.get_id_no_wait()? else {
+        let Some(transaction_id) = self.inner.context.transaction_selector.get_id_no_wait()? else {
             return Ok(());
         };
 
@@ -887,20 +875,22 @@ impl ReadWriteTransaction {
         self.disarm_rollback();
 
         let request = RollbackRequest::default()
-            .set_session(self.context.session_name.clone())
+            .set_session(self.inner.context.session_name.clone())
             .set_transaction_id(transaction_id);
 
         let mut gax_options = self
-            .drop_guard
+            .inner
+            .config
             .rollback_gax_options
             .clone()
             .unwrap_or_default();
         amend_gax_options_for_rollback(
-            self.context.client.leader_aware_routing_enabled,
+            self.inner.context.client.leader_aware_routing_enabled(),
             &mut gax_options,
         );
 
-        self.context
+        self.inner
+            .context
             .client
             .rollback(request, gax_options, self.affinity())
             .await?;
@@ -908,18 +898,17 @@ impl ReadWriteTransaction {
         Ok(())
     }
 
-    fn amend_gax_options(&self, options: &mut GaxRequestOptions) {
+    fn amend_gax_options(&self, options: &mut RequestOptions) {
         amend_gax_options(
-            self.context.client.leader_aware_routing_enabled,
-            self.deadline,
+            self.inner.context.client.leader_aware_routing_enabled(),
+            self.inner.deadline,
             options,
         );
     }
 
     /// Returns a reference to the transaction channel affinity handle, if set.
-    #[allow(dead_code)]
     pub(crate) fn affinity(&self) -> Option<&TransactionAffinity> {
-        self.context.affinity()
+        self.inner.context.affinity()
     }
 }
 
@@ -927,7 +916,7 @@ pub(crate) const DEFAULT_ROLLBACK_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub(crate) fn amend_gax_options_for_rollback(
     leader_aware_routing_enabled: bool,
-    options: &mut GaxRequestOptions,
+    options: &mut RequestOptions,
 ) {
     if options.idempotent().is_none() {
         options.set_idempotency(true);
@@ -944,7 +933,7 @@ pub(crate) fn amend_gax_options_for_rollback(
 pub(crate) fn amend_gax_options(
     leader_aware_routing_enabled: bool,
     deadline: Option<Instant>,
-    options: &mut GaxRequestOptions,
+    options: &mut RequestOptions,
 ) {
     if let Some(deadline) = deadline {
         let remaining = deadline.saturating_duration_since(Instant::now());
@@ -1004,16 +993,6 @@ impl RetryPolicy for TransactionBoundedRetryPolicy {
     }
 }
 
-/// Test-only helper methods on [`ReadWriteTransaction`] used by crate-internal
-/// integration tests (such as `transaction_runner::tests`) that cannot access
-/// private context fields directly.
-#[cfg(test)]
-impl ReadWriteTransaction {
-    pub(crate) fn is_starting(&self) -> bool {
-        self.context.transaction_selector.is_starting()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1022,7 +1001,9 @@ mod tests {
     use crate::key;
     use crate::key::KeySet;
     use crate::read::ReadRequest;
-    use crate::read_only_transaction::tests::{create_session_mock, setup_db_client};
+    use crate::read_only_transaction::tests::{
+        create_session_mock, setup_db_client, setup_emulator_db_client,
+    };
     use crate::result_set::tests::{adapt, string_val};
     use crate::transaction_retry_policy::BasicTransactionRetryPolicy;
     use crate::transaction_retry_policy::is_aborted;
@@ -1060,17 +1041,121 @@ mod tests {
     use tokio::sync::mpsc::Receiver;
     use tokio::task::{JoinHandle, spawn, yield_now};
 
+    /// Test-only builder for constructing [`ReadWriteTransaction`] instances directly.
+    #[derive(Debug)]
+    pub(crate) struct ReadWriteTransactionBuilder {
+        config: ReadWriteTransactionConfig,
+    }
+
+    impl ReadWriteTransactionBuilder {
+        pub(crate) fn new(client: DatabaseClient) -> Self {
+            Self {
+                config: ReadWriteTransactionConfig::new(client),
+            }
+        }
+
+        pub(crate) fn set_isolation_level(mut self, isolation_level: IsolationLevel) -> Self {
+            self.config.isolation_level = isolation_level;
+            self
+        }
+
+        pub(crate) fn set_read_lock_mode(mut self, read_lock_mode: ReadLockMode) -> Self {
+            self.config.read_lock_mode = read_lock_mode;
+            self
+        }
+
+        pub(crate) fn set_commit_priority(mut self, priority: Priority) -> Self {
+            self.config.commit_priority = priority;
+            self
+        }
+
+        pub(crate) fn set_max_commit_delay(mut self, delay: Duration) -> Self {
+            self.config.max_commit_delay = Some(delay);
+            self
+        }
+
+        pub(crate) fn set_exclude_txn_from_change_streams(mut self, exclude: bool) -> Self {
+            self.config.exclude_txn_from_change_streams = exclude;
+            self
+        }
+
+        pub(crate) fn set_return_commit_stats(mut self, return_stats: bool) -> Self {
+            self.config.return_commit_stats = return_stats;
+            self
+        }
+
+        pub(crate) fn set_begin_transaction_option(
+            mut self,
+            option: BeginTransactionOption,
+        ) -> Self {
+            self.config.begin_transaction_option = option;
+            self
+        }
+
+        pub(crate) fn with_rollback_request_options(
+            mut self,
+            options: Option<RequestOptions>,
+        ) -> Self {
+            self.config.rollback_gax_options = options;
+            self
+        }
+
+        pub(crate) async fn build(self, deadline: Option<Instant>) -> Result<ReadWriteTransaction> {
+            self.build_with_affinity(Arc::new(TransactionAffinity::new_read_write()), deadline)
+                .await
+        }
+
+        async fn build_with_affinity(
+            self,
+            affinity: Arc<TransactionAffinity>,
+            deadline: Option<Instant>,
+        ) -> Result<ReadWriteTransaction> {
+            let config = Arc::new(self.config);
+            match config.begin_transaction_option {
+                BeginTransactionOption::ExplicitBegin => {
+                    ReadWriteTransaction::begin_explicit(config, affinity, Bytes::new(), deadline)
+                        .await
+                }
+                BeginTransactionOption::InlineBegin => Ok(ReadWriteTransaction::new_inline(
+                    config,
+                    affinity,
+                    Bytes::new(),
+                    deadline,
+                )),
+            }
+        }
+    }
+
     impl ReadWriteTransaction {
+        pub(crate) fn is_starting(&self) -> bool {
+            self.inner.context.transaction_selector.is_starting()
+        }
+
         /// Returns `true` if this transaction encountered an `Aborted` error from Spanner.
         pub(crate) fn is_aborted(&self) -> bool {
             self.aborted_info().is_some()
+        }
+
+        /// Returns the raw address of the shared configuration allocation for identity assertions.
+        pub(crate) fn config_address(&self) -> usize {
+            Arc::as_ptr(&self.inner.config) as usize
         }
     }
 
     #[test]
     fn auto_traits() {
-        static_assertions::assert_impl_all!(ReadWriteTransactionBuilder: Send, Sync, Clone, Debug);
+        static_assertions::assert_impl_all!(ReadWriteTransactionConfig: Send, Sync, Debug);
+        static_assertions::assert_impl_all!(ReadWriteTransactionBuilder: Send, Sync, Debug);
         static_assertions::assert_impl_all!(ReadWriteTransaction: Send, Sync, Debug);
+    }
+
+    #[test]
+    fn read_write_transaction_is_pointer_sized() {
+        assert_eq!(
+            std::mem::size_of::<ReadWriteTransaction>(),
+            std::mem::size_of::<usize>(),
+            "ReadWriteTransaction should stay a single Arc pointer"
+        );
     }
 
     #[tokio_test_no_panics]
@@ -3277,7 +3362,7 @@ mod tests {
         // Subsequent selector calls return the failure error
         assert!(
             matches!(
-                transaction.context.selector().await,
+                transaction.context().selector().await,
                 Err(error) if error.status().map(|status| status.code) == Some(Code::InvalidArgument)
             ),
             "selector state must transition to Failed on begin RPC failure"
@@ -3388,7 +3473,7 @@ mod tests {
         // Selector state must transition to Failed
         assert!(
             matches!(
-                transaction.context.selector().await,
+                transaction.context().selector().await,
                 Err(error) if error.to_string().contains("Transaction ID was not returned by Spanner")
             ),
             "selector state must transition to Failed on empty transaction ID"
@@ -3450,7 +3535,7 @@ mod tests {
         // Selector must transition to FirstStatementFailed via LazyTransactionStartGuard drop
         assert!(
             transaction
-                .context
+                .context()
                 .transaction_selector
                 .is_first_statement_failed(),
             "cancelling commit during BeginTransaction must transition selector to FirstStatementFailed"
@@ -3517,7 +3602,7 @@ mod tests {
 
         // Manually update the state to Started, simulating an inlined begin that completed
         transaction
-            .context
+            .context()
             .transaction_selector
             .update(Bytes::from_static(&[9, 9, 9]), None)?;
 
@@ -3553,7 +3638,7 @@ mod tests {
 
         // Set state to Starting to simulate an asynchronous in-flight statement starting the transaction
         if let ReadContextTransactionSelector::Lazy(state) =
-            &transaction.context.transaction_selector
+            &transaction.context().transaction_selector
         {
             let mut guard = state.lock().expect("lock state");
             *guard =
@@ -3627,7 +3712,7 @@ mod tests {
         );
 
         let notify = if let ReadContextTransactionSelector::Lazy(state) =
-            &transaction.context.transaction_selector
+            &transaction.context().transaction_selector
         {
             let guard = state.lock().expect("lock must not be poisoned");
             if let TransactionState::Starting(_, notify) = &*guard {
@@ -3641,7 +3726,7 @@ mod tests {
         .expect("transaction must be in Starting state with notify handle");
 
         // A concurrent task calls selector() while the transaction is Starting.
-        let context_follower = transaction.context.clone();
+        let context_follower = transaction.context().clone();
         let follower_handle = spawn(async move { context_follower.selector().await });
 
         // Wait until the follower has entered selector() and registered on notify (bumping strong_count to 3)
@@ -5454,10 +5539,9 @@ mod tests {
         let (db_client, _server) = setup_db_client(mock).await;
 
         let affinity = Arc::new(TransactionAffinity::new_read_write());
-        let builder =
-            ReadWriteTransactionBuilder::new(db_client).with_affinity(Arc::clone(&affinity));
-
-        let transaction = builder.build(None).await?;
+        let transaction = ReadWriteTransactionBuilder::new(db_client)
+            .build_with_affinity(Arc::clone(&affinity), None)
+            .await?;
         assert!(
             transaction
                 .affinity()
@@ -5489,7 +5573,10 @@ mod tests {
             .execute_query(Statement::builder("SELECT 1").build())
             .await?;
         assert_eq!(
-            result_set.affinity().pinned_entry_id(),
+            result_set
+                .affinity()
+                .expect("affinity present")
+                .pinned_entry_id(),
             Some(1),
             "ResultSet generated from ReadWrite transaction must share the same pinned affinity"
         );
@@ -5698,8 +5785,7 @@ mod tests {
                 );
 
                 let transaction = ReadWriteTransactionBuilder::new(database_client.clone())
-                    .with_affinity(affinity)
-                    .build(None)
+                    .build_with_affinity(affinity, None)
                     .await?;
 
                 // Dropping transaction without ever starting a statement (no transaction ID)
@@ -6430,7 +6516,7 @@ mod tests {
         }
         assert!(
             affinity_cleared,
-            "ReadWriteTransactionDropGuard must clear location router affinity after rollback completes"
+            "ReadWriteTransaction drop must clear location router affinity after rollback completes"
         );
         assert_eq!(
             router.affinity_count(),
@@ -6629,17 +6715,26 @@ mod tests {
         });
         drop(runtime);
 
-        // Construct guard with tokio_handle: None on a thread without Tokio runtime.
+        // Construct transaction inner state with tokio_handle: None on a thread without Tokio runtime.
         let join_result = thread::spawn(move || {
-            let guard = ReadWriteTransactionDropGuard::new(
-                database_client,
-                "test-session".to_string(),
-                selector,
-                Some(affinity),
-                None,
-                None,
-            );
-            drop(guard);
+            let config = Arc::new(ReadWriteTransactionConfig::new(database_client.clone()));
+            let transaction_inner = ReadWriteTransactionInner {
+                context: ReadContext {
+                    session_name: "test-session".to_string(),
+                    client: database_client,
+                    transaction_selector: selector,
+                    precommit_token_tracker: PrecommitTokenTracker::new(),
+                    affinity: Some(affinity),
+                    aborted_state: AbortedState::new(),
+                },
+                config,
+                deadline: None,
+                seqno: AtomicI64::new(1),
+                mutations: Mutex::new(Vec::new()),
+                tokio_handle: None,
+                rollback_disarmed: AtomicBool::new(false),
+            };
+            drop(transaction_inner);
         })
         .join();
 
@@ -7172,7 +7267,7 @@ mod tests {
         }
         assert!(
             affinity_cleared,
-            "ReadWriteTransactionDropGuard must clear location router affinity after rollback completes"
+            "ReadWriteTransaction drop must clear location router affinity after rollback completes"
         );
         assert_eq!(
             router.affinity_count(),
@@ -8050,15 +8145,16 @@ mod tests {
             .expect("Failed to build transaction");
 
         // Deliberately poison the mutations mutex.
-        let mutations_clone = Arc::clone(&transaction.mutations);
-        let _ = catch_unwind(move || {
-            let _guard = mutations_clone
+        let inner_clone = Arc::clone(&transaction.inner);
+        let _ = catch_unwind(AssertUnwindSafe(move || {
+            let _guard = inner_clone
+                .mutations
                 .lock()
                 .expect("mutex lock before deliberate panic");
             panic!("deliberate panic to poison mutations mutex");
-        });
+        }));
         assert!(
-            transaction.mutations.is_poisoned(),
+            transaction.inner.mutations.is_poisoned(),
             "mutations mutex must be poisoned"
         );
 
@@ -9763,8 +9859,7 @@ mod tests {
             ))
         });
 
-        let (mut database_client, _server) = setup_db_client(mock).await;
-        database_client.spanner.is_emulator = true;
+        let (database_client, _server) = setup_emulator_db_client(mock).await;
         let transaction = ReadWriteTransactionBuilder::new(database_client)
             .build(None)
             .await?;
@@ -9876,7 +9971,7 @@ mod tests {
             .await?;
 
         let aborted_error = Error::service(Status::default().set_code(Code::Aborted));
-        transaction.context.record_if_aborted(&aborted_error);
+        transaction.context().record_if_aborted(&aborted_error);
 
         let update_result = transaction
             .execute_update("UPDATE Users SET active = true WHERE id = 1")
@@ -10576,6 +10671,61 @@ mod tests {
 
         assert_eq!(attempts, 3, "runner must have executed 3 attempts");
         assert_eq!(transaction_result.result, 2, "update count should be 2");
+        Ok(())
+    }
+
+    #[tokio_test_no_panics]
+    async fn read_write_transaction_drop_skips_selector_lock_when_disarmed_and_location_routing_disabled()
+    -> anyhow::Result<()> {
+        use crate::model::TransactionSelector as ModelTransactionSelector;
+        use std::sync::mpsc::channel as std_channel;
+        use std::thread;
+
+        let mock = create_session_mock();
+        let (database_client, _server) = setup_db_client(mock).await;
+        assert!(
+            !database_client.is_location_aware_routing_enabled(),
+            "test requires location-aware routing to be disabled"
+        );
+
+        let state = Arc::new(Mutex::new(TransactionState::Started(
+            ModelTransactionSelector::default().set_id(Bytes::from_static(b"tx-1")),
+            None,
+        )));
+        let selector = ReadContextTransactionSelector::Lazy(Arc::clone(&state));
+        let config = Arc::new(ReadWriteTransactionConfig::new(database_client.clone()));
+        let transaction_inner = ReadWriteTransactionInner {
+            context: ReadContext {
+                session_name: "test-session".to_string(),
+                client: database_client,
+                transaction_selector: selector,
+                precommit_token_tracker: PrecommitTokenTracker::new(),
+                affinity: Some(Arc::new(TransactionAffinity::new_read_write())),
+                aborted_state: AbortedState::new(),
+            },
+            config,
+            deadline: None,
+            seqno: AtomicI64::new(1),
+            mutations: Mutex::new(Vec::new()),
+            tokio_handle: None,
+            rollback_disarmed: AtomicBool::new(true),
+        };
+
+        let held_lock = state.lock().expect("selector mutex should lock");
+        let (sender, receiver) = std_channel();
+        let worker = thread::spawn(move || {
+            drop(transaction_inner);
+            let _ = sender.send(());
+        });
+
+        let drop_result = receiver.recv_timeout(Duration::from_secs(2));
+        drop(held_lock);
+        worker.join().expect("drop worker thread must not panic");
+
+        assert!(
+            drop_result.is_ok(),
+            "dropping a disarmed transaction with location-aware routing disabled must not lock the selector"
+        );
         Ok(())
     }
 }

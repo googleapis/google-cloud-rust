@@ -16,7 +16,7 @@
 
 [package]
 name                   = "google-cloud-aiplatform-v1"
-version                = "1.19.0"
+version                = "1.20.0"
 description            = "Google Cloud Client Libraries for Rust - Vertex AI API"
 edition.workspace      = true
 authors.workspace      = true
@@ -129,6 +129,8 @@ reasoning-engine-execution-service = []
 reasoning-engine-service = []
 # Enables `client::ScheduleService` and all the types it depends on.
 schedule-service = []
+# Enables `client::SemanticGovernancePolicyService` and all the types it depends on.
+semantic-governance-policy-service = []
 # Enables `client::SessionService` and all the types it depends on.
 session-service = []
 # Enables `client::SpecialistPoolService` and all the types it depends on.

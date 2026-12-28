@@ -121,8 +121,9 @@ pub(crate) fn create_retry_commit_request(
 /// Executes a commit request with support for a single precommit-token retry if Spanner
 /// requests one via `MultiplexedSessionRetry::PrecommitToken`.
 ///
-/// If Spanner returns a precommit token directive, the retry request is constructed using
-/// the provided `build_retry_request` closure and dispatched with the updated token.
+/// If Spanner returns a precommit token directive, the retry request and its request
+/// options are constructed using the provided `build_retry_request` closure and dispatched
+/// with the updated token.
 ///
 /// If the retry attempt unexpectedly returns another precommit token (or any unrecognized
 /// retry directive), this function fails fast with `Code::Internal`, ensuring uncommitted
@@ -134,10 +135,12 @@ pub(crate) async fn commit_with_precommit_retry(
     affinity: Option<&TransactionAffinity>,
     precommit_token_tracker: &PrecommitTokenTracker,
     inspect_err: impl Fn(&crate::Error),
-    build_retry_request: impl FnOnce(Option<MultiplexedSessionPrecommitToken>) -> CommitRequest,
+    build_retry_request: impl FnOnce(
+        Option<MultiplexedSessionPrecommitToken>,
+    ) -> (CommitRequest, GaxRequestOptions),
 ) -> Result<CommitResponse, crate::Error> {
     let response = client
-        .commit(commit_request, commit_gax_options.clone(), affinity)
+        .commit(commit_request, commit_gax_options, affinity)
         .await
         .inspect_err(&inspect_err)?;
 
@@ -149,11 +152,11 @@ pub(crate) async fn commit_with_precommit_retry(
 
     // Update the tracker with the new token returned by Spanner
     precommit_token_tracker.update(Some(*new_precommit_token));
-    let retry_request = build_retry_request(precommit_token_tracker.get());
+    let (retry_request, retry_gax_options) = build_retry_request(precommit_token_tracker.get());
     let transaction_id = retry_request.transaction_id().cloned();
 
     let retry_response = client
-        .commit(retry_request, commit_gax_options, affinity)
+        .commit(retry_request, retry_gax_options, affinity)
         .await
         .inspect_err(&inspect_err)?;
 

@@ -50,4 +50,10 @@ mod tests {
 
         Ok(())
     }
+
+    #[test]
+    fn never_throttle() {
+        let throttler = NeverThrottle;
+        assert!(!throttler.throttle_retry_attempt(), "{throttler:?}");
+    }
 }

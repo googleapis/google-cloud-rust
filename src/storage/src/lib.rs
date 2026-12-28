@@ -91,6 +91,11 @@ pub mod http {
 }
 
 mod control;
+#[cfg(test)]
+#[path = "../tests/common/csek.rs"]
+pub(crate) mod csek_test_helpers;
+#[cfg(test)]
+mod csek_test_helpers_tests;
 mod idempotency;
 mod storage;
 

@@ -616,7 +616,7 @@ mod tests {
             .build()
             .await
             .expect("Failed to create DatabaseClient");
-        let maintainer = Arc::clone(&db_client.session_maintainer);
+        let maintainer = Arc::clone(db_client.session_maintainer());
 
         // 1. Create builder (captures session 1)
         let runner = db_client.read_write_transaction().build();
@@ -841,7 +841,10 @@ mod tests {
             .expect("Failed to create DatabaseClient");
 
         let database_client_clone = database_client.clone();
-        let abort_handle = database_client.session_maintainer.maintenance_task.clone();
+        let abort_handle = database_client
+            .session_maintainer()
+            .maintenance_task
+            .clone();
 
         assert!(
             !abort_handle.is_finished(),

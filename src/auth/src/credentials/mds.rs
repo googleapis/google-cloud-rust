@@ -425,10 +425,6 @@ where
             .build()
     }
 
-    async fn universe_domain(&self) -> Option<String> {
-        self.try_universe_domain().await.ok().flatten()
-    }
-
     async fn try_universe_domain(&self) -> Result<Option<String>> {
         if let Some(ud) = &self.universe_domain_override {
             return Ok(Some(ud.clone()));
@@ -552,6 +548,7 @@ mod tests {
     use crate::errors;
     use crate::errors::CredentialsError;
     use crate::mds::client::MDSTokenResponse;
+    use crate::mds::test_helpers::{mds_json, mds_ok};
     use crate::mds::{
         GCE_METADATA_HOST_ENV_VAR, MDS_DEFAULT_URI, MDS_UNIVERSE_DOMAIN_URI, METADATA_ROOT,
     };
@@ -650,9 +647,7 @@ mod tests {
                 .respond_with(cycle![
                     status_code(503).body("try-again"),
                     status_code(503).body("try-again"),
-                    status_code(200)
-                        .append_header("Content-Type", "application/json")
-                        .body(serde_json::to_string(&response).unwrap()),
+                    mds_json(&response),
                 ]),
         );
 
@@ -741,7 +736,7 @@ mod tests {
         };
         server.expect(
             Expectation::matching(all_of![request::path(format!("{MDS_DEFAULT_URI}/token")),])
-                .respond_with(json_encoded(response)),
+                .respond_with(mds_json(response)),
         );
 
         let creds = Builder::default()
@@ -884,7 +879,7 @@ mod tests {
                 request::path(format!("{MDS_DEFAULT_URI}/token")),
                 request::query(url_decoded(contains(("scopes", scopes.join(",")))))
             ])
-            .respond_with(json_encoded(response)),
+            .respond_with(mds_json(response)),
         );
 
         let addr = server.addr().to_string();
@@ -919,7 +914,7 @@ mod tests {
                 request::path(format!("{MDS_DEFAULT_URI}/token")),
                 request::query(url_decoded(contains(("scopes", scopes.join(",")))))
             ])
-            .respond_with(json_encoded(response)),
+            .respond_with(mds_json(response)),
         );
 
         let mdsc = Builder::default()
@@ -961,7 +956,7 @@ mod tests {
                 request::query(url_decoded(contains(("scopes", scopes.join(",")))))
             ])
             .times(1)
-            .respond_with(json_encoded(response)),
+            .respond_with(mds_json(response)),
         );
 
         let mdsc = Builder::default()
@@ -983,7 +978,7 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test(start_paused = true)]
+    #[tokio::test]
     #[parallel]
     async fn token_provider_full() -> TestResult {
         let server = Server::run();
@@ -998,29 +993,32 @@ mod tests {
                 request::path(format!("{MDS_DEFAULT_URI}/token")),
                 request::query(url_decoded(contains(("scopes", scopes.join(",")))))
             ])
-            .respond_with(json_encoded(response)),
+            .respond_with(mds_json(response)),
         );
 
+        let before = Instant::now();
         let token = Builder::default()
             .with_endpoint(format!("http://{}", server.addr()))
             .with_scopes(scopes)
             .build_token_provider()
             .token()
             .await?;
+        let after = Instant::now();
 
-        let now = tokio::time::Instant::now();
         assert_eq!(token.token, "test-access-token");
         assert_eq!(token.token_type, "test-token-type");
+        let ttl = Duration::from_secs(3600);
         assert!(
             token
                 .expires_at
-                .is_some_and(|d| d >= now + Duration::from_secs(3600))
+                .is_some_and(|d| (before + ttl..=after + ttl).contains(&d)),
+            "token={token:?}, before={before:?}, after={after:?}"
         );
 
         Ok(())
     }
 
-    #[tokio::test(start_paused = true)]
+    #[tokio::test]
     #[parallel]
     async fn token_provider_full_no_scopes() -> TestResult {
         let server = Server::run();
@@ -1031,22 +1029,25 @@ mod tests {
         };
         server.expect(
             Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/token")))
-                .respond_with(json_encoded(response)),
+                .respond_with(mds_json(response)),
         );
 
+        let before = Instant::now();
         let token = Builder::default()
             .with_endpoint(format!("http://{}", server.addr()))
             .build_token_provider()
             .token()
             .await?;
+        let after = Instant::now();
 
-        let now = Instant::now();
         assert_eq!(token.token, "test-access-token");
         assert_eq!(token.token_type, "test-token-type");
+        let ttl = Duration::from_secs(3600);
         assert!(
             token
                 .expires_at
-                .is_some_and(|d| d == now + Duration::from_secs(3600))
+                .is_some_and(|d| (before + ttl..=after + ttl).contains(&d)),
+            "token={token:?}, before={before:?}, after={after:?}"
         );
 
         Ok(())
@@ -1067,7 +1068,7 @@ mod tests {
                 request::path(format!("{MDS_DEFAULT_URI}/token")),
                 request::query(url_decoded(contains(("scopes", scopes.join(",")))))
             ])
-            .respond_with(json_encoded(response)),
+            .respond_with(mds_json(response)),
         );
 
         let mdsc = Builder::default()
@@ -1159,7 +1160,7 @@ mod tests {
                 request::path(format!("{MDS_DEFAULT_URI}/token")),
                 request::query(url_decoded(contains(("scopes", scopes.join(",")))))
             ])
-            .respond_with(json_encoded("bad json")),
+            .respond_with(mds_json("bad json")),
         );
 
         let mdsc = Builder::default()
@@ -1204,11 +1205,6 @@ mod tests {
             universe_domain.as_deref(),
             Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN)
         );
-        let universe_domain = creds.universe_domain().await;
-        assert_eq!(
-            universe_domain.as_deref(),
-            Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN)
-        );
         Ok(())
     }
 
@@ -1231,7 +1227,7 @@ mod tests {
         let server = Server::run();
         server.expect(
             Expectation::matching(all_of![request::path(MDS_UNIVERSE_DOMAIN_URI),])
-                .respond_with(status_code(200).body("my-universe-domain.com")),
+                .respond_with(mds_ok().body("my-universe-domain.com")),
         );
 
         let mut mock = MockTokenProvider::new();
@@ -1249,7 +1245,7 @@ mod tests {
             retry_throttler: Arc::new(std::sync::Mutex::new(get_mock_retry_throttler())),
             retry_policy: Arc::new(get_mock_auth_retry_policy(1)),
         };
-        let universe_domain = creds.universe_domain().await;
+        let universe_domain = creds.try_universe_domain().await?;
         assert_eq!(universe_domain.as_deref(), Some("my-universe-domain.com"));
         Ok(())
     }
@@ -1264,7 +1260,7 @@ mod tests {
                 .respond_with(cycle![
                     status_code(503).body("transient error"),
                     status_code(503).body("transient error"),
-                    status_code(200).body("my-universe-domain.com"),
+                    mds_ok().body("my-universe-domain.com"),
                 ]),
         );
 
@@ -1284,7 +1280,7 @@ mod tests {
             retry_policy: Arc::new(get_mock_auth_retry_policy(3)),
         };
 
-        let universe_domain = creds.universe_domain().await;
+        let universe_domain = creds.try_universe_domain().await?;
         assert_eq!(universe_domain.as_deref(), Some("my-universe-domain.com"));
 
         Ok(())
@@ -1299,7 +1295,7 @@ mod tests {
                 .times(2)
                 .respond_with(cycle![
                     status_code(503).body("transient error"),
-                    status_code(200).body("my-universe-domain.com"),
+                    mds_ok().body("my-universe-domain.com"),
                 ]),
         );
 
@@ -1319,13 +1315,12 @@ mod tests {
             retry_policy: Arc::new(get_mock_auth_retry_policy(1)),
         };
 
-        let universe_domain = creds.universe_domain().await;
-        assert_eq!(universe_domain, None);
+        assert!(creds.try_universe_domain().await.is_err());
 
-        let universe_domain = creds.universe_domain().await;
+        let universe_domain = creds.try_universe_domain().await?;
         assert_eq!(universe_domain.as_deref(), Some("my-universe-domain.com"));
 
-        let universe_domain = creds.universe_domain().await;
+        let universe_domain = creds.try_universe_domain().await?;
         assert_eq!(universe_domain.as_deref(), Some("my-universe-domain.com"));
 
         Ok(())
@@ -1357,13 +1352,13 @@ mod tests {
             retry_policy: Arc::new(get_mock_auth_retry_policy(1)),
         };
 
-        let universe_domain = creds.universe_domain().await;
+        let universe_domain = creds.try_universe_domain().await?;
         assert_eq!(
             universe_domain.as_deref(),
             Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN)
         );
 
-        let universe_domain = creds.universe_domain().await;
+        let universe_domain = creds.try_universe_domain().await?;
         assert_eq!(
             universe_domain.as_deref(),
             Some(crate::constants::DEFAULT_UNIVERSE_DOMAIN)
@@ -1375,15 +1370,22 @@ mod tests {
     #[tokio::test]
     #[parallel]
     async fn try_universe_domain_errors_are_not_cached() -> TestResult {
-        for (status, body) in [(503, "transient error"), (403, "forbidden"), (200, "")] {
+        for (status, with_flavor, body) in [
+            (503, false, "transient error"),
+            (403, false, "forbidden"),
+            (200, true, ""),
+            (200, false, "fake-universe.com"),
+        ] {
             let server = Server::run();
+            let first = if with_flavor {
+                mds_ok().body(body)
+            } else {
+                status_code(status).body(body)
+            };
             server.expect(
                 Expectation::matching(all_of![request::path(MDS_UNIVERSE_DOMAIN_URI),])
                     .times(2)
-                    .respond_with(cycle![
-                        status_code(status).body(body),
-                        status_code(200).body("my-universe-domain.com"),
-                    ]),
+                    .respond_with(cycle![first, mds_ok().body("my-universe-domain.com"),]),
             );
 
             let mut mock = MockTokenProvider::new();
@@ -1432,7 +1434,7 @@ mod tests {
                 .respond_with(cycle![
                     status_code(503).body("unavailable"),
                     status_code(503).body("unavailable"),
-                    status_code(200).body("my-universe-domain.com"),
+                    mds_ok().body("my-universe-domain.com"),
                 ]),
         );
 
@@ -1489,7 +1491,7 @@ mod tests {
         server.expect(
             Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/token")))
                 .times(..)
-                .respond_with(json_encoded(MDSTokenResponse {
+                .respond_with(mds_json(MDSTokenResponse {
                     access_token: "custom-ud-token".to_string(),
                     expires_in: Some(3600),
                     token_type: "Bearer".to_string(),
@@ -1498,12 +1500,12 @@ mod tests {
         server.expect(
             Expectation::matching(request::path(format!("{MDS_DEFAULT_URI}/email")))
                 .times(1)
-                .respond_with(status_code(200).body("test-client-email")),
+                .respond_with(mds_ok().body("test-client-email")),
         );
         server.expect(
             Expectation::matching(request::path(MDS_UNIVERSE_DOMAIN_URI))
                 .times(1)
-                .respond_with(status_code(503).body("unavailable")),
+                .respond_with(status_code(403).body("forbidden")),
         );
 
         let signer = Builder::default()
@@ -1524,7 +1526,7 @@ mod tests {
         let server = Server::run();
         server.expect(
             Expectation::matching(all_of![request::path(format!("{MDS_DEFAULT_URI}/token")),])
-                .respond_with(json_encoded(MDSTokenResponse {
+                .respond_with(mds_json(MDSTokenResponse {
                     access_token: "test-access-token".to_string(),
                     expires_in: None,
                     token_type: "Bearer".to_string(),
@@ -1532,7 +1534,7 @@ mod tests {
         );
         server.expect(
             Expectation::matching(all_of![request::path(format!("{MDS_DEFAULT_URI}/email")),])
-                .respond_with(status_code(200).body("test-client-email")),
+                .respond_with(mds_ok().body("test-client-email")),
         );
         server.expect(
             Expectation::matching(all_of![
@@ -1574,11 +1576,12 @@ mod tests {
     async fn e2e_access_boundary() -> TestResult {
         use crate::credentials::tests::get_access_boundary_from_headers;
         use crate::mds::MDS_UNIVERSE_DOMAIN_URI;
+        use httptest::matchers::{key, not};
 
         let server = Server::run();
         server.expect(
             Expectation::matching(all_of![request::path(format!("{MDS_DEFAULT_URI}/token")),])
-                .respond_with(json_encoded(MDSTokenResponse {
+                .respond_with(mds_json(MDSTokenResponse {
                     access_token: "test-access-token".to_string(),
                     expires_in: None,
                     token_type: "Bearer".to_string(),
@@ -1586,7 +1589,7 @@ mod tests {
         );
         server.expect(
             Expectation::matching(all_of![request::path(format!("{MDS_DEFAULT_URI}/email")),])
-                .respond_with(status_code(200).body("test-client-email")),
+                .respond_with(mds_ok().body("test-sa@project.iam.gserviceaccount.com\n")),
         );
         server.expect(
             Expectation::matching(all_of![request::path(MDS_UNIVERSE_DOMAIN_URI),])
@@ -1596,9 +1599,10 @@ mod tests {
             Expectation::matching(all_of![
                 request::method_path(
                     "GET",
-                    "/v1/projects/-/serviceAccounts/test-client-email/allowedLocations"
+                    "/v1/projects/-/serviceAccounts/test-sa@project.iam.gserviceaccount.com/allowedLocations"
                 ),
                 request::headers(contains(("authorization", "Bearer test-access-token"))),
+                request::headers(not(contains(key(QUOTA_PROJECT_KEY)))),
             ])
             .respond_with(json_encoded(json!({
                 "locations": ["us-central1", "us-east1"],
@@ -1614,6 +1618,7 @@ mod tests {
 
         let creds = Builder::default()
             .with_endpoint(&endpoint)
+            .with_quota_project_id("test-quota-project")
             .maybe_iam_endpoint_override(Some(endpoint))
             .build_credentials()?;
 
@@ -1622,8 +1627,13 @@ mod tests {
 
         let headers = creds.headers(Extensions::new()).await?;
         let token = get_token_from_headers(headers.clone());
-        let access_boundary = get_access_boundary_from_headers(headers);
+        let access_boundary = get_access_boundary_from_headers(headers.clone());
+        let raw_headers = get_headers_from_cache(headers)?;
         assert!(token.is_some(), "should have some token: {token:?}");
+        assert_eq!(
+            raw_headers.get(QUOTA_PROJECT_KEY),
+            Some(&HeaderValue::from_static("test-quota-project"))
+        );
         assert_eq!(
             access_boundary.as_deref(),
             Some("0x1234"),

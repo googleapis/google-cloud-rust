@@ -105,13 +105,18 @@ pub(super) fn rpc_options(grpc_subchannel_count: usize) -> RequestOptions {
 }
 
 /// Retries transport errors and `UNAVAILABLE`, the retryable codes of the
-/// Pub/Sub service config for `Acknowledge` and `ModifyAckDeadline`.
+/// Pub/Sub service config for `Acknowledge` and `ModifyAckDeadline`, and
+/// errors raised before the request was sent, such as a connection that
+/// fails to open.
 #[derive(Debug)]
 struct SettleRetryPolicy;
 
 impl RetryPolicy for SettleRetryPolicy {
     fn on_error(&self, _state: &RetryState, error: Error) -> RetryResult {
-        if error.is_transport() || error.status().is_some_and(|s| s.code == Code::Unavailable) {
+        if error.is_transport()
+            || error.is_transient_and_before_rpc()
+            || error.status().is_some_and(|s| s.code == Code::Unavailable)
+        {
             RetryResult::Continue(error)
         } else {
             RetryResult::Permanent(error)
@@ -404,6 +409,13 @@ pub(super) mod tests {
                 RetryResult::Continue(_)
             ),
             "UNAVAILABLE should be retried"
+        );
+        assert!(
+            matches!(
+                retry.on_error(&state, Error::connect("tls handshake eof")),
+                RetryResult::Continue(_)
+            ),
+            "errors raised before the request was sent should be retried"
         );
         for code in [
             Code::InvalidArgument,

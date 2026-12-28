@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::format::DataFormat;
+use super::format::{DataFormat, RequestError};
 use crate::Result;
 use crate::model::{AppendRowsRequest, FinalizeWriteStreamResponse};
 use crate::write::generated::gapic_storage::client::BigQueryWrite;
@@ -48,7 +48,10 @@ where
         }
     }
 
-    pub(crate) fn append_request(&self, rows: F::Rows) -> AppendRowsRequest {
+    pub(crate) fn append_request(
+        &self,
+        rows: F::Rows,
+    ) -> std::result::Result<AppendRowsRequest, RequestError> {
         self.format.make_request(&self.write_stream, rows)
     }
 

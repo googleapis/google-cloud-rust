@@ -26,6 +26,7 @@ extern crate google_cloud_api;
 extern crate google_cloud_gax;
 extern crate google_cloud_longrunning;
 extern crate google_cloud_lro;
+extern crate google_cloud_rpc;
 extern crate serde;
 extern crate serde_json;
 extern crate serde_with;
@@ -81,7 +82,7 @@ impl wkt::message::Message for GetDefaultServiceAccountRequest {
 #[non_exhaustive]
 pub struct DefaultServiceAccount {
     /// Identifier. Format:
-    /// `projects/{project}/locations/{location}/defaultServiceAccount`
+    /// `projects/{project}/locations/{location}/defaultServiceAccount`.
     pub name: std::string::String,
 
     /// Output only. The email address of the service account identity that will be
@@ -1085,6 +1086,7 @@ impl Source {
     /// assert!(x.git_source().is_none());
     /// assert!(x.storage_source_manifest().is_none());
     /// assert!(x.connected_repository().is_none());
+    /// assert!(x.developer_connect_config().is_none());
     /// ```
     pub fn set_storage_source<
         T: std::convert::Into<std::boxed::Box<crate::model::StorageSource>>,
@@ -1124,6 +1126,7 @@ impl Source {
     /// assert!(x.git_source().is_none());
     /// assert!(x.storage_source_manifest().is_none());
     /// assert!(x.connected_repository().is_none());
+    /// assert!(x.developer_connect_config().is_none());
     /// ```
     pub fn set_repo_source<T: std::convert::Into<std::boxed::Box<crate::model::RepoSource>>>(
         mut self,
@@ -1160,6 +1163,7 @@ impl Source {
     /// assert!(x.repo_source().is_none());
     /// assert!(x.storage_source_manifest().is_none());
     /// assert!(x.connected_repository().is_none());
+    /// assert!(x.developer_connect_config().is_none());
     /// ```
     pub fn set_git_source<T: std::convert::Into<std::boxed::Box<crate::model::GitSource>>>(
         mut self,
@@ -1198,6 +1202,7 @@ impl Source {
     /// assert!(x.repo_source().is_none());
     /// assert!(x.git_source().is_none());
     /// assert!(x.connected_repository().is_none());
+    /// assert!(x.developer_connect_config().is_none());
     /// ```
     pub fn set_storage_source_manifest<
         T: std::convert::Into<std::boxed::Box<crate::model::StorageSourceManifest>>,
@@ -1240,6 +1245,7 @@ impl Source {
     /// assert!(x.repo_source().is_none());
     /// assert!(x.git_source().is_none());
     /// assert!(x.storage_source_manifest().is_none());
+    /// assert!(x.developer_connect_config().is_none());
     /// ```
     pub fn set_connected_repository<
         T: std::convert::Into<std::boxed::Box<crate::model::ConnectedRepository>>,
@@ -1249,6 +1255,49 @@ impl Source {
     ) -> Self {
         self.source =
             std::option::Option::Some(crate::model::source::Source::ConnectedRepository(v.into()));
+        self
+    }
+
+    /// The value of [source][crate::model::Source::source]
+    /// if it holds a `DeveloperConnectConfig`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn developer_connect_config(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::DeveloperConnectConfig>> {
+        #[allow(unreachable_patterns)]
+        self.source.as_ref().and_then(|v| match v {
+            crate::model::source::Source::DeveloperConnectConfig(v) => std::option::Option::Some(v),
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [source][crate::model::Source::source]
+    /// to hold a `DeveloperConnectConfig`.
+    ///
+    /// Note that all the setters affecting `source` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::Source;
+    /// use google_cloud_build_v1::model::DeveloperConnectConfig;
+    /// let x = Source::new().set_developer_connect_config(DeveloperConnectConfig::default()/* use setters */);
+    /// assert!(x.developer_connect_config().is_some());
+    /// assert!(x.storage_source().is_none());
+    /// assert!(x.repo_source().is_none());
+    /// assert!(x.git_source().is_none());
+    /// assert!(x.storage_source_manifest().is_none());
+    /// assert!(x.connected_repository().is_none());
+    /// ```
+    pub fn set_developer_connect_config<
+        T: std::convert::Into<std::boxed::Box<crate::model::DeveloperConnectConfig>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.source = std::option::Option::Some(
+            crate::model::source::Source::DeveloperConnectConfig(v.into()),
+        );
         self
     }
 }
@@ -1282,6 +1331,79 @@ pub mod source {
         /// Optional. If provided, get the source from this 2nd-gen Google Cloud
         /// Build repository resource.
         ConnectedRepository(std::boxed::Box<crate::model::ConnectedRepository>),
+        /// If provided, get the source from this Developer Connect config.
+        DeveloperConnectConfig(std::boxed::Box<crate::model::DeveloperConnectConfig>),
+    }
+}
+
+/// This config defines the location of a source through Developer Connect.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DeveloperConnectConfig {
+    /// Required. The Developer Connect Git repository link, formatted as
+    /// `projects/*/locations/*/connections/*/gitRepositoryLink/*`.
+    pub git_repository_link: std::string::String,
+
+    /// Required. Directory, relative to the source root, in which to run the
+    /// build.
+    pub dir: std::string::String,
+
+    /// Required. The revision to fetch from the Git repository such as a branch, a
+    /// tag, a commit SHA, or any Git ref.
+    pub revision: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl DeveloperConnectConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [git_repository_link][crate::model::DeveloperConnectConfig::git_repository_link].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeveloperConnectConfig;
+    /// let x = DeveloperConnectConfig::new().set_git_repository_link("example");
+    /// ```
+    pub fn set_git_repository_link<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.git_repository_link = v.into();
+        self
+    }
+
+    /// Sets the value of [dir][crate::model::DeveloperConnectConfig::dir].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeveloperConnectConfig;
+    /// let x = DeveloperConnectConfig::new().set_dir("example");
+    /// ```
+    pub fn set_dir<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.dir = v.into();
+        self
+    }
+
+    /// Sets the value of [revision][crate::model::DeveloperConnectConfig::revision].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeveloperConnectConfig;
+    /// let x = DeveloperConnectConfig::new().set_revision("example");
+    /// ```
+    pub fn set_revision<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.revision = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for DeveloperConnectConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.DeveloperConnectConfig"
     }
 }
 
@@ -1301,6 +1423,10 @@ pub struct BuiltImage {
 
     /// Output only. Path to the artifact in Artifact Registry.
     pub artifact_registry_package: std::string::String,
+
+    /// Output only. The OCI media type of the artifact. Non-OCI images, such as
+    /// Docker images, will have an unspecified value.
+    pub oci_media_type: crate::model::built_image::OCIMediaType,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
@@ -1382,11 +1508,170 @@ impl BuiltImage {
         self.artifact_registry_package = v.into();
         self
     }
+
+    /// Sets the value of [oci_media_type][crate::model::BuiltImage::oci_media_type].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BuiltImage;
+    /// use google_cloud_build_v1::model::built_image::OCIMediaType;
+    /// let x0 = BuiltImage::new().set_oci_media_type(OCIMediaType::ImageManifest);
+    /// let x1 = BuiltImage::new().set_oci_media_type(OCIMediaType::ImageIndex);
+    /// ```
+    pub fn set_oci_media_type<T: std::convert::Into<crate::model::built_image::OCIMediaType>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.oci_media_type = v.into();
+        self
+    }
 }
 
 impl wkt::message::Message for BuiltImage {
     fn typename() -> &'static str {
         "type.googleapis.com/google.devtools.cloudbuild.v1.BuiltImage"
+    }
+}
+
+/// Defines additional types related to [BuiltImage].
+pub mod built_image {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Possible values for the OCI media type of the artifact.
+    /// See <https://specs.opencontainers.org/image-spec/media-types/> for more
+    /// details.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum OCIMediaType {
+        /// Default value.
+        Unspecified,
+        /// The artifact is an image manifest, which represents a single image with
+        /// all its layers.
+        ImageManifest,
+        /// The artifact is an image index, which can contain a list of image
+        /// manifests.
+        ImageIndex,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [OCIMediaType::value] or
+        /// [OCIMediaType::name].
+        UnknownValue(oci_media_type::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod oci_media_type {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl OCIMediaType {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::ImageManifest => std::option::Option::Some(1),
+                Self::ImageIndex => std::option::Option::Some(2),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("OCI_MEDIA_TYPE_UNSPECIFIED"),
+                Self::ImageManifest => std::option::Option::Some("IMAGE_MANIFEST"),
+                Self::ImageIndex => std::option::Option::Some("IMAGE_INDEX"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for OCIMediaType {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for OCIMediaType {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for OCIMediaType {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::ImageManifest,
+                2 => Self::ImageIndex,
+                _ => Self::UnknownValue(oci_media_type::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for OCIMediaType {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "OCI_MEDIA_TYPE_UNSPECIFIED" => Self::Unspecified,
+                "IMAGE_MANIFEST" => Self::ImageManifest,
+                "IMAGE_INDEX" => Self::ImageIndex,
+                _ => Self::UnknownValue(oci_media_type::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for OCIMediaType {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::ImageManifest => serializer.serialize_i32(1),
+                Self::ImageIndex => serializer.serialize_i32(2),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for OCIMediaType {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<OCIMediaType>::new(
+                ".google.devtools.cloudbuild.v1.BuiltImage.OCIMediaType",
+            ))
+        }
     }
 }
 
@@ -1892,6 +2177,158 @@ impl wkt::message::Message for UploadedNpmPackage {
     }
 }
 
+/// A generic artifact uploaded to Artifact Registry using the GenericArtifact
+/// directive.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct UploadedGenericArtifact {
+    /// Output only. URI of the uploaded artifact. Ex:
+    /// projects/p1/locations/us/repositories/r1/packages/p1/versions/v1
+    pub uri: std::string::String,
+
+    /// Output only. The hash of the whole artifact.
+    pub artifact_fingerprint: std::option::Option<crate::model::FileHashes>,
+
+    /// Output only. The file hashes that make up the generic artifact.
+    pub file_hashes: std::collections::HashMap<std::string::String, crate::model::FileHashes>,
+
+    /// Output only. Stores timing information for pushing the specified artifact.
+    pub push_timing: std::option::Option<crate::model::TimeSpan>,
+
+    /// Output only. Path to the artifact in Artifact Registry.
+    pub artifact_registry_package: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl UploadedGenericArtifact {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [uri][crate::model::UploadedGenericArtifact::uri].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UploadedGenericArtifact;
+    /// let x = UploadedGenericArtifact::new().set_uri("example");
+    /// ```
+    pub fn set_uri<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.uri = v.into();
+        self
+    }
+
+    /// Sets the value of [artifact_fingerprint][crate::model::UploadedGenericArtifact::artifact_fingerprint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UploadedGenericArtifact;
+    /// use google_cloud_build_v1::model::FileHashes;
+    /// let x = UploadedGenericArtifact::new().set_artifact_fingerprint(FileHashes::default()/* use setters */);
+    /// ```
+    pub fn set_artifact_fingerprint<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::FileHashes>,
+    {
+        self.artifact_fingerprint = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [artifact_fingerprint][crate::model::UploadedGenericArtifact::artifact_fingerprint].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UploadedGenericArtifact;
+    /// use google_cloud_build_v1::model::FileHashes;
+    /// let x = UploadedGenericArtifact::new().set_or_clear_artifact_fingerprint(Some(FileHashes::default()/* use setters */));
+    /// let x = UploadedGenericArtifact::new().set_or_clear_artifact_fingerprint(None::<FileHashes>);
+    /// ```
+    pub fn set_or_clear_artifact_fingerprint<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::FileHashes>,
+    {
+        self.artifact_fingerprint = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [file_hashes][crate::model::UploadedGenericArtifact::file_hashes].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UploadedGenericArtifact;
+    /// use google_cloud_build_v1::model::FileHashes;
+    /// let x = UploadedGenericArtifact::new().set_file_hashes([
+    ///     ("key0", FileHashes::default()/* use setters */),
+    ///     ("key1", FileHashes::default()/* use (different) setters */),
+    /// ]);
+    /// ```
+    pub fn set_file_hashes<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<crate::model::FileHashes>,
+    {
+        use std::iter::Iterator;
+        self.file_hashes = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+
+    /// Sets the value of [push_timing][crate::model::UploadedGenericArtifact::push_timing].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UploadedGenericArtifact;
+    /// use google_cloud_build_v1::model::TimeSpan;
+    /// let x = UploadedGenericArtifact::new().set_push_timing(TimeSpan::default()/* use setters */);
+    /// ```
+    pub fn set_push_timing<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::TimeSpan>,
+    {
+        self.push_timing = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [push_timing][crate::model::UploadedGenericArtifact::push_timing].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UploadedGenericArtifact;
+    /// use google_cloud_build_v1::model::TimeSpan;
+    /// let x = UploadedGenericArtifact::new().set_or_clear_push_timing(Some(TimeSpan::default()/* use setters */));
+    /// let x = UploadedGenericArtifact::new().set_or_clear_push_timing(None::<TimeSpan>);
+    /// ```
+    pub fn set_or_clear_push_timing<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::TimeSpan>,
+    {
+        self.push_timing = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [artifact_registry_package][crate::model::UploadedGenericArtifact::artifact_registry_package].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UploadedGenericArtifact;
+    /// let x = UploadedGenericArtifact::new().set_artifact_registry_package("example");
+    /// ```
+    pub fn set_artifact_registry_package<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.artifact_registry_package = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for UploadedGenericArtifact {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.UploadedGenericArtifact"
+    }
+}
+
 /// A step in the build pipeline.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
@@ -2012,6 +2449,9 @@ pub struct BuildStep {
     /// for this build step. This option will override the global option
     /// in BuildOption.
     pub automap_substitutions: std::option::Option<bool>,
+
+    /// Declaration of results for this build step.
+    pub results: std::vec::Vec<crate::model::StepResult>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
@@ -2357,11 +2797,104 @@ impl BuildStep {
         self.automap_substitutions = v.map(|x| x.into());
         self
     }
+
+    /// Sets the value of [results][crate::model::BuildStep::results].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BuildStep;
+    /// use google_cloud_build_v1::model::StepResult;
+    /// let x = BuildStep::new()
+    ///     .set_results([
+    ///         StepResult::default()/* use setters */,
+    ///         StepResult::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_results<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::StepResult>,
+    {
+        use std::iter::Iterator;
+        self.results = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
 }
 
 impl wkt::message::Message for BuildStep {
     fn typename() -> &'static str {
         "type.googleapis.com/google.devtools.cloudbuild.v1.BuildStep"
+    }
+}
+
+/// StepResult is the declaration of a result for a build step.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct StepResult {
+    /// Required. The name of the result.
+    pub name: std::string::String,
+
+    /// Optional. The content of the attestation to be generated.
+    pub attestation_content: std::string::String,
+
+    /// Optional. The type of attestation to be generated.
+    pub attestation_type: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl StepResult {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::StepResult::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::StepResult;
+    /// let x = StepResult::new().set_name("example");
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [attestation_content][crate::model::StepResult::attestation_content].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::StepResult;
+    /// let x = StepResult::new().set_attestation_content("example");
+    /// ```
+    pub fn set_attestation_content<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.attestation_content = v.into();
+        self
+    }
+
+    /// Sets the value of [attestation_type][crate::model::StepResult::attestation_type].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::StepResult;
+    /// let x = StepResult::new().set_attestation_type("example");
+    /// ```
+    pub fn set_attestation_type<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.attestation_type = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for StepResult {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.StepResult"
     }
 }
 
@@ -2450,6 +2983,11 @@ pub struct Results {
     /// read-only and can't be substituted.
     pub build_step_outputs: std::vec::Vec<::bytes::Bytes>,
 
+    /// Results for build steps.
+    /// step_id -> <key, value>
+    pub build_step_results:
+        std::collections::HashMap<std::string::String, crate::model::BuildStepResults>,
+
     /// Time to push all non-container artifacts to Cloud Storage.
     pub artifact_timing: std::option::Option<crate::model::TimeSpan>,
 
@@ -2465,6 +3003,13 @@ pub struct Results {
 
     /// Npm packages uploaded to Artifact Registry at the end of the build.
     pub npm_packages: std::vec::Vec<crate::model::UploadedNpmPackage>,
+
+    /// Output only. Generic artifacts uploaded to Artifact Registry at the end of
+    /// the build.
+    pub generic_artifacts: std::vec::Vec<crate::model::UploadedGenericArtifact>,
+
+    /// Output only. Aggregated metrics for the build.
+    pub resource_usage: std::option::Option<crate::model::BuildResourceUsage>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
@@ -2557,6 +3102,28 @@ impl Results {
     {
         use std::iter::Iterator;
         self.build_step_outputs = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [build_step_results][crate::model::Results::build_step_results].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::Results;
+    /// use google_cloud_build_v1::model::BuildStepResults;
+    /// let x = Results::new().set_build_step_results([
+    ///     ("key0", BuildStepResults::default()/* use setters */),
+    ///     ("key1", BuildStepResults::default()/* use (different) setters */),
+    /// ]);
+    /// ```
+    pub fn set_build_step_results<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<crate::model::BuildStepResults>,
+    {
+        use std::iter::Iterator;
+        self.build_step_results = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
         self
     }
 
@@ -2680,11 +3247,232 @@ impl Results {
         self.npm_packages = v.into_iter().map(|i| i.into()).collect();
         self
     }
+
+    /// Sets the value of [generic_artifacts][crate::model::Results::generic_artifacts].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::Results;
+    /// use google_cloud_build_v1::model::UploadedGenericArtifact;
+    /// let x = Results::new()
+    ///     .set_generic_artifacts([
+    ///         UploadedGenericArtifact::default()/* use setters */,
+    ///         UploadedGenericArtifact::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_generic_artifacts<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::UploadedGenericArtifact>,
+    {
+        use std::iter::Iterator;
+        self.generic_artifacts = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [resource_usage][crate::model::Results::resource_usage].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::Results;
+    /// use google_cloud_build_v1::model::BuildResourceUsage;
+    /// let x = Results::new().set_resource_usage(BuildResourceUsage::default()/* use setters */);
+    /// ```
+    pub fn set_resource_usage<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::BuildResourceUsage>,
+    {
+        self.resource_usage = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [resource_usage][crate::model::Results::resource_usage].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::Results;
+    /// use google_cloud_build_v1::model::BuildResourceUsage;
+    /// let x = Results::new().set_or_clear_resource_usage(Some(BuildResourceUsage::default()/* use setters */));
+    /// let x = Results::new().set_or_clear_resource_usage(None::<BuildResourceUsage>);
+    /// ```
+    pub fn set_or_clear_resource_usage<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::BuildResourceUsage>,
+    {
+        self.resource_usage = v.map(|x| x.into());
+        self
+    }
 }
 
 impl wkt::message::Message for Results {
     fn typename() -> &'static str {
         "type.googleapis.com/google.devtools.cloudbuild.v1.Results"
+    }
+}
+
+/// Aggregated/summary metrics over the entire build lifecycle.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct BuildResourceUsage {
+    /// Output only. Total CPU execution time consumed across all cores during
+    /// build execution.
+    pub total_cpu_duration: std::option::Option<wkt::Duration>,
+
+    /// Output only. The average CPU utilization ratio across all vCPUs over the
+    /// duration of the build, expressed as a fraction in the range [0.0, 1.0].
+    pub average_cpu_utilization: f32,
+
+    /// Output only. The highest CPU utilization ratio across all vCPUs observed
+    /// over the duration of the build, expressed as a fraction in the range
+    /// [0.0, 1.0].
+    pub peak_cpu_utilization: f32,
+
+    /// Output only. The average memory utilization ratio over the duration of the
+    /// build, expressed as a fraction in the range [0.0, 1.0].
+    pub average_memory_utilization: f32,
+
+    /// Output only. The highest memory utilization ratio observed over the
+    /// duration of the build, expressed as a fraction in the range [0.0, 1.0].
+    pub peak_memory_utilization: f32,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl BuildResourceUsage {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [total_cpu_duration][crate::model::BuildResourceUsage::total_cpu_duration].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BuildResourceUsage;
+    /// use wkt::Duration;
+    /// let x = BuildResourceUsage::new().set_total_cpu_duration(Duration::default()/* use setters */);
+    /// ```
+    pub fn set_total_cpu_duration<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Duration>,
+    {
+        self.total_cpu_duration = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [total_cpu_duration][crate::model::BuildResourceUsage::total_cpu_duration].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BuildResourceUsage;
+    /// use wkt::Duration;
+    /// let x = BuildResourceUsage::new().set_or_clear_total_cpu_duration(Some(Duration::default()/* use setters */));
+    /// let x = BuildResourceUsage::new().set_or_clear_total_cpu_duration(None::<Duration>);
+    /// ```
+    pub fn set_or_clear_total_cpu_duration<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Duration>,
+    {
+        self.total_cpu_duration = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [average_cpu_utilization][crate::model::BuildResourceUsage::average_cpu_utilization].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BuildResourceUsage;
+    /// let x = BuildResourceUsage::new().set_average_cpu_utilization(42.0);
+    /// ```
+    pub fn set_average_cpu_utilization<T: std::convert::Into<f32>>(mut self, v: T) -> Self {
+        self.average_cpu_utilization = v.into();
+        self
+    }
+
+    /// Sets the value of [peak_cpu_utilization][crate::model::BuildResourceUsage::peak_cpu_utilization].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BuildResourceUsage;
+    /// let x = BuildResourceUsage::new().set_peak_cpu_utilization(42.0);
+    /// ```
+    pub fn set_peak_cpu_utilization<T: std::convert::Into<f32>>(mut self, v: T) -> Self {
+        self.peak_cpu_utilization = v.into();
+        self
+    }
+
+    /// Sets the value of [average_memory_utilization][crate::model::BuildResourceUsage::average_memory_utilization].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BuildResourceUsage;
+    /// let x = BuildResourceUsage::new().set_average_memory_utilization(42.0);
+    /// ```
+    pub fn set_average_memory_utilization<T: std::convert::Into<f32>>(mut self, v: T) -> Self {
+        self.average_memory_utilization = v.into();
+        self
+    }
+
+    /// Sets the value of [peak_memory_utilization][crate::model::BuildResourceUsage::peak_memory_utilization].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BuildResourceUsage;
+    /// let x = BuildResourceUsage::new().set_peak_memory_utilization(42.0);
+    /// ```
+    pub fn set_peak_memory_utilization<T: std::convert::Into<f32>>(mut self, v: T) -> Self {
+        self.peak_memory_utilization = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for BuildResourceUsage {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.BuildResourceUsage"
+    }
+}
+
+/// Results for a build step.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct BuildStepResults {
+    /// Results for a build step.
+    pub results: std::collections::HashMap<std::string::String, std::string::String>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl BuildStepResults {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [results][crate::model::BuildStepResults::results].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BuildStepResults;
+    /// let x = BuildStepResults::new().set_results([
+    ///     ("key0", "abc"),
+    ///     ("key1", "xyz"),
+    /// ]);
+    /// ```
+    pub fn set_results<T, K, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = (K, V)>,
+        K: std::convert::Into<std::string::String>,
+        V: std::convert::Into<std::string::String>,
+    {
+        use std::iter::Iterator;
+        self.results = v.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for BuildStepResults {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.BuildStepResults"
     }
 }
 
@@ -4350,6 +5138,7 @@ impl Dependency {
     /// let x = Dependency::new().set_empty(true);
     /// assert!(x.empty().is_some());
     /// assert!(x.git_source().is_none());
+    /// assert!(x.generic_artifact().is_none());
     /// ```
     pub fn set_empty<T: std::convert::Into<bool>>(mut self, v: T) -> Self {
         self.dep = std::option::Option::Some(crate::model::dependency::Dep::Empty(v.into()));
@@ -4382,6 +5171,7 @@ impl Dependency {
     /// let x = Dependency::new().set_git_source(GitSourceDependency::default()/* use setters */);
     /// assert!(x.git_source().is_some());
     /// assert!(x.empty().is_none());
+    /// assert!(x.generic_artifact().is_none());
     /// ```
     pub fn set_git_source<
         T: std::convert::Into<std::boxed::Box<crate::model::dependency::GitSourceDependency>>,
@@ -4390,6 +5180,46 @@ impl Dependency {
         v: T,
     ) -> Self {
         self.dep = std::option::Option::Some(crate::model::dependency::Dep::GitSource(v.into()));
+        self
+    }
+
+    /// The value of [dep][crate::model::Dependency::dep]
+    /// if it holds a `GenericArtifact`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn generic_artifact(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::dependency::GenericArtifactDependency>>
+    {
+        #[allow(unreachable_patterns)]
+        self.dep.as_ref().and_then(|v| match v {
+            crate::model::dependency::Dep::GenericArtifact(v) => std::option::Option::Some(v),
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [dep][crate::model::Dependency::dep]
+    /// to hold a `GenericArtifact`.
+    ///
+    /// Note that all the setters affecting `dep` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::Dependency;
+    /// use google_cloud_build_v1::model::dependency::GenericArtifactDependency;
+    /// let x = Dependency::new().set_generic_artifact(GenericArtifactDependency::default()/* use setters */);
+    /// assert!(x.generic_artifact().is_some());
+    /// assert!(x.empty().is_none());
+    /// assert!(x.git_source().is_none());
+    /// ```
+    pub fn set_generic_artifact<
+        T: std::convert::Into<std::boxed::Box<crate::model::dependency::GenericArtifactDependency>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.dep =
+            std::option::Option::Some(crate::model::dependency::Dep::GenericArtifact(v.into()));
         self
     }
 }
@@ -4404,6 +5234,58 @@ impl wkt::message::Message for Dependency {
 pub mod dependency {
     #[allow(unused_imports)]
     use super::*;
+
+    /// Represents a generic artifact as a build dependency.
+    #[derive(Clone, Default, PartialEq)]
+    #[non_exhaustive]
+    pub struct GenericArtifactDependency {
+        /// Required. The location to download the artifact files from. Ex:
+        /// projects/p1/locations/us/repositories/r1/packages/p1/versions/v1
+        pub resource: std::string::String,
+
+        /// Optional. Where the artifact files should be placed on the worker.
+        /// Required when specified in `Build.dependencies`.
+        pub dest_path: std::string::String,
+
+        pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+    }
+
+    impl GenericArtifactDependency {
+        /// Creates a new default instance.
+        pub fn new() -> Self {
+            std::default::Default::default()
+        }
+
+        /// Sets the value of [resource][crate::model::dependency::GenericArtifactDependency::resource].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_build_v1::model::dependency::GenericArtifactDependency;
+        /// let x = GenericArtifactDependency::new().set_resource("example");
+        /// ```
+        pub fn set_resource<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+            self.resource = v.into();
+            self
+        }
+
+        /// Sets the value of [dest_path][crate::model::dependency::GenericArtifactDependency::dest_path].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_build_v1::model::dependency::GenericArtifactDependency;
+        /// let x = GenericArtifactDependency::new().set_dest_path("example");
+        /// ```
+        pub fn set_dest_path<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+            self.dest_path = v.into();
+            self
+        }
+    }
+
+    impl wkt::message::Message for GenericArtifactDependency {
+        fn typename() -> &'static str {
+            "type.googleapis.com/google.devtools.cloudbuild.v1.Dependency.GenericArtifactDependency"
+        }
+    }
 
     /// Represents a git repository as a build dependency.
     #[derive(Clone, Default, PartialEq)]
@@ -4684,6 +5566,8 @@ pub mod dependency {
         Empty(bool),
         /// Represents a git repository as a build dependency.
         GitSource(std::boxed::Box<crate::model::dependency::GitSourceDependency>),
+        /// Represents a generic artifact as a build dependency.
+        GenericArtifact(std::boxed::Box<crate::model::dependency::GenericArtifactDependency>),
     }
 }
 
@@ -4854,6 +5738,22 @@ pub struct Artifacts {
     /// If any packages fail to be pushed, the build is marked FAILURE.
     pub npm_packages: std::vec::Vec<crate::model::artifacts::NpmPackage>,
 
+    /// Optional. A list of OCI images to be uploaded to Artifact Registry upon
+    /// successful completion of all build steps.
+    ///
+    /// OCI images in the specified paths will be uploaded
+    /// to the specified Artifact Registry repository using the builder service
+    /// account's credentials.
+    ///
+    /// If any images fail to be pushed, the build is marked FAILURE.
+    pub oci: std::vec::Vec<crate::model::artifacts::Oci>,
+
+    /// Optional. A list of generic artifacts to be uploaded to Artifact Registry
+    /// upon successful completion of all build steps.
+    ///
+    /// If any artifacts fail to be pushed, the build is marked FAILURE.
+    pub generic_artifacts: std::vec::Vec<crate::model::artifacts::GenericArtifact>,
+
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
@@ -5000,6 +5900,50 @@ impl Artifacts {
         self.npm_packages = v.into_iter().map(|i| i.into()).collect();
         self
     }
+
+    /// Sets the value of [oci][crate::model::Artifacts::oci].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::Artifacts;
+    /// use google_cloud_build_v1::model::artifacts::Oci;
+    /// let x = Artifacts::new()
+    ///     .set_oci([
+    ///         Oci::default()/* use setters */,
+    ///         Oci::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_oci<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::artifacts::Oci>,
+    {
+        use std::iter::Iterator;
+        self.oci = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [generic_artifacts][crate::model::Artifacts::generic_artifacts].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::Artifacts;
+    /// use google_cloud_build_v1::model::artifacts::GenericArtifact;
+    /// let x = Artifacts::new()
+    ///     .set_generic_artifacts([
+    ///         GenericArtifact::default()/* use setters */,
+    ///         GenericArtifact::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_generic_artifacts<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::artifacts::GenericArtifact>,
+    {
+        use std::iter::Iterator;
+        self.generic_artifacts = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
 }
 
 impl wkt::message::Message for Artifacts {
@@ -5142,6 +6086,12 @@ pub mod artifacts {
         /// Registry.
         pub version: std::string::String,
 
+        /// Optional. Path to a folder containing the files to upload to Artifact
+        /// Registry. This can be either an absolute path, e.g.
+        /// `/workspace/my-app/target/`, or a relative path from /workspace, e.g.
+        /// `my-app/target/`. This field is mutually exclusive with the `path` field.
+        pub deploy_folder: std::string::String,
+
         pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
     }
 
@@ -5208,6 +6158,21 @@ pub mod artifacts {
         /// ```
         pub fn set_version<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
             self.version = v.into();
+            self
+        }
+
+        /// Sets the value of [deploy_folder][crate::model::artifacts::MavenArtifact::deploy_folder].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_build_v1::model::artifacts::MavenArtifact;
+        /// let x = MavenArtifact::new().set_deploy_folder("example");
+        /// ```
+        pub fn set_deploy_folder<T: std::convert::Into<std::string::String>>(
+            mut self,
+            v: T,
+        ) -> Self {
+            self.deploy_folder = v.into();
             self
         }
     }
@@ -5474,6 +6439,139 @@ pub mod artifacts {
     impl wkt::message::Message for NpmPackage {
         fn typename() -> &'static str {
             "type.googleapis.com/google.devtools.cloudbuild.v1.Artifacts.NpmPackage"
+        }
+    }
+
+    /// OCI image to upload to Artifact Registry upon successful completion of all
+    /// build steps.
+    #[derive(Clone, Default, PartialEq)]
+    #[non_exhaustive]
+    pub struct Oci {
+        /// Required. Path on the local file system where to find the container to
+        /// upload. e.g. /workspace/my-image.tar
+        pub file: std::string::String,
+
+        /// Required. Registry path to upload the container to.
+        /// e.g. us-east1-docker.pkg.dev/my-project/my-repo/my-image
+        pub registry_path: std::string::String,
+
+        /// Optional. Tags to apply to the uploaded image.
+        /// e.g. latest, 1.0.0
+        pub tags: std::vec::Vec<std::string::String>,
+
+        pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+    }
+
+    impl Oci {
+        /// Creates a new default instance.
+        pub fn new() -> Self {
+            std::default::Default::default()
+        }
+
+        /// Sets the value of [file][crate::model::artifacts::Oci::file].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_build_v1::model::artifacts::Oci;
+        /// let x = Oci::new().set_file("example");
+        /// ```
+        pub fn set_file<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+            self.file = v.into();
+            self
+        }
+
+        /// Sets the value of [registry_path][crate::model::artifacts::Oci::registry_path].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_build_v1::model::artifacts::Oci;
+        /// let x = Oci::new().set_registry_path("example");
+        /// ```
+        pub fn set_registry_path<T: std::convert::Into<std::string::String>>(
+            mut self,
+            v: T,
+        ) -> Self {
+            self.registry_path = v.into();
+            self
+        }
+
+        /// Sets the value of [tags][crate::model::artifacts::Oci::tags].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_build_v1::model::artifacts::Oci;
+        /// let x = Oci::new().set_tags(["a", "b", "c"]);
+        /// ```
+        pub fn set_tags<T, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = V>,
+            V: std::convert::Into<std::string::String>,
+        {
+            use std::iter::Iterator;
+            self.tags = v.into_iter().map(|i| i.into()).collect();
+            self
+        }
+    }
+
+    impl wkt::message::Message for Oci {
+        fn typename() -> &'static str {
+            "type.googleapis.com/google.devtools.cloudbuild.v1.Artifacts.Oci"
+        }
+    }
+
+    /// Generic artifact to upload to Artifact Registry upon successful completion
+    /// of all build steps.
+    #[derive(Clone, Default, PartialEq)]
+    #[non_exhaustive]
+    pub struct GenericArtifact {
+        /// Required. Registry path to upload the generic artifact to, in the form
+        /// projects/$PROJECT/locations/$LOCATION/repositories/$REPO/packages/$PACKAGE/versions/$VERSION
+        pub registry_path: std::string::String,
+
+        /// Required. Path to the generic artifact in the build's workspace to be
+        /// uploaded to Artifact Registry.
+        pub folder: std::string::String,
+
+        pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+    }
+
+    impl GenericArtifact {
+        /// Creates a new default instance.
+        pub fn new() -> Self {
+            std::default::Default::default()
+        }
+
+        /// Sets the value of [registry_path][crate::model::artifacts::GenericArtifact::registry_path].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_build_v1::model::artifacts::GenericArtifact;
+        /// let x = GenericArtifact::new().set_registry_path("example");
+        /// ```
+        pub fn set_registry_path<T: std::convert::Into<std::string::String>>(
+            mut self,
+            v: T,
+        ) -> Self {
+            self.registry_path = v.into();
+            self
+        }
+
+        /// Sets the value of [folder][crate::model::artifacts::GenericArtifact::folder].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_build_v1::model::artifacts::GenericArtifact;
+        /// let x = GenericArtifact::new().set_folder("example");
+        /// ```
+        pub fn set_folder<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+            self.folder = v.into();
+            self
+        }
+    }
+
+    impl wkt::message::Message for GenericArtifact {
+        fn typename() -> &'static str {
+            "type.googleapis.com/google.devtools.cloudbuild.v1.Artifacts.GenericArtifact"
         }
     }
 }
@@ -6005,6 +7103,8 @@ pub mod hash {
         GoModuleH1,
         /// Use a sha512 hash.
         Sha512,
+        /// Use a dirsum_sha256 hash.
+        DirsumSha256,
         /// If set, the enum was initialized with an unknown value.
         ///
         /// Applications can examine the value using [HashType::value] or
@@ -6032,6 +7132,7 @@ pub mod hash {
                 Self::Md5 => std::option::Option::Some(2),
                 Self::GoModuleH1 => std::option::Option::Some(3),
                 Self::Sha512 => std::option::Option::Some(4),
+                Self::DirsumSha256 => std::option::Option::Some(5),
                 Self::UnknownValue(u) => u.0.value(),
             }
         }
@@ -6047,6 +7148,7 @@ pub mod hash {
                 Self::Md5 => std::option::Option::Some("MD5"),
                 Self::GoModuleH1 => std::option::Option::Some("GO_MODULE_H1"),
                 Self::Sha512 => std::option::Option::Some("SHA512"),
+                Self::DirsumSha256 => std::option::Option::Some("DIRSUM_SHA256"),
                 Self::UnknownValue(u) => u.0.name(),
             }
         }
@@ -6073,6 +7175,7 @@ pub mod hash {
                 2 => Self::Md5,
                 3 => Self::GoModuleH1,
                 4 => Self::Sha512,
+                5 => Self::DirsumSha256,
                 _ => Self::UnknownValue(hash_type::UnknownValue(
                     wkt::internal::UnknownEnumValue::Integer(value),
                 )),
@@ -6089,6 +7192,7 @@ pub mod hash {
                 "MD5" => Self::Md5,
                 "GO_MODULE_H1" => Self::GoModuleH1,
                 "SHA512" => Self::Sha512,
+                "DIRSUM_SHA256" => Self::DirsumSha256,
                 _ => Self::UnknownValue(hash_type::UnknownValue(
                     wkt::internal::UnknownEnumValue::String(value.to_string()),
                 )),
@@ -6107,6 +7211,7 @@ pub mod hash {
                 Self::Md5 => serializer.serialize_i32(2),
                 Self::GoModuleH1 => serializer.serialize_i32(3),
                 Self::Sha512 => serializer.serialize_i32(4),
+                Self::DirsumSha256 => serializer.serialize_i32(5),
                 Self::UnknownValue(u) => u.0.serialize(serializer),
             }
         }
@@ -7598,6 +8703,7 @@ impl GitRepoSource {
     /// # let config_id = "config_id";
     /// let x = GitRepoSource::new().set_github_enterprise_config(format!("projects/{project_id}/githubEnterpriseConfigs/{config_id}"));
     /// assert!(x.github_enterprise_config().is_some());
+    /// assert!(x.bitbucket_server_config().is_none());
     /// ```
     pub fn set_github_enterprise_config<T: std::convert::Into<std::string::String>>(
         mut self,
@@ -7605,6 +8711,45 @@ impl GitRepoSource {
     ) -> Self {
         self.enterprise_config = std::option::Option::Some(
             crate::model::git_repo_source::EnterpriseConfig::GithubEnterpriseConfig(v.into()),
+        );
+        self
+    }
+
+    /// The value of [enterprise_config][crate::model::GitRepoSource::enterprise_config]
+    /// if it holds a `BitbucketServerConfig`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn bitbucket_server_config(&self) -> std::option::Option<&std::string::String> {
+        #[allow(unreachable_patterns)]
+        self.enterprise_config.as_ref().and_then(|v| match v {
+            crate::model::git_repo_source::EnterpriseConfig::BitbucketServerConfig(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [enterprise_config][crate::model::GitRepoSource::enterprise_config]
+    /// to hold a `BitbucketServerConfig`.
+    ///
+    /// Note that all the setters affecting `enterprise_config` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::GitRepoSource;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let config_id = "config_id";
+    /// let x = GitRepoSource::new().set_bitbucket_server_config(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}"));
+    /// assert!(x.bitbucket_server_config().is_some());
+    /// assert!(x.github_enterprise_config().is_none());
+    /// ```
+    pub fn set_bitbucket_server_config<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.enterprise_config = std::option::Option::Some(
+            crate::model::git_repo_source::EnterpriseConfig::BitbucketServerConfig(v.into()),
         );
         self
     }
@@ -7641,6 +8786,10 @@ pub mod git_repo_source {
         /// `projects/{project}/locations/{location}/githubEnterpriseConfigs/{id}`.
         /// `projects/{project}/githubEnterpriseConfigs/{id}`.
         GithubEnterpriseConfig(std::string::String),
+        /// The full resource name of the bitbucket server config.
+        /// Format:
+        /// `projects/{project}/locations/{location}/bitbucketServerConfigs/{id}`.
+        BitbucketServerConfig(std::string::String),
     }
 }
 
@@ -7835,6 +8984,7 @@ impl GitFileSource {
     /// # let config_id = "config_id";
     /// let x = GitFileSource::new().set_github_enterprise_config(format!("projects/{project_id}/githubEnterpriseConfigs/{config_id}"));
     /// assert!(x.github_enterprise_config().is_some());
+    /// assert!(x.bitbucket_server_config().is_none());
     /// ```
     pub fn set_github_enterprise_config<T: std::convert::Into<std::string::String>>(
         mut self,
@@ -7842,6 +8992,45 @@ impl GitFileSource {
     ) -> Self {
         self.enterprise_config = std::option::Option::Some(
             crate::model::git_file_source::EnterpriseConfig::GithubEnterpriseConfig(v.into()),
+        );
+        self
+    }
+
+    /// The value of [enterprise_config][crate::model::GitFileSource::enterprise_config]
+    /// if it holds a `BitbucketServerConfig`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn bitbucket_server_config(&self) -> std::option::Option<&std::string::String> {
+        #[allow(unreachable_patterns)]
+        self.enterprise_config.as_ref().and_then(|v| match v {
+            crate::model::git_file_source::EnterpriseConfig::BitbucketServerConfig(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [enterprise_config][crate::model::GitFileSource::enterprise_config]
+    /// to hold a `BitbucketServerConfig`.
+    ///
+    /// Note that all the setters affecting `enterprise_config` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::GitFileSource;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let config_id = "config_id";
+    /// let x = GitFileSource::new().set_bitbucket_server_config(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}"));
+    /// assert!(x.bitbucket_server_config().is_some());
+    /// assert!(x.github_enterprise_config().is_none());
+    /// ```
+    pub fn set_bitbucket_server_config<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.enterprise_config = std::option::Option::Some(
+            crate::model::git_file_source::EnterpriseConfig::BitbucketServerConfig(v.into()),
         );
         self
     }
@@ -7889,6 +9078,8 @@ pub mod git_file_source {
         BitbucketServer,
         /// A GitLab-hosted repo.
         Gitlab,
+        /// A Bitbucket Cloud-hosted repo.
+        BitbucketCloud,
         /// If set, the enum was initialized with an unknown value.
         ///
         /// Applications can examine the value using [RepoType::value] or
@@ -7916,6 +9107,7 @@ pub mod git_file_source {
                 Self::Github => std::option::Option::Some(2),
                 Self::BitbucketServer => std::option::Option::Some(3),
                 Self::Gitlab => std::option::Option::Some(4),
+                Self::BitbucketCloud => std::option::Option::Some(5),
                 Self::UnknownValue(u) => u.0.value(),
             }
         }
@@ -7933,6 +9125,7 @@ pub mod git_file_source {
                 Self::Github => std::option::Option::Some("GITHUB"),
                 Self::BitbucketServer => std::option::Option::Some("BITBUCKET_SERVER"),
                 Self::Gitlab => std::option::Option::Some("GITLAB"),
+                Self::BitbucketCloud => std::option::Option::Some("BITBUCKET_CLOUD"),
                 Self::UnknownValue(u) => u.0.name(),
             }
         }
@@ -7959,6 +9152,7 @@ pub mod git_file_source {
                 2 => Self::Github,
                 3 => Self::BitbucketServer,
                 4 => Self::Gitlab,
+                5 => Self::BitbucketCloud,
                 _ => Self::UnknownValue(repo_type::UnknownValue(
                     wkt::internal::UnknownEnumValue::Integer(value),
                 )),
@@ -7975,6 +9169,7 @@ pub mod git_file_source {
                 "GITHUB" => Self::Github,
                 "BITBUCKET_SERVER" => Self::BitbucketServer,
                 "GITLAB" => Self::Gitlab,
+                "BITBUCKET_CLOUD" => Self::BitbucketCloud,
                 _ => Self::UnknownValue(repo_type::UnknownValue(
                     wkt::internal::UnknownEnumValue::String(value.to_string()),
                 )),
@@ -7993,6 +9188,7 @@ pub mod git_file_source {
                 Self::Github => serializer.serialize_i32(2),
                 Self::BitbucketServer => serializer.serialize_i32(3),
                 Self::Gitlab => serializer.serialize_i32(4),
+                Self::BitbucketCloud => serializer.serialize_i32(5),
                 Self::UnknownValue(u) => u.0.serialize(serializer),
             }
         }
@@ -8030,6 +9226,10 @@ pub mod git_file_source {
         /// `projects/{project}/locations/{location}/githubEnterpriseConfigs/{id}`.
         /// `projects/{project}/githubEnterpriseConfigs/{id}`.
         GithubEnterpriseConfig(std::string::String),
+        /// The full resource name of the bitbucket server config.
+        /// Format:
+        /// `projects/{project}/locations/{location}/bitbucketServerConfigs/{id}`.
+        BitbucketServerConfig(std::string::String),
     }
 }
 
@@ -8083,6 +9283,11 @@ pub struct BuildTrigger {
     /// creates a build whenever a webhook is sent to a trigger's webhook URL.
     pub webhook_config: std::option::Option<crate::model::WebhookConfig>,
 
+    /// BitbucketServerTriggerConfig describes the configuration of a trigger that
+    /// creates a build whenever a Bitbucket Server event is received.
+    pub bitbucket_server_trigger_config:
+        std::option::Option<crate::model::BitbucketServerTriggerConfig>,
+
     /// Output only. Time when the trigger was created.
     pub create_time: std::option::Option<wkt::Timestamp>,
 
@@ -8114,9 +9319,6 @@ pub struct BuildTrigger {
     /// then we do not trigger a build.
     pub included_files: std::vec::Vec<std::string::String>,
 
-    /// Optional. A Common Expression Language string.
-    pub filter: std::string::String,
-
     /// The repo and ref of the repository from which to build. This field
     /// is used only for those triggers that do not respond to SCM events.
     /// Triggers that respond to such events build source at whatever commit
@@ -8129,17 +9331,36 @@ pub struct BuildTrigger {
     /// BuildTrigger.
     pub approval_config: std::option::Option<crate::model::ApprovalConfig>,
 
+    /// A Common Expression Language string.
+    pub filter: std::string::String,
+
     /// The service account used for all user-controlled operations including
     /// UpdateBuildTrigger, RunBuildTrigger, CreateBuild, and CancelBuild.
     /// If no service account is set and the legacy Cloud Build service account
-    /// (`[PROJECT_NUM]@cloudbuild.gserviceaccount.com`) is the default for the
+    /// ([PROJECT_NUM]@cloudbuild.gserviceaccount.com) is the default for the
     /// project then it will be used instead.
     /// Format: `projects/{PROJECT_ID}/serviceAccounts/{ACCOUNT_ID_OR_EMAIL}`
     pub service_account: std::string::String,
 
+    /// EventType allows the user to explicitly set the type of event
+    /// to which this BuildTrigger should respond. This field will be validated
+    /// against the rest of the configuration if it is set.
+    pub event_type: crate::model::EventType,
+
+    /// If set to INCLUDE_BUILD_LOGS_WITH_STATUS, log url will be shown on GitHub
+    /// page when build status is final. Setting this field to
+    /// INCLUDE_BUILD_LOGS_WITH_STATUS for non GitHub triggers results in
+    /// INVALID_ARGUMENT error.
+    pub include_build_logs: crate::model::build_trigger::IncludeBuildLogs,
+
     /// The configuration of a trigger that creates a build whenever an event from
     /// Repo API is received.
     pub repository_event_config: std::option::Option<crate::model::RepositoryEventConfig>,
+
+    /// Optional. The configuration of a trigger that creates a build whenever an
+    /// event from the DeveloperConnect API is received.
+    pub developer_connect_event_config:
+        std::option::Option<crate::model::DeveloperConnectEventConfig>,
 
     /// Template describing the Build request to make when the trigger is matched.
     /// At least one of the template fields must be provided.
@@ -8353,6 +9574,42 @@ impl BuildTrigger {
         self
     }
 
+    /// Sets the value of [bitbucket_server_trigger_config][crate::model::BuildTrigger::bitbucket_server_trigger_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BuildTrigger;
+    /// use google_cloud_build_v1::model::BitbucketServerTriggerConfig;
+    /// let x = BuildTrigger::new().set_bitbucket_server_trigger_config(BitbucketServerTriggerConfig::default()/* use setters */);
+    /// ```
+    pub fn set_bitbucket_server_trigger_config<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::BitbucketServerTriggerConfig>,
+    {
+        self.bitbucket_server_trigger_config = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [bitbucket_server_trigger_config][crate::model::BuildTrigger::bitbucket_server_trigger_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BuildTrigger;
+    /// use google_cloud_build_v1::model::BitbucketServerTriggerConfig;
+    /// let x = BuildTrigger::new().set_or_clear_bitbucket_server_trigger_config(Some(BitbucketServerTriggerConfig::default()/* use setters */));
+    /// let x = BuildTrigger::new().set_or_clear_bitbucket_server_trigger_config(None::<BitbucketServerTriggerConfig>);
+    /// ```
+    pub fn set_or_clear_bitbucket_server_trigger_config<T>(
+        mut self,
+        v: std::option::Option<T>,
+    ) -> Self
+    where
+        T: std::convert::Into<crate::model::BitbucketServerTriggerConfig>,
+    {
+        self.bitbucket_server_trigger_config = v.map(|x| x.into());
+        self
+    }
+
     /// Sets the value of [create_time][crate::model::BuildTrigger::create_time].
     ///
     /// # Example
@@ -8453,18 +9710,6 @@ impl BuildTrigger {
         self
     }
 
-    /// Sets the value of [filter][crate::model::BuildTrigger::filter].
-    ///
-    /// # Example
-    /// ```ignore,no_run
-    /// # use google_cloud_build_v1::model::BuildTrigger;
-    /// let x = BuildTrigger::new().set_filter("example");
-    /// ```
-    pub fn set_filter<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
-        self.filter = v.into();
-        self
-    }
-
     /// Sets the value of [source_to_build][crate::model::BuildTrigger::source_to_build].
     ///
     /// # Example
@@ -8531,6 +9776,18 @@ impl BuildTrigger {
         self
     }
 
+    /// Sets the value of [filter][crate::model::BuildTrigger::filter].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BuildTrigger;
+    /// let x = BuildTrigger::new().set_filter("example");
+    /// ```
+    pub fn set_filter<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.filter = v.into();
+        self
+    }
+
     /// Sets the value of [service_account][crate::model::BuildTrigger::service_account].
     ///
     /// # Example
@@ -8540,6 +9797,39 @@ impl BuildTrigger {
     /// ```
     pub fn set_service_account<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
         self.service_account = v.into();
+        self
+    }
+
+    /// Sets the value of [event_type][crate::model::BuildTrigger::event_type].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BuildTrigger;
+    /// use google_cloud_build_v1::model::EventType;
+    /// let x0 = BuildTrigger::new().set_event_type(EventType::Repo);
+    /// let x1 = BuildTrigger::new().set_event_type(EventType::Webhook);
+    /// let x2 = BuildTrigger::new().set_event_type(EventType::Pubsub);
+    /// ```
+    pub fn set_event_type<T: std::convert::Into<crate::model::EventType>>(mut self, v: T) -> Self {
+        self.event_type = v.into();
+        self
+    }
+
+    /// Sets the value of [include_build_logs][crate::model::BuildTrigger::include_build_logs].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BuildTrigger;
+    /// use google_cloud_build_v1::model::build_trigger::IncludeBuildLogs;
+    /// let x0 = BuildTrigger::new().set_include_build_logs(IncludeBuildLogs::WithStatus);
+    /// ```
+    pub fn set_include_build_logs<
+        T: std::convert::Into<crate::model::build_trigger::IncludeBuildLogs>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.include_build_logs = v.into();
         self
     }
 
@@ -8573,6 +9863,42 @@ impl BuildTrigger {
         T: std::convert::Into<crate::model::RepositoryEventConfig>,
     {
         self.repository_event_config = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [developer_connect_event_config][crate::model::BuildTrigger::developer_connect_event_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BuildTrigger;
+    /// use google_cloud_build_v1::model::DeveloperConnectEventConfig;
+    /// let x = BuildTrigger::new().set_developer_connect_event_config(DeveloperConnectEventConfig::default()/* use setters */);
+    /// ```
+    pub fn set_developer_connect_event_config<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::DeveloperConnectEventConfig>,
+    {
+        self.developer_connect_event_config = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [developer_connect_event_config][crate::model::BuildTrigger::developer_connect_event_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BuildTrigger;
+    /// use google_cloud_build_v1::model::DeveloperConnectEventConfig;
+    /// let x = BuildTrigger::new().set_or_clear_developer_connect_event_config(Some(DeveloperConnectEventConfig::default()/* use setters */));
+    /// let x = BuildTrigger::new().set_or_clear_developer_connect_event_config(None::<DeveloperConnectEventConfig>);
+    /// ```
+    pub fn set_or_clear_developer_connect_event_config<T>(
+        mut self,
+        v: std::option::Option<T>,
+    ) -> Self
+    where
+        T: std::convert::Into<crate::model::DeveloperConnectEventConfig>,
+    {
+        self.developer_connect_event_config = v.map(|x| x.into());
         self
     }
 
@@ -8755,6 +10081,131 @@ impl wkt::message::Message for BuildTrigger {
 pub mod build_trigger {
     #[allow(unused_imports)]
     use super::*;
+
+    /// The options of enabling showing build logs on GitHub.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum IncludeBuildLogs {
+        /// Build logs will not be shown on GitHub.
+        Unspecified,
+        /// Build logs will be shown on GitHub.
+        WithStatus,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [IncludeBuildLogs::value] or
+        /// [IncludeBuildLogs::name].
+        UnknownValue(include_build_logs::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod include_build_logs {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl IncludeBuildLogs {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::WithStatus => std::option::Option::Some(1),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("INCLUDE_BUILD_LOGS_UNSPECIFIED"),
+                Self::WithStatus => std::option::Option::Some("INCLUDE_BUILD_LOGS_WITH_STATUS"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for IncludeBuildLogs {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for IncludeBuildLogs {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for IncludeBuildLogs {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::WithStatus,
+                _ => Self::UnknownValue(include_build_logs::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for IncludeBuildLogs {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "INCLUDE_BUILD_LOGS_UNSPECIFIED" => Self::Unspecified,
+                "INCLUDE_BUILD_LOGS_WITH_STATUS" => Self::WithStatus,
+                _ => Self::UnknownValue(include_build_logs::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for IncludeBuildLogs {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::WithStatus => serializer.serialize_i32(1),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for IncludeBuildLogs {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<IncludeBuildLogs>::new(
+                ".google.devtools.cloudbuild.v1.BuildTrigger.IncludeBuildLogs",
+            ))
+        }
+    }
 
     /// Template describing the Build request to make when the trigger is matched.
     /// At least one of the template fields must be provided.
@@ -8972,6 +10423,10 @@ pub mod repository_event_config {
         GithubEnterprise,
         /// The SCM repo is GITLAB Enterprise.
         GitlabEnterprise,
+        /// The SCM repo is BITBUCKET Data Center.
+        BitbucketDataCenter,
+        /// The SCM repo is BITBUCKET Cloud.
+        BitbucketCloud,
         /// If set, the enum was initialized with an unknown value.
         ///
         /// Applications can examine the value using [RepositoryType::value] or
@@ -8998,6 +10453,8 @@ pub mod repository_event_config {
                 Self::Github => std::option::Option::Some(1),
                 Self::GithubEnterprise => std::option::Option::Some(2),
                 Self::GitlabEnterprise => std::option::Option::Some(3),
+                Self::BitbucketDataCenter => std::option::Option::Some(4),
+                Self::BitbucketCloud => std::option::Option::Some(5),
                 Self::UnknownValue(u) => u.0.value(),
             }
         }
@@ -9012,6 +10469,8 @@ pub mod repository_event_config {
                 Self::Github => std::option::Option::Some("GITHUB"),
                 Self::GithubEnterprise => std::option::Option::Some("GITHUB_ENTERPRISE"),
                 Self::GitlabEnterprise => std::option::Option::Some("GITLAB_ENTERPRISE"),
+                Self::BitbucketDataCenter => std::option::Option::Some("BITBUCKET_DATA_CENTER"),
+                Self::BitbucketCloud => std::option::Option::Some("BITBUCKET_CLOUD"),
                 Self::UnknownValue(u) => u.0.name(),
             }
         }
@@ -9037,6 +10496,8 @@ pub mod repository_event_config {
                 1 => Self::Github,
                 2 => Self::GithubEnterprise,
                 3 => Self::GitlabEnterprise,
+                4 => Self::BitbucketDataCenter,
+                5 => Self::BitbucketCloud,
                 _ => Self::UnknownValue(repository_type::UnknownValue(
                     wkt::internal::UnknownEnumValue::Integer(value),
                 )),
@@ -9052,6 +10513,8 @@ pub mod repository_event_config {
                 "GITHUB" => Self::Github,
                 "GITHUB_ENTERPRISE" => Self::GithubEnterprise,
                 "GITLAB_ENTERPRISE" => Self::GitlabEnterprise,
+                "BITBUCKET_DATA_CENTER" => Self::BitbucketDataCenter,
+                "BITBUCKET_CLOUD" => Self::BitbucketCloud,
                 _ => Self::UnknownValue(repository_type::UnknownValue(
                     wkt::internal::UnknownEnumValue::String(value.to_string()),
                 )),
@@ -9069,6 +10532,8 @@ pub mod repository_event_config {
                 Self::Github => serializer.serialize_i32(1),
                 Self::GithubEnterprise => serializer.serialize_i32(2),
                 Self::GitlabEnterprise => serializer.serialize_i32(3),
+                Self::BitbucketDataCenter => serializer.serialize_i32(4),
+                Self::BitbucketCloud => serializer.serialize_i32(5),
                 Self::UnknownValue(u) => u.0.serialize(serializer),
             }
         }
@@ -9096,6 +10561,353 @@ pub mod repository_event_config {
     }
 }
 
+/// The configuration of a trigger that creates a build whenever an event from
+/// the DeveloperConnect API is received.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DeveloperConnectEventConfig {
+    /// Required. The Developer Connect Git repository link, formatted as
+    /// `projects/*/locations/*/connections/*/gitRepositoryLink/*`.
+    pub git_repository_link: std::string::String,
+
+    /// Output only. The type of DeveloperConnect GitRepositoryLink.
+    pub git_repository_link_type:
+        crate::model::developer_connect_event_config::GitRepositoryLinkType,
+
+    /// The types of filter to trigger a build.
+    pub filter: std::option::Option<crate::model::developer_connect_event_config::Filter>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl DeveloperConnectEventConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [git_repository_link][crate::model::DeveloperConnectEventConfig::git_repository_link].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeveloperConnectEventConfig;
+    /// let x = DeveloperConnectEventConfig::new().set_git_repository_link("example");
+    /// ```
+    pub fn set_git_repository_link<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.git_repository_link = v.into();
+        self
+    }
+
+    /// Sets the value of [git_repository_link_type][crate::model::DeveloperConnectEventConfig::git_repository_link_type].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeveloperConnectEventConfig;
+    /// use google_cloud_build_v1::model::developer_connect_event_config::GitRepositoryLinkType;
+    /// let x0 = DeveloperConnectEventConfig::new().set_git_repository_link_type(GitRepositoryLinkType::Github);
+    /// let x1 = DeveloperConnectEventConfig::new().set_git_repository_link_type(GitRepositoryLinkType::GithubEnterprise);
+    /// let x2 = DeveloperConnectEventConfig::new().set_git_repository_link_type(GitRepositoryLinkType::Gitlab);
+    /// ```
+    pub fn set_git_repository_link_type<
+        T: std::convert::Into<crate::model::developer_connect_event_config::GitRepositoryLinkType>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.git_repository_link_type = v.into();
+        self
+    }
+
+    /// Sets the value of [filter][crate::model::DeveloperConnectEventConfig::filter].
+    ///
+    /// Note that all the setters affecting `filter` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeveloperConnectEventConfig;
+    /// use google_cloud_build_v1::model::PullRequestFilter;
+    /// let x = DeveloperConnectEventConfig::new().set_filter(Some(
+    ///     google_cloud_build_v1::model::developer_connect_event_config::Filter::PullRequest(PullRequestFilter::default().into())));
+    /// ```
+    pub fn set_filter<
+        T: std::convert::Into<
+                std::option::Option<crate::model::developer_connect_event_config::Filter>,
+            >,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.filter = v.into();
+        self
+    }
+
+    /// The value of [filter][crate::model::DeveloperConnectEventConfig::filter]
+    /// if it holds a `PullRequest`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn pull_request(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::PullRequestFilter>> {
+        #[allow(unreachable_patterns)]
+        self.filter.as_ref().and_then(|v| match v {
+            crate::model::developer_connect_event_config::Filter::PullRequest(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [filter][crate::model::DeveloperConnectEventConfig::filter]
+    /// to hold a `PullRequest`.
+    ///
+    /// Note that all the setters affecting `filter` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeveloperConnectEventConfig;
+    /// use google_cloud_build_v1::model::PullRequestFilter;
+    /// let x = DeveloperConnectEventConfig::new().set_pull_request(PullRequestFilter::default()/* use setters */);
+    /// assert!(x.pull_request().is_some());
+    /// assert!(x.push().is_none());
+    /// ```
+    pub fn set_pull_request<
+        T: std::convert::Into<std::boxed::Box<crate::model::PullRequestFilter>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.filter = std::option::Option::Some(
+            crate::model::developer_connect_event_config::Filter::PullRequest(v.into()),
+        );
+        self
+    }
+
+    /// The value of [filter][crate::model::DeveloperConnectEventConfig::filter]
+    /// if it holds a `Push`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn push(&self) -> std::option::Option<&std::boxed::Box<crate::model::PushFilter>> {
+        #[allow(unreachable_patterns)]
+        self.filter.as_ref().and_then(|v| match v {
+            crate::model::developer_connect_event_config::Filter::Push(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [filter][crate::model::DeveloperConnectEventConfig::filter]
+    /// to hold a `Push`.
+    ///
+    /// Note that all the setters affecting `filter` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeveloperConnectEventConfig;
+    /// use google_cloud_build_v1::model::PushFilter;
+    /// let x = DeveloperConnectEventConfig::new().set_push(PushFilter::default()/* use setters */);
+    /// assert!(x.push().is_some());
+    /// assert!(x.pull_request().is_none());
+    /// ```
+    pub fn set_push<T: std::convert::Into<std::boxed::Box<crate::model::PushFilter>>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.filter = std::option::Option::Some(
+            crate::model::developer_connect_event_config::Filter::Push(v.into()),
+        );
+        self
+    }
+}
+
+impl wkt::message::Message for DeveloperConnectEventConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.DeveloperConnectEventConfig"
+    }
+}
+
+/// Defines additional types related to [DeveloperConnectEventConfig].
+pub mod developer_connect_event_config {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// All possible SCM repo types from DeveloperConnect
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum GitRepositoryLinkType {
+        /// If unspecified, GitRepositoryLinkType defaults to GITHUB.
+        Unspecified,
+        /// The SCM repo is GITHUB.
+        Github,
+        /// The SCM repo is GITHUB_ENTERPRISE.
+        GithubEnterprise,
+        /// The SCM repo is GITLAB.
+        Gitlab,
+        /// The SCM repo is GITLAB_ENTERPRISE.
+        GitlabEnterprise,
+        /// The SCM repo is BITBUCKET_DATA_CENTER.
+        BitbucketDataCenter,
+        /// The SCM repo is BITBUCKET_CLOUD.
+        BitbucketCloud,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [GitRepositoryLinkType::value] or
+        /// [GitRepositoryLinkType::name].
+        UnknownValue(git_repository_link_type::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod git_repository_link_type {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl GitRepositoryLinkType {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Github => std::option::Option::Some(1),
+                Self::GithubEnterprise => std::option::Option::Some(2),
+                Self::Gitlab => std::option::Option::Some(3),
+                Self::GitlabEnterprise => std::option::Option::Some(4),
+                Self::BitbucketDataCenter => std::option::Option::Some(5),
+                Self::BitbucketCloud => std::option::Option::Some(6),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => {
+                    std::option::Option::Some("GIT_REPOSITORY_LINK_TYPE_UNSPECIFIED")
+                }
+                Self::Github => std::option::Option::Some("GITHUB"),
+                Self::GithubEnterprise => std::option::Option::Some("GITHUB_ENTERPRISE"),
+                Self::Gitlab => std::option::Option::Some("GITLAB"),
+                Self::GitlabEnterprise => std::option::Option::Some("GITLAB_ENTERPRISE"),
+                Self::BitbucketDataCenter => std::option::Option::Some("BITBUCKET_DATA_CENTER"),
+                Self::BitbucketCloud => std::option::Option::Some("BITBUCKET_CLOUD"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for GitRepositoryLinkType {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for GitRepositoryLinkType {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for GitRepositoryLinkType {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Github,
+                2 => Self::GithubEnterprise,
+                3 => Self::Gitlab,
+                4 => Self::GitlabEnterprise,
+                5 => Self::BitbucketDataCenter,
+                6 => Self::BitbucketCloud,
+                _ => Self::UnknownValue(git_repository_link_type::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for GitRepositoryLinkType {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "GIT_REPOSITORY_LINK_TYPE_UNSPECIFIED" => Self::Unspecified,
+                "GITHUB" => Self::Github,
+                "GITHUB_ENTERPRISE" => Self::GithubEnterprise,
+                "GITLAB" => Self::Gitlab,
+                "GITLAB_ENTERPRISE" => Self::GitlabEnterprise,
+                "BITBUCKET_DATA_CENTER" => Self::BitbucketDataCenter,
+                "BITBUCKET_CLOUD" => Self::BitbucketCloud,
+                _ => Self::UnknownValue(git_repository_link_type::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for GitRepositoryLinkType {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Github => serializer.serialize_i32(1),
+                Self::GithubEnterprise => serializer.serialize_i32(2),
+                Self::Gitlab => serializer.serialize_i32(3),
+                Self::GitlabEnterprise => serializer.serialize_i32(4),
+                Self::BitbucketDataCenter => serializer.serialize_i32(5),
+                Self::BitbucketCloud => serializer.serialize_i32(6),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for GitRepositoryLinkType {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<GitRepositoryLinkType>::new(
+                ".google.devtools.cloudbuild.v1.DeveloperConnectEventConfig.GitRepositoryLinkType",
+            ))
+        }
+    }
+
+    /// The types of filter to trigger a build.
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Filter {
+        /// Filter to match changes in pull requests.
+        PullRequest(std::boxed::Box<crate::model::PullRequestFilter>),
+        /// Filter to match changes in refs like branches and tags.
+        Push(std::boxed::Box<crate::model::PushFilter>),
+    }
+}
+
 /// GitHubEventsConfig describes the configuration of a trigger that creates a
 /// build whenever a GitHub event is received.
 #[derive(Clone, Default, PartialEq)]
@@ -9113,6 +10925,12 @@ pub struct GitHubEventsConfig {
     /// Name of the repository. For example: The name for
     /// <https://github.com/googlecloudplatform/cloud-builders> is "cloud-builders".
     pub name: std::string::String,
+
+    /// The resource name of the github enterprise config that should be
+    /// applied to this installation.
+    /// For example:
+    /// "projects/{$project_id}/locations/{$location_id}/githubEnterpriseConfigs/{$config_id}"
+    pub enterprise_config_resource_name: std::string::String,
 
     /// Filter describing the types of events to trigger a build.
     /// Currently supported event types: push, pull_request.
@@ -9161,6 +10979,21 @@ impl GitHubEventsConfig {
     /// ```
     pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
         self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [enterprise_config_resource_name][crate::model::GitHubEventsConfig::enterprise_config_resource_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::GitHubEventsConfig;
+    /// let x = GitHubEventsConfig::new().set_enterprise_config_resource_name("example");
+    /// ```
+    pub fn set_enterprise_config_resource_name<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.enterprise_config_resource_name = v.into();
         self
     }
 
@@ -9772,6 +11605,244 @@ pub mod webhook_config {
     pub enum AuthMethod {
         /// Required. Resource name for the secret required as a URL parameter.
         Secret(std::string::String),
+    }
+}
+
+/// BitbucketServerTriggerConfig describes the configuration of a trigger that
+/// creates a build whenever a Bitbucket Server event is received.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct BitbucketServerTriggerConfig {
+    /// Required. Slug of the repository.
+    /// A repository slug is a URL-friendly version of a repository name,
+    /// automatically generated by Bitbucket for use in the URL. For example, if
+    /// the repository name is 'test repo', in the URL it would become 'test-repo'
+    /// as in <https://mybitbucket.server/projects/TEST/repos/test-repo>.
+    pub repo_slug: std::string::String,
+
+    /// Required. Key of the project that the repo is in. For example: The key for
+    /// <https://mybitbucket.server/projects/TEST/repos/test-repo> is "TEST".
+    pub project_key: std::string::String,
+
+    /// Required. The Bitbucket server config resource that this trigger config
+    /// maps to.
+    pub bitbucket_server_config_resource: std::string::String,
+
+    /// Output only. The BitbucketServerConfig specified in the
+    /// bitbucket_server_config_resource field.
+    pub bitbucket_server_config: std::option::Option<crate::model::BitbucketServerConfig>,
+
+    /// Filter describing the types of events to trigger a build.
+    /// Currently supported event types: push, pull_request.
+    pub event: std::option::Option<crate::model::bitbucket_server_trigger_config::Event>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl BitbucketServerTriggerConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [repo_slug][crate::model::BitbucketServerTriggerConfig::repo_slug].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerTriggerConfig;
+    /// let x = BitbucketServerTriggerConfig::new().set_repo_slug("example");
+    /// ```
+    pub fn set_repo_slug<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.repo_slug = v.into();
+        self
+    }
+
+    /// Sets the value of [project_key][crate::model::BitbucketServerTriggerConfig::project_key].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerTriggerConfig;
+    /// let x = BitbucketServerTriggerConfig::new().set_project_key("example");
+    /// ```
+    pub fn set_project_key<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.project_key = v.into();
+        self
+    }
+
+    /// Sets the value of [bitbucket_server_config_resource][crate::model::BitbucketServerTriggerConfig::bitbucket_server_config_resource].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerTriggerConfig;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let config_id = "config_id";
+    /// let x = BitbucketServerTriggerConfig::new().set_bitbucket_server_config_resource(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}"));
+    /// ```
+    pub fn set_bitbucket_server_config_resource<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.bitbucket_server_config_resource = v.into();
+        self
+    }
+
+    /// Sets the value of [bitbucket_server_config][crate::model::BitbucketServerTriggerConfig::bitbucket_server_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerTriggerConfig;
+    /// use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// let x = BitbucketServerTriggerConfig::new().set_bitbucket_server_config(BitbucketServerConfig::default()/* use setters */);
+    /// ```
+    pub fn set_bitbucket_server_config<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::BitbucketServerConfig>,
+    {
+        self.bitbucket_server_config = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [bitbucket_server_config][crate::model::BitbucketServerTriggerConfig::bitbucket_server_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerTriggerConfig;
+    /// use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// let x = BitbucketServerTriggerConfig::new().set_or_clear_bitbucket_server_config(Some(BitbucketServerConfig::default()/* use setters */));
+    /// let x = BitbucketServerTriggerConfig::new().set_or_clear_bitbucket_server_config(None::<BitbucketServerConfig>);
+    /// ```
+    pub fn set_or_clear_bitbucket_server_config<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::BitbucketServerConfig>,
+    {
+        self.bitbucket_server_config = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [event][crate::model::BitbucketServerTriggerConfig::event].
+    ///
+    /// Note that all the setters affecting `event` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerTriggerConfig;
+    /// use google_cloud_build_v1::model::PullRequestFilter;
+    /// let x = BitbucketServerTriggerConfig::new().set_event(Some(
+    ///     google_cloud_build_v1::model::bitbucket_server_trigger_config::Event::PullRequest(PullRequestFilter::default().into())));
+    /// ```
+    pub fn set_event<
+        T: std::convert::Into<
+                std::option::Option<crate::model::bitbucket_server_trigger_config::Event>,
+            >,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.event = v.into();
+        self
+    }
+
+    /// The value of [event][crate::model::BitbucketServerTriggerConfig::event]
+    /// if it holds a `PullRequest`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn pull_request(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::PullRequestFilter>> {
+        #[allow(unreachable_patterns)]
+        self.event.as_ref().and_then(|v| match v {
+            crate::model::bitbucket_server_trigger_config::Event::PullRequest(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [event][crate::model::BitbucketServerTriggerConfig::event]
+    /// to hold a `PullRequest`.
+    ///
+    /// Note that all the setters affecting `event` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerTriggerConfig;
+    /// use google_cloud_build_v1::model::PullRequestFilter;
+    /// let x = BitbucketServerTriggerConfig::new().set_pull_request(PullRequestFilter::default()/* use setters */);
+    /// assert!(x.pull_request().is_some());
+    /// assert!(x.push().is_none());
+    /// ```
+    pub fn set_pull_request<
+        T: std::convert::Into<std::boxed::Box<crate::model::PullRequestFilter>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.event = std::option::Option::Some(
+            crate::model::bitbucket_server_trigger_config::Event::PullRequest(v.into()),
+        );
+        self
+    }
+
+    /// The value of [event][crate::model::BitbucketServerTriggerConfig::event]
+    /// if it holds a `Push`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn push(&self) -> std::option::Option<&std::boxed::Box<crate::model::PushFilter>> {
+        #[allow(unreachable_patterns)]
+        self.event.as_ref().and_then(|v| match v {
+            crate::model::bitbucket_server_trigger_config::Event::Push(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [event][crate::model::BitbucketServerTriggerConfig::event]
+    /// to hold a `Push`.
+    ///
+    /// Note that all the setters affecting `event` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerTriggerConfig;
+    /// use google_cloud_build_v1::model::PushFilter;
+    /// let x = BitbucketServerTriggerConfig::new().set_push(PushFilter::default()/* use setters */);
+    /// assert!(x.push().is_some());
+    /// assert!(x.pull_request().is_none());
+    /// ```
+    pub fn set_push<T: std::convert::Into<std::boxed::Box<crate::model::PushFilter>>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.event = std::option::Option::Some(
+            crate::model::bitbucket_server_trigger_config::Event::Push(v.into()),
+        );
+        self
+    }
+}
+
+impl wkt::message::Message for BitbucketServerTriggerConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.BitbucketServerTriggerConfig"
+    }
+}
+
+/// Defines additional types related to [BitbucketServerTriggerConfig].
+pub mod bitbucket_server_trigger_config {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Filter describing the types of events to trigger a build.
+    /// Currently supported event types: push, pull_request.
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Event {
+        /// Filter to match changes in pull requests.
+        PullRequest(std::boxed::Box<crate::model::PullRequestFilter>),
+        /// Filter to match changes in refs like branches, tags.
+        Push(std::boxed::Box<crate::model::PushFilter>),
     }
 }
 
@@ -10806,12 +12877,24 @@ pub struct BuildOptions {
     /// If true, JSON-formatted logs are parsed as structured logs.
     pub enable_structured_logging: bool,
 
+    /// Optional. Option to specify the Pub/Sub topic to receive build status
+    /// updates.
+    pub pubsub_topic: std::string::String,
+
     /// Optional. Option to specify which release or release channel
     /// (rapid|regular|stable) to use to run this build.
     pub worker_release: std::string::String,
 
     /// Output only. Worker release resolved from the release channel.
     pub resolved_worker_release: std::string::String,
+
+    /// Optional. Deprecated: Use
+    /// [PrivatePoolV1Config.WorkerConfig.ranked_machine_series][google.devtools.cloudbuild.v1.PrivatePoolV1Config.WorkerConfig.ranked_machine_series]
+    /// instead. This field has no effect.
+    ///
+    /// [google.devtools.cloudbuild.v1.PrivatePoolV1Config.WorkerConfig.ranked_machine_series]: crate::model::private_pool_v_1_config::WorkerConfig::ranked_machine_series
+    #[deprecated]
+    pub ranked_machine_series: std::vec::Vec<crate::model::MachineSeries>,
 
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
@@ -11104,6 +13187,18 @@ impl BuildOptions {
         self
     }
 
+    /// Sets the value of [pubsub_topic][crate::model::BuildOptions::pubsub_topic].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BuildOptions;
+    /// let x = BuildOptions::new().set_pubsub_topic("example");
+    /// ```
+    pub fn set_pubsub_topic<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.pubsub_topic = v.into();
+        self
+    }
+
     /// Sets the value of [worker_release][crate::model::BuildOptions::worker_release].
     ///
     /// # Example
@@ -11128,6 +13223,29 @@ impl BuildOptions {
         v: T,
     ) -> Self {
         self.resolved_worker_release = v.into();
+        self
+    }
+
+    /// Sets the value of [ranked_machine_series][crate::model::BuildOptions::ranked_machine_series].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BuildOptions;
+    /// use google_cloud_build_v1::model::MachineSeries;
+    /// let x = BuildOptions::new().set_ranked_machine_series([
+    ///     MachineSeries::E,
+    ///     MachineSeries::N,
+    ///     MachineSeries::C,
+    /// ]);
+    /// ```
+    #[deprecated]
+    pub fn set_ranked_machine_series<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::MachineSeries>,
+    {
+        use std::iter::Iterator;
+        self.ranked_machine_series = v.into_iter().map(|i| i.into()).collect();
         self
     }
 }
@@ -12094,6 +14212,165 @@ pub mod build_options {
     }
 }
 
+/// RPC request object accepted by the ReceiveWebhook RPC method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct WebhookRequest {
+    /// HTTP request body.
+    pub body: std::option::Option<google_cloud_api::model::HttpBody>,
+
+    /// For GitHub Enterprise webhooks, this key is used to associate the webhook
+    /// request with the GitHubEnterpriseConfig to use for validation.
+    pub webhook_key: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl WebhookRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [body][crate::model::WebhookRequest::body].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::WebhookRequest;
+    /// use google_cloud_api::model::HttpBody;
+    /// let x = WebhookRequest::new().set_body(HttpBody::default()/* use setters */);
+    /// ```
+    pub fn set_body<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<google_cloud_api::model::HttpBody>,
+    {
+        self.body = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [body][crate::model::WebhookRequest::body].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::WebhookRequest;
+    /// use google_cloud_api::model::HttpBody;
+    /// let x = WebhookRequest::new().set_or_clear_body(Some(HttpBody::default()/* use setters */));
+    /// let x = WebhookRequest::new().set_or_clear_body(None::<HttpBody>);
+    /// ```
+    pub fn set_or_clear_body<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<google_cloud_api::model::HttpBody>,
+    {
+        self.body = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [webhook_key][crate::model::WebhookRequest::webhook_key].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::WebhookRequest;
+    /// let x = WebhookRequest::new().set_webhook_key("example");
+    /// ```
+    pub fn set_webhook_key<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.webhook_key = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for WebhookRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.WebhookRequest"
+    }
+}
+
+/// RPC request object accepted by the ReceiveRegionalWebhook RPC method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct RegionalWebhookRequest {
+    /// Required. The location where the webhook should be sent.
+    pub location: std::string::String,
+
+    /// HTTP request body.
+    pub body: std::option::Option<google_cloud_api::model::HttpBody>,
+
+    /// For GitHub Enterprise webhooks, this key is used to associate the webhook
+    /// request with the GitHubEnterpriseConfig to use for validation.
+    pub webhook_key: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl RegionalWebhookRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [location][crate::model::RegionalWebhookRequest::location].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::RegionalWebhookRequest;
+    /// let x = RegionalWebhookRequest::new().set_location("example");
+    /// ```
+    pub fn set_location<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.location = v.into();
+        self
+    }
+
+    /// Sets the value of [body][crate::model::RegionalWebhookRequest::body].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::RegionalWebhookRequest;
+    /// use google_cloud_api::model::HttpBody;
+    /// let x = RegionalWebhookRequest::new().set_body(HttpBody::default()/* use setters */);
+    /// ```
+    pub fn set_body<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<google_cloud_api::model::HttpBody>,
+    {
+        self.body = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [body][crate::model::RegionalWebhookRequest::body].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::RegionalWebhookRequest;
+    /// use google_cloud_api::model::HttpBody;
+    /// let x = RegionalWebhookRequest::new().set_or_clear_body(Some(HttpBody::default()/* use setters */));
+    /// let x = RegionalWebhookRequest::new().set_or_clear_body(None::<HttpBody>);
+    /// ```
+    pub fn set_or_clear_body<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<google_cloud_api::model::HttpBody>,
+    {
+        self.body = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [webhook_key][crate::model::RegionalWebhookRequest::webhook_key].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::RegionalWebhookRequest;
+    /// let x = RegionalWebhookRequest::new().set_webhook_key("example");
+    /// ```
+    pub fn set_webhook_key<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.webhook_key = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for RegionalWebhookRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.RegionalWebhookRequest"
+    }
+}
+
 /// ReceiveTriggerWebhookRequest [Experimental] is the request object accepted by
 /// the ReceiveTriggerWebhook method.
 #[derive(Clone, Default, PartialEq)]
@@ -12233,12 +14510,1608 @@ impl wkt::message::Message for ReceiveTriggerWebhookResponse {
     }
 }
 
+/// BitbucketServerConfig represents the configuration for a Bitbucket Server.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct BitbucketServerConfig {
+    /// Identifier. The resource name for the config.
+    pub name: std::string::String,
+
+    /// Required. Immutable. The URI of the Bitbucket Server host.
+    /// Once this field has been set, it cannot be changed.
+    /// If you need to change it, please create another BitbucketServerConfig.
+    pub host_uri: std::string::String,
+
+    /// Required. Secret Manager secrets needed by the config.
+    pub secrets: std::option::Option<crate::model::BitbucketServerSecrets>,
+
+    /// Time when the config was created.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Username of the account Cloud Build will use on Bitbucket Server.
+    pub username: std::string::String,
+
+    /// Output only. UUID included in webhook requests. The UUID is used to look up
+    /// the corresponding config.
+    pub webhook_key: std::string::String,
+
+    /// Required. Immutable. API Key that will be attached to webhook.
+    /// Once this field has been set, it cannot be changed.
+    /// If you need to change it, please create another BitbucketServerConfig.
+    pub api_key: std::string::String,
+
+    /// Output only. Connected Bitbucket Server repositories for this config.
+    pub connected_repositories: std::vec::Vec<crate::model::BitbucketServerRepositoryId>,
+
+    /// Optional. The network to be used when reaching out to the Bitbucket Server
+    /// instance. The VPC network must be enabled for private service connection.
+    /// This should be set if the Bitbucket Server instance is hosted on-premises
+    /// and not reachable by public internet.
+    /// If this field is left empty, no network peering will occur and calls to
+    /// the Bitbucket Server instance will be made over the public internet.
+    /// Must be in the format
+    /// `projects/{project}/global/networks/{network}`, where {project}
+    /// is a project number or id and {network} is the name of a
+    /// VPC network in the project.
+    pub peered_network: std::string::String,
+
+    /// Optional. SSL certificate to use for requests to Bitbucket Server.
+    /// The format should be PEM format but the extension can be one of .pem, .cer,
+    /// or .crt.
+    pub ssl_ca: std::string::String,
+
+    /// Immutable. IP range within the peered network. This is specified in CIDR
+    /// notation with a slash and the subnet prefix size. You can optionally
+    /// specify an IP address before the subnet prefix value. e.g. `192.168.0.0/29`
+    /// would specify an IP range starting at 192.168.0.0 with a 29 bit prefix
+    /// size. `/16` would specify a prefix size of 16 bits, with an automatically
+    /// determined IP within the peered VPC. If unspecified, a value of `/24` will
+    /// be used. The field only has an effect if peered_network is set.
+    pub peered_network_ip_range: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl BitbucketServerConfig {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::BitbucketServerConfig::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let config_id = "config_id";
+    /// let x = BitbucketServerConfig::new().set_name(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [host_uri][crate::model::BitbucketServerConfig::host_uri].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// let x = BitbucketServerConfig::new().set_host_uri("example");
+    /// ```
+    pub fn set_host_uri<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.host_uri = v.into();
+        self
+    }
+
+    /// Sets the value of [secrets][crate::model::BitbucketServerConfig::secrets].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// use google_cloud_build_v1::model::BitbucketServerSecrets;
+    /// let x = BitbucketServerConfig::new().set_secrets(BitbucketServerSecrets::default()/* use setters */);
+    /// ```
+    pub fn set_secrets<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::BitbucketServerSecrets>,
+    {
+        self.secrets = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [secrets][crate::model::BitbucketServerConfig::secrets].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// use google_cloud_build_v1::model::BitbucketServerSecrets;
+    /// let x = BitbucketServerConfig::new().set_or_clear_secrets(Some(BitbucketServerSecrets::default()/* use setters */));
+    /// let x = BitbucketServerConfig::new().set_or_clear_secrets(None::<BitbucketServerSecrets>);
+    /// ```
+    pub fn set_or_clear_secrets<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::BitbucketServerSecrets>,
+    {
+        self.secrets = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::BitbucketServerConfig::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// use wkt::Timestamp;
+    /// let x = BitbucketServerConfig::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::BitbucketServerConfig::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// use wkt::Timestamp;
+    /// let x = BitbucketServerConfig::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = BitbucketServerConfig::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [username][crate::model::BitbucketServerConfig::username].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// let x = BitbucketServerConfig::new().set_username("example");
+    /// ```
+    pub fn set_username<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.username = v.into();
+        self
+    }
+
+    /// Sets the value of [webhook_key][crate::model::BitbucketServerConfig::webhook_key].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// let x = BitbucketServerConfig::new().set_webhook_key("example");
+    /// ```
+    pub fn set_webhook_key<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.webhook_key = v.into();
+        self
+    }
+
+    /// Sets the value of [api_key][crate::model::BitbucketServerConfig::api_key].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// let x = BitbucketServerConfig::new().set_api_key("example");
+    /// ```
+    pub fn set_api_key<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.api_key = v.into();
+        self
+    }
+
+    /// Sets the value of [connected_repositories][crate::model::BitbucketServerConfig::connected_repositories].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// use google_cloud_build_v1::model::BitbucketServerRepositoryId;
+    /// let x = BitbucketServerConfig::new()
+    ///     .set_connected_repositories([
+    ///         BitbucketServerRepositoryId::default()/* use setters */,
+    ///         BitbucketServerRepositoryId::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_connected_repositories<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::BitbucketServerRepositoryId>,
+    {
+        use std::iter::Iterator;
+        self.connected_repositories = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [peered_network][crate::model::BitbucketServerConfig::peered_network].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// let x = BitbucketServerConfig::new().set_peered_network("example");
+    /// ```
+    pub fn set_peered_network<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.peered_network = v.into();
+        self
+    }
+
+    /// Sets the value of [ssl_ca][crate::model::BitbucketServerConfig::ssl_ca].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// let x = BitbucketServerConfig::new().set_ssl_ca("example");
+    /// ```
+    pub fn set_ssl_ca<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.ssl_ca = v.into();
+        self
+    }
+
+    /// Sets the value of [peered_network_ip_range][crate::model::BitbucketServerConfig::peered_network_ip_range].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// let x = BitbucketServerConfig::new().set_peered_network_ip_range("example");
+    /// ```
+    pub fn set_peered_network_ip_range<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.peered_network_ip_range = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for BitbucketServerConfig {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.BitbucketServerConfig"
+    }
+}
+
+/// BitbucketServerSecrets represents the secrets in Secret Manager for a
+/// Bitbucket Server.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct BitbucketServerSecrets {
+    /// Required. The resource name for the admin access token's secret version.
+    pub admin_access_token_version_name: std::string::String,
+
+    /// Required. The resource name for the read access token's secret version.
+    pub read_access_token_version_name: std::string::String,
+
+    /// Required. Immutable. The resource name for the webhook secret's secret
+    /// version. Once this field has been set, it cannot be changed. If you need to
+    /// change it, please create another BitbucketServerConfig.
+    pub webhook_secret_version_name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl BitbucketServerSecrets {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [admin_access_token_version_name][crate::model::BitbucketServerSecrets::admin_access_token_version_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerSecrets;
+    /// let x = BitbucketServerSecrets::new().set_admin_access_token_version_name("example");
+    /// ```
+    pub fn set_admin_access_token_version_name<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.admin_access_token_version_name = v.into();
+        self
+    }
+
+    /// Sets the value of [read_access_token_version_name][crate::model::BitbucketServerSecrets::read_access_token_version_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerSecrets;
+    /// let x = BitbucketServerSecrets::new().set_read_access_token_version_name("example");
+    /// ```
+    pub fn set_read_access_token_version_name<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.read_access_token_version_name = v.into();
+        self
+    }
+
+    /// Sets the value of [webhook_secret_version_name][crate::model::BitbucketServerSecrets::webhook_secret_version_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerSecrets;
+    /// let x = BitbucketServerSecrets::new().set_webhook_secret_version_name("example");
+    /// ```
+    pub fn set_webhook_secret_version_name<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.webhook_secret_version_name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for BitbucketServerSecrets {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.BitbucketServerSecrets"
+    }
+}
+
+/// RPC request object accepted by the CreateBitbucketServerConfig RPC method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct CreateBitbucketServerConfigRequest {
+    /// Required. Name of the parent resource.
+    pub parent: std::string::String,
+
+    /// Required. The Bitbucket Server configuration. Name should not be set.
+    pub bitbucket_server_config: std::option::Option<crate::model::BitbucketServerConfig>,
+
+    /// Optional. The ID to use for the BitbucketServerConfig, which will become
+    /// the final component of the BitbucketServerConfig's resource name.
+    ///
+    /// bitbucket_server_config_id must meet the following requirements:
+    ///
+    /// + They must contain only alphanumeric characters and dashes.
+    /// + They can be 1-64 characters long.
+    /// + They must begin and end with an alphanumeric character.
+    pub bitbucket_server_config_id: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl CreateBitbucketServerConfigRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::CreateBitbucketServerConfigRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateBitbucketServerConfigRequest;
+    /// let x = CreateBitbucketServerConfigRequest::new().set_parent("example");
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [bitbucket_server_config][crate::model::CreateBitbucketServerConfigRequest::bitbucket_server_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateBitbucketServerConfigRequest;
+    /// use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// let x = CreateBitbucketServerConfigRequest::new().set_bitbucket_server_config(BitbucketServerConfig::default()/* use setters */);
+    /// ```
+    pub fn set_bitbucket_server_config<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::BitbucketServerConfig>,
+    {
+        self.bitbucket_server_config = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [bitbucket_server_config][crate::model::CreateBitbucketServerConfigRequest::bitbucket_server_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateBitbucketServerConfigRequest;
+    /// use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// let x = CreateBitbucketServerConfigRequest::new().set_or_clear_bitbucket_server_config(Some(BitbucketServerConfig::default()/* use setters */));
+    /// let x = CreateBitbucketServerConfigRequest::new().set_or_clear_bitbucket_server_config(None::<BitbucketServerConfig>);
+    /// ```
+    pub fn set_or_clear_bitbucket_server_config<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::BitbucketServerConfig>,
+    {
+        self.bitbucket_server_config = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [bitbucket_server_config_id][crate::model::CreateBitbucketServerConfigRequest::bitbucket_server_config_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateBitbucketServerConfigRequest;
+    /// let x = CreateBitbucketServerConfigRequest::new().set_bitbucket_server_config_id("example");
+    /// ```
+    pub fn set_bitbucket_server_config_id<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.bitbucket_server_config_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for CreateBitbucketServerConfigRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.CreateBitbucketServerConfigRequest"
+    }
+}
+
+/// RPC request object accepted by the UpdateBitbucketServerConfig RPC method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct UpdateBitbucketServerConfigRequest {
+    /// Required. The config to update. Name is used to identify the config to
+    /// update.
+    pub bitbucket_server_config: std::option::Option<crate::model::BitbucketServerConfig>,
+
+    /// Update mask for the resource. If this is set, the server will only update
+    /// the fields specified in the field mask. Otherwise, a full update of the
+    /// mutable resource fields will be performed.
+    pub update_mask: std::option::Option<wkt::FieldMask>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl UpdateBitbucketServerConfigRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [bitbucket_server_config][crate::model::UpdateBitbucketServerConfigRequest::bitbucket_server_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UpdateBitbucketServerConfigRequest;
+    /// use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// let x = UpdateBitbucketServerConfigRequest::new().set_bitbucket_server_config(BitbucketServerConfig::default()/* use setters */);
+    /// ```
+    pub fn set_bitbucket_server_config<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::BitbucketServerConfig>,
+    {
+        self.bitbucket_server_config = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [bitbucket_server_config][crate::model::UpdateBitbucketServerConfigRequest::bitbucket_server_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UpdateBitbucketServerConfigRequest;
+    /// use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// let x = UpdateBitbucketServerConfigRequest::new().set_or_clear_bitbucket_server_config(Some(BitbucketServerConfig::default()/* use setters */));
+    /// let x = UpdateBitbucketServerConfigRequest::new().set_or_clear_bitbucket_server_config(None::<BitbucketServerConfig>);
+    /// ```
+    pub fn set_or_clear_bitbucket_server_config<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::BitbucketServerConfig>,
+    {
+        self.bitbucket_server_config = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_mask][crate::model::UpdateBitbucketServerConfigRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UpdateBitbucketServerConfigRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateBitbucketServerConfigRequest::new().set_update_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_update_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_mask][crate::model::UpdateBitbucketServerConfigRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UpdateBitbucketServerConfigRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateBitbucketServerConfigRequest::new().set_or_clear_update_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = UpdateBitbucketServerConfigRequest::new().set_or_clear_update_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for UpdateBitbucketServerConfigRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.UpdateBitbucketServerConfigRequest"
+    }
+}
+
+/// RPC request object accepted by the GetBitbucketServerConfig RPC method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetBitbucketServerConfigRequest {
+    /// Required. The config resource name.
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GetBitbucketServerConfigRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetBitbucketServerConfigRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::GetBitbucketServerConfigRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let config_id = "config_id";
+    /// let x = GetBitbucketServerConfigRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for GetBitbucketServerConfigRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.GetBitbucketServerConfigRequest"
+    }
+}
+
+/// RPC request object accepted by ListBitbucketServerConfigs RPC method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListBitbucketServerConfigsRequest {
+    /// Required. Name of the parent resource.
+    pub parent: std::string::String,
+
+    /// The maximum number of configs to return. The service may return fewer than
+    /// this value.
+    /// If unspecified, at most 50 configs will be returned.
+    /// The maximum value is 1000; values above 1000 will be coerced to 1000.
+    pub page_size: i32,
+
+    /// A page token, received from a previous `ListBitbucketServerConfigsRequest`
+    /// call. Provide this to retrieve the subsequent page.
+    ///
+    /// When paginating, all other parameters provided to
+    /// `ListBitbucketServerConfigsRequest` must match the call that provided the
+    /// page token.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListBitbucketServerConfigsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListBitbucketServerConfigsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::ListBitbucketServerConfigsRequest;
+    /// let x = ListBitbucketServerConfigsRequest::new().set_parent("example");
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListBitbucketServerConfigsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::ListBitbucketServerConfigsRequest;
+    /// let x = ListBitbucketServerConfigsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListBitbucketServerConfigsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::ListBitbucketServerConfigsRequest;
+    /// let x = ListBitbucketServerConfigsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListBitbucketServerConfigsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.ListBitbucketServerConfigsRequest"
+    }
+}
+
+/// RPC response object returned by ListBitbucketServerConfigs RPC method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListBitbucketServerConfigsResponse {
+    /// A list of BitbucketServerConfigs
+    pub bitbucket_server_configs: std::vec::Vec<crate::model::BitbucketServerConfig>,
+
+    /// A token that can be sent as `page_token` to retrieve the next page.
+    /// If this field is omitted, there are no subsequent pages.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListBitbucketServerConfigsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [bitbucket_server_configs][crate::model::ListBitbucketServerConfigsResponse::bitbucket_server_configs].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::ListBitbucketServerConfigsResponse;
+    /// use google_cloud_build_v1::model::BitbucketServerConfig;
+    /// let x = ListBitbucketServerConfigsResponse::new()
+    ///     .set_bitbucket_server_configs([
+    ///         BitbucketServerConfig::default()/* use setters */,
+    ///         BitbucketServerConfig::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_bitbucket_server_configs<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::BitbucketServerConfig>,
+    {
+        use std::iter::Iterator;
+        self.bitbucket_server_configs = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListBitbucketServerConfigsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::ListBitbucketServerConfigsResponse;
+    /// let x = ListBitbucketServerConfigsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListBitbucketServerConfigsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.ListBitbucketServerConfigsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for ListBitbucketServerConfigsResponse
+{
+    type PageItem = crate::model::BitbucketServerConfig;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.bitbucket_server_configs
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
+/// RPC request object accepted by RemoveBitbucketServerConnectedRepository RPC
+/// method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct RemoveBitbucketServerConnectedRepositoryRequest {
+    /// Required. The name of the `BitbucketServerConfig` to remove a connected
+    /// repository. Format:
+    /// `projects/{project}/locations/{location}/bitbucketServerConfigs/{config}`
+    pub config: std::string::String,
+
+    /// The connected repository to remove.
+    pub connected_repository: std::option::Option<crate::model::BitbucketServerRepositoryId>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl RemoveBitbucketServerConnectedRepositoryRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [config][crate::model::RemoveBitbucketServerConnectedRepositoryRequest::config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::RemoveBitbucketServerConnectedRepositoryRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let config_id = "config_id";
+    /// let x = RemoveBitbucketServerConnectedRepositoryRequest::new().set_config(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}"));
+    /// ```
+    pub fn set_config<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.config = v.into();
+        self
+    }
+
+    /// Sets the value of [connected_repository][crate::model::RemoveBitbucketServerConnectedRepositoryRequest::connected_repository].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::RemoveBitbucketServerConnectedRepositoryRequest;
+    /// use google_cloud_build_v1::model::BitbucketServerRepositoryId;
+    /// let x = RemoveBitbucketServerConnectedRepositoryRequest::new().set_connected_repository(BitbucketServerRepositoryId::default()/* use setters */);
+    /// ```
+    pub fn set_connected_repository<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::BitbucketServerRepositoryId>,
+    {
+        self.connected_repository = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [connected_repository][crate::model::RemoveBitbucketServerConnectedRepositoryRequest::connected_repository].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::RemoveBitbucketServerConnectedRepositoryRequest;
+    /// use google_cloud_build_v1::model::BitbucketServerRepositoryId;
+    /// let x = RemoveBitbucketServerConnectedRepositoryRequest::new().set_or_clear_connected_repository(Some(BitbucketServerRepositoryId::default()/* use setters */));
+    /// let x = RemoveBitbucketServerConnectedRepositoryRequest::new().set_or_clear_connected_repository(None::<BitbucketServerRepositoryId>);
+    /// ```
+    pub fn set_or_clear_connected_repository<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::BitbucketServerRepositoryId>,
+    {
+        self.connected_repository = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for RemoveBitbucketServerConnectedRepositoryRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.RemoveBitbucketServerConnectedRepositoryRequest"
+    }
+}
+
+/// RPC request object accepted by DeleteGitHubEnterpriseConfig RPC method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DeleteBitbucketServerConfigRequest {
+    /// Required. The config resource name.
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl DeleteBitbucketServerConfigRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::DeleteBitbucketServerConfigRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeleteBitbucketServerConfigRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let config_id = "config_id";
+    /// let x = DeleteBitbucketServerConfigRequest::new().set_name(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for DeleteBitbucketServerConfigRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.DeleteBitbucketServerConfigRequest"
+    }
+}
+
+/// RPC request object accepted by
+/// BatchCreateBitbucketServerConnectedRepositories RPC method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct BatchCreateBitbucketServerConnectedRepositoriesRequest {
+    /// The name of the `BitbucketServerConfig` that added connected repository.
+    /// Format:
+    /// `projects/{project}/locations/{location}/bitbucketServerConfigs/{config}`
+    pub parent: std::string::String,
+
+    /// Required. Requests to connect Bitbucket Server repositories.
+    pub requests: std::vec::Vec<crate::model::CreateBitbucketServerConnectedRepositoryRequest>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl BatchCreateBitbucketServerConnectedRepositoriesRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::BatchCreateBitbucketServerConnectedRepositoriesRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BatchCreateBitbucketServerConnectedRepositoriesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let config_id = "config_id";
+    /// let x = BatchCreateBitbucketServerConnectedRepositoriesRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [requests][crate::model::BatchCreateBitbucketServerConnectedRepositoriesRequest::requests].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BatchCreateBitbucketServerConnectedRepositoriesRequest;
+    /// use google_cloud_build_v1::model::CreateBitbucketServerConnectedRepositoryRequest;
+    /// let x = BatchCreateBitbucketServerConnectedRepositoriesRequest::new()
+    ///     .set_requests([
+    ///         CreateBitbucketServerConnectedRepositoryRequest::default()/* use setters */,
+    ///         CreateBitbucketServerConnectedRepositoryRequest::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_requests<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::CreateBitbucketServerConnectedRepositoryRequest>,
+    {
+        use std::iter::Iterator;
+        self.requests = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for BatchCreateBitbucketServerConnectedRepositoriesRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.BatchCreateBitbucketServerConnectedRepositoriesRequest"
+    }
+}
+
+/// Request to connect a repository from a connected Bitbucket Server host.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct CreateBitbucketServerConnectedRepositoryRequest {
+    /// Required. The name of the `BitbucketServerConfig` that added connected
+    /// repository. Format:
+    /// `projects/{project}/locations/{location}/bitbucketServerConfigs/{config}`
+    pub parent: std::string::String,
+
+    /// Required. The Bitbucket Server repository to connect.
+    pub bitbucket_server_connected_repository:
+        std::option::Option<crate::model::BitbucketServerConnectedRepository>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl CreateBitbucketServerConnectedRepositoryRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::CreateBitbucketServerConnectedRepositoryRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateBitbucketServerConnectedRepositoryRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let config_id = "config_id";
+    /// let x = CreateBitbucketServerConnectedRepositoryRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [bitbucket_server_connected_repository][crate::model::CreateBitbucketServerConnectedRepositoryRequest::bitbucket_server_connected_repository].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateBitbucketServerConnectedRepositoryRequest;
+    /// use google_cloud_build_v1::model::BitbucketServerConnectedRepository;
+    /// let x = CreateBitbucketServerConnectedRepositoryRequest::new().set_bitbucket_server_connected_repository(BitbucketServerConnectedRepository::default()/* use setters */);
+    /// ```
+    pub fn set_bitbucket_server_connected_repository<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::BitbucketServerConnectedRepository>,
+    {
+        self.bitbucket_server_connected_repository = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [bitbucket_server_connected_repository][crate::model::CreateBitbucketServerConnectedRepositoryRequest::bitbucket_server_connected_repository].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateBitbucketServerConnectedRepositoryRequest;
+    /// use google_cloud_build_v1::model::BitbucketServerConnectedRepository;
+    /// let x = CreateBitbucketServerConnectedRepositoryRequest::new().set_or_clear_bitbucket_server_connected_repository(Some(BitbucketServerConnectedRepository::default()/* use setters */));
+    /// let x = CreateBitbucketServerConnectedRepositoryRequest::new().set_or_clear_bitbucket_server_connected_repository(None::<BitbucketServerConnectedRepository>);
+    /// ```
+    pub fn set_or_clear_bitbucket_server_connected_repository<T>(
+        mut self,
+        v: std::option::Option<T>,
+    ) -> Self
+    where
+        T: std::convert::Into<crate::model::BitbucketServerConnectedRepository>,
+    {
+        self.bitbucket_server_connected_repository = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for CreateBitbucketServerConnectedRepositoryRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.CreateBitbucketServerConnectedRepositoryRequest"
+    }
+}
+
+/// Response of BatchCreateBitbucketServerConnectedRepositories RPC method
+/// including all successfully connected Bitbucket Server repositories.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct BatchCreateBitbucketServerConnectedRepositoriesResponse {
+    /// The connected Bitbucket Server repositories.
+    pub bitbucket_server_connected_repositories:
+        std::vec::Vec<crate::model::BitbucketServerConnectedRepository>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl BatchCreateBitbucketServerConnectedRepositoriesResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [bitbucket_server_connected_repositories][crate::model::BatchCreateBitbucketServerConnectedRepositoriesResponse::bitbucket_server_connected_repositories].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BatchCreateBitbucketServerConnectedRepositoriesResponse;
+    /// use google_cloud_build_v1::model::BitbucketServerConnectedRepository;
+    /// let x = BatchCreateBitbucketServerConnectedRepositoriesResponse::new()
+    ///     .set_bitbucket_server_connected_repositories([
+    ///         BitbucketServerConnectedRepository::default()/* use setters */,
+    ///         BitbucketServerConnectedRepository::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_bitbucket_server_connected_repositories<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::BitbucketServerConnectedRepository>,
+    {
+        use std::iter::Iterator;
+        self.bitbucket_server_connected_repositories = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for BatchCreateBitbucketServerConnectedRepositoriesResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.BatchCreateBitbucketServerConnectedRepositoriesResponse"
+    }
+}
+
+/// / BitbucketServerConnectedRepository represents a connected Bitbucket Server
+/// / repository.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct BitbucketServerConnectedRepository {
+    /// The name of the `BitbucketServerConfig` that added connected repository.
+    /// Format:
+    /// `projects/{project}/locations/{location}/bitbucketServerConfigs/{config}`
+    pub parent: std::string::String,
+
+    /// The Bitbucket Server repositories to connect.
+    pub repo: std::option::Option<crate::model::BitbucketServerRepositoryId>,
+
+    /// Output only. The status of the repo connection request.
+    pub status: std::option::Option<google_cloud_rpc::model::Status>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl BitbucketServerConnectedRepository {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::BitbucketServerConnectedRepository::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerConnectedRepository;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let config_id = "config_id";
+    /// let x = BitbucketServerConnectedRepository::new().set_parent(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [repo][crate::model::BitbucketServerConnectedRepository::repo].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerConnectedRepository;
+    /// use google_cloud_build_v1::model::BitbucketServerRepositoryId;
+    /// let x = BitbucketServerConnectedRepository::new().set_repo(BitbucketServerRepositoryId::default()/* use setters */);
+    /// ```
+    pub fn set_repo<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::BitbucketServerRepositoryId>,
+    {
+        self.repo = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [repo][crate::model::BitbucketServerConnectedRepository::repo].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerConnectedRepository;
+    /// use google_cloud_build_v1::model::BitbucketServerRepositoryId;
+    /// let x = BitbucketServerConnectedRepository::new().set_or_clear_repo(Some(BitbucketServerRepositoryId::default()/* use setters */));
+    /// let x = BitbucketServerConnectedRepository::new().set_or_clear_repo(None::<BitbucketServerRepositoryId>);
+    /// ```
+    pub fn set_or_clear_repo<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::BitbucketServerRepositoryId>,
+    {
+        self.repo = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [status][crate::model::BitbucketServerConnectedRepository::status].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerConnectedRepository;
+    /// use google_cloud_rpc::model::Status;
+    /// let x = BitbucketServerConnectedRepository::new().set_status(Status::default()/* use setters */);
+    /// ```
+    pub fn set_status<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<google_cloud_rpc::model::Status>,
+    {
+        self.status = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [status][crate::model::BitbucketServerConnectedRepository::status].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerConnectedRepository;
+    /// use google_cloud_rpc::model::Status;
+    /// let x = BitbucketServerConnectedRepository::new().set_or_clear_status(Some(Status::default()/* use setters */));
+    /// let x = BitbucketServerConnectedRepository::new().set_or_clear_status(None::<Status>);
+    /// ```
+    pub fn set_or_clear_status<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<google_cloud_rpc::model::Status>,
+    {
+        self.status = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for BitbucketServerConnectedRepository {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.BitbucketServerConnectedRepository"
+    }
+}
+
+/// Metadata for `BatchCreateBitbucketServerConnectedRepositories` operation.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata {
+    /// The name of the `BitbucketServerConfig` that added connected repositories.
+    /// Format:
+    /// `projects/{project}/locations/{location}/bitbucketServerConfigs/{config}`
+    pub config: std::string::String,
+
+    /// Time the operation was created.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Time the operation was completed.
+    pub complete_time: std::option::Option<wkt::Timestamp>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [config][crate::model::BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata::config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let config_id = "config_id";
+    /// let x = BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata::new().set_config(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}"));
+    /// ```
+    pub fn set_config<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.config = v.into();
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata;
+    /// use wkt::Timestamp;
+    /// let x = BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata;
+    /// use wkt::Timestamp;
+    /// let x = BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [complete_time][crate::model::BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata::complete_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata;
+    /// use wkt::Timestamp;
+    /// let x = BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata::new().set_complete_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_complete_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.complete_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [complete_time][crate::model::BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata::complete_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata;
+    /// use wkt::Timestamp;
+    /// let x = BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata::new().set_or_clear_complete_time(Some(Timestamp::default()/* use setters */));
+    /// let x = BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata::new().set_or_clear_complete_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_complete_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.complete_time = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.BatchCreateBitbucketServerConnectedRepositoriesResponseMetadata"
+    }
+}
+
+/// BitbucketServerRepositoryId identifies a specific repository hosted on a
+/// Bitbucket Server.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct BitbucketServerRepositoryId {
+    /// Required. Identifier for the project storing the repository.
+    pub project_key: std::string::String,
+
+    /// Required. Identifier for the repository.
+    pub repo_slug: std::string::String,
+
+    /// Output only. The ID of the webhook that was created for receiving events
+    /// from this repo. We only create and manage a single webhook for each repo.
+    pub webhook_id: i32,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl BitbucketServerRepositoryId {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [project_key][crate::model::BitbucketServerRepositoryId::project_key].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerRepositoryId;
+    /// let x = BitbucketServerRepositoryId::new().set_project_key("example");
+    /// ```
+    pub fn set_project_key<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.project_key = v.into();
+        self
+    }
+
+    /// Sets the value of [repo_slug][crate::model::BitbucketServerRepositoryId::repo_slug].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerRepositoryId;
+    /// let x = BitbucketServerRepositoryId::new().set_repo_slug("example");
+    /// ```
+    pub fn set_repo_slug<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.repo_slug = v.into();
+        self
+    }
+
+    /// Sets the value of [webhook_id][crate::model::BitbucketServerRepositoryId::webhook_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerRepositoryId;
+    /// let x = BitbucketServerRepositoryId::new().set_webhook_id(42);
+    /// ```
+    pub fn set_webhook_id<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.webhook_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for BitbucketServerRepositoryId {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.BitbucketServerRepositoryId"
+    }
+}
+
+/// BitbucketServerRepository represents a repository hosted on a Bitbucket
+/// Server.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct BitbucketServerRepository {
+    /// The resource name of the repository.
+    pub name: std::string::String,
+
+    /// Display name of the repository.
+    pub display_name: std::string::String,
+
+    /// Description of the repository.
+    pub description: std::string::String,
+
+    /// Link to the browse repo page on the Bitbucket Server instance.
+    pub browse_uri: std::string::String,
+
+    /// Identifier for a repository hosted on a Bitbucket Server.
+    pub repo_id: std::option::Option<crate::model::BitbucketServerRepositoryId>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl BitbucketServerRepository {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::BitbucketServerRepository::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerRepository;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let config_id = "config_id";
+    /// # let repo_id = "repo_id";
+    /// let x = BitbucketServerRepository::new().set_name(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}/repos/{repo_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [display_name][crate::model::BitbucketServerRepository::display_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerRepository;
+    /// let x = BitbucketServerRepository::new().set_display_name("example");
+    /// ```
+    pub fn set_display_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.display_name = v.into();
+        self
+    }
+
+    /// Sets the value of [description][crate::model::BitbucketServerRepository::description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerRepository;
+    /// let x = BitbucketServerRepository::new().set_description("example");
+    /// ```
+    pub fn set_description<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.description = v.into();
+        self
+    }
+
+    /// Sets the value of [browse_uri][crate::model::BitbucketServerRepository::browse_uri].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerRepository;
+    /// let x = BitbucketServerRepository::new().set_browse_uri("example");
+    /// ```
+    pub fn set_browse_uri<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.browse_uri = v.into();
+        self
+    }
+
+    /// Sets the value of [repo_id][crate::model::BitbucketServerRepository::repo_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerRepository;
+    /// use google_cloud_build_v1::model::BitbucketServerRepositoryId;
+    /// let x = BitbucketServerRepository::new().set_repo_id(BitbucketServerRepositoryId::default()/* use setters */);
+    /// ```
+    pub fn set_repo_id<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::BitbucketServerRepositoryId>,
+    {
+        self.repo_id = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [repo_id][crate::model::BitbucketServerRepository::repo_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::BitbucketServerRepository;
+    /// use google_cloud_build_v1::model::BitbucketServerRepositoryId;
+    /// let x = BitbucketServerRepository::new().set_or_clear_repo_id(Some(BitbucketServerRepositoryId::default()/* use setters */));
+    /// let x = BitbucketServerRepository::new().set_or_clear_repo_id(None::<BitbucketServerRepositoryId>);
+    /// ```
+    pub fn set_or_clear_repo_id<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::BitbucketServerRepositoryId>,
+    {
+        self.repo_id = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for BitbucketServerRepository {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.BitbucketServerRepository"
+    }
+}
+
+/// RPC request object accepted by ListBitbucketServerRepositories RPC method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListBitbucketServerRepositoriesRequest {
+    /// Required. Name of the parent resource.
+    pub parent: std::string::String,
+
+    /// The maximum number of configs to return. The service may return fewer than
+    /// this value.
+    /// The maximum value is 1000; values above 1000 will be coerced to 1000.
+    pub page_size: i32,
+
+    /// A page token, received from a previous
+    /// `ListBitbucketServerRepositoriesRequest` call. Provide this to retrieve
+    /// the subsequent page.
+    ///
+    /// When paginating, all other parameters provided to
+    /// `ListBitbucketServerConfigsRequest` must match the call that provided the
+    /// page token.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListBitbucketServerRepositoriesRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListBitbucketServerRepositoriesRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::ListBitbucketServerRepositoriesRequest;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let config_id = "config_id";
+    /// let x = ListBitbucketServerRepositoriesRequest::new().set_parent(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListBitbucketServerRepositoriesRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::ListBitbucketServerRepositoriesRequest;
+    /// let x = ListBitbucketServerRepositoriesRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListBitbucketServerRepositoriesRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::ListBitbucketServerRepositoriesRequest;
+    /// let x = ListBitbucketServerRepositoriesRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListBitbucketServerRepositoriesRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.ListBitbucketServerRepositoriesRequest"
+    }
+}
+
+/// RPC response object returned by the ListBitbucketServerRepositories RPC
+/// method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListBitbucketServerRepositoriesResponse {
+    /// List of Bitbucket Server repositories.
+    pub bitbucket_server_repositories: std::vec::Vec<crate::model::BitbucketServerRepository>,
+
+    /// A token that can be sent as `page_token` to retrieve the next page.
+    /// If this field is omitted, there are no subsequent pages.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListBitbucketServerRepositoriesResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [bitbucket_server_repositories][crate::model::ListBitbucketServerRepositoriesResponse::bitbucket_server_repositories].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::ListBitbucketServerRepositoriesResponse;
+    /// use google_cloud_build_v1::model::BitbucketServerRepository;
+    /// let x = ListBitbucketServerRepositoriesResponse::new()
+    ///     .set_bitbucket_server_repositories([
+    ///         BitbucketServerRepository::default()/* use setters */,
+    ///         BitbucketServerRepository::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_bitbucket_server_repositories<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::BitbucketServerRepository>,
+    {
+        use std::iter::Iterator;
+        self.bitbucket_server_repositories = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListBitbucketServerRepositoriesResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::ListBitbucketServerRepositoriesResponse;
+    /// let x = ListBitbucketServerRepositoriesResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListBitbucketServerRepositoriesResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.ListBitbucketServerRepositoriesResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse
+    for ListBitbucketServerRepositoriesResponse
+{
+    type PageItem = crate::model::BitbucketServerRepository;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.bitbucket_server_repositories
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
+    }
+}
+
 /// GitHubEnterpriseConfig represents a configuration for a GitHub Enterprise
 /// server.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct GitHubEnterpriseConfig {
-    /// The full resource name for the GitHubEnterpriseConfig
+    /// Identifier. The full resource name for the GitHubEnterpriseConfig
     /// For example:
     /// "projects/{$project_id}/locations/{$location_id}/githubEnterpriseConfigs/{$config_id}"
     pub name: std::string::String,
@@ -12452,6 +16325,22 @@ impl wkt::message::Message for GitHubEnterpriseConfig {
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct GitHubEnterpriseSecrets {
+    /// The resource name for the private key secret.
+    #[deprecated]
+    pub private_key_name: std::string::String,
+
+    /// The resource name for the webhook secret in Secret Manager.
+    #[deprecated]
+    pub webhook_secret_name: std::string::String,
+
+    /// The resource name for the OAuth secret in Secret Manager.
+    #[deprecated]
+    pub oauth_secret_name: std::string::String,
+
+    /// The resource name for the OAuth client ID secret in Secret Manager.
+    #[deprecated]
+    pub oauth_client_id_name: std::string::String,
+
     /// The resource name for the private key secret version.
     pub private_key_version_name: std::string::String,
 
@@ -12471,6 +16360,70 @@ impl GitHubEnterpriseSecrets {
     /// Creates a new default instance.
     pub fn new() -> Self {
         std::default::Default::default()
+    }
+
+    /// Sets the value of [private_key_name][crate::model::GitHubEnterpriseSecrets::private_key_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::GitHubEnterpriseSecrets;
+    /// let x = GitHubEnterpriseSecrets::new().set_private_key_name("example");
+    /// ```
+    #[deprecated]
+    pub fn set_private_key_name<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.private_key_name = v.into();
+        self
+    }
+
+    /// Sets the value of [webhook_secret_name][crate::model::GitHubEnterpriseSecrets::webhook_secret_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::GitHubEnterpriseSecrets;
+    /// let x = GitHubEnterpriseSecrets::new().set_webhook_secret_name("example");
+    /// ```
+    #[deprecated]
+    pub fn set_webhook_secret_name<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.webhook_secret_name = v.into();
+        self
+    }
+
+    /// Sets the value of [oauth_secret_name][crate::model::GitHubEnterpriseSecrets::oauth_secret_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::GitHubEnterpriseSecrets;
+    /// let x = GitHubEnterpriseSecrets::new().set_oauth_secret_name("example");
+    /// ```
+    #[deprecated]
+    pub fn set_oauth_secret_name<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.oauth_secret_name = v.into();
+        self
+    }
+
+    /// Sets the value of [oauth_client_id_name][crate::model::GitHubEnterpriseSecrets::oauth_client_id_name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::GitHubEnterpriseSecrets;
+    /// let x = GitHubEnterpriseSecrets::new().set_oauth_client_id_name("example");
+    /// ```
+    #[deprecated]
+    pub fn set_oauth_client_id_name<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.oauth_client_id_name = v.into();
+        self
     }
 
     /// Sets the value of [private_key_version_name][crate::model::GitHubEnterpriseSecrets::private_key_version_name].
@@ -12537,6 +16490,455 @@ impl GitHubEnterpriseSecrets {
 impl wkt::message::Message for GitHubEnterpriseSecrets {
     fn typename() -> &'static str {
         "type.googleapis.com/google.devtools.cloudbuild.v1.GitHubEnterpriseSecrets"
+    }
+}
+
+/// RPC request object accepted by CreateGitHubEnterpriseConfig RPC method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct CreateGitHubEnterpriseConfigRequest {
+    /// ID of the project.
+    #[deprecated]
+    pub project_id: std::string::String,
+
+    /// Name of the parent project.
+    /// For example: projects/{$project_number} or projects/{$project_id}
+    pub parent: std::string::String,
+
+    /// Required. The GitHubEnterprise configuration. Name should not be set.
+    pub config: std::option::Option<crate::model::GitHubEnterpriseConfig>,
+
+    /// Optional. The ID to use for the GithubEnterpriseConfig, which will become
+    /// the final component of the GithubEnterpriseConfig's resource name.
+    ///
+    /// ghe_config_id must meet the following requirements:
+    ///
+    /// + They must contain only alphanumeric characters and dashes.
+    /// + They can be 1-64 characters long.
+    /// + They must begin and end with an alphanumeric character
+    pub ghe_config_id: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl CreateGitHubEnterpriseConfigRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [project_id][crate::model::CreateGitHubEnterpriseConfigRequest::project_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateGitHubEnterpriseConfigRequest;
+    /// let x = CreateGitHubEnterpriseConfigRequest::new().set_project_id("example");
+    /// ```
+    #[deprecated]
+    pub fn set_project_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.project_id = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::CreateGitHubEnterpriseConfigRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateGitHubEnterpriseConfigRequest;
+    /// let x = CreateGitHubEnterpriseConfigRequest::new().set_parent("example");
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [config][crate::model::CreateGitHubEnterpriseConfigRequest::config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateGitHubEnterpriseConfigRequest;
+    /// use google_cloud_build_v1::model::GitHubEnterpriseConfig;
+    /// let x = CreateGitHubEnterpriseConfigRequest::new().set_config(GitHubEnterpriseConfig::default()/* use setters */);
+    /// ```
+    pub fn set_config<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::GitHubEnterpriseConfig>,
+    {
+        self.config = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [config][crate::model::CreateGitHubEnterpriseConfigRequest::config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateGitHubEnterpriseConfigRequest;
+    /// use google_cloud_build_v1::model::GitHubEnterpriseConfig;
+    /// let x = CreateGitHubEnterpriseConfigRequest::new().set_or_clear_config(Some(GitHubEnterpriseConfig::default()/* use setters */));
+    /// let x = CreateGitHubEnterpriseConfigRequest::new().set_or_clear_config(None::<GitHubEnterpriseConfig>);
+    /// ```
+    pub fn set_or_clear_config<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::GitHubEnterpriseConfig>,
+    {
+        self.config = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [ghe_config_id][crate::model::CreateGitHubEnterpriseConfigRequest::ghe_config_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateGitHubEnterpriseConfigRequest;
+    /// let x = CreateGitHubEnterpriseConfigRequest::new().set_ghe_config_id("example");
+    /// ```
+    pub fn set_ghe_config_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.ghe_config_id = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for CreateGitHubEnterpriseConfigRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.CreateGitHubEnterpriseConfigRequest"
+    }
+}
+
+/// RPC request object accepted by UpdateGitHubEnterpriseConfigRequest RPC
+/// method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct UpdateGitHubEnterpriseConfigRequest {
+    /// Required. The `GitHubEnterpriseConfig` to update.
+    /// The `name` field is used to identify the `GitHubEnterpriseConfig`
+    /// to be updated.
+    /// Format: "projects/project-1/githubEnterpriseConfigs/id"
+    pub github_enterprise_config: std::option::Option<crate::model::GitHubEnterpriseConfig>,
+
+    /// Update mask for the resource. If this is set,
+    /// the server will only update the fields specified in the field mask.
+    /// Otherwise, a full update of the mutable resource fields will be performed.
+    pub update_mask: std::option::Option<wkt::FieldMask>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl UpdateGitHubEnterpriseConfigRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [github_enterprise_config][crate::model::UpdateGitHubEnterpriseConfigRequest::github_enterprise_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UpdateGitHubEnterpriseConfigRequest;
+    /// use google_cloud_build_v1::model::GitHubEnterpriseConfig;
+    /// let x = UpdateGitHubEnterpriseConfigRequest::new().set_github_enterprise_config(GitHubEnterpriseConfig::default()/* use setters */);
+    /// ```
+    pub fn set_github_enterprise_config<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::GitHubEnterpriseConfig>,
+    {
+        self.github_enterprise_config = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [github_enterprise_config][crate::model::UpdateGitHubEnterpriseConfigRequest::github_enterprise_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UpdateGitHubEnterpriseConfigRequest;
+    /// use google_cloud_build_v1::model::GitHubEnterpriseConfig;
+    /// let x = UpdateGitHubEnterpriseConfigRequest::new().set_or_clear_github_enterprise_config(Some(GitHubEnterpriseConfig::default()/* use setters */));
+    /// let x = UpdateGitHubEnterpriseConfigRequest::new().set_or_clear_github_enterprise_config(None::<GitHubEnterpriseConfig>);
+    /// ```
+    pub fn set_or_clear_github_enterprise_config<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::GitHubEnterpriseConfig>,
+    {
+        self.github_enterprise_config = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_mask][crate::model::UpdateGitHubEnterpriseConfigRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UpdateGitHubEnterpriseConfigRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateGitHubEnterpriseConfigRequest::new().set_update_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_update_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_mask][crate::model::UpdateGitHubEnterpriseConfigRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UpdateGitHubEnterpriseConfigRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateGitHubEnterpriseConfigRequest::new().set_or_clear_update_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = UpdateGitHubEnterpriseConfigRequest::new().set_or_clear_update_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for UpdateGitHubEnterpriseConfigRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.UpdateGitHubEnterpriseConfigRequest"
+    }
+}
+
+/// RPC request object accepted by GetGitHubEnterpriseConfig RPC method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetGitHubEnterpriseConfigRequest {
+    /// ID of the project
+    #[deprecated]
+    pub project_id: std::string::String,
+
+    /// Unique identifier of the `GitHubEnterpriseConfig`
+    #[deprecated]
+    pub config_id: std::string::String,
+
+    /// This field should contain the name of the enterprise config resource.
+    /// For example:
+    /// "projects/{$project_id}/locations/{$location_id}/githubEnterpriseConfigs/{$config_id}"
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GetGitHubEnterpriseConfigRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [project_id][crate::model::GetGitHubEnterpriseConfigRequest::project_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::GetGitHubEnterpriseConfigRequest;
+    /// let x = GetGitHubEnterpriseConfigRequest::new().set_project_id("example");
+    /// ```
+    #[deprecated]
+    pub fn set_project_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.project_id = v.into();
+        self
+    }
+
+    /// Sets the value of [config_id][crate::model::GetGitHubEnterpriseConfigRequest::config_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::GetGitHubEnterpriseConfigRequest;
+    /// let x = GetGitHubEnterpriseConfigRequest::new().set_config_id("example");
+    /// ```
+    #[deprecated]
+    pub fn set_config_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.config_id = v.into();
+        self
+    }
+
+    /// Sets the value of [name][crate::model::GetGitHubEnterpriseConfigRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::GetGitHubEnterpriseConfigRequest;
+    /// let x = GetGitHubEnterpriseConfigRequest::new().set_name("example");
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for GetGitHubEnterpriseConfigRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.GetGitHubEnterpriseConfigRequest"
+    }
+}
+
+/// RPC request object accepted by ListGithubEnterpriseConfigs RPC method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListGithubEnterpriseConfigsRequest {
+    /// ID of the project
+    #[deprecated]
+    pub project_id: std::string::String,
+
+    /// Name of the parent project.
+    /// For example: projects/{$project_number} or projects/{$project_id}
+    pub parent: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListGithubEnterpriseConfigsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [project_id][crate::model::ListGithubEnterpriseConfigsRequest::project_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::ListGithubEnterpriseConfigsRequest;
+    /// let x = ListGithubEnterpriseConfigsRequest::new().set_project_id("example");
+    /// ```
+    #[deprecated]
+    pub fn set_project_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.project_id = v.into();
+        self
+    }
+
+    /// Sets the value of [parent][crate::model::ListGithubEnterpriseConfigsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::ListGithubEnterpriseConfigsRequest;
+    /// let x = ListGithubEnterpriseConfigsRequest::new().set_parent("example");
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListGithubEnterpriseConfigsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.ListGithubEnterpriseConfigsRequest"
+    }
+}
+
+/// RPC response object returned by ListGithubEnterpriseConfigs RPC method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListGithubEnterpriseConfigsResponse {
+    /// A list of GitHubEnterpriseConfigs
+    pub configs: std::vec::Vec<crate::model::GitHubEnterpriseConfig>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListGithubEnterpriseConfigsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [configs][crate::model::ListGithubEnterpriseConfigsResponse::configs].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::ListGithubEnterpriseConfigsResponse;
+    /// use google_cloud_build_v1::model::GitHubEnterpriseConfig;
+    /// let x = ListGithubEnterpriseConfigsResponse::new()
+    ///     .set_configs([
+    ///         GitHubEnterpriseConfig::default()/* use setters */,
+    ///         GitHubEnterpriseConfig::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_configs<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::GitHubEnterpriseConfig>,
+    {
+        use std::iter::Iterator;
+        self.configs = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for ListGithubEnterpriseConfigsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.ListGithubEnterpriseConfigsResponse"
+    }
+}
+
+/// RPC request object accepted by DeleteGitHubEnterpriseConfig RPC method.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DeleteGitHubEnterpriseConfigRequest {
+    /// ID of the project
+    #[deprecated]
+    pub project_id: std::string::String,
+
+    /// Unique identifier of the `GitHubEnterpriseConfig`
+    #[deprecated]
+    pub config_id: std::string::String,
+
+    /// This field should contain the name of the enterprise config resource.
+    /// For example:
+    /// "projects/{$project_id}/locations/{$location_id}/githubEnterpriseConfigs/{$config_id}"
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl DeleteGitHubEnterpriseConfigRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [project_id][crate::model::DeleteGitHubEnterpriseConfigRequest::project_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeleteGitHubEnterpriseConfigRequest;
+    /// let x = DeleteGitHubEnterpriseConfigRequest::new().set_project_id("example");
+    /// ```
+    #[deprecated]
+    pub fn set_project_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.project_id = v.into();
+        self
+    }
+
+    /// Sets the value of [config_id][crate::model::DeleteGitHubEnterpriseConfigRequest::config_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeleteGitHubEnterpriseConfigRequest;
+    /// let x = DeleteGitHubEnterpriseConfigRequest::new().set_config_id("example");
+    /// ```
+    #[deprecated]
+    pub fn set_config_id<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.config_id = v.into();
+        self
+    }
+
+    /// Sets the value of [name][crate::model::DeleteGitHubEnterpriseConfigRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeleteGitHubEnterpriseConfigRequest;
+    /// let x = DeleteGitHubEnterpriseConfigRequest::new().set_name("example");
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for DeleteGitHubEnterpriseConfigRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.DeleteGitHubEnterpriseConfigRequest"
     }
 }
 
@@ -13180,6 +17582,14 @@ pub mod private_pool_v_1_config {
         /// If left blank, Cloud Build will use a sensible default.
         pub machine_type: std::string::String,
 
+        /// Optional. Ranked list (earlier items have higher priority) of Machine
+        /// Series to consider when provisioning worker VMs. The pool's requirements
+        /// will be matched to a [pre-sized machine
+        /// type](/compute/docs/general-purpose-machines)
+        /// which is available in the pool's region. If left blank, Cloud Build will
+        /// use a sensible default.
+        pub ranked_machine_series: std::vec::Vec<crate::model::MachineSeries>,
+
         /// Size of the disk attached to the worker, in GB.
         /// See [Worker pool config
         /// file](https://cloud.google.com/build/docs/private-pools/worker-pool-config-file-schema).
@@ -13216,6 +17626,28 @@ pub mod private_pool_v_1_config {
             v: T,
         ) -> Self {
             self.machine_type = v.into();
+            self
+        }
+
+        /// Sets the value of [ranked_machine_series][crate::model::private_pool_v_1_config::WorkerConfig::ranked_machine_series].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_build_v1::model::private_pool_v_1_config::WorkerConfig;
+        /// use google_cloud_build_v1::model::MachineSeries;
+        /// let x = WorkerConfig::new().set_ranked_machine_series([
+        ///     MachineSeries::E,
+        ///     MachineSeries::N,
+        ///     MachineSeries::C,
+        /// ]);
+        /// ```
+        pub fn set_ranked_machine_series<T, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = V>,
+            V: std::convert::Into<crate::model::MachineSeries>,
+        {
+            use std::iter::Iterator;
+            self.ranked_machine_series = v.into_iter().map(|i| i.into()).collect();
             self
         }
 
@@ -14433,5 +18865,1099 @@ impl DeleteWorkerPoolOperationMetadata {
 impl wkt::message::Message for DeleteWorkerPoolOperationMetadata {
     fn typename() -> &'static str {
         "type.googleapis.com/google.devtools.cloudbuild.v1.DeleteWorkerPoolOperationMetadata"
+    }
+}
+
+/// Metadata for `CreateGithubEnterpriseConfig` operation.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct CreateGitHubEnterpriseConfigOperationMetadata {
+    /// The resource name of the GitHubEnterprise to be created.
+    /// Format:
+    /// `projects/{project}/locations/{location}/githubEnterpriseConfigs/{id}`.
+    pub github_enterprise_config: std::string::String,
+
+    /// Time the operation was created.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Time the operation was completed.
+    pub complete_time: std::option::Option<wkt::Timestamp>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl CreateGitHubEnterpriseConfigOperationMetadata {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [github_enterprise_config][crate::model::CreateGitHubEnterpriseConfigOperationMetadata::github_enterprise_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateGitHubEnterpriseConfigOperationMetadata;
+    /// # let project_id = "project_id";
+    /// # let config_id = "config_id";
+    /// let x = CreateGitHubEnterpriseConfigOperationMetadata::new().set_github_enterprise_config(format!("projects/{project_id}/githubEnterpriseConfigs/{config_id}"));
+    /// ```
+    pub fn set_github_enterprise_config<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.github_enterprise_config = v.into();
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::CreateGitHubEnterpriseConfigOperationMetadata::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateGitHubEnterpriseConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = CreateGitHubEnterpriseConfigOperationMetadata::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::CreateGitHubEnterpriseConfigOperationMetadata::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateGitHubEnterpriseConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = CreateGitHubEnterpriseConfigOperationMetadata::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = CreateGitHubEnterpriseConfigOperationMetadata::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [complete_time][crate::model::CreateGitHubEnterpriseConfigOperationMetadata::complete_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateGitHubEnterpriseConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = CreateGitHubEnterpriseConfigOperationMetadata::new().set_complete_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_complete_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.complete_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [complete_time][crate::model::CreateGitHubEnterpriseConfigOperationMetadata::complete_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateGitHubEnterpriseConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = CreateGitHubEnterpriseConfigOperationMetadata::new().set_or_clear_complete_time(Some(Timestamp::default()/* use setters */));
+    /// let x = CreateGitHubEnterpriseConfigOperationMetadata::new().set_or_clear_complete_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_complete_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.complete_time = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for CreateGitHubEnterpriseConfigOperationMetadata {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.CreateGitHubEnterpriseConfigOperationMetadata"
+    }
+}
+
+/// Metadata for `UpdateGitHubEnterpriseConfig` operation.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct UpdateGitHubEnterpriseConfigOperationMetadata {
+    /// The resource name of the GitHubEnterprise to be updated.
+    /// Format:
+    /// `projects/{project}/locations/{location}/githubEnterpriseConfigs/{id}`.
+    pub github_enterprise_config: std::string::String,
+
+    /// Time the operation was created.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Time the operation was completed.
+    pub complete_time: std::option::Option<wkt::Timestamp>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl UpdateGitHubEnterpriseConfigOperationMetadata {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [github_enterprise_config][crate::model::UpdateGitHubEnterpriseConfigOperationMetadata::github_enterprise_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UpdateGitHubEnterpriseConfigOperationMetadata;
+    /// # let project_id = "project_id";
+    /// # let config_id = "config_id";
+    /// let x = UpdateGitHubEnterpriseConfigOperationMetadata::new().set_github_enterprise_config(format!("projects/{project_id}/githubEnterpriseConfigs/{config_id}"));
+    /// ```
+    pub fn set_github_enterprise_config<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.github_enterprise_config = v.into();
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::UpdateGitHubEnterpriseConfigOperationMetadata::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UpdateGitHubEnterpriseConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = UpdateGitHubEnterpriseConfigOperationMetadata::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::UpdateGitHubEnterpriseConfigOperationMetadata::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UpdateGitHubEnterpriseConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = UpdateGitHubEnterpriseConfigOperationMetadata::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = UpdateGitHubEnterpriseConfigOperationMetadata::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [complete_time][crate::model::UpdateGitHubEnterpriseConfigOperationMetadata::complete_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UpdateGitHubEnterpriseConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = UpdateGitHubEnterpriseConfigOperationMetadata::new().set_complete_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_complete_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.complete_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [complete_time][crate::model::UpdateGitHubEnterpriseConfigOperationMetadata::complete_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UpdateGitHubEnterpriseConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = UpdateGitHubEnterpriseConfigOperationMetadata::new().set_or_clear_complete_time(Some(Timestamp::default()/* use setters */));
+    /// let x = UpdateGitHubEnterpriseConfigOperationMetadata::new().set_or_clear_complete_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_complete_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.complete_time = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for UpdateGitHubEnterpriseConfigOperationMetadata {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.UpdateGitHubEnterpriseConfigOperationMetadata"
+    }
+}
+
+/// Metadata for `DeleteGitHubEnterpriseConfig` operation.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DeleteGitHubEnterpriseConfigOperationMetadata {
+    /// The resource name of the GitHubEnterprise to be deleted.
+    /// Format:
+    /// `projects/{project}/locations/{location}/githubEnterpriseConfigs/{id}`.
+    pub github_enterprise_config: std::string::String,
+
+    /// Time the operation was created.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Time the operation was completed.
+    pub complete_time: std::option::Option<wkt::Timestamp>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl DeleteGitHubEnterpriseConfigOperationMetadata {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [github_enterprise_config][crate::model::DeleteGitHubEnterpriseConfigOperationMetadata::github_enterprise_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeleteGitHubEnterpriseConfigOperationMetadata;
+    /// # let project_id = "project_id";
+    /// # let config_id = "config_id";
+    /// let x = DeleteGitHubEnterpriseConfigOperationMetadata::new().set_github_enterprise_config(format!("projects/{project_id}/githubEnterpriseConfigs/{config_id}"));
+    /// ```
+    pub fn set_github_enterprise_config<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.github_enterprise_config = v.into();
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::DeleteGitHubEnterpriseConfigOperationMetadata::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeleteGitHubEnterpriseConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = DeleteGitHubEnterpriseConfigOperationMetadata::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::DeleteGitHubEnterpriseConfigOperationMetadata::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeleteGitHubEnterpriseConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = DeleteGitHubEnterpriseConfigOperationMetadata::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = DeleteGitHubEnterpriseConfigOperationMetadata::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [complete_time][crate::model::DeleteGitHubEnterpriseConfigOperationMetadata::complete_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeleteGitHubEnterpriseConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = DeleteGitHubEnterpriseConfigOperationMetadata::new().set_complete_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_complete_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.complete_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [complete_time][crate::model::DeleteGitHubEnterpriseConfigOperationMetadata::complete_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeleteGitHubEnterpriseConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = DeleteGitHubEnterpriseConfigOperationMetadata::new().set_or_clear_complete_time(Some(Timestamp::default()/* use setters */));
+    /// let x = DeleteGitHubEnterpriseConfigOperationMetadata::new().set_or_clear_complete_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_complete_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.complete_time = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for DeleteGitHubEnterpriseConfigOperationMetadata {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.DeleteGitHubEnterpriseConfigOperationMetadata"
+    }
+}
+
+/// Metadata for `ProcessAppManifestCallback` operation.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ProcessAppManifestCallbackOperationMetadata {
+    /// The resource name of the GitHubEnterprise to be created.
+    /// Format:
+    /// `projects/{project}/locations/{location}/githubEnterpriseConfigs/{id}`.
+    pub github_enterprise_config: std::string::String,
+
+    /// Time the operation was created.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Time the operation was completed.
+    pub complete_time: std::option::Option<wkt::Timestamp>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ProcessAppManifestCallbackOperationMetadata {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [github_enterprise_config][crate::model::ProcessAppManifestCallbackOperationMetadata::github_enterprise_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::ProcessAppManifestCallbackOperationMetadata;
+    /// # let project_id = "project_id";
+    /// # let config_id = "config_id";
+    /// let x = ProcessAppManifestCallbackOperationMetadata::new().set_github_enterprise_config(format!("projects/{project_id}/githubEnterpriseConfigs/{config_id}"));
+    /// ```
+    pub fn set_github_enterprise_config<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.github_enterprise_config = v.into();
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::ProcessAppManifestCallbackOperationMetadata::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::ProcessAppManifestCallbackOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = ProcessAppManifestCallbackOperationMetadata::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::ProcessAppManifestCallbackOperationMetadata::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::ProcessAppManifestCallbackOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = ProcessAppManifestCallbackOperationMetadata::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = ProcessAppManifestCallbackOperationMetadata::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [complete_time][crate::model::ProcessAppManifestCallbackOperationMetadata::complete_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::ProcessAppManifestCallbackOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = ProcessAppManifestCallbackOperationMetadata::new().set_complete_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_complete_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.complete_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [complete_time][crate::model::ProcessAppManifestCallbackOperationMetadata::complete_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::ProcessAppManifestCallbackOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = ProcessAppManifestCallbackOperationMetadata::new().set_or_clear_complete_time(Some(Timestamp::default()/* use setters */));
+    /// let x = ProcessAppManifestCallbackOperationMetadata::new().set_or_clear_complete_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_complete_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.complete_time = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for ProcessAppManifestCallbackOperationMetadata {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.ProcessAppManifestCallbackOperationMetadata"
+    }
+}
+
+/// Metadata for `CreateBitbucketServerConfig` operation.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct CreateBitbucketServerConfigOperationMetadata {
+    /// The resource name of the BitbucketServerConfig to be created.
+    /// Format:
+    /// `projects/{project}/locations/{location}/bitbucketServerConfigs/{id}`.
+    pub bitbucket_server_config: std::string::String,
+
+    /// Time the operation was created.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Time the operation was completed.
+    pub complete_time: std::option::Option<wkt::Timestamp>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl CreateBitbucketServerConfigOperationMetadata {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [bitbucket_server_config][crate::model::CreateBitbucketServerConfigOperationMetadata::bitbucket_server_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateBitbucketServerConfigOperationMetadata;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let config_id = "config_id";
+    /// let x = CreateBitbucketServerConfigOperationMetadata::new().set_bitbucket_server_config(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}"));
+    /// ```
+    pub fn set_bitbucket_server_config<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.bitbucket_server_config = v.into();
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::CreateBitbucketServerConfigOperationMetadata::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateBitbucketServerConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = CreateBitbucketServerConfigOperationMetadata::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::CreateBitbucketServerConfigOperationMetadata::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateBitbucketServerConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = CreateBitbucketServerConfigOperationMetadata::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = CreateBitbucketServerConfigOperationMetadata::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [complete_time][crate::model::CreateBitbucketServerConfigOperationMetadata::complete_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateBitbucketServerConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = CreateBitbucketServerConfigOperationMetadata::new().set_complete_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_complete_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.complete_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [complete_time][crate::model::CreateBitbucketServerConfigOperationMetadata::complete_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::CreateBitbucketServerConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = CreateBitbucketServerConfigOperationMetadata::new().set_or_clear_complete_time(Some(Timestamp::default()/* use setters */));
+    /// let x = CreateBitbucketServerConfigOperationMetadata::new().set_or_clear_complete_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_complete_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.complete_time = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for CreateBitbucketServerConfigOperationMetadata {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.CreateBitbucketServerConfigOperationMetadata"
+    }
+}
+
+/// Metadata for `UpdateBitbucketServerConfig` operation.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct UpdateBitbucketServerConfigOperationMetadata {
+    /// The resource name of the BitbucketServerConfig to be updated.
+    /// Format:
+    /// `projects/{project}/locations/{location}/bitbucketServerConfigs/{id}`.
+    pub bitbucket_server_config: std::string::String,
+
+    /// Time the operation was created.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Time the operation was completed.
+    pub complete_time: std::option::Option<wkt::Timestamp>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl UpdateBitbucketServerConfigOperationMetadata {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [bitbucket_server_config][crate::model::UpdateBitbucketServerConfigOperationMetadata::bitbucket_server_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UpdateBitbucketServerConfigOperationMetadata;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let config_id = "config_id";
+    /// let x = UpdateBitbucketServerConfigOperationMetadata::new().set_bitbucket_server_config(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}"));
+    /// ```
+    pub fn set_bitbucket_server_config<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.bitbucket_server_config = v.into();
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::UpdateBitbucketServerConfigOperationMetadata::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UpdateBitbucketServerConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = UpdateBitbucketServerConfigOperationMetadata::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::UpdateBitbucketServerConfigOperationMetadata::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UpdateBitbucketServerConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = UpdateBitbucketServerConfigOperationMetadata::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = UpdateBitbucketServerConfigOperationMetadata::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [complete_time][crate::model::UpdateBitbucketServerConfigOperationMetadata::complete_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UpdateBitbucketServerConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = UpdateBitbucketServerConfigOperationMetadata::new().set_complete_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_complete_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.complete_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [complete_time][crate::model::UpdateBitbucketServerConfigOperationMetadata::complete_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::UpdateBitbucketServerConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = UpdateBitbucketServerConfigOperationMetadata::new().set_or_clear_complete_time(Some(Timestamp::default()/* use setters */));
+    /// let x = UpdateBitbucketServerConfigOperationMetadata::new().set_or_clear_complete_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_complete_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.complete_time = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for UpdateBitbucketServerConfigOperationMetadata {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.UpdateBitbucketServerConfigOperationMetadata"
+    }
+}
+
+/// Metadata for `DeleteBitbucketServerConfig` operation.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DeleteBitbucketServerConfigOperationMetadata {
+    /// The resource name of the BitbucketServerConfig to be deleted.
+    /// Format:
+    /// `projects/{project}/locations/{location}/bitbucketServerConfigs/{id}`.
+    pub bitbucket_server_config: std::string::String,
+
+    /// Time the operation was created.
+    pub create_time: std::option::Option<wkt::Timestamp>,
+
+    /// Time the operation was completed.
+    pub complete_time: std::option::Option<wkt::Timestamp>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl DeleteBitbucketServerConfigOperationMetadata {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [bitbucket_server_config][crate::model::DeleteBitbucketServerConfigOperationMetadata::bitbucket_server_config].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeleteBitbucketServerConfigOperationMetadata;
+    /// # let project_id = "project_id";
+    /// # let location_id = "location_id";
+    /// # let config_id = "config_id";
+    /// let x = DeleteBitbucketServerConfigOperationMetadata::new().set_bitbucket_server_config(format!("projects/{project_id}/locations/{location_id}/bitbucketServerConfigs/{config_id}"));
+    /// ```
+    pub fn set_bitbucket_server_config<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.bitbucket_server_config = v.into();
+        self
+    }
+
+    /// Sets the value of [create_time][crate::model::DeleteBitbucketServerConfigOperationMetadata::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeleteBitbucketServerConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = DeleteBitbucketServerConfigOperationMetadata::new().set_create_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_create_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [create_time][crate::model::DeleteBitbucketServerConfigOperationMetadata::create_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeleteBitbucketServerConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = DeleteBitbucketServerConfigOperationMetadata::new().set_or_clear_create_time(Some(Timestamp::default()/* use setters */));
+    /// let x = DeleteBitbucketServerConfigOperationMetadata::new().set_or_clear_create_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_create_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.create_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [complete_time][crate::model::DeleteBitbucketServerConfigOperationMetadata::complete_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeleteBitbucketServerConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = DeleteBitbucketServerConfigOperationMetadata::new().set_complete_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_complete_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.complete_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [complete_time][crate::model::DeleteBitbucketServerConfigOperationMetadata::complete_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_build_v1::model::DeleteBitbucketServerConfigOperationMetadata;
+    /// use wkt::Timestamp;
+    /// let x = DeleteBitbucketServerConfigOperationMetadata::new().set_or_clear_complete_time(Some(Timestamp::default()/* use setters */));
+    /// let x = DeleteBitbucketServerConfigOperationMetadata::new().set_or_clear_complete_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_complete_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.complete_time = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for DeleteBitbucketServerConfigOperationMetadata {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.devtools.cloudbuild.v1.DeleteBitbucketServerConfigOperationMetadata"
+    }
+}
+
+/// EventType represents the type of event to which
+/// a BuildTrigger responds.
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum EventType {
+    /// EVENT_TYPE_UNSPECIFIED event_types are ignored.
+    Unspecified,
+    /// REPO corresponds to the supported VCS
+    /// integrations.
+    Repo,
+    /// WEBHOOK corresponds to webhook triggers.
+    Webhook,
+    /// PUBSUB corresponds to pubsub triggers.
+    Pubsub,
+    /// MANUAL corresponds to manual-only invoked
+    /// triggers.
+    Manual,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [EventType::value] or
+    /// [EventType::name].
+    UnknownValue(event_type::UnknownValue),
+}
+
+#[doc(hidden)]
+pub mod event_type {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+impl EventType {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::Repo => std::option::Option::Some(1),
+            Self::Webhook => std::option::Option::Some(2),
+            Self::Pubsub => std::option::Option::Some(3),
+            Self::Manual => std::option::Option::Some(4),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => std::option::Option::Some("EVENT_TYPE_UNSPECIFIED"),
+            Self::Repo => std::option::Option::Some("REPO"),
+            Self::Webhook => std::option::Option::Some("WEBHOOK"),
+            Self::Pubsub => std::option::Option::Some("PUBSUB"),
+            Self::Manual => std::option::Option::Some("MANUAL"),
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+impl std::default::Default for EventType {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+impl std::fmt::Display for EventType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+impl std::convert::From<i32> for EventType {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::Repo,
+            2 => Self::Webhook,
+            3 => Self::Pubsub,
+            4 => Self::Manual,
+            _ => Self::UnknownValue(event_type::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+impl std::convert::From<&str> for EventType {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "EVENT_TYPE_UNSPECIFIED" => Self::Unspecified,
+            "REPO" => Self::Repo,
+            "WEBHOOK" => Self::Webhook,
+            "PUBSUB" => Self::Pubsub,
+            "MANUAL" => Self::Manual,
+            _ => Self::UnknownValue(event_type::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+impl serde::ser::Serialize for EventType {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::Repo => serializer.serialize_i32(1),
+            Self::Webhook => serializer.serialize_i32(2),
+            Self::Pubsub => serializer.serialize_i32(3),
+            Self::Manual => serializer.serialize_i32(4),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> serde::de::Deserialize<'de> for EventType {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<EventType>::new(
+            ".google.devtools.cloudbuild.v1.EventType",
+        ))
+    }
+}
+
+/// A collection of VM machine types. Each series includes all machine
+/// generations and processor variants for that machine type. For example,
+/// `MACHINE_SERIES_N` includes N4 (Intel), N4D (AMD), N4A (Axion), and older
+/// generations like N2 and N2D.
+///
+/// This enum is not frozen; new values may be added in the future.
+///
+/// # Working with unknown values
+///
+/// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+/// additional enum variants at any time. Adding new variants is not considered
+/// a breaking change. Applications should write their code in anticipation of:
+///
+/// - New values appearing in future releases of the client library, **and**
+/// - New values received dynamically, without application changes.
+///
+/// Please consult the [Working with enums] section in the user guide for some
+/// guidelines.
+///
+/// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum MachineSeries {
+    /// Should not be used.
+    Unspecified,
+    /// Cost-optimized machines such as E2.
+    E,
+    /// General-purpose machines such as N4.
+    N,
+    /// Performance-optimized machines such as C4.
+    C,
+    /// If set, the enum was initialized with an unknown value.
+    ///
+    /// Applications can examine the value using [MachineSeries::value] or
+    /// [MachineSeries::name].
+    UnknownValue(machine_series::UnknownValue),
+}
+
+#[doc(hidden)]
+pub mod machine_series {
+    #[allow(unused_imports)]
+    use super::*;
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+}
+
+impl MachineSeries {
+    /// Gets the enum value.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the string representation of enums.
+    pub fn value(&self) -> std::option::Option<i32> {
+        match self {
+            Self::Unspecified => std::option::Option::Some(0),
+            Self::E => std::option::Option::Some(1),
+            Self::N => std::option::Option::Some(2),
+            Self::C => std::option::Option::Some(3),
+            Self::UnknownValue(u) => u.0.value(),
+        }
+    }
+
+    /// Gets the enum value as a string.
+    ///
+    /// Returns `None` if the enum contains an unknown value deserialized from
+    /// the integer representation of enums.
+    pub fn name(&self) -> std::option::Option<&str> {
+        match self {
+            Self::Unspecified => std::option::Option::Some("MACHINE_SERIES_UNSPECIFIED"),
+            Self::E => std::option::Option::Some("MACHINE_SERIES_E"),
+            Self::N => std::option::Option::Some("MACHINE_SERIES_N"),
+            Self::C => std::option::Option::Some("MACHINE_SERIES_C"),
+            Self::UnknownValue(u) => u.0.name(),
+        }
+    }
+}
+
+impl std::default::Default for MachineSeries {
+    fn default() -> Self {
+        use std::convert::From;
+        Self::from(0)
+    }
+}
+
+impl std::fmt::Display for MachineSeries {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        wkt::internal::display_enum(f, self.name(), self.value())
+    }
+}
+
+impl std::convert::From<i32> for MachineSeries {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Unspecified,
+            1 => Self::E,
+            2 => Self::N,
+            3 => Self::C,
+            _ => Self::UnknownValue(machine_series::UnknownValue(
+                wkt::internal::UnknownEnumValue::Integer(value),
+            )),
+        }
+    }
+}
+
+impl std::convert::From<&str> for MachineSeries {
+    fn from(value: &str) -> Self {
+        use std::string::ToString;
+        match value {
+            "MACHINE_SERIES_UNSPECIFIED" => Self::Unspecified,
+            "MACHINE_SERIES_E" => Self::E,
+            "MACHINE_SERIES_N" => Self::N,
+            "MACHINE_SERIES_C" => Self::C,
+            _ => Self::UnknownValue(machine_series::UnknownValue(
+                wkt::internal::UnknownEnumValue::String(value.to_string()),
+            )),
+        }
+    }
+}
+
+impl serde::ser::Serialize for MachineSeries {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::Unspecified => serializer.serialize_i32(0),
+            Self::E => serializer.serialize_i32(1),
+            Self::N => serializer.serialize_i32(2),
+            Self::C => serializer.serialize_i32(3),
+            Self::UnknownValue(u) => u.0.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> serde::de::Deserialize<'de> for MachineSeries {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(wkt::internal::EnumVisitor::<MachineSeries>::new(
+            ".google.devtools.cloudbuild.v1.MachineSeries",
+        ))
     }
 }

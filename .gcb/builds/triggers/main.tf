@@ -43,6 +43,7 @@ locals {
     "--cfg google_cloud_unstable_bigquery_arrow",
     "--cfg google_cloud_unstable_bigquery_storage_read",
     "--cfg google_cloud_unstable_storage_parallel_upload",
+    "--cfg google_cloud_unstable_bigquery_json_write",
   ])
 
   tokio_unstable_flags = "--cfg tokio_unstable"
@@ -251,7 +252,7 @@ resource "google_cloudbuild_trigger" "pull-request" {
   repository_event_config {
     repository = google_cloudbuildv2_repository.main.id
     pull_request {
-      branch          = "^(main|grpc_rust)$"
+      branch          = "^(main|grpc_rust|bigtable-grpc-rust)$"
       comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
     }
   }
@@ -287,7 +288,7 @@ resource "google_cloudbuild_trigger" "post-merge" {
   repository_event_config {
     repository = google_cloudbuildv2_repository.main.id
     push {
-      branch = "^(main|grpc_rust)$"
+      branch = "^(main|grpc_rust|bigtable-grpc-rust)$"
     }
   }
 

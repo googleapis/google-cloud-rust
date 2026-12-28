@@ -90,6 +90,8 @@ resource "google_iam_workload_identity_pool_provider" "provider" {
   attribute_mapping = {
     "google.subject" = "assertion.sub"
   }
+
+  attribute_condition = "assertion.email == '${google_service_account.service_account.email}'"
 }
 
 # Allow principals from the pool that match the test service account's unique ID

@@ -486,6 +486,9 @@ impl serde::ser::Serialize for super::AccountManagerDetails {
         if !self.token_manager_id.is_empty() {
             state.serialize_entry("tokenManagerId", &self.token_manager_id)?;
         }
+        if !self.currency_operator_id.is_empty() {
+            state.serialize_entry("currencyOperatorId", &self.currency_operator_id)?;
+        }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
                 state.serialize_entry(key, &value)?;
@@ -510,6 +513,12 @@ impl serde::ser::Serialize for super::TokenManagerDetails {
         }
         if self.issued_tokens.is_some() {
             state.serialize_entry("issuedTokens", &self.issued_tokens)?;
+        }
+        if !self.currency_operator_id.is_empty() {
+            state.serialize_entry("currencyOperatorId", &self.currency_operator_id)?;
+        }
+        if !self.clearinghouse_id.is_empty() {
+            state.serialize_entry("clearinghouseId", &self.clearinghouse_id)?;
         }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {
@@ -677,6 +686,9 @@ impl serde::ser::Serialize for super::ClearingHouseDetails {
         }
         if !wkt::internal::is_default(&self.settlement_mode) {
             state.serialize_entry("settlementMode", &self.settlement_mode)?;
+        }
+        if !self.currency_operator_id.is_empty() {
+            state.serialize_entry("currencyOperatorId", &self.currency_operator_id)?;
         }
         if !self._unknown_fields.is_empty() {
             for (key, value) in self._unknown_fields.iter() {

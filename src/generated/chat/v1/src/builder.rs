@@ -908,6 +908,437 @@ pub mod chat_service {
         }
     }
 
+    /// The request builder for [ChatService::create_stream_message][crate::client::ChatService::create_stream_message] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_chat_v1::builder::chat_service::CreateStreamMessage;
+    /// # async fn sample() -> google_chat_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> CreateStreamMessage {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct CreateStreamMessage(RequestBuilder<crate::model::CreateStreamMessageRequest>);
+
+    impl CreateStreamMessage {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::ChatService>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::CreateStreamMessageRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::StreamMessage> {
+            (*self.0.stub)
+                .create_stream_message(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [parent][crate::model::CreateStreamMessageRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [stream_message][crate::model::CreateStreamMessageRequest::stream_message].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stream_message<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<crate::model::StreamMessage>,
+        {
+            self.0.request.stream_message = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [stream_message][crate::model::CreateStreamMessageRequest::stream_message].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_or_clear_stream_message<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<crate::model::StreamMessage>,
+        {
+            self.0.request.stream_message = v.map(|x| x.into());
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for CreateStreamMessage {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [ChatService::append_stream_message_content][crate::client::ChatService::append_stream_message_content] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_chat_v1::builder::chat_service::AppendStreamMessageContent;
+    /// # async fn sample() -> google_chat_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> AppendStreamMessageContent {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct AppendStreamMessageContent(
+        RequestBuilder<crate::model::AppendStreamMessageContentRequest>,
+    );
+
+    impl AppendStreamMessageContent {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::ChatService>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::AppendStreamMessageContentRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::StreamMessage> {
+            (*self.0.stub)
+                .append_stream_message_content(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::AppendStreamMessageContentRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [chunk_token][crate::model::AppendStreamMessageContentRequest::chunk_token].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_chunk_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.chunk_token = v.into();
+            self
+        }
+
+        /// Sets the value of [progress_text][crate::model::AppendStreamMessageContentRequest::progress_text].
+        pub fn set_progress_text<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.progress_text = v.into();
+            self
+        }
+
+        /// Sets the value of [stream_content_chunks][crate::model::AppendStreamMessageContentRequest::stream_content_chunks].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stream_content_chunks<T, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = V>,
+            V: std::convert::Into<crate::model::StreamContentChunk>,
+        {
+            use std::iter::Iterator;
+            self.0.request.stream_content_chunks = v.into_iter().map(|i| i.into()).collect();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for AppendStreamMessageContent {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [ChatService::update_stream_message][crate::client::ChatService::update_stream_message] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_chat_v1::builder::chat_service::UpdateStreamMessage;
+    /// # async fn sample() -> google_chat_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> UpdateStreamMessage {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct UpdateStreamMessage(RequestBuilder<crate::model::UpdateStreamMessageRequest>);
+
+    impl UpdateStreamMessage {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::ChatService>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::UpdateStreamMessageRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::StreamMessage> {
+            (*self.0.stub)
+                .update_stream_message(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [stream_message][crate::model::UpdateStreamMessageRequest::stream_message].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stream_message<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<crate::model::StreamMessage>,
+        {
+            self.0.request.stream_message = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [stream_message][crate::model::UpdateStreamMessageRequest::stream_message].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_or_clear_stream_message<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<crate::model::StreamMessage>,
+        {
+            self.0.request.stream_message = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [update_mask][crate::model::UpdateStreamMessageRequest::update_mask].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_update_mask<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.update_mask = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [update_mask][crate::model::UpdateStreamMessageRequest::update_mask].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.update_mask = v.map(|x| x.into());
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for UpdateStreamMessage {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [ChatService::commit_stream_message][crate::client::ChatService::commit_stream_message] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_chat_v1::builder::chat_service::CommitStreamMessage;
+    /// # async fn sample() -> google_chat_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> CommitStreamMessage {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct CommitStreamMessage(RequestBuilder<crate::model::CommitStreamMessageRequest>);
+
+    impl CommitStreamMessage {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::ChatService>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::CommitStreamMessageRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::CommitStreamMessageResponse> {
+            (*self.0.stub)
+                .commit_stream_message(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::CommitStreamMessageRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [chunk_token][crate::model::CommitStreamMessageRequest::chunk_token].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_chunk_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.chunk_token = v.into();
+            self
+        }
+
+        /// Sets the value of [stream_content_chunks][crate::model::CommitStreamMessageRequest::stream_content_chunks].
+        pub fn set_stream_content_chunks<T, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = V>,
+            V: std::convert::Into<crate::model::StreamContentChunk>,
+        {
+            use std::iter::Iterator;
+            self.0.request.stream_content_chunks = v.into_iter().map(|i| i.into()).collect();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for CommitStreamMessage {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [ChatService::delete_stream_message][crate::client::ChatService::delete_stream_message] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_chat_v1::builder::chat_service::DeleteStreamMessage;
+    /// # async fn sample() -> google_chat_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> DeleteStreamMessage {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct DeleteStreamMessage(RequestBuilder<crate::model::DeleteStreamMessageRequest>);
+
+    impl DeleteStreamMessage {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::ChatService>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::DeleteStreamMessageRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<()> {
+            (*self.0.stub)
+                .delete_stream_message(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::DeleteStreamMessageRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for DeleteStreamMessage {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
     /// The request builder for [ChatService::get_attachment][crate::client::ChatService::get_attachment] calls.
     ///
     /// # Example
@@ -3346,6 +3777,270 @@ pub mod chat_service {
 
     #[doc(hidden)]
     impl crate::RequestBuilder for GetThreadReadState {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [ChatService::get_thread][crate::client::ChatService::get_thread] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_chat_v1::builder::chat_service::GetThread;
+    /// # async fn sample() -> google_chat_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> GetThread {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct GetThread(RequestBuilder<crate::model::GetThreadRequest>);
+
+    impl GetThread {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::ChatService>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::GetThreadRequest>>(mut self, v: V) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::Thread> {
+            (*self.0.stub)
+                .get_thread(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::GetThreadRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for GetThread {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [ChatService::update_thread][crate::client::ChatService::update_thread] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_chat_v1::builder::chat_service::UpdateThread;
+    /// # async fn sample() -> google_chat_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> UpdateThread {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct UpdateThread(RequestBuilder<crate::model::UpdateThreadRequest>);
+
+    impl UpdateThread {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::ChatService>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::UpdateThreadRequest>>(mut self, v: V) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::Thread> {
+            (*self.0.stub)
+                .update_thread(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [thread][crate::model::UpdateThreadRequest::thread].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_thread<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<crate::model::Thread>,
+        {
+            self.0.request.thread = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [thread][crate::model::UpdateThreadRequest::thread].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_or_clear_thread<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<crate::model::Thread>,
+        {
+            self.0.request.thread = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [update_mask][crate::model::UpdateThreadRequest::update_mask].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_update_mask<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.update_mask = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [update_mask][crate::model::UpdateThreadRequest::update_mask].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.update_mask = v.map(|x| x.into());
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for UpdateThread {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [ChatService::list_threads][crate::client::ChatService::list_threads] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_chat_v1::builder::chat_service::ListThreads;
+    /// # async fn sample() -> google_chat_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> ListThreads {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct ListThreads(RequestBuilder<crate::model::ListThreadsRequest>);
+
+    impl ListThreads {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::ChatService>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::ListThreadsRequest>>(mut self, v: V) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::ListThreadsResponse> {
+            (*self.0.stub)
+                .list_threads(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<crate::model::ListThreadsResponse, crate::Error>
+        {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::ListThreadsResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [parent][crate::model::ListThreadsRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::ListThreadsRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::ListThreadsRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for ListThreads {
         fn request_options(&mut self) -> &mut crate::RequestOptions {
             &mut self.0.options
         }

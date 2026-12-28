@@ -41,7 +41,7 @@ impl<T> super::stub::StorageControl for StorageControl<T>
 where
     T: super::stub::StorageControl + std::fmt::Debug + Send + Sync,
 {
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn create_folder(
         &self,
         req: crate::model::CreateFolderRequest,
@@ -55,7 +55,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn delete_folder(
         &self,
         req: crate::model::DeleteFolderRequest,
@@ -69,7 +69,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn get_folder(
         &self,
         req: crate::model::GetFolderRequest,
@@ -83,7 +83,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn list_folders(
         &self,
         req: crate::model::ListFoldersRequest,
@@ -97,7 +97,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn rename_folder(
         &self,
         req: crate::model::RenameFolderRequest,
@@ -111,7 +111,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn delete_folder_recursive(
         &self,
         req: crate::model::DeleteFolderRecursiveRequest,
@@ -125,7 +125,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn get_storage_layout(
         &self,
         req: crate::model::GetStorageLayoutRequest,
@@ -139,7 +139,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn create_managed_folder(
         &self,
         req: crate::model::CreateManagedFolderRequest,
@@ -153,7 +153,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn delete_managed_folder(
         &self,
         req: crate::model::DeleteManagedFolderRequest,
@@ -167,7 +167,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn get_managed_folder(
         &self,
         req: crate::model::GetManagedFolderRequest,
@@ -181,7 +181,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn list_managed_folders(
         &self,
         req: crate::model::ListManagedFoldersRequest,
@@ -195,7 +195,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn update_managed_folder(
         &self,
         req: crate::model::UpdateManagedFolderRequest,
@@ -209,7 +209,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn create_anywhere_cache(
         &self,
         req: crate::model::CreateAnywhereCacheRequest,
@@ -223,7 +223,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn update_anywhere_cache(
         &self,
         req: crate::model::UpdateAnywhereCacheRequest,
@@ -237,7 +237,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn disable_anywhere_cache(
         &self,
         req: crate::model::DisableAnywhereCacheRequest,
@@ -251,7 +251,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn pause_anywhere_cache(
         &self,
         req: crate::model::PauseAnywhereCacheRequest,
@@ -265,7 +265,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn resume_anywhere_cache(
         &self,
         req: crate::model::ResumeAnywhereCacheRequest,
@@ -279,7 +279,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn get_anywhere_cache(
         &self,
         req: crate::model::GetAnywhereCacheRequest,
@@ -293,7 +293,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn list_anywhere_caches(
         &self,
         req: crate::model::ListAnywhereCachesRequest,
@@ -307,7 +307,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn create_rapid_cache(
         &self,
         req: crate::model::CreateRapidCacheRequest,
@@ -321,7 +321,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn update_rapid_cache(
         &self,
         req: crate::model::UpdateRapidCacheRequest,
@@ -335,7 +335,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn disable_rapid_cache(
         &self,
         req: crate::model::DisableRapidCacheRequest,
@@ -349,7 +349,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn get_rapid_cache(
         &self,
         req: crate::model::GetRapidCacheRequest,
@@ -363,7 +363,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn list_rapid_caches(
         &self,
         req: crate::model::ListRapidCachesRequest,
@@ -377,7 +377,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn get_project_intelligence_config(
         &self,
         req: crate::model::GetProjectIntelligenceConfigRequest,
@@ -391,7 +391,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn update_project_intelligence_config(
         &self,
         req: crate::model::UpdateProjectIntelligenceConfigRequest,
@@ -405,7 +405,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn get_folder_intelligence_config(
         &self,
         req: crate::model::GetFolderIntelligenceConfigRequest,
@@ -419,7 +419,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn update_folder_intelligence_config(
         &self,
         req: crate::model::UpdateFolderIntelligenceConfigRequest,
@@ -433,7 +433,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn get_organization_intelligence_config(
         &self,
         req: crate::model::GetOrganizationIntelligenceConfigRequest,
@@ -447,7 +447,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn update_organization_intelligence_config(
         &self,
         req: crate::model::UpdateOrganizationIntelligenceConfigRequest,
@@ -461,7 +461,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn get_iam_policy(
         &self,
         req: google_cloud_iam_v1::model::GetIamPolicyRequest,
@@ -475,7 +475,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn set_iam_policy(
         &self,
         req: google_cloud_iam_v1::model::SetIamPolicyRequest,
@@ -489,7 +489,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn test_iam_permissions(
         &self,
         req: google_cloud_iam_v1::model::TestIamPermissionsRequest,
@@ -503,7 +503,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn get_intelligence_finding(
         &self,
         req: crate::model::GetIntelligenceFindingRequest,
@@ -517,7 +517,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn list_intelligence_findings(
         &self,
         req: crate::model::ListIntelligenceFindingsRequest,
@@ -531,7 +531,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn summarize_intelligence_findings(
         &self,
         req: crate::model::SummarizeIntelligenceFindingsRequest,
@@ -545,7 +545,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn get_intelligence_finding_revision(
         &self,
         req: crate::model::GetIntelligenceFindingRevisionRequest,
@@ -559,7 +559,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn list_intelligence_finding_revisions(
         &self,
         req: crate::model::ListIntelligenceFindingRevisionsRequest,
@@ -573,7 +573,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn view_object_full_context(
         &self,
         req: crate::model::ViewObjectFullContextRequest,
@@ -587,7 +587,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_storage::tracing", level = tracing::Level::DEBUG, ret)]
     async fn get_operation(
         &self,
         req: google_cloud_longrunning::model::GetOperationRequest,

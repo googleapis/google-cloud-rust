@@ -4,7 +4,7 @@
     "api_shortname": "cloudasset",
     "client_documentation": "https://docs.rs/google-cloud-asset-v1/latest",
     "distribution_name": "google-cloud-asset-v1",
-    "issue_tracker": "https://issuetracker.google.com/savedsearches/559757",
+    "issue_tracker": "https://issuetracker.google.com/issues/new?component=187210",
     "language": "rust",
     "library_type": "GAPIC_AUTO",
     "name": "cloudasset",

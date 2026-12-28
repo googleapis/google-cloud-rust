@@ -14,6 +14,9 @@
 
 use super::super::append_future::AppendFuture;
 use super::super::dispatcher::Dispatcher;
+#[cfg(google_cloud_unstable_bigquery_json_write)]
+use super::super::error::AppendError;
+use super::super::format::RequestError;
 use crate::model::AppendRowsRequest;
 use std::sync::Arc;
 use tokio::sync::oneshot;
@@ -22,11 +25,14 @@ use tokio::sync::oneshot;
 #[derive(Clone, Debug)]
 pub struct Append {
     inner: Arc<Dispatcher>,
-    pub(crate) req: AppendRowsRequest,
+    req: Result<AppendRowsRequest, RequestError>,
 }
 
 impl Append {
-    pub(crate) fn new(inner: Arc<Dispatcher>, req: AppendRowsRequest) -> Self {
+    pub(crate) fn new(
+        inner: Arc<Dispatcher>,
+        req: Result<AppendRowsRequest, RequestError>,
+    ) -> Self {
         Self { inner, req }
     }
 
@@ -54,9 +60,20 @@ impl Append {
     /// }
     /// ```
     pub fn send(self) -> AppendFuture {
+        let req = match self.req {
+            Ok(req) => req,
+            #[cfg(google_cloud_unstable_bigquery_json_write)]
+            Err(row_errors) => {
+                return AppendFuture::from_future(async move {
+                    Err(AppendError::InvalidRows { row_errors })
+                });
+            }
+            #[cfg(not(google_cloud_unstable_bigquery_json_write))]
+            Err(never) => match never {},
+        };
         let (tx, rx) = oneshot::channel();
         tokio::spawn(async move {
-            let res = self.inner.send(self.req).await;
+            let res = self.inner.send(req).await;
             let _ = tx.send(res);
         });
         AppendFuture::new(rx)
@@ -73,8 +90,14 @@ mod tests {
         AppendResult, Response,
     };
     use crate::model::TableSchema;
+    #[cfg(google_cloud_unstable_bigquery_json_write)]
+    use crate::model::{RowError, row_error::RowErrorCode};
     use crate::write::test::*;
+    use static_assertions::assert_impl_all;
     use tokio::sync::mpsc;
+
+    assert_impl_all!(Append: Clone, std::fmt::Debug, Send, Sync);
+    assert_impl_all!(AppendFuture: std::future::Future, std::fmt::Debug, Send);
 
     #[tokio::test]
     async fn success() -> anyhow::Result<()> {
@@ -82,7 +105,7 @@ mod tests {
         let dispatcher = test_dispatcher(req_tx).await?;
         let req = AppendRowsRequest::new().set_write_stream(write_stream());
 
-        let builder = Append::new(dispatcher, req);
+        let builder = Append::new(dispatcher, Ok(req));
         let handle = tokio::spawn(async move { builder.send().await });
 
         // Receive and verify the request
@@ -113,7 +136,7 @@ mod tests {
         let dispatcher = test_dispatcher(req_tx).await?;
         let req = AppendRowsRequest::new().set_write_stream(write_stream());
 
-        let builder = Append::new(dispatcher, req);
+        let builder = Append::new(dispatcher, Ok(req));
         let handle = tokio::spawn(async move { builder.send().await });
 
         // Simulate a stream closure
@@ -130,7 +153,7 @@ mod tests {
         let dispatcher = test_dispatcher(req_tx).await?;
         let req = AppendRowsRequest::new().set_write_stream(write_stream());
 
-        let builder = Append::new(dispatcher, req);
+        let builder = Append::new(dispatcher, Ok(req));
         let handle = tokio::spawn(async move { builder.send().await });
 
         // Simulate a stream ending in a known error
@@ -152,7 +175,7 @@ mod tests {
         let dispatcher = test_dispatcher(req_tx).await?;
         let req = AppendRowsRequest::new().set_write_stream(write_stream());
 
-        let builder = Append::new(dispatcher, req);
+        let builder = Append::new(dispatcher, Ok(req));
         let handle = tokio::spawn(async move { builder.send().await });
 
         let write = req_rx.recv().await.expect("should receive request");
@@ -174,6 +197,32 @@ mod tests {
 
         let err = handle.await?.expect_err("should return an error");
         assert!(matches!(err, AppendError::RowErrors { .. }));
+        Ok(())
+    }
+
+    #[cfg(google_cloud_unstable_bigquery_json_write)]
+    #[tokio::test]
+    async fn invalid_rows() -> anyhow::Result<()> {
+        let (req_tx, mut req_rx) = mpsc::unbounded_channel();
+        let dispatcher = test_dispatcher(req_tx).await?;
+        let expected = vec![
+            RowError::new()
+                .set_index(1)
+                .set_code(RowErrorCode::FieldsError)
+                .set_message("invalid value for field 'id': expected INT64"),
+        ];
+
+        let builder = Append::new(dispatcher, Err(expected.clone()));
+        let err = builder.send().await.expect_err("should fail");
+        assert!(
+            matches!(&err, AppendError::InvalidRows { row_errors } if row_errors == &expected),
+            "unexpected error: {err:?}"
+        );
+        let res = req_rx.try_recv();
+        assert!(
+            matches!(res, Err(mpsc::error::TryRecvError::Disconnected)),
+            "expected no request to be sent, got: {res:?}"
+        );
         Ok(())
     }
 }

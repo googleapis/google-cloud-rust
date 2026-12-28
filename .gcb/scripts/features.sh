@@ -57,6 +57,15 @@ cargo clippy --no-deps --package google-cloud-lro --all-targets -- --deny warnin
 cargo clippy --no-deps --package google-cloud-lro --all-features --all-targets --profile=test -- --deny warnings
 
 cargo clean
+echo "==== google-cloud-auth ===="
+cargo check --profile=ci --lib --package google-cloud-auth --no-default-features --features gdch
+cargo test --profile=ci --package google-cloud-auth
+cargo test --profile=ci --package google-cloud-auth --features gdch
+cargo test --profile=ci --package google-cloud-auth --all-features
+cargo clippy --profile=ci --no-deps --package google-cloud-auth --all-targets -- --deny warnings
+cargo clippy --profile=ci --no-deps --package google-cloud-auth --features gdch --all-targets -- --deny warnings
+
+cargo clean
 echo "==== google-cloud-storage ===="
 for sub in test doc; do
   cargo "${sub}" --profile=ci --package google-cloud-storage --no-default-features
@@ -75,6 +84,10 @@ for sub in test doc; do
 done
 cargo clippy --no-deps --package google-cloud-pubsub --all-targets -- --deny warnings
 cargo clippy --no-deps --package google-cloud-pubsub --all-features --all-targets --profile=test -- --deny warnings
+
+cargo clean
+echo "==== google-cloud-bigquery ===="
+cargo test --profile=ci --package google-cloud-bigquery --features serde_json/arbitrary_precision
 
 echo "==== DONE ===="
 

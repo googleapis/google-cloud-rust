@@ -20,23 +20,27 @@ use google_cloud_gax::Result;
 use google_cloud_gax::options::RequestOptions;
 use google_cloud_gax::options::internal::{PathTemplate, RequestOptionsExt, ResourceName};
 use opentelemetry_semantic_conventions::{attribute as otel_attr, trace as otel_trace};
-use std::collections::HashSet;
-use std::sync::LazyLock;
 use tracing::{Span, field};
 
-pub(crate) static REDACTED_QUERY_PARAMETERS: LazyLock<HashSet<&'static str>> =
-    LazyLock::new(|| {
-        HashSet::from_iter([
-            // Required by OpenTelemetry semantic conventions:
-            //     https://opentelemetry.io/docs/specs/semconv/registry/attributes/url/#url-full
-            "AWSAccessKeyId",
-            "Signature",
-            "sig",
-            "X-Goog-Signature",
-            // Google uses this as a key in resumable uploads.
-            "upload_id",
-        ])
-    });
+const REDACTED_QUERY_PARAMETERS: &[&str] = &[
+    // Required by OpenTelemetry semantic conventions:
+    //     https://opentelemetry.io/docs/specs/semconv/registry/attributes/url/#url-full
+    "AWSAccessKeyId",
+    "Signature",
+    "sig",
+    "X-Goog-Signature",
+    // Google uses this as a key in resumable uploads.
+    "upload_id",
+    // Google API keys and OAuth2 bearer tokens passed in query strings.
+    "key",
+    "access_token",
+];
+
+fn is_redacted_query_parameter(name: &str) -> bool {
+    REDACTED_QUERY_PARAMETERS
+        .iter()
+        .any(|p| p.eq_ignore_ascii_case(name))
+}
 
 /// Creates a new tracing span for an HTTP request attempt.
 ///
@@ -169,7 +173,7 @@ pub fn sanitize_url(url: &::reqwest::Url) -> ::reqwest::Url {
     url.query_pairs()
         .into_iter()
         .map(|(k, v)| {
-            if !REDACTED_QUERY_PARAMETERS.contains(k.as_ref()) {
+            if !is_redacted_query_parameter(k.as_ref()) {
                 (k, v)
             } else {
                 (k, "REDACTED".into())
@@ -296,15 +300,30 @@ mod tests {
     #[test_case("https://example.com/test?sig=ABC", vec!["sig=REDACTED"])]
     #[test_case("https://example.com/test?Signature=ABC", vec!["Signature=REDACTED"])]
     #[test_case("https://example.com/test?AWSAccessKeyId=ABC", vec!["AWSAccessKeyId=REDACTED"])]
-    #[test_case("https://example.com/test?AWSAccessKeyId=ABC&Signature=BCD&sig=CDE&X-Goog-Signature=DEF&upload_id=EFG",
+    #[test_case("https://example.com/test?key=CANARY_SECRET_TOKEN_9f8a7b6c", vec!["key=REDACTED"])]
+    #[test_case("https://example.com/test?access_token=CANARY_SECRET_TOKEN_9f8a7b6c", vec!["access_token=REDACTED"])]
+    #[test_case("https://example.com/test?Key=CANARY_SECRET_TOKEN_9f8a7b6c&ACCESS_TOKEN=CANARY_SECRET_TOKEN_9f8a7b6c&alt=json",
+            vec!["Key=REDACTED", "ACCESS_TOKEN=REDACTED", "alt=json"])]
+    #[test_case("https://example.com/test?AWSAccessKeyId=ABC&Signature=BCD&sig=CDE&X-Goog-Signature=DEF&upload_id=EFG&key=CANARY_SECRET_TOKEN_9f8a7b6c&access_token=CANARY_SECRET_TOKEN_9f8a7b6c&alt=json",
             vec![
                 "AWSAccessKeyId=REDACTED",
                 "Signature=REDACTED",
                 "sig=REDACTED",
                 "X-Goog-Signature=REDACTED",
                 "upload_id=REDACTED",
+                "key=REDACTED",
+                "access_token=REDACTED",
+                "alt=json",
             ])]
     fn cleanup_url_query(input: &str, want: Vec<&str>) -> anyhow::Result<()> {
+        const CANARY: &str = "CANARY_SECRET_TOKEN_9f8a7b6c";
+
+        let sanitized = sanitize_url(&input.parse()?);
+        assert!(
+            !sanitized.as_str().contains(CANARY),
+            "sanitize_url leaked canary: {sanitized}"
+        );
+
         let guard = TestLayer::initialize();
         let request = reqwest::Request::new(Method::GET, input.parse()?);
         let options = RequestOptions::default()
@@ -331,6 +350,10 @@ mod tests {
         let url = value
             .as_string()
             .unwrap_or_else(|| panic!("URL_FULL attribute must be a string, got: {value:?}"));
+        assert!(
+            !url.contains(CANARY),
+            "url.full span attribute leaked canary: {url}"
+        );
         let parsed = ::reqwest::Url::parse(&url)?;
         let got = parsed
             .query_pairs()

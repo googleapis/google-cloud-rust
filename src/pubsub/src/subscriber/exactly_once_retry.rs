@@ -201,7 +201,7 @@ mod tests {
     use google_cloud_gax::retry_policy::RetryPolicy;
     use google_cloud_gax::retry_result::RetryResult;
     use google_cloud_gax::retry_state::RetryState;
-    use google_cloud_gax::retry_throttler::CircuitBreaker;
+    use google_cloud_gax::retry_throttler::NeverThrottle;
     use google_cloud_gax::throttle_result::ThrottleResult;
     use google_cloud_rpc::model::ErrorInfo;
     use mockall::Sequence;
@@ -238,9 +238,7 @@ mod tests {
     }
 
     fn test_retry_throttler() -> SharedRetryThrottler {
-        Arc::new(Mutex::new(
-            CircuitBreaker::new(1000, 0, 0).expect("This is a valid configuration"),
-        ))
+        Arc::new(Mutex::new(NeverThrottle))
     }
 
     fn test_retry_policy() -> Arc<dyn RetryPolicy> {

@@ -210,6 +210,48 @@ where
     }
 
     #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn receive_git_hub_dot_com_webhook(
+        &self,
+        req: crate::model::WebhookRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<()>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::CloudBuild::receive_git_hub_dot_com_webhook",
+            self.inner.receive_git_hub_dot_com_webhook(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn receive_regional_webhook(
+        &self,
+        req: crate::model::RegionalWebhookRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<()>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::CloudBuild::receive_regional_webhook",
+            self.inner.receive_regional_webhook(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn receive_webhook(
+        &self,
+        req: crate::model::WebhookRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<()>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::CloudBuild::receive_webhook",
+            self.inner.receive_webhook(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
     async fn receive_trigger_webhook(
         &self,
         req: crate::model::ReceiveTriggerWebhookRequest,
@@ -220,6 +262,188 @@ where
             info: *info::INSTRUMENTATION_CLIENT_INFO,
             method: "client::CloudBuild::receive_trigger_webhook",
             self.inner.receive_trigger_webhook(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn create_bitbucket_server_config(
+        &self,
+        req: crate::model::CreateBitbucketServerConfigRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::CloudBuild::create_bitbucket_server_config",
+            self.inner.create_bitbucket_server_config(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn update_bitbucket_server_config(
+        &self,
+        req: crate::model::UpdateBitbucketServerConfigRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::CloudBuild::update_bitbucket_server_config",
+            self.inner.update_bitbucket_server_config(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn get_bitbucket_server_config(
+        &self,
+        req: crate::model::GetBitbucketServerConfigRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::BitbucketServerConfig>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::CloudBuild::get_bitbucket_server_config",
+            self.inner.get_bitbucket_server_config(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn list_bitbucket_server_configs(
+        &self,
+        req: crate::model::ListBitbucketServerConfigsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::ListBitbucketServerConfigsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::CloudBuild::list_bitbucket_server_configs",
+            self.inner.list_bitbucket_server_configs(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn delete_bitbucket_server_config(
+        &self,
+        req: crate::model::DeleteBitbucketServerConfigRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::CloudBuild::delete_bitbucket_server_config",
+            self.inner.delete_bitbucket_server_config(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn list_bitbucket_server_repositories(
+        &self,
+        req: crate::model::ListBitbucketServerRepositoriesRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::ListBitbucketServerRepositoriesResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::CloudBuild::list_bitbucket_server_repositories",
+            self.inner.list_bitbucket_server_repositories(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn remove_bitbucket_server_connected_repository(
+        &self,
+        req: crate::model::RemoveBitbucketServerConnectedRepositoryRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<()>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::CloudBuild::remove_bitbucket_server_connected_repository",
+            self.inner.remove_bitbucket_server_connected_repository(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn batch_create_bitbucket_server_connected_repositories(
+        &self,
+        req: crate::model::BatchCreateBitbucketServerConnectedRepositoriesRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::CloudBuild::batch_create_bitbucket_server_connected_repositories",
+            self.inner.batch_create_bitbucket_server_connected_repositories(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn create_git_hub_enterprise_config(
+        &self,
+        req: crate::model::CreateGitHubEnterpriseConfigRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::CloudBuild::create_git_hub_enterprise_config",
+            self.inner.create_git_hub_enterprise_config(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn update_git_hub_enterprise_config(
+        &self,
+        req: crate::model::UpdateGitHubEnterpriseConfigRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::CloudBuild::update_git_hub_enterprise_config",
+            self.inner.update_git_hub_enterprise_config(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn get_git_hub_enterprise_config(
+        &self,
+        req: crate::model::GetGitHubEnterpriseConfigRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::GitHubEnterpriseConfig>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::CloudBuild::get_git_hub_enterprise_config",
+            self.inner.get_git_hub_enterprise_config(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn list_git_hub_enterprise_configs(
+        &self,
+        req: crate::model::ListGithubEnterpriseConfigsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::ListGithubEnterpriseConfigsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::CloudBuild::list_git_hub_enterprise_configs",
+            self.inner.list_git_hub_enterprise_configs(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn delete_git_hub_enterprise_config(
+        &self,
+        req: crate::model::DeleteGitHubEnterpriseConfigRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<google_cloud_longrunning::model::Operation>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::CloudBuild::delete_git_hub_enterprise_config",
+            self.inner.delete_git_hub_enterprise_config(req, options));
         pending.await
     }
 

@@ -14,7 +14,7 @@
 
 [package]
 name        = "google-cloud-storage"
-version     = "1.22.0"
+version     = "1.23.0"
 description = "Google Cloud Client Libraries for Rust - Storage"
 # Inherit other attributes from the workspace.
 edition.workspace      = true
@@ -51,7 +51,7 @@ serde_with.workspace       = true
 sha2.workspace             = true
 thiserror.workspace        = true
 tokio-stream.workspace     = true
-tokio                      = { workspace = true, features = ["io-util"] }
+tokio                      = { workspace = true, features = ["io-util", "rt"] }
 tracing.workspace          = true
 uuid.workspace             = true
 url.workspace              = true
@@ -81,7 +81,7 @@ unstable-stream = []
 # TLS and authentication. Applications with specific requirements for
 # cryptography (such as exclusively using the [ring] crate) should disable this
 # default and call `rustls::CryptoProvider::install_default()`.
-default-rustls-provider = ["google-cloud-auth/default-rustls-provider"]
+default-rustls-provider = ["gaxi/_default-rustls-provider"]
 
 [dev-dependencies]
 anyhow.workspace            = true
@@ -97,6 +97,7 @@ static_assertions           = { workspace = true }
 test-case.workspace         = true
 tempfile.workspace          = true
 tokio                       = { workspace = true, features = ["test-util"] }
+tracing-subscriber          = { workspace = true, features = ["registry"] }
 pretty_assertions.workspace = true
 # The tests use `unstable-stream`, which is not enabled by default.
 google-cloud-storage    = { path = ".", features = ["unstable-stream"] }

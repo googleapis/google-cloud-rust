@@ -760,6 +760,9 @@ impl serde::ser::Serialize for super::Place {
         if !self.icon_background_color.is_empty() {
             state.serialize_entry("iconBackgroundColor", &self.icon_background_color)?;
         }
+        if !self.dark_icon_background_color.is_empty() {
+            state.serialize_entry("darkIconBackgroundColor", &self.dark_icon_background_color)?;
+        }
         if self.takeout.is_some() {
             state.serialize_entry("takeout", &self.takeout)?;
         }

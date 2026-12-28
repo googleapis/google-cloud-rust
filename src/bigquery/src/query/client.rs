@@ -110,16 +110,18 @@ impl BigQuery {
         let retry_policy = builder
             .config
             .retry_policy
+            .clone()
             .unwrap_or_else(crate::query::retry_policy::default_retry_policy);
         job_service_builder = job_service_builder.with_retry_policy(retry_policy);
 
         let backoff_policy = builder
             .config
             .backoff_policy
+            .clone()
             .unwrap_or_else(crate::query::retry_policy::default_backoff_policy);
         job_service_builder = job_service_builder.with_backoff_policy(backoff_policy);
         job_service_builder =
-            job_service_builder.with_retry_throttler(builder.config.retry_throttler);
+            job_service_builder.with_retry_throttler(builder.config.retry_throttler.clone());
 
         job_service_builder =
             job_service_builder.with_extension(gaxi::api_header::XGoogApiClient {
@@ -144,6 +146,19 @@ impl BigQuery {
             if builder.config.tracing {
                 read_builder = read_builder.with_tracing();
             }
+            if let Some(retry_policy) = builder.config.retry_policy {
+                read_builder = read_builder.with_retry_policy(retry_policy);
+            }
+            if let Some(backoff_policy) = builder.config.backoff_policy {
+                read_builder = read_builder.with_backoff_policy(backoff_policy);
+            }
+            read_builder = read_builder
+                .with_retry_throttler(builder.config.retry_throttler)
+                .with_extension(gaxi::api_header::XGoogApiClient {
+                    name: info::NAME,
+                    version: info::VERSION,
+                    library_type: gaxi::api_header::GCCL,
+                });
             Some(Arc::new(read_builder.build().await?))
         } else {
             None
@@ -319,9 +334,15 @@ mod tests {
     #[tokio::test]
     async fn test_bigquery_storage_read_forwards_config() -> anyhow::Result<()> {
         use google_cloud_auth::credentials::mds;
+        use google_cloud_gax::exponential_backoff::ExponentialBackoffBuilder;
+        use google_cloud_gax::retry_policy::{Aip194Strict, RetryPolicyExt};
+        use std::time::Duration;
 
         let creds = mds::Builder::default()
             .with_universe_domain("my-universe.com")
+            .build()?;
+        let backoff = ExponentialBackoffBuilder::new()
+            .with_initial_delay(Duration::from_millis(250))
             .build()?;
         let client = BigQuery::builder()
             .with_storage_read(true)
@@ -329,6 +350,8 @@ mod tests {
             .with_credentials(creds)
             .with_universe_domain("my-universe.com")
             .with_tracing()
+            .with_retry_policy(Aip194Strict.with_attempt_limit(4))
+            .with_backoff_policy(backoff)
             .build()
             .await?;
         assert!(client.is_storage_read_enabled());
@@ -344,6 +367,18 @@ mod tests {
         assert!(
             debug_str.contains("tracing_attributes: Some"),
             "expected tracing attributes in read_client debug output, got: {debug_str}"
+        );
+        assert!(
+            debug_str.contains("maximum_attempts: 4"),
+            "expected custom retry policy in read_client debug output, got: {debug_str}"
+        );
+        assert!(
+            debug_str.contains("250ms"),
+            "expected custom backoff policy in read_client debug output, got: {debug_str}"
+        );
+        assert!(
+            debug_str.contains("len: 1"),
+            "expected XGoogApiClient extension in read_client debug output, got: {debug_str}"
         );
 
         Ok(())

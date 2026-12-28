@@ -5000,6 +5000,10 @@ pub struct Elements {
     /// `<chat-citation>` tags) that render as interactive hover cards.
     pub citations: std::vec::Vec<crate::model::Citation>,
 
+    /// Optional. A component that displays the steps taken by a Chat app to
+    /// generate the message.
+    pub steps: std::option::Option<crate::model::Steps>,
+
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
@@ -5050,6 +5054,39 @@ impl Elements {
     {
         use std::iter::Iterator;
         self.citations = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [steps][crate::model::Elements::steps].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::Elements;
+    /// use google_chat_v1::model::Steps;
+    /// let x = Elements::new().set_steps(Steps::default()/* use setters */);
+    /// ```
+    pub fn set_steps<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Steps>,
+    {
+        self.steps = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [steps][crate::model::Elements::steps].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::Elements;
+    /// use google_chat_v1::model::Steps;
+    /// let x = Elements::new().set_or_clear_steps(Some(Steps::default()/* use setters */));
+    /// let x = Elements::new().set_or_clear_steps(None::<Steps>);
+    /// ```
+    pub fn set_or_clear_steps<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Steps>,
+    {
+        self.steps = v.map(|x| x.into());
         self
     }
 }
@@ -6137,6 +6174,125 @@ impl Group {
 impl wkt::message::Message for Group {
     fn typename() -> &'static str {
         "type.googleapis.com/google.chat.v1.Group"
+    }
+}
+
+/// An icon displayed in a prompt or thread.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct Icon {
+    /// Optional. The alternative text of this icon that's used for accessibility.
+    pub alt_text: std::string::String,
+
+    /// An icon displayed in a prompt.
+    pub icons: std::option::Option<crate::model::icon::Icons>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl Icon {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [alt_text][crate::model::Icon::alt_text].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::Icon;
+    /// let x = Icon::new().set_alt_text("example");
+    /// ```
+    pub fn set_alt_text<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.alt_text = v.into();
+        self
+    }
+
+    /// Sets the value of [icons][crate::model::Icon::icons].
+    ///
+    /// Note that all the setters affecting `icons` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::Icon;
+    /// use google_apps_card_v1::model::MaterialIcon;
+    /// let x = Icon::new().set_icons(Some(
+    ///     google_chat_v1::model::icon::Icons::MaterialIcon(MaterialIcon::default().into())));
+    /// ```
+    pub fn set_icons<T: std::convert::Into<std::option::Option<crate::model::icon::Icons>>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.icons = v.into();
+        self
+    }
+
+    /// The value of [icons][crate::model::Icon::icons]
+    /// if it holds a `MaterialIcon`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn material_icon(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<google_apps_card_v1::model::MaterialIcon>> {
+        #[allow(unreachable_patterns)]
+        self.icons.as_ref().and_then(|v| match v {
+            crate::model::icon::Icons::MaterialIcon(v) => std::option::Option::Some(v),
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [icons][crate::model::Icon::icons]
+    /// to hold a `MaterialIcon`.
+    ///
+    /// Note that all the setters affecting `icons` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::Icon;
+    /// use google_apps_card_v1::model::MaterialIcon;
+    /// let x = Icon::new().set_material_icon(MaterialIcon::default()/* use setters */);
+    /// assert!(x.material_icon().is_some());
+    /// ```
+    pub fn set_material_icon<
+        T: std::convert::Into<std::boxed::Box<google_apps_card_v1::model::MaterialIcon>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.icons = std::option::Option::Some(crate::model::icon::Icons::MaterialIcon(v.into()));
+        self
+    }
+}
+
+impl wkt::message::Message for Icon {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.chat.v1.Icon"
+    }
+}
+
+/// Defines additional types related to [Icon].
+pub mod icon {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// An icon displayed in a prompt.
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Icons {
+        /// Displays one of the [Google Material
+        /// Icons](https://fonts.google.com/icons).
+        ///
+        /// For example, to display a [checkbox
+        /// icon](https://fonts.google.com/icons?selected=Material%20Symbols%20Outlined%3Acheck_box%3AFILL%400%3Bwght%40400%3BGRAD%400%3Bopsz%4048),
+        /// use
+        ///
+        /// ```norust
+        /// "material_icon": {
+        ///   "name": "check_box"
+        /// }
+        /// ```
+        MaterialIcon(std::boxed::Box<google_apps_card_v1::model::MaterialIcon>),
     }
 }
 
@@ -9196,6 +9352,11 @@ pub struct Thread {
     /// field instead.
     pub thread_key: std::string::String,
 
+    /// Optional. Thread metadata for rendering and managing this thread as a
+    /// session. For details, see [Organize conversations into
+    /// sessions](https://developers.google.com/workspace/chat/sessions).
+    pub thread_metadata: std::option::Option<crate::model::ThreadMetadata>,
+
     pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
 }
 
@@ -9230,11 +9391,124 @@ impl Thread {
         self.thread_key = v.into();
         self
     }
+
+    /// Sets the value of [thread_metadata][crate::model::Thread::thread_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::Thread;
+    /// use google_chat_v1::model::ThreadMetadata;
+    /// let x = Thread::new().set_thread_metadata(ThreadMetadata::default()/* use setters */);
+    /// ```
+    pub fn set_thread_metadata<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::ThreadMetadata>,
+    {
+        self.thread_metadata = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [thread_metadata][crate::model::Thread::thread_metadata].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::Thread;
+    /// use google_chat_v1::model::ThreadMetadata;
+    /// let x = Thread::new().set_or_clear_thread_metadata(Some(ThreadMetadata::default()/* use setters */));
+    /// let x = Thread::new().set_or_clear_thread_metadata(None::<ThreadMetadata>);
+    /// ```
+    pub fn set_or_clear_thread_metadata<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::ThreadMetadata>,
+    {
+        self.thread_metadata = v.map(|x| x.into());
+        self
+    }
 }
 
 impl wkt::message::Message for Thread {
     fn typename() -> &'static str {
         "type.googleapis.com/google.chat.v1.Thread"
+    }
+}
+
+/// Thread metadata used to render and manage a session in Google Chat.
+/// Only applicable to agentic features enabled apps.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ThreadMetadata {
+    /// Optional. Title of the thread. A title describing the session's topic.
+    ///
+    /// The maximum length is 1024 characters.
+    ///
+    /// If not specified, it defaults to the first message in the session.
+    pub title: std::string::String,
+
+    /// Optional. Icon of the thread. An icon displayed next to the session title.
+    ///
+    /// Only material icons are supported. If not specified, it defaults to the
+    /// [Notes](https://fonts.google.com/icons?selected=Material+Symbols+Outlined:notes)
+    /// Material Icon.
+    pub icon: std::option::Option<crate::model::Icon>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ThreadMetadata {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [title][crate::model::ThreadMetadata::title].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::ThreadMetadata;
+    /// let x = ThreadMetadata::new().set_title("example");
+    /// ```
+    pub fn set_title<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.title = v.into();
+        self
+    }
+
+    /// Sets the value of [icon][crate::model::ThreadMetadata::icon].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::ThreadMetadata;
+    /// use google_chat_v1::model::Icon;
+    /// let x = ThreadMetadata::new().set_icon(Icon::default()/* use setters */);
+    /// ```
+    pub fn set_icon<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Icon>,
+    {
+        self.icon = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [icon][crate::model::ThreadMetadata::icon].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::ThreadMetadata;
+    /// use google_chat_v1::model::Icon;
+    /// let x = ThreadMetadata::new().set_or_clear_icon(Some(Icon::default()/* use setters */));
+    /// let x = ThreadMetadata::new().set_or_clear_icon(None::<Icon>);
+    /// ```
+    pub fn set_or_clear_icon<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Icon>,
+    {
+        self.icon = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for ThreadMetadata {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.chat.v1.ThreadMetadata"
     }
 }
 
@@ -14997,6 +15271,13 @@ pub struct Space {
     /// Output only. The URI for a user to access the space.
     pub space_uri: std::string::String,
 
+    /// Output only. Session state of the space.
+    pub session_state: crate::model::space::SpaceSessionState,
+
+    /// Output only. Timestamp at which the space's session support status becomes
+    /// supported. Unset if the space does not have session support enabled.
+    pub session_enable_time: std::option::Option<wkt::Timestamp>,
+
     /// Output only. The time when the space will be automatically deleted by the
     /// system if it remains in import mode.
     ///
@@ -15382,6 +15663,56 @@ impl Space {
     /// ```
     pub fn set_space_uri<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
         self.space_uri = v.into();
+        self
+    }
+
+    /// Sets the value of [session_state][crate::model::Space::session_state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::Space;
+    /// use google_chat_v1::model::space::SpaceSessionState;
+    /// let x0 = Space::new().set_session_state(SpaceSessionState::NotSupported);
+    /// let x1 = Space::new().set_session_state(SpaceSessionState::Thread);
+    /// ```
+    pub fn set_session_state<T: std::convert::Into<crate::model::space::SpaceSessionState>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.session_state = v.into();
+        self
+    }
+
+    /// Sets the value of [session_enable_time][crate::model::Space::session_enable_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::Space;
+    /// use wkt::Timestamp;
+    /// let x = Space::new().set_session_enable_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_session_enable_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.session_enable_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [session_enable_time][crate::model::Space::session_enable_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::Space;
+    /// use wkt::Timestamp;
+    /// let x = Space::new().set_or_clear_session_enable_time(Some(Timestamp::default()/* use setters */));
+    /// let x = Space::new().set_or_clear_session_enable_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_session_enable_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.session_enable_time = v.map(|x| x.into());
         self
     }
 
@@ -17233,6 +17564,138 @@ pub mod space {
                     ".google.chat.v1.Space.PredefinedPermissionSettings",
                 ),
             )
+        }
+    }
+
+    /// Session state of the space.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum SpaceSessionState {
+        /// Unspecified. Don't use.
+        Unspecified,
+        /// Space does not have session support.
+        NotSupported,
+        /// Space supports session based on threads.
+        Thread,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [SpaceSessionState::value] or
+        /// [SpaceSessionState::name].
+        UnknownValue(space_session_state::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod space_session_state {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl SpaceSessionState {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::NotSupported => std::option::Option::Some(1),
+                Self::Thread => std::option::Option::Some(2),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("SPACE_SESSION_STATE_UNSPECIFIED"),
+                Self::NotSupported => std::option::Option::Some("NOT_SUPPORTED"),
+                Self::Thread => std::option::Option::Some("THREAD"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for SpaceSessionState {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for SpaceSessionState {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for SpaceSessionState {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::NotSupported,
+                2 => Self::Thread,
+                _ => Self::UnknownValue(space_session_state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for SpaceSessionState {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "SPACE_SESSION_STATE_UNSPECIFIED" => Self::Unspecified,
+                "NOT_SUPPORTED" => Self::NotSupported,
+                "THREAD" => Self::Thread,
+                _ => Self::UnknownValue(space_session_state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for SpaceSessionState {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::NotSupported => serializer.serialize_i32(1),
+                Self::Thread => serializer.serialize_i32(2),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for SpaceSessionState {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<SpaceSessionState>::new(
+                ".google.chat.v1.Space.SpaceSessionState",
+            ))
         }
     }
 
@@ -21146,6 +21609,1507 @@ impl SetUpSpaceRequest {
 impl wkt::message::Message for SetUpSpaceRequest {
     fn typename() -> &'static str {
         "type.googleapis.com/google.chat.v1.SetUpSpaceRequest"
+    }
+}
+
+/// An individual step entry performed by a Chat app while generating a message.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct Step {
+    /// Required. Plain-text title of the step.
+    pub title: std::string::String,
+
+    /// Optional. Plain-text description of the step.
+    pub description: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl Step {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [title][crate::model::Step::title].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::Step;
+    /// let x = Step::new().set_title("example");
+    /// ```
+    pub fn set_title<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.title = v.into();
+        self
+    }
+
+    /// Sets the value of [description][crate::model::Step::description].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::Step;
+    /// let x = Step::new().set_description("example");
+    /// ```
+    pub fn set_description<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.description = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for Step {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.chat.v1.Step"
+    }
+}
+
+/// The set of items associated with a Chat message that identify how the message
+/// was generated. A Chat app can use steps to display reasoning, tool calls, or
+/// progress associated with generating a message.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct Steps {
+    /// Required. The list of steps. A message can contain up to 1,000 steps.
+    ///
+    /// The combined length of the `title` and `description` of all steps can't
+    /// exceed 16,000 characters. If the steps exceed this limit, Chat keeps only
+    /// the most recent steps that fit within the limit and drops the older steps.
+    pub steps: std::vec::Vec<crate::model::Step>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl Steps {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [steps][crate::model::Steps::steps].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::Steps;
+    /// use google_chat_v1::model::Step;
+    /// let x = Steps::new()
+    ///     .set_steps([
+    ///         Step::default()/* use setters */,
+    ///         Step::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_steps<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::Step>,
+    {
+        use std::iter::Iterator;
+        self.steps = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for Steps {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.chat.v1.Steps"
+    }
+}
+
+/// A streaming message in a Google Chat space. Stream messages let Chat apps
+/// display incremental progress updates, steps, citations, and text chunks
+/// before committing a finalized message.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct StreamMessage {
+    /// Identifier. Resource name of the stream message.
+    /// Format: `spaces/{space}/streamMessages/{stream_message}`
+    pub name: std::string::String,
+
+    /// Required. Plain-text progress status displayed for the active stream
+    /// message. Maximum length is 250 characters. Must be non-empty when creating
+    /// a stream message or when included in `update_mask` during an update.
+    pub progress_text: std::string::String,
+
+    /// Optional. Input only. A list of chunks that define the content of the
+    /// stream message.
+    pub stream_content_chunks: std::vec::Vec<crate::model::StreamContentChunk>,
+
+    /// Optional. Specifies how the server interprets the stream content chunks.
+    pub markup_syntax: crate::model::MarkupSyntax,
+
+    /// Optional. Token returned by the server for sequencing subsequent stream
+    /// requests. Pass this token as `chunk_token` when appending or committing
+    /// content, or populate `next_chunk_token` when updating the stream message.
+    pub next_chunk_token: std::string::String,
+
+    /// Required. The reference that the stream message is anchored to. One of the
+    /// following is required:
+    pub reference: std::option::Option<crate::model::stream_message::Reference>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl StreamMessage {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::StreamMessage::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::StreamMessage;
+    /// # let space_id = "space_id";
+    /// # let stream_message_id = "stream_message_id";
+    /// let x = StreamMessage::new().set_name(format!("spaces/{space_id}/streamMessages/{stream_message_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [progress_text][crate::model::StreamMessage::progress_text].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::StreamMessage;
+    /// let x = StreamMessage::new().set_progress_text("example");
+    /// ```
+    pub fn set_progress_text<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.progress_text = v.into();
+        self
+    }
+
+    /// Sets the value of [stream_content_chunks][crate::model::StreamMessage::stream_content_chunks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::StreamMessage;
+    /// use google_chat_v1::model::StreamContentChunk;
+    /// let x = StreamMessage::new()
+    ///     .set_stream_content_chunks([
+    ///         StreamContentChunk::default()/* use setters */,
+    ///         StreamContentChunk::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_stream_content_chunks<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::StreamContentChunk>,
+    {
+        use std::iter::Iterator;
+        self.stream_content_chunks = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [markup_syntax][crate::model::StreamMessage::markup_syntax].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::StreamMessage;
+    /// use google_chat_v1::model::MarkupSyntax;
+    /// let x0 = StreamMessage::new().set_markup_syntax(MarkupSyntax::Chat);
+    /// let x1 = StreamMessage::new().set_markup_syntax(MarkupSyntax::Markdown);
+    /// ```
+    pub fn set_markup_syntax<T: std::convert::Into<crate::model::MarkupSyntax>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.markup_syntax = v.into();
+        self
+    }
+
+    /// Sets the value of [next_chunk_token][crate::model::StreamMessage::next_chunk_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::StreamMessage;
+    /// let x = StreamMessage::new().set_next_chunk_token("example");
+    /// ```
+    pub fn set_next_chunk_token<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.next_chunk_token = v.into();
+        self
+    }
+
+    /// Sets the value of [reference][crate::model::StreamMessage::reference].
+    ///
+    /// Note that all the setters affecting `reference` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::StreamMessage;
+    /// use google_chat_v1::model::stream_message::Reference;
+    /// let x = StreamMessage::new().set_reference(Some(Reference::ReferencedMessage("example".to_string())));
+    /// ```
+    pub fn set_reference<
+        T: std::convert::Into<std::option::Option<crate::model::stream_message::Reference>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.reference = v.into();
+        self
+    }
+
+    /// The value of [reference][crate::model::StreamMessage::reference]
+    /// if it holds a `ReferencedMessage`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn referenced_message(&self) -> std::option::Option<&std::string::String> {
+        #[allow(unreachable_patterns)]
+        self.reference.as_ref().and_then(|v| match v {
+            crate::model::stream_message::Reference::ReferencedMessage(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [reference][crate::model::StreamMessage::reference]
+    /// to hold a `ReferencedMessage`.
+    ///
+    /// Note that all the setters affecting `reference` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::StreamMessage;
+    /// # let space_id = "space_id";
+    /// # let message_id = "message_id";
+    /// let x = StreamMessage::new().set_referenced_message(format!("spaces/{space_id}/messages/{message_id}"));
+    /// assert!(x.referenced_message().is_some());
+    /// ```
+    pub fn set_referenced_message<T: std::convert::Into<std::string::String>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.reference = std::option::Option::Some(
+            crate::model::stream_message::Reference::ReferencedMessage(v.into()),
+        );
+        self
+    }
+}
+
+impl wkt::message::Message for StreamMessage {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.chat.v1.StreamMessage"
+    }
+}
+
+/// Defines additional types related to [StreamMessage].
+pub mod stream_message {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Required. The reference that the stream message is anchored to. One of the
+    /// following is required:
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Reference {
+        /// Resource name of the message that the stream message is referencing, such
+        /// as the user message that invoked the Chat app. Must belong to the same
+        /// space and be accessible to the Chat app. The space must have threading
+        /// enabled.
+        ///
+        /// Format: `spaces/{space}/messages/{message}`
+        ReferencedMessage(std::string::String),
+    }
+}
+
+/// A chunk of content within a stream message.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct StreamContentChunk {
+    /// The content of the chunk.
+    pub chunk: std::option::Option<crate::model::stream_content_chunk::Chunk>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl StreamContentChunk {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [chunk][crate::model::StreamContentChunk::chunk].
+    ///
+    /// Note that all the setters affecting `chunk` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::StreamContentChunk;
+    /// use google_chat_v1::model::stream_content_chunk::Chunk;
+    /// let x = StreamContentChunk::new().set_chunk(Some(Chunk::Text("example".to_string())));
+    /// ```
+    pub fn set_chunk<
+        T: std::convert::Into<std::option::Option<crate::model::stream_content_chunk::Chunk>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.chunk = v.into();
+        self
+    }
+
+    /// The value of [chunk][crate::model::StreamContentChunk::chunk]
+    /// if it holds a `Text`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn text(&self) -> std::option::Option<&std::string::String> {
+        #[allow(unreachable_patterns)]
+        self.chunk.as_ref().and_then(|v| match v {
+            crate::model::stream_content_chunk::Chunk::Text(v) => std::option::Option::Some(v),
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [chunk][crate::model::StreamContentChunk::chunk]
+    /// to hold a `Text`.
+    ///
+    /// Note that all the setters affecting `chunk` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::StreamContentChunk;
+    /// let x = StreamContentChunk::new().set_text("example");
+    /// assert!(x.text().is_some());
+    /// assert!(x.step().is_none());
+    /// assert!(x.card().is_none());
+    /// assert!(x.accessory_widget().is_none());
+    /// assert!(x.citation().is_none());
+    /// assert!(x.cited_source().is_none());
+    /// ```
+    pub fn set_text<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.chunk =
+            std::option::Option::Some(crate::model::stream_content_chunk::Chunk::Text(v.into()));
+        self
+    }
+
+    /// The value of [chunk][crate::model::StreamContentChunk::chunk]
+    /// if it holds a `Step`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn step(&self) -> std::option::Option<&std::boxed::Box<crate::model::Step>> {
+        #[allow(unreachable_patterns)]
+        self.chunk.as_ref().and_then(|v| match v {
+            crate::model::stream_content_chunk::Chunk::Step(v) => std::option::Option::Some(v),
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [chunk][crate::model::StreamContentChunk::chunk]
+    /// to hold a `Step`.
+    ///
+    /// Note that all the setters affecting `chunk` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::StreamContentChunk;
+    /// use google_chat_v1::model::Step;
+    /// let x = StreamContentChunk::new().set_step(Step::default()/* use setters */);
+    /// assert!(x.step().is_some());
+    /// assert!(x.text().is_none());
+    /// assert!(x.card().is_none());
+    /// assert!(x.accessory_widget().is_none());
+    /// assert!(x.citation().is_none());
+    /// assert!(x.cited_source().is_none());
+    /// ```
+    pub fn set_step<T: std::convert::Into<std::boxed::Box<crate::model::Step>>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.chunk =
+            std::option::Option::Some(crate::model::stream_content_chunk::Chunk::Step(v.into()));
+        self
+    }
+
+    /// The value of [chunk][crate::model::StreamContentChunk::chunk]
+    /// if it holds a `Card`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn card(&self) -> std::option::Option<&std::boxed::Box<crate::model::CardWithId>> {
+        #[allow(unreachable_patterns)]
+        self.chunk.as_ref().and_then(|v| match v {
+            crate::model::stream_content_chunk::Chunk::Card(v) => std::option::Option::Some(v),
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [chunk][crate::model::StreamContentChunk::chunk]
+    /// to hold a `Card`.
+    ///
+    /// Note that all the setters affecting `chunk` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::StreamContentChunk;
+    /// use google_chat_v1::model::CardWithId;
+    /// let x = StreamContentChunk::new().set_card(CardWithId::default()/* use setters */);
+    /// assert!(x.card().is_some());
+    /// assert!(x.text().is_none());
+    /// assert!(x.step().is_none());
+    /// assert!(x.accessory_widget().is_none());
+    /// assert!(x.citation().is_none());
+    /// assert!(x.cited_source().is_none());
+    /// ```
+    pub fn set_card<T: std::convert::Into<std::boxed::Box<crate::model::CardWithId>>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.chunk =
+            std::option::Option::Some(crate::model::stream_content_chunk::Chunk::Card(v.into()));
+        self
+    }
+
+    /// The value of [chunk][crate::model::StreamContentChunk::chunk]
+    /// if it holds a `AccessoryWidget`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn accessory_widget(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::AccessoryWidget>> {
+        #[allow(unreachable_patterns)]
+        self.chunk.as_ref().and_then(|v| match v {
+            crate::model::stream_content_chunk::Chunk::AccessoryWidget(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [chunk][crate::model::StreamContentChunk::chunk]
+    /// to hold a `AccessoryWidget`.
+    ///
+    /// Note that all the setters affecting `chunk` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::StreamContentChunk;
+    /// use google_chat_v1::model::AccessoryWidget;
+    /// let x = StreamContentChunk::new().set_accessory_widget(AccessoryWidget::default()/* use setters */);
+    /// assert!(x.accessory_widget().is_some());
+    /// assert!(x.text().is_none());
+    /// assert!(x.step().is_none());
+    /// assert!(x.card().is_none());
+    /// assert!(x.citation().is_none());
+    /// assert!(x.cited_source().is_none());
+    /// ```
+    pub fn set_accessory_widget<
+        T: std::convert::Into<std::boxed::Box<crate::model::AccessoryWidget>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.chunk = std::option::Option::Some(
+            crate::model::stream_content_chunk::Chunk::AccessoryWidget(v.into()),
+        );
+        self
+    }
+
+    /// The value of [chunk][crate::model::StreamContentChunk::chunk]
+    /// if it holds a `Citation`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn citation(&self) -> std::option::Option<&std::boxed::Box<crate::model::Citation>> {
+        #[allow(unreachable_patterns)]
+        self.chunk.as_ref().and_then(|v| match v {
+            crate::model::stream_content_chunk::Chunk::Citation(v) => std::option::Option::Some(v),
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [chunk][crate::model::StreamContentChunk::chunk]
+    /// to hold a `Citation`.
+    ///
+    /// Note that all the setters affecting `chunk` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::StreamContentChunk;
+    /// use google_chat_v1::model::Citation;
+    /// let x = StreamContentChunk::new().set_citation(Citation::default()/* use setters */);
+    /// assert!(x.citation().is_some());
+    /// assert!(x.text().is_none());
+    /// assert!(x.step().is_none());
+    /// assert!(x.card().is_none());
+    /// assert!(x.accessory_widget().is_none());
+    /// assert!(x.cited_source().is_none());
+    /// ```
+    pub fn set_citation<T: std::convert::Into<std::boxed::Box<crate::model::Citation>>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.chunk = std::option::Option::Some(
+            crate::model::stream_content_chunk::Chunk::Citation(v.into()),
+        );
+        self
+    }
+
+    /// The value of [chunk][crate::model::StreamContentChunk::chunk]
+    /// if it holds a `CitedSource`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn cited_source(&self) -> std::option::Option<&std::boxed::Box<crate::model::CitedSource>> {
+        #[allow(unreachable_patterns)]
+        self.chunk.as_ref().and_then(|v| match v {
+            crate::model::stream_content_chunk::Chunk::CitedSource(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [chunk][crate::model::StreamContentChunk::chunk]
+    /// to hold a `CitedSource`.
+    ///
+    /// Note that all the setters affecting `chunk` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::StreamContentChunk;
+    /// use google_chat_v1::model::CitedSource;
+    /// let x = StreamContentChunk::new().set_cited_source(CitedSource::default()/* use setters */);
+    /// assert!(x.cited_source().is_some());
+    /// assert!(x.text().is_none());
+    /// assert!(x.step().is_none());
+    /// assert!(x.card().is_none());
+    /// assert!(x.accessory_widget().is_none());
+    /// assert!(x.citation().is_none());
+    /// ```
+    pub fn set_cited_source<T: std::convert::Into<std::boxed::Box<crate::model::CitedSource>>>(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.chunk = std::option::Option::Some(
+            crate::model::stream_content_chunk::Chunk::CitedSource(v.into()),
+        );
+        self
+    }
+}
+
+impl wkt::message::Message for StreamContentChunk {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.chat.v1.StreamContentChunk"
+    }
+}
+
+/// Defines additional types related to [StreamContentChunk].
+pub mod stream_content_chunk {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// The content of the chunk.
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Chunk {
+        /// Optional. Text content of the stream message. Concatenated across append
+        /// requests and replaced when `stream_content_chunks` is included in an
+        /// update request. Supports Markdown formatting when `markup_syntax` is set
+        /// to `MARKUP_SYNTAX_MARKDOWN`.
+        Text(std::string::String),
+        /// Optional. A step that the Chat app performed while generating the
+        /// response, such as a reasoning step or tool call.
+        Step(std::boxed::Box<crate::model::Step>),
+        /// Optional. A
+        /// [card](https://developers.google.com/workspace/chat/api/reference/rest/v1/cards).
+        /// Only supported when committing a stream message.
+        ///
+        /// To learn how to create a message that contains cards, see [Send a
+        /// message](https://developers.google.com/workspace/chat/create-messages).
+        ///
+        /// [Card builder](https://addons.gsuite.google.com/uikit/builder)
+        Card(std::boxed::Box<crate::model::CardWithId>),
+        /// Optional. An interactive widget that appears at the bottom of a message.
+        /// Only supported when committing a stream message.
+        ///
+        /// For details, see [Add interactive widgets at the bottom of a
+        /// message](https://developers.google.com/workspace/chat/create-messages#add-accessory-widgets).
+        AccessoryWidget(std::boxed::Box<crate::model::AccessoryWidget>),
+        /// Optional. An inline citation referenced within the message text (via
+        /// `<chat-citation>` tags) that renders as an interactive hover card. Only
+        /// supported when the stream message's `markup_syntax` is set to
+        /// `MARKUP_SYNTAX_MARKDOWN`. If a citation with a duplicate `id` is
+        /// provided, it overwrites the existing citation with the same `id`.
+        Citation(std::boxed::Box<crate::model::Citation>),
+        /// Optional. A source to be displayed under the message as a footer link.
+        /// Only supported when committing a stream message.
+        CitedSource(std::boxed::Box<crate::model::CitedSource>),
+    }
+}
+
+/// Request message for creating a stream message.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct CreateStreamMessageRequest {
+    /// Required. The resource name of the space where the stream message will be
+    /// created.
+    /// Format: `spaces/{space}`
+    pub parent: std::string::String,
+
+    /// Required. The stream message to create.
+    pub stream_message: std::option::Option<crate::model::StreamMessage>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl CreateStreamMessageRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::CreateStreamMessageRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::CreateStreamMessageRequest;
+    /// # let space_id = "space_id";
+    /// let x = CreateStreamMessageRequest::new().set_parent(format!("spaces/{space_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [stream_message][crate::model::CreateStreamMessageRequest::stream_message].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::CreateStreamMessageRequest;
+    /// use google_chat_v1::model::StreamMessage;
+    /// let x = CreateStreamMessageRequest::new().set_stream_message(StreamMessage::default()/* use setters */);
+    /// ```
+    pub fn set_stream_message<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::StreamMessage>,
+    {
+        self.stream_message = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [stream_message][crate::model::CreateStreamMessageRequest::stream_message].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::CreateStreamMessageRequest;
+    /// use google_chat_v1::model::StreamMessage;
+    /// let x = CreateStreamMessageRequest::new().set_or_clear_stream_message(Some(StreamMessage::default()/* use setters */));
+    /// let x = CreateStreamMessageRequest::new().set_or_clear_stream_message(None::<StreamMessage>);
+    /// ```
+    pub fn set_or_clear_stream_message<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::StreamMessage>,
+    {
+        self.stream_message = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for CreateStreamMessageRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.chat.v1.CreateStreamMessageRequest"
+    }
+}
+
+/// Request message for appending content to a stream message.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AppendStreamMessageContentRequest {
+    /// Required. The resource name of the stream message to append content to.
+    /// Format: `spaces/{space}/streamMessages/{stream_message}`
+    pub name: std::string::String,
+
+    /// Required. Token for appending the next chunk of content, obtained from the
+    /// `next_chunk_token` field of the previous stream response.
+    pub chunk_token: std::string::String,
+
+    /// Optional. Updated plain-text progress status for the stream message.
+    /// Maximum length is 250 characters. If omitted or empty, the existing
+    /// `progress_text` is preserved.
+    pub progress_text: std::string::String,
+
+    /// Required. A list of chunks to append to the message.
+    pub stream_content_chunks: std::vec::Vec<crate::model::StreamContentChunk>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl AppendStreamMessageContentRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::AppendStreamMessageContentRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::AppendStreamMessageContentRequest;
+    /// # let space_id = "space_id";
+    /// # let stream_message_id = "stream_message_id";
+    /// let x = AppendStreamMessageContentRequest::new().set_name(format!("spaces/{space_id}/streamMessages/{stream_message_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [chunk_token][crate::model::AppendStreamMessageContentRequest::chunk_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::AppendStreamMessageContentRequest;
+    /// let x = AppendStreamMessageContentRequest::new().set_chunk_token("example");
+    /// ```
+    pub fn set_chunk_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.chunk_token = v.into();
+        self
+    }
+
+    /// Sets the value of [progress_text][crate::model::AppendStreamMessageContentRequest::progress_text].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::AppendStreamMessageContentRequest;
+    /// let x = AppendStreamMessageContentRequest::new().set_progress_text("example");
+    /// ```
+    pub fn set_progress_text<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.progress_text = v.into();
+        self
+    }
+
+    /// Sets the value of [stream_content_chunks][crate::model::AppendStreamMessageContentRequest::stream_content_chunks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::AppendStreamMessageContentRequest;
+    /// use google_chat_v1::model::StreamContentChunk;
+    /// let x = AppendStreamMessageContentRequest::new()
+    ///     .set_stream_content_chunks([
+    ///         StreamContentChunk::default()/* use setters */,
+    ///         StreamContentChunk::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_stream_content_chunks<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::StreamContentChunk>,
+    {
+        use std::iter::Iterator;
+        self.stream_content_chunks = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for AppendStreamMessageContentRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.chat.v1.AppendStreamMessageContentRequest"
+    }
+}
+
+/// Request message for updating a stream message.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct UpdateStreamMessageRequest {
+    /// Required. The stream message with fields to update, including the latest
+    /// `next_chunk_token`.
+    pub stream_message: std::option::Option<crate::model::StreamMessage>,
+
+    /// Required. The field paths to update. Separate multiple values with commas.
+    ///
+    /// Currently supported field paths:
+    ///
+    /// - `progress_text`
+    ///
+    /// - `stream_content_chunks`
+    ///
+    pub update_mask: std::option::Option<wkt::FieldMask>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl UpdateStreamMessageRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [stream_message][crate::model::UpdateStreamMessageRequest::stream_message].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::UpdateStreamMessageRequest;
+    /// use google_chat_v1::model::StreamMessage;
+    /// let x = UpdateStreamMessageRequest::new().set_stream_message(StreamMessage::default()/* use setters */);
+    /// ```
+    pub fn set_stream_message<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::StreamMessage>,
+    {
+        self.stream_message = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [stream_message][crate::model::UpdateStreamMessageRequest::stream_message].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::UpdateStreamMessageRequest;
+    /// use google_chat_v1::model::StreamMessage;
+    /// let x = UpdateStreamMessageRequest::new().set_or_clear_stream_message(Some(StreamMessage::default()/* use setters */));
+    /// let x = UpdateStreamMessageRequest::new().set_or_clear_stream_message(None::<StreamMessage>);
+    /// ```
+    pub fn set_or_clear_stream_message<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::StreamMessage>,
+    {
+        self.stream_message = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_mask][crate::model::UpdateStreamMessageRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::UpdateStreamMessageRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateStreamMessageRequest::new().set_update_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_update_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_mask][crate::model::UpdateStreamMessageRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::UpdateStreamMessageRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateStreamMessageRequest::new().set_or_clear_update_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = UpdateStreamMessageRequest::new().set_or_clear_update_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for UpdateStreamMessageRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.chat.v1.UpdateStreamMessageRequest"
+    }
+}
+
+/// Request message for committing a stream message.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct CommitStreamMessageRequest {
+    /// Required. The resource name of the stream message to commit.
+    /// Format: `spaces/{space}/streamMessages/{stream_message}`
+    pub name: std::string::String,
+
+    /// Required. Token for committing the stream message, obtained from the
+    /// `next_chunk_token` field of the previous stream response.
+    pub chunk_token: std::string::String,
+
+    /// Optional. Any final chunks to append before finalizing the message.
+    pub stream_content_chunks: std::vec::Vec<crate::model::StreamContentChunk>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl CommitStreamMessageRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::CommitStreamMessageRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::CommitStreamMessageRequest;
+    /// # let space_id = "space_id";
+    /// # let stream_message_id = "stream_message_id";
+    /// let x = CommitStreamMessageRequest::new().set_name(format!("spaces/{space_id}/streamMessages/{stream_message_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+
+    /// Sets the value of [chunk_token][crate::model::CommitStreamMessageRequest::chunk_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::CommitStreamMessageRequest;
+    /// let x = CommitStreamMessageRequest::new().set_chunk_token("example");
+    /// ```
+    pub fn set_chunk_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.chunk_token = v.into();
+        self
+    }
+
+    /// Sets the value of [stream_content_chunks][crate::model::CommitStreamMessageRequest::stream_content_chunks].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::CommitStreamMessageRequest;
+    /// use google_chat_v1::model::StreamContentChunk;
+    /// let x = CommitStreamMessageRequest::new()
+    ///     .set_stream_content_chunks([
+    ///         StreamContentChunk::default()/* use setters */,
+    ///         StreamContentChunk::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_stream_content_chunks<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::StreamContentChunk>,
+    {
+        use std::iter::Iterator;
+        self.stream_content_chunks = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+}
+
+impl wkt::message::Message for CommitStreamMessageRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.chat.v1.CommitStreamMessageRequest"
+    }
+}
+
+/// Response message for committing a stream message.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct CommitStreamMessageResponse {
+    /// The finalized message.
+    pub message: std::option::Option<crate::model::Message>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl CommitStreamMessageResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [message][crate::model::CommitStreamMessageResponse::message].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::CommitStreamMessageResponse;
+    /// use google_chat_v1::model::Message;
+    /// let x = CommitStreamMessageResponse::new().set_message(Message::default()/* use setters */);
+    /// ```
+    pub fn set_message<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Message>,
+    {
+        self.message = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [message][crate::model::CommitStreamMessageResponse::message].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::CommitStreamMessageResponse;
+    /// use google_chat_v1::model::Message;
+    /// let x = CommitStreamMessageResponse::new().set_or_clear_message(Some(Message::default()/* use setters */));
+    /// let x = CommitStreamMessageResponse::new().set_or_clear_message(None::<Message>);
+    /// ```
+    pub fn set_or_clear_message<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Message>,
+    {
+        self.message = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for CommitStreamMessageResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.chat.v1.CommitStreamMessageResponse"
+    }
+}
+
+/// Request message for deleting a stream message.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DeleteStreamMessageRequest {
+    /// Required. The resource name of the stream message to delete.
+    /// Format: `spaces/{space}/streamMessages/{stream_message}`
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl DeleteStreamMessageRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::DeleteStreamMessageRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::DeleteStreamMessageRequest;
+    /// # let space_id = "space_id";
+    /// # let stream_message_id = "stream_message_id";
+    /// let x = DeleteStreamMessageRequest::new().set_name(format!("spaces/{space_id}/streamMessages/{stream_message_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for DeleteStreamMessageRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.chat.v1.DeleteStreamMessageRequest"
+    }
+}
+
+/// Metadata about a system command that is triggered by the user.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct SystemCommandMetadata {
+    /// The system command invoked.
+    pub command: std::option::Option<crate::model::system_command_metadata::Command>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl SystemCommandMetadata {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [command][crate::model::SystemCommandMetadata::command].
+    ///
+    /// Note that all the setters affecting `command` are mutually
+    /// exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::SystemCommandMetadata;
+    /// use google_chat_v1::model::system_command_metadata::CancelStream;
+    /// let x = SystemCommandMetadata::new().set_command(Some(
+    ///     google_chat_v1::model::system_command_metadata::Command::CancelStream(CancelStream::default().into())));
+    /// ```
+    pub fn set_command<
+        T: std::convert::Into<std::option::Option<crate::model::system_command_metadata::Command>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.command = v.into();
+        self
+    }
+
+    /// The value of [command][crate::model::SystemCommandMetadata::command]
+    /// if it holds a `CancelStream`, `None` if the field is not set or
+    /// holds a different branch.
+    pub fn cancel_stream(
+        &self,
+    ) -> std::option::Option<&std::boxed::Box<crate::model::system_command_metadata::CancelStream>>
+    {
+        #[allow(unreachable_patterns)]
+        self.command.as_ref().and_then(|v| match v {
+            crate::model::system_command_metadata::Command::CancelStream(v) => {
+                std::option::Option::Some(v)
+            }
+            _ => std::option::Option::None,
+        })
+    }
+
+    /// Sets the value of [command][crate::model::SystemCommandMetadata::command]
+    /// to hold a `CancelStream`.
+    ///
+    /// Note that all the setters affecting `command` are
+    /// mutually exclusive.
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::SystemCommandMetadata;
+    /// use google_chat_v1::model::system_command_metadata::CancelStream;
+    /// let x = SystemCommandMetadata::new().set_cancel_stream(CancelStream::default()/* use setters */);
+    /// assert!(x.cancel_stream().is_some());
+    /// ```
+    pub fn set_cancel_stream<
+        T: std::convert::Into<std::boxed::Box<crate::model::system_command_metadata::CancelStream>>,
+    >(
+        mut self,
+        v: T,
+    ) -> Self {
+        self.command = std::option::Option::Some(
+            crate::model::system_command_metadata::Command::CancelStream(v.into()),
+        );
+        self
+    }
+}
+
+impl wkt::message::Message for SystemCommandMetadata {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.chat.v1.SystemCommandMetadata"
+    }
+}
+
+/// Defines additional types related to [SystemCommandMetadata].
+pub mod system_command_metadata {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Command for cancelling an active stream message.
+    #[derive(Clone, Default, PartialEq)]
+    #[non_exhaustive]
+    pub struct CancelStream {
+        /// Required. The resource name of the stream message on which the cancel
+        /// command was performed.
+        ///
+        /// Format: `spaces/{space}/streamMessages/{stream_message}`
+        pub stream_message: std::string::String,
+
+        pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+    }
+
+    impl CancelStream {
+        /// Creates a new default instance.
+        pub fn new() -> Self {
+            std::default::Default::default()
+        }
+
+        /// Sets the value of [stream_message][crate::model::system_command_metadata::CancelStream::stream_message].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_chat_v1::model::system_command_metadata::CancelStream;
+        /// # let space_id = "space_id";
+        /// # let stream_message_id = "stream_message_id";
+        /// let x = CancelStream::new().set_stream_message(format!("spaces/{space_id}/streamMessages/{stream_message_id}"));
+        /// ```
+        pub fn set_stream_message<T: std::convert::Into<std::string::String>>(
+            mut self,
+            v: T,
+        ) -> Self {
+            self.stream_message = v.into();
+            self
+        }
+    }
+
+    impl wkt::message::Message for CancelStream {
+        fn typename() -> &'static str {
+            "type.googleapis.com/google.chat.v1.SystemCommandMetadata.CancelStream"
+        }
+    }
+
+    /// The system command invoked.
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum Command {
+        /// Command for cancelling an active stream message.
+        CancelStream(std::boxed::Box<crate::model::system_command_metadata::CancelStream>),
+    }
+}
+
+/// Request message for GetThread.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct GetThreadRequest {
+    /// Required. Resource name of the thread to retrieve.
+    ///
+    /// Format: `spaces/{space}/threads/{thread}`
+    pub name: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl GetThreadRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [name][crate::model::GetThreadRequest::name].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::GetThreadRequest;
+    /// # let space_id = "space_id";
+    /// # let thread_id = "thread_id";
+    /// let x = GetThreadRequest::new().set_name(format!("spaces/{space_id}/threads/{thread_id}"));
+    /// ```
+    pub fn set_name<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.name = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for GetThreadRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.chat.v1.GetThreadRequest"
+    }
+}
+
+/// Request message for UpdateThread.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct UpdateThreadRequest {
+    /// Required. The thread with updated fields.
+    pub thread: std::option::Option<crate::model::Thread>,
+
+    /// Required. The list of fields to update. Specifying `*` or `thread_metadata`
+    /// replaces all `thread_metadata` fields, so the request must include both
+    /// `title` and `icon`. To update a single field, specify
+    /// `thread_metadata.title` or `thread_metadata.icon`.
+    ///
+    /// Currently supported field paths:
+    ///
+    /// - `thread_metadata`
+    /// - `thread_metadata.title`
+    /// - `thread_metadata.icon`
+    pub update_mask: std::option::Option<wkt::FieldMask>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl UpdateThreadRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [thread][crate::model::UpdateThreadRequest::thread].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::UpdateThreadRequest;
+    /// use google_chat_v1::model::Thread;
+    /// let x = UpdateThreadRequest::new().set_thread(Thread::default()/* use setters */);
+    /// ```
+    pub fn set_thread<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::Thread>,
+    {
+        self.thread = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [thread][crate::model::UpdateThreadRequest::thread].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::UpdateThreadRequest;
+    /// use google_chat_v1::model::Thread;
+    /// let x = UpdateThreadRequest::new().set_or_clear_thread(Some(Thread::default()/* use setters */));
+    /// let x = UpdateThreadRequest::new().set_or_clear_thread(None::<Thread>);
+    /// ```
+    pub fn set_or_clear_thread<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::Thread>,
+    {
+        self.thread = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [update_mask][crate::model::UpdateThreadRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::UpdateThreadRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateThreadRequest::new().set_update_mask(FieldMask::default()/* use setters */);
+    /// ```
+    pub fn set_update_mask<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [update_mask][crate::model::UpdateThreadRequest::update_mask].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::UpdateThreadRequest;
+    /// use wkt::FieldMask;
+    /// let x = UpdateThreadRequest::new().set_or_clear_update_mask(Some(FieldMask::default()/* use setters */));
+    /// let x = UpdateThreadRequest::new().set_or_clear_update_mask(None::<FieldMask>);
+    /// ```
+    pub fn set_or_clear_update_mask<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::FieldMask>,
+    {
+        self.update_mask = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for UpdateThreadRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.chat.v1.UpdateThreadRequest"
+    }
+}
+
+/// Request message for ListThreads.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListThreadsRequest {
+    /// Required. The resource name of the space to list threads from.
+    /// Format: `spaces/{space}`
+    pub parent: std::string::String,
+
+    /// Optional. The maximum number of threads to return. The service may return
+    /// fewer than this value. If unspecified, at most 50 threads will be returned.
+    /// The maximum value is 1000; values above 1000 will be coerced to 1000.
+    pub page_size: i32,
+
+    /// Optional. A page token received from a previous `ListThreads` call. Provide
+    /// this to retrieve the subsequent page.
+    pub page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListThreadsRequest {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [parent][crate::model::ListThreadsRequest::parent].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::ListThreadsRequest;
+    /// # let space_id = "space_id";
+    /// let x = ListThreadsRequest::new().set_parent(format!("spaces/{space_id}"));
+    /// ```
+    pub fn set_parent<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.parent = v.into();
+        self
+    }
+
+    /// Sets the value of [page_size][crate::model::ListThreadsRequest::page_size].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::ListThreadsRequest;
+    /// let x = ListThreadsRequest::new().set_page_size(42);
+    /// ```
+    pub fn set_page_size<T: std::convert::Into<i32>>(mut self, v: T) -> Self {
+        self.page_size = v.into();
+        self
+    }
+
+    /// Sets the value of [page_token][crate::model::ListThreadsRequest::page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::ListThreadsRequest;
+    /// let x = ListThreadsRequest::new().set_page_token("example");
+    /// ```
+    pub fn set_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListThreadsRequest {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.chat.v1.ListThreadsRequest"
+    }
+}
+
+/// Response message for ListThreads.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ListThreadsResponse {
+    /// List of threads. Ordered in reverse chronological order based on the thread
+    /// creation timestamp.
+    pub threads: std::vec::Vec<crate::model::Thread>,
+
+    /// A token that can be sent as `pageToken` to retrieve the next page of
+    /// results. If empty, there are no subsequent pages.
+    pub next_page_token: std::string::String,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl ListThreadsResponse {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [threads][crate::model::ListThreadsResponse::threads].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::ListThreadsResponse;
+    /// use google_chat_v1::model::Thread;
+    /// let x = ListThreadsResponse::new()
+    ///     .set_threads([
+    ///         Thread::default()/* use setters */,
+    ///         Thread::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_threads<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::Thread>,
+    {
+        use std::iter::Iterator;
+        self.threads = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [next_page_token][crate::model::ListThreadsResponse::next_page_token].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_chat_v1::model::ListThreadsResponse;
+    /// let x = ListThreadsResponse::new().set_next_page_token("example");
+    /// ```
+    pub fn set_next_page_token<T: std::convert::Into<std::string::String>>(mut self, v: T) -> Self {
+        self.next_page_token = v.into();
+        self
+    }
+}
+
+impl wkt::message::Message for ListThreadsResponse {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.chat.v1.ListThreadsResponse"
+    }
+}
+
+#[doc(hidden)]
+impl google_cloud_gax::paginator::internal::PageableResponse for ListThreadsResponse {
+    type PageItem = crate::model::Thread;
+
+    fn items(self) -> std::vec::Vec<Self::PageItem> {
+        self.threads
+    }
+
+    fn next_page_token(&self) -> std::string::String {
+        use std::clone::Clone;
+        self.next_page_token.clone()
     }
 }
 

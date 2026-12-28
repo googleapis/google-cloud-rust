@@ -86,5 +86,5 @@ jobs:
             echo "Creating new issue."
             LINK=$(gh issue create --title "$TITLE" --body "$BODY" --label ":rotating_light: critical" --assignee ${GITHUB_ACTOR} -R $GH_REPO)
             NUM=${LINK##*/}
-            gh issue comment $NUM --repo $GH_REPO --body "@googleapis/cloud-sdk-rust-team A critical issue has been created, please respond immediately."
+            gh issue comment $NUM --repo $GH_REPO --body "@googleapis/cloud-sdk-rust-team A critical issue has been created, please respond immediately."$'\n\n'"Googlers can triage the failure with: [go/cloud-rust:triage-build/$NUM](https://goto.google.com/cloud-rust:triage-build/$NUM)"
           fi

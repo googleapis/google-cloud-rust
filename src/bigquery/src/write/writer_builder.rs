@@ -24,6 +24,7 @@ use crate::model::{ArrowSchema, ProtoSchema, WriteStream};
 use crate::write::error::WriterBuilderError;
 use crate::write::stream_type::{ApplicationCreatedStream, DefaultStream, HasStream, Stream};
 use google_cloud_gax::backoff_policy::BackoffPolicyArg;
+use google_cloud_gax::options::RequestOptionsBuilder;
 use google_cloud_gax::retry_policy::RetryPolicyArg;
 use std::collections::HashMap;
 use std::marker::PhantomData;
@@ -336,6 +337,7 @@ impl<S: Stream> WriterBuilder<S> {
             let stream = client
                 .get_write_stream()
                 .set_name(&write_stream)
+                .with_idempotency(true)
                 .send()
                 .await?;
             stream.location
@@ -381,6 +383,7 @@ impl<S: Stream> WriterBuilder<S> {
         let stream = client
             .get_write_stream()
             .set_name(write_stream)
+            .with_idempotency(true)
             .send()
             .await?;
 
@@ -418,7 +421,9 @@ mod tests {
     use crate::write::{BufferedWriter, CommittedWriter, PendingWriter};
     use bigquery_grpc_mock::google::cloud::bigquery::storage::v1::WriteStream as MockWriteStream;
     use bigquery_grpc_mock::{MockBigQueryWrite, start};
+    use gaxi::grpc::tonic::{Response, Status};
     use google_cloud_gax::retry_policy::AlwaysRetry;
+    use mockall::Sequence;
     use test_case::test_case;
     use tokio::task::JoinHandle;
 
@@ -694,6 +699,74 @@ mod tests {
             "unexpected error: {err:?}"
         );
 
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn open_default_multiplexing_retries_get_write_stream() -> anyhow::Result<()> {
+        let mut mock = MockBigQueryWrite::new();
+        let mut seq = Sequence::new();
+        mock.expect_get_write_stream()
+            .times(1)
+            .in_sequence(&mut seq)
+            .returning(|_| Err(Status::unavailable("try again")));
+        mock.expect_get_write_stream()
+            .times(1)
+            .in_sequence(&mut seq)
+            .return_once(|req| {
+                let req = req.into_inner();
+                assert_eq!(req.name, "projects/p/datasets/d/tables/t/streams/_default");
+                Ok(Response::new(MockWriteStream {
+                    name: req.name,
+                    location: "US".to_string(),
+                    ..Default::default()
+                }))
+            });
+        let (endpoint, _server) = start("0.0.0.0:0", mock).await?;
+        let transport = Arc::new(test_transport(endpoint).await?);
+
+        let writer = test_open_default(transport, "projects/p/datasets/d/tables/t")
+            .with_multiplexing(true)
+            .build_arrow(schema())
+            .await?;
+        assert_eq!(
+            writer.write_stream,
+            "projects/p/datasets/d/tables/t/streams/_default"
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn attach_retries_get_write_stream() -> anyhow::Result<()> {
+        let mut mock = MockBigQueryWrite::new();
+        let mut seq = Sequence::new();
+        mock.expect_get_write_stream()
+            .times(1)
+            .in_sequence(&mut seq)
+            .returning(|_| Err(Status::unavailable("try again")));
+        mock.expect_get_write_stream()
+            .times(1)
+            .in_sequence(&mut seq)
+            .return_once(|req| {
+                let req = req.into_inner();
+                assert_eq!(req.name, "projects/p/datasets/d/tables/t/streams/s");
+                Ok(Response::new(MockWriteStream {
+                    name: req.name,
+                    r#type: Type::Committed.value().expect("known enum value"),
+                    ..Default::default()
+                }))
+            });
+        let (endpoint, _server) = start("0.0.0.0:0", mock).await?;
+        let transport = Arc::new(test_transport(endpoint).await?);
+
+        let writer: CommittedWriter<Arrow> =
+            test_attach(transport, "projects/p/datasets/d/tables/t/streams/s")
+                .build_arrow(schema())
+                .await?;
+        assert_eq!(
+            writer.inner.write_stream,
+            "projects/p/datasets/d/tables/t/streams/s"
+        );
         Ok(())
     }
 

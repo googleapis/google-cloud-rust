@@ -74,10 +74,16 @@ steps:
     script: |
       #!/usr/bin/env bash
       set -e
+      # Run workspace tests without SPANNER_EMULATOR_HOST so mock-based unit
+      # tests in google-cloud-spanner are not redirected to the emulator.
+      cargo test --features run-integration-tests --tests
       CONTAINER_IP=$(cat /workspace/spanner_emulator_ip.txt)
       export SPANNER_EMULATOR_HOST="$CONTAINER_IP:9010"
       export SPANNER_EMULATOR_REST_HOST="$CONTAINER_IP:9020"
-      cargo test --features run-integration-tests --tests
+      cargo test --features run-integration-tests --tests \
+        -p integration-tests-spanner \
+        -p spanner-samples
+      cargo test -p google-cloud-spanner --test emulator --test execute_query
 
 substitutions:
   _SCCACHE_VERSION: 'v0.12.0'

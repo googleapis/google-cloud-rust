@@ -166,6 +166,33 @@ pub trait CloudBuild: std::fmt::Debug + Send + Sync {
         gaxi::unimplemented::unimplemented_stub()
     }
 
+    /// Implements [super::client::CloudBuild::receive_git_hub_dot_com_webhook].
+    fn receive_git_hub_dot_com_webhook(
+        &self,
+        _req: crate::model::WebhookRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<Output = crate::Result<crate::Response<()>>> + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::CloudBuild::receive_regional_webhook].
+    fn receive_regional_webhook(
+        &self,
+        _req: crate::model::RegionalWebhookRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<Output = crate::Result<crate::Response<()>>> + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::CloudBuild::receive_webhook].
+    fn receive_webhook(
+        &self,
+        _req: crate::model::WebhookRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<Output = crate::Result<crate::Response<()>>> + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
     /// Implements [super::client::CloudBuild::receive_trigger_webhook].
     fn receive_trigger_webhook(
         &self,
@@ -173,6 +200,149 @@ pub trait CloudBuild: std::fmt::Debug + Send + Sync {
         _options: crate::RequestOptions,
     ) -> impl std::future::Future<
         Output = crate::Result<crate::Response<crate::model::ReceiveTriggerWebhookResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::CloudBuild::create_bitbucket_server_config].
+    fn create_bitbucket_server_config(
+        &self,
+        _req: crate::model::CreateBitbucketServerConfigRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::CloudBuild::update_bitbucket_server_config].
+    fn update_bitbucket_server_config(
+        &self,
+        _req: crate::model::UpdateBitbucketServerConfigRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::CloudBuild::get_bitbucket_server_config].
+    fn get_bitbucket_server_config(
+        &self,
+        _req: crate::model::GetBitbucketServerConfigRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::BitbucketServerConfig>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::CloudBuild::list_bitbucket_server_configs].
+    fn list_bitbucket_server_configs(
+        &self,
+        _req: crate::model::ListBitbucketServerConfigsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::ListBitbucketServerConfigsResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::CloudBuild::delete_bitbucket_server_config].
+    fn delete_bitbucket_server_config(
+        &self,
+        _req: crate::model::DeleteBitbucketServerConfigRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::CloudBuild::list_bitbucket_server_repositories].
+    fn list_bitbucket_server_repositories(
+        &self,
+        _req: crate::model::ListBitbucketServerRepositoriesRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<
+            crate::Response<crate::model::ListBitbucketServerRepositoriesResponse>,
+        >,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::CloudBuild::remove_bitbucket_server_connected_repository].
+    fn remove_bitbucket_server_connected_repository(
+        &self,
+        _req: crate::model::RemoveBitbucketServerConnectedRepositoryRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<Output = crate::Result<crate::Response<()>>> + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::CloudBuild::batch_create_bitbucket_server_connected_repositories].
+    fn batch_create_bitbucket_server_connected_repositories(
+        &self,
+        _req: crate::model::BatchCreateBitbucketServerConnectedRepositoriesRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::CloudBuild::create_git_hub_enterprise_config].
+    fn create_git_hub_enterprise_config(
+        &self,
+        _req: crate::model::CreateGitHubEnterpriseConfigRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::CloudBuild::update_git_hub_enterprise_config].
+    fn update_git_hub_enterprise_config(
+        &self,
+        _req: crate::model::UpdateGitHubEnterpriseConfigRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::CloudBuild::get_git_hub_enterprise_config].
+    fn get_git_hub_enterprise_config(
+        &self,
+        _req: crate::model::GetGitHubEnterpriseConfigRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::GitHubEnterpriseConfig>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::CloudBuild::list_git_hub_enterprise_configs].
+    fn list_git_hub_enterprise_configs(
+        &self,
+        _req: crate::model::ListGithubEnterpriseConfigsRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<crate::model::ListGithubEnterpriseConfigsResponse>>,
+    > + Send {
+        gaxi::unimplemented::unimplemented_stub()
+    }
+
+    /// Implements [super::client::CloudBuild::delete_git_hub_enterprise_config].
+    fn delete_git_hub_enterprise_config(
+        &self,
+        _req: crate::model::DeleteGitHubEnterpriseConfigRequest,
+        _options: crate::RequestOptions,
+    ) -> impl std::future::Future<
+        Output = crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>,
     > + Send {
         gaxi::unimplemented::unimplemented_stub()
     }

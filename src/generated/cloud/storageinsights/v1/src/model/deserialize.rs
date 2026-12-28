@@ -2307,6 +2307,7 @@ impl<'de> serde::de::Deserialize<'de> for super::DatasetConfig {
             __include_newly_created_buckets,
             __skip_verification_and_ingest,
             __retention_period_days,
+            __activity_data_retention_period_days,
             __link,
             __identity,
             __status,
@@ -2389,6 +2390,12 @@ impl<'de> serde::de::Deserialize<'de> for super::DatasetConfig {
                             }
                             "retentionPeriodDays" => Ok(__FieldTag::__retention_period_days),
                             "retention_period_days" => Ok(__FieldTag::__retention_period_days),
+                            "activityDataRetentionPeriodDays" => {
+                                Ok(__FieldTag::__activity_data_retention_period_days)
+                            }
+                            "activity_data_retention_period_days" => {
+                                Ok(__FieldTag::__activity_data_retention_period_days)
+                            }
                             "link" => Ok(__FieldTag::__link),
                             "identity" => Ok(__FieldTag::__identity),
                             "status" => Ok(__FieldTag::__status),
@@ -2680,6 +2687,26 @@ impl<'de> serde::de::Deserialize<'de> for super::DatasetConfig {
                             }
                             result.retention_period_days =
                                 map.next_value::<__With>()?.0.unwrap_or_default();
+                        }
+                        __FieldTag::__activity_data_retention_period_days => {
+                            if !fields.insert(__FieldTag::__activity_data_retention_period_days) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for activity_data_retention_period_days",
+                                ));
+                            }
+                            struct __With(std::option::Option<i32>);
+                            impl<'de> serde::de::Deserialize<'de> for __With {
+                                fn deserialize<D>(
+                                    deserializer: D,
+                                ) -> std::result::Result<Self, D::Error>
+                                where
+                                    D: serde::de::Deserializer<'de>,
+                                {
+                                    serde_with::As::< std::option::Option<wkt::internal::I32> >::deserialize(deserializer).map(__With)
+                                }
+                            }
+                            result.activity_data_retention_period_days =
+                                map.next_value::<__With>()?.0;
                         }
                         __FieldTag::__link => {
                             if !fields.insert(__FieldTag::__link) {

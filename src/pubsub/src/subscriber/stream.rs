@@ -22,7 +22,7 @@ use gaxi::grpc::from_status::to_gax_error;
 use google_cloud_gax::backoff_policy::BackoffPolicy;
 use google_cloud_gax::exponential_backoff::{ExponentialBackoff, ExponentialBackoffBuilder};
 use google_cloud_gax::retry_loop_internal::retry_loop;
-use google_cloud_gax::retry_throttler::CircuitBreaker;
+use google_cloud_gax::retry_throttler::NeverThrottle;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::{mpsc, watch};
@@ -202,12 +202,9 @@ fn default_retry_policy() -> Arc<StreamRetryPolicy> {
     Arc::new(StreamRetryPolicy)
 }
 
-fn default_retry_throttler() -> Arc<Mutex<CircuitBreaker>> {
-    // Effectively disable throttling. Opening a stream is done infrequently
-    // enough that a throttler is unnecessary.
-    Arc::new(Mutex::new(
-        CircuitBreaker::new(1000, 0, 0).expect("This is a valid configuration"),
-    ))
+fn default_retry_throttler() -> Arc<Mutex<NeverThrottle>> {
+    // Opening a stream is done infrequently enough that a throttler is unnecessary.
+    Arc::new(Mutex::new(NeverThrottle))
 }
 
 fn default_backoff_policy() -> Arc<ExponentialBackoff> {

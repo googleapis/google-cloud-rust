@@ -18,12 +18,21 @@
 //! client instances, channels, requests, and retry attempts:
 //! `<VERSION>.<RAND_PROCESS_ID>.<nthClientId>.<nthChannelId>.<nthRequest>.<attempt>`
 
-use std::fmt::Write as _;
+use http::header::HeaderValue;
+use std::io::Write as _;
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// The Spanner Request ID protocol version.
 const VERSION: &str = "1";
+
+/// Stack buffer capacity used when formatting Spanner Request IDs.
+///
+/// The maximum length on 64-bit targets is 92 ASCII bytes:
+/// `1` (version) + `.` + `16` (hex random ID) + `.` + `20` (`u64` client ID)
+/// + `.` + `20` (`usize` channel ID) + `.` + `20` (`u64` request ID) + `.`
+/// + `10` (`u32` attempt).
+pub(crate) const REQUEST_ID_BUFFER_CAPACITY: usize = 128;
 
 /// A 64-bit random value formatted as 16 lowercase hexadecimal characters (`"%016x"`),
 /// generated once per process lifetime.
@@ -65,20 +74,27 @@ impl Default for RequestIdCreator {
 }
 
 impl RequestIdCreator {
-    /// Returns a Request ID prefix string for a new RPC, excluding the attempt suffix:
-    /// `"1.<RAND_PROCESS_ID>.<client_id>.<channel_id>.<request_id>."`
+    /// Returns an initial-attempt Request ID header value for a new RPC:
+    /// `"1.<RAND_PROCESS_ID>.<client_id>.<channel_id>.<request_id>.1"`
     ///
-    /// The returned string ends with a dot (`'.'`), ready for the attempt interceptor
-    /// (`SpannerRequestIdInterceptor`) to append the 1-based attempt number on each retry.
+    /// Formatting `.1` upfront into a stack buffer constructs an exact-sized
+    /// [`HeaderValue`] directly and allows
+    /// [`SpannerRequestIdInterceptor`][crate::request_id_interceptor::SpannerRequestIdInterceptor]
+    /// to skip rewriting the header on initial attempts.
     ///
     /// # Arguments
     /// * `channel_id` - The 1-based channel identifier (`1, 2, ...`), or `0` for an unknown channel.
-    pub(crate) fn next_id_prefix(&self, channel_id: usize) -> String {
+    pub(crate) fn next_header_value(&self, channel_id: usize) -> HeaderValue {
         let request_id = self.next_request_id.fetch_add(1, Ordering::Relaxed);
-        let mut result = String::with_capacity(self.client_prefix.len() + 48);
-        result.push_str(&self.client_prefix);
-        let _ = write!(result, "{channel_id}.{request_id}.");
-        result
+        let mut buffer = [0u8; REQUEST_ID_BUFFER_CAPACITY];
+        let prefix = self.client_prefix.as_bytes();
+        buffer[..prefix.len()].copy_from_slice(prefix);
+        let mut tail = &mut buffer[prefix.len()..];
+        write!(tail, "{channel_id}.{request_id}.1")
+            .expect("Spanner request ID fits in REQUEST_ID_BUFFER_CAPACITY");
+        let total_len = REQUEST_ID_BUFFER_CAPACITY - tail.len();
+        HeaderValue::from_bytes(&buffer[..total_len])
+            .expect("Spanner request ID contains only valid ASCII bytes")
     }
 }
 
@@ -120,26 +136,66 @@ mod tests {
     fn request_id_creator_sequence() {
         let creator = RequestIdCreator::new();
 
-        let base_id1 = creator.next_id_prefix(1);
+        let first_header = creator.next_header_value(1);
+        let first_id = first_header
+            .to_str()
+            .expect("request ID should be valid ASCII");
         assert!(
-            base_id1.starts_with(&format!("{VERSION}.{}.", *RAND_PROCESS_ID)),
-            "prefix should start with VERSION and RAND_PROCESS_ID, got {base_id1}"
+            first_id.starts_with(&format!("{VERSION}.{}.", *RAND_PROCESS_ID)),
+            "header should start with VERSION and RAND_PROCESS_ID, got {first_id}"
         );
         assert!(
-            base_id1.ends_with(".1.1."),
-            "first call on channel 1 should end with .1.1., got {base_id1}"
-        );
-
-        let base_id2 = creator.next_id_prefix(1);
-        assert!(
-            base_id2.ends_with(".1.2."),
-            "second call on channel 1 should end with .1.2., got {base_id2}"
+            first_id.ends_with(".1.1.1"),
+            "first call on channel 1 should end with .1.1.1, got {first_id}"
         );
 
-        let base_id3 = creator.next_id_prefix(2);
+        let second_header = creator.next_header_value(1);
+        let second_id = second_header
+            .to_str()
+            .expect("request ID should be valid ASCII");
         assert!(
-            base_id3.ends_with(".2.3."),
-            "third call on channel 2 should end with .2.3., got {base_id3}"
+            second_id.ends_with(".1.2.1"),
+            "second call on channel 1 should end with .1.2.1, got {second_id}"
+        );
+
+        let third_header = creator.next_header_value(2);
+        let third_id = third_header
+            .to_str()
+            .expect("request ID should be valid ASCII");
+        assert!(
+            third_id.ends_with(".2.3.1"),
+            "third call on channel 2 should end with .2.3.1, got {third_id}"
+        );
+
+        let zero_channel_header = creator.next_header_value(0);
+        let zero_channel_id = zero_channel_header
+            .to_str()
+            .expect("request ID should be valid ASCII");
+        assert!(
+            zero_channel_id.ends_with(".0.4.1"),
+            "fourth call on channel 0 should end with .0.4.1, got {zero_channel_id}"
+        );
+    }
+
+    #[test]
+    fn request_id_creator_max_values_fit_in_buffer() {
+        let creator = RequestIdCreator {
+            client_prefix: format!("{VERSION}.{}.{}.", *RAND_PROCESS_ID, u64::MAX),
+            next_request_id: AtomicU64::new(u64::MAX),
+        };
+        let header_value = creator.next_header_value(usize::MAX);
+        let formatted = header_value
+            .to_str()
+            .expect("request ID should be valid ASCII");
+        assert_eq!(
+            formatted,
+            format!(
+                "{VERSION}.{}.{}.{}.{}.1",
+                *RAND_PROCESS_ID,
+                u64::MAX,
+                usize::MAX,
+                u64::MAX
+            )
         );
     }
 
@@ -147,7 +203,7 @@ mod tests {
     fn multiple_creators_unique_client_ids() {
         let creator1 = RequestIdCreator::new();
         let creator2 = RequestIdCreator::new();
-        assert_ne!(creator1.next_id_prefix(1), creator2.next_id_prefix(1));
+        assert_ne!(creator1.next_header_value(1), creator2.next_header_value(1));
     }
 
     #[tokio_test_no_panics]

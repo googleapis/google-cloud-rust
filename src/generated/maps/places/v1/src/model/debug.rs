@@ -286,6 +286,10 @@ impl std::fmt::Debug for super::Place {
         debug_struct.field("user_rating_count", &self.user_rating_count);
         debug_struct.field("icon_mask_base_uri", &self.icon_mask_base_uri);
         debug_struct.field("icon_background_color", &self.icon_background_color);
+        debug_struct.field(
+            "dark_icon_background_color",
+            &self.dark_icon_background_color,
+        );
         debug_struct.field("takeout", &self.takeout);
         debug_struct.field("delivery", &self.delivery);
         debug_struct.field("dine_in", &self.dine_in);

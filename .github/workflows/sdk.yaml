@@ -16,15 +16,15 @@ name: Rust SDK
 permissions: read-all # zizmor: ignore[excessive-permissions]
 on:
   push:
-    branches: [main, grpc_rust, 'release-*']
+    branches: [main, grpc_rust, bigtable-grpc-rust, 'release-*']
   pull_request:
-    branches: [main, grpc_rust, 'release-*']
+    branches: [main, grpc_rust, bigtable-grpc-rust, 'release-*']
   release:
     types: [published]
 env:
   GHA_GO_VERSIONS: '{ "go:current": "1.27.3" }'
   # Define the unstable flags once
-  UNSTABLE_CFGS: &unstable_cfgs '--cfg google_cloud_unstable_trust_boundaries --cfg google_cloud_unstable_storage_bidi --cfg google_cloud_unstable_grpc_server_streaming --cfg google_cloud_unstable_tracing --cfg google_cloud_unstable_bigquery_arrow --cfg google_cloud_unstable_bigquery_storage_read --cfg google_cloud_unstable_storage_parallel_upload'
+  UNSTABLE_CFGS: &unstable_cfgs '--cfg google_cloud_unstable_trust_boundaries --cfg google_cloud_unstable_storage_bidi --cfg google_cloud_unstable_grpc_server_streaming --cfg google_cloud_unstable_tracing --cfg google_cloud_unstable_bigquery_arrow --cfg google_cloud_unstable_bigquery_storage_read --cfg google_cloud_unstable_storage_parallel_upload --cfg google_cloud_unstable_bigquery_json_write'
 
 jobs:
   build:

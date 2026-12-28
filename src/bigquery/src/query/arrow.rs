@@ -423,19 +423,48 @@ impl ArrowCell {
         }
     }
 
-    /// Returns timestamp value in microseconds since Unix epoch.
+    /// Returns timezone-aware timestamp value (`TIMESTAMP`) in microseconds since Unix epoch.
     pub(crate) fn as_timestamp_micros(&self) -> Result<i64, ConvertError> {
         if self.is_null() {
             return Err(ConvertError::NotNull);
         }
         match self.array.data_type() {
-            arrow::datatypes::DataType::Timestamp(arrow::datatypes::TimeUnit::Microsecond, _) => {
+            arrow::datatypes::DataType::Timestamp(unit, Some(_)) => {
+                self.timestamp_value_micros(*unit)
+            }
+            _ => Err(ConvertError::TypeMismatch {
+                expected: "TimestampArray with timezone".to_string(),
+                got: self.data_type_str(),
+            }),
+        }
+    }
+
+    /// Returns timezone-naive datetime value (`DATETIME`) in microseconds since Unix epoch.
+    pub(crate) fn as_datetime_micros(&self) -> Result<i64, ConvertError> {
+        if self.is_null() {
+            return Err(ConvertError::NotNull);
+        }
+        match self.array.data_type() {
+            arrow::datatypes::DataType::Timestamp(unit, None) => self.timestamp_value_micros(*unit),
+            _ => Err(ConvertError::TypeMismatch {
+                expected: "TimestampArray without timezone".to_string(),
+                got: self.data_type_str(),
+            }),
+        }
+    }
+
+    fn timestamp_value_micros(
+        &self,
+        unit: arrow::datatypes::TimeUnit,
+    ) -> Result<i64, ConvertError> {
+        match unit {
+            arrow::datatypes::TimeUnit::Microsecond => {
                 let arr = arrow::array::as_primitive_array::<
                     arrow::datatypes::TimestampMicrosecondType,
                 >(&self.array);
                 Ok(arr.value(self.row_idx))
             }
-            arrow::datatypes::DataType::Timestamp(arrow::datatypes::TimeUnit::Millisecond, _) => {
+            arrow::datatypes::TimeUnit::Millisecond => {
                 let arr = arrow::array::as_primitive_array::<
                     arrow::datatypes::TimestampMillisecondType,
                 >(&self.array);
@@ -443,13 +472,13 @@ impl ArrowCell {
                     .checked_mul(1_000)
                     .ok_or_else(|| ConvertError::Convert("timestamp overflow".into()))
             }
-            arrow::datatypes::DataType::Timestamp(arrow::datatypes::TimeUnit::Nanosecond, _) => {
+            arrow::datatypes::TimeUnit::Nanosecond => {
                 let arr = arrow::array::as_primitive_array::<
                     arrow::datatypes::TimestampNanosecondType,
                 >(&self.array);
                 Ok(arr.value(self.row_idx).div_euclid(1_000))
             }
-            arrow::datatypes::DataType::Timestamp(arrow::datatypes::TimeUnit::Second, _) => {
+            arrow::datatypes::TimeUnit::Second => {
                 let arr = arrow::array::as_primitive_array::<arrow::datatypes::TimestampSecondType>(
                     &self.array,
                 );
@@ -457,10 +486,6 @@ impl ArrowCell {
                     .checked_mul(1_000_000)
                     .ok_or_else(|| ConvertError::Convert("timestamp overflow".into()))
             }
-            _ => Err(ConvertError::TypeMismatch {
-                expected: "TimestampArray".to_string(),
-                got: self.data_type_str(),
-            }),
         }
     }
 
@@ -799,18 +824,29 @@ mod tests {
             .map_err(TestConvertError::from)
     }
 
-    #[test_case(Arc::new(TimestampMicrosecondArray::from(vec![Some(1_779_982_200_123_456)])), 0 => Ok(1_779_982_200_123_456) ; "timestamp microsecond")]
-    #[test_case(Arc::new(TimestampMillisecondArray::from(vec![Some(1_779_982_200_123)])), 0 => Ok(1_779_982_200_123_000) ; "timestamp millisecond")]
-    #[test_case(Arc::new(TimestampNanosecondArray::from(vec![Some(1_779_982_200_123_456_789)])), 0 => Ok(1_779_982_200_123_456) ; "timestamp nanosecond")]
-    #[test_case(Arc::new(TimestampNanosecondArray::from(vec![Some(-1_500)])), 0 => Ok(-2) ; "timestamp nanosecond pre epoch floor")]
-    #[test_case(Arc::new(TimestampSecondArray::from(vec![Some(1_779_982_200)])), 0 => Ok(1_779_982_200_000_000) ; "timestamp second")]
-    #[test_case(Arc::new(TimestampMillisecondArray::from(vec![Some(i64::MAX)])), 0 => Err(TestConvertError::Convert) ; "timestamp millisecond overflow")]
-    #[test_case(Arc::new(TimestampSecondArray::from(vec![Some(i64::MAX)])), 0 => Err(TestConvertError::Convert) ; "timestamp second overflow")]
-    #[test_case(Arc::new(TimestampMicrosecondArray::from(vec![None])), 0 => Err(TestConvertError::NotNull) ; "timestamp null")]
-    #[test_case(Arc::new(Int64Array::from(vec![1])), 0 => Err(TestConvertError::type_mismatch("TimestampArray", "Int64")) ; "timestamp type mismatch")]
+    #[test_case(Arc::new(TimestampMicrosecondArray::from(vec![Some(1_779_982_200_123_456)]).with_timezone("UTC")), 0 => Ok(1_779_982_200_123_456) ; "timestamp microsecond")]
+    #[test_case(Arc::new(TimestampMillisecondArray::from(vec![Some(1_779_982_200_123)]).with_timezone("UTC")), 0 => Ok(1_779_982_200_123_000) ; "timestamp millisecond")]
+    #[test_case(Arc::new(TimestampNanosecondArray::from(vec![Some(1_779_982_200_123_456_789)]).with_timezone("UTC")), 0 => Ok(1_779_982_200_123_456) ; "timestamp nanosecond")]
+    #[test_case(Arc::new(TimestampNanosecondArray::from(vec![Some(-1_500)]).with_timezone("UTC")), 0 => Ok(-2) ; "timestamp nanosecond pre epoch floor")]
+    #[test_case(Arc::new(TimestampSecondArray::from(vec![Some(1_779_982_200)]).with_timezone("UTC")), 0 => Ok(1_779_982_200_000_000) ; "timestamp second")]
+    #[test_case(Arc::new(TimestampMillisecondArray::from(vec![Some(i64::MAX)]).with_timezone("UTC")), 0 => Err(TestConvertError::Convert) ; "timestamp millisecond overflow")]
+    #[test_case(Arc::new(TimestampSecondArray::from(vec![Some(i64::MAX)]).with_timezone("UTC")), 0 => Err(TestConvertError::Convert) ; "timestamp second overflow")]
+    #[test_case(Arc::new(TimestampMicrosecondArray::from(vec![None]).with_timezone("UTC")), 0 => Err(TestConvertError::NotNull) ; "timestamp null")]
+    #[test_case(Arc::new(TimestampMicrosecondArray::from(vec![Some(1_779_982_200_123_456)])), 0 => Err(TestConvertError::type_mismatch("TimestampArray with timezone", "Timestamp(Microsecond, None)")) ; "timestamp without tz rejected")]
+    #[test_case(Arc::new(Int64Array::from(vec![1])), 0 => Err(TestConvertError::type_mismatch("TimestampArray with timezone", "Int64")) ; "timestamp type mismatch")]
     fn as_timestamp_micros(arr: ArrayRef, row_idx: usize) -> Result<i64, TestConvertError> {
         ArrowCell::new(arr, row_idx)
             .as_timestamp_micros()
+            .map_err(TestConvertError::from)
+    }
+
+    #[test_case(Arc::new(TimestampMicrosecondArray::from(vec![Some(1_779_982_200_123_456)])), 0 => Ok(1_779_982_200_123_456) ; "datetime microsecond")]
+    #[test_case(Arc::new(TimestampMicrosecondArray::from(vec![None])), 0 => Err(TestConvertError::NotNull) ; "datetime null")]
+    #[test_case(Arc::new(TimestampMicrosecondArray::from(vec![Some(1_779_982_200_123_456)]).with_timezone("UTC")), 0 => Err(TestConvertError::type_mismatch("TimestampArray without timezone", "Timestamp(Microsecond, Some(\"UTC\"))")) ; "datetime with tz rejected")]
+    #[test_case(Arc::new(Int64Array::from(vec![1])), 0 => Err(TestConvertError::type_mismatch("TimestampArray without timezone", "Int64")) ; "datetime type mismatch")]
+    fn as_datetime_micros(arr: ArrayRef, row_idx: usize) -> Result<i64, TestConvertError> {
+        ArrowCell::new(arr, row_idx)
+            .as_datetime_micros()
             .map_err(TestConvertError::from)
     }
 

@@ -2011,6 +2011,7 @@ impl<'de> serde::de::Deserialize<'de> for super::Place {
             __user_rating_count,
             __icon_mask_base_uri,
             __icon_background_color,
+            __dark_icon_background_color,
             __takeout,
             __delivery,
             __dine_in,
@@ -2138,6 +2139,12 @@ impl<'de> serde::de::Deserialize<'de> for super::Place {
                             "icon_mask_base_uri" => Ok(__FieldTag::__icon_mask_base_uri),
                             "iconBackgroundColor" => Ok(__FieldTag::__icon_background_color),
                             "icon_background_color" => Ok(__FieldTag::__icon_background_color),
+                            "darkIconBackgroundColor" => {
+                                Ok(__FieldTag::__dark_icon_background_color)
+                            }
+                            "dark_icon_background_color" => {
+                                Ok(__FieldTag::__dark_icon_background_color)
+                            }
                             "takeout" => Ok(__FieldTag::__takeout),
                             "delivery" => Ok(__FieldTag::__delivery),
                             "dineIn" => Ok(__FieldTag::__dine_in),
@@ -2599,6 +2606,16 @@ impl<'de> serde::de::Deserialize<'de> for super::Place {
                                 ));
                             }
                             result.icon_background_color = map
+                                .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::__dark_icon_background_color => {
+                            if !fields.insert(__FieldTag::__dark_icon_background_color) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for dark_icon_background_color",
+                                ));
+                            }
+                            result.dark_icon_background_color = map
                                 .next_value::<std::option::Option<std::string::String>>()?
                                 .unwrap_or_default();
                         }

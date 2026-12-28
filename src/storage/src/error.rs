@@ -271,13 +271,14 @@ pub enum WriteError {
 
 type BoxError = Box<dyn std::error::Error + Send + Sync + 'static>;
 
-/// Signed URL creation errors.
+/// Signed URL and signed POST policy creation errors.
 #[derive(thiserror::Error, Debug)]
 #[error(transparent)]
 pub struct SigningError(SigningErrorKind);
 
 impl SigningError {
-    /// Returns true if the error was due to a problem signing the URL.
+    /// Returns true if the error was due to a problem with the signer, such as
+    /// retrieving its universe domain or client email, or signing.
     pub fn is_signing(&self) -> bool {
         matches!(self.0, SigningErrorKind::Signing(_))
     }

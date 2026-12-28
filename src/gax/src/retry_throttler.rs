@@ -60,6 +60,12 @@
 //! # Ok::<(), Error>(())
 //! ```
 //!
+//! Disable retry throttling entirely:
+//! ```
+//! # use google_cloud_gax::retry_throttler::*;
+//! let throttler = NeverThrottle;
+//! ```
+//!
 //! [idempotent]: https://en.wikipedia.org/wiki/Idempotence
 
 use crate::retry_result::RetryResult;
@@ -408,6 +414,36 @@ impl RetryThrottler for CircuitBreaker {
     }
 }
 
+/// A retry throttler that never throttles retry attempts.
+///
+/// Use this throttler for low-frequency or single-flight retry loops (such as
+/// opening a long-lived stream or refreshing cached auth credentials), when an
+/// outer or inner layer already throttles, or in tests.
+///
+/// Avoid using `NeverThrottle` on high-concurrency RPC clients: disabling retry
+/// throttling removes client-side protection against retry storms and
+/// [cascading failures].
+///
+/// # Example
+/// ```
+/// # use google_cloud_gax::retry_throttler::*;
+/// let throttler = NeverThrottle;
+/// ```
+///
+/// [cascading failures]: https://sre.google/sre-book/addressing-cascading-failures/
+#[derive(Clone, Debug, Default)]
+pub struct NeverThrottle;
+
+impl RetryThrottler for NeverThrottle {
+    fn throttle_retry_attempt(&self) -> bool {
+        false
+    }
+
+    fn on_retry_failure(&mut self, _flow: &RetryResult) {}
+
+    fn on_success(&mut self) {}
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -423,6 +459,8 @@ mod tests {
         let throttler: Arc<Mutex<dyn RetryThrottler>> =
             Arc::new(Mutex::new(CircuitBreaker::default()));
         let _ = RetryThrottlerArg::from(throttler);
+
+        let _ = RetryThrottlerArg::from(NeverThrottle);
     }
 
     #[test]
@@ -534,6 +572,26 @@ mod tests {
             assert!(throttler.throttle_retry_attempt(), "{throttler:?}");
         }
         throttler.on_retry_failure(&RetryResult::Permanent(test_error()));
+        assert!(!throttler.throttle_retry_attempt(), "{throttler:?}");
+    }
+
+    #[test]
+    fn never_throttle() {
+        let mut throttler = NeverThrottle;
+        assert!(!throttler.throttle_retry_attempt(), "{throttler:?}");
+
+        for flow in [
+            RetryResult::Continue(test_error()),
+            RetryResult::Exhausted(test_error()),
+            RetryResult::Permanent(test_error()),
+        ] {
+            for _ in 0..10 {
+                throttler.on_retry_failure(&flow);
+                assert!(!throttler.throttle_retry_attempt(), "{throttler:?}");
+            }
+        }
+
+        throttler.on_success();
         assert!(!throttler.throttle_retry_attempt(), "{throttler:?}");
     }
 }

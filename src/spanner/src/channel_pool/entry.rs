@@ -16,7 +16,6 @@
 
 use crate::client::Channel;
 use crate::retry_delay::extract_status_code_from_error;
-use crate::server_streaming::stream::StreamGuard;
 use google_cloud_gax::error::rpc::Code;
 use std::ops::Deref;
 use std::result::Result;
@@ -276,12 +275,6 @@ impl Drop for ActiveRpcGuard {
     }
 }
 
-impl StreamGuard for ActiveRpcGuard {
-    fn record_error_code(&self, code: Code) {
-        ActiveRpcGuard::record_error_code(self, code);
-    }
-}
-
 /// RAII token held by an active Read/Write transaction to prevent premature channel closure during draining.
 #[derive(Debug)]
 pub(crate) struct RwTransactionAffinityGuard {
@@ -374,6 +367,7 @@ mod tests {
     use crate::Result as SpannerResult;
     use crate::generated::gapic_dataplane::stub::Spanner as SpannerStub;
     use crate::model::{CreateSessionRequest, Session};
+    use crate::server_streaming::stream::StreamLifetimeGuard;
     use gaxi::grpc::tonic::Status as TonicStatus;
     use google_cloud_gax::error::Error as GaxError;
     use google_cloud_gax::error::rpc::Status;
@@ -795,12 +789,13 @@ mod tests {
         let channel = create_mock_channel();
         let entry = Arc::new(ChannelEntry::new(1, 1, channel));
         let guard = ActiveRpcGuard::new(entry.clone(), 5, Duration::from_secs(5), 20);
-        let stream_guard: Arc<dyn StreamGuard> = Arc::new(guard);
-        stream_guard.record_error_code(Code::Unavailable);
+        let stream_guard = StreamLifetimeGuard::from(guard);
+        let error = GaxError::service(Status::default().set_code(Code::Unavailable));
+        stream_guard.record_error(&error);
         assert_eq!(
             entry.current_penalty(),
             5,
-            "StreamGuard::record_error_code must add penalty load"
+            "StreamLifetimeGuard::record_error must add penalty load"
         );
     }
 

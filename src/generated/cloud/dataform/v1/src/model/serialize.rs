@@ -2970,6 +2970,9 @@ impl serde::ser::Serialize for super::CompilationResultAction {
         if let Some(value) = self.bigquery_unit_test() {
             state.serialize_entry("bigqueryUnitTest", value)?;
         }
+        if let Some(value) = self.property_graph() {
+            state.serialize_entry("propertyGraph", value)?;
+        }
         if self.target.is_some() {
             state.serialize_entry("target", &self.target)?;
         }
@@ -3377,6 +3380,210 @@ impl serde::ser::Serialize for super::compilation_result_action::BigQueryUnitTes
 }
 
 #[doc(hidden)]
+impl serde::ser::Serialize for super::compilation_result_action::PropertyGraph {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.dependency_targets.is_empty() {
+            state.serialize_entry("dependencyTargets", &self.dependency_targets)?;
+        }
+        if !self.description.is_empty() {
+            state.serialize_entry("description", &self.description)?;
+        }
+        if !self.nodes.is_empty() {
+            state.serialize_entry("nodes", &self.nodes)?;
+        }
+        if !self.edges.is_empty() {
+            state.serialize_entry("edges", &self.edges)?;
+        }
+        if !self.graph_body.is_empty() {
+            state.serialize_entry("graphBody", &self.graph_body)?;
+        }
+        if !wkt::internal::is_default(&self.disabled) {
+            state.serialize_entry("disabled", &self.disabled)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::compilation_result_action::property_graph::GraphNodeTable {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.node_name.is_empty() {
+            state.serialize_entry("nodeName", &self.node_name)?;
+        }
+        if self.data_source.is_some() {
+            state.serialize_entry("dataSource", &self.data_source)?;
+        }
+        if !self.keys.is_empty() {
+            state.serialize_entry("keys", &self.keys)?;
+        }
+        if !self.labels.is_empty() {
+            state.serialize_entry("labels", &self.labels)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::compilation_result_action::property_graph::GraphEdgeTable {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.edge_name.is_empty() {
+            state.serialize_entry("edgeName", &self.edge_name)?;
+        }
+        if self.data_source.is_some() {
+            state.serialize_entry("dataSource", &self.data_source)?;
+        }
+        if !self.keys.is_empty() {
+            state.serialize_entry("keys", &self.keys)?;
+        }
+        if self.source.is_some() {
+            state.serialize_entry("source", &self.source)?;
+        }
+        if self.destination.is_some() {
+            state.serialize_entry("destination", &self.destination)?;
+        }
+        if !self.labels.is_empty() {
+            state.serialize_entry("labels", &self.labels)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::compilation_result_action::property_graph::GraphLabel {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.label_name.is_empty() {
+            state.serialize_entry("labelName", &self.label_name)?;
+        }
+        if !self.description.is_empty() {
+            state.serialize_entry("description", &self.description)?;
+        }
+        if !self.synonyms.is_empty() {
+            state.serialize_entry("synonyms", &self.synonyms)?;
+        }
+        if !self.fields.is_empty() {
+            state.serialize_entry("fields", &self.fields)?;
+        }
+        if !wkt::internal::is_default(&self.all_columns) {
+            state.serialize_entry("allColumns", &self.all_columns)?;
+        }
+        if !self.excluded_columns.is_empty() {
+            state.serialize_entry("excludedColumns", &self.excluded_columns)?;
+        }
+        if !wkt::internal::is_default(&self.is_default) {
+            state.serialize_entry("isDefault", &self.is_default)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::compilation_result_action::property_graph::GraphField {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.field_name.is_empty() {
+            state.serialize_entry("fieldName", &self.field_name)?;
+        }
+        if !self.expression.is_empty() {
+            state.serialize_entry("expression", &self.expression)?;
+        }
+        if !self.description.is_empty() {
+            state.serialize_entry("description", &self.description)?;
+        }
+        if !self.synonyms.is_empty() {
+            state.serialize_entry("synonyms", &self.synonyms)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
+impl serde::ser::Serialize for super::compilation_result_action::property_graph::GraphEndpoint {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::ser::Serializer,
+    {
+        use serde::ser::SerializeMap;
+        #[allow(unused_imports)]
+        use std::option::Option::Some;
+        let mut state = serializer.serialize_map(std::option::Option::None)?;
+        if !self.node.is_empty() {
+            state.serialize_entry("node", &self.node)?;
+        }
+        if !self.edge_columns.is_empty() {
+            state.serialize_entry("edgeColumns", &self.edge_columns)?;
+        }
+        if !self.node_columns.is_empty() {
+            state.serialize_entry("nodeColumns", &self.node_columns)?;
+        }
+        if !self._unknown_fields.is_empty() {
+            for (key, value) in self._unknown_fields.iter() {
+                state.serialize_entry(key, &value)?;
+            }
+        }
+        state.end()
+    }
+}
+
+#[doc(hidden)]
 impl serde::ser::Serialize for super::compilation_result_action::LoadConfig {
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
     where
@@ -3651,6 +3858,15 @@ impl serde::ser::Serialize for super::InvocationConfig {
             state.serialize_entry(
                 "concurrentActionsLimit",
                 &__With(&self.concurrent_actions_limit),
+            )?;
+        }
+        if self.lineage_emission_mode.is_some() {
+            state.serialize_entry("lineageEmissionMode", &self.lineage_emission_mode)?;
+        }
+        if !wkt::internal::is_default(&self.effective_lineage_emission_mode) {
+            state.serialize_entry(
+                "effectiveLineageEmissionMode",
+                &self.effective_lineage_emission_mode,
             )?;
         }
         if !wkt::internal::is_default(&self.execution_mode) {

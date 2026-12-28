@@ -1711,6 +1711,17 @@ pub struct Dataset {
     pub default_encryption_configuration:
         std::option::Option<crate::model::EncryptionConfiguration>,
 
+    /// Optional. The list of replicas in a cross region replicated or disaster
+    /// recovery dataset.
+    pub replicas: std::vec::Vec<crate::model::Replica>,
+
+    /// Optional. The failover reservation associated with the dataset, in
+    /// regionless format. For example, `{admin_project}.{failover_reservation}`.
+    /// To learn about failover reservations, see
+    /// [Managed disaster recovery
+    /// overview](https://cloud.google.com/bigquery/docs/managed-disaster-recovery#overview).
+    pub failover_reservation_id: std::option::Option<std::string::String>,
+
     /// Output only. Reserved for future use.
     pub satisfies_pzs: std::option::Option<wkt::BoolValue>,
 
@@ -2149,6 +2160,59 @@ impl Dataset {
         T: std::convert::Into<crate::model::EncryptionConfiguration>,
     {
         self.default_encryption_configuration = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [replicas][crate::model::Dataset::replicas].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Dataset;
+    /// use google_cloud_bigquery_v2::model::Replica;
+    /// let x = Dataset::new()
+    ///     .set_replicas([
+    ///         Replica::default()/* use setters */,
+    ///         Replica::default()/* use (different) setters */,
+    ///     ]);
+    /// ```
+    pub fn set_replicas<T, V>(mut self, v: T) -> Self
+    where
+        T: std::iter::IntoIterator<Item = V>,
+        V: std::convert::Into<crate::model::Replica>,
+    {
+        use std::iter::Iterator;
+        self.replicas = v.into_iter().map(|i| i.into()).collect();
+        self
+    }
+
+    /// Sets the value of [failover_reservation_id][crate::model::Dataset::failover_reservation_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Dataset;
+    /// let x = Dataset::new().set_failover_reservation_id("example");
+    /// ```
+    pub fn set_failover_reservation_id<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.failover_reservation_id = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [failover_reservation_id][crate::model::Dataset::failover_reservation_id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Dataset;
+    /// let x = Dataset::new().set_or_clear_failover_reservation_id(Some("example"));
+    /// let x = Dataset::new().set_or_clear_failover_reservation_id(None::<String>);
+    /// ```
+    pub fn set_or_clear_failover_reservation_id<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.failover_reservation_id = v.map(|x| x.into());
         self
     }
 
@@ -2863,6 +2927,592 @@ impl wkt::message::Message for LinkedDatasetSource {
     }
 }
 
+/// The replica metadata of the dataset. If the dataset has two or more replicas,
+/// it's considered a cross-region replicated (CRR) dataset.
+#[derive(Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct Replica {
+    /// Required. The user-visible string identifier for this dataset replica.
+    /// For example, `us-east4-replica`.
+    pub id: std::option::Option<std::string::String>,
+
+    /// Required. The logical BigQuery region where this replica is located.
+    /// This is uppercase if "US" or "EU", otherwise a lowercase cloud region
+    /// like "asia-northeast1". For more information, see
+    /// [Dataset locations](https://cloud.google.com/bigquery/docs/locations).
+    pub location: std::option::Option<std::string::String>,
+
+    /// Output only. The time at which the replica was assigned primary. Only one
+    /// replica has this field populated at any point.
+    pub primary_assignment_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. After a new primary assignment is made, this is the time that
+    /// the dataset's data has been fully replicated to the replica, and after
+    /// which the system uses current reads in the new primary replica.
+    pub primary_assignment_completion_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. The current replication state of the replica.
+    pub replica_state: std::option::Option<crate::model::replica::ReplicaState>,
+
+    /// Output only. The timestamp when the replica was created. For any dataset's
+    /// first replica, this matches the dataset's `creation_time`.
+    pub creation_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. The time when the backfill was completed and the replica is
+    /// ready to use.
+    pub backfill_completion_time: std::option::Option<wkt::Timestamp>,
+
+    /// Output only. The failover reservation resource name for the replica's
+    /// region if this replica is used for disaster recovery (DR). Fully-qualified
+    /// format, for example:
+    /// "projects/{project}/locations/{location}/reservations/{reservation}".
+    /// The location portion of the format is uppercase if "US" or "EU",
+    /// otherwise a lowercase cloud region like "asia-northeast1".
+    pub failover_reservation_uri: std::option::Option<std::string::String>,
+
+    /// Optional. Contains modification options for the replica, such as setting a
+    /// Cloud KMS key.
+    pub replica_options: std::option::Option<crate::model::replica::ReplicaOptions>,
+
+    pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+}
+
+impl Replica {
+    /// Creates a new default instance.
+    pub fn new() -> Self {
+        std::default::Default::default()
+    }
+
+    /// Sets the value of [id][crate::model::Replica::id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Replica;
+    /// let x = Replica::new().set_id("example");
+    /// ```
+    pub fn set_id<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.id = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [id][crate::model::Replica::id].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Replica;
+    /// let x = Replica::new().set_or_clear_id(Some("example"));
+    /// let x = Replica::new().set_or_clear_id(None::<String>);
+    /// ```
+    pub fn set_or_clear_id<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.id = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [location][crate::model::Replica::location].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Replica;
+    /// let x = Replica::new().set_location("example");
+    /// ```
+    pub fn set_location<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.location = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [location][crate::model::Replica::location].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Replica;
+    /// let x = Replica::new().set_or_clear_location(Some("example"));
+    /// let x = Replica::new().set_or_clear_location(None::<String>);
+    /// ```
+    pub fn set_or_clear_location<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.location = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [primary_assignment_time][crate::model::Replica::primary_assignment_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Replica;
+    /// use wkt::Timestamp;
+    /// let x = Replica::new().set_primary_assignment_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_primary_assignment_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.primary_assignment_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [primary_assignment_time][crate::model::Replica::primary_assignment_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Replica;
+    /// use wkt::Timestamp;
+    /// let x = Replica::new().set_or_clear_primary_assignment_time(Some(Timestamp::default()/* use setters */));
+    /// let x = Replica::new().set_or_clear_primary_assignment_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_primary_assignment_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.primary_assignment_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [primary_assignment_completion_time][crate::model::Replica::primary_assignment_completion_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Replica;
+    /// use wkt::Timestamp;
+    /// let x = Replica::new().set_primary_assignment_completion_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_primary_assignment_completion_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.primary_assignment_completion_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [primary_assignment_completion_time][crate::model::Replica::primary_assignment_completion_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Replica;
+    /// use wkt::Timestamp;
+    /// let x = Replica::new().set_or_clear_primary_assignment_completion_time(Some(Timestamp::default()/* use setters */));
+    /// let x = Replica::new().set_or_clear_primary_assignment_completion_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_primary_assignment_completion_time<T>(
+        mut self,
+        v: std::option::Option<T>,
+    ) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.primary_assignment_completion_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [replica_state][crate::model::Replica::replica_state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Replica;
+    /// use google_cloud_bigquery_v2::model::replica::ReplicaState;
+    /// let x0 = Replica::new().set_replica_state(ReplicaState::Primary);
+    /// let x1 = Replica::new().set_replica_state(ReplicaState::Secondary);
+    /// let x2 = Replica::new().set_replica_state(ReplicaState::AssignedPrimary);
+    /// ```
+    pub fn set_replica_state<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::replica::ReplicaState>,
+    {
+        self.replica_state = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [replica_state][crate::model::Replica::replica_state].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Replica;
+    /// use google_cloud_bigquery_v2::model::replica::ReplicaState;
+    /// let x0 = Replica::new().set_or_clear_replica_state(Some(ReplicaState::Primary));
+    /// let x1 = Replica::new().set_or_clear_replica_state(Some(ReplicaState::Secondary));
+    /// let x2 = Replica::new().set_or_clear_replica_state(Some(ReplicaState::AssignedPrimary));
+    /// let x_none = Replica::new().set_or_clear_replica_state(None::<ReplicaState>);
+    /// ```
+    pub fn set_or_clear_replica_state<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::replica::ReplicaState>,
+    {
+        self.replica_state = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [creation_time][crate::model::Replica::creation_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Replica;
+    /// use wkt::Timestamp;
+    /// let x = Replica::new().set_creation_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_creation_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.creation_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [creation_time][crate::model::Replica::creation_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Replica;
+    /// use wkt::Timestamp;
+    /// let x = Replica::new().set_or_clear_creation_time(Some(Timestamp::default()/* use setters */));
+    /// let x = Replica::new().set_or_clear_creation_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_creation_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.creation_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [backfill_completion_time][crate::model::Replica::backfill_completion_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Replica;
+    /// use wkt::Timestamp;
+    /// let x = Replica::new().set_backfill_completion_time(Timestamp::default()/* use setters */);
+    /// ```
+    pub fn set_backfill_completion_time<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.backfill_completion_time = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [backfill_completion_time][crate::model::Replica::backfill_completion_time].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Replica;
+    /// use wkt::Timestamp;
+    /// let x = Replica::new().set_or_clear_backfill_completion_time(Some(Timestamp::default()/* use setters */));
+    /// let x = Replica::new().set_or_clear_backfill_completion_time(None::<Timestamp>);
+    /// ```
+    pub fn set_or_clear_backfill_completion_time<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<wkt::Timestamp>,
+    {
+        self.backfill_completion_time = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [failover_reservation_uri][crate::model::Replica::failover_reservation_uri].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Replica;
+    /// let x = Replica::new().set_failover_reservation_uri("example");
+    /// ```
+    pub fn set_failover_reservation_uri<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.failover_reservation_uri = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [failover_reservation_uri][crate::model::Replica::failover_reservation_uri].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Replica;
+    /// let x = Replica::new().set_or_clear_failover_reservation_uri(Some("example"));
+    /// let x = Replica::new().set_or_clear_failover_reservation_uri(None::<String>);
+    /// ```
+    pub fn set_or_clear_failover_reservation_uri<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<std::string::String>,
+    {
+        self.failover_reservation_uri = v.map(|x| x.into());
+        self
+    }
+
+    /// Sets the value of [replica_options][crate::model::Replica::replica_options].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Replica;
+    /// use google_cloud_bigquery_v2::model::replica::ReplicaOptions;
+    /// let x = Replica::new().set_replica_options(ReplicaOptions::default()/* use setters */);
+    /// ```
+    pub fn set_replica_options<T>(mut self, v: T) -> Self
+    where
+        T: std::convert::Into<crate::model::replica::ReplicaOptions>,
+    {
+        self.replica_options = std::option::Option::Some(v.into());
+        self
+    }
+
+    /// Sets or clears the value of [replica_options][crate::model::Replica::replica_options].
+    ///
+    /// # Example
+    /// ```ignore,no_run
+    /// # use google_cloud_bigquery_v2::model::Replica;
+    /// use google_cloud_bigquery_v2::model::replica::ReplicaOptions;
+    /// let x = Replica::new().set_or_clear_replica_options(Some(ReplicaOptions::default()/* use setters */));
+    /// let x = Replica::new().set_or_clear_replica_options(None::<ReplicaOptions>);
+    /// ```
+    pub fn set_or_clear_replica_options<T>(mut self, v: std::option::Option<T>) -> Self
+    where
+        T: std::convert::Into<crate::model::replica::ReplicaOptions>,
+    {
+        self.replica_options = v.map(|x| x.into());
+        self
+    }
+}
+
+impl wkt::message::Message for Replica {
+    fn typename() -> &'static str {
+        "type.googleapis.com/google.cloud.bigquery.v2.Replica"
+    }
+}
+
+/// Defines additional types related to [Replica].
+pub mod replica {
+    #[allow(unused_imports)]
+    use super::*;
+
+    /// Options set by the user when creating the replica. These include
+    /// region-specific dataset values, for example default KMS key name. When a
+    /// resource is replicated, the destination region's replica contains values
+    /// that should be overwritten in the destination region.
+    #[derive(Clone, Default, PartialEq)]
+    #[non_exhaustive]
+    pub struct ReplicaOptions {
+        /// Optional. The default Cloud KMS encryption key resource name for the
+        /// replica.
+        pub default_kms_key_name: std::option::Option<std::string::String>,
+
+        pub(crate) _unknown_fields: serde_json::Map<std::string::String, serde_json::Value>,
+    }
+
+    impl ReplicaOptions {
+        /// Creates a new default instance.
+        pub fn new() -> Self {
+            std::default::Default::default()
+        }
+
+        /// Sets the value of [default_kms_key_name][crate::model::replica::ReplicaOptions::default_kms_key_name].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_bigquery_v2::model::replica::ReplicaOptions;
+        /// let x = ReplicaOptions::new().set_default_kms_key_name("example");
+        /// ```
+        pub fn set_default_kms_key_name<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<std::string::String>,
+        {
+            self.default_kms_key_name = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [default_kms_key_name][crate::model::replica::ReplicaOptions::default_kms_key_name].
+        ///
+        /// # Example
+        /// ```ignore,no_run
+        /// # use google_cloud_bigquery_v2::model::replica::ReplicaOptions;
+        /// let x = ReplicaOptions::new().set_or_clear_default_kms_key_name(Some("example"));
+        /// let x = ReplicaOptions::new().set_or_clear_default_kms_key_name(None::<String>);
+        /// ```
+        pub fn set_or_clear_default_kms_key_name<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<std::string::String>,
+        {
+            self.default_kms_key_name = v.map(|x| x.into());
+            self
+        }
+    }
+
+    impl wkt::message::Message for ReplicaOptions {
+        fn typename() -> &'static str {
+            "type.googleapis.com/google.cloud.bigquery.v2.Replica.ReplicaOptions"
+        }
+    }
+
+    /// Specifies the replication state of the replica.
+    ///
+    /// # Working with unknown values
+    ///
+    /// This enum is defined as `#[non_exhaustive]` because Google Cloud may add
+    /// additional enum variants at any time. Adding new variants is not considered
+    /// a breaking change. Applications should write their code in anticipation of:
+    ///
+    /// - New values appearing in future releases of the client library, **and**
+    /// - New values received dynamically, without application changes.
+    ///
+    /// Please consult the [Working with enums] section in the user guide for some
+    /// guidelines.
+    ///
+    /// [Working with enums]: https://googleapis.github.io/google-cloud-rust/working_with_enums.html
+    #[derive(Clone, Debug, PartialEq)]
+    #[non_exhaustive]
+    pub enum ReplicaState {
+        /// Should never be set.
+        Unspecified,
+        /// The replica is the primary. All routing by default goes to the primary,
+        /// and only the primary is writable.
+        Primary,
+        /// The replica is the secondary and is read-only.
+        Secondary,
+        /// The replica where the new primary is going to be. At most one replica
+        /// can have this value, and it's only present when the dataset has a primary
+        /// switch in progress.
+        AssignedPrimary,
+        /// The replica that was previously the primary, but is no longer assigned as
+        /// the primary. All routing still goes to this replica, but it is no longer
+        /// writable. Only set on the old primary during a primary switch. At most
+        /// one replica at any moment can have this value.
+        PreviouslyAssignedPrimary,
+        /// The replica is not queryable yet since it's still backfilling.
+        Backfilling,
+        /// If set, the enum was initialized with an unknown value.
+        ///
+        /// Applications can examine the value using [ReplicaState::value] or
+        /// [ReplicaState::name].
+        UnknownValue(replica_state::UnknownValue),
+    }
+
+    #[doc(hidden)]
+    pub mod replica_state {
+        #[allow(unused_imports)]
+        use super::*;
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct UnknownValue(pub(crate) wkt::internal::UnknownEnumValue);
+    }
+
+    impl ReplicaState {
+        /// Gets the enum value.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the string representation of enums.
+        pub fn value(&self) -> std::option::Option<i32> {
+            match self {
+                Self::Unspecified => std::option::Option::Some(0),
+                Self::Primary => std::option::Option::Some(1),
+                Self::Secondary => std::option::Option::Some(2),
+                Self::AssignedPrimary => std::option::Option::Some(3),
+                Self::PreviouslyAssignedPrimary => std::option::Option::Some(4),
+                Self::Backfilling => std::option::Option::Some(5),
+                Self::UnknownValue(u) => u.0.value(),
+            }
+        }
+
+        /// Gets the enum value as a string.
+        ///
+        /// Returns `None` if the enum contains an unknown value deserialized from
+        /// the integer representation of enums.
+        pub fn name(&self) -> std::option::Option<&str> {
+            match self {
+                Self::Unspecified => std::option::Option::Some("REPLICA_STATE_UNSPECIFIED"),
+                Self::Primary => std::option::Option::Some("PRIMARY"),
+                Self::Secondary => std::option::Option::Some("SECONDARY"),
+                Self::AssignedPrimary => std::option::Option::Some("ASSIGNED_PRIMARY"),
+                Self::PreviouslyAssignedPrimary => {
+                    std::option::Option::Some("PREVIOUSLY_ASSIGNED_PRIMARY")
+                }
+                Self::Backfilling => std::option::Option::Some("BACKFILLING"),
+                Self::UnknownValue(u) => u.0.name(),
+            }
+        }
+    }
+
+    impl std::default::Default for ReplicaState {
+        fn default() -> Self {
+            use std::convert::From;
+            Self::from(0)
+        }
+    }
+
+    impl std::fmt::Display for ReplicaState {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+            wkt::internal::display_enum(f, self.name(), self.value())
+        }
+    }
+
+    impl std::convert::From<i32> for ReplicaState {
+        fn from(value: i32) -> Self {
+            match value {
+                0 => Self::Unspecified,
+                1 => Self::Primary,
+                2 => Self::Secondary,
+                3 => Self::AssignedPrimary,
+                4 => Self::PreviouslyAssignedPrimary,
+                5 => Self::Backfilling,
+                _ => Self::UnknownValue(replica_state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::Integer(value),
+                )),
+            }
+        }
+    }
+
+    impl std::convert::From<&str> for ReplicaState {
+        fn from(value: &str) -> Self {
+            use std::string::ToString;
+            match value {
+                "REPLICA_STATE_UNSPECIFIED" => Self::Unspecified,
+                "PRIMARY" => Self::Primary,
+                "SECONDARY" => Self::Secondary,
+                "ASSIGNED_PRIMARY" => Self::AssignedPrimary,
+                "PREVIOUSLY_ASSIGNED_PRIMARY" => Self::PreviouslyAssignedPrimary,
+                "BACKFILLING" => Self::Backfilling,
+                _ => Self::UnknownValue(replica_state::UnknownValue(
+                    wkt::internal::UnknownEnumValue::String(value.to_string()),
+                )),
+            }
+        }
+    }
+
+    impl serde::ser::Serialize for ReplicaState {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            match self {
+                Self::Unspecified => serializer.serialize_i32(0),
+                Self::Primary => serializer.serialize_i32(1),
+                Self::Secondary => serializer.serialize_i32(2),
+                Self::AssignedPrimary => serializer.serialize_i32(3),
+                Self::PreviouslyAssignedPrimary => serializer.serialize_i32(4),
+                Self::Backfilling => serializer.serialize_i32(5),
+                Self::UnknownValue(u) => u.0.serialize(serializer),
+            }
+        }
+    }
+
+    impl<'de> serde::de::Deserialize<'de> for ReplicaState {
+        fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            deserializer.deserialize_any(wkt::internal::EnumVisitor::<ReplicaState>::new(
+                ".google.cloud.bigquery.v2.Replica.ReplicaState",
+            ))
+        }
+    }
+}
+
 /// Metadata about the Linked Dataset.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
@@ -3184,7 +3834,7 @@ pub mod get_dataset_request {
     #[non_exhaustive]
     pub enum DatasetView {
         /// The default value.
-        /// Default to the FULL view.
+        /// Defaults to the BASIC view.
         Unspecified,
         /// View metadata information for the dataset, such as friendlyName,
         /// description, labels, etc.
@@ -3192,8 +3842,14 @@ pub mod get_dataset_request {
         /// View ACL information for the dataset, which defines dataset access
         /// for one or more entities.
         Acl,
-        /// View both dataset metadata and ACL information.
+        /// Includes everything from BASIC_REPLICA_METADATA_VIEW plus full replica
+        /// information.
         Full,
+        /// View both dataset metadata and ACL information.
+        Basic,
+        /// Includes everything from the BASIC view plus basic replication metadata,
+        /// excluding fields that require cross-region requests.
+        BasicReplicaMetadataView,
         /// If set, the enum was initialized with an unknown value.
         ///
         /// Applications can examine the value using [DatasetView::value] or
@@ -3220,6 +3876,8 @@ pub mod get_dataset_request {
                 Self::Metadata => std::option::Option::Some(1),
                 Self::Acl => std::option::Option::Some(2),
                 Self::Full => std::option::Option::Some(3),
+                Self::Basic => std::option::Option::Some(4),
+                Self::BasicReplicaMetadataView => std::option::Option::Some(5),
                 Self::UnknownValue(u) => u.0.value(),
             }
         }
@@ -3234,6 +3892,10 @@ pub mod get_dataset_request {
                 Self::Metadata => std::option::Option::Some("METADATA"),
                 Self::Acl => std::option::Option::Some("ACL"),
                 Self::Full => std::option::Option::Some("FULL"),
+                Self::Basic => std::option::Option::Some("BASIC"),
+                Self::BasicReplicaMetadataView => {
+                    std::option::Option::Some("BASIC_REPLICA_METADATA_VIEW")
+                }
                 Self::UnknownValue(u) => u.0.name(),
             }
         }
@@ -3259,6 +3921,8 @@ pub mod get_dataset_request {
                 1 => Self::Metadata,
                 2 => Self::Acl,
                 3 => Self::Full,
+                4 => Self::Basic,
+                5 => Self::BasicReplicaMetadataView,
                 _ => Self::UnknownValue(dataset_view::UnknownValue(
                     wkt::internal::UnknownEnumValue::Integer(value),
                 )),
@@ -3274,6 +3938,8 @@ pub mod get_dataset_request {
                 "METADATA" => Self::Metadata,
                 "ACL" => Self::Acl,
                 "FULL" => Self::Full,
+                "BASIC" => Self::Basic,
+                "BASIC_REPLICA_METADATA_VIEW" => Self::BasicReplicaMetadataView,
                 _ => Self::UnknownValue(dataset_view::UnknownValue(
                     wkt::internal::UnknownEnumValue::String(value.to_string()),
                 )),
@@ -3291,6 +3957,8 @@ pub mod get_dataset_request {
                 Self::Metadata => serializer.serialize_i32(1),
                 Self::Acl => serializer.serialize_i32(2),
                 Self::Full => serializer.serialize_i32(3),
+                Self::Basic => serializer.serialize_i32(4),
+                Self::BasicReplicaMetadataView => serializer.serialize_i32(5),
                 Self::UnknownValue(u) => u.0.serialize(serializer),
             }
         }

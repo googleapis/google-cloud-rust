@@ -16,16 +16,13 @@ use crate::Result;
 use crate::constants::DEFAULT_UNIVERSE_DOMAIN;
 use crate::credentials::Credentials;
 
-/// Returns `true` if the given universe domain is the Default Google Universe (GDU).
+/// Returns `true` if the given universe domain is the default universe (`googleapis.com`).
 ///
-/// This serves as a feature gate for capabilities that are only supported in the GDU
-/// (e.g., `googleapis.com`). For example, Regional Access Boundaries should be disabled,
-/// and User Account credentials should return an error when running outside the GDU.
-pub(crate) fn is_default_universe_domain(universe_domain: Option<&str>) -> bool {
-    match universe_domain {
-        Some(ud) => ud == DEFAULT_UNIVERSE_DOMAIN,
-        None => true,
-    }
+/// This serves as a feature gate for capabilities that are only supported in the default
+/// universe (e.g., `googleapis.com`). For example, Regional Access Boundaries should be disabled,
+/// and User Account credentials should return an error when running outside the default universe.
+pub(crate) fn is_default_universe_domain(universe_domain: &str) -> bool {
+    universe_domain == DEFAULT_UNIVERSE_DOMAIN
 }
 
 /// Resolves the effective universe domain for a credential, defaulting to
@@ -43,10 +40,9 @@ mod tests {
     use http::{Extensions, HeaderMap};
     use test_case::test_case;
 
-    #[test_case(None, true)]
-    #[test_case(Some(DEFAULT_UNIVERSE_DOMAIN), true)]
-    #[test_case(Some("some-universe-domain.com"), false)]
-    fn test_is_default_universe_domain(universe_domain: Option<&str>, expected: bool) {
+    #[test_case(DEFAULT_UNIVERSE_DOMAIN, true)]
+    #[test_case("some-universe-domain.com", false)]
+    fn test_is_default_universe_domain(universe_domain: &str, expected: bool) {
         assert_eq!(is_default_universe_domain(universe_domain), expected);
     }
 

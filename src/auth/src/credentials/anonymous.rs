@@ -17,7 +17,6 @@
 //! These credentials do not provide any authentication information. They are
 //! useful for accessing public resources that do not require authentication.
 
-use crate::constants::DEFAULT_UNIVERSE_DOMAIN;
 use crate::credentials::dynamic::CredentialsProvider;
 use crate::credentials::{CacheableResource, Credentials, EntityTag, Result};
 use http::{Extensions, HeaderMap};
@@ -60,9 +59,9 @@ impl CredentialsProvider for AnonymousCredentials {
         }
     }
 
-    async fn universe_domain(&self) -> Option<String> {
-        // No universe domain config; return the default universe domain (`googleapis.com`).
-        Some(DEFAULT_UNIVERSE_DOMAIN.to_string())
+    async fn try_universe_domain(&self) -> Result<Option<String>> {
+        // Anonymous credentials are not tied to any universe domain.
+        Ok(None)
     }
 }
 
@@ -93,12 +92,9 @@ mod tests {
     }
 
     #[tokio::test]
-    #[allow(deprecated)]
-    async fn universe_domain() {
+    async fn universe_domain() -> TestResult {
         let creds = Builder::new().build();
-        assert_eq!(
-            creds.universe_domain().await.as_deref(),
-            Some(DEFAULT_UNIVERSE_DOMAIN)
-        );
+        assert_eq!(creds.try_universe_domain().await?, None);
+        Ok(())
     }
 }

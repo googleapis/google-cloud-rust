@@ -231,6 +231,144 @@ pub trait BatchController: std::fmt::Debug + Send + Sync {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<()>>;
 
+    async fn search_spark_applications(
+        &self,
+        req: crate::model::SearchSparkApplicationsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSparkApplicationsResponse>>;
+
+    async fn access_spark_application(
+        &self,
+        req: crate::model::AccessSparkApplicationRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSparkApplicationResponse>>;
+
+    async fn search_spark_application_jobs(
+        &self,
+        req: crate::model::SearchSparkApplicationJobsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSparkApplicationJobsResponse>>;
+
+    async fn access_spark_application_job(
+        &self,
+        req: crate::model::AccessSparkApplicationJobRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSparkApplicationJobResponse>>;
+
+    async fn search_spark_application_stages(
+        &self,
+        req: crate::model::SearchSparkApplicationStagesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSparkApplicationStagesResponse>>;
+
+    async fn search_spark_application_stage_attempts(
+        &self,
+        req: crate::model::SearchSparkApplicationStageAttemptsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSparkApplicationStageAttemptsResponse>>;
+
+    async fn access_spark_application_stage_attempt(
+        &self,
+        req: crate::model::AccessSparkApplicationStageAttemptRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSparkApplicationStageAttemptResponse>>;
+
+    async fn search_spark_application_stage_attempt_tasks(
+        &self,
+        req: crate::model::SearchSparkApplicationStageAttemptTasksRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSparkApplicationStageAttemptTasksResponse>>;
+
+    async fn search_spark_application_executors(
+        &self,
+        req: crate::model::SearchSparkApplicationExecutorsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSparkApplicationExecutorsResponse>>;
+
+    async fn search_spark_application_executor_stage_summary(
+        &self,
+        req: crate::model::SearchSparkApplicationExecutorStageSummaryRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::SearchSparkApplicationExecutorStageSummaryResponse>,
+    >;
+
+    async fn search_spark_application_sql_queries(
+        &self,
+        req: crate::model::SearchSparkApplicationSqlQueriesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSparkApplicationSqlQueriesResponse>>;
+
+    async fn access_spark_application_sql_query(
+        &self,
+        req: crate::model::AccessSparkApplicationSqlQueryRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSparkApplicationSqlQueryResponse>>;
+
+    async fn access_spark_application_sql_spark_plan_graph(
+        &self,
+        req: crate::model::AccessSparkApplicationSqlSparkPlanGraphRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSparkApplicationSqlSparkPlanGraphResponse>>;
+
+    async fn access_spark_application_stage_rdd_operation_graph(
+        &self,
+        req: crate::model::AccessSparkApplicationStageRddOperationGraphRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::AccessSparkApplicationStageRddOperationGraphResponse>,
+    >;
+
+    async fn access_spark_application_environment_info(
+        &self,
+        req: crate::model::AccessSparkApplicationEnvironmentInfoRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSparkApplicationEnvironmentInfoResponse>>;
+
+    async fn summarize_spark_application_jobs(
+        &self,
+        req: crate::model::SummarizeSparkApplicationJobsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SummarizeSparkApplicationJobsResponse>>;
+
+    async fn summarize_spark_application_stages(
+        &self,
+        req: crate::model::SummarizeSparkApplicationStagesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SummarizeSparkApplicationStagesResponse>>;
+
+    async fn summarize_spark_application_stage_attempt_tasks(
+        &self,
+        req: crate::model::SummarizeSparkApplicationStageAttemptTasksRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::SummarizeSparkApplicationStageAttemptTasksResponse>,
+    >;
+
+    async fn summarize_spark_application_executors(
+        &self,
+        req: crate::model::SummarizeSparkApplicationExecutorsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SummarizeSparkApplicationExecutorsResponse>>;
+
+    async fn search_spark_application_native_sql_queries(
+        &self,
+        req: crate::model::SearchSparkApplicationNativeSqlQueriesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSparkApplicationNativeSqlQueriesResponse>>;
+
+    async fn access_spark_application_native_sql_query(
+        &self,
+        req: crate::model::AccessSparkApplicationNativeSqlQueryRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSparkApplicationNativeSqlQueryResponse>>;
+
+    async fn access_spark_application_native_build_info(
+        &self,
+        req: crate::model::AccessSparkApplicationNativeBuildInfoRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSparkApplicationNativeBuildInfoResponse>>;
+
     async fn set_iam_policy(
         &self,
         req: google_cloud_iam_v1::model::SetIamPolicyRequest,
@@ -326,6 +464,220 @@ impl<T: super::BatchController> BatchController for T {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<()>> {
         T::delete_batch(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn search_spark_applications(
+        &self,
+        req: crate::model::SearchSparkApplicationsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSparkApplicationsResponse>> {
+        T::search_spark_applications(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn access_spark_application(
+        &self,
+        req: crate::model::AccessSparkApplicationRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSparkApplicationResponse>> {
+        T::access_spark_application(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn search_spark_application_jobs(
+        &self,
+        req: crate::model::SearchSparkApplicationJobsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSparkApplicationJobsResponse>> {
+        T::search_spark_application_jobs(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn access_spark_application_job(
+        &self,
+        req: crate::model::AccessSparkApplicationJobRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSparkApplicationJobResponse>> {
+        T::access_spark_application_job(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn search_spark_application_stages(
+        &self,
+        req: crate::model::SearchSparkApplicationStagesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSparkApplicationStagesResponse>> {
+        T::search_spark_application_stages(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn search_spark_application_stage_attempts(
+        &self,
+        req: crate::model::SearchSparkApplicationStageAttemptsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSparkApplicationStageAttemptsResponse>>
+    {
+        T::search_spark_application_stage_attempts(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn access_spark_application_stage_attempt(
+        &self,
+        req: crate::model::AccessSparkApplicationStageAttemptRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSparkApplicationStageAttemptResponse>>
+    {
+        T::access_spark_application_stage_attempt(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn search_spark_application_stage_attempt_tasks(
+        &self,
+        req: crate::model::SearchSparkApplicationStageAttemptTasksRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSparkApplicationStageAttemptTasksResponse>>
+    {
+        T::search_spark_application_stage_attempt_tasks(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn search_spark_application_executors(
+        &self,
+        req: crate::model::SearchSparkApplicationExecutorsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSparkApplicationExecutorsResponse>> {
+        T::search_spark_application_executors(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn search_spark_application_executor_stage_summary(
+        &self,
+        req: crate::model::SearchSparkApplicationExecutorStageSummaryRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::SearchSparkApplicationExecutorStageSummaryResponse>,
+    > {
+        T::search_spark_application_executor_stage_summary(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn search_spark_application_sql_queries(
+        &self,
+        req: crate::model::SearchSparkApplicationSqlQueriesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSparkApplicationSqlQueriesResponse>>
+    {
+        T::search_spark_application_sql_queries(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn access_spark_application_sql_query(
+        &self,
+        req: crate::model::AccessSparkApplicationSqlQueryRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSparkApplicationSqlQueryResponse>> {
+        T::access_spark_application_sql_query(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn access_spark_application_sql_spark_plan_graph(
+        &self,
+        req: crate::model::AccessSparkApplicationSqlSparkPlanGraphRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSparkApplicationSqlSparkPlanGraphResponse>>
+    {
+        T::access_spark_application_sql_spark_plan_graph(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn access_spark_application_stage_rdd_operation_graph(
+        &self,
+        req: crate::model::AccessSparkApplicationStageRddOperationGraphRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::AccessSparkApplicationStageRddOperationGraphResponse>,
+    > {
+        T::access_spark_application_stage_rdd_operation_graph(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn access_spark_application_environment_info(
+        &self,
+        req: crate::model::AccessSparkApplicationEnvironmentInfoRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSparkApplicationEnvironmentInfoResponse>>
+    {
+        T::access_spark_application_environment_info(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn summarize_spark_application_jobs(
+        &self,
+        req: crate::model::SummarizeSparkApplicationJobsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SummarizeSparkApplicationJobsResponse>> {
+        T::summarize_spark_application_jobs(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn summarize_spark_application_stages(
+        &self,
+        req: crate::model::SummarizeSparkApplicationStagesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SummarizeSparkApplicationStagesResponse>> {
+        T::summarize_spark_application_stages(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn summarize_spark_application_stage_attempt_tasks(
+        &self,
+        req: crate::model::SummarizeSparkApplicationStageAttemptTasksRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::SummarizeSparkApplicationStageAttemptTasksResponse>,
+    > {
+        T::summarize_spark_application_stage_attempt_tasks(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn summarize_spark_application_executors(
+        &self,
+        req: crate::model::SummarizeSparkApplicationExecutorsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SummarizeSparkApplicationExecutorsResponse>>
+    {
+        T::summarize_spark_application_executors(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn search_spark_application_native_sql_queries(
+        &self,
+        req: crate::model::SearchSparkApplicationNativeSqlQueriesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSparkApplicationNativeSqlQueriesResponse>>
+    {
+        T::search_spark_application_native_sql_queries(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn access_spark_application_native_sql_query(
+        &self,
+        req: crate::model::AccessSparkApplicationNativeSqlQueryRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSparkApplicationNativeSqlQueryResponse>>
+    {
+        T::access_spark_application_native_sql_query(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn access_spark_application_native_build_info(
+        &self,
+        req: crate::model::AccessSparkApplicationNativeBuildInfoRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSparkApplicationNativeBuildInfoResponse>>
+    {
+        T::access_spark_application_native_build_info(self, req, options).await
     }
 
     /// Forwards the call to the implementation provided by `T`.
@@ -1361,6 +1713,162 @@ pub trait SessionController: std::fmt::Debug + Send + Sync {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>>;
 
+    async fn search_session_spark_applications(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSessionSparkApplicationsResponse>>;
+
+    async fn access_session_spark_application(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSessionSparkApplicationResponse>>;
+
+    async fn search_session_spark_application_jobs(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationJobsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSessionSparkApplicationJobsResponse>>;
+
+    async fn access_session_spark_application_job(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationJobRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSessionSparkApplicationJobResponse>>;
+
+    async fn search_session_spark_application_stages(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationStagesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSessionSparkApplicationStagesResponse>>;
+
+    async fn search_session_spark_application_stage_attempts(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationStageAttemptsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::SearchSessionSparkApplicationStageAttemptsResponse>,
+    >;
+
+    async fn access_session_spark_application_stage_attempt(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationStageAttemptRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::AccessSessionSparkApplicationStageAttemptResponse>,
+    >;
+
+    async fn search_session_spark_application_stage_attempt_tasks(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationStageAttemptTasksRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::SearchSessionSparkApplicationStageAttemptTasksResponse>,
+    >;
+
+    async fn search_session_spark_application_executors(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationExecutorsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSessionSparkApplicationExecutorsResponse>>;
+
+    async fn search_session_spark_application_executor_stage_summary(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationExecutorStageSummaryRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::SearchSessionSparkApplicationExecutorStageSummaryResponse>,
+    >;
+
+    async fn search_session_spark_application_sql_queries(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationSqlQueriesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSessionSparkApplicationSqlQueriesResponse>>;
+
+    async fn access_session_spark_application_sql_query(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationSqlQueryRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSessionSparkApplicationSqlQueryResponse>>;
+
+    async fn access_session_spark_application_sql_spark_plan_graph(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationSqlSparkPlanGraphRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::AccessSessionSparkApplicationSqlSparkPlanGraphResponse>,
+    >;
+
+    async fn access_session_spark_application_stage_rdd_operation_graph(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationStageRddOperationGraphRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::AccessSessionSparkApplicationStageRddOperationGraphResponse>,
+    >;
+
+    async fn access_session_spark_application_environment_info(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationEnvironmentInfoRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::AccessSessionSparkApplicationEnvironmentInfoResponse>,
+    >;
+
+    async fn summarize_session_spark_application_jobs(
+        &self,
+        req: crate::model::SummarizeSessionSparkApplicationJobsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SummarizeSessionSparkApplicationJobsResponse>>;
+
+    async fn summarize_session_spark_application_stages(
+        &self,
+        req: crate::model::SummarizeSessionSparkApplicationStagesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SummarizeSessionSparkApplicationStagesResponse>>;
+
+    async fn summarize_session_spark_application_stage_attempt_tasks(
+        &self,
+        req: crate::model::SummarizeSessionSparkApplicationStageAttemptTasksRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::SummarizeSessionSparkApplicationStageAttemptTasksResponse>,
+    >;
+
+    async fn summarize_session_spark_application_executors(
+        &self,
+        req: crate::model::SummarizeSessionSparkApplicationExecutorsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::SummarizeSessionSparkApplicationExecutorsResponse>,
+    >;
+
+    async fn search_session_spark_application_native_sql_queries(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationNativeSqlQueriesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::SearchSessionSparkApplicationNativeSqlQueriesResponse>,
+    >;
+
+    async fn access_session_spark_application_native_sql_query(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationNativeSqlQueryRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::AccessSessionSparkApplicationNativeSqlQueryResponse>,
+    >;
+
+    async fn access_session_spark_application_native_build_info(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationNativeBuildInfoRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::AccessSessionSparkApplicationNativeBuildInfoResponse>,
+    >;
+
     async fn set_iam_policy(
         &self,
         req: google_cloud_iam_v1::model::SetIamPolicyRequest,
@@ -1465,6 +1973,236 @@ impl<T: super::SessionController> SessionController for T {
         options: crate::RequestOptions,
     ) -> crate::Result<crate::Response<google_cloud_longrunning::model::Operation>> {
         T::delete_session(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn search_session_spark_applications(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSessionSparkApplicationsResponse>> {
+        T::search_session_spark_applications(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn access_session_spark_application(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSessionSparkApplicationResponse>> {
+        T::access_session_spark_application(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn search_session_spark_application_jobs(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationJobsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSessionSparkApplicationJobsResponse>>
+    {
+        T::search_session_spark_application_jobs(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn access_session_spark_application_job(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationJobRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSessionSparkApplicationJobResponse>>
+    {
+        T::access_session_spark_application_job(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn search_session_spark_application_stages(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationStagesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSessionSparkApplicationStagesResponse>>
+    {
+        T::search_session_spark_application_stages(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn search_session_spark_application_stage_attempts(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationStageAttemptsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::SearchSessionSparkApplicationStageAttemptsResponse>,
+    > {
+        T::search_session_spark_application_stage_attempts(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn access_session_spark_application_stage_attempt(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationStageAttemptRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::AccessSessionSparkApplicationStageAttemptResponse>,
+    > {
+        T::access_session_spark_application_stage_attempt(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn search_session_spark_application_stage_attempt_tasks(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationStageAttemptTasksRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::SearchSessionSparkApplicationStageAttemptTasksResponse>,
+    > {
+        T::search_session_spark_application_stage_attempt_tasks(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn search_session_spark_application_executors(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationExecutorsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSessionSparkApplicationExecutorsResponse>>
+    {
+        T::search_session_spark_application_executors(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn search_session_spark_application_executor_stage_summary(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationExecutorStageSummaryRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::SearchSessionSparkApplicationExecutorStageSummaryResponse>,
+    > {
+        T::search_session_spark_application_executor_stage_summary(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn search_session_spark_application_sql_queries(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationSqlQueriesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SearchSessionSparkApplicationSqlQueriesResponse>>
+    {
+        T::search_session_spark_application_sql_queries(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn access_session_spark_application_sql_query(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationSqlQueryRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::AccessSessionSparkApplicationSqlQueryResponse>>
+    {
+        T::access_session_spark_application_sql_query(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn access_session_spark_application_sql_spark_plan_graph(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationSqlSparkPlanGraphRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::AccessSessionSparkApplicationSqlSparkPlanGraphResponse>,
+    > {
+        T::access_session_spark_application_sql_spark_plan_graph(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn access_session_spark_application_stage_rdd_operation_graph(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationStageRddOperationGraphRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::AccessSessionSparkApplicationStageRddOperationGraphResponse>,
+    > {
+        T::access_session_spark_application_stage_rdd_operation_graph(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn access_session_spark_application_environment_info(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationEnvironmentInfoRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::AccessSessionSparkApplicationEnvironmentInfoResponse>,
+    > {
+        T::access_session_spark_application_environment_info(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn summarize_session_spark_application_jobs(
+        &self,
+        req: crate::model::SummarizeSessionSparkApplicationJobsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SummarizeSessionSparkApplicationJobsResponse>>
+    {
+        T::summarize_session_spark_application_jobs(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn summarize_session_spark_application_stages(
+        &self,
+        req: crate::model::SummarizeSessionSparkApplicationStagesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<crate::Response<crate::model::SummarizeSessionSparkApplicationStagesResponse>>
+    {
+        T::summarize_session_spark_application_stages(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn summarize_session_spark_application_stage_attempt_tasks(
+        &self,
+        req: crate::model::SummarizeSessionSparkApplicationStageAttemptTasksRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::SummarizeSessionSparkApplicationStageAttemptTasksResponse>,
+    > {
+        T::summarize_session_spark_application_stage_attempt_tasks(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn summarize_session_spark_application_executors(
+        &self,
+        req: crate::model::SummarizeSessionSparkApplicationExecutorsRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::SummarizeSessionSparkApplicationExecutorsResponse>,
+    > {
+        T::summarize_session_spark_application_executors(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn search_session_spark_application_native_sql_queries(
+        &self,
+        req: crate::model::SearchSessionSparkApplicationNativeSqlQueriesRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::SearchSessionSparkApplicationNativeSqlQueriesResponse>,
+    > {
+        T::search_session_spark_application_native_sql_queries(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn access_session_spark_application_native_sql_query(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationNativeSqlQueryRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::AccessSessionSparkApplicationNativeSqlQueryResponse>,
+    > {
+        T::access_session_spark_application_native_sql_query(self, req, options).await
+    }
+
+    /// Forwards the call to the implementation provided by `T`.
+    async fn access_session_spark_application_native_build_info(
+        &self,
+        req: crate::model::AccessSessionSparkApplicationNativeBuildInfoRequest,
+        options: crate::RequestOptions,
+    ) -> crate::Result<
+        crate::Response<crate::model::AccessSessionSparkApplicationNativeBuildInfoResponse>,
+    > {
+        T::access_session_spark_application_native_build_info(self, req, options).await
     }
 
     /// Forwards the call to the implementation provided by `T`.

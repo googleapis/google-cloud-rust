@@ -20,7 +20,6 @@
 //!
 //! [API Key]: https://cloud.google.com/api-keys/docs/overview
 
-use crate::constants::DEFAULT_UNIVERSE_DOMAIN;
 use crate::credentials::dynamic::CredentialsProvider;
 use crate::credentials::{CacheableResource, Credentials, Result};
 use crate::headers_util::AuthHeadersBuilder;
@@ -119,9 +118,9 @@ where
         AuthHeadersBuilder::for_api_key(&cached_token).build()
     }
 
-    async fn universe_domain(&self) -> Option<String> {
-        // API keys have no universe config; return the default universe domain (`googleapis.com`).
-        Some(DEFAULT_UNIVERSE_DOMAIN.to_string())
+    async fn try_universe_domain(&self) -> Result<Option<String>> {
+        // API keys are not tied to a specific universe domain.
+        Ok(None)
     }
 }
 
@@ -204,14 +203,11 @@ mod tests {
         Ok(())
     }
 
-    #[allow(deprecated)]
     #[tokio::test]
     #[parallel]
-    async fn universe_domain() {
+    async fn universe_domain() -> TestResult {
         let creds = Builder::new("test-api-key").build();
-        assert_eq!(
-            creds.universe_domain().await.as_deref(),
-            Some(DEFAULT_UNIVERSE_DOMAIN)
-        );
+        assert_eq!(creds.try_universe_domain().await?, None);
+        Ok(())
     }
 }

@@ -16,7 +16,7 @@
 /// Represents the parameters of a request to reopen an existing object for appends.
 ///
 /// Consumers of the `google-cloud-storage` crate rarely have a need to use this type directly, the most common exception is when mocking of the `Storage` client.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct ReopenAppendableObjectRequest {
     /// The bucket containing the target object.
@@ -35,6 +35,34 @@ pub struct ReopenAppendableObjectRequest {
     pub write_handle: Option<bytes::Bytes>,
     /// Additional request parameters.
     pub params: Option<crate::model::CommonObjectRequestParams>,
+}
+
+impl std::fmt::Debug for ReopenAppendableObjectRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            bucket,
+            object,
+            generation,
+            if_metageneration_match,
+            if_metageneration_not_match,
+            routing_token,
+            write_handle,
+            params,
+        } = self;
+        f.debug_struct("ReopenAppendableObjectRequest")
+            .field("bucket", bucket)
+            .field("object", object)
+            .field("generation", generation)
+            .field("if_metageneration_match", if_metageneration_match)
+            .field("if_metageneration_not_match", if_metageneration_not_match)
+            .field("routing_token", routing_token)
+            .field("write_handle", write_handle)
+            .field(
+                "params",
+                &crate::model_ext::debug_common_object_request_params(params),
+            )
+            .finish()
+    }
 }
 
 impl From<ReopenAppendableObjectRequest> for crate::google::storage::v2::AppendObjectSpec {
@@ -83,5 +111,51 @@ mod tests {
                 handle: bytes::Bytes::from("handle")
             })
         );
+    }
+
+    #[test]
+    fn debug_formats_csek_placeholder() -> anyhow::Result<()> {
+        use crate::csek_test_helpers::{TEST_CSEK_KEY, assert_debug_omits_key};
+        use crate::model::CommonObjectRequestParams;
+        use crate::model_ext::KeyAes256;
+
+        // Arrange
+        let params = CommonObjectRequestParams::from(KeyAes256::new(&TEST_CSEK_KEY)?);
+        let sha256 = params.encryption_key_sha256_bytes.clone();
+        let plain = ReopenAppendableObjectRequest {
+            bucket: "projects/_/buckets/test-bucket".into(),
+            object: "test-object".into(),
+            generation: 42,
+            if_metageneration_match: Some(1),
+            if_metageneration_not_match: Some(2),
+            routing_token: Some("test-routing-token".into()),
+            write_handle: Some(bytes::Bytes::from_static(b"test-write-handle")),
+            params: None,
+        };
+        let encrypted = ReopenAppendableObjectRequest {
+            params: Some(params),
+            ..plain.clone()
+        };
+        let expected_prefix = concat!(
+            r#"ReopenAppendableObjectRequest { bucket: "projects/_/buckets/test-bucket", "#,
+            r#"object: "test-object", generation: 42, if_metageneration_match: Some(1), "#,
+            r#"if_metageneration_not_match: Some(2), routing_token: Some("test-routing-token"), "#,
+            r#"write_handle: Some(b"test-write-handle"), "#,
+        );
+
+        // Act & Assert
+        assert_eq!(
+            format!("{plain:?}"),
+            format!("{expected_prefix}params: None }}")
+        );
+
+        assert_debug_omits_key(&encrypted);
+        assert_eq!(
+            format!("{encrypted:?}"),
+            format!(
+                r#"{expected_prefix}params: Some(CommonObjectRequestParams {{ encryption_algorithm: "AES256", encryption_key_bytes: "[censored]", encryption_key_sha256_bytes: {sha256:?} }}) }}"#
+            )
+        );
+        Ok(())
     }
 }

@@ -101,7 +101,7 @@ mod tests {
     #[test_case(None, None, Some("universe.com"); "credentials only")]
     #[test_case(None, Some("test.com"), Some("universe.com"); "client override mismatch")]
     #[test_case( Some("test.com"), None, Some("universe.com"); "env var override mismatch")]
-    #[test_case(None, Some("universe.com"), None; "client override only mismatch")]
+    #[test_case(None, Some("universe.com"), Some(DEFAULT_UNIVERSE_DOMAIN); "client override only mismatch")]
     #[serial]
     async fn universe_domain_resolve_failure(
         env_domain: Option<&str>,

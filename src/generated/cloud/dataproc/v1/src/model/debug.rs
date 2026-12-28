@@ -328,6 +328,591 @@ impl std::fmt::Debug for super::PySparkNotebookBatch {
     }
 }
 
+impl std::fmt::Debug for super::SearchSparkApplicationsRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSparkApplicationsRequest");
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSparkApplicationsResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSparkApplicationsResponse");
+        debug_struct.field("spark_applications", &self.spark_applications);
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSparkApplicationRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSparkApplicationRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSparkApplicationResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSparkApplicationResponse");
+        debug_struct.field("application", &self.application);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSparkApplicationJobsRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSparkApplicationJobsRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("job_status", &self.job_status);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSparkApplicationJobsResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSparkApplicationJobsResponse");
+        debug_struct.field("spark_application_jobs", &self.spark_application_jobs);
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSparkApplicationJobRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSparkApplicationJobRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("job_id", &self.job_id);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSparkApplicationJobResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSparkApplicationJobResponse");
+        debug_struct.field("job_data", &self.job_data);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSparkApplicationStagesRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSparkApplicationStagesRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("stage_status", &self.stage_status);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        debug_struct.field("summary_metrics_mask", &self.summary_metrics_mask);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSparkApplicationStagesResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSparkApplicationStagesResponse");
+        debug_struct.field("spark_application_stages", &self.spark_application_stages);
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSparkApplicationStageAttemptsRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSparkApplicationStageAttemptsRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("stage_id", &self.stage_id);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        debug_struct.field("summary_metrics_mask", &self.summary_metrics_mask);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSparkApplicationStageAttemptsResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSparkApplicationStageAttemptsResponse");
+        debug_struct.field(
+            "spark_application_stage_attempts",
+            &self.spark_application_stage_attempts,
+        );
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSparkApplicationStageAttemptRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSparkApplicationStageAttemptRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("stage_id", &self.stage_id);
+        debug_struct.field("stage_attempt_id", &self.stage_attempt_id);
+        debug_struct.field("summary_metrics_mask", &self.summary_metrics_mask);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSparkApplicationStageAttemptResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSparkApplicationStageAttemptResponse");
+        debug_struct.field("stage_data", &self.stage_data);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSparkApplicationStageAttemptTasksRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSparkApplicationStageAttemptTasksRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("stage_id", &self.stage_id);
+        debug_struct.field("stage_attempt_id", &self.stage_attempt_id);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSparkApplicationStageAttemptTasksResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSparkApplicationStageAttemptTasksResponse");
+        debug_struct.field(
+            "spark_application_stage_attempt_tasks",
+            &self.spark_application_stage_attempt_tasks,
+        );
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSparkApplicationExecutorsRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSparkApplicationExecutorsRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("executor_status", &self.executor_status);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSparkApplicationExecutorsResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSparkApplicationExecutorsResponse");
+        debug_struct.field(
+            "spark_application_executors",
+            &self.spark_application_executors,
+        );
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSparkApplicationExecutorStageSummaryRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSparkApplicationExecutorStageSummaryRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("stage_id", &self.stage_id);
+        debug_struct.field("stage_attempt_id", &self.stage_attempt_id);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSparkApplicationExecutorStageSummaryResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSparkApplicationExecutorStageSummaryResponse");
+        debug_struct.field(
+            "spark_application_stage_executors",
+            &self.spark_application_stage_executors,
+        );
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSparkApplicationSqlQueriesRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSparkApplicationSqlQueriesRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("details", &self.details);
+        debug_struct.field("plan_description", &self.plan_description);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSparkApplicationSqlQueriesResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSparkApplicationSqlQueriesResponse");
+        debug_struct.field(
+            "spark_application_sql_queries",
+            &self.spark_application_sql_queries,
+        );
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSparkApplicationSqlQueryRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSparkApplicationSqlQueryRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("execution_id", &self.execution_id);
+        debug_struct.field("details", &self.details);
+        debug_struct.field("plan_description", &self.plan_description);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSparkApplicationSqlQueryResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSparkApplicationSqlQueryResponse");
+        debug_struct.field("execution_data", &self.execution_data);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSparkApplicationSqlSparkPlanGraphRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSparkApplicationSqlSparkPlanGraphRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("execution_id", &self.execution_id);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSparkApplicationSqlSparkPlanGraphResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSparkApplicationSqlSparkPlanGraphResponse");
+        debug_struct.field("spark_plan_graph", &self.spark_plan_graph);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSparkApplicationStageRddOperationGraphRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("AccessSparkApplicationStageRddOperationGraphRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("stage_id", &self.stage_id);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSparkApplicationStageRddOperationGraphResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("AccessSparkApplicationStageRddOperationGraphResponse");
+        debug_struct.field("rdd_operation_graph", &self.rdd_operation_graph);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSparkApplicationEnvironmentInfoRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSparkApplicationEnvironmentInfoRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSparkApplicationEnvironmentInfoResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSparkApplicationEnvironmentInfoResponse");
+        debug_struct.field(
+            "application_environment_info",
+            &self.application_environment_info,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SummarizeSparkApplicationJobsRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SummarizeSparkApplicationJobsRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SummarizeSparkApplicationJobsResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SummarizeSparkApplicationJobsResponse");
+        debug_struct.field("jobs_summary", &self.jobs_summary);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SummarizeSparkApplicationStagesRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SummarizeSparkApplicationStagesRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SummarizeSparkApplicationStagesResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SummarizeSparkApplicationStagesResponse");
+        debug_struct.field("stages_summary", &self.stages_summary);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SummarizeSparkApplicationStageAttemptTasksRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SummarizeSparkApplicationStageAttemptTasksRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("stage_id", &self.stage_id);
+        debug_struct.field("stage_attempt_id", &self.stage_attempt_id);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SummarizeSparkApplicationStageAttemptTasksResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SummarizeSparkApplicationStageAttemptTasksResponse");
+        debug_struct.field(
+            "stage_attempt_tasks_summary",
+            &self.stage_attempt_tasks_summary,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SummarizeSparkApplicationExecutorsRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SummarizeSparkApplicationExecutorsRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SummarizeSparkApplicationExecutorsResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SummarizeSparkApplicationExecutorsResponse");
+        debug_struct.field("application_id", &self.application_id);
+        debug_struct.field("active_executor_summary", &self.active_executor_summary);
+        debug_struct.field("dead_executor_summary", &self.dead_executor_summary);
+        debug_struct.field("total_executor_summary", &self.total_executor_summary);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSparkApplicationNativeSqlQueriesRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSparkApplicationNativeSqlQueriesRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSparkApplicationNativeSqlQueriesResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSparkApplicationNativeSqlQueriesResponse");
+        debug_struct.field(
+            "spark_application_native_sql_queries",
+            &self.spark_application_native_sql_queries,
+        );
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSparkApplicationNativeSqlQueryRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSparkApplicationNativeSqlQueryRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("execution_id", &self.execution_id);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSparkApplicationNativeSqlQueryResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSparkApplicationNativeSqlQueryResponse");
+        debug_struct.field("execution_data", &self.execution_data);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSparkApplicationNativeBuildInfoRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSparkApplicationNativeBuildInfoRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSparkApplicationNativeBuildInfoResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSparkApplicationNativeBuildInfoResponse");
+        debug_struct.field("build_info", &self.build_info);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
 impl std::fmt::Debug for super::Cluster {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("Cluster");
@@ -1848,6 +2433,611 @@ impl std::fmt::Debug for super::SparkConnectConfig {
     }
 }
 
+impl std::fmt::Debug for super::SearchSessionSparkApplicationsRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSessionSparkApplicationsRequest");
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSessionSparkApplicationsResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSessionSparkApplicationsResponse");
+        debug_struct.field("spark_applications", &self.spark_applications);
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSessionSparkApplicationRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSessionSparkApplicationRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSessionSparkApplicationResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSessionSparkApplicationResponse");
+        debug_struct.field("application", &self.application);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSessionSparkApplicationJobsRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSessionSparkApplicationJobsRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("job_status", &self.job_status);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        debug_struct.field("job_ids", &self.job_ids);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSessionSparkApplicationJobsResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSessionSparkApplicationJobsResponse");
+        debug_struct.field("spark_application_jobs", &self.spark_application_jobs);
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSessionSparkApplicationJobRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSessionSparkApplicationJobRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("job_id", &self.job_id);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSessionSparkApplicationJobResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSessionSparkApplicationJobResponse");
+        debug_struct.field("job_data", &self.job_data);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSessionSparkApplicationStagesRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSessionSparkApplicationStagesRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("stage_status", &self.stage_status);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        debug_struct.field("summary_metrics_mask", &self.summary_metrics_mask);
+        debug_struct.field("stage_ids", &self.stage_ids);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSessionSparkApplicationStagesResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSessionSparkApplicationStagesResponse");
+        debug_struct.field("spark_application_stages", &self.spark_application_stages);
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSessionSparkApplicationStageAttemptsRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSessionSparkApplicationStageAttemptsRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("stage_id", &self.stage_id);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        debug_struct.field("summary_metrics_mask", &self.summary_metrics_mask);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSessionSparkApplicationStageAttemptsResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSessionSparkApplicationStageAttemptsResponse");
+        debug_struct.field(
+            "spark_application_stage_attempts",
+            &self.spark_application_stage_attempts,
+        );
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSessionSparkApplicationStageAttemptRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSessionSparkApplicationStageAttemptRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("stage_id", &self.stage_id);
+        debug_struct.field("stage_attempt_id", &self.stage_attempt_id);
+        debug_struct.field("summary_metrics_mask", &self.summary_metrics_mask);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSessionSparkApplicationStageAttemptResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSessionSparkApplicationStageAttemptResponse");
+        debug_struct.field("stage_data", &self.stage_data);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSessionSparkApplicationStageAttemptTasksRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("SearchSessionSparkApplicationStageAttemptTasksRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("stage_id", &self.stage_id);
+        debug_struct.field("stage_attempt_id", &self.stage_attempt_id);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSessionSparkApplicationStageAttemptTasksResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("SearchSessionSparkApplicationStageAttemptTasksResponse");
+        debug_struct.field(
+            "spark_application_stage_attempt_tasks",
+            &self.spark_application_stage_attempt_tasks,
+        );
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSessionSparkApplicationExecutorsRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSessionSparkApplicationExecutorsRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("executor_status", &self.executor_status);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSessionSparkApplicationExecutorsResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSessionSparkApplicationExecutorsResponse");
+        debug_struct.field(
+            "spark_application_executors",
+            &self.spark_application_executors,
+        );
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSessionSparkApplicationExecutorStageSummaryRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("SearchSessionSparkApplicationExecutorStageSummaryRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("stage_id", &self.stage_id);
+        debug_struct.field("stage_attempt_id", &self.stage_attempt_id);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSessionSparkApplicationExecutorStageSummaryResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("SearchSessionSparkApplicationExecutorStageSummaryResponse");
+        debug_struct.field(
+            "spark_application_stage_executors",
+            &self.spark_application_stage_executors,
+        );
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSessionSparkApplicationSqlQueriesRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSessionSparkApplicationSqlQueriesRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("details", &self.details);
+        debug_struct.field("plan_description", &self.plan_description);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        debug_struct.field("operation_ids", &self.operation_ids);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSessionSparkApplicationSqlQueriesResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SearchSessionSparkApplicationSqlQueriesResponse");
+        debug_struct.field(
+            "spark_application_sql_queries",
+            &self.spark_application_sql_queries,
+        );
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSessionSparkApplicationSqlQueryRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSessionSparkApplicationSqlQueryRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("execution_id", &self.execution_id);
+        debug_struct.field("details", &self.details);
+        debug_struct.field("plan_description", &self.plan_description);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSessionSparkApplicationSqlQueryResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSessionSparkApplicationSqlQueryResponse");
+        debug_struct.field("execution_data", &self.execution_data);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSessionSparkApplicationSqlSparkPlanGraphRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("AccessSessionSparkApplicationSqlSparkPlanGraphRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("execution_id", &self.execution_id);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSessionSparkApplicationSqlSparkPlanGraphResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("AccessSessionSparkApplicationSqlSparkPlanGraphResponse");
+        debug_struct.field("spark_plan_graph", &self.spark_plan_graph);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSessionSparkApplicationStageRddOperationGraphRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("AccessSessionSparkApplicationStageRddOperationGraphRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("stage_id", &self.stage_id);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSessionSparkApplicationStageRddOperationGraphResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("AccessSessionSparkApplicationStageRddOperationGraphResponse");
+        debug_struct.field("rdd_operation_graph", &self.rdd_operation_graph);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSessionSparkApplicationEnvironmentInfoRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("AccessSessionSparkApplicationEnvironmentInfoRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSessionSparkApplicationEnvironmentInfoResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("AccessSessionSparkApplicationEnvironmentInfoResponse");
+        debug_struct.field(
+            "application_environment_info",
+            &self.application_environment_info,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SummarizeSessionSparkApplicationJobsRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SummarizeSessionSparkApplicationJobsRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("job_ids", &self.job_ids);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SummarizeSessionSparkApplicationJobsResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SummarizeSessionSparkApplicationJobsResponse");
+        debug_struct.field("jobs_summary", &self.jobs_summary);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SummarizeSessionSparkApplicationStagesRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SummarizeSessionSparkApplicationStagesRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("stage_ids", &self.stage_ids);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SummarizeSessionSparkApplicationStagesResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SummarizeSessionSparkApplicationStagesResponse");
+        debug_struct.field("stages_summary", &self.stages_summary);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SummarizeSessionSparkApplicationStageAttemptTasksRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("SummarizeSessionSparkApplicationStageAttemptTasksRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("stage_id", &self.stage_id);
+        debug_struct.field("stage_attempt_id", &self.stage_attempt_id);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SummarizeSessionSparkApplicationStageAttemptTasksResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("SummarizeSessionSparkApplicationStageAttemptTasksResponse");
+        debug_struct.field(
+            "stage_attempt_tasks_summary",
+            &self.stage_attempt_tasks_summary,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SummarizeSessionSparkApplicationExecutorsRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SummarizeSessionSparkApplicationExecutorsRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SummarizeSessionSparkApplicationExecutorsResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SummarizeSessionSparkApplicationExecutorsResponse");
+        debug_struct.field("application_id", &self.application_id);
+        debug_struct.field("active_executor_summary", &self.active_executor_summary);
+        debug_struct.field("dead_executor_summary", &self.dead_executor_summary);
+        debug_struct.field("total_executor_summary", &self.total_executor_summary);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSessionSparkApplicationNativeSqlQueriesRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("SearchSessionSparkApplicationNativeSqlQueriesRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("page_size", &self.page_size);
+        debug_struct.field("page_token", &self.page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SearchSessionSparkApplicationNativeSqlQueriesResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("SearchSessionSparkApplicationNativeSqlQueriesResponse");
+        debug_struct.field(
+            "spark_application_native_sql_queries",
+            &self.spark_application_native_sql_queries,
+        );
+        debug_struct.field("next_page_token", &self.next_page_token);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSessionSparkApplicationNativeSqlQueryRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccessSessionSparkApplicationNativeSqlQueryRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        debug_struct.field("execution_id", &self.execution_id);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSessionSparkApplicationNativeSqlQueryResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("AccessSessionSparkApplicationNativeSqlQueryResponse");
+        debug_struct.field("execution_data", &self.execution_data);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSessionSparkApplicationNativeBuildInfoRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("AccessSessionSparkApplicationNativeBuildInfoRequest");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("parent", &self.parent);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccessSessionSparkApplicationNativeBuildInfoResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct =
+            f.debug_struct("AccessSessionSparkApplicationNativeBuildInfoResponse");
+        debug_struct.field("execution_data", &self.execution_data);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
 impl std::fmt::Debug for super::RuntimeConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("RuntimeConfig");
@@ -2122,6 +3312,1153 @@ impl std::fmt::Debug for super::PyPiRepositoryConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("PyPiRepositoryConfig");
         debug_struct.field("pypi_repository", &self.pypi_repository);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SparkApplication {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SparkApplication");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("application", &self.application);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ApplicationAttemptInfo {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ApplicationAttemptInfo");
+        debug_struct.field("attempt_id", &self.attempt_id);
+        debug_struct.field("start_time", &self.start_time);
+        debug_struct.field("end_time", &self.end_time);
+        debug_struct.field("last_updated", &self.last_updated);
+        debug_struct.field("duration_millis", &self.duration_millis);
+        debug_struct.field("spark_user", &self.spark_user);
+        debug_struct.field("completed", &self.completed);
+        debug_struct.field("app_spark_version", &self.app_spark_version);
+        debug_struct.field("event_log_path", &self.event_log_path);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ApplicationInfo {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ApplicationInfo");
+        debug_struct.field("application_id", &self.application_id);
+        debug_struct.field("name", &self.name);
+        debug_struct.field("cores_granted", &self.cores_granted);
+        debug_struct.field("max_cores", &self.max_cores);
+        debug_struct.field("cores_per_executor", &self.cores_per_executor);
+        debug_struct.field("memory_per_executor_mb", &self.memory_per_executor_mb);
+        debug_struct.field("attempts", &self.attempts);
+        debug_struct.field(
+            "application_context_ingestion_status",
+            &self.application_context_ingestion_status,
+        );
+        debug_struct.field("quantile_data_status", &self.quantile_data_status);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SparkRuntimeInfo {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SparkRuntimeInfo");
+        debug_struct.field("java_version", &self.java_version);
+        debug_struct.field("java_home", &self.java_home);
+        debug_struct.field("scala_version", &self.scala_version);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ExecutorResourceRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ExecutorResourceRequest");
+        debug_struct.field("resource_name", &self.resource_name);
+        debug_struct.field("amount", &self.amount);
+        debug_struct.field("discovery_script", &self.discovery_script);
+        debug_struct.field("vendor", &self.vendor);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::TaskResourceRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("TaskResourceRequest");
+        debug_struct.field("resource_name", &self.resource_name);
+        debug_struct.field("amount", &self.amount);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ResourceProfileInfo {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ResourceProfileInfo");
+        debug_struct.field("resource_profile_id", &self.resource_profile_id);
+        debug_struct.field("executor_resources", &self.executor_resources);
+        debug_struct.field("task_resources", &self.task_resources);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ApplicationEnvironmentInfo {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ApplicationEnvironmentInfo");
+        debug_struct.field("runtime", &self.runtime);
+        debug_struct.field("spark_properties", &self.spark_properties);
+        debug_struct.field("hadoop_properties", &self.hadoop_properties);
+        debug_struct.field("system_properties", &self.system_properties);
+        debug_struct.field("metrics_properties", &self.metrics_properties);
+        debug_struct.field("classpath_entries", &self.classpath_entries);
+        debug_struct.field("resource_profiles", &self.resource_profiles);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::JobData {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("JobData");
+        debug_struct.field("job_id", &self.job_id);
+        debug_struct.field("name", &self.name);
+        debug_struct.field("description", &self.description);
+        debug_struct.field("submission_time", &self.submission_time);
+        debug_struct.field("completion_time", &self.completion_time);
+        debug_struct.field("stage_ids", &self.stage_ids);
+        debug_struct.field("job_group", &self.job_group);
+        debug_struct.field("status", &self.status);
+        debug_struct.field("num_tasks", &self.num_tasks);
+        debug_struct.field("num_active_tasks", &self.num_active_tasks);
+        debug_struct.field("num_completed_tasks", &self.num_completed_tasks);
+        debug_struct.field("num_skipped_tasks", &self.num_skipped_tasks);
+        debug_struct.field("num_failed_tasks", &self.num_failed_tasks);
+        debug_struct.field("num_killed_tasks", &self.num_killed_tasks);
+        debug_struct.field("num_completed_indices", &self.num_completed_indices);
+        debug_struct.field("num_active_stages", &self.num_active_stages);
+        debug_struct.field("num_completed_stages", &self.num_completed_stages);
+        debug_struct.field("num_skipped_stages", &self.num_skipped_stages);
+        debug_struct.field("num_failed_stages", &self.num_failed_stages);
+        debug_struct.field("kill_tasks_summary", &self.kill_tasks_summary);
+        debug_struct.field("skipped_stages", &self.skipped_stages);
+        debug_struct.field("sql_execution_id", &self.sql_execution_id);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AccumulableInfo {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AccumulableInfo");
+        debug_struct.field("accumullable_info_id", &self.accumullable_info_id);
+        debug_struct.field("name", &self.name);
+        debug_struct.field("update", &self.update);
+        debug_struct.field("value", &self.value);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::JobsSummary {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("JobsSummary");
+        debug_struct.field("application_id", &self.application_id);
+        debug_struct.field("scheduling_mode", &self.scheduling_mode);
+        debug_struct.field("active_jobs", &self.active_jobs);
+        debug_struct.field("completed_jobs", &self.completed_jobs);
+        debug_struct.field("failed_jobs", &self.failed_jobs);
+        debug_struct.field("attempts", &self.attempts);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::StagesSummary {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("StagesSummary");
+        debug_struct.field("application_id", &self.application_id);
+        debug_struct.field("num_active_stages", &self.num_active_stages);
+        debug_struct.field("num_completed_stages", &self.num_completed_stages);
+        debug_struct.field("num_skipped_stages", &self.num_skipped_stages);
+        debug_struct.field("num_failed_stages", &self.num_failed_stages);
+        debug_struct.field("num_pending_stages", &self.num_pending_stages);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::StageData {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("StageData");
+        debug_struct.field("status", &self.status);
+        debug_struct.field("stage_id", &self.stage_id);
+        debug_struct.field("stage_attempt_id", &self.stage_attempt_id);
+        debug_struct.field("num_tasks", &self.num_tasks);
+        debug_struct.field("num_active_tasks", &self.num_active_tasks);
+        debug_struct.field("num_complete_tasks", &self.num_complete_tasks);
+        debug_struct.field("num_failed_tasks", &self.num_failed_tasks);
+        debug_struct.field("num_killed_tasks", &self.num_killed_tasks);
+        debug_struct.field("num_completed_indices", &self.num_completed_indices);
+        debug_struct.field("submission_time", &self.submission_time);
+        debug_struct.field("first_task_launched_time", &self.first_task_launched_time);
+        debug_struct.field("completion_time", &self.completion_time);
+        debug_struct.field("failure_reason", &self.failure_reason);
+        debug_struct.field("stage_metrics", &self.stage_metrics);
+        debug_struct.field("name", &self.name);
+        debug_struct.field("description", &self.description);
+        debug_struct.field("details", &self.details);
+        debug_struct.field("scheduling_pool", &self.scheduling_pool);
+        debug_struct.field("rdd_ids", &self.rdd_ids);
+        debug_struct.field("accumulator_updates", &self.accumulator_updates);
+        debug_struct.field("tasks", &self.tasks);
+        debug_struct.field("executor_summary", &self.executor_summary);
+        debug_struct.field("speculation_summary", &self.speculation_summary);
+        debug_struct.field("killed_tasks_summary", &self.killed_tasks_summary);
+        debug_struct.field("resource_profile_id", &self.resource_profile_id);
+        debug_struct.field("peak_executor_metrics", &self.peak_executor_metrics);
+        debug_struct.field(
+            "executor_metrics_distributions",
+            &self.executor_metrics_distributions,
+        );
+        debug_struct.field("is_shuffle_push_enabled", &self.is_shuffle_push_enabled);
+        debug_struct.field("shuffle_mergers_count", &self.shuffle_mergers_count);
+        debug_struct.field("job_ids", &self.job_ids);
+        debug_struct.field("locality", &self.locality);
+        debug_struct.field("parent_stage_ids", &self.parent_stage_ids);
+        debug_struct.field("task_quantile_metrics", &self.task_quantile_metrics);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::StageAttemptTasksSummary {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("StageAttemptTasksSummary");
+        debug_struct.field("application_id", &self.application_id);
+        debug_struct.field("stage_id", &self.stage_id);
+        debug_struct.field("stage_attempt_id", &self.stage_attempt_id);
+        debug_struct.field("num_tasks", &self.num_tasks);
+        debug_struct.field("num_running_tasks", &self.num_running_tasks);
+        debug_struct.field("num_success_tasks", &self.num_success_tasks);
+        debug_struct.field("num_failed_tasks", &self.num_failed_tasks);
+        debug_struct.field("num_killed_tasks", &self.num_killed_tasks);
+        debug_struct.field("num_pending_tasks", &self.num_pending_tasks);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::TaskData {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("TaskData");
+        debug_struct.field("stage_id", &self.stage_id);
+        debug_struct.field("stage_attempt_id", &self.stage_attempt_id);
+        debug_struct.field("task_id", &self.task_id);
+        debug_struct.field("index", &self.index);
+        debug_struct.field("attempt", &self.attempt);
+        debug_struct.field("partition_id", &self.partition_id);
+        debug_struct.field("launch_time", &self.launch_time);
+        debug_struct.field("result_fetch_start", &self.result_fetch_start);
+        debug_struct.field("duration_millis", &self.duration_millis);
+        debug_struct.field("executor_id", &self.executor_id);
+        debug_struct.field("host", &self.host);
+        debug_struct.field("status", &self.status);
+        debug_struct.field("task_locality", &self.task_locality);
+        debug_struct.field("speculative", &self.speculative);
+        debug_struct.field("accumulator_updates", &self.accumulator_updates);
+        debug_struct.field("error_message", &self.error_message);
+        debug_struct.field("has_metrics", &self.has_metrics);
+        debug_struct.field("task_metrics", &self.task_metrics);
+        debug_struct.field("executor_logs", &self.executor_logs);
+        debug_struct.field("scheduler_delay_millis", &self.scheduler_delay_millis);
+        debug_struct.field(
+            "getting_result_time_millis",
+            &self.getting_result_time_millis,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ExecutorMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ExecutorMetrics");
+        debug_struct.field("metrics", &self.metrics);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ExecutorStageSummary {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ExecutorStageSummary");
+        debug_struct.field("stage_id", &self.stage_id);
+        debug_struct.field("stage_attempt_id", &self.stage_attempt_id);
+        debug_struct.field("executor_id", &self.executor_id);
+        debug_struct.field("task_time_millis", &self.task_time_millis);
+        debug_struct.field("failed_tasks", &self.failed_tasks);
+        debug_struct.field("succeeded_tasks", &self.succeeded_tasks);
+        debug_struct.field("killed_tasks", &self.killed_tasks);
+        debug_struct.field("input_bytes", &self.input_bytes);
+        debug_struct.field("input_records", &self.input_records);
+        debug_struct.field("output_bytes", &self.output_bytes);
+        debug_struct.field("output_records", &self.output_records);
+        debug_struct.field("shuffle_read", &self.shuffle_read);
+        debug_struct.field("shuffle_read_records", &self.shuffle_read_records);
+        debug_struct.field("shuffle_write", &self.shuffle_write);
+        debug_struct.field("shuffle_write_records", &self.shuffle_write_records);
+        debug_struct.field("memory_bytes_spilled", &self.memory_bytes_spilled);
+        debug_struct.field("disk_bytes_spilled", &self.disk_bytes_spilled);
+        debug_struct.field("is_excluded_for_stage", &self.is_excluded_for_stage);
+        debug_struct.field("peak_memory_metrics", &self.peak_memory_metrics);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SpeculationStageSummary {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SpeculationStageSummary");
+        debug_struct.field("stage_id", &self.stage_id);
+        debug_struct.field("stage_attempt_id", &self.stage_attempt_id);
+        debug_struct.field("num_tasks", &self.num_tasks);
+        debug_struct.field("num_active_tasks", &self.num_active_tasks);
+        debug_struct.field("num_completed_tasks", &self.num_completed_tasks);
+        debug_struct.field("num_failed_tasks", &self.num_failed_tasks);
+        debug_struct.field("num_killed_tasks", &self.num_killed_tasks);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::MemoryMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("MemoryMetrics");
+        debug_struct.field(
+            "used_on_heap_storage_memory",
+            &self.used_on_heap_storage_memory,
+        );
+        debug_struct.field(
+            "used_off_heap_storage_memory",
+            &self.used_off_heap_storage_memory,
+        );
+        debug_struct.field(
+            "total_on_heap_storage_memory",
+            &self.total_on_heap_storage_memory,
+        );
+        debug_struct.field(
+            "total_off_heap_storage_memory",
+            &self.total_off_heap_storage_memory,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ResourceInformation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ResourceInformation");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("addresses", &self.addresses);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ExecutorSummary {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ExecutorSummary");
+        debug_struct.field("executor_id", &self.executor_id);
+        debug_struct.field("host_port", &self.host_port);
+        debug_struct.field("is_active", &self.is_active);
+        debug_struct.field("rdd_blocks", &self.rdd_blocks);
+        debug_struct.field("memory_used", &self.memory_used);
+        debug_struct.field("disk_used", &self.disk_used);
+        debug_struct.field("total_cores", &self.total_cores);
+        debug_struct.field("max_tasks", &self.max_tasks);
+        debug_struct.field("active_tasks", &self.active_tasks);
+        debug_struct.field("failed_tasks", &self.failed_tasks);
+        debug_struct.field("completed_tasks", &self.completed_tasks);
+        debug_struct.field("total_tasks", &self.total_tasks);
+        debug_struct.field("total_duration_millis", &self.total_duration_millis);
+        debug_struct.field("total_gc_time_millis", &self.total_gc_time_millis);
+        debug_struct.field("total_input_bytes", &self.total_input_bytes);
+        debug_struct.field("total_shuffle_read", &self.total_shuffle_read);
+        debug_struct.field("total_shuffle_write", &self.total_shuffle_write);
+        debug_struct.field("is_excluded", &self.is_excluded);
+        debug_struct.field("max_memory", &self.max_memory);
+        debug_struct.field("add_time", &self.add_time);
+        debug_struct.field("remove_time", &self.remove_time);
+        debug_struct.field("remove_reason", &self.remove_reason);
+        debug_struct.field("executor_logs", &self.executor_logs);
+        debug_struct.field("memory_metrics", &self.memory_metrics);
+        debug_struct.field("excluded_in_stages", &self.excluded_in_stages);
+        debug_struct.field("peak_memory_metrics", &self.peak_memory_metrics);
+        debug_struct.field("attributes", &self.attributes);
+        debug_struct.field("resources", &self.resources);
+        debug_struct.field("resource_profile_id", &self.resource_profile_id);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ConsolidatedExecutorSummary {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ConsolidatedExecutorSummary");
+        debug_struct.field("count", &self.count);
+        debug_struct.field("rdd_blocks", &self.rdd_blocks);
+        debug_struct.field("memory_used", &self.memory_used);
+        debug_struct.field("disk_used", &self.disk_used);
+        debug_struct.field("total_cores", &self.total_cores);
+        debug_struct.field("active_tasks", &self.active_tasks);
+        debug_struct.field("failed_tasks", &self.failed_tasks);
+        debug_struct.field("completed_tasks", &self.completed_tasks);
+        debug_struct.field("total_tasks", &self.total_tasks);
+        debug_struct.field("total_duration_millis", &self.total_duration_millis);
+        debug_struct.field("total_gc_time_millis", &self.total_gc_time_millis);
+        debug_struct.field("total_input_bytes", &self.total_input_bytes);
+        debug_struct.field("total_shuffle_read", &self.total_shuffle_read);
+        debug_struct.field("total_shuffle_write", &self.total_shuffle_write);
+        debug_struct.field("is_excluded", &self.is_excluded);
+        debug_struct.field("max_memory", &self.max_memory);
+        debug_struct.field("memory_metrics", &self.memory_metrics);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::RddOperationEdge {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("RddOperationEdge");
+        debug_struct.field("from_id", &self.from_id);
+        debug_struct.field("to_id", &self.to_id);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::RddOperationNode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("RddOperationNode");
+        debug_struct.field("node_id", &self.node_id);
+        debug_struct.field("name", &self.name);
+        debug_struct.field("cached", &self.cached);
+        debug_struct.field("barrier", &self.barrier);
+        debug_struct.field("callsite", &self.callsite);
+        debug_struct.field(
+            "output_deterministic_level",
+            &self.output_deterministic_level,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::RddOperationCluster {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("RddOperationCluster");
+        debug_struct.field("rdd_cluster_id", &self.rdd_cluster_id);
+        debug_struct.field("name", &self.name);
+        debug_struct.field("child_nodes", &self.child_nodes);
+        debug_struct.field("child_clusters", &self.child_clusters);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::RddOperationGraph {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("RddOperationGraph");
+        debug_struct.field("stage_id", &self.stage_id);
+        debug_struct.field("edges", &self.edges);
+        debug_struct.field("outgoing_edges", &self.outgoing_edges);
+        debug_struct.field("incoming_edges", &self.incoming_edges);
+        debug_struct.field("root_cluster", &self.root_cluster);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SqlPlanMetric {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SqlPlanMetric");
+        debug_struct.field("name", &self.name);
+        debug_struct.field("accumulator_id", &self.accumulator_id);
+        debug_struct.field("metric_type", &self.metric_type);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SqlExecutionUiData {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SqlExecutionUiData");
+        debug_struct.field("execution_id", &self.execution_id);
+        debug_struct.field("root_execution_id", &self.root_execution_id);
+        debug_struct.field("description", &self.description);
+        debug_struct.field("details", &self.details);
+        debug_struct.field("physical_plan_description", &self.physical_plan_description);
+        debug_struct.field("modified_configs", &self.modified_configs);
+        debug_struct.field("metrics", &self.metrics);
+        debug_struct.field("submission_time", &self.submission_time);
+        debug_struct.field("completion_time", &self.completion_time);
+        debug_struct.field("error_message", &self.error_message);
+        debug_struct.field("jobs", &self.jobs);
+        debug_struct.field("stages", &self.stages);
+        debug_struct.field("metric_values_is_null", &self.metric_values_is_null);
+        debug_struct.field("metric_values", &self.metric_values);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SparkPlanGraphNode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SparkPlanGraphNode");
+        debug_struct.field("spark_plan_graph_node_id", &self.spark_plan_graph_node_id);
+        debug_struct.field("name", &self.name);
+        debug_struct.field("desc", &self.desc);
+        debug_struct.field("metrics", &self.metrics);
+        debug_struct.field("metadata", &self.metadata);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SparkPlanGraphCluster {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SparkPlanGraphCluster");
+        debug_struct.field(
+            "spark_plan_graph_cluster_id",
+            &self.spark_plan_graph_cluster_id,
+        );
+        debug_struct.field("name", &self.name);
+        debug_struct.field("desc", &self.desc);
+        debug_struct.field("nodes", &self.nodes);
+        debug_struct.field("metrics", &self.metrics);
+        debug_struct.field("metadata", &self.metadata);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SparkPlanGraphNodeWrapper {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SparkPlanGraphNodeWrapper");
+        debug_struct.field("wrapper", &self.wrapper);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SparkPlanGraphEdge {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SparkPlanGraphEdge");
+        debug_struct.field("from_id", &self.from_id);
+        debug_struct.field("to_id", &self.to_id);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::SparkPlanGraph {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("SparkPlanGraph");
+        debug_struct.field("execution_id", &self.execution_id);
+        debug_struct.field("nodes", &self.nodes);
+        debug_struct.field("edges", &self.edges);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::StageMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("StageMetrics");
+        debug_struct.field(
+            "executor_deserialize_time_millis",
+            &self.executor_deserialize_time_millis,
+        );
+        debug_struct.field(
+            "executor_deserialize_cpu_time_nanos",
+            &self.executor_deserialize_cpu_time_nanos,
+        );
+        debug_struct.field("executor_run_time_millis", &self.executor_run_time_millis);
+        debug_struct.field("executor_cpu_time_nanos", &self.executor_cpu_time_nanos);
+        debug_struct.field("result_size", &self.result_size);
+        debug_struct.field("jvm_gc_time_millis", &self.jvm_gc_time_millis);
+        debug_struct.field(
+            "result_serialization_time_millis",
+            &self.result_serialization_time_millis,
+        );
+        debug_struct.field("memory_bytes_spilled", &self.memory_bytes_spilled);
+        debug_struct.field("disk_bytes_spilled", &self.disk_bytes_spilled);
+        debug_struct.field(
+            "peak_execution_memory_bytes",
+            &self.peak_execution_memory_bytes,
+        );
+        debug_struct.field("stage_input_metrics", &self.stage_input_metrics);
+        debug_struct.field("stage_output_metrics", &self.stage_output_metrics);
+        debug_struct.field(
+            "stage_shuffle_read_metrics",
+            &self.stage_shuffle_read_metrics,
+        );
+        debug_struct.field(
+            "stage_shuffle_write_metrics",
+            &self.stage_shuffle_write_metrics,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::StageInputMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("StageInputMetrics");
+        debug_struct.field("bytes_read", &self.bytes_read);
+        debug_struct.field("records_read", &self.records_read);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::StageOutputMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("StageOutputMetrics");
+        debug_struct.field("bytes_written", &self.bytes_written);
+        debug_struct.field("records_written", &self.records_written);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::StageShuffleReadMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("StageShuffleReadMetrics");
+        debug_struct.field("remote_blocks_fetched", &self.remote_blocks_fetched);
+        debug_struct.field("local_blocks_fetched", &self.local_blocks_fetched);
+        debug_struct.field("fetch_wait_time_millis", &self.fetch_wait_time_millis);
+        debug_struct.field("remote_bytes_read", &self.remote_bytes_read);
+        debug_struct.field("remote_bytes_read_to_disk", &self.remote_bytes_read_to_disk);
+        debug_struct.field("local_bytes_read", &self.local_bytes_read);
+        debug_struct.field("records_read", &self.records_read);
+        debug_struct.field("bytes_read", &self.bytes_read);
+        debug_struct.field("remote_reqs_duration", &self.remote_reqs_duration);
+        debug_struct.field(
+            "stage_shuffle_push_read_metrics",
+            &self.stage_shuffle_push_read_metrics,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::StageShufflePushReadMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("StageShufflePushReadMetrics");
+        debug_struct.field(
+            "corrupt_merged_block_chunks",
+            &self.corrupt_merged_block_chunks,
+        );
+        debug_struct.field(
+            "merged_fetch_fallback_count",
+            &self.merged_fetch_fallback_count,
+        );
+        debug_struct.field(
+            "remote_merged_blocks_fetched",
+            &self.remote_merged_blocks_fetched,
+        );
+        debug_struct.field(
+            "local_merged_blocks_fetched",
+            &self.local_merged_blocks_fetched,
+        );
+        debug_struct.field(
+            "remote_merged_chunks_fetched",
+            &self.remote_merged_chunks_fetched,
+        );
+        debug_struct.field(
+            "local_merged_chunks_fetched",
+            &self.local_merged_chunks_fetched,
+        );
+        debug_struct.field("remote_merged_bytes_read", &self.remote_merged_bytes_read);
+        debug_struct.field("local_merged_bytes_read", &self.local_merged_bytes_read);
+        debug_struct.field(
+            "remote_merged_reqs_duration",
+            &self.remote_merged_reqs_duration,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::StageShuffleWriteMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("StageShuffleWriteMetrics");
+        debug_struct.field("bytes_written", &self.bytes_written);
+        debug_struct.field("write_time_nanos", &self.write_time_nanos);
+        debug_struct.field("records_written", &self.records_written);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::TaskMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("TaskMetrics");
+        debug_struct.field(
+            "executor_deserialize_time_millis",
+            &self.executor_deserialize_time_millis,
+        );
+        debug_struct.field(
+            "executor_deserialize_cpu_time_nanos",
+            &self.executor_deserialize_cpu_time_nanos,
+        );
+        debug_struct.field("executor_run_time_millis", &self.executor_run_time_millis);
+        debug_struct.field("executor_cpu_time_nanos", &self.executor_cpu_time_nanos);
+        debug_struct.field("result_size", &self.result_size);
+        debug_struct.field("jvm_gc_time_millis", &self.jvm_gc_time_millis);
+        debug_struct.field(
+            "result_serialization_time_millis",
+            &self.result_serialization_time_millis,
+        );
+        debug_struct.field("memory_bytes_spilled", &self.memory_bytes_spilled);
+        debug_struct.field("disk_bytes_spilled", &self.disk_bytes_spilled);
+        debug_struct.field(
+            "peak_execution_memory_bytes",
+            &self.peak_execution_memory_bytes,
+        );
+        debug_struct.field("input_metrics", &self.input_metrics);
+        debug_struct.field("output_metrics", &self.output_metrics);
+        debug_struct.field("shuffle_read_metrics", &self.shuffle_read_metrics);
+        debug_struct.field("shuffle_write_metrics", &self.shuffle_write_metrics);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::InputMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("InputMetrics");
+        debug_struct.field("bytes_read", &self.bytes_read);
+        debug_struct.field("records_read", &self.records_read);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::OutputMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("OutputMetrics");
+        debug_struct.field("bytes_written", &self.bytes_written);
+        debug_struct.field("records_written", &self.records_written);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ShuffleReadMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ShuffleReadMetrics");
+        debug_struct.field("remote_blocks_fetched", &self.remote_blocks_fetched);
+        debug_struct.field("local_blocks_fetched", &self.local_blocks_fetched);
+        debug_struct.field("fetch_wait_time_millis", &self.fetch_wait_time_millis);
+        debug_struct.field("remote_bytes_read", &self.remote_bytes_read);
+        debug_struct.field("remote_bytes_read_to_disk", &self.remote_bytes_read_to_disk);
+        debug_struct.field("local_bytes_read", &self.local_bytes_read);
+        debug_struct.field("records_read", &self.records_read);
+        debug_struct.field("remote_reqs_duration", &self.remote_reqs_duration);
+        debug_struct.field("shuffle_push_read_metrics", &self.shuffle_push_read_metrics);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ShufflePushReadMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ShufflePushReadMetrics");
+        debug_struct.field(
+            "corrupt_merged_block_chunks",
+            &self.corrupt_merged_block_chunks,
+        );
+        debug_struct.field(
+            "merged_fetch_fallback_count",
+            &self.merged_fetch_fallback_count,
+        );
+        debug_struct.field(
+            "remote_merged_blocks_fetched",
+            &self.remote_merged_blocks_fetched,
+        );
+        debug_struct.field(
+            "local_merged_blocks_fetched",
+            &self.local_merged_blocks_fetched,
+        );
+        debug_struct.field(
+            "remote_merged_chunks_fetched",
+            &self.remote_merged_chunks_fetched,
+        );
+        debug_struct.field(
+            "local_merged_chunks_fetched",
+            &self.local_merged_chunks_fetched,
+        );
+        debug_struct.field("remote_merged_bytes_read", &self.remote_merged_bytes_read);
+        debug_struct.field("local_merged_bytes_read", &self.local_merged_bytes_read);
+        debug_struct.field(
+            "remote_merged_reqs_duration",
+            &self.remote_merged_reqs_duration,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ShuffleWriteMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ShuffleWriteMetrics");
+        debug_struct.field("bytes_written", &self.bytes_written);
+        debug_struct.field("write_time_nanos", &self.write_time_nanos);
+        debug_struct.field("records_written", &self.records_written);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ExecutorMetricsDistributions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ExecutorMetricsDistributions");
+        debug_struct.field("quantiles", &self.quantiles);
+        debug_struct.field("task_time_millis", &self.task_time_millis);
+        debug_struct.field("failed_tasks", &self.failed_tasks);
+        debug_struct.field("succeeded_tasks", &self.succeeded_tasks);
+        debug_struct.field("killed_tasks", &self.killed_tasks);
+        debug_struct.field("input_bytes", &self.input_bytes);
+        debug_struct.field("input_records", &self.input_records);
+        debug_struct.field("output_bytes", &self.output_bytes);
+        debug_struct.field("output_records", &self.output_records);
+        debug_struct.field("shuffle_read", &self.shuffle_read);
+        debug_struct.field("shuffle_read_records", &self.shuffle_read_records);
+        debug_struct.field("shuffle_write", &self.shuffle_write);
+        debug_struct.field("shuffle_write_records", &self.shuffle_write_records);
+        debug_struct.field("memory_bytes_spilled", &self.memory_bytes_spilled);
+        debug_struct.field("disk_bytes_spilled", &self.disk_bytes_spilled);
+        debug_struct.field("peak_memory_metrics", &self.peak_memory_metrics);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ExecutorPeakMetricsDistributions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ExecutorPeakMetricsDistributions");
+        debug_struct.field("quantiles", &self.quantiles);
+        debug_struct.field("executor_metrics", &self.executor_metrics);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::Quantiles {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("Quantiles");
+        debug_struct.field("minimum", &self.minimum);
+        debug_struct.field("percentile_25", &self.percentile_25);
+        debug_struct.field("percentile_50", &self.percentile_50);
+        debug_struct.field("percentile_75", &self.percentile_75);
+        debug_struct.field("maximum", &self.maximum);
+        debug_struct.field("sum", &self.sum);
+        debug_struct.field("count", &self.count);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::TaskQuantileMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("TaskQuantileMetrics");
+        debug_struct.field("duration_millis", &self.duration_millis);
+        debug_struct.field(
+            "executor_deserialize_time_millis",
+            &self.executor_deserialize_time_millis,
+        );
+        debug_struct.field(
+            "executor_deserialize_cpu_time_nanos",
+            &self.executor_deserialize_cpu_time_nanos,
+        );
+        debug_struct.field("executor_run_time_millis", &self.executor_run_time_millis);
+        debug_struct.field("executor_cpu_time_nanos", &self.executor_cpu_time_nanos);
+        debug_struct.field("result_size", &self.result_size);
+        debug_struct.field("jvm_gc_time_millis", &self.jvm_gc_time_millis);
+        debug_struct.field(
+            "result_serialization_time_millis",
+            &self.result_serialization_time_millis,
+        );
+        debug_struct.field(
+            "getting_result_time_millis",
+            &self.getting_result_time_millis,
+        );
+        debug_struct.field("scheduler_delay_millis", &self.scheduler_delay_millis);
+        debug_struct.field(
+            "peak_execution_memory_bytes",
+            &self.peak_execution_memory_bytes,
+        );
+        debug_struct.field("memory_bytes_spilled", &self.memory_bytes_spilled);
+        debug_struct.field("disk_bytes_spilled", &self.disk_bytes_spilled);
+        debug_struct.field("input_metrics", &self.input_metrics);
+        debug_struct.field("output_metrics", &self.output_metrics);
+        debug_struct.field("shuffle_read_metrics", &self.shuffle_read_metrics);
+        debug_struct.field("shuffle_write_metrics", &self.shuffle_write_metrics);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::InputQuantileMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("InputQuantileMetrics");
+        debug_struct.field("bytes_read", &self.bytes_read);
+        debug_struct.field("records_read", &self.records_read);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::OutputQuantileMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("OutputQuantileMetrics");
+        debug_struct.field("bytes_written", &self.bytes_written);
+        debug_struct.field("records_written", &self.records_written);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ShuffleReadQuantileMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ShuffleReadQuantileMetrics");
+        debug_struct.field("read_bytes", &self.read_bytes);
+        debug_struct.field("read_records", &self.read_records);
+        debug_struct.field("remote_blocks_fetched", &self.remote_blocks_fetched);
+        debug_struct.field("local_blocks_fetched", &self.local_blocks_fetched);
+        debug_struct.field("fetch_wait_time_millis", &self.fetch_wait_time_millis);
+        debug_struct.field("remote_bytes_read", &self.remote_bytes_read);
+        debug_struct.field("remote_bytes_read_to_disk", &self.remote_bytes_read_to_disk);
+        debug_struct.field("total_blocks_fetched", &self.total_blocks_fetched);
+        debug_struct.field("remote_reqs_duration", &self.remote_reqs_duration);
+        debug_struct.field("shuffle_push_read_metrics", &self.shuffle_push_read_metrics);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ShufflePushReadQuantileMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ShufflePushReadQuantileMetrics");
+        debug_struct.field(
+            "corrupt_merged_block_chunks",
+            &self.corrupt_merged_block_chunks,
+        );
+        debug_struct.field(
+            "merged_fetch_fallback_count",
+            &self.merged_fetch_fallback_count,
+        );
+        debug_struct.field(
+            "remote_merged_blocks_fetched",
+            &self.remote_merged_blocks_fetched,
+        );
+        debug_struct.field(
+            "local_merged_blocks_fetched",
+            &self.local_merged_blocks_fetched,
+        );
+        debug_struct.field(
+            "remote_merged_chunks_fetched",
+            &self.remote_merged_chunks_fetched,
+        );
+        debug_struct.field(
+            "local_merged_chunks_fetched",
+            &self.local_merged_chunks_fetched,
+        );
+        debug_struct.field("remote_merged_bytes_read", &self.remote_merged_bytes_read);
+        debug_struct.field("local_merged_bytes_read", &self.local_merged_bytes_read);
+        debug_struct.field(
+            "remote_merged_reqs_duration",
+            &self.remote_merged_reqs_duration,
+        );
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::ShuffleWriteQuantileMetrics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ShuffleWriteQuantileMetrics");
+        debug_struct.field("write_bytes", &self.write_bytes);
+        debug_struct.field("write_records", &self.write_records);
+        debug_struct.field("write_time_nanos", &self.write_time_nanos);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::BuildInfo {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("BuildInfo");
+        debug_struct.field("build_key", &self.build_key);
+        debug_struct.field("build_value", &self.build_value);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::NativeBuildInfoUiData {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("NativeBuildInfoUiData");
+        debug_struct.field("build_info", &self.build_info);
+        debug_struct.field("build_class", &self.build_class);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::FallbackReason {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("FallbackReason");
+        debug_struct.field("fallback_node", &self.fallback_node);
+        debug_struct.field("fallback_reason", &self.fallback_reason);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::NativeSqlExecutionUiData {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("NativeSqlExecutionUiData");
+        debug_struct.field("execution_id", &self.execution_id);
+        debug_struct.field("description", &self.description);
+        debug_struct.field("num_native_nodes", &self.num_native_nodes);
+        debug_struct.field("num_fallback_nodes", &self.num_fallback_nodes);
+        debug_struct.field("fallback_description", &self.fallback_description);
+        debug_struct.field("fallback_node_to_reason", &self.fallback_node_to_reason);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }

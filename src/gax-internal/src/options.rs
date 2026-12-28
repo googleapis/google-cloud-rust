@@ -34,8 +34,29 @@ pub struct InstrumentationClientInfo {
     pub default_host: &'static str,
 }
 
-// Returns true if the environment or client configuration enables tracing.
+/// Overrides whether tracing is enabled for a client.
+///
+/// Client libraries insert this value into `ClientConfig::extensions` after
+/// they resolve all their tracing settings, such as environment variables,
+/// builder options, and defaults. When present, [tracing_enabled] returns the
+/// wrapped value. It ignores both `ClientConfig::tracing` and the
+/// `GOOGLE_CLOUD_RUST_LOGGING` environment variable. The client library that
+/// inserts this value is responsible for applying environment variable
+/// precedence.
+///
+/// When absent, [tracing_enabled] keeps its default behavior.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TracingOverride(pub bool);
+
+/// Returns true if tracing is enabled for a client.
+///
+/// A [TracingOverride] in `ClientConfig::extensions` takes precedence. If it
+/// is absent, tracing is enabled when `ClientConfig::tracing` is `true` or
+/// when the `GOOGLE_CLOUD_RUST_LOGGING` environment variable is `"true"`.
 pub fn tracing_enabled(config: &ClientConfig) -> bool {
+    if let Some(TracingOverride(enabled)) = config.extensions.get::<TracingOverride>() {
+        return *enabled;
+    }
     if config.tracing {
         return true;
     }
@@ -88,5 +109,121 @@ mod tests {
         let _e = ScopedEnv::set(LOGGING_VAR, "not-true");
         let config = ClientConfig::default();
         assert!(!tracing_enabled(&config), "expected tracing to be disabled");
+    }
+
+    fn config_with(tracing: bool, tracing_override: Option<bool>) -> ClientConfig {
+        let mut config = ClientConfig::default();
+        config.tracing = tracing;
+        if let Some(v) = tracing_override {
+            config.extensions.insert(TracingOverride(v));
+        }
+        config
+    }
+
+    // Each case is (env, config.tracing, override, expected). `None` for env
+    // means the variable is unset. `None` for override means no
+    // `TracingOverride` in the extensions.
+    const PRECEDENCE_CASES: [(Option<&str>, bool, Option<bool>, bool); 30] = [
+        // A `TracingOverride(false)` disables tracing in all cases.
+        (None, false, Some(false), false),
+        (None, true, Some(false), false),
+        (Some("true"), false, Some(false), false),
+        (Some("true"), true, Some(false), false),
+        (Some("false"), false, Some(false), false),
+        (Some("false"), true, Some(false), false),
+        (Some("invalid"), false, Some(false), false),
+        (Some("invalid"), true, Some(false), false),
+        (Some(""), false, Some(false), false),
+        (Some(""), true, Some(false), false),
+        // A `TracingOverride(true)` enables tracing in all cases.
+        (None, false, Some(true), true),
+        (None, true, Some(true), true),
+        (Some("true"), false, Some(true), true),
+        (Some("true"), true, Some(true), true),
+        (Some("false"), false, Some(true), true),
+        (Some("false"), true, Some(true), true),
+        (Some("invalid"), false, Some(true), true),
+        (Some("invalid"), true, Some(true), true),
+        (Some(""), false, Some(true), true),
+        (Some(""), true, Some(true), true),
+        // Without a `TracingOverride` the existing behavior is unchanged.
+        (None, false, None, false),
+        (None, true, None, true),
+        (Some("true"), false, None, true),
+        (Some("true"), true, None, true),
+        (Some("false"), false, None, false),
+        (Some("false"), true, None, true),
+        (Some("invalid"), false, None, false),
+        (Some("invalid"), true, None, true),
+        (Some(""), false, None, false),
+        (Some(""), true, None, true),
+    ];
+
+    // This test must run serially because it manipulates the environment.
+    #[test]
+    #[serial_test::serial]
+    fn tracing_override_precedence() {
+        for (env, tracing, tracing_override, want) in PRECEDENCE_CASES {
+            let _e = match env {
+                None => ScopedEnv::remove(LOGGING_VAR),
+                Some(v) => ScopedEnv::set(LOGGING_VAR, v),
+            };
+            let config = config_with(tracing, tracing_override);
+            assert_eq!(
+                tracing_enabled(&config),
+                want,
+                "env={env:?}, config.tracing={tracing}, override={tracing_override:?}"
+            );
+        }
+    }
+
+    // This test must run serially because it manipulates the environment.
+    #[test]
+    #[serial_test::serial]
+    fn tracing_override_survives_clone() {
+        let _e = ScopedEnv::set(LOGGING_VAR, "true");
+        let config = config_with(true, Some(false));
+        let cloned = config.clone();
+        assert!(!tracing_enabled(&cloned), "{cloned:?}");
+    }
+
+    // This test must run serially because it manipulates the environment.
+    #[test]
+    #[serial_test::serial]
+    fn tracing_override_unrelated_extension() {
+        let _e = ScopedEnv::remove(LOGGING_VAR);
+        let mut config = config_with(false, None);
+        config.extensions.insert(true);
+        assert!(
+            !tracing_enabled(&config),
+            "a bare `bool` extension must not act as a `TracingOverride`"
+        );
+    }
+
+    #[test]
+    fn tracing_override_traits() {
+        fn assert_traits<
+            T: Clone + Copy + std::fmt::Debug + PartialEq + Eq + Send + Sync + 'static,
+        >() {
+        }
+        assert_traits::<TracingOverride>();
+
+        let o = TracingOverride(true);
+        let copied = o;
+        assert_eq!(o, copied);
+        assert_ne!(o, TracingOverride(false));
+        assert_eq!(format!("{o:?}"), "TracingOverride(true)");
+
+        let mut config = config_with(false, Some(false));
+        assert_eq!(
+            config.extensions.get::<TracingOverride>(),
+            Some(&TracingOverride(false))
+        );
+        config.extensions.insert(TracingOverride(true));
+        assert_eq!(
+            config.extensions.get::<TracingOverride>(),
+            Some(&TracingOverride(true)),
+            "the last inserted value wins"
+        );
     }
 }

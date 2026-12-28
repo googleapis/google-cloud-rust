@@ -163,8 +163,16 @@ impl BatchReadOnlyTransaction {
         statement: impl Into<Statement>,
         options: PartitionOptions,
     ) -> crate::Result<Vec<Partition>> {
+        // Box partition planning so callers do not inline `PartitionQueryRequest` state.
+        Box::pin(self.partition_query_inner(statement.into(), options)).await
+    }
+
+    async fn partition_query_inner(
+        &self,
+        mut statement: Statement,
+        options: PartitionOptions,
+    ) -> crate::Result<Vec<Partition>> {
         let selector = self.inner.context.transaction_selector.selector().await?;
-        let mut statement = statement.into();
         let gax_options = std::mem::take(&mut statement.gax_options);
 
         let partition_request = statement
@@ -241,8 +249,16 @@ impl BatchReadOnlyTransaction {
         read: impl Into<SpannerReadRequest>,
         options: PartitionOptions,
     ) -> crate::Result<Vec<Partition>> {
+        // Box partition planning so callers do not inline `PartitionReadRequest` state.
+        Box::pin(self.partition_read_inner(read.into(), options)).await
+    }
+
+    async fn partition_read_inner(
+        &self,
+        mut read: SpannerReadRequest,
+        options: PartitionOptions,
+    ) -> crate::Result<Vec<Partition>> {
         let selector = self.inner.context.transaction_selector.selector().await?;
-        let mut read = read.into();
         let gax_options = std::mem::take(&mut read.gax_options);
 
         let partition_request = read
@@ -478,7 +494,8 @@ impl Partition {
             .clone()
             .ok_or_else(|| Error::deser("missing transaction in partition query request"))?;
 
-        ResultSet::create(ResultSetParams {
+        // Box `ResultSet::create` so `Partition::execute` does not inline stream-init state.
+        Box::pin(ResultSet::create(ResultSetParams {
             transaction_selector: Some(ReadContextTransactionSelector::Fixed(transaction, None)),
             precommit_token_tracker: PrecommitTokenTracker::new_noop(),
             client: client.clone(),
@@ -487,7 +504,7 @@ impl Partition {
             method_name: "ExecuteStreamingSql",
             affinity: None,
             aborted_state: AbortedState::new_noop(),
-        })
+        }))
         .await
     }
 
@@ -501,7 +518,8 @@ impl Partition {
             .clone()
             .ok_or_else(|| Error::deser("missing transaction in partition read request"))?;
 
-        ResultSet::create(ResultSetParams {
+        // Box `ResultSet::create` so `Partition::execute` does not inline stream-init state.
+        Box::pin(ResultSet::create(ResultSetParams {
             transaction_selector: Some(ReadContextTransactionSelector::Fixed(transaction, None)),
             precommit_token_tracker: PrecommitTokenTracker::new_noop(),
             client: client.clone(),
@@ -510,7 +528,7 @@ impl Partition {
             method_name: "StreamingRead",
             affinity: None,
             aborted_state: AbortedState::new_noop(),
-        })
+        }))
         .await
     }
 

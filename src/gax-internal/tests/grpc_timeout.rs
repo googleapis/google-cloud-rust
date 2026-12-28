@@ -21,7 +21,7 @@ mod tests {
     use google_cloud_gax::options::RequestOptions;
     use google_cloud_gax::retry_policy::{AlwaysRetry, RetryPolicyExt};
     use google_cloud_gax::retry_state::RetryState;
-    use google_cloud_gax::retry_throttler::{CircuitBreaker, RetryThrottlerArg};
+    use google_cloud_gax::retry_throttler::NeverThrottle;
     use google_cloud_gax_internal::grpc;
     use grpc_server::{builder, google, start_echo_server_with_paused_time};
     use std::sync::{Arc, Mutex};
@@ -154,9 +154,7 @@ mod tests {
     }
 
     fn disable_throttling(o: &mut RequestOptions) {
-        o.set_retry_throttler(RetryThrottlerArg::from(
-            CircuitBreaker::new(1000, 0, 0).expect("This is a valid configuration"),
-        ));
+        o.set_retry_throttler(NeverThrottle);
     }
 
     async fn send_request(

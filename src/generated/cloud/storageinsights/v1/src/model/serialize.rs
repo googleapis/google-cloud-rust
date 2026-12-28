@@ -719,6 +719,23 @@ impl serde::ser::Serialize for super::DatasetConfig {
             }
             state.serialize_entry("retentionPeriodDays", &__With(&self.retention_period_days))?;
         }
+        if self.activity_data_retention_period_days.is_some() {
+            struct __With<'a>(&'a std::option::Option<i32>);
+            impl<'a> serde::ser::Serialize for __With<'a> {
+                fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+                where
+                    S: serde::ser::Serializer,
+                {
+                    serde_with::As::<std::option::Option<wkt::internal::I32>>::serialize(
+                        self.0, serializer,
+                    )
+                }
+            }
+            state.serialize_entry(
+                "activityDataRetentionPeriodDays",
+                &__With(&self.activity_data_retention_period_days),
+            )?;
+        }
         if self.link.is_some() {
             state.serialize_entry("link", &self.link)?;
         }

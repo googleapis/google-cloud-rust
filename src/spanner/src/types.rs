@@ -63,12 +63,17 @@ macro_rules! define_type_code {
             }
         }
 
-        impl From<crate::generated::gapic_dataplane::model::TypeCode> for TypeCode {
-            fn from(value: crate::generated::gapic_dataplane::model::TypeCode) -> Self {
-                 match value.value() {
-                    Some(v) => v.into(),
-                    None => TypeCode::Unspecified,
-                }
+        impl TypeCode {
+            #[inline]
+            fn from_model(value: &model::TypeCode) -> Self {
+                value.value().map_or(TypeCode::Unspecified, TypeCode::from)
+            }
+        }
+
+        impl From<model::TypeCode> for TypeCode {
+            #[inline]
+            fn from(value: model::TypeCode) -> Self {
+                Self::from_model(&value)
             }
         }
 
@@ -124,8 +129,9 @@ impl Type {
     }
 
     /// Returns the type code.
+    #[inline]
     pub fn code(&self) -> TypeCode {
-        self.0.code.clone().into()
+        TypeCode::from_model(&self.0.code)
     }
 
     /// Returns the element type of the array, or `None` if this type is not an array.
@@ -403,8 +409,22 @@ mod tests {
         let i = 999;
         let unknown = UnknownValue(UnknownEnumValue::Integer(i));
         let generated = crate::generated::gapic_dataplane::model::TypeCode::UnknownValue(unknown);
-        let code: TypeCode = generated.into();
+        let code: TypeCode = generated.clone().into();
         assert_eq!(code, TypeCode::Unknown(i));
+
+        let unknown_integer_type = Type::from(model::Type {
+            code: generated,
+            ..Default::default()
+        });
+        assert_eq!(unknown_integer_type.code(), TypeCode::Unknown(i));
+
+        let unknown_string_type = Type::from(model::Type {
+            code: model::TypeCode::UnknownValue(UnknownValue(UnknownEnumValue::String(
+                "FUTURE_TYPE".to_string(),
+            ))),
+            ..Default::default()
+        });
+        assert_eq!(unknown_string_type.code(), TypeCode::Unspecified);
     }
 
     #[test]

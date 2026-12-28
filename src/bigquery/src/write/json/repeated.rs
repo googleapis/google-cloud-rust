@@ -57,7 +57,7 @@ impl<'de> JsonVisitor<'de> for RepeatedEncoder<'_> {
     fn unexpected<E: de::Error>(self) -> E {
         de::Error::custom(format!(
             "invalid value for field '{}': expected ARRAY<{}>",
-            self.0.proto.name(),
+            self.0.path,
             self.0.sql_type_name()
         ))
     }
@@ -74,7 +74,7 @@ impl<'de> JsonVisitor<'de> for RepeatedEncoder<'_> {
                 None => {
                     return Err(de::Error::custom(format!(
                         "invalid value for field '{}': ARRAY<{}> cannot contain null",
-                        self.0.proto.name(),
+                        self.0.path,
                         self.0.sql_type_name()
                     )));
                 }
@@ -108,7 +108,7 @@ mod tests {
             .set_mode(Mode::Repeated)]);
         let proto = table_schema_to_descriptor(&schema)?;
         let root = build_message_descriptor(proto)?;
-        let map = ColumnMap::new(&root, &schema.fields);
+        let map = ColumnMap::new(root, &schema.fields);
         let col = map.get("col").context("column present")?;
         let mut de = serde_json::Deserializer::from_str(json);
         Ok(RepeatedEncoder::new(col)
@@ -169,11 +169,6 @@ mod tests {
         Type::String,
         r#"["a", {"k": "secret_pii"}]"#,
         "invalid value for field 'col': expected STRING"
-    )]
-    #[test_case(
-        Type::Timestamp,
-        r#"["2026-01-01"]"#,
-        "unsupported type 'TIMESTAMP' for field 'col'"
     )]
     fn rejects_invalid_values(r#type: Type, json: &str, want: &str) -> anyhow::Result<()> {
         let err = encode(r#type, json)?.expect_err(json);

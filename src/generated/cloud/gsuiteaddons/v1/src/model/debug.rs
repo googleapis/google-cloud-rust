@@ -246,6 +246,7 @@ impl std::fmt::Debug for super::InteractiveFeatureConfig {
             "allowlisted_testing_principals",
             &self.allowlisted_testing_principals,
         );
+        debug_struct.field("agentic_config", &self.agentic_config);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }
@@ -369,6 +370,17 @@ impl std::fmt::Debug for super::UrlPattern {
         let mut debug_struct = f.debug_struct("UrlPattern");
         debug_struct.field("host_pattern", &self.host_pattern);
         debug_struct.field("path_prefix", &self.path_prefix);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::AgenticConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("AgenticConfig");
+        debug_struct.field("is_agentic", &self.is_agentic);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }

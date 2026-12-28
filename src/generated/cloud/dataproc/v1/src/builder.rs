@@ -1516,6 +1516,2298 @@ pub mod batch_controller {
         }
     }
 
+    /// The request builder for [BatchController::search_spark_applications][crate::client::BatchController::search_spark_applications] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::SearchSparkApplications;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SearchSparkApplications {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SearchSparkApplications(
+        RequestBuilder<crate::model::SearchSparkApplicationsRequest>,
+    );
+
+    impl SearchSparkApplications {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::SearchSparkApplicationsRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::SearchSparkApplicationsResponse> {
+            (*self.0.stub)
+                .search_spark_applications(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::SearchSparkApplicationsResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::SearchSparkApplicationsResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [parent][crate::model::SearchSparkApplicationsRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::SearchSparkApplicationsRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::SearchSparkApplicationsRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SearchSparkApplications {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::access_spark_application][crate::client::BatchController::access_spark_application] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::AccessSparkApplication;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> AccessSparkApplication {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct AccessSparkApplication(RequestBuilder<crate::model::AccessSparkApplicationRequest>);
+
+    impl AccessSparkApplication {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::AccessSparkApplicationRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::AccessSparkApplicationResponse> {
+            (*self.0.stub)
+                .access_spark_application(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::AccessSparkApplicationRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::AccessSparkApplicationRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for AccessSparkApplication {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::search_spark_application_jobs][crate::client::BatchController::search_spark_application_jobs] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::SearchSparkApplicationJobs;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SearchSparkApplicationJobs {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SearchSparkApplicationJobs(
+        RequestBuilder<crate::model::SearchSparkApplicationJobsRequest>,
+    );
+
+    impl SearchSparkApplicationJobs {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::SearchSparkApplicationJobsRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::SearchSparkApplicationJobsResponse> {
+            (*self.0.stub)
+                .search_spark_application_jobs(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::SearchSparkApplicationJobsResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::SearchSparkApplicationJobsResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [name][crate::model::SearchSparkApplicationJobsRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SearchSparkApplicationJobsRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [job_status][crate::model::SearchSparkApplicationJobsRequest::job_status].
+        pub fn set_job_status<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<crate::model::JobExecutionStatus>,
+        {
+            self.0.request.job_status = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [job_status][crate::model::SearchSparkApplicationJobsRequest::job_status].
+        pub fn set_or_clear_job_status<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<crate::model::JobExecutionStatus>,
+        {
+            self.0.request.job_status = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::SearchSparkApplicationJobsRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::SearchSparkApplicationJobsRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SearchSparkApplicationJobs {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::access_spark_application_job][crate::client::BatchController::access_spark_application_job] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::AccessSparkApplicationJob;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> AccessSparkApplicationJob {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct AccessSparkApplicationJob(
+        RequestBuilder<crate::model::AccessSparkApplicationJobRequest>,
+    );
+
+    impl AccessSparkApplicationJob {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::AccessSparkApplicationJobRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::AccessSparkApplicationJobResponse> {
+            (*self.0.stub)
+                .access_spark_application_job(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::AccessSparkApplicationJobRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::AccessSparkApplicationJobRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [job_id][crate::model::AccessSparkApplicationJobRequest::job_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_job_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.job_id = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for AccessSparkApplicationJob {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::search_spark_application_stages][crate::client::BatchController::search_spark_application_stages] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::SearchSparkApplicationStages;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SearchSparkApplicationStages {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SearchSparkApplicationStages(
+        RequestBuilder<crate::model::SearchSparkApplicationStagesRequest>,
+    );
+
+    impl SearchSparkApplicationStages {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::SearchSparkApplicationStagesRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::SearchSparkApplicationStagesResponse> {
+            (*self.0.stub)
+                .search_spark_application_stages(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::SearchSparkApplicationStagesResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::SearchSparkApplicationStagesResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [name][crate::model::SearchSparkApplicationStagesRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SearchSparkApplicationStagesRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_status][crate::model::SearchSparkApplicationStagesRequest::stage_status].
+        pub fn set_stage_status<T: Into<crate::model::StageStatus>>(mut self, v: T) -> Self {
+            self.0.request.stage_status = v.into();
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::SearchSparkApplicationStagesRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::SearchSparkApplicationStagesRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+
+        /// Sets the value of [summary_metrics_mask][crate::model::SearchSparkApplicationStagesRequest::summary_metrics_mask].
+        pub fn set_summary_metrics_mask<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.summary_metrics_mask = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [summary_metrics_mask][crate::model::SearchSparkApplicationStagesRequest::summary_metrics_mask].
+        pub fn set_or_clear_summary_metrics_mask<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.summary_metrics_mask = v.map(|x| x.into());
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SearchSparkApplicationStages {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::search_spark_application_stage_attempts][crate::client::BatchController::search_spark_application_stage_attempts] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::SearchSparkApplicationStageAttempts;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SearchSparkApplicationStageAttempts {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SearchSparkApplicationStageAttempts(
+        RequestBuilder<crate::model::SearchSparkApplicationStageAttemptsRequest>,
+    );
+
+    impl SearchSparkApplicationStageAttempts {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::SearchSparkApplicationStageAttemptsRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::SearchSparkApplicationStageAttemptsResponse> {
+            (*self.0.stub)
+                .search_spark_application_stage_attempts(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::SearchSparkApplicationStageAttemptsResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::SearchSparkApplicationStageAttemptsResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [name][crate::model::SearchSparkApplicationStageAttemptsRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SearchSparkApplicationStageAttemptsRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_id][crate::model::SearchSparkApplicationStageAttemptsRequest::stage_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.stage_id = v.into();
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::SearchSparkApplicationStageAttemptsRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::SearchSparkApplicationStageAttemptsRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+
+        /// Sets the value of [summary_metrics_mask][crate::model::SearchSparkApplicationStageAttemptsRequest::summary_metrics_mask].
+        pub fn set_summary_metrics_mask<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.summary_metrics_mask = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [summary_metrics_mask][crate::model::SearchSparkApplicationStageAttemptsRequest::summary_metrics_mask].
+        pub fn set_or_clear_summary_metrics_mask<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.summary_metrics_mask = v.map(|x| x.into());
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SearchSparkApplicationStageAttempts {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::access_spark_application_stage_attempt][crate::client::BatchController::access_spark_application_stage_attempt] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::AccessSparkApplicationStageAttempt;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> AccessSparkApplicationStageAttempt {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct AccessSparkApplicationStageAttempt(
+        RequestBuilder<crate::model::AccessSparkApplicationStageAttemptRequest>,
+    );
+
+    impl AccessSparkApplicationStageAttempt {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::AccessSparkApplicationStageAttemptRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::AccessSparkApplicationStageAttemptResponse> {
+            (*self.0.stub)
+                .access_spark_application_stage_attempt(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::AccessSparkApplicationStageAttemptRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::AccessSparkApplicationStageAttemptRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_id][crate::model::AccessSparkApplicationStageAttemptRequest::stage_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.stage_id = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_attempt_id][crate::model::AccessSparkApplicationStageAttemptRequest::stage_attempt_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_attempt_id<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.stage_attempt_id = v.into();
+            self
+        }
+
+        /// Sets the value of [summary_metrics_mask][crate::model::AccessSparkApplicationStageAttemptRequest::summary_metrics_mask].
+        pub fn set_summary_metrics_mask<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.summary_metrics_mask = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [summary_metrics_mask][crate::model::AccessSparkApplicationStageAttemptRequest::summary_metrics_mask].
+        pub fn set_or_clear_summary_metrics_mask<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.summary_metrics_mask = v.map(|x| x.into());
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for AccessSparkApplicationStageAttempt {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::search_spark_application_stage_attempt_tasks][crate::client::BatchController::search_spark_application_stage_attempt_tasks] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::SearchSparkApplicationStageAttemptTasks;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SearchSparkApplicationStageAttemptTasks {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SearchSparkApplicationStageAttemptTasks(
+        RequestBuilder<crate::model::SearchSparkApplicationStageAttemptTasksRequest>,
+    );
+
+    impl SearchSparkApplicationStageAttemptTasks {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::SearchSparkApplicationStageAttemptTasksRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::SearchSparkApplicationStageAttemptTasksResponse> {
+            (*self.0.stub)
+                .search_spark_application_stage_attempt_tasks(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::SearchSparkApplicationStageAttemptTasksResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::SearchSparkApplicationStageAttemptTasksResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [name][crate::model::SearchSparkApplicationStageAttemptTasksRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SearchSparkApplicationStageAttemptTasksRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_id][crate::model::SearchSparkApplicationStageAttemptTasksRequest::stage_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.stage_id = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_attempt_id][crate::model::SearchSparkApplicationStageAttemptTasksRequest::stage_attempt_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_attempt_id<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.stage_attempt_id = v.into();
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::SearchSparkApplicationStageAttemptTasksRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::SearchSparkApplicationStageAttemptTasksRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SearchSparkApplicationStageAttemptTasks {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::search_spark_application_executors][crate::client::BatchController::search_spark_application_executors] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::SearchSparkApplicationExecutors;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SearchSparkApplicationExecutors {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SearchSparkApplicationExecutors(
+        RequestBuilder<crate::model::SearchSparkApplicationExecutorsRequest>,
+    );
+
+    impl SearchSparkApplicationExecutors {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::SearchSparkApplicationExecutorsRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::SearchSparkApplicationExecutorsResponse> {
+            (*self.0.stub)
+                .search_spark_application_executors(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::SearchSparkApplicationExecutorsResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::SearchSparkApplicationExecutorsResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [name][crate::model::SearchSparkApplicationExecutorsRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SearchSparkApplicationExecutorsRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [executor_status][crate::model::SearchSparkApplicationExecutorsRequest::executor_status].
+        pub fn set_executor_status<T: Into<crate::model::ExecutorStatus>>(mut self, v: T) -> Self {
+            self.0.request.executor_status = v.into();
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::SearchSparkApplicationExecutorsRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::SearchSparkApplicationExecutorsRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SearchSparkApplicationExecutors {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::search_spark_application_executor_stage_summary][crate::client::BatchController::search_spark_application_executor_stage_summary] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::SearchSparkApplicationExecutorStageSummary;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SearchSparkApplicationExecutorStageSummary {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SearchSparkApplicationExecutorStageSummary(
+        RequestBuilder<crate::model::SearchSparkApplicationExecutorStageSummaryRequest>,
+    );
+
+    impl SearchSparkApplicationExecutorStageSummary {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::SearchSparkApplicationExecutorStageSummaryRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::SearchSparkApplicationExecutorStageSummaryResponse> {
+            (*self.0.stub)
+                .search_spark_application_executor_stage_summary(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::SearchSparkApplicationExecutorStageSummaryResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::SearchSparkApplicationExecutorStageSummaryResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [name][crate::model::SearchSparkApplicationExecutorStageSummaryRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SearchSparkApplicationExecutorStageSummaryRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_id][crate::model::SearchSparkApplicationExecutorStageSummaryRequest::stage_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.stage_id = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_attempt_id][crate::model::SearchSparkApplicationExecutorStageSummaryRequest::stage_attempt_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_attempt_id<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.stage_attempt_id = v.into();
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::SearchSparkApplicationExecutorStageSummaryRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::SearchSparkApplicationExecutorStageSummaryRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SearchSparkApplicationExecutorStageSummary {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::search_spark_application_sql_queries][crate::client::BatchController::search_spark_application_sql_queries] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::SearchSparkApplicationSqlQueries;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SearchSparkApplicationSqlQueries {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SearchSparkApplicationSqlQueries(
+        RequestBuilder<crate::model::SearchSparkApplicationSqlQueriesRequest>,
+    );
+
+    impl SearchSparkApplicationSqlQueries {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::SearchSparkApplicationSqlQueriesRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::SearchSparkApplicationSqlQueriesResponse> {
+            (*self.0.stub)
+                .search_spark_application_sql_queries(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::SearchSparkApplicationSqlQueriesResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::SearchSparkApplicationSqlQueriesResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [name][crate::model::SearchSparkApplicationSqlQueriesRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SearchSparkApplicationSqlQueriesRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [details][crate::model::SearchSparkApplicationSqlQueriesRequest::details].
+        pub fn set_details<T: Into<bool>>(mut self, v: T) -> Self {
+            self.0.request.details = v.into();
+            self
+        }
+
+        /// Sets the value of [plan_description][crate::model::SearchSparkApplicationSqlQueriesRequest::plan_description].
+        pub fn set_plan_description<T: Into<bool>>(mut self, v: T) -> Self {
+            self.0.request.plan_description = v.into();
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::SearchSparkApplicationSqlQueriesRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::SearchSparkApplicationSqlQueriesRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SearchSparkApplicationSqlQueries {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::access_spark_application_sql_query][crate::client::BatchController::access_spark_application_sql_query] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::AccessSparkApplicationSqlQuery;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> AccessSparkApplicationSqlQuery {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct AccessSparkApplicationSqlQuery(
+        RequestBuilder<crate::model::AccessSparkApplicationSqlQueryRequest>,
+    );
+
+    impl AccessSparkApplicationSqlQuery {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::AccessSparkApplicationSqlQueryRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::AccessSparkApplicationSqlQueryResponse> {
+            (*self.0.stub)
+                .access_spark_application_sql_query(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::AccessSparkApplicationSqlQueryRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::AccessSparkApplicationSqlQueryRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [execution_id][crate::model::AccessSparkApplicationSqlQueryRequest::execution_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_execution_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.execution_id = v.into();
+            self
+        }
+
+        /// Sets the value of [details][crate::model::AccessSparkApplicationSqlQueryRequest::details].
+        pub fn set_details<T: Into<bool>>(mut self, v: T) -> Self {
+            self.0.request.details = v.into();
+            self
+        }
+
+        /// Sets the value of [plan_description][crate::model::AccessSparkApplicationSqlQueryRequest::plan_description].
+        pub fn set_plan_description<T: Into<bool>>(mut self, v: T) -> Self {
+            self.0.request.plan_description = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for AccessSparkApplicationSqlQuery {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::access_spark_application_sql_spark_plan_graph][crate::client::BatchController::access_spark_application_sql_spark_plan_graph] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::AccessSparkApplicationSqlSparkPlanGraph;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> AccessSparkApplicationSqlSparkPlanGraph {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct AccessSparkApplicationSqlSparkPlanGraph(
+        RequestBuilder<crate::model::AccessSparkApplicationSqlSparkPlanGraphRequest>,
+    );
+
+    impl AccessSparkApplicationSqlSparkPlanGraph {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::AccessSparkApplicationSqlSparkPlanGraphRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::AccessSparkApplicationSqlSparkPlanGraphResponse> {
+            (*self.0.stub)
+                .access_spark_application_sql_spark_plan_graph(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::AccessSparkApplicationSqlSparkPlanGraphRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::AccessSparkApplicationSqlSparkPlanGraphRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [execution_id][crate::model::AccessSparkApplicationSqlSparkPlanGraphRequest::execution_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_execution_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.execution_id = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for AccessSparkApplicationSqlSparkPlanGraph {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::access_spark_application_stage_rdd_operation_graph][crate::client::BatchController::access_spark_application_stage_rdd_operation_graph] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::AccessSparkApplicationStageRddOperationGraph;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> AccessSparkApplicationStageRddOperationGraph {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct AccessSparkApplicationStageRddOperationGraph(
+        RequestBuilder<crate::model::AccessSparkApplicationStageRddOperationGraphRequest>,
+    );
+
+    impl AccessSparkApplicationStageRddOperationGraph {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::AccessSparkApplicationStageRddOperationGraphRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::AccessSparkApplicationStageRddOperationGraphResponse> {
+            (*self.0.stub)
+                .access_spark_application_stage_rdd_operation_graph(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::AccessSparkApplicationStageRddOperationGraphRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::AccessSparkApplicationStageRddOperationGraphRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_id][crate::model::AccessSparkApplicationStageRddOperationGraphRequest::stage_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.stage_id = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for AccessSparkApplicationStageRddOperationGraph {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::access_spark_application_environment_info][crate::client::BatchController::access_spark_application_environment_info] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::AccessSparkApplicationEnvironmentInfo;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> AccessSparkApplicationEnvironmentInfo {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct AccessSparkApplicationEnvironmentInfo(
+        RequestBuilder<crate::model::AccessSparkApplicationEnvironmentInfoRequest>,
+    );
+
+    impl AccessSparkApplicationEnvironmentInfo {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::AccessSparkApplicationEnvironmentInfoRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::AccessSparkApplicationEnvironmentInfoResponse> {
+            (*self.0.stub)
+                .access_spark_application_environment_info(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::AccessSparkApplicationEnvironmentInfoRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::AccessSparkApplicationEnvironmentInfoRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for AccessSparkApplicationEnvironmentInfo {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::summarize_spark_application_jobs][crate::client::BatchController::summarize_spark_application_jobs] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::SummarizeSparkApplicationJobs;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SummarizeSparkApplicationJobs {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SummarizeSparkApplicationJobs(
+        RequestBuilder<crate::model::SummarizeSparkApplicationJobsRequest>,
+    );
+
+    impl SummarizeSparkApplicationJobs {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::SummarizeSparkApplicationJobsRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::SummarizeSparkApplicationJobsResponse> {
+            (*self.0.stub)
+                .summarize_spark_application_jobs(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::SummarizeSparkApplicationJobsRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SummarizeSparkApplicationJobsRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SummarizeSparkApplicationJobs {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::summarize_spark_application_stages][crate::client::BatchController::summarize_spark_application_stages] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::SummarizeSparkApplicationStages;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SummarizeSparkApplicationStages {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SummarizeSparkApplicationStages(
+        RequestBuilder<crate::model::SummarizeSparkApplicationStagesRequest>,
+    );
+
+    impl SummarizeSparkApplicationStages {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::SummarizeSparkApplicationStagesRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::SummarizeSparkApplicationStagesResponse> {
+            (*self.0.stub)
+                .summarize_spark_application_stages(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::SummarizeSparkApplicationStagesRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SummarizeSparkApplicationStagesRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SummarizeSparkApplicationStages {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::summarize_spark_application_stage_attempt_tasks][crate::client::BatchController::summarize_spark_application_stage_attempt_tasks] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::SummarizeSparkApplicationStageAttemptTasks;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SummarizeSparkApplicationStageAttemptTasks {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SummarizeSparkApplicationStageAttemptTasks(
+        RequestBuilder<crate::model::SummarizeSparkApplicationStageAttemptTasksRequest>,
+    );
+
+    impl SummarizeSparkApplicationStageAttemptTasks {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::SummarizeSparkApplicationStageAttemptTasksRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::SummarizeSparkApplicationStageAttemptTasksResponse> {
+            (*self.0.stub)
+                .summarize_spark_application_stage_attempt_tasks(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::SummarizeSparkApplicationStageAttemptTasksRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SummarizeSparkApplicationStageAttemptTasksRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_id][crate::model::SummarizeSparkApplicationStageAttemptTasksRequest::stage_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.stage_id = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_attempt_id][crate::model::SummarizeSparkApplicationStageAttemptTasksRequest::stage_attempt_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_attempt_id<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.stage_attempt_id = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SummarizeSparkApplicationStageAttemptTasks {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::summarize_spark_application_executors][crate::client::BatchController::summarize_spark_application_executors] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::SummarizeSparkApplicationExecutors;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SummarizeSparkApplicationExecutors {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SummarizeSparkApplicationExecutors(
+        RequestBuilder<crate::model::SummarizeSparkApplicationExecutorsRequest>,
+    );
+
+    impl SummarizeSparkApplicationExecutors {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::SummarizeSparkApplicationExecutorsRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::SummarizeSparkApplicationExecutorsResponse> {
+            (*self.0.stub)
+                .summarize_spark_application_executors(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::SummarizeSparkApplicationExecutorsRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SummarizeSparkApplicationExecutorsRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SummarizeSparkApplicationExecutors {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::search_spark_application_native_sql_queries][crate::client::BatchController::search_spark_application_native_sql_queries] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::SearchSparkApplicationNativeSqlQueries;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SearchSparkApplicationNativeSqlQueries {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SearchSparkApplicationNativeSqlQueries(
+        RequestBuilder<crate::model::SearchSparkApplicationNativeSqlQueriesRequest>,
+    );
+
+    impl SearchSparkApplicationNativeSqlQueries {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::SearchSparkApplicationNativeSqlQueriesRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::SearchSparkApplicationNativeSqlQueriesResponse> {
+            (*self.0.stub)
+                .search_spark_application_native_sql_queries(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::SearchSparkApplicationNativeSqlQueriesResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::SearchSparkApplicationNativeSqlQueriesResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [name][crate::model::SearchSparkApplicationNativeSqlQueriesRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SearchSparkApplicationNativeSqlQueriesRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::SearchSparkApplicationNativeSqlQueriesRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::SearchSparkApplicationNativeSqlQueriesRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SearchSparkApplicationNativeSqlQueries {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::access_spark_application_native_sql_query][crate::client::BatchController::access_spark_application_native_sql_query] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::AccessSparkApplicationNativeSqlQuery;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> AccessSparkApplicationNativeSqlQuery {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct AccessSparkApplicationNativeSqlQuery(
+        RequestBuilder<crate::model::AccessSparkApplicationNativeSqlQueryRequest>,
+    );
+
+    impl AccessSparkApplicationNativeSqlQuery {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::AccessSparkApplicationNativeSqlQueryRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::AccessSparkApplicationNativeSqlQueryResponse> {
+            (*self.0.stub)
+                .access_spark_application_native_sql_query(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::AccessSparkApplicationNativeSqlQueryRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::AccessSparkApplicationNativeSqlQueryRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [execution_id][crate::model::AccessSparkApplicationNativeSqlQueryRequest::execution_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_execution_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.execution_id = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for AccessSparkApplicationNativeSqlQuery {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [BatchController::access_spark_application_native_build_info][crate::client::BatchController::access_spark_application_native_build_info] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::batch_controller::AccessSparkApplicationNativeBuildInfo;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> AccessSparkApplicationNativeBuildInfo {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct AccessSparkApplicationNativeBuildInfo(
+        RequestBuilder<crate::model::AccessSparkApplicationNativeBuildInfoRequest>,
+    );
+
+    impl AccessSparkApplicationNativeBuildInfo {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::BatchController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::AccessSparkApplicationNativeBuildInfoRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::AccessSparkApplicationNativeBuildInfoResponse> {
+            (*self.0.stub)
+                .access_spark_application_native_build_info(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::AccessSparkApplicationNativeBuildInfoRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::AccessSparkApplicationNativeBuildInfoRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for AccessSparkApplicationNativeBuildInfo {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
     /// The request builder for [BatchController::set_iam_policy][crate::client::BatchController::set_iam_policy] calls.
     ///
     /// # Example
@@ -7989,6 +10281,2403 @@ pub mod session_controller {
 
     #[doc(hidden)]
     impl crate::RequestBuilder for DeleteSession {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::search_session_spark_applications][crate::client::SessionController::search_session_spark_applications] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::SearchSessionSparkApplications;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SearchSessionSparkApplications {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SearchSessionSparkApplications(
+        RequestBuilder<crate::model::SearchSessionSparkApplicationsRequest>,
+    );
+
+    impl SearchSessionSparkApplications {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::SearchSessionSparkApplicationsRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::SearchSessionSparkApplicationsResponse> {
+            (*self.0.stub)
+                .search_session_spark_applications(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::SearchSessionSparkApplicationsResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::SearchSessionSparkApplicationsResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [parent][crate::model::SearchSessionSparkApplicationsRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::SearchSessionSparkApplicationsRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::SearchSessionSparkApplicationsRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SearchSessionSparkApplications {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::access_session_spark_application][crate::client::SessionController::access_session_spark_application] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::AccessSessionSparkApplication;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> AccessSessionSparkApplication {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct AccessSessionSparkApplication(
+        RequestBuilder<crate::model::AccessSessionSparkApplicationRequest>,
+    );
+
+    impl AccessSessionSparkApplication {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::AccessSessionSparkApplicationRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::AccessSessionSparkApplicationResponse> {
+            (*self.0.stub)
+                .access_session_spark_application(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::AccessSessionSparkApplicationRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::AccessSessionSparkApplicationRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for AccessSessionSparkApplication {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::search_session_spark_application_jobs][crate::client::SessionController::search_session_spark_application_jobs] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::SearchSessionSparkApplicationJobs;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SearchSessionSparkApplicationJobs {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SearchSessionSparkApplicationJobs(
+        RequestBuilder<crate::model::SearchSessionSparkApplicationJobsRequest>,
+    );
+
+    impl SearchSessionSparkApplicationJobs {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::SearchSessionSparkApplicationJobsRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::SearchSessionSparkApplicationJobsResponse> {
+            (*self.0.stub)
+                .search_session_spark_application_jobs(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::SearchSessionSparkApplicationJobsResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::SearchSessionSparkApplicationJobsResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [name][crate::model::SearchSessionSparkApplicationJobsRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SearchSessionSparkApplicationJobsRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [job_status][crate::model::SearchSessionSparkApplicationJobsRequest::job_status].
+        pub fn set_job_status<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<crate::model::JobExecutionStatus>,
+        {
+            self.0.request.job_status = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [job_status][crate::model::SearchSessionSparkApplicationJobsRequest::job_status].
+        pub fn set_or_clear_job_status<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<crate::model::JobExecutionStatus>,
+        {
+            self.0.request.job_status = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::SearchSessionSparkApplicationJobsRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::SearchSessionSparkApplicationJobsRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+
+        /// Sets the value of [job_ids][crate::model::SearchSessionSparkApplicationJobsRequest::job_ids].
+        pub fn set_job_ids<T, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = V>,
+            V: std::convert::Into<i64>,
+        {
+            use std::iter::Iterator;
+            self.0.request.job_ids = v.into_iter().map(|i| i.into()).collect();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SearchSessionSparkApplicationJobs {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::access_session_spark_application_job][crate::client::SessionController::access_session_spark_application_job] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::AccessSessionSparkApplicationJob;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> AccessSessionSparkApplicationJob {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct AccessSessionSparkApplicationJob(
+        RequestBuilder<crate::model::AccessSessionSparkApplicationJobRequest>,
+    );
+
+    impl AccessSessionSparkApplicationJob {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::AccessSessionSparkApplicationJobRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(self) -> Result<crate::model::AccessSessionSparkApplicationJobResponse> {
+            (*self.0.stub)
+                .access_session_spark_application_job(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::AccessSessionSparkApplicationJobRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::AccessSessionSparkApplicationJobRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [job_id][crate::model::AccessSessionSparkApplicationJobRequest::job_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_job_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.job_id = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for AccessSessionSparkApplicationJob {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::search_session_spark_application_stages][crate::client::SessionController::search_session_spark_application_stages] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::SearchSessionSparkApplicationStages;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SearchSessionSparkApplicationStages {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SearchSessionSparkApplicationStages(
+        RequestBuilder<crate::model::SearchSessionSparkApplicationStagesRequest>,
+    );
+
+    impl SearchSessionSparkApplicationStages {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::SearchSessionSparkApplicationStagesRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::SearchSessionSparkApplicationStagesResponse> {
+            (*self.0.stub)
+                .search_session_spark_application_stages(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::SearchSessionSparkApplicationStagesResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::SearchSessionSparkApplicationStagesResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [name][crate::model::SearchSessionSparkApplicationStagesRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SearchSessionSparkApplicationStagesRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_status][crate::model::SearchSessionSparkApplicationStagesRequest::stage_status].
+        pub fn set_stage_status<T: Into<crate::model::StageStatus>>(mut self, v: T) -> Self {
+            self.0.request.stage_status = v.into();
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::SearchSessionSparkApplicationStagesRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::SearchSessionSparkApplicationStagesRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+
+        /// Sets the value of [summary_metrics_mask][crate::model::SearchSessionSparkApplicationStagesRequest::summary_metrics_mask].
+        pub fn set_summary_metrics_mask<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.summary_metrics_mask = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [summary_metrics_mask][crate::model::SearchSessionSparkApplicationStagesRequest::summary_metrics_mask].
+        pub fn set_or_clear_summary_metrics_mask<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.summary_metrics_mask = v.map(|x| x.into());
+            self
+        }
+
+        /// Sets the value of [stage_ids][crate::model::SearchSessionSparkApplicationStagesRequest::stage_ids].
+        pub fn set_stage_ids<T, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = V>,
+            V: std::convert::Into<i64>,
+        {
+            use std::iter::Iterator;
+            self.0.request.stage_ids = v.into_iter().map(|i| i.into()).collect();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SearchSessionSparkApplicationStages {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::search_session_spark_application_stage_attempts][crate::client::SessionController::search_session_spark_application_stage_attempts] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::SearchSessionSparkApplicationStageAttempts;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SearchSessionSparkApplicationStageAttempts {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SearchSessionSparkApplicationStageAttempts(
+        RequestBuilder<crate::model::SearchSessionSparkApplicationStageAttemptsRequest>,
+    );
+
+    impl SearchSessionSparkApplicationStageAttempts {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::SearchSessionSparkApplicationStageAttemptsRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::SearchSessionSparkApplicationStageAttemptsResponse> {
+            (*self.0.stub)
+                .search_session_spark_application_stage_attempts(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::SearchSessionSparkApplicationStageAttemptsResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::SearchSessionSparkApplicationStageAttemptsResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [name][crate::model::SearchSessionSparkApplicationStageAttemptsRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SearchSessionSparkApplicationStageAttemptsRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_id][crate::model::SearchSessionSparkApplicationStageAttemptsRequest::stage_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.stage_id = v.into();
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::SearchSessionSparkApplicationStageAttemptsRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::SearchSessionSparkApplicationStageAttemptsRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+
+        /// Sets the value of [summary_metrics_mask][crate::model::SearchSessionSparkApplicationStageAttemptsRequest::summary_metrics_mask].
+        pub fn set_summary_metrics_mask<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.summary_metrics_mask = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [summary_metrics_mask][crate::model::SearchSessionSparkApplicationStageAttemptsRequest::summary_metrics_mask].
+        pub fn set_or_clear_summary_metrics_mask<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.summary_metrics_mask = v.map(|x| x.into());
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SearchSessionSparkApplicationStageAttempts {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::access_session_spark_application_stage_attempt][crate::client::SessionController::access_session_spark_application_stage_attempt] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::AccessSessionSparkApplicationStageAttempt;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> AccessSessionSparkApplicationStageAttempt {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct AccessSessionSparkApplicationStageAttempt(
+        RequestBuilder<crate::model::AccessSessionSparkApplicationStageAttemptRequest>,
+    );
+
+    impl AccessSessionSparkApplicationStageAttempt {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::AccessSessionSparkApplicationStageAttemptRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::AccessSessionSparkApplicationStageAttemptResponse> {
+            (*self.0.stub)
+                .access_session_spark_application_stage_attempt(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::AccessSessionSparkApplicationStageAttemptRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::AccessSessionSparkApplicationStageAttemptRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_id][crate::model::AccessSessionSparkApplicationStageAttemptRequest::stage_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.stage_id = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_attempt_id][crate::model::AccessSessionSparkApplicationStageAttemptRequest::stage_attempt_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_attempt_id<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.stage_attempt_id = v.into();
+            self
+        }
+
+        /// Sets the value of [summary_metrics_mask][crate::model::AccessSessionSparkApplicationStageAttemptRequest::summary_metrics_mask].
+        pub fn set_summary_metrics_mask<T>(mut self, v: T) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.summary_metrics_mask = std::option::Option::Some(v.into());
+            self
+        }
+
+        /// Sets or clears the value of [summary_metrics_mask][crate::model::AccessSessionSparkApplicationStageAttemptRequest::summary_metrics_mask].
+        pub fn set_or_clear_summary_metrics_mask<T>(mut self, v: std::option::Option<T>) -> Self
+        where
+            T: std::convert::Into<wkt::FieldMask>,
+        {
+            self.0.request.summary_metrics_mask = v.map(|x| x.into());
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for AccessSessionSparkApplicationStageAttempt {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::search_session_spark_application_stage_attempt_tasks][crate::client::SessionController::search_session_spark_application_stage_attempt_tasks] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::SearchSessionSparkApplicationStageAttemptTasks;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SearchSessionSparkApplicationStageAttemptTasks {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SearchSessionSparkApplicationStageAttemptTasks(
+        RequestBuilder<crate::model::SearchSessionSparkApplicationStageAttemptTasksRequest>,
+    );
+
+    impl SearchSessionSparkApplicationStageAttemptTasks {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::SearchSessionSparkApplicationStageAttemptTasksRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::SearchSessionSparkApplicationStageAttemptTasksResponse> {
+            (*self.0.stub)
+                .search_session_spark_application_stage_attempt_tasks(
+                    self.0.request,
+                    self.0.options,
+                )
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::SearchSessionSparkApplicationStageAttemptTasksResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::SearchSessionSparkApplicationStageAttemptTasksResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [name][crate::model::SearchSessionSparkApplicationStageAttemptTasksRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SearchSessionSparkApplicationStageAttemptTasksRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_id][crate::model::SearchSessionSparkApplicationStageAttemptTasksRequest::stage_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.stage_id = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_attempt_id][crate::model::SearchSessionSparkApplicationStageAttemptTasksRequest::stage_attempt_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_attempt_id<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.stage_attempt_id = v.into();
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::SearchSessionSparkApplicationStageAttemptTasksRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::SearchSessionSparkApplicationStageAttemptTasksRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SearchSessionSparkApplicationStageAttemptTasks {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::search_session_spark_application_executors][crate::client::SessionController::search_session_spark_application_executors] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::SearchSessionSparkApplicationExecutors;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SearchSessionSparkApplicationExecutors {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SearchSessionSparkApplicationExecutors(
+        RequestBuilder<crate::model::SearchSessionSparkApplicationExecutorsRequest>,
+    );
+
+    impl SearchSessionSparkApplicationExecutors {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::SearchSessionSparkApplicationExecutorsRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::SearchSessionSparkApplicationExecutorsResponse> {
+            (*self.0.stub)
+                .search_session_spark_application_executors(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::SearchSessionSparkApplicationExecutorsResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::SearchSessionSparkApplicationExecutorsResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [name][crate::model::SearchSessionSparkApplicationExecutorsRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SearchSessionSparkApplicationExecutorsRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [executor_status][crate::model::SearchSessionSparkApplicationExecutorsRequest::executor_status].
+        pub fn set_executor_status<T: Into<crate::model::ExecutorStatus>>(mut self, v: T) -> Self {
+            self.0.request.executor_status = v.into();
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::SearchSessionSparkApplicationExecutorsRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::SearchSessionSparkApplicationExecutorsRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SearchSessionSparkApplicationExecutors {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::search_session_spark_application_executor_stage_summary][crate::client::SessionController::search_session_spark_application_executor_stage_summary] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::SearchSessionSparkApplicationExecutorStageSummary;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SearchSessionSparkApplicationExecutorStageSummary {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SearchSessionSparkApplicationExecutorStageSummary(
+        RequestBuilder<crate::model::SearchSessionSparkApplicationExecutorStageSummaryRequest>,
+    );
+
+    impl SearchSessionSparkApplicationExecutorStageSummary {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::SearchSessionSparkApplicationExecutorStageSummaryRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::SearchSessionSparkApplicationExecutorStageSummaryResponse>
+        {
+            (*self.0.stub)
+                .search_session_spark_application_executor_stage_summary(
+                    self.0.request,
+                    self.0.options,
+                )
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::SearchSessionSparkApplicationExecutorStageSummaryResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::SearchSessionSparkApplicationExecutorStageSummaryResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [name][crate::model::SearchSessionSparkApplicationExecutorStageSummaryRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SearchSessionSparkApplicationExecutorStageSummaryRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_id][crate::model::SearchSessionSparkApplicationExecutorStageSummaryRequest::stage_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.stage_id = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_attempt_id][crate::model::SearchSessionSparkApplicationExecutorStageSummaryRequest::stage_attempt_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_attempt_id<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.stage_attempt_id = v.into();
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::SearchSessionSparkApplicationExecutorStageSummaryRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::SearchSessionSparkApplicationExecutorStageSummaryRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SearchSessionSparkApplicationExecutorStageSummary {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::search_session_spark_application_sql_queries][crate::client::SessionController::search_session_spark_application_sql_queries] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::SearchSessionSparkApplicationSqlQueries;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SearchSessionSparkApplicationSqlQueries {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SearchSessionSparkApplicationSqlQueries(
+        RequestBuilder<crate::model::SearchSessionSparkApplicationSqlQueriesRequest>,
+    );
+
+    impl SearchSessionSparkApplicationSqlQueries {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::SearchSessionSparkApplicationSqlQueriesRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::SearchSessionSparkApplicationSqlQueriesResponse> {
+            (*self.0.stub)
+                .search_session_spark_application_sql_queries(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::SearchSessionSparkApplicationSqlQueriesResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::SearchSessionSparkApplicationSqlQueriesResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [name][crate::model::SearchSessionSparkApplicationSqlQueriesRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SearchSessionSparkApplicationSqlQueriesRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [details][crate::model::SearchSessionSparkApplicationSqlQueriesRequest::details].
+        pub fn set_details<T: Into<bool>>(mut self, v: T) -> Self {
+            self.0.request.details = v.into();
+            self
+        }
+
+        /// Sets the value of [plan_description][crate::model::SearchSessionSparkApplicationSqlQueriesRequest::plan_description].
+        pub fn set_plan_description<T: Into<bool>>(mut self, v: T) -> Self {
+            self.0.request.plan_description = v.into();
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::SearchSessionSparkApplicationSqlQueriesRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::SearchSessionSparkApplicationSqlQueriesRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+
+        /// Sets the value of [operation_ids][crate::model::SearchSessionSparkApplicationSqlQueriesRequest::operation_ids].
+        pub fn set_operation_ids<T, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = V>,
+            V: std::convert::Into<std::string::String>,
+        {
+            use std::iter::Iterator;
+            self.0.request.operation_ids = v.into_iter().map(|i| i.into()).collect();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SearchSessionSparkApplicationSqlQueries {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::access_session_spark_application_sql_query][crate::client::SessionController::access_session_spark_application_sql_query] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::AccessSessionSparkApplicationSqlQuery;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> AccessSessionSparkApplicationSqlQuery {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct AccessSessionSparkApplicationSqlQuery(
+        RequestBuilder<crate::model::AccessSessionSparkApplicationSqlQueryRequest>,
+    );
+
+    impl AccessSessionSparkApplicationSqlQuery {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::AccessSessionSparkApplicationSqlQueryRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::AccessSessionSparkApplicationSqlQueryResponse> {
+            (*self.0.stub)
+                .access_session_spark_application_sql_query(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::AccessSessionSparkApplicationSqlQueryRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::AccessSessionSparkApplicationSqlQueryRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [execution_id][crate::model::AccessSessionSparkApplicationSqlQueryRequest::execution_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_execution_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.execution_id = v.into();
+            self
+        }
+
+        /// Sets the value of [details][crate::model::AccessSessionSparkApplicationSqlQueryRequest::details].
+        pub fn set_details<T: Into<bool>>(mut self, v: T) -> Self {
+            self.0.request.details = v.into();
+            self
+        }
+
+        /// Sets the value of [plan_description][crate::model::AccessSessionSparkApplicationSqlQueryRequest::plan_description].
+        pub fn set_plan_description<T: Into<bool>>(mut self, v: T) -> Self {
+            self.0.request.plan_description = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for AccessSessionSparkApplicationSqlQuery {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::access_session_spark_application_sql_spark_plan_graph][crate::client::SessionController::access_session_spark_application_sql_spark_plan_graph] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::AccessSessionSparkApplicationSqlSparkPlanGraph;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> AccessSessionSparkApplicationSqlSparkPlanGraph {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct AccessSessionSparkApplicationSqlSparkPlanGraph(
+        RequestBuilder<crate::model::AccessSessionSparkApplicationSqlSparkPlanGraphRequest>,
+    );
+
+    impl AccessSessionSparkApplicationSqlSparkPlanGraph {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::AccessSessionSparkApplicationSqlSparkPlanGraphRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::AccessSessionSparkApplicationSqlSparkPlanGraphResponse> {
+            (*self.0.stub)
+                .access_session_spark_application_sql_spark_plan_graph(
+                    self.0.request,
+                    self.0.options,
+                )
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::AccessSessionSparkApplicationSqlSparkPlanGraphRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::AccessSessionSparkApplicationSqlSparkPlanGraphRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [execution_id][crate::model::AccessSessionSparkApplicationSqlSparkPlanGraphRequest::execution_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_execution_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.execution_id = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for AccessSessionSparkApplicationSqlSparkPlanGraph {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::access_session_spark_application_stage_rdd_operation_graph][crate::client::SessionController::access_session_spark_application_stage_rdd_operation_graph] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::AccessSessionSparkApplicationStageRddOperationGraph;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> AccessSessionSparkApplicationStageRddOperationGraph {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct AccessSessionSparkApplicationStageRddOperationGraph(
+        RequestBuilder<crate::model::AccessSessionSparkApplicationStageRddOperationGraphRequest>,
+    );
+
+    impl AccessSessionSparkApplicationStageRddOperationGraph {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::AccessSessionSparkApplicationStageRddOperationGraphRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::AccessSessionSparkApplicationStageRddOperationGraphResponse>
+        {
+            (*self.0.stub)
+                .access_session_spark_application_stage_rdd_operation_graph(
+                    self.0.request,
+                    self.0.options,
+                )
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::AccessSessionSparkApplicationStageRddOperationGraphRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::AccessSessionSparkApplicationStageRddOperationGraphRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_id][crate::model::AccessSessionSparkApplicationStageRddOperationGraphRequest::stage_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.stage_id = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for AccessSessionSparkApplicationStageRddOperationGraph {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::access_session_spark_application_environment_info][crate::client::SessionController::access_session_spark_application_environment_info] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::AccessSessionSparkApplicationEnvironmentInfo;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> AccessSessionSparkApplicationEnvironmentInfo {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct AccessSessionSparkApplicationEnvironmentInfo(
+        RequestBuilder<crate::model::AccessSessionSparkApplicationEnvironmentInfoRequest>,
+    );
+
+    impl AccessSessionSparkApplicationEnvironmentInfo {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::AccessSessionSparkApplicationEnvironmentInfoRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::AccessSessionSparkApplicationEnvironmentInfoResponse> {
+            (*self.0.stub)
+                .access_session_spark_application_environment_info(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::AccessSessionSparkApplicationEnvironmentInfoRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::AccessSessionSparkApplicationEnvironmentInfoRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for AccessSessionSparkApplicationEnvironmentInfo {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::summarize_session_spark_application_jobs][crate::client::SessionController::summarize_session_spark_application_jobs] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::SummarizeSessionSparkApplicationJobs;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SummarizeSessionSparkApplicationJobs {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SummarizeSessionSparkApplicationJobs(
+        RequestBuilder<crate::model::SummarizeSessionSparkApplicationJobsRequest>,
+    );
+
+    impl SummarizeSessionSparkApplicationJobs {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<V: Into<crate::model::SummarizeSessionSparkApplicationJobsRequest>>(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::SummarizeSessionSparkApplicationJobsResponse> {
+            (*self.0.stub)
+                .summarize_session_spark_application_jobs(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::SummarizeSessionSparkApplicationJobsRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SummarizeSessionSparkApplicationJobsRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [job_ids][crate::model::SummarizeSessionSparkApplicationJobsRequest::job_ids].
+        pub fn set_job_ids<T, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = V>,
+            V: std::convert::Into<i64>,
+        {
+            use std::iter::Iterator;
+            self.0.request.job_ids = v.into_iter().map(|i| i.into()).collect();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SummarizeSessionSparkApplicationJobs {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::summarize_session_spark_application_stages][crate::client::SessionController::summarize_session_spark_application_stages] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::SummarizeSessionSparkApplicationStages;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SummarizeSessionSparkApplicationStages {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SummarizeSessionSparkApplicationStages(
+        RequestBuilder<crate::model::SummarizeSessionSparkApplicationStagesRequest>,
+    );
+
+    impl SummarizeSessionSparkApplicationStages {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::SummarizeSessionSparkApplicationStagesRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::SummarizeSessionSparkApplicationStagesResponse> {
+            (*self.0.stub)
+                .summarize_session_spark_application_stages(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::SummarizeSessionSparkApplicationStagesRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SummarizeSessionSparkApplicationStagesRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_ids][crate::model::SummarizeSessionSparkApplicationStagesRequest::stage_ids].
+        pub fn set_stage_ids<T, V>(mut self, v: T) -> Self
+        where
+            T: std::iter::IntoIterator<Item = V>,
+            V: std::convert::Into<i64>,
+        {
+            use std::iter::Iterator;
+            self.0.request.stage_ids = v.into_iter().map(|i| i.into()).collect();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SummarizeSessionSparkApplicationStages {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::summarize_session_spark_application_stage_attempt_tasks][crate::client::SessionController::summarize_session_spark_application_stage_attempt_tasks] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::SummarizeSessionSparkApplicationStageAttemptTasks;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SummarizeSessionSparkApplicationStageAttemptTasks {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SummarizeSessionSparkApplicationStageAttemptTasks(
+        RequestBuilder<crate::model::SummarizeSessionSparkApplicationStageAttemptTasksRequest>,
+    );
+
+    impl SummarizeSessionSparkApplicationStageAttemptTasks {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::SummarizeSessionSparkApplicationStageAttemptTasksRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::SummarizeSessionSparkApplicationStageAttemptTasksResponse>
+        {
+            (*self.0.stub)
+                .summarize_session_spark_application_stage_attempt_tasks(
+                    self.0.request,
+                    self.0.options,
+                )
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::SummarizeSessionSparkApplicationStageAttemptTasksRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SummarizeSessionSparkApplicationStageAttemptTasksRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_id][crate::model::SummarizeSessionSparkApplicationStageAttemptTasksRequest::stage_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.stage_id = v.into();
+            self
+        }
+
+        /// Sets the value of [stage_attempt_id][crate::model::SummarizeSessionSparkApplicationStageAttemptTasksRequest::stage_attempt_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_stage_attempt_id<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.stage_attempt_id = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SummarizeSessionSparkApplicationStageAttemptTasks {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::summarize_session_spark_application_executors][crate::client::SessionController::summarize_session_spark_application_executors] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::SummarizeSessionSparkApplicationExecutors;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SummarizeSessionSparkApplicationExecutors {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SummarizeSessionSparkApplicationExecutors(
+        RequestBuilder<crate::model::SummarizeSessionSparkApplicationExecutorsRequest>,
+    );
+
+    impl SummarizeSessionSparkApplicationExecutors {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::SummarizeSessionSparkApplicationExecutorsRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::SummarizeSessionSparkApplicationExecutorsResponse> {
+            (*self.0.stub)
+                .summarize_session_spark_application_executors(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::SummarizeSessionSparkApplicationExecutorsRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SummarizeSessionSparkApplicationExecutorsRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SummarizeSessionSparkApplicationExecutors {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::search_session_spark_application_native_sql_queries][crate::client::SessionController::search_session_spark_application_native_sql_queries] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::SearchSessionSparkApplicationNativeSqlQueries;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    /// use google_cloud_gax::paginator::ItemPaginator;
+    ///
+    /// let builder = prepare_request_builder();
+    /// let mut items = builder.by_item();
+    /// while let Some(result) = items.next().await {
+    ///   let item = result?;
+    /// }
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> SearchSessionSparkApplicationNativeSqlQueries {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct SearchSessionSparkApplicationNativeSqlQueries(
+        RequestBuilder<crate::model::SearchSessionSparkApplicationNativeSqlQueriesRequest>,
+    );
+
+    impl SearchSessionSparkApplicationNativeSqlQueries {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::SearchSessionSparkApplicationNativeSqlQueriesRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::SearchSessionSparkApplicationNativeSqlQueriesResponse> {
+            (*self.0.stub)
+                .search_session_spark_application_native_sql_queries(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Streams each page in the collection.
+        pub fn by_page(
+            self,
+        ) -> impl google_cloud_gax::paginator::Paginator<
+            crate::model::SearchSessionSparkApplicationNativeSqlQueriesResponse,
+            crate::Error,
+        > {
+            use std::clone::Clone;
+            let token = self.0.request.page_token.clone();
+            let execute = move |token: String| {
+                let mut builder = self.clone();
+                builder.0.request = builder.0.request.set_page_token(token);
+                builder.send()
+            };
+            google_cloud_gax::paginator::internal::new_paginator(token, execute)
+        }
+
+        /// Streams each item in the collection.
+        pub fn by_item(
+            self,
+        ) -> impl google_cloud_gax::paginator::ItemPaginator<
+            crate::model::SearchSessionSparkApplicationNativeSqlQueriesResponse,
+            crate::Error,
+        > {
+            use google_cloud_gax::paginator::Paginator;
+            self.by_page().items()
+        }
+
+        /// Sets the value of [name][crate::model::SearchSessionSparkApplicationNativeSqlQueriesRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::SearchSessionSparkApplicationNativeSqlQueriesRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [page_size][crate::model::SearchSessionSparkApplicationNativeSqlQueriesRequest::page_size].
+        pub fn set_page_size<T: Into<i32>>(mut self, v: T) -> Self {
+            self.0.request.page_size = v.into();
+            self
+        }
+
+        /// Sets the value of [page_token][crate::model::SearchSessionSparkApplicationNativeSqlQueriesRequest::page_token].
+        pub fn set_page_token<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.page_token = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for SearchSessionSparkApplicationNativeSqlQueries {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::access_session_spark_application_native_sql_query][crate::client::SessionController::access_session_spark_application_native_sql_query] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::AccessSessionSparkApplicationNativeSqlQuery;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> AccessSessionSparkApplicationNativeSqlQuery {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct AccessSessionSparkApplicationNativeSqlQuery(
+        RequestBuilder<crate::model::AccessSessionSparkApplicationNativeSqlQueryRequest>,
+    );
+
+    impl AccessSessionSparkApplicationNativeSqlQuery {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::AccessSessionSparkApplicationNativeSqlQueryRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::AccessSessionSparkApplicationNativeSqlQueryResponse> {
+            (*self.0.stub)
+                .access_session_spark_application_native_sql_query(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::AccessSessionSparkApplicationNativeSqlQueryRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::AccessSessionSparkApplicationNativeSqlQueryRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+
+        /// Sets the value of [execution_id][crate::model::AccessSessionSparkApplicationNativeSqlQueryRequest::execution_id].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_execution_id<T: Into<i64>>(mut self, v: T) -> Self {
+            self.0.request.execution_id = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for AccessSessionSparkApplicationNativeSqlQuery {
+        fn request_options(&mut self) -> &mut crate::RequestOptions {
+            &mut self.0.options
+        }
+    }
+
+    /// The request builder for [SessionController::access_session_spark_application_native_build_info][crate::client::SessionController::access_session_spark_application_native_build_info] calls.
+    ///
+    /// # Example
+    /// ```
+    /// # use google_cloud_dataproc_v1::builder::session_controller::AccessSessionSparkApplicationNativeBuildInfo;
+    /// # async fn sample() -> google_cloud_dataproc_v1::Result<()> {
+    ///
+    /// let builder = prepare_request_builder();
+    /// let response = builder.send().await?;
+    /// # Ok(()) }
+    ///
+    /// fn prepare_request_builder() -> AccessSessionSparkApplicationNativeBuildInfo {
+    ///   # panic!();
+    ///   // ... details omitted ...
+    /// }
+    /// ```
+    #[derive(Clone, Debug)]
+    pub struct AccessSessionSparkApplicationNativeBuildInfo(
+        RequestBuilder<crate::model::AccessSessionSparkApplicationNativeBuildInfoRequest>,
+    );
+
+    impl AccessSessionSparkApplicationNativeBuildInfo {
+        pub(crate) fn new(
+            stub: std::sync::Arc<dyn super::super::stub::dynamic::SessionController>,
+        ) -> Self {
+            Self(RequestBuilder::new(stub))
+        }
+
+        /// Sets the full request, replacing any prior values.
+        pub fn with_request<
+            V: Into<crate::model::AccessSessionSparkApplicationNativeBuildInfoRequest>,
+        >(
+            mut self,
+            v: V,
+        ) -> Self {
+            self.0.request = v.into();
+            self
+        }
+
+        /// Sets all the options, replacing any prior values.
+        pub fn with_options<V: Into<crate::RequestOptions>>(mut self, v: V) -> Self {
+            self.0.options = v.into();
+            self
+        }
+
+        /// Sends the request.
+        pub async fn send(
+            self,
+        ) -> Result<crate::model::AccessSessionSparkApplicationNativeBuildInfoResponse> {
+            (*self.0.stub)
+                .access_session_spark_application_native_build_info(self.0.request, self.0.options)
+                .await
+                .map(crate::Response::into_body)
+        }
+
+        /// Sets the value of [name][crate::model::AccessSessionSparkApplicationNativeBuildInfoRequest::name].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_name<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.name = v.into();
+            self
+        }
+
+        /// Sets the value of [parent][crate::model::AccessSessionSparkApplicationNativeBuildInfoRequest::parent].
+        ///
+        /// This is a **required** field for requests.
+        pub fn set_parent<T: Into<std::string::String>>(mut self, v: T) -> Self {
+            self.0.request.parent = v.into();
+            self
+        }
+    }
+
+    #[doc(hidden)]
+    impl crate::RequestBuilder for AccessSessionSparkApplicationNativeBuildInfo {
         fn request_options(&mut self) -> &mut crate::RequestOptions {
             &mut self.0.options
         }

@@ -42,7 +42,7 @@ impl<T> super::stub::Firestore for Firestore<T>
 where
     T: super::stub::Firestore + std::fmt::Debug + Send + Sync,
 {
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_firestore::tracing", level = tracing::Level::DEBUG, ret)]
     async fn get_document(
         &self,
         req: crate::model::GetDocumentRequest,
@@ -56,7 +56,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_firestore::tracing", level = tracing::Level::DEBUG, ret)]
     async fn list_documents(
         &self,
         req: crate::model::ListDocumentsRequest,
@@ -70,7 +70,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_firestore::tracing", level = tracing::Level::DEBUG, ret)]
     async fn update_document(
         &self,
         req: crate::model::UpdateDocumentRequest,
@@ -84,7 +84,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_firestore::tracing", level = tracing::Level::DEBUG, ret)]
     async fn delete_document(
         &self,
         req: crate::model::DeleteDocumentRequest,
@@ -107,7 +107,7 @@ where
         self.inner.batch_get_documents(req, options).await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_firestore::tracing", level = tracing::Level::DEBUG, ret)]
     async fn begin_transaction(
         &self,
         req: crate::model::BeginTransactionRequest,
@@ -121,7 +121,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_firestore::tracing", level = tracing::Level::DEBUG, ret)]
     async fn commit(
         &self,
         req: crate::model::CommitRequest,
@@ -135,7 +135,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_firestore::tracing", level = tracing::Level::DEBUG, ret)]
     async fn rollback(
         &self,
         req: crate::model::RollbackRequest,
@@ -167,7 +167,7 @@ where
         self.inner.run_aggregation_query(req, options).await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_firestore::tracing", level = tracing::Level::DEBUG, ret)]
     async fn partition_query(
         &self,
         req: crate::model::PartitionQueryRequest,
@@ -201,7 +201,7 @@ where
         self.inner.listen(options)
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_firestore::tracing", level = tracing::Level::DEBUG, ret)]
     async fn list_collection_ids(
         &self,
         req: crate::model::ListCollectionIdsRequest,
@@ -215,7 +215,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_firestore::tracing", level = tracing::Level::DEBUG, ret)]
     async fn batch_write(
         &self,
         req: crate::model::BatchWriteRequest,
@@ -229,7 +229,7 @@ where
         pending.await
     }
 
-    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    #[tracing::instrument(target = "google_cloud_firestore::tracing", level = tracing::Level::DEBUG, ret)]
     async fn create_document(
         &self,
         req: crate::model::CreateDocumentRequest,

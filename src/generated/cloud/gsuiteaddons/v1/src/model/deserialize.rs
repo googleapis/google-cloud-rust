@@ -1745,6 +1745,7 @@ impl<'de> serde::de::Deserialize<'de> for super::InteractiveFeatureConfig {
             __app_commands,
             __url_patterns,
             __allowlisted_testing_principals,
+            __agentic_config,
             Unknown(std::string::String),
         }
         impl<'de> serde::de::Deserialize<'de> for __FieldTag {
@@ -1783,6 +1784,8 @@ impl<'de> serde::de::Deserialize<'de> for super::InteractiveFeatureConfig {
                             "allowlisted_testing_principals" => {
                                 Ok(__FieldTag::__allowlisted_testing_principals)
                             }
+                            "agenticConfig" => Ok(__FieldTag::__agentic_config),
+                            "agentic_config" => Ok(__FieldTag::__agentic_config),
                             _ => Ok(__FieldTag::Unknown(value.to_string())),
                         }
                     }
@@ -1850,6 +1853,15 @@ impl<'de> serde::de::Deserialize<'de> for super::InteractiveFeatureConfig {
                                 ));
                             }
                             result.allowlisted_testing_principals = map.next_value::<std::option::Option<std::vec::Vec<std::string::String>>>()?.unwrap_or_default();
+                        }
+                        __FieldTag::__agentic_config => {
+                            if !fields.insert(__FieldTag::__agentic_config) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for agentic_config",
+                                ));
+                            }
+                            result.agentic_config = map
+                                .next_value::<std::option::Option<crate::model::AgenticConfig>>()?;
                         }
                         __FieldTag::Unknown(key) => {
                             let value = map.next_value::<serde_json::Value>()?;
@@ -2912,6 +2924,87 @@ impl<'de> serde::de::Deserialize<'de> for super::UrlPattern {
                             }
                             result.path_prefix = map
                                 .next_value::<std::option::Option<std::string::String>>()?
+                                .unwrap_or_default();
+                        }
+                        __FieldTag::Unknown(key) => {
+                            let value = map.next_value::<serde_json::Value>()?;
+                            result._unknown_fields.insert(key, value);
+                        }
+                    }
+                }
+                std::result::Result::Ok(result)
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+#[doc(hidden)]
+impl<'de> serde::de::Deserialize<'de> for super::AgenticConfig {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[allow(non_camel_case_types)]
+        #[doc(hidden)]
+        #[derive(PartialEq, Eq, Hash)]
+        enum __FieldTag {
+            __is_agentic,
+            Unknown(std::string::String),
+        }
+        impl<'de> serde::de::Deserialize<'de> for __FieldTag {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct Visitor;
+                impl<'de> serde::de::Visitor<'de> for Visitor {
+                    type Value = __FieldTag;
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        formatter.write_str("a field name for AgenticConfig")
+                    }
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        use std::result::Result::Ok;
+                        use std::string::ToString;
+                        match value {
+                            "isAgentic" => Ok(__FieldTag::__is_agentic),
+                            "is_agentic" => Ok(__FieldTag::__is_agentic),
+                            _ => Ok(__FieldTag::Unknown(value.to_string())),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(Visitor)
+            }
+        }
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = super::AgenticConfig;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("struct AgenticConfig")
+            }
+            fn visit_map<A>(self, mut map: A) -> std::result::Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[allow(unused_imports)]
+                use serde::de::Error;
+                use std::option::Option::Some;
+                let mut fields = std::collections::HashSet::new();
+                let mut result = Self::Value::new();
+                while let Some(tag) = map.next_key::<__FieldTag>()? {
+                    #[allow(clippy::match_single_binding)]
+                    match tag {
+                        __FieldTag::__is_agentic => {
+                            if !fields.insert(__FieldTag::__is_agentic) {
+                                return std::result::Result::Err(A::Error::duplicate_field(
+                                    "multiple values for is_agentic",
+                                ));
+                            }
+                            result.is_agentic = map
+                                .next_value::<std::option::Option<bool>>()?
                                 .unwrap_or_default();
                         }
                         __FieldTag::Unknown(key) => {

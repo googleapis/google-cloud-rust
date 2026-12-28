@@ -147,6 +147,8 @@ impl std::fmt::Debug for super::Dataset {
             "default_encryption_configuration",
             &self.default_encryption_configuration,
         );
+        debug_struct.field("replicas", &self.replicas);
+        debug_struct.field("failover_reservation_id", &self.failover_reservation_id);
         debug_struct.field("satisfies_pzs", &self.satisfies_pzs);
         debug_struct.field("satisfies_pzi", &self.satisfies_pzi);
         debug_struct.field("r#type", &self.r#type);
@@ -192,6 +194,39 @@ impl std::fmt::Debug for super::LinkedDatasetSource {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug_struct = f.debug_struct("LinkedDatasetSource");
         debug_struct.field("source_dataset", &self.source_dataset);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::Replica {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("Replica");
+        debug_struct.field("id", &self.id);
+        debug_struct.field("location", &self.location);
+        debug_struct.field("primary_assignment_time", &self.primary_assignment_time);
+        debug_struct.field(
+            "primary_assignment_completion_time",
+            &self.primary_assignment_completion_time,
+        );
+        debug_struct.field("replica_state", &self.replica_state);
+        debug_struct.field("creation_time", &self.creation_time);
+        debug_struct.field("backfill_completion_time", &self.backfill_completion_time);
+        debug_struct.field("failover_reservation_uri", &self.failover_reservation_uri);
+        debug_struct.field("replica_options", &self.replica_options);
+        if !self._unknown_fields.is_empty() {
+            debug_struct.field("_unknown_fields", &self._unknown_fields);
+        }
+        debug_struct.finish()
+    }
+}
+
+impl std::fmt::Debug for super::replica::ReplicaOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug_struct = f.debug_struct("ReplicaOptions");
+        debug_struct.field("default_kms_key_name", &self.default_kms_key_name);
         if !self._unknown_fields.is_empty() {
             debug_struct.field("_unknown_fields", &self._unknown_fields);
         }

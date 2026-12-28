@@ -35,6 +35,7 @@ use crate::request_id::RequestIdCreator;
 use crate::request_id_interceptor::{REQUEST_ID_HEADER, SpannerRequestIdInterceptor};
 use crate::server_streaming::builder;
 use gaxi::attempt_interceptor::AttemptInterceptor;
+use gaxi::grpc::Client as GrpcClient;
 use gaxi::options::{ClientConfig, Credentials};
 use google_cloud_auth::credentials::anonymous;
 use google_cloud_gax::client_builder::ClientBuilder as GaxClientBuilder;
@@ -72,18 +73,23 @@ use opentelemetry::metrics::MeterProvider;
 /// [Spanner]: https://docs.cloud.google.com/spanner/docs
 #[derive(Clone, Debug)]
 pub struct Spanner {
+    inner: Arc<SpannerInner>,
+}
+
+#[derive(Debug)]
+struct SpannerInner {
     channel_pool: ChannelPool,
-    pub(crate) config: ClientConfig,
-    pub(crate) is_emulator: bool,
-    pub(crate) is_stub: bool,
-    pub(crate) instance_type: InstanceType,
-    pub(crate) request_id_creator: Arc<RequestIdCreator>,
+    config: ClientConfig,
+    is_emulator: bool,
+    is_stub: bool,
+    instance_type: InstanceType,
+    request_id_creator: RequestIdCreator,
     #[cfg(feature = "builtin-metrics")]
-    pub(crate) export_builtin_metrics_to_cloud_monitoring: Option<bool>,
+    export_builtin_metrics_to_cloud_monitoring: Option<bool>,
     #[cfg(feature = "_internal-metrics")]
-    pub(crate) export_builtin_metrics_to_custom_provider: Option<bool>,
+    export_builtin_metrics_to_custom_provider: Option<bool>,
     #[cfg(feature = "_internal-metrics")]
-    pub(crate) meter_provider: Option<SharedMeterProvider>,
+    meter_provider: Option<SharedMeterProvider>,
 }
 
 /// A factory for constructing `Spanner` clients.
@@ -95,7 +101,7 @@ impl google_cloud_gax::client_builder::internal::ClientFactory for Factory {
     type Credentials = Credentials;
 
     async fn build(self, mut config: ClientConfig) -> ClientBuilderResult<Self::Client> {
-        let is_emulator = detect_and_configure_emulator(&mut config);
+        let is_emulator = detect_and_configure_emulator(&mut config)?;
 
         let is_plaintext = config
             .endpoint
@@ -136,18 +142,20 @@ impl google_cloud_gax::client_builder::internal::ClientFactory for Factory {
             extract_metrics_config(&config.extensions);
 
         Ok(Spanner {
-            channel_pool,
-            config,
-            is_emulator,
-            is_stub: false,
-            instance_type,
-            request_id_creator: Arc::new(RequestIdCreator::new()),
-            #[cfg(feature = "builtin-metrics")]
-            export_builtin_metrics_to_cloud_monitoring,
-            #[cfg(feature = "_internal-metrics")]
-            export_builtin_metrics_to_custom_provider,
-            #[cfg(feature = "_internal-metrics")]
-            meter_provider,
+            inner: Arc::new(SpannerInner {
+                channel_pool,
+                config,
+                is_emulator,
+                is_stub: false,
+                instance_type,
+                request_id_creator: RequestIdCreator::new(),
+                #[cfg(feature = "builtin-metrics")]
+                export_builtin_metrics_to_cloud_monitoring,
+                #[cfg(feature = "_internal-metrics")]
+                export_builtin_metrics_to_custom_provider,
+                #[cfg(feature = "_internal-metrics")]
+                meter_provider,
+            }),
         })
     }
 }
@@ -188,6 +196,9 @@ pub trait SpannerBuilderExt: sealed::SpannerBuilderExt {
     /// By default, the client uses a dynamic channel pool ([`DynamicChannelPoolConfig`])
     /// starting with 4 channels and scaling up to 256 channels based on RPC concurrency and error feedback.
     /// When connecting to the Spanner emulator, the client defaults to a static pool with 1 channel.
+    ///
+    /// Note that the `SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL` and `SPANNER_NUM_CHANNELS`
+    /// environment variables take higher precedence than this method.
     fn with_channel_pool(self, pool_config: impl Into<ChannelPoolConfig>) -> Self;
 
     /// Sets the target [`InstanceType`] (`Cloud` vs `Omni`) for the Spanner client.
@@ -332,10 +343,10 @@ pub trait SpannerBuilderExt: sealed::SpannerBuilderExt {
     /// # Default & Environment Overrides
     ///
     /// - **Cloud Spanner**: Defaults to `true`. Export to Google Cloud Monitoring can also
-    ///   be disabled by setting the environment variable `SPANNER_DISABLE_BUILTIN_METRICS=true`.
-    ///   When explicitly configured via this method, the programmatic setting overrides
-    ///   `SPANNER_DISABLE_BUILTIN_METRICS`, except where Cloud Monitoring export is
-    ///   automatically disabled below.
+    ///   be controlled by setting the `SPANNER_DISABLE_BUILTIN_METRICS` environment variable
+    ///   (e.g., `true`/`1` to disable, `false`/`0` to enable). When set,
+    ///   `SPANNER_DISABLE_BUILTIN_METRICS` takes higher precedence than this method, except
+    ///   where Cloud Monitoring export is automatically disabled below.
     ///
     /// - **Automatic Disabling**: Cloud Monitoring export is never enabled for Spanner Omni
     ///   instances, when connecting to the Spanner emulator, for clients created via
@@ -394,7 +405,78 @@ impl SpannerBuilderExt for ClientBuilder {
     }
 }
 
-fn parse_emulator_endpoint(endpoint: &str) -> Cow<'_, str> {
+fn parse_emulator_host(raw: &str) -> ClientBuilderResult<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(BuilderError::transport(
+            "SPANNER_EMULATOR_HOST cannot be empty",
+        ));
+    }
+
+    let normalized = if let Some((scheme, rest)) = trimmed.split_once("://") {
+        if !scheme.eq_ignore_ascii_case("http") {
+            return Err(BuilderError::transport(format!(
+                "SPANNER_EMULATOR_HOST must use http:// or no scheme, got scheme `{scheme}`"
+            )));
+        }
+        if rest.starts_with('/') {
+            return Err(BuilderError::transport(format!(
+                "invalid SPANNER_EMULATOR_HOST `{raw}`: missing host"
+            )));
+        }
+        format!("http://{}", rest.trim_end_matches('/'))
+    } else {
+        if trimmed.starts_with('/') {
+            return Err(BuilderError::transport(format!(
+                "invalid SPANNER_EMULATOR_HOST `{raw}`: missing host"
+            )));
+        }
+        let host_port = trimmed.trim_end_matches('/');
+        if host_port.is_empty() {
+            return Err(BuilderError::transport(
+                "SPANNER_EMULATOR_HOST cannot be empty",
+            ));
+        }
+        format!("http://{host_port}")
+    };
+
+    if normalized.bytes().any(|b| b.is_ascii_whitespace()) {
+        return Err(BuilderError::transport(format!(
+            "invalid SPANNER_EMULATOR_HOST `{raw}`: contains whitespace"
+        )));
+    }
+
+    let parsed = Url::parse(&normalized).map_err(|e| {
+        BuilderError::transport(format!("invalid SPANNER_EMULATOR_HOST `{raw}`: {e}"))
+    })?;
+    if parsed.scheme() != "http"
+        || !parsed.has_host()
+        || parsed.host_str().is_none_or(str::is_empty)
+        || parsed.path() != "/"
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+        || parsed.port() == Some(0)
+    {
+        return Err(BuilderError::transport(format!(
+            "invalid SPANNER_EMULATOR_HOST `{raw}`"
+        )));
+    }
+
+    let uri: http::Uri = normalized.parse().map_err(|e| {
+        BuilderError::transport(format!("invalid SPANNER_EMULATOR_HOST `{raw}`: {e}"))
+    })?;
+    if uri.authority().is_none() {
+        return Err(BuilderError::transport(format!(
+            "invalid SPANNER_EMULATOR_HOST `{raw}`: missing authority"
+        )));
+    }
+
+    Ok(normalized)
+}
+
+fn normalize_admin_endpoint(endpoint: &str) -> Cow<'_, str> {
     let endpoint =
         endpoint.trim_matches(|character: char| character.is_whitespace() || character == '/');
     if endpoint.is_empty() {
@@ -422,37 +504,41 @@ fn trim_configured_endpoint(config: &mut ClientConfig) {
     }
 }
 
-fn detect_and_configure_emulator(config: &mut ClientConfig) -> bool {
-    let Ok(endpoint) = env::var("SPANNER_EMULATOR_HOST") else {
-        trim_configured_endpoint(config);
-        return false;
-    };
-    detect_and_configure_emulator_from_host(config, &endpoint)
+fn detect_and_configure_emulator(config: &mut ClientConfig) -> ClientBuilderResult<bool> {
+    detect_and_configure_emulator_with(config, env::var("SPANNER_EMULATOR_HOST"))
 }
 
-fn detect_and_configure_emulator_from_host(config: &mut ClientConfig, emulator_host: &str) -> bool {
-    trim_configured_endpoint(config);
-
-    let emulator_endpoint = parse_emulator_endpoint(emulator_host);
-    if emulator_endpoint.is_empty() {
-        return false;
-    }
-
-    if let Some(configured_endpoint) = config.endpoint.as_deref() {
-        if parse_emulator_endpoint(configured_endpoint) != emulator_endpoint {
-            return false;
+fn detect_and_configure_emulator_with(
+    config: &mut ClientConfig,
+    env_value: std::result::Result<String, env::VarError>,
+) -> ClientBuilderResult<bool> {
+    match env_value {
+        Err(env::VarError::NotPresent) => {
+            trim_configured_endpoint(config);
+            Ok(false)
         }
-    } else {
-        config.endpoint = Some(emulator_endpoint.into_owned());
+        Err(env::VarError::NotUnicode(_)) => Err(BuilderError::transport(
+            "SPANNER_EMULATOR_HOST contains invalid UTF-8",
+        )),
+        Ok(endpoint) => detect_and_configure_emulator_from_host(config, &endpoint),
     }
+}
 
-    // The emulator does not require authentication; default to anonymous credentials
-    // if none were provided.
-    if config.cred.is_none() {
-        config.cred = Some(anonymous::Builder::new().build());
-    }
-
-    true
+fn detect_and_configure_emulator_from_host(
+    config: &mut ClientConfig,
+    emulator_host: &str,
+) -> ClientBuilderResult<bool> {
+    let emulator_endpoint = parse_emulator_host(emulator_host)?;
+    config.endpoint = Some(emulator_endpoint);
+    // Unconditionally use anonymous credentials with no universe-domain affinity
+    // so real tokens are never sent over plaintext HTTP and non-GDU environments work.
+    config.cred = Some(anonymous::Builder::new().build());
+    config.universe_domain = None;
+    config.extensions.remove::<TlsConfig>();
+    config
+        .extensions
+        .remove::<gaxi::grpc::tonic::transport::ClientTlsConfig>();
+    Ok(true)
 }
 
 fn resolve_pool_config(
@@ -467,11 +553,24 @@ fn resolve_pool_config(
     )
 }
 
-fn is_truthy(val: &str) -> bool {
-    matches!(
-        val.trim().to_ascii_lowercase().as_str(),
-        "true" | "1" | "yes" | "on" | "t"
-    )
+fn extract_programmatic_pool_config(config: &mut ClientConfig) -> Option<ChannelPoolConfig> {
+    if let Some(pool_config) = config.extensions.remove::<ChannelPoolConfig>() {
+        return Some(Arc::unwrap_or_clone(pool_config));
+    }
+    if let Some(arc_config) = config.extensions.remove::<Arc<ChannelPoolConfig>>() {
+        return Some(Arc::unwrap_or_clone(Arc::unwrap_or_clone(arc_config)));
+    }
+    if let Some(static_config) = config.extensions.remove::<StaticChannelPoolConfig>() {
+        return Some(ChannelPoolConfig::Static(Arc::unwrap_or_clone(
+            static_config,
+        )));
+    }
+    if let Some(dynamic_config) = config.extensions.remove::<DynamicChannelPoolConfig>() {
+        return Some(ChannelPoolConfig::Dynamic(Arc::unwrap_or_clone(
+            dynamic_config,
+        )));
+    }
+    None
 }
 
 fn resolve_pool_config_with(
@@ -480,35 +579,13 @@ fn resolve_pool_config_with(
     num_channels_lookup: impl FnOnce() -> Option<String>,
     dynamic_pool_lookup: impl FnOnce() -> Option<String>,
 ) -> ClientBuilderResult<ChannelPoolConfig> {
-    if let Some(pool_config) = config.extensions.remove::<ChannelPoolConfig>() {
-        let pool_config = Arc::unwrap_or_clone(pool_config);
-        pool_config.validate().map_err(BuilderError::transport)?;
-        return Ok(pool_config);
-    }
-    if let Some(arc_config) = config.extensions.remove::<Arc<ChannelPoolConfig>>() {
-        let arc_config = Arc::unwrap_or_clone(arc_config);
-        let pool_config = Arc::unwrap_or_clone(arc_config);
-        pool_config.validate().map_err(BuilderError::transport)?;
-        return Ok(pool_config);
-    }
-    if let Some(static_config) = config.extensions.remove::<StaticChannelPoolConfig>() {
-        let static_config = Arc::unwrap_or_clone(static_config);
-        static_config.validate().map_err(BuilderError::transport)?;
-        return Ok(ChannelPoolConfig::Static(static_config));
-    }
-    if let Some(dynamic_config) = config.extensions.remove::<DynamicChannelPoolConfig>() {
-        let dynamic_config = Arc::unwrap_or_clone(dynamic_config);
-        dynamic_config.validate().map_err(BuilderError::transport)?;
-        return Ok(ChannelPoolConfig::Dynamic(dynamic_config));
-    }
-    let enable_dynamic = dynamic_pool_lookup()
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(is_truthy)
-        .unwrap_or(!is_emulator);
+    let programmatic = extract_programmatic_pool_config(config);
 
-    let num_channels = match num_channels_lookup() {
+    let env_dynamic = dynamic_pool_lookup()
+        .as_deref()
+        .and_then(crate::env::parse_bool_env);
+
+    let env_num_channels = match num_channels_lookup() {
         Some(value) => {
             let trimmed = value.trim();
             if trimmed.is_empty() {
@@ -520,26 +597,50 @@ fn resolve_pool_config_with(
         None => None,
     };
 
-    if enable_dynamic {
-        let mut dynamic_config = DynamicChannelPoolConfig::default();
-        if let Some(channels) = num_channels {
-            dynamic_config = dynamic_config
-                .with_initial_channels(channels)
-                .with_min_channels(channels);
+    let mut pool_config = match (env_dynamic, programmatic) {
+        (Some(true), Some(ChannelPoolConfig::Dynamic(dynamic_config))) => {
+            ChannelPoolConfig::Dynamic(dynamic_config)
         }
-        dynamic_config.validate().map_err(BuilderError::transport)?;
-        return Ok(ChannelPoolConfig::Dynamic(dynamic_config));
+        (Some(true), _) => ChannelPoolConfig::Dynamic(DynamicChannelPoolConfig::default()),
+        (Some(false), Some(ChannelPoolConfig::Static(static_config))) => {
+            ChannelPoolConfig::Static(static_config)
+        }
+        (Some(false), _) => {
+            if is_emulator {
+                ChannelPoolConfig::Static(StaticChannelPoolConfig::new(1))
+            } else {
+                ChannelPoolConfig::Static(StaticChannelPoolConfig::default())
+            }
+        }
+        (None, Some(programmatic_config)) => programmatic_config,
+        (None, None) => {
+            if is_emulator {
+                ChannelPoolConfig::Static(StaticChannelPoolConfig::new(1))
+            } else {
+                ChannelPoolConfig::Dynamic(DynamicChannelPoolConfig::default())
+            }
+        }
+    };
+
+    if let Some(channels) = env_num_channels {
+        match &mut pool_config {
+            ChannelPoolConfig::Static(static_config) => {
+                static_config.num_channels = channels;
+            }
+            ChannelPoolConfig::Dynamic(dynamic_config) => {
+                dynamic_config.initial_channels = channels;
+                dynamic_config.min_channels = channels;
+                if channels <= crate::channel_pool::MAX_SUPPORTED_CHANNELS
+                    && dynamic_config.max_channels < channels
+                {
+                    dynamic_config.max_channels = channels;
+                }
+            }
+        }
     }
 
-    if let Some(channels) = num_channels {
-        let static_config = StaticChannelPoolConfig::new(channels);
-        static_config.validate().map_err(BuilderError::transport)?;
-        return Ok(ChannelPoolConfig::Static(static_config));
-    }
-    if is_emulator {
-        return Ok(ChannelPoolConfig::Static(StaticChannelPoolConfig::new(1)));
-    }
-    Ok(ChannelPoolConfig::Static(StaticChannelPoolConfig::default()))
+    pool_config.validate().map_err(BuilderError::transport)?;
+    Ok(pool_config)
 }
 
 async fn create_channel_pool(
@@ -679,7 +780,7 @@ fn map_emulator_admin_endpoint(endpoint: &str, is_emulator: bool) -> Cow<'_, str
             endpoint.trim_matches(|character: char| character.is_whitespace() || character == '/'),
         );
     }
-    let parsed = parse_emulator_endpoint(endpoint);
+    let parsed = normalize_admin_endpoint(endpoint);
     if let Some(prefix) = parsed.strip_suffix(":9010") {
         return Cow::Owned(format!("{prefix}:9020"));
     }
@@ -712,9 +813,14 @@ impl Spanner {
     /// # }
     /// ```
     ///
-    /// The returned builder is pre-configured with standard defaults. It automatically
-    /// detects and connects to the Spanner emulator if the `SPANNER_EMULATOR_HOST`
-    /// environment variable is set.
+    /// The returned builder is pre-configured with standard defaults. When the
+    /// `SPANNER_EMULATOR_HOST` environment variable is set, the builder routes
+    /// requests to the emulator, unconditionally configures anonymous credentials
+    /// (bypassing universe-domain validation), and takes higher precedence than
+    /// programmatic `with_endpoint()`, `with_credentials()`,
+    /// `with_universe_domain()`, and `with_omni_tls()` settings. If
+    /// `SPANNER_EMULATOR_HOST` is set to an empty, malformed, or non-`http://`
+    /// value, `build()` returns an error.
     pub fn builder() -> ClientBuilder {
         new_builder(Factory)
     }
@@ -724,7 +830,7 @@ impl Spanner {
     /// This builder is automatically pre-configured with the same endpoints, credentials,
     /// and routing configurations as this `Spanner` instance.
     /// If configured to use the Emulator (via `SPANNER_EMULATOR_HOST`), it maps the gRPC endpoint port
-    /// (`9010`) to the REST admin port (`9020`).
+    /// (`9010`) to the REST admin port (`9020`) and configures anonymous credentials.
     pub fn database_admin_builder(&self) -> DatabaseAdminBuilder {
         self.configure_admin_builder(DatabaseAdmin::builder())
     }
@@ -734,7 +840,7 @@ impl Spanner {
     /// This builder is automatically pre-configured with the same endpoints, credentials,
     /// and routing configurations as this `Spanner` instance.
     /// If configured to use the Emulator (via `SPANNER_EMULATOR_HOST`), it maps the gRPC endpoint port
-    /// (`9010`) to the REST admin port (`9020`).
+    /// (`9010`) to the REST admin port (`9020`) and configures anonymous credentials.
     pub fn instance_admin_builder(&self) -> InstanceAdminBuilder {
         self.configure_admin_builder(InstanceAdmin::builder())
     }
@@ -746,14 +852,14 @@ impl Spanner {
     where
         C: Clone + From<Credentials>,
     {
-        if let Some(ref endpoint) = self.config.endpoint {
-            let ep = map_emulator_admin_endpoint(endpoint, self.is_emulator);
+        if let Some(ref endpoint) = self.inner.config.endpoint {
+            let ep = map_emulator_admin_endpoint(endpoint, self.is_emulator());
             builder = builder.with_endpoint(ep);
         }
-        if let Some(ref cred) = self.config.cred {
+        if let Some(ref cred) = self.inner.config.cred {
             builder = builder.with_credentials(cred.clone());
         }
-        if let Some(ref ud) = self.config.universe_domain {
+        if let Some(ref ud) = self.inner.config.universe_domain {
             builder = builder.with_universe_domain(ud.clone());
         }
         builder
@@ -787,7 +893,7 @@ impl Spanner {
     /// Returns the number of currently active channels in the client's channel pool.
     #[cfg(test)]
     pub(crate) fn active_channel_count(&self) -> usize {
-        self.channel_pool.active_channel_count()
+        self.inner.channel_pool.active_channel_count()
     }
 
     /// Creates a new client from the provided stub.
@@ -813,24 +919,30 @@ impl Spanner {
             ClientConfig::default(),
         );
         Self {
-            channel_pool,
-            config: ClientConfig::default(),
-            is_emulator: false,
-            is_stub: true,
-            instance_type: InstanceType::Cloud,
-            request_id_creator: Arc::new(RequestIdCreator::new()),
-            #[cfg(feature = "builtin-metrics")]
-            export_builtin_metrics_to_cloud_monitoring: None,
-            #[cfg(feature = "_internal-metrics")]
-            export_builtin_metrics_to_custom_provider: None,
-            #[cfg(feature = "_internal-metrics")]
-            meter_provider: None,
+            inner: Arc::new(SpannerInner {
+                channel_pool,
+                config: ClientConfig::default(),
+                is_emulator: false,
+                is_stub: true,
+                instance_type: InstanceType::Cloud,
+                request_id_creator: RequestIdCreator::new(),
+                #[cfg(feature = "builtin-metrics")]
+                export_builtin_metrics_to_cloud_monitoring: None,
+                #[cfg(feature = "_internal-metrics")]
+                export_builtin_metrics_to_custom_provider: None,
+                #[cfg(feature = "_internal-metrics")]
+                meter_provider: None,
+            }),
         }
+    }
+
+    pub(crate) fn config(&self) -> &ClientConfig {
+        &self.inner.config
     }
 
     #[cfg(feature = "builtin-metrics")]
     pub(crate) fn export_builtin_metrics_to_cloud_monitoring(&self) -> Option<bool> {
-        self.export_builtin_metrics_to_cloud_monitoring
+        self.inner.export_builtin_metrics_to_cloud_monitoring
     }
 
     #[cfg(all(feature = "_internal-metrics", not(feature = "builtin-metrics")))]
@@ -840,29 +952,29 @@ impl Spanner {
 
     #[cfg(feature = "_internal-metrics")]
     pub(crate) fn export_builtin_metrics_to_custom_provider(&self) -> Option<bool> {
-        self.export_builtin_metrics_to_custom_provider
+        self.inner.export_builtin_metrics_to_custom_provider
     }
 
     #[cfg(feature = "_internal-metrics")]
     pub(crate) fn meter_provider(&self) -> Option<SharedMeterProvider> {
-        self.meter_provider.clone()
+        self.inner.meter_provider.clone()
     }
 
     pub(crate) fn is_emulator(&self) -> bool {
-        self.is_emulator
+        self.inner.is_emulator
     }
 
     pub(crate) fn is_stub(&self) -> bool {
-        self.is_stub
+        self.inner.is_stub
     }
 
     pub(crate) fn instance_type(&self) -> InstanceType {
-        self.instance_type
+        self.inner.instance_type
     }
 
     #[cfg(test)]
     pub(crate) fn channel_pool(&self) -> &ChannelPool {
-        &self.channel_pool
+        &self.inner.channel_pool
     }
 
     /// Returns the default primary channel from the pool.
@@ -871,24 +983,26 @@ impl Spanner {
     /// fallback server connection before dynamic node routing is resolved, as well
     /// as in test stubs to access the underlying gRPC client.
     pub(crate) fn default_channel(&self) -> Option<Channel> {
-        self.channel_pool.default_channel()
+        self.inner.channel_pool.default_channel()
     }
 
     pub(crate) fn pick_channel(&self) -> ChannelLease {
-        self.channel_pool
+        self.inner
+            .channel_pool
             .pick_channel()
             .expect("channel pool must have active channels")
     }
 
     pub(crate) fn pick_channel_for_target(&self, target: &ChannelTarget<'_>) -> ChannelLease {
-        self.channel_pool
+        self.inner
+            .channel_pool
             .pick_channel_for_target(target)
             .expect("channel pool must have active channels")
     }
 
     /// Sets the multiplexed session name used for scale-up channel priming.
     pub(crate) fn set_prime_session(&self, session_name: String) {
-        self.channel_pool.set_prime_session(session_name);
+        self.inner.channel_pool.set_prime_session(session_name);
     }
 
     pub(crate) fn attach_request_id(
@@ -896,24 +1010,14 @@ impl Spanner {
         mut options: RequestOptions,
         channel_id: usize,
     ) -> RequestOptions {
-        let generate_header_value = || {
-            let header_value_string = self.request_id_creator.next_id_prefix(channel_id);
-            HeaderValue::try_from(header_value_string).ok()
-        };
-
         if let Some(headers) = options.get_extension_mut::<HeaderMap>() {
-            if let Entry::Vacant(entry) = headers.entry(&REQUEST_ID_HEADER)
-                && let Some(header_value) = generate_header_value()
-            {
-                entry.insert(header_value);
+            if let Entry::Vacant(entry) = headers.entry(&REQUEST_ID_HEADER) {
+                entry.insert(self.inner.request_id_creator.next_header_value(channel_id));
             }
             return options;
         }
 
-        let Some(header_value) = generate_header_value() else {
-            return options;
-        };
-
+        let header_value = self.inner.request_id_creator.next_header_value(channel_id);
         let mut headers = HeaderMap::with_capacity(DEFAULT_REQUEST_HEADERS_CAPACITY);
         headers.insert(REQUEST_ID_HEADER.clone(), header_value);
         options.insert_extension(headers)
@@ -1024,7 +1128,7 @@ impl Spanner {
 #[derive(Clone, Debug)]
 pub(crate) struct Channel {
     pub(crate) inner: GapicSpanner,
-    pub(crate) grpc_client: Option<gaxi::grpc::Client>,
+    pub(crate) grpc_client: Option<Arc<GrpcClient>>,
     pub(crate) channel_id: usize,
 }
 
@@ -1049,7 +1153,7 @@ impl Channel {
         let interceptor: Arc<dyn AttemptInterceptor> = request_id_interceptor;
 
         transport.inner.set_attempt_interceptor(interceptor);
-        let grpc_client = transport.inner.clone();
+        let grpc_client = Arc::new(transport.inner.clone());
 
         let inner = if tracing_enabled {
             GapicSpanner::from_stub(crate::generated::gapic_dataplane::tracing::Spanner::new(
@@ -1063,6 +1167,15 @@ impl Channel {
             grpc_client: Some(grpc_client),
             channel_id,
         })
+    }
+}
+
+#[cfg(test)]
+impl Spanner {
+    pub(crate) fn set_emulator_for_test(&mut self, is_emulator: bool) {
+        Arc::get_mut(&mut self.inner)
+            .expect("Spanner must not be shared when overriding emulator mode for test")
+            .is_emulator = is_emulator;
     }
 }
 
@@ -1106,10 +1219,20 @@ mod tests {
     use spanner_grpc_mock::{MockSpanner, start};
     use static_assertions::{assert_impl_all, assert_not_impl_any};
     use std::fmt::Debug;
+    use std::mem::size_of;
     use std::panic::{RefUnwindSafe, UnwindSafe};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::Duration;
+
+    #[test]
+    fn spanner_is_pointer_sized() {
+        assert_eq!(
+            size_of::<Spanner>(),
+            size_of::<usize>(),
+            "Spanner should stay a single Arc pointer"
+        );
+    }
 
     mockall::mock! {
         #[derive(Debug)]
@@ -2494,34 +2617,6 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn test_parse_emulator_endpoint() {
-        assert_eq!(
-            parse_emulator_endpoint("localhost:9010"),
-            "http://localhost:9010"
-        );
-        assert_eq!(
-            parse_emulator_endpoint("spanner-emulator:9010"),
-            "http://spanner-emulator:9010"
-        );
-        assert_eq!(
-            parse_emulator_endpoint("http://localhost:9010"),
-            "http://localhost:9010"
-        );
-        assert_eq!(
-            parse_emulator_endpoint("https://localhost:9010"),
-            "https://localhost:9010"
-        );
-        assert_eq!(
-            parse_emulator_endpoint("grpc://localhost:9010"),
-            "grpc://localhost:9010"
-        );
-        assert_eq!(
-            parse_emulator_endpoint("http_localhost:9010"),
-            "http://http_localhost:9010"
-        );
-    }
-
     #[tokio_test_no_panics]
     async fn attach_request_id_adds_header() {
         let mock = MockSpanner::new();
@@ -2549,11 +2644,11 @@ mod tests {
             .expect("should be valid ASCII");
         assert!(
             val.starts_with("1."),
-            "Request ID prefix should start with protocol version 1, got {val}"
+            "Request ID should start with protocol version 1, got {val}"
         );
         assert!(
-            val.ends_with('.'),
-            "Request ID prefix should end with a dot ready for AttemptInterceptor, got {val}"
+            val.ends_with(".1"),
+            "Request ID should end with initial attempt .1, got {val}"
         );
     }
 
@@ -2994,15 +3089,15 @@ mod tests {
             .expect("Failed to create DatabaseClient");
 
         assert!(
-            !db_client.o11y.is_enabled(),
+            !db_client.o11y().is_enabled(),
             "Observability should be disabled for built-in metrics on Cloud Spanner by default"
         );
         assert!(
-            db_client.o11y.caller_meter_provider.is_some(),
+            db_client.o11y().caller_meter_provider.is_some(),
             "caller_meter_provider should be preserved on the client"
         );
         assert_eq!(
-            db_client.o11y.metrics.len(),
+            db_client.o11y().metrics.len(),
             0,
             "Cloud Spanner default does not duplicate built-in metrics to caller provider"
         );
@@ -3061,11 +3156,11 @@ mod tests {
             .expect("Failed to create DatabaseClient");
 
         assert!(
-            db_client.o11y.is_enabled(),
+            db_client.o11y().is_enabled(),
             "Observability should be enabled when opting in to export built-in metrics"
         );
         assert_eq!(
-            db_client.o11y.metrics.len(),
+            db_client.o11y().metrics.len(),
             1,
             "expected 1 metrics sink for the custom provider"
         );
@@ -3123,11 +3218,11 @@ mod tests {
             .expect("Failed to create DatabaseClient");
 
         assert!(
-            db_client.o11y.is_enabled(),
+            db_client.o11y().is_enabled(),
             "Observability should be enabled on Omni by default when provider is supplied"
         );
         assert_eq!(
-            db_client.o11y.metrics.len(),
+            db_client.o11y().metrics.len(),
             1,
             "expected 1 metrics sink for Omni custom provider"
         );
@@ -3193,50 +3288,57 @@ mod tests {
     }
 
     #[test]
-    fn detect_and_configure_emulator_empty_host() {
+    fn detect_and_configure_emulator_empty_host_fails() {
         let mut config = ClientConfig::default();
-        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "");
-        assert!(
-            !is_emulator,
-            "empty emulator host should not be detected as emulator"
-        );
+        let err = detect_and_configure_emulator_from_host(&mut config, "")
+            .expect_err("empty emulator host must fail fast");
+        assert!(err.is_transport(), "expected transport error, got {err:?}");
         assert!(config.endpoint.is_none(), "endpoint should remain None");
         assert!(config.cred.is_none(), "credentials should remain None");
     }
 
-    #[test]
-    fn detect_and_configure_emulator_default_endpoint_and_credentials() {
+    #[tokio_test_no_panics]
+    async fn detect_and_configure_emulator_default_endpoint_and_credentials() {
         let mut config = ClientConfig::default();
-        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "localhost:9010");
+        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "localhost:9010")
+            .expect("valid emulator host must succeed");
         assert!(is_emulator, "emulator host should be detected as emulator");
         assert_eq!(
             config.endpoint.as_deref(),
             Some("http://localhost:9010"),
             "endpoint should be populated with emulator URL"
         );
-        assert!(
-            config.cred.is_some(),
-            "anonymous credentials should be automatically configured"
+        let cred = config
+            .cred
+            .as_ref()
+            .expect("anonymous credentials should be automatically configured");
+        assert_eq!(
+            cred.try_universe_domain()
+                .await
+                .expect("try_universe_domain"),
+            None,
+            "emulator credentials must have no universe domain affinity"
         );
     }
 
     #[test]
-    fn detect_and_configure_emulator_distinct_endpoint_not_emulator() {
+    fn detect_and_configure_emulator_overrides_distinct_endpoint() {
         let mut config = ClientConfig::default();
-        config.endpoint = Some("0.0.0.0:12345".to_string());
-        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "localhost:9010");
+        config.endpoint = Some("https://spanner.googleapis.com".to_string());
+        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "localhost:9010")
+            .expect("emulator host must succeed");
         assert!(
-            !is_emulator,
-            "distinct endpoint should not be marked as emulator"
+            is_emulator,
+            "SPANNER_EMULATOR_HOST must win over explicit endpoint"
         );
         assert_eq!(
             config.endpoint.as_deref(),
-            Some("0.0.0.0:12345"),
-            "distinct endpoint should not be overwritten"
+            Some("http://localhost:9010"),
+            "emulator host must overwrite distinct explicit endpoint"
         );
         assert!(
-            config.cred.is_none(),
-            "credentials should not be set for non-emulator endpoint"
+            config.cred.is_some(),
+            "anonymous credentials should be configured"
         );
     }
 
@@ -3244,15 +3346,16 @@ mod tests {
     fn detect_and_configure_emulator_matching_explicit_endpoint() {
         let mut config = ClientConfig::default();
         config.endpoint = Some("localhost:9010".to_string());
-        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "localhost:9010");
+        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "localhost:9010")
+            .expect("matching emulator host must succeed");
         assert!(
             is_emulator,
             "matching explicit endpoint should be marked as emulator"
         );
         assert_eq!(
             config.endpoint.as_deref(),
-            Some("localhost:9010"),
-            "explicit endpoint should be preserved"
+            Some("http://localhost:9010"),
+            "normalized emulator endpoint should be stored"
         );
         assert!(
             config.cred.is_some(),
@@ -3264,7 +3367,8 @@ mod tests {
     fn detect_and_configure_emulator_whitespace_host() {
         let mut config = ClientConfig::default();
         let is_emulator =
-            detect_and_configure_emulator_from_host(&mut config, "  localhost:9010  ");
+            detect_and_configure_emulator_from_host(&mut config, "  localhost:9010  ")
+                .expect("whitespace-padded emulator host must succeed");
         assert!(
             is_emulator,
             "whitespace-padded emulator host should be detected as emulator"
@@ -3281,13 +3385,11 @@ mod tests {
     }
 
     #[test]
-    fn detect_and_configure_emulator_whitespace_only_host() {
+    fn detect_and_configure_emulator_whitespace_only_host_fails() {
         let mut config = ClientConfig::default();
-        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "   \t\r\n  ");
-        assert!(
-            !is_emulator,
-            "whitespace-only emulator host should not be detected as emulator"
-        );
+        let err = detect_and_configure_emulator_from_host(&mut config, "   \t\r\n  ")
+            .expect_err("whitespace-only emulator host must fail fast");
+        assert!(err.is_transport(), "expected transport error, got {err:?}");
         assert!(config.endpoint.is_none(), "endpoint should remain None");
         assert!(config.cred.is_none(), "credentials should remain None");
     }
@@ -3296,15 +3398,13 @@ mod tests {
     fn detect_and_configure_emulator_whitespace_in_explicit_endpoint() {
         let mut config = ClientConfig::default();
         config.endpoint = Some("  localhost:9010  ".to_string());
-        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "localhost:9010");
-        assert!(
-            is_emulator,
-            "explicit endpoint with whitespace should match emulator"
-        );
+        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "localhost:9010")
+            .expect("emulator host must succeed");
+        assert!(is_emulator, "emulator must be configured");
         assert_eq!(
             config.endpoint.as_deref(),
-            Some("localhost:9010"),
-            "explicit endpoint should be trimmed of whitespace"
+            Some("http://localhost:9010"),
+            "normalized emulator endpoint should be configured"
         );
         assert!(
             config.cred.is_some(),
@@ -3317,15 +3417,13 @@ mod tests {
         let mut config = ClientConfig::default();
         config.endpoint = Some("  http://localhost:9010  ".to_string());
         let is_emulator =
-            detect_and_configure_emulator_from_host(&mut config, "  localhost:9010  ");
-        assert!(
-            is_emulator,
-            "matching endpoints with whitespace in both should be detected as emulator"
-        );
+            detect_and_configure_emulator_from_host(&mut config, "  localhost:9010  ")
+                .expect("emulator host must succeed");
+        assert!(is_emulator, "emulator must be configured");
         assert_eq!(
             config.endpoint.as_deref(),
             Some("http://localhost:9010"),
-            "explicit endpoint should be trimmed"
+            "emulator endpoint should be normalized"
         );
         assert!(
             config.cred.is_some(),
@@ -3334,59 +3432,86 @@ mod tests {
     }
 
     #[test]
-    fn detect_and_configure_emulator_distinct_endpoint_with_whitespace() {
+    fn detect_and_configure_emulator_overrides_distinct_endpoint_with_whitespace() {
         let mut config = ClientConfig::default();
         config.endpoint = Some("  0.0.0.0:12345  ".to_string());
-        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "localhost:9010");
+        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "localhost:9010")
+            .expect("emulator host must succeed");
         assert!(
-            !is_emulator,
-            "distinct endpoint should not be marked as emulator"
+            is_emulator,
+            "emulator host must win over explicit distinct endpoint"
         );
         assert_eq!(
             config.endpoint.as_deref(),
-            Some("0.0.0.0:12345"),
-            "distinct endpoint should be trimmed of whitespace"
+            Some("http://localhost:9010"),
+            "emulator endpoint must overwrite distinct explicit endpoint"
         );
         assert!(
-            config.cred.is_none(),
-            "credentials should not be set for non-emulator endpoint"
+            config.cred.is_some(),
+            "anonymous credentials should be configured"
         );
     }
 
     #[test]
-    fn parse_emulator_endpoint_table() {
+    fn parse_emulator_host_valid_cases() {
         let test_cases = [
             ("localhost:9010", "http://localhost:9010"),
             ("  localhost:9010  ", "http://localhost:9010"),
             ("spanner-emulator:9010", "http://spanner-emulator:9010"),
             ("  spanner-emulator:9010  ", "http://spanner-emulator:9010"),
             ("http://localhost:9010", "http://localhost:9010"),
-            ("  http://localhost:9010  ", "http://localhost:9010"),
-            ("https://localhost:9010", "https://localhost:9010"),
-            ("  https://localhost:9010  ", "https://localhost:9010"),
-            ("grpc://localhost:9010", "grpc://localhost:9010"),
-            ("  grpc://localhost:9010  ", "grpc://localhost:9010"),
+            ("  HTTP://localhost:9010  ", "http://localhost:9010"),
             ("http_localhost:9010", "http://http_localhost:9010"),
             ("  http_localhost:9010  ", "http://http_localhost:9010"),
             ("localhost:9010/", "http://localhost:9010"),
             ("  localhost:9010/  ", "http://localhost:9010"),
             ("http://localhost:9010/", "http://localhost:9010"),
             ("  http://localhost:9010/  ", "http://localhost:9010"),
-            ("https://localhost:9010/", "https://localhost:9010"),
-            ("  https://localhost:9010/  ", "https://localhost:9010"),
-            ("", ""),
-            ("   ", ""),
-            ("/", ""),
-            ("  ///  ", ""),
-            ("data:text/plain", "http://data:text/plain"),
-            ("mailto:user@example.com", "http://mailto:user@example.com"),
+            ("[::1]:9010", "http://[::1]:9010"),
+            ("http://[::1]:9010/", "http://[::1]:9010"),
         ];
 
         for (input, expected) in test_cases {
-            assert_eq!(
-                parse_emulator_endpoint(input),
-                expected,
-                "mismatch for endpoint input '{input}'"
+            let parsed = parse_emulator_host(input)
+                .unwrap_or_else(|e| panic!("expected '{input}' to parse, got {e:?}"));
+            assert_eq!(parsed, expected, "mismatch for endpoint input '{input}'");
+        }
+    }
+
+    #[test]
+    fn parse_emulator_host_invalid_cases() {
+        let invalid_cases = [
+            "",
+            "   ",
+            "/",
+            "  ///  ",
+            "https://localhost:9010",
+            "https://localhost:9010/",
+            "grpc://localhost:9010",
+            "ftp://localhost:9010",
+            "http://",
+            "http:///",
+            "http:///path",
+            ":9010",
+            "localhost:0",
+            "localhost:99999",
+            "data:text/plain",
+            "mailto:user@example.com",
+            "http://user:pass@localhost:9010",
+            "http://localhost:9010/path",
+            "http://localhost:9010/path/",
+            "localhost:9010/path",
+            "http://localhost:9010?q=1",
+            "http://localhost:9010#frag",
+            "bad host:9010",
+        ];
+
+        for input in invalid_cases {
+            let err = parse_emulator_host(input)
+                .expect_err(&format!("expected invalid emulator host '{input}' to fail"));
+            assert!(
+                err.is_transport(),
+                "expected transport error for '{input}', got {err:?}"
             );
         }
     }
@@ -3415,10 +3540,16 @@ mod tests {
         let mut config = ClientConfig::default();
         config.endpoint = Some("localhost:9010".to_string());
         let is_emulator =
-            detect_and_configure_emulator_from_host(&mut config, "http://localhost:9010");
+            detect_and_configure_emulator_from_host(&mut config, "http://localhost:9010")
+                .expect("emulator host must succeed");
         assert!(
             is_emulator,
             "raw endpoint should match emulator host with scheme"
+        );
+        assert_eq!(
+            config.endpoint.as_deref(),
+            Some("http://localhost:9010"),
+            "normalized emulator endpoint must be configured"
         );
 
         let mut config_with_slash_and_scheme = ClientConfig::default();
@@ -3426,7 +3557,8 @@ mod tests {
         let is_emulator_with_scheme = detect_and_configure_emulator_from_host(
             &mut config_with_slash_and_scheme,
             "localhost:9010",
-        );
+        )
+        .expect("emulator host must succeed");
         assert!(
             is_emulator_with_scheme,
             "endpoint with trailing slash and scheme should match raw emulator host"
@@ -3434,14 +3566,15 @@ mod tests {
         assert_eq!(
             config_with_slash_and_scheme.endpoint.as_deref(),
             Some("http://localhost:9010"),
-            "configured endpoint trailing slash should be trimmed in place"
+            "normalized emulator endpoint must be stored without trailing slash"
         );
     }
 
     #[test]
     fn detect_and_configure_emulator_trailing_slash_in_host() {
         let mut config = ClientConfig::default();
-        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "localhost:9010/");
+        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "localhost:9010/")
+            .expect("emulator host with trailing slash must succeed");
         assert!(
             is_emulator,
             "emulator host with trailing slash should be recognized"
@@ -3458,14 +3591,15 @@ mod tests {
     }
 
     #[test]
-    fn detect_and_configure_emulator_slash_only_host() {
+    fn detect_and_configure_emulator_slash_only_host_fails() {
         let slash_hosts = ["/", "///", "   /   ", "   ///   "];
         for slash_host in slash_hosts {
             let mut config = ClientConfig::default();
-            let is_emulator = detect_and_configure_emulator_from_host(&mut config, slash_host);
+            let err = detect_and_configure_emulator_from_host(&mut config, slash_host)
+                .expect_err(&format!("slash-only host '{slash_host}' must fail fast"));
             assert!(
-                !is_emulator,
-                "slash-only emulator host '{slash_host}' should not be detected as emulator"
+                err.is_transport(),
+                "expected transport error for '{slash_host}', got {err:?}"
             );
             assert!(
                 config.endpoint.is_none(),
@@ -3479,47 +3613,133 @@ mod tests {
     }
 
     #[test]
-    fn detect_and_configure_emulator_whitespace_only_explicit_endpoint() {
+    fn detect_and_configure_emulator_overrides_whitespace_only_explicit_endpoint() {
         let mut config = ClientConfig::default();
         config.endpoint = Some("   ".to_string());
-        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "localhost:9010");
+        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "localhost:9010")
+            .expect("emulator host must succeed");
         assert!(
-            !is_emulator,
-            "whitespace-only endpoint should not match emulator"
+            is_emulator,
+            "emulator host must win over whitespace-only explicit endpoint"
         );
         assert_eq!(
             config.endpoint.as_deref(),
-            Some(""),
-            "whitespace-only endpoint should be trimmed in place"
+            Some("http://localhost:9010"),
+            "emulator endpoint must overwrite whitespace-only explicit endpoint"
         );
-        assert!(
-            config.cred.is_none(),
-            "credentials should remain none for non-matching endpoint"
-        );
-    }
-
-    #[test]
-    fn detect_and_configure_emulator_preserves_explicit_credentials() {
-        let mut config = ClientConfig::default();
-        config.cred = Some(Anonymous::new().build());
-        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "localhost:9010");
-        assert!(is_emulator, "emulator should be detected");
         assert!(
             config.cred.is_some(),
-            "explicit credentials should be preserved"
+            "anonymous credentials should be configured"
+        );
+    }
+
+    #[tokio_test_no_panics]
+    async fn detect_and_configure_emulator_replaces_explicit_credentials() -> anyhow::Result<()> {
+        use google_cloud_auth::credentials::{
+            CacheableResource, Credentials, CredentialsProvider, EntityTag,
+        };
+        use google_cloud_auth::errors::CredentialsError;
+        use http::{Extensions as HttpExtensions, HeaderMap, HeaderValue};
+        use std::result::Result as StdResult;
+
+        #[derive(Debug)]
+        struct LeakTokenCredentials;
+
+        impl CredentialsProvider for LeakTokenCredentials {
+            async fn headers(
+                &self,
+                _extensions: HttpExtensions,
+            ) -> StdResult<CacheableResource<HeaderMap>, CredentialsError> {
+                let mut headers = HeaderMap::new();
+                headers.insert(
+                    http::header::AUTHORIZATION,
+                    HeaderValue::from_static("Bearer spanner-leak-token"),
+                );
+                Ok(CacheableResource::New {
+                    entity_tag: EntityTag::new(),
+                    data: headers,
+                })
+            }
+
+            async fn try_universe_domain(&self) -> StdResult<Option<String>, CredentialsError> {
+                Ok(Some("googleapis.com".to_string()))
+            }
+        }
+
+        let mut config = ClientConfig::default();
+        config.cred = Some(Credentials::from(LeakTokenCredentials));
+        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "localhost:9010")?;
+        assert!(is_emulator, "emulator should be detected");
+
+        let cred = config.cred.as_ref().expect("credentials should be set");
+        let CacheableResource::New {
+            data: headers,
+            entity_tag,
+        } = cred.headers(HttpExtensions::new()).await?
+        else {
+            unreachable!("first headers call must return New");
+        };
+        assert!(
+            headers.is_empty(),
+            "explicit bearer token must be stripped on emulator: {headers:?}"
+        );
+        let mut ext = HttpExtensions::new();
+        ext.insert(entity_tag);
+        assert!(
+            matches!(cred.headers(ext).await?, CacheableResource::NotModified),
+            "cached emulator headers call with matching EntityTag must return NotModified"
+        );
+        assert_eq!(
+            cred.try_universe_domain().await?,
+            None,
+            "emulator credentials must report no universe domain"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn detect_and_configure_emulator_clears_universe_domain_and_tls() {
+        let mut config = ClientConfig::default();
+        config.universe_domain = Some("tpc.example".to_string());
+        config.extensions.insert(TlsConfig::new());
+        config
+            .extensions
+            .insert(gaxi::grpc::tonic::transport::ClientTlsConfig::new().with_enabled_roots());
+
+        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "localhost:9010")
+            .expect("emulator host must succeed");
+        assert!(is_emulator);
+        assert!(config.universe_domain.is_none());
+        assert!(config.extensions.get::<TlsConfig>().is_none());
+        assert!(
+            config
+                .extensions
+                .get::<gaxi::grpc::tonic::transport::ClientTlsConfig>()
+                .is_none()
         );
     }
 
     #[test]
-    fn detect_and_configure_emulator_unset_env_trims_endpoint() {
+    fn detect_and_configure_emulator_with_env_var_states() {
         let mut config = ClientConfig::default();
         config.endpoint = Some("  https://spanner.googleapis.com/  ".to_string());
-        let _ = detect_and_configure_emulator(&mut config);
+        let is_emulator =
+            detect_and_configure_emulator_with(&mut config, Err(env::VarError::NotPresent))
+                .expect("NotPresent must succeed");
+        assert!(!is_emulator);
         assert_eq!(
             config.endpoint.as_deref(),
             Some("https://spanner.googleapis.com"),
             "configured endpoint should be trimmed of whitespace and trailing slash"
         );
+
+        let mut config_unicode = ClientConfig::default();
+        let err = detect_and_configure_emulator_with(
+            &mut config_unicode,
+            Err(env::VarError::NotUnicode(std::ffi::OsString::from("bad"))),
+        )
+        .expect_err("NotUnicode must fail fast");
+        assert!(err.is_transport(), "expected transport error, got {err:?}");
     }
 
     #[test]
@@ -3616,22 +3836,23 @@ mod tests {
     }
 
     #[test]
-    fn detect_and_configure_emulator_slash_only_configured_endpoint() {
+    fn detect_and_configure_emulator_overrides_slash_only_configured_endpoint() {
         let mut config = ClientConfig::default();
         config.endpoint = Some("/".to_string());
-        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "localhost:9010");
+        let is_emulator = detect_and_configure_emulator_from_host(&mut config, "localhost:9010")
+            .expect("emulator host must succeed");
         assert!(
-            !is_emulator,
-            "slash-only configured endpoint should not match emulator"
+            is_emulator,
+            "emulator host must win over slash-only configured endpoint"
         );
         assert_eq!(
             config.endpoint.as_deref(),
-            Some(""),
-            "slash-only endpoint should be trimmed in place to empty"
+            Some("http://localhost:9010"),
+            "emulator endpoint must overwrite slash-only explicit endpoint"
         );
         assert!(
-            config.cred.is_none(),
-            "anonymous credentials should not be configured for non-matching endpoint"
+            config.cred.is_some(),
+            "anonymous credentials should be configured"
         );
     }
 
@@ -3932,7 +4153,7 @@ mod tests {
 
         #[cfg(feature = "_internal-metrics")]
         assert!(
-            !database_client.o11y.is_enabled(),
+            !database_client.o11y().is_enabled(),
             "Stub client must disable built-in Cloud Monitoring metrics"
         );
 
@@ -4125,7 +4346,7 @@ mod tests {
             "error should indicate num_channels must be at least 1: {debug_error}"
         );
 
-        // Case 6: Extension override takes precedence over SPANNER_NUM_CHANNELS
+        // Case 6: SPANNER_NUM_CHANNELS overrides programmatic Static ChannelPoolConfig extension
         let mut config = ClientConfig::default();
         config
             .extensions
@@ -4134,14 +4355,14 @@ mod tests {
             }));
         let pool_config =
             resolve_pool_config_with(&mut config, false, || Some("2".to_string()), || None)
-                .expect("extension override should resolve");
+                .expect("SPANNER_NUM_CHANNELS override should resolve");
         assert_eq!(
             pool_config,
-            ChannelPoolConfig::Static(StaticChannelPoolConfig { num_channels: 10 }),
-            "extension override takes precedence over env var"
+            ChannelPoolConfig::Static(StaticChannelPoolConfig { num_channels: 2 }),
+            "SPANNER_NUM_CHANNELS takes precedence over programmatic static extension"
         );
 
-        // Case 7: Extension override takes precedence even if emulator is true
+        // Case 7: SPANNER_NUM_CHANNELS overrides programmatic extension even on emulator
         let mut config = ClientConfig::default();
         config
             .extensions
@@ -4150,11 +4371,26 @@ mod tests {
             }));
         let pool_config =
             resolve_pool_config_with(&mut config, true, || Some("2".to_string()), || None)
-                .expect("extension override should resolve even on emulator");
+                .expect("SPANNER_NUM_CHANNELS override should resolve even on emulator");
+        assert_eq!(
+            pool_config,
+            ChannelPoolConfig::Static(StaticChannelPoolConfig { num_channels: 2 }),
+            "SPANNER_NUM_CHANNELS takes precedence over programmatic extension on emulator"
+        );
+
+        // Case 7b: Programmatic extension takes precedence over emulator 1-channel default when env vars are unset
+        let mut config = ClientConfig::default();
+        config
+            .extensions
+            .insert(ChannelPoolConfig::Static(StaticChannelPoolConfig {
+                num_channels: 8,
+            }));
+        let pool_config = resolve_pool_config_with(&mut config, true, || None, || None)
+            .expect("programmatic extension should resolve on emulator when env vars unset");
         assert_eq!(
             pool_config,
             ChannelPoolConfig::Static(StaticChannelPoolConfig { num_channels: 8 }),
-            "extension override takes precedence over emulator default"
+            "programmatic extension takes precedence over emulator default when env vars are unset"
         );
 
         // Case 8: SPANNER_NUM_CHANNELS empty or whitespace string falls back to default
@@ -4190,7 +4426,7 @@ mod tests {
             "SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=true must enable dynamic pool even on emulator"
         );
 
-        // Case 9: Extension override with dynamic channel pool configuration
+        // Case 9: SPANNER_NUM_CHANNELS overrides programmatic Dynamic ChannelPoolConfig extension
         let mut config = ClientConfig::default();
         let dynamic_config = DynamicChannelPoolConfig::default();
         config
@@ -4198,52 +4434,56 @@ mod tests {
             .insert(ChannelPoolConfig::Dynamic(dynamic_config.clone()));
         let pool_config =
             resolve_pool_config_with(&mut config, false, || Some("2".to_string()), || None)
-                .expect("dynamic extension override should resolve");
+                .expect("SPANNER_NUM_CHANNELS override should resolve for dynamic extension");
         assert_eq!(
             pool_config,
-            ChannelPoolConfig::Dynamic(dynamic_config),
-            "dynamic extension override takes precedence over env var"
+            ChannelPoolConfig::Dynamic(
+                dynamic_config.with_initial_channels(2).with_min_channels(2)
+            ),
+            "SPANNER_NUM_CHANNELS takes precedence over dynamic extension"
         );
 
-        // Case 10: Extension override with StaticChannelPoolConfig directly
+        // Case 10: SPANNER_NUM_CHANNELS overrides StaticChannelPoolConfig struct extension
         let mut config = ClientConfig::default();
         config
             .extensions
             .insert(StaticChannelPoolConfig { num_channels: 6 });
         let pool_config =
             resolve_pool_config_with(&mut config, false, || Some("2".to_string()), || None)
-                .expect("static struct extension override should resolve");
+                .expect("SPANNER_NUM_CHANNELS override should resolve for static struct");
         assert_eq!(
             pool_config,
-            ChannelPoolConfig::Static(StaticChannelPoolConfig { num_channels: 6 }),
-            "static struct extension override takes precedence over env var"
+            ChannelPoolConfig::Static(StaticChannelPoolConfig { num_channels: 2 }),
+            "SPANNER_NUM_CHANNELS takes precedence over static struct extension"
         );
 
-        // Case 11: Extension override with DynamicChannelPoolConfig directly
+        // Case 11: SPANNER_NUM_CHANNELS overrides DynamicChannelPoolConfig struct extension
         let mut config = ClientConfig::default();
         let dynamic_config = DynamicChannelPoolConfig::default();
         config.extensions.insert(dynamic_config.clone());
         let pool_config =
             resolve_pool_config_with(&mut config, false, || Some("2".to_string()), || None)
-                .expect("dynamic struct extension override should resolve");
+                .expect("SPANNER_NUM_CHANNELS override should resolve for dynamic struct");
         assert_eq!(
             pool_config,
-            ChannelPoolConfig::Dynamic(dynamic_config),
-            "dynamic struct extension override takes precedence over env var"
+            ChannelPoolConfig::Dynamic(
+                dynamic_config.with_initial_channels(2).with_min_channels(2)
+            ),
+            "SPANNER_NUM_CHANNELS takes precedence over dynamic struct extension"
         );
 
-        // Case 12: Extension override with Arc<ChannelPoolConfig>
+        // Case 12: SPANNER_NUM_CHANNELS overrides Arc<ChannelPoolConfig> extension
         let mut config = ClientConfig::default();
         config.extensions.insert(Arc::new(ChannelPoolConfig::Static(
             StaticChannelPoolConfig { num_channels: 7 },
         )));
         let pool_config =
             resolve_pool_config_with(&mut config, false, || Some("2".to_string()), || None)
-                .expect("Arc<ChannelPoolConfig> extension override should resolve");
+                .expect("SPANNER_NUM_CHANNELS override should resolve for Arc<ChannelPoolConfig>");
         assert_eq!(
             pool_config,
-            ChannelPoolConfig::Static(StaticChannelPoolConfig { num_channels: 7 }),
-            "Arc<ChannelPoolConfig> extension override takes precedence over env var"
+            ChannelPoolConfig::Static(StaticChannelPoolConfig { num_channels: 2 }),
+            "SPANNER_NUM_CHANNELS takes precedence over Arc<ChannelPoolConfig> extension"
         );
 
         // Case 13: Invalid StaticChannelPoolConfig in extensions fails validation
@@ -4322,29 +4562,29 @@ mod tests {
             "SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=false should fall back to static pool"
         );
 
-        // Case 19: Programmatic static configuration takes precedence over SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=true
+        // Case 19: SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=true overrides programmatic static configuration
         let mut config = ClientConfig::default();
         config.extensions.insert(StaticChannelPoolConfig::new(2));
         let pool_config =
             resolve_pool_config_with(&mut config, false, || None, || Some("true".to_string()))
-                .expect("programmatic override should resolve");
+                .expect("env override should resolve");
         assert_eq!(
             pool_config,
-            ChannelPoolConfig::Static(StaticChannelPoolConfig { num_channels: 2 }),
-            "programmatic static config takes precedence over SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL"
+            ChannelPoolConfig::Dynamic(DynamicChannelPoolConfig::default()),
+            "SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=true takes precedence over programmatic static config"
         );
 
-        // Case 20: Programmatic dynamic configuration takes precedence over SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=false
+        // Case 20: SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=false overrides programmatic dynamic configuration
         let mut config = ClientConfig::default();
         let custom_dynamic = DynamicChannelPoolConfig::new().with_min_channels(2);
-        config.extensions.insert(custom_dynamic.clone());
+        config.extensions.insert(custom_dynamic);
         let pool_config =
             resolve_pool_config_with(&mut config, false, || None, || Some("false".to_string()))
-                .expect("programmatic dynamic override should resolve");
+                .expect("env override should resolve");
         assert_eq!(
             pool_config,
-            ChannelPoolConfig::Dynamic(custom_dynamic),
-            "programmatic dynamic config takes precedence over SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL"
+            ChannelPoolConfig::Static(StaticChannelPoolConfig::default()),
+            "SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=false takes precedence over programmatic dynamic config"
         );
 
         // Case 21: SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=true with SPANNER_NUM_CHANNELS=8
@@ -4426,6 +4666,147 @@ mod tests {
             debug_error.contains("min_channels must be at least 1"),
             "error should indicate invalid channels for dynamic pool: {debug_error}"
         );
+
+        // Case 26: SPANNER_NUM_CHANNELS raises max_channels on programmatic dynamic config when within MAX_SUPPORTED_CHANNELS
+        let mut config = ClientConfig::default();
+        let custom_dynamic = DynamicChannelPoolConfig::new()
+            .with_initial_channels(2)
+            .with_min_channels(2)
+            .with_max_channels(4);
+        config.extensions.insert(custom_dynamic);
+        let pool_config =
+            resolve_pool_config_with(&mut config, false, || Some("8".to_string()), || None)
+                .expect("SPANNER_NUM_CHANNELS=8 should adjust dynamic max_channels");
+        assert_eq!(
+            pool_config,
+            ChannelPoolConfig::Dynamic(
+                DynamicChannelPoolConfig::new()
+                    .with_initial_channels(8)
+                    .with_min_channels(8)
+                    .with_max_channels(8)
+            ),
+            "SPANNER_NUM_CHANNELS=8 must raise dynamic max_channels when programmatic max_channels was lower"
+        );
+
+        // Case 27: Invalid SPANNER_NUM_CHANNELS fails fast even when programmatic config is present
+        let mut config = ClientConfig::default();
+        config.extensions.insert(StaticChannelPoolConfig::new(2));
+        let error = resolve_pool_config_with(
+            &mut config,
+            false,
+            || Some("not_a_number".to_string()),
+            || None,
+        )
+        .expect_err("invalid SPANNER_NUM_CHANNELS must fail fast despite programmatic config");
+        assert!(
+            format!("{error:?}").contains("InvalidDigit"),
+            "error should indicate invalid integer: {error:?}"
+        );
+
+        // Case 28: SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=true preserves programmatic dynamic tuning
+        let mut config = ClientConfig::default();
+        let custom_dynamic = DynamicChannelPoolConfig::new()
+            .with_initial_channels(3)
+            .with_min_channels(3)
+            .with_max_channels(10);
+        config.extensions.insert(custom_dynamic.clone());
+        let pool_config =
+            resolve_pool_config_with(&mut config, false, || None, || Some("true".to_string()))
+                .expect("matching dynamic env + programmatic dynamic config should resolve");
+        assert_eq!(
+            pool_config,
+            ChannelPoolConfig::Dynamic(custom_dynamic),
+            "programmatic dynamic config tuning should be preserved when env selects dynamic"
+        );
+
+        // Case 29: SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL accepts explicit falsy values ("0", "no", "off", "f", "FALSE", "No ")
+        for falsy in ["0", "no", "off", "f", "FALSE", "No "] {
+            let mut config = ClientConfig::default();
+            config
+                .extensions
+                .insert(DynamicChannelPoolConfig::new().with_min_channels(2));
+            let pool_config =
+                resolve_pool_config_with(&mut config, false, || None, || Some(falsy.to_string()))
+                    .expect("explicit falsy value should resolve");
+            assert_eq!(
+                pool_config,
+                ChannelPoolConfig::Static(StaticChannelPoolConfig::default()),
+                "'{falsy}' must override programmatic dynamic pool with static pool"
+            );
+        }
+
+        // Case 30: Unrecognized SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL values are ignored
+        for unrecognized in ["enabled", "maybe", "not_a_bool"] {
+            let mut config = ClientConfig::default();
+            let custom_dynamic = DynamicChannelPoolConfig::new()
+                .with_min_channels(2)
+                .with_max_channels(10);
+            config.extensions.insert(custom_dynamic.clone());
+            let pool_config = resolve_pool_config_with(
+                &mut config,
+                false,
+                || None,
+                || Some(unrecognized.to_string()),
+            )
+            .expect("unrecognized value should fall back to programmatic dynamic config");
+            assert_eq!(
+                pool_config,
+                ChannelPoolConfig::Dynamic(custom_dynamic),
+                "unrecognized '{unrecognized}' must preserve programmatic dynamic pool"
+            );
+
+            let mut config = ClientConfig::default();
+            config.extensions.insert(StaticChannelPoolConfig::new(2));
+            let pool_config = resolve_pool_config_with(
+                &mut config,
+                false,
+                || None,
+                || Some(unrecognized.to_string()),
+            )
+            .expect("unrecognized value should fall back to programmatic static config");
+            assert_eq!(
+                pool_config,
+                ChannelPoolConfig::Static(StaticChannelPoolConfig::new(2)),
+                "unrecognized '{unrecognized}' must preserve programmatic static pool"
+            );
+
+            let mut config = ClientConfig::default();
+            let pool_config = resolve_pool_config_with(
+                &mut config,
+                false,
+                || None,
+                || Some(unrecognized.to_string()),
+            )
+            .expect("unrecognized value should fall back to default dynamic pool");
+            assert_eq!(
+                pool_config,
+                ChannelPoolConfig::Dynamic(DynamicChannelPoolConfig::default()),
+                "unrecognized '{unrecognized}' must preserve default dynamic pool"
+            );
+        }
+
+        // Case 31: SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=false preserves programmatic static config
+        let mut config = ClientConfig::default();
+        config.extensions.insert(StaticChannelPoolConfig::new(6));
+        let pool_config =
+            resolve_pool_config_with(&mut config, false, || None, || Some("false".to_string()))
+                .expect("matching static env + programmatic static config should resolve");
+        assert_eq!(
+            pool_config,
+            ChannelPoolConfig::Static(StaticChannelPoolConfig::new(6)),
+            "programmatic static channel count must be preserved when env selects static"
+        );
+
+        // Case 32: SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=false on emulator defaults to 1-channel static pool
+        let mut config = ClientConfig::default();
+        let pool_config =
+            resolve_pool_config_with(&mut config, true, || None, || Some("false".to_string()))
+                .expect("SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=false on emulator should resolve");
+        assert_eq!(
+            pool_config,
+            ChannelPoolConfig::Static(StaticChannelPoolConfig::new(1)),
+            "SPANNER_ENABLE_DYNAMIC_CHANNEL_POOL=false on emulator must keep 1-channel static pool"
+        );
     }
 
     #[tokio_test_no_panics]
@@ -4447,7 +4828,7 @@ mod tests {
             .expect("build client with with_extension override");
 
         assert_eq!(
-            spanner.channel_pool.active_channel_count(),
+            spanner.active_channel_count(),
             3,
             "Channel pool must have 3 channels from with_extension override"
         );
@@ -4462,7 +4843,7 @@ mod tests {
             .expect("build client with with_channel_pool override");
 
         assert_eq!(
-            spanner.channel_pool.active_channel_count(),
+            spanner.active_channel_count(),
             2,
             "Channel pool must have 2 channels from with_channel_pool override"
         );
@@ -4477,7 +4858,7 @@ mod tests {
             .expect("build client with StaticChannelPoolConfig extension");
 
         assert_eq!(
-            spanner.channel_pool.active_channel_count(),
+            spanner.active_channel_count(),
             3,
             "Channel pool must have 3 channels from StaticChannelPoolConfig extension"
         );
@@ -4496,7 +4877,7 @@ mod tests {
             .expect("build client with DynamicChannelPoolConfig extension");
 
         assert_eq!(
-            spanner.channel_pool.active_channel_count(),
+            spanner.active_channel_count(),
             2,
             "Channel pool must have 2 channels from DynamicChannelPoolConfig extension"
         );
@@ -4513,7 +4894,7 @@ mod tests {
             .expect("build client with Arc<ChannelPoolConfig> extension");
 
         assert_eq!(
-            spanner.channel_pool.active_channel_count(),
+            spanner.active_channel_count(),
             3,
             "Channel pool must have 3 channels from Arc<ChannelPoolConfig> extension"
         );
@@ -4530,11 +4911,11 @@ mod tests {
             .build()
             .await?;
         assert_eq!(
-            standard_client.config.endpoint.as_deref(),
+            standard_client.config().endpoint.as_deref(),
             Some("https://spanner.googleapis.com")
         );
         let decision = Observability::should_enable_cloud_monitoring_decision(
-            &standard_client.config,
+            standard_client.config(),
             standard_client.instance_type(),
             standard_client.is_emulator(),
             standard_client.is_stub(),
@@ -4555,11 +4936,11 @@ mod tests {
             .build()
             .await?;
         assert_eq!(
-            tpc_client.config.endpoint.as_deref(),
+            tpc_client.config().endpoint.as_deref(),
             Some("https://spanner.tpc.example")
         );
         let observability = Observability::init(
-            &tpc_client.config,
+            tpc_client.config(),
             tpc_client.instance_type(),
             "projects/p/instances/i/databases/d",
             tpc_client.is_emulator(),

@@ -154,6 +154,76 @@ where
     }
 
     #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn create_stream_message(
+        &self,
+        req: crate::model::CreateStreamMessageRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::StreamMessage>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::ChatService::create_stream_message",
+            self.inner.create_stream_message(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn append_stream_message_content(
+        &self,
+        req: crate::model::AppendStreamMessageContentRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::StreamMessage>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::ChatService::append_stream_message_content",
+            self.inner.append_stream_message_content(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn update_stream_message(
+        &self,
+        req: crate::model::UpdateStreamMessageRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::StreamMessage>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::ChatService::update_stream_message",
+            self.inner.update_stream_message(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn commit_stream_message(
+        &self,
+        req: crate::model::CommitStreamMessageRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::CommitStreamMessageResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::ChatService::commit_stream_message",
+            self.inner.commit_stream_message(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn delete_stream_message(
+        &self,
+        req: crate::model::DeleteStreamMessageRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<()>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::ChatService::delete_stream_message",
+            self.inner.delete_stream_message(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
     async fn get_attachment(
         &self,
         req: crate::model::GetAttachmentRequest,
@@ -556,6 +626,48 @@ where
             info: *info::INSTRUMENTATION_CLIENT_INFO,
             method: "client::ChatService::get_thread_read_state",
             self.inner.get_thread_read_state(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn get_thread(
+        &self,
+        req: crate::model::GetThreadRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::Thread>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::ChatService::get_thread",
+            self.inner.get_thread(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn update_thread(
+        &self,
+        req: crate::model::UpdateThreadRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::Thread>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::ChatService::update_thread",
+            self.inner.update_thread(req, options));
+        pending.await
+    }
+
+    #[tracing::instrument(level = tracing::Level::DEBUG, ret)]
+    async fn list_threads(
+        &self,
+        req: crate::model::ListThreadsRequest,
+        options: crate::RequestOptions,
+    ) -> Result<crate::Response<crate::model::ListThreadsResponse>> {
+        let (_span, pending) = gaxi::client_request_signals!(
+            metric: self.duration.clone(),
+            info: *info::INSTRUMENTATION_CLIENT_INFO,
+            method: "client::ChatService::list_threads",
+            self.inner.list_threads(req, options));
         pending.await
     }
 

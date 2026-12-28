@@ -85,7 +85,8 @@ included, or if a feature gate is not exercised in the CI).
   [howto-guide-handwritten-client-api.md](../doc/contributor/howto-guide-handwritten-client-api.md)
   (including no `Eq`/`Hash` on open enums, sibling-clearing `oneof` setters,
   inspectable `PartialEq` stub fields, environment-variable precedence over
-  `ClientBuilder` options, and outer `async fn` `Send` tests). Use its "Review
+  `ClientBuilder` options with unconditional anonymous credentials and fail-fast
+  emulator validation, and outer `async fn` `Send` tests). Use its "Review
   checklist" when reviewing such changes.
 
 ## Implementation Style
