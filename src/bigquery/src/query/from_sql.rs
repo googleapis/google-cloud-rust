@@ -564,13 +564,13 @@ impl FromSql for google_cloud_type::model::DateTime {
     }
 }
 
-enum ArrowNumeric<'a> {
-    Decimal(&'a ArrowCell),
+enum ArrowNumeric {
+    Decimal(ArrowCell),
     Int(i64),
     Float(f64),
 }
 
-fn extract_arrow_numeric(cell: &ArrowCell) -> Result<ArrowNumeric<'_>, ConvertError> {
+fn extract_arrow_numeric(cell: ArrowCell) -> Result<ArrowNumeric, ConvertError> {
     if cell.is_null() {
         return Err(ConvertError::NotNull);
     }
@@ -580,7 +580,7 @@ fn extract_arrow_numeric(cell: &ArrowCell) -> Result<ArrowNumeric<'_>, ConvertEr
         DataType::Float32 | DataType::Float64 => Ok(ArrowNumeric::Float(cell.as_f64()?)),
         _ => Err(ConvertError::type_mismatch(
             "Decimal128Array, Decimal256Array, Int64Array, Int32Array, Float64Array, or Float32Array",
-            &SqlValueInner::Arrow(cell.clone()),
+            &SqlValueInner::Arrow(cell),
         )),
     }
 }
@@ -594,7 +594,7 @@ impl FromSql for google_cloud_type::model::Decimal {
             }
             SqlValueInner::Null => Err(ConvertError::NotNull),
             SqlValueInner::Arrow(cell) => {
-                let s = match extract_arrow_numeric(&cell)? {
+                let s = match extract_arrow_numeric(cell)? {
                     ArrowNumeric::Decimal(c) => c.as_decimal_str()?,
                     ArrowNumeric::Int(i) => i.to_string(),
                     ArrowNumeric::Float(val) => serde_json::Number::from_f64(val)
@@ -627,7 +627,7 @@ impl FromSql for rust_decimal::Decimal {
                 }
             }
             SqlValueInner::Null => Err(ConvertError::NotNull),
-            SqlValueInner::Arrow(cell) => match extract_arrow_numeric(&cell)? {
+            SqlValueInner::Arrow(cell) => match extract_arrow_numeric(cell)? {
                 ArrowNumeric::Decimal(c) => {
                     if let Some((val, scale)) = c.as_decimal128_with_scale()
                         && let Ok(d) = rust_decimal::Decimal::try_from_i128_with_scale(val, scale)
