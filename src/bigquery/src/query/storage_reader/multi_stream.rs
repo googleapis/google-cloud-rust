@@ -152,16 +152,17 @@ impl RecordBatchSource for MultiStreamReader {
                 Err(err)
             }
             None => {
-                self.completed = true;
                 while let Some(res) = self.tasks.join_next().await {
                     if let Err(err) = res
                         && err.is_panic()
                     {
+                        self.completed = true;
                         return Err(RowError::InvalidRowFormat(format!(
                             "storage read stream worker panicked: {err}"
                         )));
                     }
                 }
+                self.completed = true;
                 Ok(None)
             }
         }
@@ -181,6 +182,8 @@ mod tests {
     use google_cloud_gax::error::Error as GaxError;
     use google_cloud_gax::error::rpc::{Code, Status};
     use google_cloud_gax::streaming::ResponseStream;
+    use std::time::Duration;
+    use tokio::sync::oneshot;
 
     #[test]
     fn test_multi_stream_reader_is_send() {
@@ -658,6 +661,90 @@ mod tests {
             }
         }
         assert!(saw_error, "worker panic must surface as an error");
+        assert!(reader.next_record_batch().await?.is_none());
+        Ok(())
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn test_multi_stream_reader_surfaces_worker_panic_after_cancel_during_join() -> TestResult
+    {
+        struct BlockingDrop {
+            started: Mutex<Option<oneshot::Sender<()>>>,
+            release: Mutex<Option<std::sync::mpsc::Receiver<()>>>,
+        }
+
+        impl Drop for BlockingDrop {
+            fn drop(&mut self) {
+                if let Some(started) = self
+                    .started
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .take()
+                {
+                    let _ = started.send(());
+                }
+                if let Some(release) = self
+                    .release
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .take()
+                {
+                    let _ = release.recv_timeout(Duration::from_secs(5));
+                }
+            }
+        }
+
+        let (schema_bytes, _) = encode_int64_schema_and_batch(vec![])?;
+        let (drop_started_tx, drop_started_rx) = oneshot::channel();
+        let (release_tx, release_rx) = std::sync::mpsc::channel();
+        let guard = BlockingDrop {
+            started: Mutex::new(Some(drop_started_tx)),
+            release: Mutex::new(Some(release_rx)),
+        };
+
+        let mut mock_read = MockRead::new();
+        mock_read
+            .expect_read_rows()
+            .times(1)
+            .returning(move |_, _| {
+                let _keep_guard = &guard;
+                panic!("simulated worker panic");
+            });
+
+        let read_client = Arc::new(crate::client::Read::from_stub(mock_read));
+        let session = ReadSessionInfo {
+            streams: vec!["sessions/s1/streams/0".to_string()],
+            arrow_schema: Some(schema_bytes),
+        };
+        let mut reader = MultiStreamReader::open(read_client, session, RequestOptions::default());
+
+        // Wait until the panicking worker has dropped its channel sender and is
+        // blocked inside `Drop`, keeping the join pending.
+        tokio::time::timeout(Duration::from_secs(5), drop_started_rx).await??;
+
+        // Cancel `next_record_batch()` while it is suspended in `tasks.join_next()`.
+        {
+            let mut next_fut = std::pin::pin!(reader.next_record_batch());
+            let polled = tokio::select! {
+                biased;
+                res = &mut next_fut => Some(res),
+                _ = tokio::task::yield_now() => None,
+            };
+            assert!(
+                polled.is_none(),
+                "expected next_record_batch to suspend while joining worker"
+            );
+        }
+
+        // Let the panicking worker finish unwinding.
+        let _ = release_tx.send(());
+
+        // Resuming must still report the worker panic instead of returning EOF.
+        let err = reader
+            .next_record_batch()
+            .await
+            .expect_err("worker panic must still surface after cancellation");
+        assert!(matches!(err, RowError::InvalidRowFormat(_)), "{err:?}");
         assert!(reader.next_record_batch().await?.is_none());
         Ok(())
     }
