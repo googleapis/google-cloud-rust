@@ -56,7 +56,14 @@ percentiles like P99 have statistical significance).
 ### Output Reporting
 
 By default, the summarized percentile latency metrics are printed to standard
-output.
+output. Percentiles (`P50`, `P90`, `P99`) and mean latency are computed from
+successful measured iterations only.
+
+Reports include three error counts:
+
+- `errors`: Total errors across warmup and measured iterations.
+- `warmup_errors`: Errors during warmup iterations.
+- `measured_errors`: Errors during measured iterations.
 
 To save per-iteration raw latency data (CSV) and the summary metrics (JSON) to
 disk, pass `--output-dir=/path/to/dir`:
@@ -64,6 +71,10 @@ disk, pass `--output-dir=/path/to/dir`:
 ```bash
 ./run_all.sh --output-dir=/path/to/results
 ```
+
+If all measured iterations fail, the benchmark still writes a header-only CSV
+file and a summary JSON file with `"metrics": null` to `--output-dir`, then
+exits with a non-zero status.
 
 ### Running a Single Configuration
 
