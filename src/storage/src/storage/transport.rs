@@ -1354,9 +1354,12 @@ mod tests {
         use crate::model_ext::AbortSessionResponse;
         use crate::parallel_upload_session::ParallelUploadSession;
         use google_cloud_gax::error::rpc::Code;
+        use google_cloud_gax::retry_policy::NeverRetry;
         use httptest::responders::Responder;
         use pretty_assertions::assert_eq;
 
+        const BUCKET_NAME: &str = "projects/_/buckets/test-bucket";
+        const OBJECT_NAME: &str = "test-object";
         const CREATE_BUCKET_PARAM: &str = "bucket=projects%2F_%2Fbuckets%2Ftest-bucket";
         const SESSION_NAME: &str =
             "projects/123/buckets/test-bucket/objectWriteSessions/test-session";
@@ -1374,12 +1377,12 @@ mod tests {
                     request::headers(contains(("x-goog-request-params", CREATE_BUCKET_PARAM))),
                 ])
                 .times(1)
-                .respond_with(grpc_error("5", "not here")),
+                .respond_with(grpc_error(Code::NotFound, "not here")),
             );
 
             let client = test_client(&server).await?;
             let response = client
-                .parallel_upload("projects/_/buckets/test-bucket", "test-object")
+                .parallel_upload(BUCKET_NAME, OBJECT_NAME)
                 .create_session()
                 .await;
             assert!(
@@ -1429,7 +1432,7 @@ mod tests {
                     request::headers(contains(("x-goog-request-params", SESSION_BUCKET_PARAM))),
                 ])
                 .times(1)
-                .respond_with(grpc_error("5", "not here")),
+                .respond_with(grpc_error(Code::NotFound, "not here")),
             );
 
             let session = create_test_session(&server).await?;
@@ -1474,8 +1477,8 @@ mod tests {
                 ..FinalizeObjectWriteSessionRequest::default()
             };
             let finalized_object = Object {
-                bucket: "projects/_/buckets/test-bucket".to_string(),
-                name: "test-object".to_string(),
+                bucket: BUCKET_NAME.to_string(),
+                name: OBJECT_NAME.to_string(),
                 size: 5,
                 ..Object::default()
             };
@@ -1511,8 +1514,8 @@ mod tests {
             assert_eq!(segment.segment_crc32c, 42);
 
             let object = session.finalize().send().await?;
-            assert_eq!(object.bucket, "projects/_/buckets/test-bucket");
-            assert_eq!(object.name, "test-object");
+            assert_eq!(object.bucket, BUCKET_NAME);
+            assert_eq!(object.name, OBJECT_NAME);
             assert_eq!(object.size, 5);
 
             Ok(())
@@ -1522,6 +1525,7 @@ mod tests {
             Ok(crate::client::Storage::builder()
                 .with_endpoint(format!("http://{}", server.addr()))
                 .with_credentials(Anonymous::new().build())
+                .with_retry_policy(NeverRetry)
                 .build()
                 .await?)
         }
@@ -1529,7 +1533,7 @@ mod tests {
         async fn create_test_session(server: &Server) -> anyhow::Result<ParallelUploadSession> {
             let client = test_client(server).await?;
             Ok(client
-                .parallel_upload("projects/_/buckets/test-bucket", "test-object")
+                .parallel_upload(BUCKET_NAME, OBJECT_NAME)
                 .create_session()
                 .await?)
         }
@@ -1538,8 +1542,8 @@ mod tests {
             let want_create = CreateObjectWriteSessionRequest {
                 object_write_session_spec: Some(ObjectWriteSessionSpec {
                     resource: Some(Object {
-                        bucket: "projects/_/buckets/test-bucket".to_string(),
-                        name: "test-object".to_string(),
+                        bucket: BUCKET_NAME.to_string(),
+                        name: OBJECT_NAME.to_string(),
                         ..Object::default()
                     }),
                     ..ObjectWriteSessionSpec::default()
@@ -1568,14 +1572,14 @@ mod tests {
         fn grpc_ok<M: prost::Message>(message: &M) -> impl Responder + use<M> {
             status_code(200)
                 .append_header("content-type", "application/grpc")
-                .append_header("grpc-status", "0")
+                .append_header("grpc-status", Code::Ok as i32)
                 .body(grpc_frame(message))
         }
 
-        fn grpc_error(code: &str, message: &str) -> impl Responder + use<> {
+        fn grpc_error(code: Code, message: &str) -> impl Responder + use<> {
             status_code(200)
                 .append_header("content-type", "application/grpc")
-                .append_header("grpc-status", code)
+                .append_header("grpc-status", code as i32)
                 .append_header("grpc-message", message)
         }
 
