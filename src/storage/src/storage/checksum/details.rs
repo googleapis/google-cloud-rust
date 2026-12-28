@@ -570,6 +570,7 @@ mod tests {
     fn crc32c_combine_zero_len() {
         let want = crc32c::crc32c(&data());
         assert_eq!(crc32c_combine(0, 0, 0), 0);
+        assert_eq!(crc32c_combine(0, 0x1234_5678, 0), 0);
         assert_eq!(crc32c_combine(want, 0, 0), want);
         assert_eq!(crc32c_combine(want, 0x1234_5678, 0), want);
     }

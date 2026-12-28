@@ -1284,14 +1284,19 @@ mod tests {
 
     #[tokio::test]
     async fn finalize_success() -> anyhow::Result<()> {
+        let seg1 = vec![b'a'; SEGMENT_SIZE as usize];
+        let seg2 = vec![b'b'; SEGMENT_SIZE as usize];
+        let seg3 = b"hello";
+        let mut full_data = Vec::with_capacity(seg1.len() + seg2.len() + seg3.len());
+        full_data.extend_from_slice(&seg1);
+        full_data.extend_from_slice(&seg2);
+        full_data.extend_from_slice(seg3);
+        let full_crc = crc32c::crc32c(&full_data);
         let segments = [
-            (1, SEGMENT_SIZE, 0x1111_2222),
-            (2, SEGMENT_SIZE, 0x3333_4444),
-            (3, 5, 0x5555_6666),
+            (1, seg1.len() as u64, crc32c::crc32c(&seg1)),
+            (2, seg2.len() as u64, crc32c::crc32c(&seg2)),
+            (3, seg3.len() as u64, crc32c::crc32c(seg3)),
         ];
-        let full_crc = segments
-            .iter()
-            .fold(0_u32, |acc, &(_, len, crc)| crc32c_combine(acc, crc, len));
 
         let mut mock = MockTestClient::new();
         mock.expect_finalize_object_write_session()
@@ -1417,11 +1422,16 @@ mod tests {
         Ok(())
     }
 
-    #[test_case(None; "missing checksums")]
-    #[test_case(Some(v2::ObjectChecksums { crc32c: None, md5_hash: Bytes::from_static(b"md5") }); "missing crc32c")]
+    #[test_case(None, None; "missing checksums")]
+    #[test_case(
+        Some(v2::ObjectChecksums { crc32c: None, md5_hash: Bytes::from_static(b"md5") }),
+        Some(ObjectChecksums::new().set_md5_hash(Bytes::from_static(b"md5")));
+        "missing crc32c"
+    )]
     #[tokio::test]
     async fn finalize_optional_server_checksums(
         server_checksums: Option<v2::ObjectChecksums>,
+        want_checksums: Option<ObjectChecksums>,
     ) -> anyhow::Result<()> {
         let mut mock = MockTestClient::new();
         mock.expect_finalize_object_write_session()
@@ -1433,6 +1443,7 @@ mod tests {
         let transport = transport(mock, SESSION, &[(1, 5, 42)]);
         let object = finalize(&transport).await?;
         assert_eq!(object.size, 5);
+        assert_eq!(object.checksums, want_checksums);
         Ok(())
     }
 
