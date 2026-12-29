@@ -1339,9 +1339,9 @@ mod tests {
         segments: &[(u32, u64, u32)],
         want_count: i32,
     ) -> anyhow::Result<()> {
-        let want_crc = segments
-            .iter()
-            .fold(0_u32, |acc, &(_, len, crc)| crc32c_combine(acc, crc, len));
+        let want_crc = segments.iter().fold(0_u32, |acc, &(_, len, crc)| {
+            crc32c::crc32c_combine(acc, crc, len as usize)
+        });
         let mut mock = MockTestClient::new();
         mock.expect_finalize_object_write_session()
             .times(1)
