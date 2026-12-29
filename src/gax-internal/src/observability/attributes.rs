@@ -78,8 +78,10 @@ pub mod keys {
     /// The Google Cloud resource name.
     ///
     /// Example: //pubsub.googleapis.com/projects/my-project/topics/my-topic
+    #[cfg(any(feature = "_internal-http-client", feature = "_internal-grpc-client"))]
     pub const GCP_RESOURCE_DESTINATION_ID: &str = "gcp.resource.destination.id";
     /// The location of the target resource.
+    #[cfg(any(feature = "_internal-http-client", feature = "_internal-grpc-client"))]
     pub const GCP_RESOURCE_DESTINATION_LOCATION: &str = "gcp.resource.destination.location";
     /// The OpenTelemetry Schema URL indicating the schema used for the telemetry.
     pub const GCP_SCHEMA_URL: &str = "gcp.schema.url";

@@ -15,7 +15,9 @@
 #[cfg(test)]
 mod tests;
 
-use crate::observability::{GCP_RESOURCE_DESTINATION_ID, GCP_RESOURCE_DESTINATION_LOCATION};
+use crate::observability::attributes::keys::{
+    GCP_RESOURCE_DESTINATION_ID, GCP_RESOURCE_DESTINATION_LOCATION,
+};
 use std::fmt;
 use std::sync::Arc;
 use tracing::Span;
@@ -167,13 +169,8 @@ impl Drop for DestinationBackfill {
 }
 
 // Snapshot operations share the destination without copying strings or invoking user code.
+#[derive(Clone)]
 pub(super) struct RecordedDestination(pub(super) Arc<DestinationAttributes>);
-
-impl Clone for RecordedDestination {
-    fn clone(&self) -> Self {
-        Self(self.0.clone())
-    }
-}
 
 impl fmt::Debug for RecordedDestination {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

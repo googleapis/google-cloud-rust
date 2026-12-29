@@ -791,11 +791,11 @@ mod tests {
 
     use super::*;
     use crate::observability::attributes::keys::{
-        ERROR_TYPE, HTTP_REQUEST_RESEND_COUNT, OTEL_STATUS_CODE,
+        ERROR_TYPE, GCP_RESOURCE_DESTINATION_ID, GCP_RESOURCE_DESTINATION_LOCATION,
+        HTTP_REQUEST_RESEND_COUNT, OTEL_STATUS_CODE,
     };
     use crate::observability::{
-        ClientRequestAttributes, DestinationAttributes, GCP_RESOURCE_DESTINATION_ID,
-        GCP_RESOURCE_DESTINATION_LOCATION, ResourceDestination,
+        ClientRequestAttributes, DestinationAttributes, ResourceDestination,
     };
     use crate::options::ClientConfig;
     use crate::options::InstrumentationClientInfo;

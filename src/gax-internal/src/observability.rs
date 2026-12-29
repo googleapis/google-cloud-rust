@@ -43,7 +43,5 @@ pub use client_signals::{
     WithClientMetric, WithClientSpan, WithTransportLogging, WithTransportMetric, WithTransportSpan,
 };
 
-pub use attributes::keys::{GCP_RESOURCE_DESTINATION_ID, GCP_RESOURCE_DESTINATION_LOCATION};
-
 #[doc(hidden)]
 pub use attributes::{GCP_CLIENT_REPO_GOOGLEAPIS, SCHEMA_URL_VALUE};
