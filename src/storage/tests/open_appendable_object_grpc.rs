@@ -22,7 +22,6 @@ use google_cloud_gax::retry_policy::{AlwaysRetry, NeverRetry, RetryPolicyExt as 
 use google_cloud_storage::client::Storage;
 use prost::Message as _;
 use std::collections::HashMap;
-use std::error::Error as _;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -80,18 +79,6 @@ async fn recv_request(
         .await
         .expect(ERR_STREAM_CLOSED_PREMATURELY)
         .expect(ERR_RECV_ERROR)
-}
-
-/// Extracts the gRPC status `Code` from either a direct `google_cloud_storage::Error`
-/// or one wrapped in `Error::ser(Arc<Error>)` by the background bidi write worker.
-fn extract_status_code(err: &google_cloud_storage::Error) -> Option<Code> {
-    if let Some(status) = err.status() {
-        return Some(status.code);
-    }
-    err.source()
-        .and_then(|s| s.downcast_ref::<Arc<google_cloud_storage::Error>>())
-        .and_then(|inner| inner.status())
-        .map(|s| s.code)
 }
 
 /// Constructs an expected `Data::ChecksummedData` payload with its computed CRC32C checksum.
@@ -346,7 +333,8 @@ mod conformance {
         // =========================================================================
         // 1. After reaching the consecutive redirect limit (3 reconnect redirects),
         // the client terminates retries and surfaces Code::Aborted to the caller.
-        assert_eq!(extract_status_code(&err), Some(Code::Aborted), "{err:?}");
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(err.status().map(|s| s.code), Some(Code::Aborted), "{err:?}");
 
         // 2. Total redirect errors returned across streams is exactly 4
         // (1 mid-stream redirect + 3 consecutive reconnect redirects).
@@ -1001,8 +989,9 @@ mod conformance {
             .send()
             .await
             .expect_err("unconditioned open must not retry transient error");
+        assert!(!err.is_serialization(), "{err:?}");
         assert_eq!(
-            extract_status_code(&err),
+            err.status().map(|s| s.code),
             Some(Code::Unavailable),
             "{err:?}"
         );

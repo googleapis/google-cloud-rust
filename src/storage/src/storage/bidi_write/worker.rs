@@ -20,7 +20,6 @@ use crate::google::storage::v2::{
     BidiWriteObjectRequest, BidiWriteObjectResponse, bidi_write_object_request::Data,
 };
 use std::collections::VecDeque;
-use std::sync::Arc;
 
 use gaxi::grpc::from_status::to_gax_error;
 use gaxi::grpc::tonic::Result as TonicResult;
@@ -34,11 +33,11 @@ pub enum UploadIntent {
     Append(BidiWriteObjectRequest),
     Flush(
         BidiWriteObjectRequest,
-        oneshot::Sender<crate::Result<BidiWriteObjectResponse>>,
+        oneshot::Sender<BidiWriteObjectResponse>,
     ),
     Finalize(
         BidiWriteObjectRequest,
-        oneshot::Sender<crate::Result<BidiWriteObjectResponse>>,
+        oneshot::Sender<BidiWriteObjectResponse>,
     ),
 }
 
@@ -73,14 +72,14 @@ enum PendingKind {
 struct PendingRequest {
     kind: PendingKind,
     request: BidiWriteObjectRequest,
-    sender: oneshot::Sender<crate::Result<BidiWriteObjectResponse>>,
+    sender: oneshot::Sender<BidiWriteObjectResponse>,
 }
 
 impl PendingRequest {
     fn new(
         kind: PendingKind,
         request: BidiWriteObjectRequest,
-        sender: oneshot::Sender<crate::Result<BidiWriteObjectResponse>>,
+        sender: oneshot::Sender<BidiWriteObjectResponse>,
     ) -> Self {
         Self {
             kind,
@@ -104,7 +103,7 @@ impl PendingRequest {
         }
     }
 
-    fn complete(self, response: crate::Result<BidiWriteObjectResponse>) {
+    fn complete(self, response: BidiWriteObjectResponse) {
         let _ = self.sender.send(response);
     }
 }
@@ -224,10 +223,7 @@ where
         };
 
         if let Some(e) = error {
-            let shared_error = Arc::new(e);
-            self.drain_intents_on_error(requests, Arc::clone(&shared_error))
-                .await;
-            return Err(Error::ser(shared_error));
+            return Err(e);
         }
 
         Ok(())
@@ -388,7 +384,7 @@ where
             let Some(request) = self.pending_requests.pop_front() else {
                 break;
             };
-            request.complete(Ok(response.clone()));
+            request.complete(response.clone());
             matched = true;
         }
 
@@ -516,26 +512,6 @@ where
             }
         }
     }
-
-    async fn drain_intents_on_error(
-        &mut self,
-        mut requests: Receiver<UploadIntent>,
-        shared_error: Arc<Error>,
-    ) {
-        for pending in self.pending_requests.drain(..) {
-            pending.complete(Err(Error::ser(Arc::clone(&shared_error))));
-        }
-        // Drain remaining requests to notify pending flush/finalize intents if the stream failed.
-        requests.close();
-        while let Some(intent) = requests.recv().await {
-            match intent {
-                UploadIntent::Flush(_, sender) | UploadIntent::Finalize(_, sender) => {
-                    let _ = sender.send(Err(Error::ser(Arc::clone(&shared_error))));
-                }
-                UploadIntent::Append(_) => {}
-            }
-        }
-    }
 }
 
 #[cfg(test)]
@@ -638,10 +614,7 @@ mod tests {
 
     fn flush_intent(
         write_offset: i64,
-    ) -> (
-        UploadIntent,
-        oneshot::Receiver<crate::Result<BidiWriteObjectResponse>>,
-    ) {
+    ) -> (UploadIntent, oneshot::Receiver<BidiWriteObjectResponse>) {
         let (flush_tx, flush_rx) = oneshot::channel();
         let intent = UploadIntent::Flush(
             BidiWriteObjectRequest {
@@ -707,7 +680,7 @@ mod tests {
         response_tx.send(Ok(server_resp.clone())).await?;
 
         // Assert.
-        let received_resp = flush_rx.await??;
+        let received_resp = flush_rx.await?;
         assert_eq!(received_resp.write_status, server_resp.write_status);
 
         drop(tx);
@@ -746,7 +719,7 @@ mod tests {
         response_tx.send(Ok(server_resp.clone())).await?;
 
         // Assert.
-        let received_resp = finalize_rx.await??;
+        let received_resp = finalize_rx.await?;
         assert_eq!(received_resp.write_status, server_resp.write_status);
 
         drop(response_tx);
@@ -764,7 +737,7 @@ mod tests {
         tx.send(intent).await?;
         let _ = request_rx.recv().await.unwrap();
         response_tx.send(Ok(finalized_response(100))).await?;
-        let _ = finalize_rx.await??;
+        let _ = finalize_rx.await?;
 
         // Act.
         // The intent channel is still open, so `handle_response` sees the error.
@@ -788,7 +761,7 @@ mod tests {
         tx.send(intent).await?;
         let _ = request_rx.recv().await.unwrap();
         response_tx.send(Ok(finalized_response(100))).await?;
-        let _ = finalize_rx.await??;
+        let _ = finalize_rx.await?;
 
         // Close the intent channel first, so `wait_for_server_completion` sees the error.
         drop(tx);
@@ -838,7 +811,7 @@ mod tests {
 
         // A genuinely finalized resource completes it.
         response_tx.send(Ok(finalized_response(100))).await?;
-        let got = finalize_rx.await??;
+        let got = finalize_rx.await?;
         assert!(is_finalized(&got), "{got:?}");
 
         drop(tx);
@@ -1091,11 +1064,9 @@ mod tests {
         drop(response_tx);
 
         // Assert.
-        let result = handle.await?;
-        assert!(result.is_err());
-        let err = result.unwrap_err().to_string();
-        assert!(err.contains("cannot serialize the request"));
-        assert!(err.contains("PERMISSION_DENIED"));
+        let err = handle.await?.unwrap_err();
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(err.status(), permanent_error().status(), "{err:?}");
 
         drop(tx);
         Ok(())
@@ -1126,17 +1097,11 @@ mod tests {
         drop(response_tx);
 
         // Assert.
-        let received_resp = flush_rx.await?;
-        assert!(received_resp.is_err());
-        let err = received_resp.unwrap_err().to_string();
-        assert!(err.contains("cannot serialize the request"));
-        assert!(err.contains("PERMISSION_DENIED"));
+        assert!(flush_rx.await.is_err());
 
-        let result = handle.await?;
-        assert!(result.is_err());
-        let err = result.unwrap_err().to_string();
-        assert!(err.contains("cannot serialize the request"));
-        assert!(err.contains("PERMISSION_DENIED"));
+        let err = handle.await?.unwrap_err();
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(err.status(), permanent_error().status(), "{err:?}");
         Ok(())
     }
 
@@ -1151,7 +1116,7 @@ mod tests {
 
         // Act.
         // Drop the server response stream to simulate the remote network crash.
-        // The worker will wake up and attempt reconnect, which fails and triggers draining.
+        // The worker will wake up and attempt reconnect, which fails and exits.
         drop(response_tx);
 
         // Put requests into the channel immediately. Because it has capacity 10
@@ -1168,33 +1133,22 @@ mod tests {
             .await?;
 
         // Assert.
-        let payload1 = flush_rx1.await.unwrap();
-        assert!(payload1.is_err());
-        let err1 = payload1.unwrap_err().to_string();
-        assert!(err1.contains("cannot serialize the request"));
-        assert!(err1.contains("PERMISSION_DENIED"));
+        assert!(flush_rx1.await.is_err());
+        assert!(flush_rx2.await.is_err());
 
-        let payload2 = flush_rx2.await.unwrap();
-        assert!(payload2.is_err());
-        let err2 = payload2.unwrap_err().to_string();
-        assert!(err2.contains("cannot serialize the request"));
-        assert!(err2.contains("PERMISSION_DENIED"));
-
-        let result = handle.await?;
-        assert!(result.is_err());
-        let err = result.unwrap_err().to_string();
-        assert!(err.contains("cannot serialize the request"));
-        assert!(err.contains("PERMISSION_DENIED"));
+        let err = handle.await?.unwrap_err();
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(err.status(), permanent_error().status(), "{err:?}");
 
         Ok(())
     }
 
     #[tokio::test]
-    async fn run_error_drains_intents_queued_behind_full_buffer() -> anyhow::Result<()> {
+    async fn run_error_closes_intents_queued_behind_full_buffer() -> anyhow::Result<()> {
         // Arrange.
         // A single append fills the buffer, which disables the intent branch of the `run()` select.
-        // Intents sent afterwards stay in the channel and can only be completed by the
-        // channel-drain loop in `drain_intents_on_error`.
+        // Intents sent afterwards stay in the channel and must still be woken when the worker exits
+        // and drops the receiver along with its queued oneshot senders.
         let capacity = MIN_REPLAY_BUFFER_SIZE;
         let (handle, tx, mut request_rx, response_tx) =
             spawn_failing_reconnect_worker_with_capacity(permanent_error(), capacity);
@@ -1211,16 +1165,15 @@ mod tests {
         tx.send(finalize).await?;
 
         // Act.
-        // Fail the stream. Reconnecting fails permanently, so the worker drains.
+        // Fail the stream. Reconnecting fails permanently, so the worker exits.
         drop(response_tx);
 
         // Assert.
-        for received in [flush_rx.await?, finalize_rx.await?] {
-            let err = received.unwrap_err().to_string();
-            assert!(err.contains("PERMISSION_DENIED"), "{err}");
-        }
-        let err = handle.await?.unwrap_err().to_string();
-        assert!(err.contains("PERMISSION_DENIED"), "{err}");
+        assert!(flush_rx.await.is_err());
+        assert!(finalize_rx.await.is_err());
+        let err = handle.await?.unwrap_err();
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(err.status(), permanent_error().status(), "{err:?}");
         Ok(())
     }
 
@@ -1508,10 +1461,7 @@ mod tests {
 
     fn finalize_intent(
         write_offset: i64,
-    ) -> (
-        UploadIntent,
-        oneshot::Receiver<crate::Result<BidiWriteObjectResponse>>,
-    ) {
+    ) -> (UploadIntent, oneshot::Receiver<BidiWriteObjectResponse>) {
         let (finalize_tx, finalize_rx) = oneshot::channel();
         let intent = UploadIntent::Finalize(
             BidiWriteObjectRequest {
@@ -1579,7 +1529,7 @@ mod tests {
 
         // The service then answers the re-sent finalize.
         stream2_resp_tx.send(Ok(finalized_response(50))).await?;
-        let got = finalize_rx.await??;
+        let got = finalize_rx.await?;
         assert!(is_finalized(&got), "{got:?}");
 
         drop(intent_tx);
@@ -1616,7 +1566,7 @@ mod tests {
 
         // Assert.
         // The handshake response completes the pending finalize.
-        let got_resp = finalize_rx.await??;
+        let got_resp = finalize_rx.await?;
         assert_eq!(got_resp, finalized);
 
         // Stream 2 only received the initial AppendObjectSpec handshake, NOT a duplicate Finalize.
@@ -1686,7 +1636,7 @@ mod tests {
         // The service answers the re-sent flush.
         let server_resp = persisted_size_response(10);
         stream2_resp_tx.send(Ok(server_resp.clone())).await?;
-        let got = flush_rx.await??;
+        let got = flush_rx.await?;
         assert_eq!(got.write_status, server_resp.write_status);
 
         drop(intent_tx);
@@ -1724,7 +1674,7 @@ mod tests {
 
         // Assert.
         // The handshake response completes the pending flush, ...
-        let got = flush_rx.await??;
+        let got = flush_rx.await?;
         assert_eq!(got.write_status, handshake.write_status);
 
         // ... and stream 2 receives only the handshake: no replayed chunk, no duplicate flush.
@@ -1860,7 +1810,7 @@ mod tests {
         ));
 
         response_tx.send(Ok(persisted_size_response(10))).await?;
-        flush_rx.await??;
+        flush_rx.await?;
 
         drop(tx);
         tokio::task::yield_now().await;

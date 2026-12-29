@@ -225,21 +225,21 @@ impl AppendableObjectWriterTransport {
     }
 
     /// If the background worker task exits early, e.g. due to a gRPC error,
-    /// stream disconnection, or panicking, the local `tx` channels close.
-    /// Subsequent `tx.send()` calls from the foreground fail with a generic
-    /// "mpsc channel closed" error. This helper intercepts the different errors
-    /// and returns the most appropriate error to the caller.
-    async fn extract_worker_error(&mut self, default_err_message: &str) -> Error {
-        if let Some(handle) = self.worker_handle.take() {
-            match handle.await {
-                Ok(Err(worker_err)) => return worker_err,
-                Ok(Ok(())) => {
-                    return Error::io("worker terminated successfully but channel was closed");
-                }
-                Err(join_err) => return Error::io(format!("worker task error: {join_err}")),
-            }
+    /// stream disconnection, or panicking, the local `tx` channel closes and
+    /// any pending oneshot senders are dropped. This helper joins the worker
+    /// handle to recover the original error, or returns a binding error once
+    /// the handle has already been consumed.
+    async fn extract_worker_error(&mut self) -> Error {
+        if let Some(handle) = self.worker_handle.as_mut() {
+            let res = handle.await;
+            self.worker_handle = None;
+            return match res {
+                Ok(Err(worker_err)) => worker_err,
+                Ok(Ok(())) => Error::io("worker terminated successfully but channel was closed"),
+                Err(join_err) => Error::io(format!("worker task error: {join_err}")),
+            };
         }
-        Error::io(default_err_message)
+        Error::binding("appendable object writer is no longer active; reopen the object to resume")
     }
 
     async fn drop_and_join_worker(mut self) -> Result<()> {
@@ -282,8 +282,8 @@ impl AppendableObjectWriterTransport {
             ..BidiWriteObjectRequest::default()
         };
 
-        if let Err(e) = self.tx.send(UploadIntent::Append(request)).await {
-            return Err(self.extract_worker_error(&e.to_string()).await);
+        if self.tx.send(UploadIntent::Append(request)).await.is_err() {
+            return Err(self.extract_worker_error().await);
         }
 
         self.write_offset = next_write_offset;
@@ -295,6 +295,9 @@ impl AppendableObjectWriterTransport {
 
 impl AppendableObjectWriter for AppendableObjectWriterTransport {
     async fn append(&mut self, chunk: Bytes) -> Result<()> {
+        if self.tx.is_closed() {
+            return Err(self.extract_worker_error().await);
+        }
         if chunk.is_empty() {
             return Ok(());
         }
@@ -318,6 +321,9 @@ impl AppendableObjectWriter for AppendableObjectWriterTransport {
     }
 
     async fn flush(&mut self) -> Result<i64> {
+        if self.tx.is_closed() {
+            return Err(self.extract_worker_error().await);
+        }
         if let Some(residual) = self.coalescing_buffer.flush() {
             self.append_sub_chunk(residual).await?;
         }
@@ -330,13 +336,17 @@ impl AppendableObjectWriter for AppendableObjectWriterTransport {
             ..BidiWriteObjectRequest::default()
         };
 
-        if let Err(e) = self.tx.send(UploadIntent::Flush(request, sender)).await {
-            return Err(self.extract_worker_error(&e.to_string()).await);
+        if self
+            .tx
+            .send(UploadIntent::Flush(request, sender))
+            .await
+            .is_err()
+        {
+            return Err(self.extract_worker_error().await);
         }
 
-        let response = match receiver.await {
-            Ok(res) => res?,
-            Err(e) => return Err(self.extract_worker_error(&e.to_string()).await),
+        let Ok(response) = receiver.await else {
+            return Err(self.extract_worker_error().await);
         };
         let size = persisted_size(&response)
             .ok_or_else(|| Error::io("flush response missing write_status"))?;
@@ -351,6 +361,9 @@ impl AppendableObjectWriter for AppendableObjectWriterTransport {
     }
 
     async fn finalize(mut self) -> Result<crate::model::Object> {
+        if self.tx.is_closed() {
+            return Err(self.extract_worker_error().await);
+        }
         if let Some(residual) = self.coalescing_buffer.flush() {
             self.append_sub_chunk(residual).await?;
         }
@@ -368,13 +381,17 @@ impl AppendableObjectWriter for AppendableObjectWriterTransport {
             ..BidiWriteObjectRequest::default()
         };
 
-        if let Err(e) = self.tx.send(UploadIntent::Finalize(request, sender)).await {
-            return Err(self.extract_worker_error(&e.to_string()).await);
+        if self
+            .tx
+            .send(UploadIntent::Finalize(request, sender))
+            .await
+            .is_err()
+        {
+            return Err(self.extract_worker_error().await);
         }
 
-        let response = match receiver.await {
-            Ok(res) => res?,
-            Err(e) => return Err(self.extract_worker_error(&e.to_string()).await),
+        let Ok(response) = receiver.await else {
+            return Err(self.extract_worker_error().await);
         };
         let resource = match response.write_status {
             // An object resource alone is not proof of finalization: the service also returns one
@@ -383,8 +400,7 @@ impl AppendableObjectWriter for AppendableObjectWriterTransport {
             Some(WriteStatus::Resource(r)) if r.finalize_time.is_some() => r,
             _ => return Err(Error::io("finalize did not return a finalized resource")),
         };
-        let object = FromProto::<Object>::cnv(resource)
-            .map_err(|_| Error::deser("converting resource to object"))?;
+        let object = FromProto::<Object>::cnv(resource).map_err(Error::deser)?;
 
         self.drop_and_join_worker().await?;
 
@@ -462,7 +478,7 @@ mod tests {
                 write_status: Some(WriteStatus::PersistedSize(5)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Flush");
         }
@@ -492,7 +508,7 @@ mod tests {
                 write_status: Some(WriteStatus::Resource(object)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Finalize");
         }
@@ -521,7 +537,7 @@ mod tests {
             .append(bytes::Bytes::from(vec![1u8; MAX_WRITE_CHUNK_SIZE]))
             .await
             .unwrap_err();
-        assert!(err.is_io(), "{err:?}");
+        assert!(err.is_binding(), "{err:?}");
 
         // Assert that state was NOT modified due to the error
         assert_eq!(transport.write_offset, 0);
@@ -634,7 +650,7 @@ mod tests {
                 write_status: Some(WriteStatus::PersistedSize(5 * 1024 * 1024)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Flush");
         }
@@ -694,7 +710,7 @@ mod tests {
                 write_status: Some(WriteStatus::Resource(object)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Flush");
         }
@@ -727,7 +743,7 @@ mod tests {
                 write_status: None,
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Flush");
         }
@@ -767,7 +783,7 @@ mod tests {
                 write_status: Some(WriteStatus::PersistedSize(17)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Flush");
         }
@@ -804,7 +820,7 @@ mod tests {
                 write_status: Some(WriteStatus::PersistedSize(17)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Flush");
         }
@@ -847,7 +863,7 @@ mod tests {
                 write_status: Some(WriteStatus::Resource(object)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Finalize");
         }
@@ -881,7 +897,7 @@ mod tests {
                 write_status: Some(WriteStatus::PersistedSize(5)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Finalize");
         }
@@ -925,7 +941,7 @@ mod tests {
                 write_status: Some(WriteStatus::Resource(object)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Finalize");
         }
@@ -984,7 +1000,7 @@ mod tests {
                 })),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Finalize intent");
         }
@@ -1672,7 +1688,7 @@ mod tests {
                 write_status: Some(WriteStatus::PersistedSize(i64::MAX - 1)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).expect("failed to send response");
+            sender.send(resp).expect("failed to send response");
         } else {
             panic!("expected Flush");
         }
@@ -1744,7 +1760,7 @@ mod tests {
                 write_status: Some(WriteStatus::PersistedSize(-5)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).expect("failed to send response");
+            sender.send(resp).expect("failed to send response");
         } else {
             panic!("expected Flush");
         }
