@@ -329,14 +329,13 @@ impl Row {
                 self.convert_value_at(idx, val.clone())
             }
             RowInner::Arrow { batch, row_idx } => {
-                let col = batch
-                    .columns()
-                    .get(idx)
-                    .ok_or_else(|| RowError::IndexOutOfRange {
+                let cell = ArrowCell::from_batch(batch, idx, *row_idx).ok_or_else(|| {
+                    RowError::IndexOutOfRange {
                         index: idx,
                         len: self.schema.len(),
-                    })?;
-                let val = SqlValueInner::Arrow(ArrowCell::new(col.clone(), *row_idx));
+                    }
+                })?;
+                let val = SqlValueInner::Arrow(cell);
                 self.convert_value_at(idx, val)
             }
         }
@@ -345,17 +344,15 @@ impl Row {
     /// Takes ownership of a value from the row by column name or zero-based
     /// index.
     ///
-    /// This method mutates `self` by extracting the cell value in-place to
-    /// avoid cloning. The extracted cell in the row is replaced with `NULL`.
-    /// Subsequent attempts to read or take the column will treat it as `NULL`
-    /// (returning `Ok(None)` when reading into `Option<T>`, or returning a
-    /// type conversion error for non-nullable types).
+    /// For JSON-backed rows, this method moves the cell value out of `self` to
+    /// avoid cloning. For Arrow-backed rows, the value is decoded lazily from
+    /// the underlying batch without modifying it.
     ///
     /// <div class="warning">
     ///
-    /// `take()` removes the value from `self` before converting it to `T`. If
-    /// type conversion fails and returns an error, the original value has
-    /// already been consumed and cannot be recovered from the row.
+    /// Do not read or take the same column again after calling `take()`. For
+    /// JSON-backed rows, `take()` consumes the cell before converting it to
+    /// `T`, so subsequent reads or failed conversions will see `NULL`.
     ///
     /// </div>
     ///
@@ -371,12 +368,6 @@ impl Row {
     /// # fn sample(mut row: Row) -> anyhow::Result<()> {
     /// let text: String = row.take("big_text")?;
     /// println!("Length: {}", text.len());
-    ///
-    /// // Subsequent reads treat the column as NULL:
-    /// assert_eq!(row.get::<Option<String>>("big_text")?, None);
-    ///
-    /// // Attempting to read or take again as a non-nullable type fails:
-    /// assert!(row.take::<String>("big_text").is_err());
     /// # Ok(())
     /// # }
     /// ```
@@ -396,14 +387,13 @@ impl Row {
                 self.convert_value_at(idx, owned_val)
             }
             RowInner::Arrow { batch, row_idx } => {
-                let col = batch
-                    .columns()
-                    .get(idx)
-                    .ok_or_else(|| RowError::IndexOutOfRange {
+                let cell = ArrowCell::from_batch(batch, idx, *row_idx).ok_or_else(|| {
+                    RowError::IndexOutOfRange {
                         index: idx,
                         len: self.schema.len(),
-                    })?;
-                let val = SqlValueInner::Arrow(ArrowCell::new(col.clone(), *row_idx));
+                    }
+                })?;
+                let val = SqlValueInner::Arrow(cell);
                 self.convert_value_at(idx, val)
             }
         }

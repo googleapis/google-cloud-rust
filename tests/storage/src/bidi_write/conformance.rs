@@ -14,12 +14,11 @@
 
 //! Cross-SDK conformance tests for bidirectional writes (appendable uploads).
 
+use crate::test_control_builder;
 use bytes::Bytes;
 use futures::FutureExt as _;
-use google_cloud_gax::exponential_backoff::ExponentialBackoffBuilder;
 use google_cloud_gax::options::RequestOptionsBuilder as _;
 use google_cloud_gax::paginator::ItemPaginator as _;
-use google_cloud_gax::retry_policy::RetryPolicyExt as _;
 use google_cloud_lro::Poller as _;
 use google_cloud_storage::appendable_object_writer::AppendableObjectWriter;
 use google_cloud_storage::client::{Storage, StorageControl};
@@ -29,7 +28,6 @@ use google_cloud_storage::model::bucket::{
 };
 use google_cloud_storage::model::{Bucket, Object, RapidCache};
 use google_cloud_storage::model_ext::ReadRange;
-use google_cloud_storage::retry_policy::RetryableErrors;
 use google_cloud_test_utils::resource_names::{LowercaseAlphanumeric, random_bucket_id};
 use google_cloud_test_utils::runtime_config::{project_id, region_id, zone_id};
 use std::panic::AssertUnwindSafe;
@@ -76,14 +74,8 @@ impl Clients {
             .build()
             .await?;
 
-        let backoff = ExponentialBackoffBuilder::new()
-            .with_initial_delay(Duration::from_secs(2))
-            .with_maximum_delay(Duration::from_secs(8))
-            .build()?;
-        let control = StorageControl::builder()
+        let control = test_control_builder()
             .with_endpoint(&grpc_endpoint)
-            .with_backoff_policy(backoff)
-            .with_retry_policy(RetryableErrors.with_attempt_limit(5))
             .build()
             .await?;
 

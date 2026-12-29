@@ -250,9 +250,18 @@ pub async fn query_client_datatypes(format: QueryResultsFormat) -> Result<()> {
         row.get::<Range<google_cloud_type::model::Date>>("date_range")?,
         expected.date_range
     );
+    assert_eq!(row.get::<String>("date_range")?, "[2026-05-28, 2026-05-29)");
+    assert_eq!(
+        row.get::<wkt::Value>("date_range")?,
+        wkt::Value::String("[2026-05-28, 2026-05-29)".to_string())
+    );
     assert_eq!(
         row.get::<Range<wkt::Timestamp>>("timestamp_range")?,
         expected.timestamp_range
+    );
+    assert_eq!(
+        row.get::<String>("timestamp_range")?,
+        "[1779982200000000, UNBOUNDED)"
     );
     assert_eq!(
         row.get::<Option<String>>("nullable_name")?,
@@ -281,6 +290,16 @@ pub async fn query_client_datatypes(format: QueryResultsFormat) -> Result<()> {
     assert_eq!(
         row.get::<Vec<Range<google_cloud_type::model::Date>>>("date_ranges")?,
         expected.date_ranges
+    );
+    assert_eq!(
+        row.get::<Vec<String>>("date_ranges")?,
+        vec!["[2026-05-28, 2026-05-29)".to_string()]
+    );
+    assert_eq!(
+        row.get::<wkt::Value>("date_ranges")?,
+        wkt::Value::Array(vec![wkt::Value::String(
+            "[2026-05-28, 2026-05-29)".to_string()
+        )])
     );
     assert_eq!(
         row.get::<Vec<wkt::Struct>>("json_vals")?,

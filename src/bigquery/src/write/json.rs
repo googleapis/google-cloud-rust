@@ -25,6 +25,9 @@ mod row;
 mod timestamp;
 mod value;
 
+#[cfg(google_cloud_unstable_bigquery_json_write)]
+pub(super) use batch::BatchEncoder;
+
 use crate::model::TableFieldSchema;
 use crate::model::table_field_schema::Type;
 use prost_reflect::{FieldDescriptor, MessageDescriptor};

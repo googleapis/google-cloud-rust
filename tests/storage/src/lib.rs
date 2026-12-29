@@ -22,7 +22,6 @@ pub mod write_object;
 
 use anyhow::Result;
 use google_cloud_auth::signer::Signer;
-use google_cloud_gax::exponential_backoff::{ExponentialBackoff, ExponentialBackoffBuilder};
 use google_cloud_gax::options::RequestOptionsBuilder;
 use google_cloud_gax::paginator::ItemPaginator as _;
 use google_cloud_gax::retry_policy::{AlwaysRetry, RetryPolicyExt};
@@ -42,6 +41,7 @@ use google_cloud_wkt::FieldMask;
 use std::time::Duration;
 pub use storage_samples::{
     cleanup_stale_buckets, create_test_bucket, create_test_hns_bucket, create_test_rapid_bucket,
+    test_backoff_policy, test_control_builder, test_retry_policy,
 };
 
 pub async fn objects(builder: StorageBuilder, bucket_name: &str, prefix: &str) -> Result<()> {
@@ -310,7 +310,7 @@ pub async fn object_names(
 pub async fn buckets() -> Result<()> {
     let project_id = project_id()?;
 
-    let control = StorageControl::builder().build().await?;
+    let control = test_control_builder().build().await?;
     cleanup_stale_buckets(&control, &project_id).await;
 
     let bucket_id = random_bucket_id();
@@ -332,7 +332,6 @@ pub async fn buckets() -> Result<()> {
                     UniformBucketLevelAccess::new().set_enabled(true),
                 )),
         )
-        .with_backoff_policy(test_backoff())
         .with_idempotency(true)
         .send()
         .await?;
@@ -509,14 +508,6 @@ async fn rename_folder(
     println!("SUCCESS on rename_folder: {rename:?}");
     assert_eq!(rename.name, target_name);
     Ok(target_name)
-}
-
-fn test_backoff() -> ExponentialBackoff {
-    ExponentialBackoffBuilder::new()
-        .with_initial_delay(Duration::from_secs(2))
-        .with_maximum_delay(Duration::from_secs(10))
-        .build()
-        .unwrap()
 }
 
 pub fn retry_policy() -> impl google_cloud_gax::retry_policy::RetryPolicy {

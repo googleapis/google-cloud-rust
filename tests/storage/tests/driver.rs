@@ -224,7 +224,9 @@ mod storage {
             println!("Skipping Enterprise storage class tests");
             return Ok(());
         }
-        integration_tests_storage::enterprise_storage_class::run()
+        // Box the future to move its large state machine off the test thread
+        // stack and avoid a stack overflow in unoptimized debug builds.
+        Box::pin(integration_tests_storage::enterprise_storage_class::run())
             .await
             .inspect_err(anydump)
     }

@@ -63,6 +63,8 @@ pub use stream::Stream;
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(google_cloud_unstable_bigquery_json_write)]
+    use crate::write::format::Json;
     use crate::write::format::{Arrow, Proto};
     use crate::write::{BufferedWriter, CommittedWriter, DefaultWriter, PendingWriter};
     use static_assertions::{assert_impl_all, assert_not_impl_any};
@@ -85,6 +87,8 @@ mod tests {
     fn stream_and_writer_mappings() {
         assert_format_mappings!(Arrow);
         assert_format_mappings!(Proto);
+        #[cfg(google_cloud_unstable_bigquery_json_write)]
+        assert_format_mappings!(Json);
 
         assert_impl_all!(PendingStream: ApplicationCreatedStream);
         assert_impl_all!(CommittedStream: ApplicationCreatedStream);

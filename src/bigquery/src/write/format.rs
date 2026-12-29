@@ -13,6 +13,8 @@
 // limitations under the License.
 
 mod arrow;
+#[cfg(google_cloud_unstable_bigquery_json_write)]
+mod json;
 mod proto;
 
 /// The data format accepted by a writer.
@@ -46,4 +48,6 @@ pub(crate) mod sealed {
 }
 
 pub use arrow::Arrow;
+#[cfg(google_cloud_unstable_bigquery_json_write)]
+pub use json::Json;
 pub(crate) use proto::Proto;
