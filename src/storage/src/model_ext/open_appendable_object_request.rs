@@ -15,7 +15,7 @@
 #[cfg_attr(docsrs, doc(cfg(google_cloud_unstable_storage_bidi)))]
 /// Represents the parameters of a request to open a new object for exclusive appends.
 ///
-/// Consumers of the `google-cloud-storage` crate rarely have a need to use this type directly, the most common exception is when mocking of the `Storage` client.
+/// Consumers of the `google-cloud-storage` crate rarely have a need to use this type directly, the most common exception is when mocking the `Storage` client.
 #[derive(Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct OpenAppendableObjectRequest {

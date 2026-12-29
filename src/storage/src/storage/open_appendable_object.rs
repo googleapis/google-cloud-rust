@@ -58,8 +58,8 @@ where
 {
     /// Sends the request, returning an appendable object writer.
     ///
-    /// Example:
-    /// ```ignore
+    /// # Example
+    /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
     /// let mut writer = client
@@ -80,11 +80,11 @@ where
     /// Sends the request and an initial chunk of data in the opening stream request,
     /// returning an appendable object writer.
     ///
-    /// Example:
+    /// # Example
     /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .set_if_generation_match(0)
     ///     .send_and_append("hello world")
@@ -139,7 +139,7 @@ impl<S> OpenAppendableObject<S> {
     /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .set_if_generation_match(123456)
     ///     .send()
@@ -165,7 +165,7 @@ impl<S> OpenAppendableObject<S> {
     /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .set_if_generation_not_match(123456)
     ///     .send()
@@ -189,7 +189,7 @@ impl<S> OpenAppendableObject<S> {
     /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .set_if_metageneration_match(123456)
     ///     .send()
@@ -213,7 +213,7 @@ impl<S> OpenAppendableObject<S> {
     /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .set_if_metageneration_not_match(123456)
     ///     .send()
@@ -239,7 +239,7 @@ impl<S> OpenAppendableObject<S> {
     /// use google_cloud_storage::retry_policy::RetryableErrors;
     /// use std::time::Duration;
     /// use google_cloud_gax::retry_policy::RetryPolicyExt;
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .with_retry_policy(
     ///         RetryableErrors
@@ -264,9 +264,8 @@ impl<S> OpenAppendableObject<S> {
     /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
-    /// use std::time::Duration;
     /// use google_cloud_gax::exponential_backoff::ExponentialBackoff;
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .with_backoff_policy(ExponentialBackoff::default())
     ///     .send()
@@ -285,14 +284,14 @@ impl<S> OpenAppendableObject<S> {
     ///
     /// Most of the time you want to use the same throttler for all the requests
     /// in a client, and even the same throttler for many clients. Rarely it
-    /// may be necessary to use an custom throttler for some subset of the
+    /// may be necessary to use a custom throttler for some subset of the
     /// requests.
     ///
     /// # Example
     /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .with_retry_throttler(adhoc_throttler())
     ///     .send()
@@ -317,7 +316,7 @@ impl<S> OpenAppendableObject<S> {
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
     /// use std::time::Duration;
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .with_attempt_timeout(Duration::from_secs(120))
     ///     .send()
@@ -344,7 +343,7 @@ impl<S> OpenAppendableObject<S> {
     /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .with_user_agent("my-app/1.0.0")
     ///     .send()
@@ -366,7 +365,7 @@ impl<S> OpenAppendableObject<S> {
     /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .with_quota_project("my-billing-project")
     ///     .send()
@@ -388,7 +387,7 @@ impl<S> OpenAppendableObject<S> {
     /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .set_cache_control("public; max-age=7200")
     ///     .send()
@@ -413,7 +412,7 @@ impl<S> OpenAppendableObject<S> {
     /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .set_content_disposition("inline")
     ///     .send()
@@ -436,7 +435,7 @@ impl<S> OpenAppendableObject<S> {
     /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .set_content_encoding("gzip")
     ///     .send()
@@ -461,7 +460,7 @@ impl<S> OpenAppendableObject<S> {
     /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .set_content_language("en")
     ///     .send()
@@ -485,7 +484,7 @@ impl<S> OpenAppendableObject<S> {
     /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .set_content_type("text/plain")
     ///     .send()
@@ -509,7 +508,7 @@ impl<S> OpenAppendableObject<S> {
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
     /// let time = wkt::Timestamp::try_from("2025-07-07T18:30:00Z")?;
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .set_custom_time(time)
     ///     .send()
@@ -533,7 +532,7 @@ impl<S> OpenAppendableObject<S> {
     /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .set_metadata([("test-only", "true"), ("environment", "qa")])
     ///     .send()
@@ -558,7 +557,7 @@ impl<S> OpenAppendableObject<S> {
     /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .set_storage_class("STANDARD")
     ///     .send()
@@ -585,7 +584,7 @@ impl<S> OpenAppendableObject<S> {
     /// ```
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .set_kms_key("projects/test-project/locations/us-central1/keyRings/test-ring/cryptoKeys/test-key")
     ///     .send()
@@ -609,7 +608,7 @@ impl<S> OpenAppendableObject<S> {
     /// # use google_cloud_storage::client::Storage;
     /// # async fn sample(client: &Storage) -> anyhow::Result<()> {
     /// # use google_cloud_storage::model::{ObjectContexts, ObjectCustomContextPayload};
-    /// let mut writer = client
+    /// let writer = client
     ///     .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
     ///     .set_contexts(
     ///         ObjectContexts::new().set_custom([
@@ -634,7 +633,6 @@ impl<S> OpenAppendableObject<S> {
 }
 
 #[cfg(test)]
-#[cfg(google_cloud_unstable_storage_bidi)]
 mod tests {
     use super::*;
     use crate::client::Storage;

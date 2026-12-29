@@ -123,7 +123,7 @@ impl AppendableObjectWriter {
     /// ```
     /// # use google_cloud_storage::appendable_object_writer::AppendableObjectWriter;
     /// # async fn sample() -> anyhow::Result<()> {
-    /// let mut writer = open();
+    /// let writer = open();
     /// let persisted_size = writer.close().await?;
     /// println!("persisted {} bytes", persisted_size);
     ///
