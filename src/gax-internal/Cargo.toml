@@ -116,7 +116,7 @@ http                               = { workspace = true, optional = true }
 http-body                          = { workspace = true, optional = true }
 http-body-util                     = { workspace = true, optional = true }
 hyper                              = { workspace = true, optional = true }
-opentelemetry                      = { workspace = true, optional = true, features = ["internal-logs", "metrics", "trace"] }
+opentelemetry                      = { workspace = true, optional = true, features = ["futures", "internal-logs", "metrics", "trace"] }
 opentelemetry_sdk                  = { workspace = true, optional = true, features = ["trace"] }
 opentelemetry-semantic-conventions = { workspace = true, optional = true, features = ["semconv_experimental"] }
 percent-encoding                   = { workspace = true, optional = true }
