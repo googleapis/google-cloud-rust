@@ -250,17 +250,13 @@ impl Client {
         let codec = tonic_prost::ProstCodec::<Request, Response>::default();
         let mut inner = self.inner.clone();
         inner.ready().await.map_err(Error::io)?;
-        if self.tracing_attributes.is_some()
-            && let Some(recorder) = crate::observability::RequestRecorder::current()
-        {
+        if let Some(recorder) = self.current_recorder() {
             recorder.on_grpc_request(&path);
         }
         let result = inner
             .streaming(request.into_streaming_request(), path, codec)
             .await;
-        if self.tracing_attributes.is_some()
-            && let Some(recorder) = crate::observability::RequestRecorder::current()
-        {
+        if let Some(recorder) = self.current_recorder() {
             match &result {
                 Ok(_) => recorder.on_grpc_response(),
                 Err(e) => recorder.on_grpc_error(&to_gax_error(e.clone())),
@@ -320,11 +316,7 @@ impl Client {
         let client = self.clone();
         let request_params = request_params.to_string();
         let span = tracing::Span::current();
-        let recorder = self
-            .tracing_attributes
-            .is_some()
-            .then(crate::observability::RequestRecorder::current)
-            .flatten();
+        let recorder = self.current_recorder();
         tokio::spawn(
             async move {
                 let stream_fut = async move {
@@ -420,17 +412,13 @@ impl Client {
         let codec = tonic_prost::ProstCodec::<Request, Response>::default();
         let mut inner = self.inner.clone();
         inner.ready().await.map_err(Error::io)?;
-        if self.tracing_attributes.is_some()
-            && let Some(recorder) = crate::observability::RequestRecorder::current()
-        {
+        if let Some(recorder) = self.current_recorder() {
             recorder.on_grpc_request(&path);
         }
         let result = inner
             .server_streaming(request.into_request(), path, codec)
             .await;
-        if self.tracing_attributes.is_some()
-            && let Some(recorder) = crate::observability::RequestRecorder::current()
-        {
+        if let Some(recorder) = self.current_recorder() {
             match &result {
                 Ok(_) => recorder.on_grpc_response(),
                 Err(e) => recorder.on_grpc_error(&to_gax_error(e.clone())),
@@ -575,9 +563,7 @@ impl Client {
             let mut inner = self.inner.clone();
             inner.ready().await.map_err(Error::io)?;
 
-            if self.tracing_attributes.is_some()
-                && let Some(recorder) = crate::observability::RequestRecorder::current()
-            {
+            if let Some(recorder) = self.current_recorder() {
                 recorder.on_grpc_request(&path);
             }
 
@@ -600,6 +586,14 @@ impl Client {
         .await;
 
         self.on_attempt_complete(path.path(), attempt_number, start_time, result, options)
+    }
+
+    #[inline]
+    fn current_recorder(&self) -> Option<crate::observability::RequestRecorder> {
+        self.tracing_attributes
+            .is_some()
+            .then(crate::observability::RequestRecorder::current)
+            .flatten()
     }
 
     #[inline]
