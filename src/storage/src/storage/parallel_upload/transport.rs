@@ -1263,6 +1263,7 @@ mod tests {
     #[test_case(Some(segment_response(1, 6, crc32c::crc32c(b"hello"))), Error::is_serialization, Some("size mismatch"); "long ack")]
     #[test_case(Some(segment_response(1, -1, 0)), Error::is_deserialization, None; "negative ack")]
     #[test_case(Some(segment_response(1, 5, crc32c::crc32c(b"hello") ^ 1)), Error::is_serialization, Some("checksum mismatch"); "checksum mismatch")]
+    #[test_case(Some(segment_response(1, 5, 0)), Error::is_serialization, Some("checksum mismatch"); "zero checksum mismatch")]
     #[tokio::test]
     async fn write_segment_invalid_response(
         response: Option<v2::BidiWriteSegmentResponse>,
