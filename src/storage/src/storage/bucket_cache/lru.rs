@@ -95,30 +95,13 @@ impl<V> BoundedLruMap<V> {
     /// inserting a new key (evicting the LRU unpinned entry if at capacity),
     /// or `Err(value)` when capacity is zero or all slots are pinned.
     pub(super) fn insert_pinned(&mut self, key: &str, value: V) -> Result<Option<V>, V> {
-        self.insert_entry(key, value, true)
-    }
-
-    /// Inserts or replaces `key` as an unpinned MRU entry.
-    ///
-    /// Returns `Ok(Some(old))` when replacing an existing key, `Ok(None)` when
-    /// inserting a new key (evicting the LRU unpinned entry if at capacity),
-    /// or `Err(value)` when capacity is zero or all slots are pinned.
-    #[cfg(test)]
-    pub(super) fn insert(&mut self, key: &str, value: V) -> Result<Option<V>, V> {
-        self.insert_entry(key, value, false)
-    }
-
-    fn insert_entry(&mut self, key: &str, value: V, pinned: bool) -> Result<Option<V>, V> {
         if let Some(&idx) = self.index.get(key) {
             let (was_pinned, old) = match self.node_mut(idx) {
                 Some(node) => (node.pinned, Some(std::mem::replace(&mut node.value, value))),
                 None => (false, None),
             };
-            match (was_pinned, pinned) {
-                (false, true) => self.pin_idx(idx),
-                (true, false) => self.unpin_idx(idx),
-                (false, false) => self.touch(idx),
-                (true, true) => {}
+            if !was_pinned {
+                self.pin_idx(idx);
             }
             return Ok(old);
         }
@@ -126,7 +109,7 @@ impl<V> BoundedLruMap<V> {
         if self.capacity == 0 {
             return Err(value);
         }
-        if self.index.len() >= self.capacity && self.evict_lru().is_none() {
+        if self.index.len() >= self.capacity && !self.evict_lru() {
             return Err(value);
         }
 
@@ -145,13 +128,22 @@ impl<V> BoundedLruMap<V> {
             value,
             prev: None,
             next: None,
-            pinned,
+            pinned: true,
         });
         self.index.insert(shared_key, idx);
-        if !pinned {
-            self.push_front(idx);
-        }
         Ok(None)
+    }
+
+    /// Inserts or replaces `key` as an unpinned MRU entry.
+    ///
+    /// Returns `Ok(Some(old))` when replacing an existing key, `Ok(None)` when
+    /// inserting a new key (evicting the LRU unpinned entry if at capacity),
+    /// or `Err(value)` when capacity is zero or all slots are pinned.
+    #[cfg(test)]
+    pub(super) fn insert(&mut self, key: &str, value: V) -> Result<Option<V>, V> {
+        let old = self.insert_pinned(key, value)?;
+        self.unpin(key);
+        Ok(old)
     }
 
     /// Removes `key` from the map and returns its value, freeing its arena slot.
@@ -167,6 +159,9 @@ impl<V> BoundedLruMap<V> {
     }
 
     /// Marks `key` as unpinned and pushes it to the MRU front of the eviction list.
+    ///
+    /// No-op when `key` is absent or already unpinned, without promoting
+    /// already-unpinned entries to MRU.
     pub(super) fn unpin(&mut self, key: &str) {
         if let Some(&idx) = self.index.get(key) {
             self.unpin_idx(idx);
@@ -188,14 +183,18 @@ impl<V> BoundedLruMap<V> {
         self.nodes.get_mut(idx).and_then(Option::as_mut)
     }
 
-    fn evict_lru(&mut self) -> Option<(Arc<str>, V)> {
+    fn evict_lru(&mut self) -> bool {
         // Invariant: `tail` only points to an unpinned node.
-        let idx = self.tail?;
+        let Some(idx) = self.tail else {
+            return false;
+        };
         self.unlink(idx);
-        let node = self.nodes.get_mut(idx).and_then(Option::take)?;
+        let Some(node) = self.nodes.get_mut(idx).and_then(Option::take) else {
+            return false;
+        };
         self.index.remove(node.key.as_ref());
         self.freelist.push(idx);
-        Some((node.key, node.value))
+        true
     }
 
     fn touch(&mut self, idx: usize) {
@@ -364,6 +363,10 @@ mod tests {
         while let Some(idx) = cur {
             let node = map.nodes[idx].as_ref().expect("list node must be Some");
             order.push(node.key.as_ref());
+            assert!(
+                order.len() <= map.index.len(),
+                "cycle detected in lru_order walk"
+            );
             cur = node.next;
         }
         order
@@ -603,19 +606,20 @@ mod tests {
         assert_eq!(lru_order(&map), vec!["c", "b"]);
         assert_lru_invariants(&map);
 
-        // Act & Assert: `(true, true)` updates a pinned entry in place without unpinning it.
+        // Act & Assert: `insert_pinned` on an already-pinned entry updates it
+        // in place without unpinning it.
         assert_eq!(map.insert_pinned("a", 10), Ok(Some(1)));
         assert_eq!(map.get("a"), Some(&10));
         assert_eq!(lru_order(&map), vec!["c", "b"]);
         assert_lru_invariants(&map);
 
-        // `(false, false)` updates LRU `b` in place and promotes it to MRU
-        // (`b` -> `c`), making `c` the LRU entry.
+        // `insert` on unpinned LRU `b` updates it in place and promotes it to
+        // MRU (`b` -> `c`), making `c` the LRU entry.
         assert_eq!(map.insert("b", 20), Ok(Some(2)));
         assert_eq!(lru_order(&map), vec!["b", "c"]);
         assert_lru_invariants(&map);
 
-        // `(true, false)` unpins `a` and pushes it to MRU (`a` -> `b` -> `c`).
+        // `insert` on pinned `a` unpins it and pushes it to MRU (`a` -> `b` -> `c`).
         assert_eq!(map.insert("a", 100), Ok(Some(10)));
         assert_eq!(lru_order(&map), vec!["a", "b", "c"]);
         assert_lru_invariants(&map);
