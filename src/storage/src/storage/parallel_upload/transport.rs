@@ -174,14 +174,14 @@ where
         };
         let acknowledged = u64::try_from(segment.size_bytes).map_err(Error::deser)?;
         if acknowledged != bytes_written {
-            // Treat a size mismatch as an I/O error so retries can re-upload the segment.
-            return Err(Error::io(format!(
+            // The segment is already committed on the service, so retrying cannot overwrite it.
+            return Err(Error::ser(format!(
                 "segment {segment_number} size mismatch: sent {bytes_written} bytes, server acknowledged {acknowledged} bytes"
             )));
         }
         if segment.segment_crc32c != computed_crc32c {
-            // Treat a checksum mismatch as an I/O error so retries can re-upload the segment.
-            return Err(Error::io(format!(
+            // The segment is already committed on the service, so retrying cannot overwrite it.
+            return Err(Error::ser(format!(
                 "segment {segment_number} checksum mismatch: computed 0x{computed_crc32c:08x}, server acknowledged 0x{:08x}",
                 segment.segment_crc32c
             )));
@@ -1257,16 +1257,16 @@ mod tests {
         assert!(completed(&transport).is_empty());
     }
 
-    #[test_case(None, true; "stream closed without response")]
-    #[test_case(Some(v2::BidiWriteSegmentResponse::default()), false; "missing segment metadata")]
-    #[test_case(Some(segment_response(1, 4, crc32c::crc32c(b"hello"))), true; "short ack")]
-    #[test_case(Some(segment_response(1, 6, crc32c::crc32c(b"hello"))), true; "long ack")]
-    #[test_case(Some(segment_response(1, -1, 0)), false; "negative ack")]
-    #[test_case(Some(segment_response(1, 5, crc32c::crc32c(b"hello") ^ 1)), true; "checksum mismatch")]
+    #[test_case(None, Error::is_io; "stream closed without response")]
+    #[test_case(Some(v2::BidiWriteSegmentResponse::default()), Error::is_deserialization; "missing segment metadata")]
+    #[test_case(Some(segment_response(1, 4, crc32c::crc32c(b"hello"))), Error::is_serialization; "short ack")]
+    #[test_case(Some(segment_response(1, 6, crc32c::crc32c(b"hello"))), Error::is_serialization; "long ack")]
+    #[test_case(Some(segment_response(1, -1, 0)), Error::is_deserialization; "negative ack")]
+    #[test_case(Some(segment_response(1, 5, crc32c::crc32c(b"hello") ^ 1)), Error::is_serialization; "checksum mismatch")]
     #[tokio::test]
     async fn write_segment_invalid_response(
         response: Option<v2::BidiWriteSegmentResponse>,
-        expect_io: bool,
+        check_err: fn(&Error) -> bool,
     ) {
         let mut mock = MockTestClient::new();
         let _requests = expect_segment_stream(&mut mock, response);
@@ -1274,11 +1274,7 @@ mod tests {
         let transport = transport(mock, SESSION, &[]);
         let payload = SegmentPayload::new(Payload::from("hello"));
         let err = write_segment(&transport, 1, payload).await.unwrap_err();
-        if expect_io {
-            assert!(err.is_io(), "{err:?}");
-        } else {
-            assert!(err.is_deserialization(), "{err:?}");
-        }
+        assert!(check_err(&err), "{err:?}");
         assert!(completed(&transport).is_empty());
     }
 
