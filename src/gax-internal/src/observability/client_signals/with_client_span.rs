@@ -44,6 +44,7 @@ pub struct WithClientSpan<F> {
     #[pin]
     inner: F,
     span: Span,
+    // Drops after `inner`. The shared guard keeps the span open until it records the destination.
     backfill: Option<Arc<DestinationBackfill>>,
 }
 
