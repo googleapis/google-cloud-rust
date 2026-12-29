@@ -22,6 +22,8 @@ use google_cloud_gax::options::internal::{PathTemplate, RequestOptionsExt, Resou
 use opentelemetry_semantic_conventions::{attribute as otel_attr, trace as otel_trace};
 use tracing::{Span, field};
 
+const STORAGE_UPLOAD_ID: &str = "http.response.header.x-guploader-uploadid";
+
 const REDACTED_QUERY_PARAMETERS: &[&str] = &[
     // Required by OpenTelemetry semantic conventions:
     //     https://opentelemetry.io/docs/specs/semconv/registry/attributes/url/#url-full
@@ -116,13 +118,14 @@ pub(crate) fn create_http_attempt_span(
         { OTEL_STATUS_DESCRIPTION } = field::Empty,
         { otel_trace::HTTP_RESPONSE_STATUS_CODE } = field::Empty,
         { otel_trace::HTTP_RESPONSE_BODY_SIZE } = field::Empty,
+        { STORAGE_UPLOAD_ID } = field::Empty,
         { otel_trace::ERROR_TYPE } = field::Empty,
     )
 }
 
 /// Records additional attributes to the span based on the `Result`.
 pub trait ResultExt: sealed::ResultExt {
-    fn record_http(self, span: &Span) -> Self;
+    fn record_http(self, span: &Span, service_name: Option<&str>) -> Self;
 }
 
 mod sealed {
@@ -131,7 +134,7 @@ mod sealed {
 
 impl sealed::ResultExt for Result<reqwest::Response> {}
 impl ResultExt for Result<reqwest::Response> {
-    fn record_http(self, span: &Span) -> Self {
+    fn record_http(self, span: &Span, service_name: Option<&str>) -> Self {
         match &self {
             Ok(response) => {
                 span.record(
@@ -145,6 +148,11 @@ impl ResultExt for Result<reqwest::Response> {
                     .and_then(|v| v.parse::<i64>().ok())
                 {
                     span.record(otel_trace::HTTP_RESPONSE_BODY_SIZE, size);
+                }
+                if service_name == Some("storage")
+                    && let Some(id) = storage_upload_id(response)
+                {
+                    span.record(STORAGE_UPLOAD_ID, id);
                 }
             }
             Err(err) => {
@@ -161,6 +169,30 @@ impl ResultExt for Result<reqwest::Response> {
         }
         self
     }
+}
+
+fn storage_upload_id(response: &reqwest::Response) -> Option<&str> {
+    let id = response
+        .headers()
+        .get("x-guploader-uploadid")?
+        .to_str()
+        .ok()?;
+    // The header can repeat the upload_id we redact from resumable session URLs.
+    // The first response supplies the URL in Location. Later requests use it directly.
+    let is_session_id = |url: &reqwest::Url| {
+        url.query_pairs()
+            .any(|(key, value)| key.eq_ignore_ascii_case("upload_id") && value == id)
+    };
+    if id.is_empty() || is_session_id(response.url()) {
+        return None;
+    }
+    if let Some(location) = response.headers().get(http::header::LOCATION) {
+        let url = reqwest::Url::parse(location.to_str().ok()?).ok()?;
+        if is_session_id(&url) {
+            return None;
+        }
+    }
+    Some(id)
 }
 
 pub fn sanitize_url(url: &::reqwest::Url) -> ::reqwest::Url {
@@ -364,6 +396,19 @@ mod tests {
         Ok(())
     }
 
+    #[test_case("diagnostic", "https://example.com/?upload_id=session", Some("diagnostic"); "distinct diagnostic ID")]
+    #[test_case("session", "https://example.com/?upload_id=%73ession", None; "encoded session ID")]
+    #[test_case("session", "invalid URL", None; "invalid location")]
+    #[test_case("", "https://example.com/", None; "empty header")]
+    fn upload_id_with_location(id: &str, location: &str, want: Option<&str>) -> anyhow::Result<()> {
+        let response = http::Response::builder()
+            .header("x-guploader-uploadid", id)
+            .header(http::header::LOCATION, location)
+            .body("")?;
+        assert_eq!(storage_upload_id(&response.into()), want);
+        Ok(())
+    }
+
     #[test_case(StatusCode::OK; "OK")]
     #[test_case(StatusCode::CREATED; "Created")]
     #[tokio::test]
@@ -374,9 +419,12 @@ mod tests {
         let span = create_http_attempt_span(&request, &options, None, 0);
         let _enter = span.enter();
 
-        let response = http::Response::builder().status(status_code).body("")?;
+        let response = http::Response::builder()
+            .status(status_code)
+            .header("x-guploader-uploadid", "other-service")
+            .body("")?;
         let response: reqwest::Response = response.into();
-        let _ = Ok(response).record_http(&span);
+        let _ = Ok(response).record_http(&span, Some(TEST_INFO.service_name));
 
         let want: BTreeMap<String, AttributeValue> = [
             (OTEL_NAME, "GET".into()),
@@ -415,7 +463,7 @@ mod tests {
 
         // Simulate a timeout error as a gax::Error
         let error = Error::timeout("test timeout");
-        let _ = Err(error).record_http(&span);
+        let _ = Err(error).record_http(&span, None);
 
         let want: BTreeMap<String, AttributeValue> = [
             (OTEL_NAME, "GET".into()),
@@ -468,7 +516,7 @@ mod tests {
             http::HeaderMap::new(),
             bytes::Bytes::new(),
         );
-        let _ = Err(error).record_http(&span);
+        let _ = Err(error).record_http(&span, None);
 
         let captured = TestLayer::capture(&guard);
         assert_eq!(captured.len(), 1, "captured spans: {:?}", captured);
@@ -527,7 +575,7 @@ mod tests {
             .set_message("Invalid API Key")
             .set_details(vec![StatusDetails::ErrorInfo(error_info)]);
         let error = Error::service(status);
-        let _ = Err(error).record_http(&span);
+        let _ = Err(error).record_http(&span, None);
 
         let captured = TestLayer::capture(&guard);
         assert_eq!(captured.len(), 1, "captured spans: {:?}", captured);
@@ -622,7 +670,7 @@ mod tests {
         let t4 = tracing::info_span!("t4");
         let _ = recorder
             .clone()
-            .scope(async { Ok(response).record_http(&t4) })
+            .scope(async { Ok(response).record_http(&t4, Some(TEST_INFO.service_name)) })
             .await;
 
         let snapshot = recorder.client_snapshot();
@@ -648,7 +696,7 @@ mod tests {
         let t4 = tracing::info_span!("t4");
         let _ = recorder
             .clone()
-            .scope(async { Ok(response).record_http(&t4) })
+            .scope(async { Ok(response).record_http(&t4, Some(TEST_INFO.service_name)) })
             .await;
 
         let snapshot = recorder.client_snapshot();

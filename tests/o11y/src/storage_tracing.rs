@@ -19,6 +19,7 @@ use httptest::{Expectation, Server, cycle, matchers::*, responders::status_code}
 use std::collections::{BTreeMap, HashMap};
 
 const CONTENTS: &str = "the quick brown fox jumps over the lazy dog";
+const UPLOAD_ID: &str = "http.response.header.x-guploader-uploadid";
 
 pub async fn success_testlayer() -> anyhow::Result<()> {
     let (guard, mut server, client) = setup_fake_storage().await;
@@ -48,7 +49,7 @@ async fn read_object(
         ])
         .times(2)
         .respond_with(cycle![
-            status_code(429),
+            status_code(429).append_header("x-guploader-uploadid", b"\xff".as_slice()),
             status_code(200)
                 .body(CONTENTS)
                 .append_header(
@@ -169,9 +170,10 @@ async fn write_object_single_shot(
         ),])
         .times(2)
         .respond_with(cycle![
-            status_code(429),
+            status_code(429).append_header("x-guploader-uploadid", "retry-id"),
             status_code(200)
                 .body("{}")
+                .append_header("X-GUploader-UploadID", "success-id")
                 .append_header("content-type", "application/json")
         ]),
     );
@@ -186,6 +188,11 @@ async fn write_object_single_shot(
     let spans = TestLayer::capture(guard);
 
     const EXPECTED_NAME: &str = "http_request";
+    assert!(
+        spans
+            .iter()
+            .all(|s| s.name == EXPECTED_NAME || !s.attributes.contains_key(UPLOAD_ID))
+    );
     // 5. Find the span for the underlying HTTP requests.
     let found = spans
         .iter()
@@ -235,6 +242,7 @@ async fn write_object_single_shot(
     let want = join_want(
         common.clone(),
         [
+            (UPLOAD_ID, "retry-id".into()),
             ("http.response.status_code", 429_i64.into()),
             ("http.response.body.size", 0_i64.into()),
         ],
@@ -250,6 +258,7 @@ async fn write_object_single_shot(
     let want = join_want(
         common.clone(),
         [
+            (UPLOAD_ID, "success-id".into()),
             ("http.response.status_code", 200_i64.into()),
             ("http.response.body.size", ("{}".len() as i64).into()),
             ("http.request.resend_count", 1_i64.into()),
@@ -270,7 +279,8 @@ async fn write_object_resumable(
     server: &Server,
     client: Storage,
 ) -> anyhow::Result<()> {
-    let upload_url = server.url("/upload/test-upload-id-001");
+    // This header can identify the session itself on both the POST and the PUT.
+    let upload_url = server.url("/upload?upload_id=session-id");
     server.expect(
         Expectation::matching(all_of![request::method_path(
             "POST",
@@ -279,7 +289,9 @@ async fn write_object_resumable(
         .times(2)
         .respond_with(cycle![
             status_code(429),
-            status_code(200).append_header("location", upload_url.to_string()),
+            status_code(200)
+                .append_header("location", upload_url.to_string())
+                .append_header("x-guploader-uploadid", "session-id"),
         ]),
     );
     server.expect(
@@ -290,6 +302,7 @@ async fn write_object_resumable(
         .respond_with(cycle![
             status_code(200)
                 .body("{}")
+                .append_header("x-guploader-uploadid", "session-id")
                 .append_header("content-type", "application/json")
         ]),
     );
@@ -387,7 +400,10 @@ async fn write_object_resumable(
         [
             ("http.request.method", "PUT".into()),
             ("otel.name", "PUT /upload/storage/v1/b/{bucket}/o".into()),
-            ("url.full", upload_url.to_string().into()),
+            (
+                "url.full",
+                server.url("/upload?upload_id=REDACTED").to_string().into(),
+            ),
             ("http.response.status_code", 200_i64.into()),
             ("http.response.body.size", ("{}".len() as i64).into()),
         ],
