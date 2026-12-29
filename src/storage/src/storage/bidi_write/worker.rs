@@ -1849,6 +1849,8 @@ mod tests {
 
         // Assert.
         let err = handle.await?.unwrap_err();
+        assert!(!err.is_serialization(), "{err:?}");
+        assert!(err.is_io(), "{err:?}");
         assert!(
             err.to_string()
                 .contains("regressed below acknowledged offset"),
@@ -1905,8 +1907,47 @@ mod tests {
 
         // Assert.
         let err = handle.await?.unwrap_err();
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(
+            err.status().map(|s| s.code),
+            Some(google_cloud_gax::error::rpc::Code::InvalidArgument),
+            "{err:?}"
+        );
         assert!(err.to_string().contains("bad write_offset"), "{err:?}");
         drop(tx);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn run_reconnect_timeout_preserves_is_timeout() -> anyhow::Result<()> {
+        use super::super::mocks::SharedMockClient;
+        use super::super::tests::test_options;
+        use google_cloud_gax::retry_policy::{AlwaysRetry, RetryPolicyExt as _};
+        use std::sync::Arc;
+
+        // Arrange.
+        let (request_tx, _request_rx) = mpsc::channel(10);
+        let (response_tx, response_rx) = mpsc::channel(10);
+        let (intent_tx, intent_rx) = mpsc::channel(10);
+        let connection = Connection::new(request_tx, response_rx);
+
+        let mut mock = MockTestClient::new();
+        mock.expect_start()
+            .returning(|_, _, _, _, _, _| Err(Error::timeout("connect timed out")));
+        let mut options = test_options();
+        options.retry_policy = Arc::new(AlwaysRetry.with_attempt_limit(2));
+        let mut connector = Connector::new(options, SharedMockClient::new(mock));
+        connector.set_spec_state(test_spec_state());
+        let handle = tokio::spawn(Worker::new(connector).run(connection, intent_rx));
+
+        // Act.
+        drop(response_tx);
+
+        // Assert.
+        let err = handle.await?.unwrap_err();
+        assert!(!err.is_serialization(), "{err:?}");
+        assert!(err.is_timeout(), "{err:?}");
+        drop(intent_tx);
         Ok(())
     }
 

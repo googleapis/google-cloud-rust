@@ -998,4 +998,51 @@ mod conformance {
         assert_eq!(*tokens.lock().expect("never poisoned"), vec![None]);
         Ok(())
     }
+
+    #[tokio::test]
+    async fn finalize_permanent_data_loss_preserves_status() -> anyhow::Result<()> {
+        // Arrange.
+        let mut mock = MockStorage::new();
+        mock.expect_bidi_write_object()
+            .once()
+            .return_once(|request| {
+                let (_, _, mut requests) = request.into_parts();
+                let (tx, rx) = tokio::sync::mpsc::channel(4);
+                tokio::spawn(async move {
+                    let open_req = recv_request(&mut requests).await;
+                    assert_eq!(open_req.data, checksummed_data(b"ABC"));
+                    tx.send(Ok(resource_response(3, b"handle-1", false, None)))
+                        .await
+                        .expect("send open response");
+
+                    expect_finalize(&recv_request(&mut requests).await, 3);
+                    let _ = tx
+                        .send(Err(TonicStatus::data_loss("checksum mismatch")))
+                        .await;
+                });
+                Ok(TonicResponse::from(rx))
+            });
+
+        let (client, _server) = start_test_server(mock).await?;
+
+        // Act.
+        let writer = client
+            .open_appendable_object(BUCKET_NAME, OBJECT_NAME)
+            .send_and_append("ABC")
+            .await?;
+        let err = writer
+            .finalize()
+            .await
+            .expect_err("expected finalize to fail with DATA_LOSS");
+
+        // Assert.
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(
+            err.status().map(|s| s.code),
+            Some(Code::DataLoss),
+            "{err:?}"
+        );
+        assert!(err.to_string().contains("checksum mismatch"), "{err:?}");
+        Ok(())
+    }
 }

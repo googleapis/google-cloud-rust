@@ -432,7 +432,11 @@ mod tests {
         BidiWriteObjectResponse, Object, bidi_write_object_response::WriteStatus,
     };
     use crate::model_ext::{OpenAppendableObjectRequest, ReopenAppendableObjectRequest};
-    use gaxi::grpc::tonic::{Response as TonicResponse, Result as TonicResult};
+    use gaxi::grpc::tonic::{
+        Response as TonicResponse, Result as TonicResult, Status as TonicStatus,
+    };
+    use google_cloud_gax::error::rpc::Code;
+    use test_case::test_case;
     use tokio::sync::mpsc;
 
     #[tokio::test]
@@ -872,8 +876,18 @@ mod tests {
         Ok(())
     }
 
+    #[test_case(WriteStatus::PersistedSize(5); "persisted_size")]
+    #[test_case(WriteStatus::Resource(Object {
+        bucket: "projects/_/buckets/test-bucket".into(),
+        name: "test-object".into(),
+        size: 5,
+        generation: 123456,
+        finalize_time: None,
+        ..Default::default()
+    }); "unfinalized_resource")]
     #[tokio::test]
-    async fn finalize_error() -> anyhow::Result<()> {
+    async fn finalize_error(status: WriteStatus) -> anyhow::Result<()> {
+        // Arrange.
         let (tx, mut rx) = mpsc::channel(1);
         let transport = AppendableObjectWriterTransport {
             tx,
@@ -885,16 +899,13 @@ mod tests {
             worker_handle: None,
         };
 
-        let handle = tokio::spawn(async move {
-            let transport = transport;
-            transport.finalize().await
-        });
+        // Act.
+        let handle = tokio::spawn(async move { transport.finalize().await });
 
         let intent = rx.recv().await.unwrap();
         if let UploadIntent::Finalize(_, sender) = intent {
-            // Respond with an invalid WriteStatus (not Resource)
             let resp = BidiWriteObjectResponse {
-                write_status: Some(WriteStatus::PersistedSize(5)),
+                write_status: Some(status),
                 ..Default::default()
             };
             sender.send(resp).unwrap();
@@ -902,8 +913,14 @@ mod tests {
             panic!("expected Finalize");
         }
 
+        // Assert.
         let err = handle.await?.unwrap_err();
         assert!(err.is_io(), "{err:?}");
+        assert!(
+            err.to_string()
+                .contains("finalize did not return a finalized resource"),
+            "{err:?}"
+        );
 
         Ok(())
     }
@@ -1768,6 +1785,173 @@ mod tests {
         let err = handle.await?.unwrap_err();
         assert!(err.is_io(), "{err:?}");
         assert!(err.to_string().contains("negative persisted_size"), "{err}");
+        Ok(())
+    }
+
+    async fn open_live_transport() -> anyhow::Result<(
+        AppendableObjectWriterTransport,
+        mpsc::Sender<TonicResult<BidiWriteObjectResponse>>,
+        mpsc::Receiver<BidiWriteObjectRequest>,
+    )> {
+        let (tx, rx) = mpsc::channel::<TonicResult<BidiWriteObjectResponse>>(5);
+        let stream = TonicResponse::from(rx);
+        let (req_rx_tx, req_rx_rx) = oneshot::channel();
+
+        let mut mock = MockTestClient::new();
+        mock.expect_start()
+            .times(1)
+            .return_once(move |_, _, req_rx, _, _, _| {
+                let _ = req_rx_tx.send(req_rx);
+                Ok(Ok(stream))
+            });
+        let connector = mock_connector(mock);
+
+        tx.send(Ok(BidiWriteObjectResponse {
+            write_status: Some(WriteStatus::Resource(Object {
+                bucket: "projects/_/buckets/test-bucket".into(),
+                name: "test-object".into(),
+                size: 0,
+                generation: 123456,
+                finalize_time: None,
+                ..Default::default()
+            })),
+            ..Default::default()
+        }))
+        .await?;
+
+        let transport =
+            AppendableObjectWriterTransport::new_open(connector, test_open_request()).await?;
+        let mut req_rx = req_rx_rx.await?;
+        // Drain the initial opening WriteObjectSpec request.
+        let _ = req_rx.recv().await.expect("initial open request");
+        Ok((transport, tx, req_rx))
+    }
+
+    #[test_case(5; "small_chunk")]
+    #[test_case(MAX_WRITE_CHUNK_SIZE; "full_chunk")]
+    #[tokio::test]
+    async fn append_after_worker_error_preserves_status_then_returns_binding(
+        first_chunk_len: usize,
+    ) -> anyhow::Result<()> {
+        // Arrange.
+        let (mut transport, tx, _req_rx) = open_live_transport().await?;
+        tx.send(Err(TonicStatus::permission_denied("denied")))
+            .await?;
+        transport.tx.closed().await;
+
+        // Act.
+        let err = transport
+            .append(Bytes::from(vec![b'a'; first_chunk_len]))
+            .await
+            .unwrap_err();
+
+        // Assert.
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(
+            err.status().map(|s| s.code),
+            Some(Code::PermissionDenied),
+            "{err:?}"
+        );
+        assert_eq!(transport.coalescing_buffer.len(), 0);
+        assert_eq!(transport.write_offset, 0);
+
+        // Subsequent small append and flush return Error::binding without buffering.
+        let reuse_append_err = transport
+            .append(Bytes::from_static(b"more"))
+            .await
+            .unwrap_err();
+        assert!(reuse_append_err.is_binding(), "{reuse_append_err:?}");
+        assert_eq!(transport.coalescing_buffer.len(), 0);
+
+        let reuse_flush_err = transport.flush().await.unwrap_err();
+        assert!(reuse_flush_err.is_binding(), "{reuse_flush_err:?}");
+        assert_eq!(transport.coalescing_buffer.len(), 0);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn flush_finalize_and_close_preserve_worker_permission_denied() -> anyhow::Result<()> {
+        // Arrange & Act: flush fails in-flight with PermissionDenied.
+        let (mut transport, tx, mut req_rx) = open_live_transport().await?;
+        let flush_handle = tokio::spawn(async move {
+            let err = transport.flush().await.unwrap_err();
+            (transport, err)
+        });
+        let req = req_rx.recv().await.expect("flush request");
+        assert!(req.flush);
+        tx.send(Err(TonicStatus::permission_denied("denied flush")))
+            .await?;
+        let (mut transport, err) = flush_handle.await?;
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(
+            err.status().map(|s| s.code),
+            Some(Code::PermissionDenied),
+            "{err:?}"
+        );
+        assert!(transport.flush().await.unwrap_err().is_binding());
+
+        // Arrange & Act: finalize fails in-flight with PermissionDenied.
+        let (transport, tx, mut req_rx) = open_live_transport().await?;
+        let finalize_handle = tokio::spawn(async move { transport.finalize().await.unwrap_err() });
+        let req = req_rx.recv().await.expect("finalize request");
+        assert!(req.finish_write);
+        tx.send(Err(TonicStatus::permission_denied("denied finalize")))
+            .await?;
+        let err = finalize_handle.await?;
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(
+            err.status().map(|s| s.code),
+            Some(Code::PermissionDenied),
+            "{err:?}"
+        );
+
+        // Arrange & Act: close fails after worker exits with PermissionDenied.
+        let (transport, tx, _req_rx) = open_live_transport().await?;
+        tx.send(Err(TonicStatus::permission_denied("denied close")))
+            .await?;
+        transport.tx.closed().await;
+        let err = transport.close().await.unwrap_err();
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(
+            err.status().map(|s| s.code),
+            Some(Code::PermissionDenied),
+            "{err:?}"
+        );
+        Ok(())
+    }
+
+    #[test_case(false; "flush")]
+    #[test_case(true; "finalize")]
+    #[tokio::test]
+    async fn worker_panic_reports_worker_task_error(is_finalize: bool) -> anyhow::Result<()> {
+        // Arrange.
+        let (tx, mut rx) = mpsc::channel(4);
+        let worker_handle = tokio::spawn(async move {
+            let _intent = rx.recv().await;
+            panic!("boom");
+        });
+        let mut transport = AppendableObjectWriterTransport {
+            tx,
+            write_offset: 0,
+            running_crc32c: Some(0),
+            generation: 123456,
+            persisted_size: 0,
+            coalescing_buffer: CoalescingBuffer::new(),
+            worker_handle: Some(worker_handle),
+        };
+
+        // Act.
+        let err = if is_finalize {
+            transport.finalize().await.unwrap_err()
+        } else {
+            transport.flush().await.unwrap_err()
+        };
+
+        // Assert.
+        assert!(err.is_io(), "{err:?}");
+        let msg = err.to_string();
+        assert!(msg.contains("worker task error"), "{msg}");
+        assert!(!msg.contains("channel closed"), "{msg}");
         Ok(())
     }
 }
