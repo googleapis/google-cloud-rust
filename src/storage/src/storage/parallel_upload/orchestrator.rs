@@ -1701,6 +1701,10 @@ mod tests {
                 assert_eq!(routing, ROUTING);
                 assert_eq!(req.name, SESSION);
                 assert_eq!(req.total_segment_count, 3);
+                assert_eq!(
+                    req.final_object_checksums.as_ref().and_then(|c| c.crc32c),
+                    Some(crc32c::crc32c(b"0123456789"))
+                );
                 Ok(TonicResponse::new(v2::Object {
                     bucket: BUCKET.to_string(),
                     name: OBJECT.to_string(),
