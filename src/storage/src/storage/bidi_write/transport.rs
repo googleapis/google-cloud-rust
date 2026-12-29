@@ -1048,7 +1048,7 @@ mod tests {
     #[tokio::test]
     async fn extract_worker_error() -> anyhow::Result<()> {
         let (tx, rx) = mpsc::channel(1);
-        drop(rx); // Force tx.send to fail
+        drop(rx); // Close the channel before append to exercise fail-fast error extraction.
         let worker_handle = tokio::spawn(async { Err(crate::Error::io("simulated worker crash")) });
         let mut transport = AppendableObjectWriterTransport {
             tx,
@@ -1060,7 +1060,7 @@ mod tests {
             worker_handle: Some(worker_handle),
         };
 
-        // Append 2 MiB to force channel send
+        // Append fails fast when the worker channel is already closed.
         let err = transport
             .append(bytes::Bytes::from(vec![1u8; MAX_WRITE_CHUNK_SIZE]))
             .await
@@ -1970,6 +1970,145 @@ mod tests {
         let msg = err.to_string();
         assert!(msg.contains("worker task error"), "{msg}");
         assert!(!msg.contains("channel closed"), "{msg}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn wait_response_recovers_error_when_sender_trapped_in_closed_channel()
+    -> anyhow::Result<()> {
+        // Arrange.
+        let (tx, rx) = mpsc::channel(1);
+        let (sender, receiver) = oneshot::channel();
+        let permit = tx.reserve().await?;
+        // Drop `rx` between `reserve` and `permit.send`, trapping `sender` in the closed channel.
+        drop(rx);
+        permit.send(UploadIntent::Flush(
+            BidiWriteObjectRequest::default(),
+            sender,
+        ));
+        let worker_handle = tokio::spawn(async { Err(permanent_error()) });
+        let mut transport = AppendableObjectWriterTransport {
+            tx,
+            write_offset: 0,
+            running_crc32c: Some(0),
+            generation: 123456,
+            persisted_size: 0,
+            coalescing_buffer: CoalescingBuffer::new(),
+            worker_handle: Some(worker_handle),
+        };
+
+        // Act.
+        let err = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            transport.wait_response(receiver),
+        )
+        .await
+        .expect("wait_response must not hang when intent is trapped in closed channel")
+        .unwrap_err();
+
+        // Assert.
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(err.status(), permanent_error().status(), "{err:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn wait_response_returns_ok_when_response_sent_before_channel_close() -> anyhow::Result<()>
+    {
+        // Arrange.
+        let (tx, rx) = mpsc::channel(1);
+        let (sender, receiver) = oneshot::channel();
+        let expected = BidiWriteObjectResponse {
+            write_status: Some(WriteStatus::PersistedSize(42)),
+            ..Default::default()
+        };
+        sender.send(expected.clone()).unwrap();
+        drop(rx);
+        let worker_handle = tokio::spawn(async { Err(permanent_error()) });
+        let mut transport = AppendableObjectWriterTransport {
+            tx,
+            write_offset: 0,
+            running_crc32c: Some(0),
+            generation: 123456,
+            persisted_size: 0,
+            coalescing_buffer: CoalescingBuffer::new(),
+            worker_handle: Some(worker_handle),
+        };
+
+        // Act.
+        let resp = transport.wait_response(receiver).await?;
+
+        // Assert.
+        assert_eq!(resp, expected);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn extract_worker_error_preserves_error_after_cancelled_join() -> anyhow::Result<()> {
+        use futures::FutureExt as _;
+
+        // Arrange.
+        let (tx, rx) = mpsc::channel(1);
+        let (release_tx, release_rx) = oneshot::channel::<()>();
+        let worker_handle = tokio::spawn(async move {
+            let _ = release_rx.await;
+            Err(permanent_error())
+        });
+        let mut transport = AppendableObjectWriterTransport {
+            tx,
+            write_offset: 0,
+            running_crc32c: Some(0),
+            generation: 123456,
+            persisted_size: 0,
+            coalescing_buffer: CoalescingBuffer::new(),
+            worker_handle: Some(worker_handle),
+        };
+        transport.append(Bytes::from_static(b"abc")).await?;
+        drop(rx);
+
+        // Act: Cancel `flush()` mid-join, then release the worker and retry `flush()`.
+        assert!(transport.flush().now_or_never().is_none());
+        let _ = release_tx.send(());
+        let err = transport.flush().await.unwrap_err();
+
+        // Assert.
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(err.status(), permanent_error().status(), "{err:?}");
+        assert_eq!(transport.coalescing_buffer.len(), 3);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn append_blocked_on_full_channel_recovers_worker_error() -> anyhow::Result<()> {
+        // Arrange.
+        let (tx, rx) = mpsc::channel(1);
+        tx.send(UploadIntent::Append(BidiWriteObjectRequest::default()))
+            .await?;
+        let worker_handle = tokio::spawn(async { Err(permanent_error()) });
+        let mut transport = AppendableObjectWriterTransport {
+            tx,
+            write_offset: 0,
+            running_crc32c: Some(0),
+            generation: 123456,
+            persisted_size: 0,
+            coalescing_buffer: CoalescingBuffer::new(),
+            worker_handle: Some(worker_handle),
+        };
+
+        // Act: Park `append` on the full channel's `tx.send().await`, then drop `rx`.
+        let err = {
+            let append_fut = transport.append(Bytes::from(vec![1u8; MAX_WRITE_CHUNK_SIZE]));
+            tokio::pin!(append_fut);
+            assert!(futures::poll!(&mut append_fut).is_pending());
+            drop(rx);
+            append_fut.await.unwrap_err()
+        };
+
+        // Assert.
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(err.status(), permanent_error().status(), "{err:?}");
+        assert_eq!(transport.write_offset, 0);
+        assert_eq!(transport.running_crc32c, Some(0));
         Ok(())
     }
 }
