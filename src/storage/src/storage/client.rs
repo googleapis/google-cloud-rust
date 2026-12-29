@@ -283,7 +283,7 @@ where
     }
 
     #[cfg(google_cloud_unstable_storage_bidi)]
-    #[cfg_attr(docsrs, doc(cfg(feature = "unstable-stream")))]
+    #[cfg_attr(docsrs, doc(cfg(google_cloud_unstable_storage_bidi)))]
     /// Opens a new appendable object for exclusive appends.
     ///
     /// This method allows you to incrementally append data to a single object.
@@ -328,7 +328,7 @@ where
     }
 
     #[cfg(google_cloud_unstable_storage_bidi)]
-    #[cfg_attr(docsrs, doc(cfg(feature = "unstable-stream")))]
+    #[cfg_attr(docsrs, doc(cfg(google_cloud_unstable_storage_bidi)))]
     /// Reopens an existing appendable object for exclusive appends.
     ///
     /// # Example

@@ -25,13 +25,13 @@ pub use open_object_request::OpenObjectRequest;
 #[cfg(google_cloud_unstable_storage_bidi)]
 mod open_appendable_object_request;
 #[cfg(google_cloud_unstable_storage_bidi)]
-#[cfg_attr(docsrs, doc(cfg(feature = "unstable-stream")))]
+#[cfg_attr(docsrs, doc(cfg(google_cloud_unstable_storage_bidi)))]
 pub use open_appendable_object_request::OpenAppendableObjectRequest;
 
 #[cfg(google_cloud_unstable_storage_bidi)]
 mod reopen_appendable_object_request;
 #[cfg(google_cloud_unstable_storage_bidi)]
-#[cfg_attr(docsrs, doc(cfg(feature = "unstable-stream")))]
+#[cfg_attr(docsrs, doc(cfg(google_cloud_unstable_storage_bidi)))]
 pub use reopen_appendable_object_request::ReopenAppendableObjectRequest;
 
 #[cfg(google_cloud_unstable_storage_parallel_upload)]

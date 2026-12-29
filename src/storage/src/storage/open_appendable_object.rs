@@ -20,7 +20,7 @@ use crate::request_options::RequestOptions;
 use std::sync::Arc;
 use std::time::Duration;
 
-#[cfg_attr(docsrs, doc(cfg(feature = "unstable-stream")))]
+#[cfg_attr(docsrs, doc(cfg(google_cloud_unstable_storage_bidi)))]
 /// A request builder for [Storage::open_appendable_object][crate::client::Storage::open_appendable_object].
 ///
 /// Opening a new appendable object without a

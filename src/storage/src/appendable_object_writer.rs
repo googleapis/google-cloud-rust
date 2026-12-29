@@ -42,6 +42,7 @@ use bytes::Bytes;
 ///
 /// There are strict guarantees about the order of the appends. The client library
 /// ensures data is sent to the backend in the order `append()` is called.
+#[cfg_attr(docsrs, doc(cfg(google_cloud_unstable_storage_bidi)))]
 #[derive(Debug)]
 pub struct AppendableObjectWriter {
     inner: Box<dyn AppendableObjectWriterStub>,
