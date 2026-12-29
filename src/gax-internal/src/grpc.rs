@@ -549,7 +549,7 @@ impl Client {
         #[allow(unused_mut)]
         let mut headers = add_auth_headers(headers, &self.credentials).await?;
 
-        if self.tracing_attributes.is_some() {
+        if !span.is_disabled() {
             crate::observability::propagation::inject_context(&span, &mut headers);
         } else {
             crate::observability::propagation::inject_context(
@@ -1547,6 +1547,94 @@ mod tests {
         assert!(
             meta.contains_key("traceparent"),
             "expected traceparent from current span without context activation: {meta:?}"
+        );
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn client_filtered_attempt_span_propagates_traceparent_without_context_activation()
+    -> TestResult {
+        use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
+        use google_cloud_gax::retry_policy::NeverRetry;
+        use grpc_server::google::test::v1::{EchoRequest, EchoResponse};
+        use opentelemetry::trace::{TraceContextExt as _, TracerProvider as _};
+        use opentelemetry_sdk::trace::SdkTracerProvider;
+        use tracing_subscriber::Registry;
+        use tracing_subscriber::filter::filter_fn;
+        use tracing_subscriber::layer::SubscriberExt;
+
+        crate::observability::propagation::tests::ensure_otel_callsites_registered();
+        let trace_provider = SdkTracerProvider::builder().build();
+        let _guard = tracing::subscriber::set_default(
+            Registry::default()
+                .with(
+                    tracing_opentelemetry::layer()
+                        .with_tracer(trace_provider.tracer("test-filtered-attempt-span"))
+                        .with_context_activation(false),
+                )
+                .with(filter_fn(|m| m.name() != "grpc.request")),
+        );
+
+        let (endpoint, _server) = grpc_server::start_echo_server().await?;
+        let mut config = crate::options::ClientConfig::default();
+        config.cred = Some(Anonymous::new().build());
+        config.grpc_subchannel_count = Some(1);
+        config.retry_policy = Some(Arc::new(NeverRetry));
+        config
+            .extensions
+            .insert(crate::options::TracingOverride(true));
+
+        let client = Client::new_with_instrumentation(config, &endpoint, &TEST_INFO).await?;
+        assert!(client.tracing_attributes.is_some(), "{client:?}");
+
+        let caller_span = tracing::info_span!("caller_with_filtered_grpc_attempt");
+        let (resp, expected_traceparent) = async {
+            assert!(
+                !opentelemetry::Context::current().has_active_span(),
+                "expected no thread-local OTel context when context activation is disabled"
+            );
+            assert!(
+                tracing::info_span!("grpc.request").is_disabled(),
+                "expected grpc.request span to be filtered out by subscriber"
+            );
+            let mut expected_headers = HeaderMap::new();
+            crate::observability::propagation::inject_context(
+                &tracing::Span::current(),
+                &mut expected_headers,
+            );
+            let expected_traceparent = expected_headers
+                .get("traceparent")
+                .expect("expected caller span to produce traceparent")
+                .to_str()
+                .expect("valid traceparent header")
+                .to_string();
+
+            let mut extensions = tonic::Extensions::new();
+            extensions.insert(tonic::GrpcMethod::new("google.test.v1.EchoService", "Echo"));
+            let resp = client
+                .execute::<EchoRequest, EchoResponse>(
+                    extensions,
+                    http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
+                    EchoRequest {
+                        message: "hello".into(),
+                        ..Default::default()
+                    },
+                    RequestOptions::default(),
+                    "test-client/1.0",
+                    "",
+                )
+                .await?;
+            Ok::<_, google_cloud_gax::error::Error>((resp, expected_traceparent))
+        }
+        .instrument(caller_span)
+        .await?;
+
+        let meta = resp.into_inner().metadata;
+        assert_eq!(
+            meta.get("traceparent").map(String::as_str),
+            Some(expected_traceparent.as_str()),
+            "expected caller traceparent when grpc.request span is filtered: {meta:?}"
         );
 
         Ok(())
