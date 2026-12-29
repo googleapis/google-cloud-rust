@@ -225,10 +225,9 @@ impl AppendableObjectWriterTransport {
     }
 
     /// If the background worker task exits early, e.g. due to a gRPC error,
-    /// stream disconnection, or panicking, the local `tx` channel closes and
-    /// any pending oneshot senders are dropped. This helper joins the worker
-    /// handle to recover the original error, or returns a binding error once
-    /// the handle has already been consumed.
+    /// stream disconnection, or panicking, the local `tx` channel closes. This
+    /// helper joins the worker handle to recover the original error, or returns
+    /// a binding error once the handle has already been consumed.
     async fn extract_worker_error(&mut self) -> Error {
         if let Some(handle) = self.worker_handle.as_mut() {
             let res = handle.await;
@@ -240,6 +239,29 @@ impl AppendableObjectWriterTransport {
             };
         }
         Error::binding("appendable object writer is no longer active; reopen the object to resume")
+    }
+
+    /// Waits for the worker to reply on `receiver`, or recovers the worker error
+    /// if the intent channel closes first.
+    ///
+    /// Watching `self.tx.closed()` prevents a hang when the worker drops its
+    /// receiver between `Sender::reserve` and `Permit::send`, which leaves the
+    /// queued intent (and its oneshot sender) parked inside the closed channel
+    /// while `self.tx` is still alive.
+    async fn wait_response(
+        &mut self,
+        mut receiver: oneshot::Receiver<BidiWriteObjectResponse>,
+    ) -> Result<BidiWriteObjectResponse> {
+        let response = tokio::select! {
+            biased;
+            r = &mut receiver => r.ok(),
+            // The worker sends any response before dropping its receiver.
+            _ = self.tx.closed() => receiver.try_recv().ok(),
+        };
+        match response {
+            Some(r) => Ok(r),
+            None => Err(self.extract_worker_error().await),
+        }
     }
 
     async fn drop_and_join_worker(mut self) -> Result<()> {
@@ -345,9 +367,7 @@ impl AppendableObjectWriter for AppendableObjectWriterTransport {
             return Err(self.extract_worker_error().await);
         }
 
-        let Ok(response) = receiver.await else {
-            return Err(self.extract_worker_error().await);
-        };
+        let response = self.wait_response(receiver).await?;
         let size = persisted_size(&response)
             .ok_or_else(|| Error::io("flush response missing write_status"))?;
         if size < 0 {
@@ -390,9 +410,7 @@ impl AppendableObjectWriter for AppendableObjectWriterTransport {
             return Err(self.extract_worker_error().await);
         }
 
-        let Ok(response) = receiver.await else {
-            return Err(self.extract_worker_error().await);
-        };
+        let response = self.wait_response(receiver).await?;
         let resource = match response.write_status {
             // An object resource alone is not proof of finalization: the service also returns one
             // as the first message of a create stream and of a handle-less takeover stream. Only
