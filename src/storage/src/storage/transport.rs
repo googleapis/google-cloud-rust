@@ -1619,6 +1619,10 @@ mod tests {
 
     #[track_caller]
     fn check_debug_event(events: &[CapturedEvent], field: &'static str) {
+        assert!(
+            events.iter().all(|e| e.level != tracing::Level::ERROR),
+            "unexpected ERROR event: {events:#?}"
+        );
         let matched = events
             .iter()
             .filter(|e| e.target == "google_cloud_storage::tracing")
