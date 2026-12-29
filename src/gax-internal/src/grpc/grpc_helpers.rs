@@ -693,22 +693,51 @@ mod tests {
             count.fetch_add(1, Ordering::Relaxed);
             resource()
         }));
-        for (destination, initial, expected, cancel) in [
-            (None, None, "legacy", false),
-            (
-                Some(DestinationAttributes::Known(resource())),
-                Some("resolved"),
-                "resolved",
-                false,
-            ),
-            (Some(cold.clone()), None, "resolved", false),
-            (Some(cold), None, "resolved", true),
+        struct Case {
+            destination: Option<DestinationAttributes>,
+            initial_id: Option<&'static str>,
+            initial_location: Option<&'static str>,
+            expected_id: &'static str,
+            expected_location: Option<&'static str>,
+            expected_calls: usize,
+            cancel: bool,
+        }
+        let deferred = |cancel| Case {
+            destination: Some(cold.clone()),
+            initial_id: None,
+            initial_location: None,
+            expected_id: "resolved",
+            expected_location: Some("us-east1"),
+            expected_calls: 1,
+            cancel,
+        };
+        for case in [
+            Case {
+                destination: None,
+                initial_id: None,
+                initial_location: None,
+                expected_id: "legacy",
+                expected_location: None,
+                expected_calls: 0,
+                cancel: false,
+            },
+            Case {
+                destination: Some(DestinationAttributes::Known(resource())),
+                initial_id: Some("resolved"),
+                initial_location: Some("us-east1"),
+                expected_id: "resolved",
+                expected_location: Some("us-east1"),
+                expected_calls: 0,
+                cancel: false,
+            },
+            deferred(false),
+            deferred(true),
         ] {
             let recorder = RequestRecorder::new(Default::default());
             recorder.on_client_request(
                 ClientRequestAttributes::default().set_resource_name("legacy".into()),
             );
-            if let Some(destination) = destination {
+            if let Some(destination) = case.destination {
                 recorder.on_resource_destination(destination);
             }
             calls.store(0, Ordering::Relaxed);
@@ -722,11 +751,11 @@ mod tests {
                     let fields = &spans[0].attributes;
                     assert_eq!(
                         fields.get(GCP_RESOURCE_DESTINATION_ID).cloned(),
-                        initial.map(Into::into)
+                        case.initial_id.map(Into::into)
                     );
                     assert_eq!(
                         fields.get(GCP_RESOURCE_DESTINATION_LOCATION).cloned(),
-                        initial.map(|_| "us-east1".into())
+                        case.initial_location.map(Into::into)
                     );
                     assert_eq!(calls.load(Ordering::Relaxed), 0);
                     drop(first);
@@ -740,13 +769,13 @@ mod tests {
                         backfill,
                         0,
                         async {
-                            if cancel {
+                            if case.cancel {
                                 std::future::pending::<()>().await;
                             }
                             Ok(())
                         },
                     ));
-                    if cancel {
+                    if case.cancel {
                         assert!(futures::poll!(&mut future).is_pending());
                         assert_eq!(calls.load(Ordering::Relaxed), 0);
                         drop(future);
@@ -760,22 +789,19 @@ mod tests {
             // Assert.
             let spans = TestLayer::capture(&layer);
             let fields = &spans[0].attributes;
-            if cancel {
+            if case.cancel {
                 assert_eq!(fields[OTEL_STATUS_CODE], "ERROR".into());
                 assert_eq!(fields[ERROR_TYPE], "CLIENT_CANCELLED".into());
             } else {
                 assert_eq!(fields[OTEL_STATUS_CODE], "UNSET".into());
                 assert!(!fields.contains_key(ERROR_TYPE));
             }
-            assert_eq!(fields[GCP_RESOURCE_DESTINATION_ID], expected.into());
+            assert_eq!(fields[GCP_RESOURCE_DESTINATION_ID], case.expected_id.into());
             assert_eq!(
                 fields.get(GCP_RESOURCE_DESTINATION_LOCATION).cloned(),
-                (expected == "resolved").then(|| "us-east1".into())
+                case.expected_location.map(Into::into)
             );
-            assert_eq!(
-                calls.load(Ordering::Relaxed),
-                usize::from(initial.is_none() && expected == "resolved")
-            );
+            assert_eq!(calls.load(Ordering::Relaxed), case.expected_calls);
         }
         Ok(())
     }

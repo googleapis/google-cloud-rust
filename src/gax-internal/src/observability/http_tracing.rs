@@ -234,27 +234,31 @@ mod tests {
             ClientRequestAttributes, DestinationAttributes, ResourceDestination,
         };
         use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
 
         // Arrange.
         let request = reqwest::Request::new(Method::GET, "https://example.com/".parse().unwrap());
-        let resource = ResourceDestination::default()
-            .set_id("resolved")
-            .set_location("us-east1");
-        for (destination, id, location) in [
+        let location_only = ResourceDestination::default().set_location("us-east1");
+        let resource = location_only.clone().set_id("resolved");
+        let calls = Arc::new(AtomicUsize::new(0));
+        let count = calls.clone();
+        let known = DestinationAttributes::Known(resource.clone());
+        let deferred = DestinationAttributes::Deferred(Arc::new(move || {
+            count.fetch_add(1, Ordering::Relaxed);
+            resource.clone()
+        }));
+        for (destination, id, location, expect_backfill) in [
+            (Some(known), Some("resolved"), Some("us-east1"), false),
             (
-                Some(DestinationAttributes::Known(resource)),
-                Some("resolved"),
+                Some(DestinationAttributes::Known(location_only)),
+                None,
                 Some("us-east1"),
+                false,
             ),
-            (
-                Some(DestinationAttributes::Deferred(Arc::new(
-                    ResourceDestination::default,
-                ))),
-                None,
-                None,
-            ),
-            (None, Some("legacy"), None),
+            (Some(deferred), None, None, true),
+            (None, Some("legacy"), None, false),
         ] {
+            calls.store(0, Ordering::Relaxed);
             let layer = TestLayer::initialize();
             let recorder = RequestRecorder::new(TEST_INFO);
             recorder.on_client_request(
@@ -265,7 +269,7 @@ mod tests {
             }
 
             // Act.
-            let attempt = recorder
+            let (span, backfill) = recorder
                 .scope(async {
                     Ok(create_http_attempt_span(
                         &request,
@@ -286,7 +290,10 @@ mod tests {
                 fields.get(GCP_RESOURCE_DESTINATION_LOCATION).cloned(),
                 location.map(Into::into)
             );
-            drop(attempt);
+            assert_eq!(backfill.is_some(), expect_backfill);
+            assert_eq!(calls.load(Ordering::Relaxed), 0);
+            drop((span, backfill));
+            assert_eq!(calls.load(Ordering::Relaxed), usize::from(expect_backfill));
         }
         Ok(())
     }
