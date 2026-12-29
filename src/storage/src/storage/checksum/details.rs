@@ -63,14 +63,21 @@ pub fn validate(
 
 /// Combines two CRC32C checksums for adjacent byte streams where `len2` is
 /// the byte length of the second stream.
+///
+/// `len2` is expected to stay bounded by Cloud Storage segment/object sizes
+/// (zero loop iterations on 64-bit targets, and at most a few thousand steps
+/// on 32-bit targets).
 #[cfg(any(google_cloud_unstable_storage_parallel_upload, test))]
 pub(crate) fn crc32c_combine(crc1: u32, crc2: u32, len2: u64) -> u32 {
     crc32c_combine_with_step(crc1, crc2, len2, usize::MAX)
 }
 
+// `max_step` is parameterized so unit tests on 64-bit targets can exercise the
+// multi-step `u64 -> usize` chunking loop without triggering lints on
+// `len2 > usize::MAX as u64`.
 #[cfg(any(google_cloud_unstable_storage_parallel_upload, test))]
 fn crc32c_combine_with_step(mut crc1: u32, crc2: u32, mut len2: u64, max_step: usize) -> u32 {
-    debug_assert!(max_step > 0);
+    assert!(max_step > 0);
     if len2 == 0 {
         return crc1;
     }
@@ -580,6 +587,22 @@ mod tests {
         let input = data();
         let want = crc32c::crc32c(&input);
         assert_eq!(crc32c_combine(0, want, input.len() as u64), want);
+    }
+
+    #[test]
+    fn crc32c_combine_zero_crc2_shifts_crc1() {
+        let input = data();
+        let split = 13;
+        let crc1 = crc32c::crc32c(&input[..split]);
+        let crc2 = crc32c::crc32c(&input[split..]);
+        let len2 = (input.len() - split) as u64;
+        // Combining `(crc1, 0, len2)` shifts `crc1` by `len2` bytes, which
+        // equals `crc32c(part1 || part2) ^ crc32c(part2)`.
+        let want = crc32c::crc32c(&input) ^ crc2;
+        let got = crc32c_combine(crc1, 0, len2);
+        assert_ne!(crc1, 0);
+        assert_ne!(got, crc1);
+        assert_eq!(got, want);
     }
 
     #[test]

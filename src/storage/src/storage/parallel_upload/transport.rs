@@ -1257,16 +1257,17 @@ mod tests {
         assert!(completed(&transport).is_empty());
     }
 
-    #[test_case(None, Error::is_io; "stream closed without response")]
-    #[test_case(Some(v2::BidiWriteSegmentResponse::default()), Error::is_deserialization; "missing segment metadata")]
-    #[test_case(Some(segment_response(1, 4, crc32c::crc32c(b"hello"))), Error::is_serialization; "short ack")]
-    #[test_case(Some(segment_response(1, 6, crc32c::crc32c(b"hello"))), Error::is_serialization; "long ack")]
-    #[test_case(Some(segment_response(1, -1, 0)), Error::is_deserialization; "negative ack")]
-    #[test_case(Some(segment_response(1, 5, crc32c::crc32c(b"hello") ^ 1)), Error::is_serialization; "checksum mismatch")]
+    #[test_case(None, Error::is_io, Some("without a response"); "stream closed without response")]
+    #[test_case(Some(v2::BidiWriteSegmentResponse::default()), Error::is_deserialization, Some("missing segment metadata"); "missing segment metadata")]
+    #[test_case(Some(segment_response(1, 4, crc32c::crc32c(b"hello"))), Error::is_serialization, Some("size mismatch"); "short ack")]
+    #[test_case(Some(segment_response(1, 6, crc32c::crc32c(b"hello"))), Error::is_serialization, Some("size mismatch"); "long ack")]
+    #[test_case(Some(segment_response(1, -1, 0)), Error::is_deserialization, None; "negative ack")]
+    #[test_case(Some(segment_response(1, 5, crc32c::crc32c(b"hello") ^ 1)), Error::is_serialization, Some("checksum mismatch"); "checksum mismatch")]
     #[tokio::test]
     async fn write_segment_invalid_response(
         response: Option<v2::BidiWriteSegmentResponse>,
         check_err: fn(&Error) -> bool,
+        want_msg: Option<&str>,
     ) {
         let mut mock = MockTestClient::new();
         let _requests = expect_segment_stream(&mut mock, response);
@@ -1275,6 +1276,16 @@ mod tests {
         let payload = SegmentPayload::new(Payload::from("hello"));
         let err = write_segment(&transport, 1, payload).await.unwrap_err();
         assert!(check_err(&err), "{err:?}");
+        if let Some(msg) = want_msg {
+            assert!(err.to_string().contains(msg), "{err:?}");
+        } else {
+            assert!(
+                err.source()
+                    .and_then(|e| e.downcast_ref::<std::num::TryFromIntError>())
+                    .is_some(),
+                "{err:?}"
+            );
+        }
         assert!(completed(&transport).is_empty());
     }
 
