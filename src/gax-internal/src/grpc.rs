@@ -809,6 +809,45 @@ mod tests {
         (result, unchanged)
     }
 
+    #[track_caller]
+    fn assert_no_gax_spans_or_logs(
+        signals: &crate::observability::SignalProviders,
+        context: &str,
+    ) -> TestResult {
+        signals.force_flush()?;
+        let spans = signals.trace_exporter.get_finished_spans()?;
+        let gax_spans: Vec<_> = spans
+            .iter()
+            .filter(|s| {
+                s.name.as_ref() == "google.test.v1.EchoService/Echo"
+                    || s.name.as_ref() == "grpc.request"
+                    || s.attributes.iter().any(|kv| {
+                        kv.key.as_str() == "target"
+                            && kv.value.as_str().starts_with("google_cloud_gax_internal")
+                    })
+            })
+            .collect();
+        assert!(
+            gax_spans.is_empty(),
+            "expected no gax-internal spans {context}: {gax_spans:?}"
+        );
+        let logs = signals.logs_exporter.get_emitted_logs()?;
+        let gax_logs: Vec<_> = logs
+            .iter()
+            .filter(|r| {
+                r.record.target().is_some_and(|t| {
+                    t == "experimental.transport.request"
+                        || t.starts_with("google_cloud_gax_internal")
+                })
+            })
+            .collect();
+        assert!(
+            gax_logs.is_empty(),
+            "expected no gax-internal logs {context}: {gax_logs:?}"
+        );
+        Ok(())
+    }
+
     #[tokio::test]
     #[test_case(None, DEFAULT_UNIVERSE_DOMAIN, "https://test.googleapis.com/"; "default GDU")]
     #[test_case(None, "my-custom-universe.com", "https://test.my-custom-universe.com/"; "default custom universe domain")]
@@ -988,19 +1027,25 @@ mod tests {
                 .is_some()
         );
 
-        let make_extensions = |method: &'static str| {
-            let mut e = tonic::Extensions::new();
-            e.insert(tonic::GrpcMethod::new("google.test.v1.EchoService", method));
-            e
-        };
-        let make_request = || EchoRequest {
-            message: "hello".into(),
-            ..Default::default()
-        };
+        async fn exercise_client(
+            client: &Client,
+            phase: &str,
+            expect_unchanged: bool,
+            intercept_count: &AtomicUsize,
+            last_had_recorder: &AtomicBool,
+        ) -> TestResult {
+            let make_extensions = |method: &'static str| {
+                let mut e = tonic::Extensions::new();
+                e.insert(tonic::GrpcMethod::new("google.test.v1.EchoService", method));
+                e
+            };
+            let make_request = || EchoRequest {
+                message: "hello".into(),
+                ..Default::default()
+            };
 
-        // Phase 1: unary, bidi, and server streaming through the uninstrumented clone.
-        let (uninstrumented_resp, unchanged) =
-            run_with_recorder(uninstrumented.execute::<EchoRequest, EchoResponse>(
+            let before_unary = intercept_count.load(Ordering::Relaxed);
+            let (resp, unchanged) = run_with_recorder(client.execute::<EchoRequest, EchoResponse>(
                 make_extensions("Echo"),
                 http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
                 make_request(),
@@ -1009,24 +1054,22 @@ mod tests {
                 "",
             ))
             .await;
-        let uninstrumented_body = uninstrumented_resp?.into_inner();
-        assert_eq!(uninstrumented_body.message, "hello");
-        assert!(
-            uninstrumented_body
-                .metadata
-                .get("x-goog-api-client")
-                .is_some_and(|v| v.contains("gccl/1.0.0")),
-            "expected preserved extensions header: {:?}",
-            uninstrumented_body.metadata
-        );
-        assert!(
-            unchanged,
-            "uninstrumented unary execute must not mutate active RequestRecorder"
-        );
+            let body = resp?.into_inner();
+            assert_eq!(body.message, "hello", "{phase}: unary Echo body");
+            assert!(
+                body.metadata
+                    .get("x-goog-api-client")
+                    .is_some_and(|v| v.contains("gccl/1.0.0")),
+                "{phase}: expected preserved extensions header: {:?}",
+                body.metadata
+            );
+            assert_eq!(
+                unchanged, expect_unchanged,
+                "{phase}: unary execute RequestRecorder invariance"
+            );
 
-        // An empty EchoRequest returns InvalidArgument to test error log suppression.
-        let (uninstrumented_err, unchanged) =
-            run_with_recorder(uninstrumented.execute::<EchoRequest, EchoResponse>(
+            // An empty EchoRequest returns InvalidArgument to test error log suppression.
+            let (err, unchanged) = run_with_recorder(client.execute::<EchoRequest, EchoResponse>(
                 make_extensions("Echo"),
                 http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
                 EchoRequest::default(),
@@ -1035,168 +1078,160 @@ mod tests {
                 "",
             ))
             .await;
-        assert_eq!(
-            uninstrumented_err
-                .as_ref()
-                .unwrap_err()
-                .status()
-                .map(|s| s.code),
-            Some(Code::InvalidArgument),
-            "{uninstrumented_err:?}"
-        );
-        assert!(
-            unchanged,
-            "uninstrumented failing unary execute must not mutate active RequestRecorder"
-        );
-        assert_eq!(intercept_count.load(Ordering::Relaxed), 2);
-
-        // Bidi streaming (ok + error + spawned) must not mutate RequestRecorder.
-        let (bidi_ok, unchanged) = run_with_recorder(
-            uninstrumented.bidi_stream_with_status::<EchoRequest, EchoResponse>(
-                make_extensions("Chat"),
-                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Chat"),
-                tokio_stream::iter(vec![make_request()]),
-                RequestOptions::default(),
-                "test-client/1.0",
-                "",
-            ),
-        )
-        .await;
-        let mut bidi_stream = bidi_ok??.into_inner();
-        assert_eq!(
-            bidi_stream.message().await?.map(|r| r.message),
-            Some("hello".into())
-        );
-        assert!(
-            unchanged,
-            "uninstrumented bidi_stream_with_status must not mutate active RequestRecorder"
-        );
-
-        let (bidi_err, unchanged) = run_with_recorder(
-            uninstrumented.bidi_stream_with_status::<EchoRequest, EchoResponse>(
-                make_extensions("Chat"),
-                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Chat"),
-                tokio_stream::iter(vec![make_request()]),
-                RequestOptions::default(),
-                "test-client/1.0",
-                "resource=error",
-            ),
-        )
-        .await;
-        assert_eq!(
-            bidi_err?.unwrap_err().code(),
-            ::tonic::Code::Aborted,
-            "expected initial Aborted status from Chat"
-        );
-        assert!(
-            unchanged,
-            "uninstrumented failing bidi_stream_with_status must not mutate active RequestRecorder"
-        );
-
-        let (spawned_ok, unchanged) = run_with_recorder(async {
-            let (tx, rx) = tokio::sync::mpsc::channel(1);
-            tx.send(make_request()).await.expect("send request");
-            drop(tx);
-            let resp_rx = uninstrumented.spawn_bidi_stream::<EchoRequest, EchoResponse>(
-                make_extensions("Chat"),
-                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Chat"),
-                tokio_stream::wrappers::ReceiverStream::new(rx),
-                RequestOptions::default(),
-                "test-client/1.0",
-                "",
+            assert_eq!(
+                err.as_ref().unwrap_err().status().map(|s| s.code),
+                Some(Code::InvalidArgument),
+                "{phase}: {err:?}"
             );
-            resp_rx.await.expect("spawned bidi result")
-        })
-        .await;
-        let mut spawned_stream = spawned_ok?.into_inner();
-        assert_eq!(
-            spawned_stream.message().await?.map(|r| r.message),
-            Some("hello".into())
-        );
-        assert!(
-            !last_had_recorder.load(Ordering::Relaxed),
-            "uninstrumented spawn_bidi_stream must not capture RequestRecorder onto spawned task"
-        );
-        assert!(
-            unchanged,
-            "uninstrumented spawn_bidi_stream must not mutate active RequestRecorder"
-        );
+            assert_eq!(
+                unchanged, expect_unchanged,
+                "{phase}: failing unary execute RequestRecorder invariance"
+            );
+            assert_eq!(
+                intercept_count.load(Ordering::Relaxed),
+                before_unary + 2,
+                "{phase}: expected interceptor to run on both unary RPCs"
+            );
 
-        // Server streaming (ok + error) must not mutate RequestRecorder.
-        let (server_ok, unchanged) = run_with_recorder(
-            uninstrumented.server_streaming_with_status::<EchoRequest, EchoResponse>(
-                make_extensions("Expand"),
-                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Expand"),
-                make_request(),
-                RequestOptions::default(),
-                "test-client/1.0",
-                "",
-            ),
-        )
-        .await;
-        let mut server_stream = server_ok??.into_inner();
-        assert_eq!(
-            server_stream.message().await?.map(|r| r.message),
-            Some("hello".into())
-        );
-        assert!(
-            unchanged,
-            "uninstrumented server_streaming_with_status must not mutate active RequestRecorder"
-        );
+            let (bidi_ok, unchanged) =
+                run_with_recorder(client.bidi_stream_with_status::<EchoRequest, EchoResponse>(
+                    make_extensions("Chat"),
+                    http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Chat"),
+                    tokio_stream::iter(vec![make_request()]),
+                    RequestOptions::default(),
+                    "test-client/1.0",
+                    "",
+                ))
+                .await;
+            let mut bidi_stream = bidi_ok??.into_inner();
+            assert_eq!(
+                bidi_stream.message().await?.map(|r| r.message),
+                Some("hello".into()),
+                "{phase}: bidi Chat message"
+            );
+            assert_eq!(
+                unchanged, expect_unchanged,
+                "{phase}: bidi_stream_with_status RequestRecorder invariance"
+            );
 
-        let (server_err, unchanged) = run_with_recorder(
-            uninstrumented.server_streaming_with_status::<EchoRequest, EchoResponse>(
-                make_extensions("Expand"),
-                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Expand"),
-                make_request(),
-                RequestOptions::default(),
-                "test-client/1.0",
-                "resource=error",
-            ),
+            let (bidi_err, unchanged) =
+                run_with_recorder(client.bidi_stream_with_status::<EchoRequest, EchoResponse>(
+                    make_extensions("Chat"),
+                    http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Chat"),
+                    tokio_stream::iter(vec![make_request()]),
+                    RequestOptions::default(),
+                    "test-client/1.0",
+                    "resource=error",
+                ))
+                .await;
+            assert_eq!(
+                bidi_err?.unwrap_err().code(),
+                ::tonic::Code::Aborted,
+                "{phase}: expected initial Aborted status from Chat"
+            );
+            assert_eq!(
+                unchanged, expect_unchanged,
+                "{phase}: failing bidi_stream_with_status RequestRecorder invariance"
+            );
+
+            // Reset to the opposite of expected `!expect_unchanged` so a missing
+            // interceptor invocation cannot pass on a stale value.
+            last_had_recorder.store(expect_unchanged, Ordering::Relaxed);
+            let before_spawn = intercept_count.load(Ordering::Relaxed);
+            let (spawned_ok, unchanged) = run_with_recorder(async {
+                let (tx, rx) = tokio::sync::mpsc::channel(1);
+                tx.send(make_request()).await.expect("send request");
+                drop(tx);
+                let resp_rx = client.spawn_bidi_stream::<EchoRequest, EchoResponse>(
+                    make_extensions("Chat"),
+                    http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Chat"),
+                    tokio_stream::wrappers::ReceiverStream::new(rx),
+                    RequestOptions::default(),
+                    "test-client/1.0",
+                    "",
+                );
+                resp_rx.await.expect("spawned bidi result")
+            })
+            .await;
+            let mut spawned_stream = spawned_ok?.into_inner();
+            assert_eq!(
+                spawned_stream.message().await?.map(|r| r.message),
+                Some("hello".into()),
+                "{phase}: spawned bidi Chat message"
+            );
+            assert_eq!(
+                intercept_count.load(Ordering::Relaxed),
+                before_spawn + 1,
+                "{phase}: expected interceptor to run on spawned bidi RPC"
+            );
+            assert_eq!(
+                last_had_recorder.load(Ordering::Relaxed),
+                !expect_unchanged,
+                "{phase}: spawn_bidi_stream RequestRecorder capture on spawned task"
+            );
+            assert_eq!(
+                unchanged, expect_unchanged,
+                "{phase}: spawn_bidi_stream RequestRecorder invariance"
+            );
+
+            let (server_ok, unchanged) = run_with_recorder(
+                client.server_streaming_with_status::<EchoRequest, EchoResponse>(
+                    make_extensions("Expand"),
+                    http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Expand"),
+                    make_request(),
+                    RequestOptions::default(),
+                    "test-client/1.0",
+                    "",
+                ),
+            )
+            .await;
+            let mut server_stream = server_ok??.into_inner();
+            assert_eq!(
+                server_stream.message().await?.map(|r| r.message),
+                Some("hello".into()),
+                "{phase}: server streaming Expand message"
+            );
+            assert_eq!(
+                unchanged, expect_unchanged,
+                "{phase}: server_streaming_with_status RequestRecorder invariance"
+            );
+
+            let (server_err, unchanged) = run_with_recorder(
+                client.server_streaming_with_status::<EchoRequest, EchoResponse>(
+                    make_extensions("Expand"),
+                    http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Expand"),
+                    make_request(),
+                    RequestOptions::default(),
+                    "test-client/1.0",
+                    "resource=error",
+                ),
+            )
+            .await;
+            assert_eq!(
+                server_err?.unwrap_err().code(),
+                ::tonic::Code::Aborted,
+                "{phase}: expected initial Aborted status from Expand"
+            );
+            assert_eq!(
+                unchanged, expect_unchanged,
+                "{phase}: failing server_streaming_with_status RequestRecorder invariance"
+            );
+
+            Ok(())
+        }
+
+        // Phase 1: unary, bidi, and server streaming through the uninstrumented clone.
+        exercise_client(
+            &uninstrumented,
+            "uninstrumented",
+            true,
+            &intercept_count,
+            &last_had_recorder,
         )
-        .await;
-        assert_eq!(
-            server_err?.unwrap_err().code(),
-            ::tonic::Code::Aborted,
-            "expected initial Aborted status from Expand"
-        );
-        assert!(
-            unchanged,
-            "uninstrumented failing server_streaming_with_status must not mutate RequestRecorder"
-        );
+        .await?;
 
         // Assert: zero gax-internal spans, metrics, and error logs from uninstrumented.
-        signals.force_flush()?;
-        let spans = signals.trace_exporter.get_finished_spans()?;
-        let gax_spans: Vec<_> = spans
-            .iter()
-            .filter(|s| {
-                s.name.as_ref() == "google.test.v1.EchoService/Echo"
-                    || s.name.as_ref() == "grpc.request"
-                    || s.attributes.iter().any(|kv| {
-                        kv.key.as_str() == "target"
-                            && kv.value.as_str().starts_with("google_cloud_gax_internal")
-                    })
-            })
-            .collect();
-        assert!(
-            gax_spans.is_empty(),
-            "expected no gax-internal spans from uninstrumented client: {gax_spans:?}"
-        );
-        let logs = signals.logs_exporter.get_emitted_logs()?;
-        let gax_logs: Vec<_> = logs
-            .iter()
-            .filter(|r| {
-                r.record.target().is_some_and(|t| {
-                    t == "experimental.transport.request"
-                        || t.starts_with("google_cloud_gax_internal")
-                })
-            })
-            .collect();
-        assert!(
-            gax_logs.is_empty(),
-            "expected no gax-internal logs from uninstrumented client: {gax_logs:?}"
-        );
+        assert_no_gax_spans_or_logs(&signals, "from uninstrumented client")?;
         let metrics = signals.metric_exporter.get_finished_metrics()?;
         assert!(
             !SignalProviders::has_attempt_metric(&metrics),
@@ -1205,142 +1240,14 @@ mod tests {
 
         // Phase 2 (falsifiability): original instrumented client updates recorder and emits all
         // signals across unary and streaming paths.
-        let (instrumented_resp, unchanged) =
-            run_with_recorder(instrumented.execute::<EchoRequest, EchoResponse>(
-                make_extensions("Echo"),
-                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
-                make_request(),
-                RequestOptions::default(),
-                "test-client/1.0",
-                "",
-            ))
-            .await;
-        assert_eq!(instrumented_resp?.into_inner().message, "hello");
-        assert!(
-            !unchanged,
-            "instrumented unary execute should update active RequestRecorder"
-        );
-
-        let (instrumented_err, unchanged) =
-            run_with_recorder(instrumented.execute::<EchoRequest, EchoResponse>(
-                make_extensions("Echo"),
-                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
-                EchoRequest::default(),
-                RequestOptions::default(),
-                "test-client/1.0",
-                "",
-            ))
-            .await;
-        assert_eq!(
-            instrumented_err
-                .as_ref()
-                .unwrap_err()
-                .status()
-                .map(|s| s.code),
-            Some(Code::InvalidArgument),
-            "{instrumented_err:?}"
-        );
-        assert!(
-            !unchanged,
-            "instrumented failing unary execute should update active RequestRecorder"
-        );
-
-        let (bidi_ok, unchanged) = run_with_recorder(
-            instrumented.bidi_stream_with_status::<EchoRequest, EchoResponse>(
-                make_extensions("Chat"),
-                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Chat"),
-                tokio_stream::iter(vec![make_request()]),
-                RequestOptions::default(),
-                "test-client/1.0",
-                "",
-            ),
+        exercise_client(
+            &instrumented,
+            "instrumented",
+            false,
+            &intercept_count,
+            &last_had_recorder,
         )
-        .await;
-        let _ = bidi_ok??;
-        assert!(
-            !unchanged,
-            "instrumented bidi_stream_with_status should update RequestRecorder"
-        );
-
-        let (bidi_err, unchanged) = run_with_recorder(
-            instrumented.bidi_stream_with_status::<EchoRequest, EchoResponse>(
-                make_extensions("Chat"),
-                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Chat"),
-                tokio_stream::iter(vec![make_request()]),
-                RequestOptions::default(),
-                "test-client/1.0",
-                "resource=error",
-            ),
-        )
-        .await;
-        assert_eq!(bidi_err?.unwrap_err().code(), ::tonic::Code::Aborted);
-        assert!(
-            !unchanged,
-            "instrumented failing bidi_stream_with_status should update RequestRecorder"
-        );
-
-        let (spawned_ok, unchanged) = run_with_recorder(async {
-            let (tx, rx) = tokio::sync::mpsc::channel(1);
-            tx.send(make_request()).await.expect("send request");
-            drop(tx);
-            let resp_rx = instrumented.spawn_bidi_stream::<EchoRequest, EchoResponse>(
-                make_extensions("Chat"),
-                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Chat"),
-                tokio_stream::wrappers::ReceiverStream::new(rx),
-                RequestOptions::default(),
-                "test-client/1.0",
-                "",
-            );
-            resp_rx.await.expect("spawned bidi result")
-        })
-        .await;
-        let mut spawned_stream = spawned_ok?.into_inner();
-        assert_eq!(
-            spawned_stream.message().await?.map(|r| r.message),
-            Some("hello".into())
-        );
-        assert!(
-            last_had_recorder.load(Ordering::Relaxed),
-            "instrumented spawn_bidi_stream should capture RequestRecorder onto spawned task"
-        );
-        assert!(
-            !unchanged,
-            "instrumented spawn_bidi_stream should update active RequestRecorder"
-        );
-
-        let (server_ok, unchanged) = run_with_recorder(
-            instrumented.server_streaming_with_status::<EchoRequest, EchoResponse>(
-                make_extensions("Expand"),
-                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Expand"),
-                make_request(),
-                RequestOptions::default(),
-                "test-client/1.0",
-                "",
-            ),
-        )
-        .await;
-        let _ = server_ok??;
-        assert!(
-            !unchanged,
-            "instrumented server_streaming_with_status should update RequestRecorder"
-        );
-
-        let (server_err, unchanged) = run_with_recorder(
-            instrumented.server_streaming_with_status::<EchoRequest, EchoResponse>(
-                make_extensions("Expand"),
-                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Expand"),
-                make_request(),
-                RequestOptions::default(),
-                "test-client/1.0",
-                "resource=error",
-            ),
-        )
-        .await;
-        assert_eq!(server_err?.unwrap_err().code(), ::tonic::Code::Aborted);
-        assert!(
-            !unchanged,
-            "instrumented failing server_streaming_with_status should update RequestRecorder"
-        );
+        .await?;
 
         signals.force_flush()?;
 
@@ -1444,37 +1351,7 @@ mod tests {
             "untraced failing client must not mutate active RequestRecorder"
         );
 
-        signals.force_flush()?;
-        let spans = signals.trace_exporter.get_finished_spans()?;
-        let gax_spans: Vec<_> = spans
-            .iter()
-            .filter(|s| {
-                s.name.as_ref() == "google.test.v1.EchoService/Echo"
-                    || s.name.as_ref() == "grpc.request"
-                    || s.attributes.iter().any(|kv| {
-                        kv.key.as_str() == "target"
-                            && kv.value.as_str().starts_with("google_cloud_gax_internal")
-                    })
-            })
-            .collect();
-        assert!(
-            gax_spans.is_empty(),
-            "expected no gax-internal spans when tracing is disabled: {gax_spans:?}"
-        );
-        let logs = signals.logs_exporter.get_emitted_logs()?;
-        let gax_logs: Vec<_> = logs
-            .iter()
-            .filter(|r| {
-                r.record.target().is_some_and(|t| {
-                    t == "experimental.transport.request"
-                        || t.starts_with("google_cloud_gax_internal")
-                })
-            })
-            .collect();
-        assert!(
-            gax_logs.is_empty(),
-            "expected no gax-internal logs when tracing is disabled: {gax_logs:?}"
-        );
+        assert_no_gax_spans_or_logs(&signals, "when tracing is disabled")?;
 
         Ok(())
     }
@@ -1508,9 +1385,8 @@ mod tests {
             .extensions
             .insert(crate::options::TracingOverride(false));
 
-        let client = Client::new(config, &endpoint)
-            .await?
-            .without_instrumentation();
+        let client = Client::new(config, &endpoint).await?;
+        assert!(client.tracing_attributes.is_none(), "{client:?}");
 
         let caller_span = tracing::info_span!("caller_without_context_activation");
         let resp = async {

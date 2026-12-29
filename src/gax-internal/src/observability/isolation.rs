@@ -189,9 +189,17 @@ mod tests {
         Ok(Context::new().with_remote_span_context(span_context))
     }
 
+    #[cfg(any(feature = "_internal-http-client", feature = "_internal-grpc-client"))]
+    const TEST_INFO: crate::options::InstrumentationClientInfo =
+        crate::options::InstrumentationClientInfo {
+            service_name: "test-service",
+            client_version: "1.2.3",
+            client_artifact: "test-artifact",
+            default_host: "example.com",
+        };
+
     #[test]
     fn with_isolated_telemetry_context_is_send() {
-        propagation::tests::ensure_otel_callsites_registered();
         fn assert_send<T: Send>(_: &T) {}
         fn check_generic<F: Future + Send>(fut: F) {
             let isolated = with_isolated_telemetry_context(fut);
@@ -372,13 +380,6 @@ mod tests {
     async fn with_isolated_telemetry_context_detaches_request_recorder() -> anyhow::Result<()> {
         // Arrange.
         propagation::tests::ensure_otel_callsites_registered();
-        const TEST_INFO: crate::options::InstrumentationClientInfo =
-            crate::options::InstrumentationClientInfo {
-                service_name: "test-service",
-                client_version: "1.2.3",
-                client_artifact: "test-artifact",
-                default_host: "example.com",
-            };
         let recorder = RequestRecorder::new(TEST_INFO);
         let before = recorder.client_snapshot();
 
@@ -416,14 +417,6 @@ mod tests {
         use google_cloud_gax::options::RequestOptions;
         use http::Method;
         use httptest::{Expectation, Server, matchers::*, responders::*};
-
-        const TEST_INFO: crate::options::InstrumentationClientInfo =
-            crate::options::InstrumentationClientInfo {
-                service_name: "test-service",
-                client_version: "1.2.3",
-                client_artifact: "test-artifact",
-                default_host: "example.com",
-            };
 
         propagation::tests::ensure_otel_callsites_registered();
         let trace_provider = SdkTracerProvider::builder().build();
@@ -540,13 +533,14 @@ mod tests {
         config.tracing = true;
         config.grpc_subchannel_count = Some(1);
         config.retry_policy = Some(Arc::new(NeverRetry));
-        let client = Client::new(config, &endpoint)
-            .await?
-            .without_instrumentation();
+        let traced_client = Client::new_with_instrumentation(config, &endpoint, &TEST_INFO).await?;
+        let client = traced_client.clone().without_instrumentation();
 
         let otel_context =
             remote_otel_context("000000000000000000000000000000ee", "00000000000000ff")?;
         let outer_span = tracing::info_span!("outer_grpc_caller_span");
+        let recorder = RequestRecorder::new(TEST_INFO);
+        let before = recorder.client_snapshot();
 
         let make_extensions = || {
             let mut e = tonic::Extensions::new();
@@ -559,44 +553,76 @@ mod tests {
         };
 
         // Act & Assert.
-        async {
-            // Isolated gRPC request must not inject traceparent despite active contexts.
-            let isolated_resp = with_isolated_telemetry_context(client.execute::<_, EchoResponse>(
-                make_extensions(),
-                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
-                make_request(),
-                RequestOptions::default(),
-                "test-client/1.0",
-                "",
-            ))
-            .await?;
-            let isolated_meta = isolated_resp.into_inner().metadata;
-            assert!(
-                !isolated_meta.contains_key("traceparent"),
-                "unexpected traceparent in isolated gRPC metadata: {isolated_meta:?}"
-            );
+        let res: google_cloud_gax::Result<()> = recorder
+            .clone()
+            .scope(
+                async {
+                    // Isolated uninstrumented request must not inject traceparent.
+                    let isolated_resp =
+                        with_isolated_telemetry_context(client.execute::<_, EchoResponse>(
+                            make_extensions(),
+                            http::uri::PathAndQuery::from_static(
+                                "/google.test.v1.EchoService/Echo",
+                            ),
+                            make_request(),
+                            RequestOptions::default(),
+                            "test-client/1.0",
+                            "",
+                        ))
+                        .await?;
+                    let isolated_meta = isolated_resp.into_inner().metadata;
+                    assert!(
+                        !isolated_meta.contains_key("traceparent"),
+                        "unexpected traceparent in isolated gRPC metadata: {isolated_meta:?}"
+                    );
 
-            // Control request without isolation confirms traceparent is otherwise injected.
-            let propagated_resp = client
-                .execute::<_, EchoResponse>(
-                    make_extensions(),
-                    http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Echo"),
-                    make_request(),
-                    RequestOptions::default(),
-                    "test-client/1.0",
-                    "",
-                )
-                .await?;
-            let propagated_meta = propagated_resp.into_inner().metadata;
-            assert!(
-                propagated_meta.contains_key("traceparent"),
-                "expected traceparent in control gRPC metadata: {propagated_meta:?}"
-            );
-            Ok::<(), anyhow::Error>(())
-        }
-        .instrument(outer_span)
-        .with_context(otel_context)
-        .await?;
+                    // Isolated traced request must neither inject traceparent nor mutate
+                    // the caller's active RequestRecorder.
+                    let isolated_traced_resp =
+                        with_isolated_telemetry_context(traced_client.execute::<_, EchoResponse>(
+                            make_extensions(),
+                            http::uri::PathAndQuery::from_static(
+                                "/google.test.v1.EchoService/Echo",
+                            ),
+                            make_request(),
+                            RequestOptions::default(),
+                            "test-client/1.0",
+                            "",
+                        ))
+                        .await?;
+                    let isolated_traced_meta = isolated_traced_resp.into_inner().metadata;
+                    assert!(
+                        !isolated_traced_meta.contains_key("traceparent"),
+                        "unexpected traceparent on isolated traced gRPC: {isolated_traced_meta:?}"
+                    );
+                    assert_eq!(recorder.client_snapshot(), before);
+
+                    // Control request without isolation confirms traceparent is otherwise injected.
+                    let propagated_resp = client
+                        .execute::<_, EchoResponse>(
+                            make_extensions(),
+                            http::uri::PathAndQuery::from_static(
+                                "/google.test.v1.EchoService/Echo",
+                            ),
+                            make_request(),
+                            RequestOptions::default(),
+                            "test-client/1.0",
+                            "",
+                        )
+                        .await?;
+                    let propagated_meta = propagated_resp.into_inner().metadata;
+                    assert!(
+                        propagated_meta.contains_key("traceparent"),
+                        "expected traceparent in control gRPC metadata: {propagated_meta:?}"
+                    );
+                    Ok(())
+                }
+                .instrument(outer_span)
+                .with_context(otel_context),
+            )
+            .await;
+        res?;
+        assert_eq!(recorder.client_snapshot(), before);
 
         Ok(())
     }
