@@ -18,7 +18,7 @@ use crate::RequestOptions;
 use crate::client::Read as ReadClient;
 use crate::error::RowError;
 use crate::query::arrow::RecordBatchSource;
-use arrow::record_batch::RecordBatch;
+use arrow_array::RecordBatch;
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc;
@@ -177,7 +177,7 @@ mod tests {
     };
     use crate::query::storage_reader::tests::{TestResult, encode_int64_schema_and_batch};
     use crate::query::tests::MockRead;
-    use arrow::array::Int64Array;
+    use arrow_array::Int64Array;
     use google_cloud_gax::error::Error as GaxError;
     use google_cloud_gax::error::rpc::{Code, Status};
     use google_cloud_gax::streaming::ResponseStream;

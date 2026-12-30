@@ -31,7 +31,10 @@ rust-version.workspace = true
 # section in src/bigquery-derive/src/lib.rs.
 [dependencies]
 arc-swap.workspace           = true
-arrow                        = { workspace = true, features = ["ipc", "ipc_compression"] }
+arrow-array.workspace        = true
+arrow-buffer.workspace       = true
+arrow-ipc                    = { workspace = true, features = ["lz4"] }
+arrow-schema.workspace       = true
 async-trait.workspace        = true
 base64.workspace             = true
 bytes.workspace              = true

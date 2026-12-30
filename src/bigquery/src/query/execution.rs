@@ -255,7 +255,8 @@ impl RetryContext {
         if query_request.query_results_format == QueryResultsFormat::Arrow {
             query_request = query_request.set_results_format_serialization_options(
                 ResultsFormatSerializationOptions::ArrowSerializationOptions(Box::new(
-                    ArrowSerializationOptions::new().set_buffer_compression(CompressionCodec::Zstd),
+                    ArrowSerializationOptions::new()
+                        .set_buffer_compression(CompressionCodec::Lz4Frame),
                 )),
             );
         }
@@ -686,7 +687,7 @@ mod tests {
                 Some(
                     ResultsFormatSerializationOptions::ArrowSerializationOptions(Box::new(
                         ArrowSerializationOptions::new()
-                            .set_buffer_compression(CompressionCodec::Zstd)
+                            .set_buffer_compression(CompressionCodec::Lz4Frame)
                     ))
                 )
             );

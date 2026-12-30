@@ -13,13 +13,13 @@
 // limitations under the License.
 
 pub(crate) use super::arrow::ArrowCell;
+use crate::error::ConvertError;
 use crate::query::schema::ArrowExtension;
+use arrow_schema::{DataType, Fields, IntervalUnit, TimeUnit};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 #[allow(unused_imports)]
 use wkt::{Struct, Timestamp, Value};
-
-use crate::error::ConvertError;
 
 pub(crate) const BIGQUERY_DATE_FORMAT: &[time::format_description::FormatItem<'static>] =
     time::macros::format_description!("[year]-[month]-[day]");
@@ -185,7 +185,6 @@ impl FromSql for wkt::Value {
                 if cell.is_null() {
                     return Ok(wkt::Value::Null);
                 }
-                use arrow::datatypes::DataType;
                 match cell.data_type() {
                     DataType::Null => wkt::Value::Null,
                     DataType::Boolean => wkt::Value::Bool(cell.as_bool()?),
@@ -210,14 +209,11 @@ impl FromSql for wkt::Value {
                     | DataType::Binary
                     | DataType::LargeBinary
                     | DataType::Date32
-                    | DataType::Time64(
-                        arrow::datatypes::TimeUnit::Microsecond
-                        | arrow::datatypes::TimeUnit::Nanosecond,
-                    )
+                    | DataType::Time64(TimeUnit::Microsecond | TimeUnit::Nanosecond)
                     | DataType::Timestamp(_, _)
                     | DataType::Decimal128(_, _)
                     | DataType::Decimal256(_, _)
-                    | DataType::Interval(arrow::datatypes::IntervalUnit::MonthDayNano) => {
+                    | DataType::Interval(IntervalUnit::MonthDayNano) => {
                         wkt::Value::String(cell.to_sql_string()?)
                     }
                     DataType::Struct(_) if cell.extension() == Some(ArrowExtension::Range) => {
@@ -246,7 +242,7 @@ impl FromSql for wkt::Value {
 
 fn arrow_struct_to_wkt_struct(
     cell: &ArrowCell,
-    fields: &arrow::datatypes::Fields,
+    fields: &Fields,
 ) -> Result<wkt::Struct, ConvertError> {
     fields
         .iter()
@@ -395,12 +391,10 @@ impl FromSql for wkt::Struct {
                     return Err(ConvertError::NotNull);
                 }
                 match cell.data_type() {
-                    arrow::datatypes::DataType::Struct(fields)
-                        if cell.extension() != Some(ArrowExtension::Range) =>
-                    {
+                    DataType::Struct(fields) if cell.extension() != Some(ArrowExtension::Range) => {
                         arrow_struct_to_wkt_struct(&cell, fields)
                     }
-                    arrow::datatypes::DataType::Utf8 | arrow::datatypes::DataType::LargeUtf8 => {
+                    DataType::Utf8 | DataType::LargeUtf8 => {
                         let s = cell.as_str()?;
                         serde_json::from_str(s).map_err(|e| ConvertError::Convert(Box::new(e)))
                     }
@@ -1106,19 +1100,16 @@ mod tests {
 
     mod arrow_tests {
         use super::*;
-        use arrow::array::{
+        use arrow_array::{
             ArrayRef, BinaryArray, BooleanArray, Date32Array, Decimal128Array, Decimal256Array,
             Float32Array, Float64Array, Int32Array, Int64Array, IntervalMonthDayNanoArray,
             IntervalYearMonthArray, LargeBinaryArray, LargeListArray, LargeStringArray, ListArray,
-            NullArray, StringArray, StructArray, Time64MicrosecondArray, Time64NanosecondArray,
-            TimestampMicrosecondArray, TimestampMillisecondArray, TimestampNanosecondArray,
-            TimestampSecondArray,
+            NullArray, RecordBatch, StringArray, StructArray, Time64MicrosecondArray,
+            Time64NanosecondArray, TimestampMicrosecondArray, TimestampMillisecondArray,
+            TimestampNanosecondArray, TimestampSecondArray,
         };
-        use arrow::buffer::{NullBuffer, OffsetBuffer};
-        use arrow::datatypes::{
-            DataType, Field, Fields, IntervalMonthDayNano, Schema as ArrowSchema, i256,
-        };
-        use arrow::record_batch::RecordBatch;
+        use arrow_buffer::{IntervalMonthDayNano, NullBuffer, OffsetBuffer, i256};
+        use arrow_schema::{DataType, Field, Fields, Schema as ArrowSchema};
         use std::collections::HashMap;
         use std::sync::Arc;
         use test_case::test_case;

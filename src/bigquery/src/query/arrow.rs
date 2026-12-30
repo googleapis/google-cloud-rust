@@ -18,11 +18,20 @@ use crate::query::ColumnIndex;
 use crate::query::from_sql::SqlValueInner;
 use crate::query::schema::ArrowExtension;
 use crate::query::{FromSql, SqlValue};
-use arrow::array::{
-    ArrayRef, as_large_list_array, as_list_array, as_primitive_array, as_struct_array,
+use arrow_array::cast::{
+    as_boolean_array, as_generic_binary_array, as_large_list_array, as_largestring_array,
+    as_list_array, as_primitive_array, as_string_array, as_struct_array,
 };
-use arrow::datatypes::{DataType, IntervalMonthDayNano, IntervalMonthDayNanoType, IntervalUnit};
-use arrow::record_batch::RecordBatch;
+use arrow_array::types::{
+    Date32Type, Decimal128Type, Decimal256Type, Float32Type, Float64Type, Int32Type, Int64Type,
+    IntervalMonthDayNanoType, Time64MicrosecondType, Time64NanosecondType,
+    TimestampMicrosecondType, TimestampMillisecondType, TimestampNanosecondType,
+    TimestampSecondType,
+};
+use arrow_array::{ArrayRef, RecordBatch};
+use arrow_buffer::{Buffer, IntervalMonthDayNano};
+use arrow_ipc::reader::StreamDecoder;
+use arrow_schema::{DataType, Field, IntervalUnit, TimeUnit};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use std::sync::Arc;
@@ -32,19 +41,19 @@ use std::sync::Arc;
 /// schema on every message.
 #[derive(Debug)]
 pub(crate) struct ArrowStreamDecoder {
-    decoder: arrow::ipc::reader::StreamDecoder,
+    decoder: StreamDecoder,
 }
 
 impl ArrowStreamDecoder {
     pub(crate) fn new() -> Self {
         Self {
-            decoder: arrow::ipc::reader::StreamDecoder::new(),
+            decoder: StreamDecoder::new(),
         }
     }
 
     /// Feeds serialized Arrow IPC schema bytes into the underlying decoder.
     pub(crate) fn set_schema_bytes(&mut self, schema_bytes: bytes::Bytes) -> Result<(), RowError> {
-        let mut buf = arrow::buffer::Buffer::from(schema_bytes);
+        let mut buf = Buffer::from(schema_bytes);
         self.decoder.decode(&mut buf).map_err(|e| {
             RowError::InvalidRowFormat(format!("failed to decode arrow schema: {e}"))
         })?;
@@ -56,14 +65,14 @@ impl ArrowStreamDecoder {
         &mut self,
         batch_bytes: bytes::Bytes,
     ) -> Result<Option<RecordBatch>, RowError> {
-        let mut buf = arrow::buffer::Buffer::from(batch_bytes);
+        let mut buf = Buffer::from(batch_bytes);
         self.decode_buffer(&mut buf)
     }
 
-    /// Decodes the next Arrow IPC record batch from an advancing [`arrow::buffer::Buffer`].
+    /// Decodes the next Arrow IPC record batch from an advancing [`Buffer`].
     pub(crate) fn decode_buffer(
         &mut self,
-        buf: &mut arrow::buffer::Buffer,
+        buf: &mut Buffer,
     ) -> Result<Option<RecordBatch>, RowError> {
         self.decoder
             .decode(buf)
@@ -89,7 +98,7 @@ pub(crate) trait RecordBatchSource {
 pub(crate) struct ArrowResponseReader {
     decoder: ArrowStreamDecoder,
     schema_bytes: Option<bytes::Bytes>,
-    batch_buf: arrow::buffer::Buffer,
+    batch_buf: Buffer,
 }
 
 impl ArrowResponseReader {
@@ -100,7 +109,7 @@ impl ArrowResponseReader {
         Self {
             decoder: ArrowStreamDecoder::new(),
             schema_bytes: Some(serialized_schema),
-            batch_buf: arrow::buffer::Buffer::from(serialized_record_batch),
+            batch_buf: Buffer::from(serialized_record_batch),
         }
     }
 }
@@ -167,7 +176,7 @@ impl ArrowCell {
         Some(Self::from_field(col.clone(), field, row_idx))
     }
 
-    fn from_field(array: ArrayRef, field: &arrow::datatypes::Field, row_idx: usize) -> Self {
+    fn from_field(array: ArrayRef, field: &Field, row_idx: usize) -> Self {
         Self {
             array,
             row_idx,
@@ -195,7 +204,7 @@ impl ArrowCell {
     }
 
     /// Returns the data type of the underlying array.
-    pub(crate) fn data_type(&self) -> &arrow::datatypes::DataType {
+    pub(crate) fn data_type(&self) -> &DataType {
         self.array.data_type()
     }
 
@@ -210,8 +219,8 @@ impl ArrowCell {
             return Err(ConvertError::NotNull);
         }
         match self.array.data_type() {
-            arrow::datatypes::DataType::Boolean => {
-                let arr = arrow::array::as_boolean_array(&self.array);
+            DataType::Boolean => {
+                let arr = as_boolean_array(&self.array);
                 Ok(arr.value(self.row_idx))
             }
             _ => Err(ConvertError::TypeMismatch {
@@ -227,9 +236,8 @@ impl ArrowCell {
             return Err(ConvertError::NotNull);
         }
         match self.array.data_type() {
-            arrow::datatypes::DataType::Int64 => {
-                let arr =
-                    arrow::array::as_primitive_array::<arrow::datatypes::Int64Type>(&self.array);
+            DataType::Int64 => {
+                let arr = as_primitive_array::<Int64Type>(&self.array);
                 Ok(arr.value(self.row_idx))
             }
             _ => Err(ConvertError::TypeMismatch {
@@ -245,14 +253,12 @@ impl ArrowCell {
             return Err(ConvertError::NotNull);
         }
         match self.array.data_type() {
-            arrow::datatypes::DataType::Int32 => {
-                let arr =
-                    arrow::array::as_primitive_array::<arrow::datatypes::Int32Type>(&self.array);
+            DataType::Int32 => {
+                let arr = as_primitive_array::<Int32Type>(&self.array);
                 Ok(arr.value(self.row_idx))
             }
-            arrow::datatypes::DataType::Int64 => {
-                let arr =
-                    arrow::array::as_primitive_array::<arrow::datatypes::Int64Type>(&self.array);
+            DataType::Int64 => {
+                let arr = as_primitive_array::<Int64Type>(&self.array);
                 i32::try_from(arr.value(self.row_idx))
                     .map_err(|e| ConvertError::Convert(Box::new(e)))
             }
@@ -269,9 +275,8 @@ impl ArrowCell {
             return Err(ConvertError::NotNull);
         }
         match self.array.data_type() {
-            arrow::datatypes::DataType::Float64 => {
-                let arr =
-                    arrow::array::as_primitive_array::<arrow::datatypes::Float64Type>(&self.array);
+            DataType::Float64 => {
+                let arr = as_primitive_array::<Float64Type>(&self.array);
                 Ok(arr.value(self.row_idx))
             }
             _ => Err(ConvertError::TypeMismatch {
@@ -287,14 +292,12 @@ impl ArrowCell {
             return Err(ConvertError::NotNull);
         }
         match self.array.data_type() {
-            arrow::datatypes::DataType::Float32 => {
-                let arr =
-                    arrow::array::as_primitive_array::<arrow::datatypes::Float32Type>(&self.array);
+            DataType::Float32 => {
+                let arr = as_primitive_array::<Float32Type>(&self.array);
                 Ok(arr.value(self.row_idx))
             }
-            arrow::datatypes::DataType::Float64 => {
-                let arr =
-                    arrow::array::as_primitive_array::<arrow::datatypes::Float64Type>(&self.array);
+            DataType::Float64 => {
+                let arr = as_primitive_array::<Float64Type>(&self.array);
                 Ok(arr.value(self.row_idx) as f32)
             }
             _ => Err(ConvertError::TypeMismatch {
@@ -310,12 +313,12 @@ impl ArrowCell {
             return Err(ConvertError::NotNull);
         }
         match self.array.data_type() {
-            arrow::datatypes::DataType::Utf8 => {
-                let arr = arrow::array::as_string_array(&self.array);
+            DataType::Utf8 => {
+                let arr = as_string_array(&self.array);
                 Ok(arr.value(self.row_idx))
             }
-            arrow::datatypes::DataType::LargeUtf8 => {
-                let arr = arrow::array::as_largestring_array(&self.array);
+            DataType::LargeUtf8 => {
+                let arr = as_largestring_array(&self.array);
                 Ok(arr.value(self.row_idx))
             }
             _ => Err(ConvertError::TypeMismatch {
@@ -344,9 +347,7 @@ impl ArrowCell {
                 ))?;
                 Ok(format!("{:04}-{:02}-{:02}", d.year, d.month, d.day))
             }
-            DataType::Time64(
-                arrow::datatypes::TimeUnit::Microsecond | arrow::datatypes::TimeUnit::Nanosecond,
-            ) => {
+            DataType::Time64(TimeUnit::Microsecond | TimeUnit::Nanosecond) => {
                 let t = google_cloud_type::model::TimeOfDay::from_value(SqlValue::from_inner(
                     SqlValueInner::Arrow(self.clone()),
                 ))?;
@@ -450,12 +451,12 @@ impl ArrowCell {
             return Err(ConvertError::NotNull);
         }
         match self.array.data_type() {
-            arrow::datatypes::DataType::Binary => {
-                let arr = arrow::array::as_generic_binary_array::<i32>(&self.array);
+            DataType::Binary => {
+                let arr = as_generic_binary_array::<i32>(&self.array);
                 Ok(arr.value(self.row_idx))
             }
-            arrow::datatypes::DataType::LargeBinary => {
-                let arr = arrow::array::as_generic_binary_array::<i64>(&self.array);
+            DataType::LargeBinary => {
+                let arr = as_generic_binary_array::<i64>(&self.array);
                 Ok(arr.value(self.row_idx))
             }
             _ => Err(ConvertError::TypeMismatch {
@@ -471,9 +472,7 @@ impl ArrowCell {
             return Err(ConvertError::NotNull);
         }
         match self.array.data_type() {
-            arrow::datatypes::DataType::Timestamp(unit, Some(_)) => {
-                self.timestamp_value_micros(*unit)
-            }
+            DataType::Timestamp(unit, Some(_)) => self.timestamp_value_micros(*unit),
             _ => Err(ConvertError::TypeMismatch {
                 expected: "TimestampArray with timezone".to_string(),
                 got: self.data_type_str(),
@@ -487,7 +486,7 @@ impl ArrowCell {
             return Err(ConvertError::NotNull);
         }
         match self.array.data_type() {
-            arrow::datatypes::DataType::Timestamp(unit, None) => self.timestamp_value_micros(*unit),
+            DataType::Timestamp(unit, None) => self.timestamp_value_micros(*unit),
             _ => Err(ConvertError::TypeMismatch {
                 expected: "TimestampArray without timezone".to_string(),
                 got: self.data_type_str(),
@@ -495,35 +494,24 @@ impl ArrowCell {
         }
     }
 
-    fn timestamp_value_micros(
-        &self,
-        unit: arrow::datatypes::TimeUnit,
-    ) -> Result<i64, ConvertError> {
+    fn timestamp_value_micros(&self, unit: TimeUnit) -> Result<i64, ConvertError> {
         match unit {
-            arrow::datatypes::TimeUnit::Microsecond => {
-                let arr = arrow::array::as_primitive_array::<
-                    arrow::datatypes::TimestampMicrosecondType,
-                >(&self.array);
+            TimeUnit::Microsecond => {
+                let arr = as_primitive_array::<TimestampMicrosecondType>(&self.array);
                 Ok(arr.value(self.row_idx))
             }
-            arrow::datatypes::TimeUnit::Millisecond => {
-                let arr = arrow::array::as_primitive_array::<
-                    arrow::datatypes::TimestampMillisecondType,
-                >(&self.array);
+            TimeUnit::Millisecond => {
+                let arr = as_primitive_array::<TimestampMillisecondType>(&self.array);
                 arr.value(self.row_idx)
                     .checked_mul(1_000)
                     .ok_or_else(|| ConvertError::Convert("timestamp overflow".into()))
             }
-            arrow::datatypes::TimeUnit::Nanosecond => {
-                let arr = arrow::array::as_primitive_array::<
-                    arrow::datatypes::TimestampNanosecondType,
-                >(&self.array);
+            TimeUnit::Nanosecond => {
+                let arr = as_primitive_array::<TimestampNanosecondType>(&self.array);
                 Ok(arr.value(self.row_idx).div_euclid(1_000))
             }
-            arrow::datatypes::TimeUnit::Second => {
-                let arr = arrow::array::as_primitive_array::<arrow::datatypes::TimestampSecondType>(
-                    &self.array,
-                );
+            TimeUnit::Second => {
+                let arr = as_primitive_array::<TimestampSecondType>(&self.array);
                 arr.value(self.row_idx)
                     .checked_mul(1_000_000)
                     .ok_or_else(|| ConvertError::Convert("timestamp overflow".into()))
@@ -537,9 +525,8 @@ impl ArrowCell {
             return Err(ConvertError::NotNull);
         }
         match self.array.data_type() {
-            arrow::datatypes::DataType::Date32 => {
-                let arr =
-                    arrow::array::as_primitive_array::<arrow::datatypes::Date32Type>(&self.array);
+            DataType::Date32 => {
+                let arr = as_primitive_array::<Date32Type>(&self.array);
                 Ok(arr.value(self.row_idx))
             }
             _ => Err(ConvertError::TypeMismatch {
@@ -555,16 +542,12 @@ impl ArrowCell {
             return Err(ConvertError::NotNull);
         }
         match self.array.data_type() {
-            arrow::datatypes::DataType::Time64(arrow::datatypes::TimeUnit::Microsecond) => {
-                let arr = arrow::array::as_primitive_array::<arrow::datatypes::Time64MicrosecondType>(
-                    &self.array,
-                );
+            DataType::Time64(TimeUnit::Microsecond) => {
+                let arr = as_primitive_array::<Time64MicrosecondType>(&self.array);
                 Ok(arr.value(self.row_idx))
             }
-            arrow::datatypes::DataType::Time64(arrow::datatypes::TimeUnit::Nanosecond) => {
-                let arr = arrow::array::as_primitive_array::<arrow::datatypes::Time64NanosecondType>(
-                    &self.array,
-                );
+            DataType::Time64(TimeUnit::Nanosecond) => {
+                let arr = as_primitive_array::<Time64NanosecondType>(&self.array);
                 Ok(arr.value(self.row_idx).div_euclid(1_000))
             }
             _ => Err(ConvertError::TypeMismatch {
@@ -597,16 +580,12 @@ impl ArrowCell {
             return Err(ConvertError::NotNull);
         }
         let mut s = match self.array.data_type() {
-            arrow::datatypes::DataType::Decimal128(_, _) => {
-                let arr = arrow::array::as_primitive_array::<arrow::datatypes::Decimal128Type>(
-                    &self.array,
-                );
+            DataType::Decimal128(_, _) => {
+                let arr = as_primitive_array::<Decimal128Type>(&self.array);
                 arr.value_as_string(self.row_idx)
             }
-            arrow::datatypes::DataType::Decimal256(_, _) => {
-                let arr = arrow::array::as_primitive_array::<arrow::datatypes::Decimal256Type>(
-                    &self.array,
-                );
+            DataType::Decimal256(_, _) => {
+                let arr = as_primitive_array::<Decimal256Type>(&self.array);
                 arr.value_as_string(self.row_idx)
             }
             _ => {
@@ -629,10 +608,8 @@ impl ArrowCell {
             return None;
         }
         match self.array.data_type() {
-            arrow::datatypes::DataType::Decimal128(_, scale) => {
-                let arr = arrow::array::as_primitive_array::<arrow::datatypes::Decimal128Type>(
-                    &self.array,
-                );
+            DataType::Decimal128(_, scale) => {
+                let arr = as_primitive_array::<Decimal128Type>(&self.array);
                 let scale = u32::try_from(*scale).ok()?;
                 Some((arr.value(self.row_idx), scale))
             }
@@ -718,16 +695,16 @@ impl ArrowCell {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use arrow::array::{
+    use arrow_array::{
         BinaryArray, BooleanArray, Date32Array, Decimal128Array, Decimal256Array, Float32Array,
         Float64Array, Int32Array, Int64Array, IntervalMonthDayNanoArray, IntervalYearMonthArray,
         LargeBinaryArray, LargeListArray, LargeStringArray, ListArray, StringArray, StructArray,
         Time64MicrosecondArray, Time64NanosecondArray, TimestampMicrosecondArray,
         TimestampMillisecondArray, TimestampNanosecondArray, TimestampSecondArray,
     };
-    use arrow::buffer::{NullBuffer, OffsetBuffer};
-    use arrow::datatypes::{DataType, Field, Fields, Schema as ArrowSchema, i256};
-    use arrow::ipc::writer::StreamWriter;
+    use arrow_buffer::{NullBuffer, OffsetBuffer, i256};
+    use arrow_ipc::writer::StreamWriter;
+    use arrow_schema::{DataType, Field, Fields, Schema as ArrowSchema};
     use std::collections::HashMap;
     use std::sync::Arc;
     use test_case::test_case;
@@ -1083,7 +1060,7 @@ mod tests {
         elem_cell.as_i64().map(Some).map_err(TestConvertError::from)
     }
 
-    fn create_test_arrow_schema() -> Arc<arrow::datatypes::Schema> {
+    fn create_test_arrow_schema() -> Arc<ArrowSchema> {
         Arc::new(ArrowSchema::new(vec![
             Field::new("col", DataType::Utf8, false),
             Field::new("num", DataType::Int64, false),

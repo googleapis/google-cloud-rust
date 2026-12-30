@@ -698,8 +698,8 @@ mod tests {
     use crate::query::tests::{
         MockJobService, create_job_service, create_read_client, create_test_backoff_policy,
     };
-    use arrow::datatypes::{DataType, Field, Schema as ArrowSchemaDef};
-    use arrow::ipc::writer::StreamWriter;
+    use arrow_ipc::writer::StreamWriter;
+    use arrow_schema::{DataType, Field, Schema as ArrowSchemaDef};
     use google_cloud_bigquery_v2::model::{
         ArrowRecordBatch, ArrowSchema, ErrorProto, GetQueryResultsResponse, Job, JobConfiguration,
         JobReference, QueryResponse, TableFieldSchema, TableSchema,

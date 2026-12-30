@@ -15,7 +15,7 @@
 use crate::error::{ConvertError, RowError};
 use crate::query::from_sql::{ArrowCell, SqlValueInner};
 use crate::query::{FromSql, Schema};
-use arrow::record_batch::RecordBatch;
+use arrow_array::RecordBatch;
 use google_cloud_bigquery_v2::model::TableFieldSchema;
 use std::sync::Arc;
 use wkt::{ListValue, Struct, Value};
@@ -81,6 +81,8 @@ mod sealed {
     use super::{Row, SqlValueInner};
     use crate::error::ConvertError;
     use crate::query::SqlValue;
+    use arrow_array::StructArray;
+    use arrow_schema::DataType;
 
     /// A sealed trait to prevent external implementation of `ColumnIndex`.
     pub trait ColumnIndex {
@@ -88,7 +90,7 @@ mod sealed {
         fn index(&self, row: &Row) -> Option<usize>;
 
         /// Returns the index of the field in the given Arrow `StructArray`, if it exists.
-        fn arrow_index(&self, struct_arr: &arrow::array::StructArray) -> Option<usize>;
+        fn arrow_index(&self, struct_arr: &StructArray) -> Option<usize>;
 
         /// Takes a value by column index or field name from `SqlValue`.
         fn take_sql_value(
@@ -102,7 +104,7 @@ mod sealed {
             row.schema.get_field_by_index(*self).map(|_| *self)
         }
 
-        fn arrow_index(&self, struct_arr: &arrow::array::StructArray) -> Option<usize> {
+        fn arrow_index(&self, struct_arr: &StructArray) -> Option<usize> {
             (*self < struct_arr.num_columns()).then_some(*self)
         }
 
@@ -138,14 +140,13 @@ mod sealed {
                 SqlValueInner::Null => Err(ConvertError::NotNull),
                 SqlValueInner::Arrow(cell) if cell.is_null() => Err(ConvertError::NotNull),
                 SqlValueInner::Arrow(cell) => match cell.data_type() {
-                    arrow::datatypes::DataType::Struct(_) => cell
+                    DataType::Struct(_) => cell
                         .struct_field_cell(self)
                         .map(|val| SqlValue::from_inner(SqlValueInner::Arrow(val))),
-                    arrow::datatypes::DataType::List(_)
-                    | arrow::datatypes::DataType::LargeList(_) => cell
+                    DataType::List(_) | DataType::LargeList(_) => cell
                         .list_element_cell(*self)
                         .map(|val| SqlValue::from_inner(SqlValueInner::Arrow(val))),
-                    arrow::datatypes::DataType::Utf8 | arrow::datatypes::DataType::LargeUtf8 => {
+                    DataType::Utf8 | DataType::LargeUtf8 => {
                         let s = cell.as_str()?.to_string();
                         value.inner = SqlValueInner::String(s);
                         self.take_sql_value(value)
@@ -168,7 +169,7 @@ mod sealed {
             row.schema.get_field_index_by_name(self)
         }
 
-        fn arrow_index(&self, struct_arr: &arrow::array::StructArray) -> Option<usize> {
+        fn arrow_index(&self, struct_arr: &StructArray) -> Option<usize> {
             struct_arr.fields().iter().position(|f| f.name() == *self)
         }
 
@@ -196,10 +197,10 @@ mod sealed {
                 SqlValueInner::Null => Err(ConvertError::NotNull),
                 SqlValueInner::Arrow(cell) if cell.is_null() => Err(ConvertError::NotNull),
                 SqlValueInner::Arrow(cell) => match cell.data_type() {
-                    arrow::datatypes::DataType::Struct(_) => cell
+                    DataType::Struct(_) => cell
                         .struct_field_cell(self)
                         .map(|val| SqlValue::from_inner(SqlValueInner::Arrow(val))),
-                    arrow::datatypes::DataType::Utf8 | arrow::datatypes::DataType::LargeUtf8 => {
+                    DataType::Utf8 | DataType::LargeUtf8 => {
                         let s = cell.as_str()?.to_string();
                         value.inner = SqlValueInner::String(s);
                         self.take_sql_value(value)
@@ -219,7 +220,7 @@ mod sealed {
             <&str as ColumnIndex>::index(&self.as_str(), row)
         }
 
-        fn arrow_index(&self, struct_arr: &arrow::array::StructArray) -> Option<usize> {
+        fn arrow_index(&self, struct_arr: &StructArray) -> Option<usize> {
             self.as_str().arrow_index(struct_arr)
         }
 
@@ -1486,8 +1487,8 @@ mod tests {
     mod arrow_tests {
         use super::*;
         use crate::query::SqlValue;
-        use arrow::array::{Int64Array, StringArray};
-        use arrow::datatypes::{DataType, Field, Schema as ArrowSchema};
+        use arrow_array::{Int64Array, StringArray};
+        use arrow_schema::{DataType, Field, Schema as ArrowSchema};
 
         #[derive(Debug, PartialEq)]
         struct ArrowI64(i64);
@@ -1532,7 +1533,7 @@ mod tests {
                 ],
             )?);
             let mut schema_bytes = Vec::new();
-            let _ = arrow::ipc::writer::StreamWriter::try_new(&mut schema_bytes, &arrow_schema)?;
+            let _ = arrow_ipc::writer::StreamWriter::try_new(&mut schema_bytes, &arrow_schema)?;
             let schema = Arc::new(Schema::from_arrow_schema(&schema_bytes)?);
             Ok((batch, schema))
         }
@@ -1622,8 +1623,8 @@ mod tests {
 
         #[test]
         fn try_new_from_arrow_anonymous_and_named_structs() -> TestResult {
-            use arrow::array::{ArrayRef, BooleanArray, StructArray};
-            use arrow::datatypes::Fields;
+            use arrow_array::{ArrayRef, BooleanArray, StructArray};
+            use arrow_schema::Fields;
 
             // 1. Anonymous struct: STRUCT(10, 'hello', true)
             let anon_fields = Fields::from(vec![
@@ -1721,9 +1722,9 @@ mod tests {
 
         #[test]
         fn try_new_from_arrow_list_arrays() -> TestResult {
-            use arrow::array::{ArrayRef, LargeListArray, ListArray, StructArray};
-            use arrow::buffer::OffsetBuffer;
-            use arrow::datatypes::Fields;
+            use arrow_array::{ArrayRef, LargeListArray, ListArray, StructArray};
+            use arrow_buffer::OffsetBuffer;
+            use arrow_schema::Fields;
 
             // List of integers: [[1, 2, 3], [42]]
             let int_values = Arc::new(Int64Array::from(vec![1, 2, 3, 42])) as ArrayRef;

@@ -20,7 +20,7 @@ use crate::model::{
 };
 use crate::query::arrow::{ArrowStreamDecoder, RecordBatchSource};
 use crate::read::Reader;
-use arrow::record_batch::RecordBatch;
+use arrow_array::RecordBatch;
 
 /// Reads and decodes Arrow [`RecordBatch`]es from a single Storage Read API stream.
 #[derive(Debug)]
@@ -113,7 +113,7 @@ mod tests {
         TestResult, arrow_batch_response, arrow_schema_response, encode_int64_schema_and_batch,
     };
     use crate::query::tests::MockRead;
-    use arrow::array::Int64Array;
+    use arrow_array::Int64Array;
     use google_cloud_gax::error::Error as GaxError;
     use google_cloud_gax::error::rpc::{Code, Status};
     use google_cloud_gax::streaming::ResponseStream;

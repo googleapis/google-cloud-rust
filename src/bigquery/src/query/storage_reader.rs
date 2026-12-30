@@ -20,7 +20,7 @@ use crate::RequestOptions;
 use crate::client::Read as ReadClient;
 use crate::error::RowError;
 use crate::query::arrow::RecordBatchSource;
-use arrow::record_batch::RecordBatch;
+use arrow_array::RecordBatch;
 use google_cloud_bigquery_v2::client::JobService;
 use google_cloud_bigquery_v2::model::JobReference;
 use multi_stream::MultiStreamReader;
@@ -241,9 +241,9 @@ pub(super) mod tests {
         read_rows_response::Rows, read_rows_response::Schema as ReadRowsResponseSchema,
     };
     use crate::query::tests::{MockJobService, MockRead, create_job_service};
-    use arrow::array::Int64Array;
-    use arrow::datatypes::{DataType, Field, Schema as ArrowSchemaDef};
-    use arrow::ipc::writer::StreamWriter;
+    use arrow_array::Int64Array;
+    use arrow_ipc::writer::StreamWriter;
+    use arrow_schema::{DataType, Field, Schema as ArrowSchemaDef};
     use google_cloud_bigquery_v2::model::{
         Job, JobConfiguration, JobConfigurationQuery, TableReference,
     };

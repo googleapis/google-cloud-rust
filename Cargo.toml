@@ -440,7 +440,11 @@ incremental = false
 [workspace.dependencies]
 arc-swap              = { default-features = false, version = "1.9" }
 arrow                 = { default-features = false, version = "60.0" }
+arrow-array           = { default-features = false, version = "60.0" }
+arrow-buffer          = { default-features = false, version = "60.0" }
+arrow-ipc             = { default-features = false, version = "60.0" }
 arrow-json            = { default-features = false, version = "60.0" }
+arrow-schema          = { default-features = false, version = "60.0" }
 async-trait           = { default-features = false, version = "0.1.85" }
 base16ct              = { default-features = false, version = "1.0.0", features = ["alloc"] }
 base64                = { default-features = false, version = "0.23", features = ["std"] }
