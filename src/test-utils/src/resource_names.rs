@@ -100,10 +100,10 @@ fn effective_prefix_and_random_len(total_len: usize, thread_name: Option<&str>) 
     let max_test_len = total_len.saturating_sub(PREFIX.len() + 1 + MIN_RANDOM_LEN);
     if let Some(test_name) = sanitize_thread_name(thread_name, max_test_len) {
         let prefix = format!("{PREFIX}{test_name}-");
-        let random_len = total_len - prefix.len();
+        let random_len = total_len.saturating_sub(prefix.len());
         (prefix, random_len)
     } else {
-        (PREFIX.to_string(), total_len - PREFIX.len())
+        (PREFIX.to_string(), total_len.saturating_sub(PREFIX.len()))
     }
 }
 
@@ -158,14 +158,13 @@ fn sanitize_thread_name(thread_name: Option<&str>, max_len: usize) -> Option<Str
     let mut joined = segments[start..].join("-");
     if joined.len() > max_len {
         joined.truncate(max_len);
+        let trimmed_len = joined.trim_end_matches('-').len();
+        joined.truncate(trimmed_len);
     }
-    let trimmed = joined.trim_matches('-');
-    let scrubbed = scrub_forbidden_substrings(trimmed);
-    let final_name = scrubbed.trim_matches('-');
-    if final_name.is_empty() {
+    if joined.is_empty() {
         None
     } else {
-        Some(final_name.to_string())
+        Some(joined)
     }
 }
 
@@ -181,15 +180,16 @@ fn sanitize_segment(segment: &str) -> String {
             prev_hyphen = true;
         }
     }
-    let trimmed = out.trim_end_matches('-');
-    scrub_forbidden_substrings(trimmed)
+    if out.ends_with('-') {
+        out.pop();
+    }
+    scrub_forbidden_substrings(out)
 }
 
-fn scrub_forbidden_substrings(input: &str) -> String {
-    let mut out = input.to_string();
+fn scrub_forbidden_substrings(mut out: String) -> String {
     // Cloud Storage forbids "google" and close misspellings such as "g00gle" in bucket names.
     for forbidden in ["google", "g00gle"] {
-        while out.contains(forbidden) {
+        if out.contains(forbidden) {
             out = out.replace(forbidden, "gcp");
         }
     }
