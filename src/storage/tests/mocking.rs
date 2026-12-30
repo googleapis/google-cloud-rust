@@ -470,8 +470,8 @@ mod tests {
     #[tokio::test]
     #[cfg(google_cloud_unstable_storage_parallel_upload)]
     async fn mock_parallel_upload_expected_crc32c() -> anyhow::Result<()> {
-        let mut seeded_session = MockParallelUploadSession::new();
-        seeded_session
+        let mut manual_session = MockParallelUploadSession::new();
+        manual_session
             .expect_finalize()
             .times(1)
             .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0x1111_2222))
@@ -495,7 +495,7 @@ mod tests {
         mock_storage
             .expect_create_object_write_session()
             .times(1)
-            .return_once(move |_, _| Ok(ParallelUploadSession::new(seeded_session)));
+            .return_once(move |_, _| Ok(ParallelUploadSession::new(manual_session)));
         mock_storage
             .expect_create_object_write_session()
             .times(1)

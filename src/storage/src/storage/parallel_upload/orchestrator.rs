@@ -151,8 +151,8 @@ where
     /// validation, slicing, uploading a segment, or pre-finalization
     /// expected checksum verification fails, in-flight segment tasks (if any)
     /// are cancelled and a bounded, best-effort abort is issued without
-    /// retries before returning the original error. Failures during the
-    /// finalize RPC or a zero segment size do not abort the session:
+    /// retries before returning the original error. Failures during or
+    /// after the finalize RPC, or a zero segment size, do not abort the session:
     /// finalization may have already committed the object on the server, and a
     /// zero segment size indicates a malformed session response. Dropping the
     /// returned future cancels in-flight segment tasks without aborting the
@@ -204,22 +204,19 @@ where
             return Err(err);
         }
 
-        match session.finalize().send().await {
-            Ok(object) => Ok(object),
-            Err(err) => {
-                // Only abort when verification failed strictly before the
-                // finalize RPC was sent; RPC failures may have already
-                // committed the object on the server.
-                if err
-                    .source()
-                    .and_then(|e| e.downcast_ref::<ExpectedChecksumMismatch>())
-                    .is_some()
-                {
-                    abort_best_effort(&session).await;
-                }
-                Err(err)
-            }
+        let result = session.finalize().send().await;
+        if let Err(err) = &result
+            && err
+                .source()
+                .and_then(|e| e.downcast_ref::<ExpectedChecksumMismatch>())
+                .is_some()
+        {
+            // Only abort when verification failed strictly before the finalize
+            // RPC was sent; RPC failures may have already committed the object
+            // on the server.
+            abort_best_effort(&session).await;
         }
+        result
     }
 }
 
@@ -231,8 +228,8 @@ mod tests {
     };
     use super::super::source::BytesParallelUploadSource;
     use super::super::tests::{
-        BUCKET, OBJECT, ROUTING, SESSION, permanent_error, proto_session, segment_response,
-        transient_error,
+        BUCKET, OBJECT, ROUTING, SESSION, permanent_error, proto_checksums, proto_object,
+        proto_session, segment_response, transient_error,
     };
     use super::super::transport::ParallelUploadSessionTransport;
     use super::*;
@@ -1967,39 +1964,6 @@ mod tests {
         Ok(())
     }
 
-    #[test_case(0x1234_5678; "non-zero checksum")]
-    #[test_case(0; "explicit zero checksum")]
-    #[tokio::test]
-    async fn send_forwards_expected_crc32c(expected_crc: u32) -> anyhow::Result<()> {
-        let mut session = MockSession::new();
-        session.expect_segment_size_bytes().return_const(16_u64);
-        session
-            .expect_write_segment()
-            .times(1)
-            .returning(|_, _, _| Ok(Segment::new().set_name("seg-1")));
-        session
-            .expect_finalize()
-            .times(1)
-            .withf(move |req, _| {
-                req == &FinalizeSessionRequest::new().set_expected_crc32c(expected_crc)
-            })
-            .returning(|_, _| Ok(Object::new().set_bucket(BUCKET).set_name(OBJECT)));
-        session.expect_abort().times(0);
-        let client = storage_returning_session(session);
-
-        let fut = client
-            .parallel_upload(BUCKET, OBJECT)
-            .set_expected_crc32c(expected_crc)
-            .send(b"hello");
-        assert_send(&fut);
-        assert_static(&fut);
-
-        let object = fut.await?;
-        assert_eq!(object.bucket, BUCKET);
-        assert_eq!(object.name, OBJECT);
-        Ok(())
-    }
-
     fn expect_session_and_segments(mock: &mut MockTestClient, seg_size: i64, count: usize) {
         mock.expect_create_object_write_session()
             .times(1)
@@ -2033,16 +1997,10 @@ mod tests {
                     req.final_object_checksums.as_ref().and_then(|c| c.crc32c),
                     Some(full_crc)
                 );
-                Ok(TonicResponse::new(v2::Object {
-                    bucket: BUCKET.to_string(),
-                    name: OBJECT.to_string(),
-                    size: payload.len() as i64,
-                    checksums: Some(v2::ObjectChecksums {
-                        crc32c: Some(full_crc),
-                        ..v2::ObjectChecksums::default()
-                    }),
-                    ..v2::Object::default()
-                }))
+                Ok(TonicResponse::new(proto_object(
+                    payload.len() as i64,
+                    Some(proto_checksums(full_crc)),
+                )))
             });
         mock.expect_abort_object_write_session().times(0);
 
@@ -2119,16 +2077,10 @@ mod tests {
         mock.expect_finalize_object_write_session()
             .times(1)
             .return_once(move |_, _, _, _, _, _| {
-                Ok(TonicResponse::new(v2::Object {
-                    bucket: BUCKET.to_string(),
-                    name: OBJECT.to_string(),
-                    size: payload.len() as i64,
-                    checksums: Some(v2::ObjectChecksums {
-                        crc32c: Some(bad_server_crc),
-                        ..v2::ObjectChecksums::default()
-                    }),
-                    ..v2::Object::default()
-                }))
+                Ok(TonicResponse::new(proto_object(
+                    payload.len() as i64,
+                    Some(proto_checksums(bad_server_crc)),
+                )))
             });
         mock.expect_abort_object_write_session().times(0);
 

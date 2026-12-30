@@ -80,16 +80,19 @@ impl FinalizeSession {
         expected_crc32c: Option<u32>,
         options: RequestOptions,
     ) -> Self {
-        let mut request = FinalizeSessionRequest::new();
-        request.expected_crc32c = expected_crc32c;
         Self {
             inner,
-            request,
+            request: FinalizeSessionRequest { expected_crc32c },
             options,
         }
     }
 
     /// Sends the finalize request and returns the created object metadata.
+    ///
+    /// If the expected checksum does not match, the finalize RPC is not sent and
+    /// the session stays open. Call
+    /// [`ParallelUploadSession::abort`][crate::parallel_upload_session::ParallelUploadSession::abort]
+    /// to discard the uploaded segments.
     ///
     /// # Errors
     ///

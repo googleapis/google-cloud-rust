@@ -506,8 +506,8 @@ fn session_request_params(name: &str) -> Result<String> {
 mod tests {
     use super::super::mocks::{MockStream, MockTestClient, SharedMockClient};
     use super::super::tests::{
-        BUCKET, OBJECT, ROUTING, SESSION, permanent_error, proto_session, segment_response,
-        test_options, transient_status,
+        BUCKET, OBJECT, ROUTING, SESSION, permanent_error, proto_checksums, proto_object,
+        proto_session, segment_response, test_options, transient_status,
     };
     use super::*;
     use crate::error::ChecksumMismatch;
@@ -566,23 +566,6 @@ mod tests {
             encryption_algorithm: "AES256".to_string(),
             encryption_key_bytes: Bytes::from_static(b"test-only-key"),
             ..v2::CommonObjectRequestParams::default()
-        }
-    }
-
-    fn proto_checksums(crc32c: u32) -> v2::ObjectChecksums {
-        v2::ObjectChecksums {
-            crc32c: Some(crc32c),
-            ..v2::ObjectChecksums::default()
-        }
-    }
-
-    fn proto_object(size: i64, checksums: Option<v2::ObjectChecksums>) -> v2::Object {
-        v2::Object {
-            bucket: BUCKET.to_string(),
-            name: OBJECT.to_string(),
-            size,
-            checksums,
-            ..v2::Object::default()
         }
     }
 
@@ -1618,6 +1601,7 @@ mod tests {
 
         let mut mock = MockTestClient::new();
         mock.expect_finalize_object_write_session().never();
+        mock.expect_abort_object_write_session().never();
 
         let transport = transport(mock, SESSION, segments);
         let err = transport

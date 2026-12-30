@@ -118,6 +118,13 @@ impl<S> ParallelUpload<S> {
     /// Finalization fails before sending the RPC if the checksum computed from
     /// the uploaded segments does not match this value. Applies to both
     /// [`send`][Self::send] and [`create_session`][Self::create_session].
+    ///
+    /// Unlike [`WriteObject::with_known_crc32c`][crate::builder::storage::WriteObject::with_known_crc32c],
+    /// this does not skip computing the checksum in the client library. The
+    /// library always computes it and compares the result with this value.
+    ///
+    /// When using [`create_session`][Self::create_session], set this value before
+    /// creating the session. It cannot be changed afterwards.
     pub fn set_expected_crc32c(mut self, v: u32) -> Self {
         self.expected_crc32c = Some(v);
         self
@@ -262,6 +269,7 @@ mod tests {
     use super::*;
     use crate::client::Storage;
     use crate::model::{CommonObjectRequestParams, ObjectCustomContextPayload, object::retention};
+    use crate::model_ext::{AbortSessionResponse, FinalizeSessionRequest, Segment};
     use crate::storage::client::tests::{MockBackoffPolicy, MockRetryPolicy, MockRetryThrottler};
     use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
     use static_assertions::assert_impl_all;
@@ -490,15 +498,12 @@ mod tests {
             .times(1)
             .returning(|_, _, got_options| {
                 assert_test_options(&got_options);
-                Ok(crate::model_ext::Segment::new())
+                Ok(Segment::new())
             });
         session_mock
             .expect_finalize()
             .times(1)
-            .withf(|req, _| {
-                req == &crate::model_ext::FinalizeSessionRequest::new()
-                    .set_expected_crc32c(0x1234_5678)
-            })
+            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0x1234_5678))
             .returning(|_, got_options| {
                 assert_test_options(&got_options);
                 Ok(crate::model::Object::new())
@@ -508,7 +513,7 @@ mod tests {
             .times(1)
             .returning(|_, got_options| {
                 assert_test_options(&got_options);
-                Ok(crate::model_ext::AbortSessionResponse::new())
+                Ok(AbortSessionResponse::new())
             });
 
         let key = KeyAes256::new(&[0x42; 32])?;
