@@ -20,7 +20,7 @@ use super::retry_policy::RetryOptions;
 use super::transport::Transport;
 use super::validate::{validate_stream, validate_table};
 use crate::model::write_stream::Type;
-use crate::model::{ArrowSchema, ProtoSchema, WriteStream};
+use crate::model::{ArrowSchema, ProtoSchema, WriteStream, WriteStreamView};
 use crate::write::error::WriterBuilderError;
 use crate::write::stream_type::{ApplicationCreatedStream, DefaultStream, HasStream, Stream};
 use google_cloud_gax::backoff_policy::BackoffPolicyArg;
@@ -307,51 +307,59 @@ impl<S: Stream> WriterBuilder<S> {
     where
         F: DataFormat,
     {
-        let (write_stream, location) = match &self.op {
-            Operation::OpenDefault { table } => self.open_default(table).await?,
+        let stream = self.resolve_stream(WriteStreamView::Unspecified).await?;
+        Ok(S::build(self, stream.name, stream.location, format))
+    }
+
+    async fn resolve_stream(
+        &self,
+        view: WriteStreamView,
+    ) -> std::result::Result<WriteStream, WriterBuilderError> {
+        match &self.op {
+            Operation::OpenDefault { table } => self.open_default(table, view).await,
             Operation::Create { table, stream_type } => {
-                let stream = self.create_stream(table, stream_type.clone()).await?;
-                (stream, String::new())
+                self.create_stream(table, stream_type.clone()).await
             }
             Operation::Attach {
                 write_stream,
                 stream_type,
             } => {
-                let stream = self
-                    .attach_to_stream(write_stream, stream_type.clone())
-                    .await?;
-                (stream, String::new())
+                self.attach_to_stream(write_stream, stream_type.clone(), view)
+                    .await
             }
-        };
-        Ok(S::build(self, write_stream, location, format))
+        }
     }
 
     async fn open_default(
         &self,
         table: &str,
-    ) -> std::result::Result<(String, String), WriterBuilderError> {
+        view: WriteStreamView,
+    ) -> std::result::Result<WriteStream, WriterBuilderError> {
         validate_table(table)?;
         let write_stream = format!("{table}/streams/_default");
-        let location = if self.multiplexing {
+        let mut stream = if self.multiplexing || view != WriteStreamView::Unspecified {
             let client = BigQueryWrite::from_stub::<Transport>(self.inner.clone());
-            let stream = client
+            client
                 .get_write_stream()
                 .set_name(&write_stream)
+                .set_view(view)
                 .with_idempotency(true)
                 .send()
-                .await?;
-            stream.location
+                .await?
         } else {
-            String::new()
+            WriteStream::new()
         };
-        Ok((write_stream, location))
+        // Populate the non-RPC path and keep the input table path if
+        // `GetWriteStream` returns a project-number stream name.
+        stream.name = write_stream;
+        Ok(stream)
     }
 
     async fn create_stream(
         &self,
         table: &str,
         stream_type: Type,
-    ) -> std::result::Result<String, WriterBuilderError> {
+    ) -> std::result::Result<WriteStream, WriterBuilderError> {
         validate_table(table)?;
 
         let client = BigQueryWrite::from_stub::<Transport>(self.inner.clone());
@@ -362,14 +370,15 @@ impl<S: Stream> WriterBuilder<S> {
             .send()
             .await?;
 
-        Ok(stream.name)
+        Ok(stream)
     }
 
     async fn attach_to_stream(
         &self,
         write_stream: &str,
         stream_type: Type,
-    ) -> std::result::Result<String, WriterBuilderError> {
+        view: WriteStreamView,
+    ) -> std::result::Result<WriteStream, WriterBuilderError> {
         validate_stream(write_stream)?;
 
         if write_stream.ends_with("/streams/_default") {
@@ -383,6 +392,7 @@ impl<S: Stream> WriterBuilder<S> {
         let stream = client
             .get_write_stream()
             .set_name(write_stream)
+            .set_view(view)
             .with_idempotency(true)
             .send()
             .await?;
@@ -393,7 +403,7 @@ impl<S: Stream> WriterBuilder<S> {
                 actual: format!("{:?}", stream.r#type),
             });
         }
-        Ok(stream.name)
+        Ok(stream)
     }
 }
 
@@ -416,10 +426,17 @@ enum Operation {
 mod tests {
     use super::super::format::Arrow;
     use super::*;
+    use crate::model::table_field_schema::Type as FieldType;
     use crate::model::write_stream::Type;
+    use crate::model::{TableFieldSchema, TableSchema};
+    use crate::write::stream_type::{CommittedStream, PendingStream};
     use crate::write::test::*;
     use crate::write::{BufferedWriter, CommittedWriter, PendingWriter};
-    use bigquery_grpc_mock::google::cloud::bigquery::storage::v1::WriteStream as MockWriteStream;
+    use bigquery_grpc_mock::google::cloud::bigquery::storage::v1::{
+        TableFieldSchema as MockTableFieldSchema, TableSchema as MockTableSchema,
+        WriteStream as MockWriteStream, WriteStreamView as MockWriteStreamView,
+        table_field_schema::Type as MockFieldType,
+    };
     use bigquery_grpc_mock::{MockBigQueryWrite, start};
     use gaxi::grpc::tonic::{Response, Status};
     use google_cloud_gax::retry_policy::AlwaysRetry;
@@ -483,7 +500,10 @@ mod tests {
         Ok(())
     }
 
-    async fn create_mock(stream_type: Type) -> anyhow::Result<(Arc<Transport>, JoinHandle<()>)> {
+    async fn create_mock(
+        stream_type: Type,
+        table_schema: Option<MockTableSchema>,
+    ) -> anyhow::Result<(Arc<Transport>, JoinHandle<()>)> {
         let mut mock = MockBigQueryWrite::new();
         mock.expect_create_write_stream().return_once(move |req| {
             let req = req.into_inner();
@@ -493,6 +513,7 @@ mod tests {
             Ok(gaxi::grpc::tonic::Response::new(MockWriteStream {
                 name: "projects/p/datasets/d/tables/t/streams/s".to_string(),
                 r#type: stream_type.value().expect("known enum value"),
+                table_schema,
                 ..Default::default()
             }))
         });
@@ -503,7 +524,7 @@ mod tests {
 
     #[tokio::test]
     async fn create_committed_success() -> anyhow::Result<()> {
-        let (transport, _server) = create_mock(Type::Committed).await?;
+        let (transport, _server) = create_mock(Type::Committed, None).await?;
         let writer: CommittedWriter<Arrow> =
             test_create(transport, "projects/p/datasets/d/tables/t")
                 .build_arrow(schema())
@@ -518,7 +539,7 @@ mod tests {
 
     #[tokio::test]
     async fn create_pending_success() -> anyhow::Result<()> {
-        let (transport, _server) = create_mock(Type::Pending).await?;
+        let (transport, _server) = create_mock(Type::Pending, None).await?;
         let writer: PendingWriter<Arrow> = test_create(transport, "projects/p/datasets/d/tables/t")
             .build_arrow(schema())
             .await?;
@@ -532,7 +553,7 @@ mod tests {
 
     #[tokio::test]
     async fn create_buffered_success() -> anyhow::Result<()> {
-        let (transport, _server) = create_mock(Type::Buffered).await?;
+        let (transport, _server) = create_mock(Type::Buffered, None).await?;
         let writer: BufferedWriter<Arrow> =
             test_create(transport, "projects/p/datasets/d/tables/t")
                 .build_arrow(schema())
@@ -561,14 +582,20 @@ mod tests {
         Ok(())
     }
 
-    async fn attach_mock(stream_type: Type) -> anyhow::Result<(Arc<Transport>, JoinHandle<()>)> {
+    async fn attach_mock(
+        stream_type: Type,
+        view: MockWriteStreamView,
+        table_schema: Option<MockTableSchema>,
+    ) -> anyhow::Result<(Arc<Transport>, JoinHandle<()>)> {
         let mut mock = MockBigQueryWrite::new();
         mock.expect_get_write_stream().return_once(move |req| {
             let req = req.into_inner();
             assert_eq!(req.name, "projects/p/datasets/d/tables/t/streams/s");
+            assert_eq!(req.view, view as i32);
             Ok(gaxi::grpc::tonic::Response::new(MockWriteStream {
                 name: "projects/p/datasets/d/tables/t/streams/s".to_string(),
                 r#type: stream_type.value().expect("known enum value"),
+                table_schema,
                 ..Default::default()
             }))
         });
@@ -579,7 +606,8 @@ mod tests {
 
     #[tokio::test]
     async fn attach_committed_success() -> anyhow::Result<()> {
-        let (transport, _server) = attach_mock(Type::Committed).await?;
+        let (transport, _server) =
+            attach_mock(Type::Committed, MockWriteStreamView::Unspecified, None).await?;
         let writer: CommittedWriter<Arrow> =
             test_attach(transport, "projects/p/datasets/d/tables/t/streams/s")
                 .build_arrow(schema())
@@ -594,7 +622,8 @@ mod tests {
 
     #[tokio::test]
     async fn attach_pending_success() -> anyhow::Result<()> {
-        let (transport, _server) = attach_mock(Type::Pending).await?;
+        let (transport, _server) =
+            attach_mock(Type::Pending, MockWriteStreamView::Unspecified, None).await?;
         let writer: PendingWriter<Arrow> =
             test_attach(transport, "projects/p/datasets/d/tables/t/streams/s")
                 .build_arrow(schema())
@@ -609,7 +638,8 @@ mod tests {
 
     #[tokio::test]
     async fn attach_buffered_success() -> anyhow::Result<()> {
-        let (transport, _server) = attach_mock(Type::Buffered).await?;
+        let (transport, _server) =
+            attach_mock(Type::Buffered, MockWriteStreamView::Unspecified, None).await?;
         let writer: BufferedWriter<Arrow> =
             test_attach(transport, "projects/p/datasets/d/tables/t/streams/s")
                 .build_arrow(schema())
@@ -638,7 +668,8 @@ mod tests {
 
     #[tokio::test]
     async fn attach_stream_type_mismatch() -> anyhow::Result<()> {
-        let (transport, _server) = attach_mock(Type::Buffered).await?;
+        let (transport, _server) =
+            attach_mock(Type::Buffered, MockWriteStreamView::Unspecified, None).await?;
         let res: Result<CommittedWriter<Arrow>> =
             test_attach(transport, "projects/p/datasets/d/tables/t/streams/s")
                 .build_arrow(schema())
@@ -716,6 +747,7 @@ mod tests {
             .return_once(|req| {
                 let req = req.into_inner();
                 assert_eq!(req.name, "projects/p/datasets/d/tables/t/streams/_default");
+                assert_eq!(req.view, MockWriteStreamView::Unspecified as i32);
                 Ok(Response::new(MockWriteStream {
                     name: req.name,
                     location: "US".to_string(),
@@ -750,6 +782,7 @@ mod tests {
             .return_once(|req| {
                 let req = req.into_inner();
                 assert_eq!(req.name, "projects/p/datasets/d/tables/t/streams/s");
+                assert_eq!(req.view, MockWriteStreamView::Unspecified as i32);
                 Ok(Response::new(MockWriteStream {
                     name: req.name,
                     r#type: Type::Committed.value().expect("known enum value"),
@@ -768,6 +801,84 @@ mod tests {
             "projects/p/datasets/d/tables/t/streams/s"
         );
         Ok(())
+    }
+
+    #[test_case(false; "standalone")]
+    #[test_case(true; "multiplexed")]
+    #[tokio::test]
+    async fn resolve_stream_open_default_full(multiplexing: bool) -> anyhow::Result<()> {
+        let mut mock = MockBigQueryWrite::new();
+        mock.expect_get_write_stream().return_once(|req| {
+            let req = req.into_inner();
+            assert_eq!(req.name, "projects/p/datasets/d/tables/t/streams/_default");
+            assert_eq!(req.view, MockWriteStreamView::Full as i32);
+            Ok(Response::new(MockWriteStream {
+                name: "projects/12345/datasets/d/tables/t/streams/_default".to_string(),
+                location: "US".to_string(),
+                table_schema: Some(mock_table_schema()),
+                ..Default::default()
+            }))
+        });
+        let (endpoint, _server) = start("0.0.0.0:0", mock).await?;
+        let transport = Arc::new(test_transport(endpoint).await?);
+
+        let stream = test_open_default(transport, "projects/p/datasets/d/tables/t")
+            .with_multiplexing(multiplexing)
+            .resolve_stream(WriteStreamView::Full)
+            .await?;
+        assert_eq!(
+            stream.name,
+            "projects/p/datasets/d/tables/t/streams/_default"
+        );
+        assert_eq!(stream.location, "US");
+        assert_eq!(stream.table_schema, Some(expected_table_schema()));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn resolve_stream_create_returns_schema() -> anyhow::Result<()> {
+        let (transport, _server) = create_mock(Type::Committed, Some(mock_table_schema())).await?;
+        let stream = test_create::<CommittedStream>(transport, "projects/p/datasets/d/tables/t")
+            .resolve_stream(WriteStreamView::Full)
+            .await?;
+        assert_eq!(stream.name, "projects/p/datasets/d/tables/t/streams/s");
+        assert_eq!(stream.r#type, Type::Committed);
+        assert_eq!(stream.table_schema, Some(expected_table_schema()));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn resolve_stream_attach_full() -> anyhow::Result<()> {
+        let (transport, _server) = attach_mock(
+            Type::Pending,
+            MockWriteStreamView::Full,
+            Some(mock_table_schema()),
+        )
+        .await?;
+        let stream =
+            test_attach::<PendingStream>(transport, "projects/p/datasets/d/tables/t/streams/s")
+                .resolve_stream(WriteStreamView::Full)
+                .await?;
+        assert_eq!(stream.name, "projects/p/datasets/d/tables/t/streams/s");
+        assert_eq!(stream.r#type, Type::Pending);
+        assert_eq!(stream.table_schema, Some(expected_table_schema()));
+        Ok(())
+    }
+
+    fn mock_table_schema() -> MockTableSchema {
+        MockTableSchema {
+            fields: vec![MockTableFieldSchema {
+                name: "id".to_string(),
+                r#type: MockFieldType::Int64 as i32,
+                ..Default::default()
+            }],
+        }
+    }
+
+    fn expected_table_schema() -> TableSchema {
+        TableSchema::new().set_fields([TableFieldSchema::new()
+            .set_name("id")
+            .set_type(FieldType::Int64)])
     }
 
     fn test_open_default(transport: Arc<Transport>, table: &str) -> WriterBuilder<DefaultStream> {
