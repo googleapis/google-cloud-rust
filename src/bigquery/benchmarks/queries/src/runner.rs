@@ -13,10 +13,14 @@
 // limitations under the License.
 
 use crate::args::Args;
+#[cfg(google_cloud_unstable_bigquery_arrow)]
+use crate::args::ResultsFormat;
 use crate::metrics::OtelMetrics;
 use crate::sample::{Sample, SampleStatus, as_micros_u64};
-use crate::scenarios::Scenario;
+use crate::scenarios::{Scenario, decode_row};
 use google_cloud_bigquery::client::BigQuery;
+#[cfg(google_cloud_unstable_bigquery_arrow)]
+use google_cloud_bigquery_v2::model::query_request::QueryResultsFormat;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc::Sender;
 use tracing::Instrument;
@@ -123,6 +127,10 @@ impl TaskRunner<'_> {
         if let Some(project_id) = &self.args.project_id {
             query_builder = query_builder.with_project_id(project_id);
         }
+        #[cfg(google_cloud_unstable_bigquery_arrow)]
+        if self.args.format == ResultsFormat::Arrow {
+            query_builder = query_builder.set_query_results_format(QueryResultsFormat::Arrow);
+        }
 
         // Step 1: Execute Query::send()
         let send_start = Instant::now();
@@ -213,8 +221,8 @@ impl TaskRunner<'_> {
             async {
                 let mut rows = complete_query.read();
                 while let Some(row_result) = rows.next().await {
-                    match row_result {
-                        Ok(_) => {
+                    match row_result.and_then(|row| decode_row(self.args.scenario, row)) {
+                        Ok(()) => {
                             sample.rows_count += 1;
                         }
                         Err(err) => {

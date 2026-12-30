@@ -33,6 +33,9 @@ pub enum ScenarioName {
     /// Zero-dependency synthetic query generating 10,000 structured rows.
     #[value(name = "synthetic-10k")]
     Synthetic10k,
+    /// Zero-dependency synthetic query generating 6,000,000 structured rows.
+    #[value(name = "synthetic-6m")]
+    Synthetic6m,
     /// Scans up to 50,000 rows from `bigquery-public-data.usa_names.usa_1910_2013`.
     #[value(name = "usa-names-scan")]
     UsaNamesScan,
@@ -45,6 +48,17 @@ pub enum ScenarioName {
     /// Custom SQL query provided via `--sql` or `--sql-file`.
     #[value(name = "custom")]
     Custom,
+}
+
+/// Wire format requested for `jobs.query` responses.
+#[cfg(google_cloud_unstable_bigquery_arrow)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
+pub enum ResultsFormat {
+    /// Standard JSON query results.
+    #[default]
+    Json,
+    /// Apache Arrow query results.
+    Arrow,
 }
 
 /// Runs the BigQuery benchmark and endurance test suite.
@@ -101,6 +115,16 @@ pub struct Args {
     /// Whether to enable BigQuery query results cache. Defaults to false so queries always execute against storage.
     #[arg(long, default_value_t = false, action = clap::ArgAction::Set)]
     pub use_query_cache: bool,
+
+    /// Whether to enable BigQuery Storage Read API acceleration.
+    #[cfg(google_cloud_unstable_bigquery_storage_read)]
+    #[arg(long, default_value_t = false, action = clap::ArgAction::Set)]
+    pub storage_read: bool,
+
+    /// Query results format for `jobs.query` (`json` or `arrow`).
+    #[cfg(google_cloud_unstable_bigquery_arrow)]
+    #[arg(long, value_enum, default_value_t = ResultsFormat::Json)]
+    pub format: ResultsFormat,
 
     /// Ramp-up delay between spawning subsequent worker tasks to prevent thundering herd.
     #[arg(long, value_parser = |s: &str| SpanParser::new().parse_unsigned_duration(s), default_value = "250ms")]

@@ -26,8 +26,9 @@ categories.workspace = true
 [dependencies]
 anyhow.workspace                 = true
 clap                             = { workspace = true, features = ["derive", "env", "help", "std", "usage"] }
-google-cloud-auth.workspace      = true
-google-cloud-bigquery            = { workspace = true, features = ["default-rustls-provider"] }
+google-cloud-auth.workspace        = true
+google-cloud-bigquery              = { workspace = true, features = ["default-rustls-provider"] }
+google-cloud-bigquery-v2.workspace = true
 integration-tests-o11y.workspace = true
 jiff                             = { workspace = true, features = ["std"] }
 opentelemetry                    = { workspace = true, features = ["metrics", "trace"] }
