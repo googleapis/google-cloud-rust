@@ -29,7 +29,7 @@ use single_stream::SingleStreamReader;
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 /// Default estimated result-set size (in bytes) below which queries stick to
 /// REST pagination.
@@ -41,18 +41,24 @@ pub(crate) const DEFAULT_MULTI_STREAM_BYTES_THRESHOLD: u64 = 64 * 1024 * 1024;
 
 // TODO(#7038): remove environment variable override once benchmarks establish the optimal threshold.
 pub(crate) fn rest_bytes_threshold() -> u64 {
-    std::env::var("GOOGLE_CLOUD_RUST_BIGQUERY_REST_BYTES_THRESHOLD")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(DEFAULT_REST_BYTES_THRESHOLD)
+    static THRESHOLD: LazyLock<u64> = LazyLock::new(|| {
+        std::env::var("GOOGLE_CLOUD_RUST_BIGQUERY_REST_BYTES_THRESHOLD")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(DEFAULT_REST_BYTES_THRESHOLD)
+    });
+    *THRESHOLD
 }
 
 // TODO(#7041): remove environment variable override once benchmarks establish the optimal threshold.
 pub(crate) fn multi_stream_bytes_threshold() -> u64 {
-    std::env::var("GOOGLE_CLOUD_RUST_BIGQUERY_MULTI_STREAM_BYTES_THRESHOLD")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(DEFAULT_MULTI_STREAM_BYTES_THRESHOLD)
+    static THRESHOLD: LazyLock<u64> = LazyLock::new(|| {
+        std::env::var("GOOGLE_CLOUD_RUST_BIGQUERY_MULTI_STREAM_BYTES_THRESHOLD")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(DEFAULT_MULTI_STREAM_BYTES_THRESHOLD)
+    });
+    *THRESHOLD
 }
 
 #[derive(Debug)]
@@ -67,16 +73,9 @@ struct Unopened {
 
 impl Unopened {
     async fn open(self) -> Result<ReaderState, RowError> {
-        let should_upgrade = self
+        if self
             .estimated_bytes
-            .is_some_and(|bytes| bytes > self.multi_stream_bytes_threshold);
-        tracing::debug!(
-            estimated_bytes = self.estimated_bytes,
-            threshold_bytes = self.multi_stream_bytes_threshold,
-            should_upgrade,
-            "selecting BigQuery Storage Read stream mode"
-        );
-        if should_upgrade
+            .is_some_and(|bytes| bytes > self.multi_stream_bytes_threshold)
             && let Some(session) = try_create_read_session(
                 &self.read_client,
                 &self.job_service,

@@ -221,7 +221,7 @@ pub(crate) fn estimate_row_bytes(schema: Option<&TableSchema>) -> u64 {
 }
 
 fn estimate_field_bytes(field: &TableFieldSchema) -> u64 {
-    let base = match field.r#type.as_str() {
+    let base = match field.r#type.to_ascii_uppercase().as_str() {
         "BOOL" | "BOOLEAN" => 1,
         "DATE" => 4,
         "INT64" | "INTEGER" | "FLOAT64" | "FLOAT" | "TIMESTAMP" | "DATETIME" | "TIME" => 8,
@@ -483,7 +483,7 @@ mod tests {
     fn test_estimate_row_bytes_types_and_composites() {
         let narrow = TableSchema::new().set_fields([
             TableFieldSchema::new().set_name("c1").set_type("INT64"),
-            TableFieldSchema::new().set_name("c2").set_type("INTEGER"),
+            TableFieldSchema::new().set_name("c2").set_type("integer"),
         ]);
         assert_eq!(estimate_row_bytes(Some(&narrow)), 16);
 
