@@ -25,6 +25,7 @@ use std::sync::Arc;
 pub struct ParallelUpload<S = crate::storage::transport::Storage> {
     pub(crate) stub: Arc<S>,
     pub(crate) request: CreateObjectWriteSessionRequest,
+    pub(crate) expected_crc32c: Option<u32>,
     pub(crate) max_concurrency: Option<usize>,
     pub(crate) enable_hedging: bool,
     pub(crate) options: RequestOptions,
@@ -47,6 +48,7 @@ impl<S> ParallelUpload<S> {
         Self {
             stub,
             request,
+            expected_crc32c: None,
             max_concurrency: None,
             enable_hedging: false,
             options,
@@ -108,6 +110,18 @@ impl<S> ParallelUpload<S> {
     /// Sets the event-based hold flag for the new object.
     pub fn set_event_based_hold<V: Into<bool>>(mut self, v: V) -> Self {
         self.mut_resource().event_based_hold = Some(v.into());
+        self
+    }
+
+    /// Sets the expected CRC32C checksum for the complete object.
+    ///
+    /// Finalization fails before sending the RPC if the checksum computed from
+    /// the uploaded segments does not match this value. When used with
+    /// [`create_session`][Self::create_session], this becomes the default for
+    /// [`ParallelUploadSession::finalize`] and can be overridden with
+    /// [`FinalizeSession::set_expected_crc32c`][crate::builder::storage::FinalizeSession::set_expected_crc32c].
+    pub fn set_expected_crc32c(mut self, v: u32) -> Self {
+        self.expected_crc32c = Some(v);
         self
     }
 
@@ -239,7 +253,9 @@ where
             .stub
             .create_object_write_session(self.request, self.options.clone())
             .await?;
-        Ok(session.with_options(self.options))
+        Ok(session
+            .with_expected_crc32c(self.expected_crc32c)
+            .with_options(self.options))
     }
 }
 
@@ -280,6 +296,7 @@ mod tests {
         assert!(builder.request.predefined_acl.is_empty());
         assert_eq!(builder.request.params, None);
         assert_eq!(builder.request.preferred_segment_size_bytes, 0);
+        assert_eq!(builder.expected_crc32c, None);
         assert_eq!(builder.max_concurrency, None);
         assert!(!builder.enable_hedging);
 
@@ -319,6 +336,7 @@ mod tests {
             )]))
             .set_custom_time(custom_time)
             .set_event_based_hold(true)
+            .set_expected_crc32c(0x1234_5678)
             .set_key(key)
             .set_kms_key(
                 "projects/test-project/locations/us-central1/keyRings/test-ring/cryptoKeys/test-key",
@@ -413,9 +431,11 @@ mod tests {
             builder.request.preferred_segment_size_bytes,
             64 * 1024 * 1024
         );
+        assert_eq!(builder.expected_crc32c, Some(0x1234_5678));
 
         let want_resource = want_test_object(custom_time, retain_until);
         assert_eq!(builder.request.resource, Some(want_resource));
+        assert_eq!(builder.set_expected_crc32c(0).expected_crc32c, Some(0));
         Ok(())
     }
 
@@ -477,6 +497,10 @@ mod tests {
         session_mock
             .expect_finalize()
             .times(1)
+            .withf(|req, _| {
+                req == &crate::model_ext::FinalizeSessionRequest::new()
+                    .set_expected_crc32c(0x1234_5678)
+            })
             .returning(|_, got_options| {
                 assert_test_options(&got_options);
                 Ok(crate::model::Object::new())
@@ -523,6 +547,32 @@ mod tests {
         let _ = session.write_segment(1, "hello").send().await?;
         let _ = session.finalize().send().await?;
         let _ = session.abort().send().await?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn create_session_finalize_override_expected_crc32c() -> anyhow::Result<()> {
+        let mut session_mock = super::super::mocks::MockSession::new();
+        session_mock
+            .expect_finalize()
+            .times(1)
+            .withf(|req, _| {
+                req == &crate::model_ext::FinalizeSessionRequest::new().set_expected_crc32c(0)
+            })
+            .returning(|_, _| Ok(Object::new()));
+
+        let mut mock = super::super::mocks::MockStorageStub::new();
+        mock.expect_create_object_write_session()
+            .times(1)
+            .return_once(move |_, _| Ok(ParallelUploadSession::new(session_mock)));
+
+        let client = Storage::from_stub(mock);
+        let session = client
+            .parallel_upload(BUCKET_NAME, OBJECT_NAME)
+            .set_expected_crc32c(0x1234_5678)
+            .create_session()
+            .await?;
+        let _ = session.finalize().set_expected_crc32c(0).send().await?;
         Ok(())
     }
 }

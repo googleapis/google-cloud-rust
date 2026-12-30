@@ -75,19 +75,33 @@ pub struct FinalizeSession {
 }
 
 impl FinalizeSession {
-    pub(crate) fn new(inner: Arc<dyn ParallelUploadSessionStub>, options: RequestOptions) -> Self {
+    pub(crate) fn new(
+        inner: Arc<dyn ParallelUploadSessionStub>,
+        expected_crc32c: Option<u32>,
+        options: RequestOptions,
+    ) -> Self {
         Self {
             inner,
-            request: FinalizeSessionRequest::new(),
+            request: FinalizeSessionRequest::new().set_or_clear_expected_crc32c(expected_crc32c),
             options,
         }
+    }
+
+    /// Sets the expected CRC32C checksum for the complete object.
+    ///
+    /// Finalization fails before sending the RPC if the checksum computed from
+    /// the uploaded segments does not match this value.
+    pub fn set_expected_crc32c(mut self, v: u32) -> Self {
+        self.request.expected_crc32c = Some(v);
+        self
     }
 
     /// Sends the finalize request and returns the created object metadata.
     ///
     /// # Errors
     ///
-    /// Returns an error if segment validation fails or the finalize RPC fails.
+    /// Returns an error if segment validation fails, the expected checksum does
+    /// not match the uploaded data, or the finalize RPC fails.
     pub async fn send(self) -> Result<Object> {
         self.inner.finalize(self.request, self.options).await
     }

@@ -31,6 +31,7 @@ pub use crate::storage::parallel_upload::segment_payload::SegmentPayload;
 #[derive(Clone, Debug)]
 pub struct ParallelUploadSession {
     inner: Arc<dyn ParallelUploadSessionStub>,
+    expected_crc32c: Option<u32>,
     options: RequestOptions,
 }
 
@@ -68,7 +69,11 @@ impl ParallelUploadSession {
     ///
     /// Call [`FinalizeSession::send`] to execute the finalize RPC.
     pub fn finalize(&self) -> FinalizeSession {
-        FinalizeSession::new(self.inner.clone(), self.options.clone())
+        FinalizeSession::new(
+            self.inner.clone(),
+            self.expected_crc32c,
+            self.options.clone(),
+        )
     }
 
     /// Starts a request to abort the parallel upload session and discard any
@@ -89,8 +94,14 @@ impl ParallelUploadSession {
     {
         Self {
             inner: Arc::new(inner),
+            expected_crc32c: None,
             options: RequestOptions::new(),
         }
+    }
+
+    pub(crate) fn with_expected_crc32c(mut self, expected_crc32c: Option<u32>) -> Self {
+        self.expected_crc32c = expected_crc32c;
+        self
     }
 
     pub(crate) fn with_options(mut self, options: RequestOptions) -> Self {
@@ -166,10 +177,14 @@ mod tests {
         assert_send(&finalize_fut);
         assert_static(&finalize_fut);
 
+        let finalize_crc_fut = session.finalize().set_expected_crc32c(123).send();
+        assert_send(&finalize_crc_fut);
+        assert_static(&finalize_crc_fut);
+
         let abort_fut = session.abort().send();
         assert_send(&abort_fut);
         assert_static(&abort_fut);
-        drop((write_fut, finalize_fut, abort_fut));
+        drop((write_fut, finalize_fut, finalize_crc_fut, abort_fut));
 
         // Builders own an `Arc` handle, so `.send()` futures can be spawned
         // directly without cloning `session` into an `async move` block.
@@ -286,6 +301,55 @@ mod tests {
         let _ = session.write_segment(1, "hello").send().await?;
         let _ = session.finalize().send().await?;
         let _ = session.abort().send().await?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn session_finalize_expected_crc32c() -> anyhow::Result<()> {
+        let mut mock = MockSession::new();
+        mock.expect_finalize()
+            .times(1)
+            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0x1234_5678))
+            .returning(|_, _| Ok(Object::new()));
+        mock.expect_finalize()
+            .times(1)
+            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0))
+            .returning(|_, _| Ok(Object::new()));
+
+        let session = ParallelUploadSession::new(mock);
+        let _ = session
+            .finalize()
+            .set_expected_crc32c(0x1234_5678)
+            .send()
+            .await?;
+        let _ = session.finalize().set_expected_crc32c(0).send().await?;
+
+        let mut seeded_mock = MockSession::new();
+        seeded_mock
+            .expect_finalize()
+            .times(1)
+            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0x1111_2222))
+            .returning(|_, _| Ok(Object::new()));
+        seeded_mock
+            .expect_finalize()
+            .times(1)
+            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0x3333_4444))
+            .returning(|_, _| Ok(Object::new()));
+        seeded_mock
+            .expect_finalize()
+            .times(1)
+            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0))
+            .returning(|_, _| Ok(Object::new()));
+
+        let seeded =
+            ParallelUploadSession::new(seeded_mock).with_expected_crc32c(Some(0x1111_2222));
+        let _ = seeded.finalize().send().await?;
+        let _ = seeded
+            .finalize()
+            .set_expected_crc32c(0x3333_4444)
+            .send()
+            .await?;
+        let _ = seeded.finalize().set_expected_crc32c(0).send().await?;
         Ok(())
     }
 }

@@ -469,6 +469,91 @@ mod tests {
 
     #[tokio::test]
     #[cfg(google_cloud_unstable_storage_parallel_upload)]
+    async fn mock_parallel_upload_expected_crc32c() -> anyhow::Result<()> {
+        let mut session_only = MockParallelUploadSession::new();
+        session_only
+            .expect_finalize()
+            .times(1)
+            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0x1234_5678))
+            .return_once(|_, _| Ok(Object::new()));
+        session_only
+            .expect_finalize()
+            .times(1)
+            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0))
+            .return_once(|_, _| Ok(Object::new()));
+        let direct_session = ParallelUploadSession::new(session_only);
+        let _ = direct_session
+            .finalize()
+            .set_expected_crc32c(0x1234_5678)
+            .send()
+            .await?;
+        let _ = direct_session
+            .finalize()
+            .set_expected_crc32c(0)
+            .send()
+            .await?;
+
+        let mut seeded_session = MockParallelUploadSession::new();
+        seeded_session
+            .expect_finalize()
+            .times(1)
+            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0x1111_2222))
+            .return_once(|_, _| Ok(Object::new()));
+        seeded_session
+            .expect_finalize()
+            .times(1)
+            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0x3333_4444))
+            .return_once(|_, _| Ok(Object::new()));
+
+        let mut managed_session = MockParallelUploadSession::new();
+        managed_session
+            .expect_segment_size_bytes()
+            .return_const(16_u64);
+        managed_session
+            .expect_write_segment()
+            .times(1)
+            .return_once(|_, _, _| Ok(Segment::new()));
+        managed_session
+            .expect_finalize()
+            .times(1)
+            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0))
+            .return_once(|_, _| Ok(Object::new().set_name("obj")));
+
+        let mut mock_storage = MockStorage::new();
+        mock_storage
+            .expect_create_object_write_session()
+            .times(1)
+            .return_once(move |_, _| Ok(ParallelUploadSession::new(seeded_session)));
+        mock_storage
+            .expect_create_object_write_session()
+            .times(1)
+            .return_once(move |_, _| Ok(ParallelUploadSession::new(managed_session)));
+
+        let client = gcs::client::Storage::from_stub(mock_storage);
+        let session = client
+            .parallel_upload("projects/_/buckets/my-bucket", "my-object")
+            .set_expected_crc32c(0x1111_2222)
+            .create_session()
+            .await?;
+        let _ = session.finalize().send().await?;
+        let _ = session
+            .finalize()
+            .set_expected_crc32c(0x3333_4444)
+            .send()
+            .await?;
+
+        let obj = client
+            .parallel_upload("projects/_/buckets/my-bucket", "my-object")
+            .set_expected_crc32c(0)
+            .send(b"hello")
+            .await?;
+        assert_eq!(obj.name, "obj");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[cfg(google_cloud_unstable_storage_parallel_upload)]
     async fn mock_parallel_upload_session_errors() {
         let status = Status::default().set_code(Code::Aborted);
         let want = status.clone();
