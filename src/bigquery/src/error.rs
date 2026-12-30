@@ -138,6 +138,8 @@ impl ConvertError {
 
 pub use crate::write::error::AppendError;
 pub use crate::write::error::CommitError;
+#[cfg(google_cloud_unstable_bigquery_json_write)]
+pub use crate::write::error::SchemaError;
 pub use crate::write::error::WriterBuilderError;
 
 #[cfg(test)]

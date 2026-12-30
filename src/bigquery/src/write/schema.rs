@@ -29,7 +29,8 @@ mod reflect;
     expect(unused_imports)
 )]
 pub(crate) use descriptor::table_schema_to_descriptor;
-pub(crate) use error::{SchemaError, SchemaErrorKind};
+pub use error::SchemaError;
+use error::SchemaErrorKind;
 #[cfg_attr(
     not(any(test, google_cloud_unstable_bigquery_json_write)),
     expect(unused_imports)
