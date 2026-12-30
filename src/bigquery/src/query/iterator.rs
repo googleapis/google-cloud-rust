@@ -164,10 +164,12 @@ impl RowIterator {
 
         let has_remaining_rows = q.page_token.is_some()
             || (!Self::has_cached_data(q) && q.metadata.total_rows.unwrap_or(0) > 0);
-        let exceeds_rest_threshold = q
-            .metadata
-            .total_rows
-            .is_none_or(|r| r > crate::query::storage_reader::rest_row_threshold());
+        let estimated_bytes = q.metadata.total_rows.map(|rows| {
+            let row_bytes = crate::query::schema::estimate_row_bytes(q.metadata.schema.as_ref());
+            rows.saturating_mul(row_bytes)
+        });
+        let exceeds_rest_threshold = estimated_bytes
+            .is_none_or(|bytes| bytes > crate::query::storage_reader::rest_bytes_threshold());
 
         (has_remaining_rows && exceeds_rest_threshold).then(|| {
             let mut job_ref = job_ref.clone();
@@ -176,11 +178,6 @@ impl RowIterator {
             {
                 job_ref.location = Some(q.metadata.location.clone());
             }
-            let estimated_bytes = q.metadata.total_rows.map(|rows| {
-                let row_bytes =
-                    crate::query::schema::estimate_row_bytes(q.metadata.schema.as_ref());
-                rows.saturating_mul(row_bytes)
-            });
             ArrowReader::Storage(crate::query::storage_reader::StorageReader::new(
                 read_client.clone(),
                 q.job_service.clone(),
@@ -361,7 +358,10 @@ impl RowIterator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::query::tests::{MockJobService, create_job_service};
+    use crate::query::storage_reader::tests::{
+        arrow_batch_response, arrow_schema_response, encode_int64_schema_and_batch,
+    };
+    use crate::query::tests::{MockJobService, MockRead, create_job_service};
     use google_cloud_bigquery_v2::model::{
         DataFormatOptions, GetQueryResultsResponse, JobReference, QueryResponse, TableFieldSchema,
         TableSchema,
@@ -369,8 +369,10 @@ mod tests {
     use google_cloud_gax::error::Error as GaxError;
     use google_cloud_gax::error::rpc::{Code, Status};
     use google_cloud_gax::response::Response;
+    use google_cloud_gax::streaming::ResponseStream;
     use serde_json::{Map, json};
     use std::sync::Arc;
+    use tokio::sync::mpsc;
 
     type TestResult = anyhow::Result<()>;
 
@@ -1057,7 +1059,7 @@ mod tests {
             Some("rest_page_token".to_string()),
         );
         q.read_client = Some(read_client);
-        q.metadata.total_rows = Some(20_000);
+        q.metadata.total_rows = Some(25_000);
 
         let mut iter = q.read();
         let row1 = iter.next().await.expect("row 1")?;
@@ -1129,7 +1131,7 @@ mod tests {
             Some("rest_page_token".to_string()),
         );
         q.read_client = Some(read_client);
-        q.metadata.total_rows = Some(20_000);
+        q.metadata.total_rows = Some(25_000);
 
         let mut iter = q.read();
         let err = iter
@@ -1183,7 +1185,7 @@ mod tests {
             page_token.map(str::to_string),
         );
         q.read_client = Some(read_client);
-        q.metadata.total_rows = Some(5_000); // under 10,000 threshold
+        q.metadata.total_rows = Some(5_000); // ~240 KiB, under 1 MiB threshold
 
         let mut iter = q.read();
         if let Some(expected) = cached_row {
@@ -1472,7 +1474,7 @@ mod tests {
             Some("tok_1".to_string()),
         );
         q_eu.metadata.location = "EU".to_string();
-        q_eu.metadata.total_rows = Some(20_000);
+        q_eu.metadata.total_rows = Some(25_000);
         q_eu.read_client = Some(Arc::new(crate::client::Read::from_stub(mock_read)));
 
         let mut iter = q_eu.read();
@@ -1499,6 +1501,82 @@ mod tests {
             .expect("should return error")
             .expect_err("missing schema should fail");
         assert!(matches!(err, RowError::InvalidRowFormat(_)), "{err:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_row_iterator_storage_read_rest_threshold_uses_schema_bytes() -> TestResult {
+        // 1. Wide column (REPEATED JSON = 512 B/row) with 3,000 rows (~1.54 MB > 1 MiB)
+        // upgrades to Storage Read even though row count is under 10,000.
+        let (schema_bytes, batch_bytes) =
+            encode_int64_schema_and_batch(vec![7]).map_err(|e| anyhow::anyhow!("{e}"))?;
+        let (tx, rx) = mpsc::channel(2);
+        tx.send(Ok(arrow_schema_response(schema_bytes))).await?;
+        tx.send(Ok(arrow_batch_response(batch_bytes))).await?;
+        drop(tx);
+
+        let mut mock_job = MockJobService::new();
+        mock_job.expect_get_query_results().never();
+        let mut mock_read = MockRead::new();
+        mock_read
+            .expect_read_rows()
+            .times(1)
+            .return_once(move |_, _| Ok(ResponseStream::from(rx)));
+
+        let mut q_wide = create_test_complete_query(
+            create_job_service(mock_job),
+            Some(create_test_job_ref()),
+            vec![],
+            Some("tok_wide".to_string()),
+        );
+        q_wide.metadata.schema = Some(
+            TableSchema::new().set_fields([TableFieldSchema::new()
+                .set_name("c0")
+                .set_type("JSON")
+                .set_mode("REPEATED")]),
+        );
+        q_wide.metadata.total_rows = Some(3_000);
+        q_wide.read_client = Some(Arc::new(crate::client::Read::from_stub(mock_read)));
+
+        let mut iter = q_wide.read();
+        let row = iter.next().await.expect("wide row")?;
+        assert_eq!(row.get::<i64>("c0")?, 7);
+        assert!(iter.next().await.is_none());
+
+        // 2. Narrow schema (1 INT64 col = 8 B/row) with 50,000 rows (~400 KB < 1 MiB)
+        // stays on REST pagination even though row count exceeds 10,000.
+        let mut mock_job_narrow = MockJobService::new();
+        mock_job_narrow
+            .expect_get_query_results()
+            .times(1)
+            .returning(|_, _| {
+                Ok(Response::from(
+                    GetQueryResultsResponse::new()
+                        .set_rows(vec![create_test_row("42")])
+                        .set_page_token(""),
+                ))
+            });
+        let mut mock_read_narrow = MockRead::new();
+        mock_read_narrow.expect_read_rows().never();
+
+        let mut q_narrow = create_test_complete_query(
+            create_job_service(mock_job_narrow),
+            Some(create_test_job_ref()),
+            vec![],
+            Some("tok_narrow".to_string()),
+        );
+        q_narrow.metadata.schema = Some(
+            TableSchema::new()
+                .set_fields([TableFieldSchema::new().set_name("col").set_type("INT64")]),
+        );
+        q_narrow.metadata.total_rows = Some(50_000);
+        q_narrow.read_client = Some(Arc::new(crate::client::Read::from_stub(mock_read_narrow)));
+
+        let mut iter = q_narrow.read();
+        let row = iter.next().await.expect("narrow row")?;
+        assert_eq!(row.get::<i64>("col")?, 42);
+        assert!(iter.next().await.is_none());
+
         Ok(())
     }
 }

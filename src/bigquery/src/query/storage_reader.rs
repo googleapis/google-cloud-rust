@@ -31,19 +31,20 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-/// Default threshold below which queries stick to REST pagination.
-pub(crate) const DEFAULT_REST_ROW_THRESHOLD: u64 = 10_000;
+/// Default estimated result-set size (in bytes) below which queries stick to
+/// REST pagination.
+pub(crate) const DEFAULT_REST_BYTES_THRESHOLD: u64 = 1024 * 1024;
 
 /// Default estimated result-set size (in bytes) above which queries upgrade
 /// from the single `_default` job stream to a multi-stream `ReadSession`.
 pub(crate) const DEFAULT_MULTI_STREAM_BYTES_THRESHOLD: u64 = 64 * 1024 * 1024;
 
 // TODO(#7038): remove environment variable override once benchmarks establish the optimal threshold.
-pub(crate) fn rest_row_threshold() -> u64 {
-    std::env::var("GOOGLE_CLOUD_RUST_BIGQUERY_REST_THRESHOLD")
+pub(crate) fn rest_bytes_threshold() -> u64 {
+    std::env::var("GOOGLE_CLOUD_RUST_BIGQUERY_REST_BYTES_THRESHOLD")
         .ok()
         .and_then(|s| s.parse().ok())
-        .unwrap_or(DEFAULT_REST_ROW_THRESHOLD)
+        .unwrap_or(DEFAULT_REST_BYTES_THRESHOLD)
 }
 
 // TODO(#7041): remove environment variable override once benchmarks establish the optimal threshold.
