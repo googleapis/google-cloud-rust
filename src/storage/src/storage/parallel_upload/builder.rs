@@ -116,10 +116,8 @@ impl<S> ParallelUpload<S> {
     /// Sets the expected CRC32C checksum for the complete object.
     ///
     /// Finalization fails before sending the RPC if the checksum computed from
-    /// the uploaded segments does not match this value. When used with
-    /// [`create_session`][Self::create_session], this becomes the default for
-    /// [`ParallelUploadSession::finalize`] and can be overridden with
-    /// [`FinalizeSession::set_expected_crc32c`][crate::builder::storage::FinalizeSession::set_expected_crc32c].
+    /// the uploaded segments does not match this value. Applies to both
+    /// [`send`][Self::send] and [`create_session`][Self::create_session].
     pub fn set_expected_crc32c(mut self, v: u32) -> Self {
         self.expected_crc32c = Some(v);
         self
@@ -547,32 +545,6 @@ mod tests {
         let _ = session.write_segment(1, "hello").send().await?;
         let _ = session.finalize().send().await?;
         let _ = session.abort().send().await?;
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn create_session_finalize_override_expected_crc32c() -> anyhow::Result<()> {
-        let mut session_mock = super::super::mocks::MockSession::new();
-        session_mock
-            .expect_finalize()
-            .times(1)
-            .withf(|req, _| {
-                req == &crate::model_ext::FinalizeSessionRequest::new().set_expected_crc32c(0)
-            })
-            .returning(|_, _| Ok(Object::new()));
-
-        let mut mock = super::super::mocks::MockStorageStub::new();
-        mock.expect_create_object_write_session()
-            .times(1)
-            .return_once(move |_, _| Ok(ParallelUploadSession::new(session_mock)));
-
-        let client = Storage::from_stub(mock);
-        let session = client
-            .parallel_upload(BUCKET_NAME, OBJECT_NAME)
-            .set_expected_crc32c(0x1234_5678)
-            .create_session()
-            .await?;
-        let _ = session.finalize().set_expected_crc32c(0).send().await?;
         Ok(())
     }
 }

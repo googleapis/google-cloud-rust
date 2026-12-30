@@ -89,15 +89,6 @@ impl FinalizeSession {
         }
     }
 
-    /// Sets the expected CRC32C checksum for the complete object.
-    ///
-    /// Finalization fails before sending the RPC if the checksum computed from
-    /// the uploaded segments does not match this value.
-    pub fn set_expected_crc32c(mut self, v: u32) -> Self {
-        self.request.expected_crc32c = Some(v);
-        self
-    }
-
     /// Sends the finalize request and returns the created object metadata.
     ///
     /// # Errors

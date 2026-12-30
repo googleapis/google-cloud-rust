@@ -470,39 +470,11 @@ mod tests {
     #[tokio::test]
     #[cfg(google_cloud_unstable_storage_parallel_upload)]
     async fn mock_parallel_upload_expected_crc32c() -> anyhow::Result<()> {
-        let mut session_only = MockParallelUploadSession::new();
-        session_only
-            .expect_finalize()
-            .times(1)
-            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0x1234_5678))
-            .return_once(|_, _| Ok(Object::new()));
-        session_only
-            .expect_finalize()
-            .times(1)
-            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0))
-            .return_once(|_, _| Ok(Object::new()));
-        let direct_session = ParallelUploadSession::new(session_only);
-        let _ = direct_session
-            .finalize()
-            .set_expected_crc32c(0x1234_5678)
-            .send()
-            .await?;
-        let _ = direct_session
-            .finalize()
-            .set_expected_crc32c(0)
-            .send()
-            .await?;
-
         let mut seeded_session = MockParallelUploadSession::new();
         seeded_session
             .expect_finalize()
             .times(1)
             .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0x1111_2222))
-            .return_once(|_, _| Ok(Object::new()));
-        seeded_session
-            .expect_finalize()
-            .times(1)
-            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0x3333_4444))
             .return_once(|_, _| Ok(Object::new()));
 
         let mut managed_session = MockParallelUploadSession::new();
@@ -536,11 +508,6 @@ mod tests {
             .create_session()
             .await?;
         let _ = session.finalize().send().await?;
-        let _ = session
-            .finalize()
-            .set_expected_crc32c(0x3333_4444)
-            .send()
-            .await?;
 
         let obj = client
             .parallel_upload("projects/_/buckets/my-bucket", "my-object")

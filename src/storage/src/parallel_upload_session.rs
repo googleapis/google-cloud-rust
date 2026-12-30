@@ -127,6 +127,7 @@ mod tests {
     use bytes::Bytes;
     use static_assertions::assert_impl_all;
     use std::time::Duration;
+    use test_case::test_case;
 
     fn assert_default_options(options: &RequestOptions) {
         assert_eq!(options.idempotency, None);
@@ -177,14 +178,10 @@ mod tests {
         assert_send(&finalize_fut);
         assert_static(&finalize_fut);
 
-        let finalize_crc_fut = session.finalize().set_expected_crc32c(123).send();
-        assert_send(&finalize_crc_fut);
-        assert_static(&finalize_crc_fut);
-
         let abort_fut = session.abort().send();
         assert_send(&abort_fut);
         assert_static(&abort_fut);
-        drop((write_fut, finalize_fut, finalize_crc_fut, abort_fut));
+        drop((write_fut, finalize_fut, abort_fut));
 
         // Builders own an `Arc` handle, so `.send()` futures can be spawned
         // directly without cloning `session` into an `async move` block.
@@ -304,52 +301,20 @@ mod tests {
         Ok(())
     }
 
+    #[test_case(0x1111_2222; "non-zero")]
+    #[test_case(0; "explicit zero")]
     #[tokio::test]
-    async fn session_finalize_expected_crc32c() -> anyhow::Result<()> {
+    async fn session_finalize_expected_crc32c(expected_crc: u32) -> anyhow::Result<()> {
         let mut mock = MockSession::new();
         mock.expect_finalize()
             .times(1)
-            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0x1234_5678))
-            .returning(|_, _| Ok(Object::new()));
-        mock.expect_finalize()
-            .times(1)
-            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0))
+            .withf(move |req, _| {
+                req == &FinalizeSessionRequest::new().set_expected_crc32c(expected_crc)
+            })
             .returning(|_, _| Ok(Object::new()));
 
-        let session = ParallelUploadSession::new(mock);
-        let _ = session
-            .finalize()
-            .set_expected_crc32c(0x1234_5678)
-            .send()
-            .await?;
-        let _ = session.finalize().set_expected_crc32c(0).send().await?;
-
-        let mut seeded_mock = MockSession::new();
-        seeded_mock
-            .expect_finalize()
-            .times(1)
-            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0x1111_2222))
-            .returning(|_, _| Ok(Object::new()));
-        seeded_mock
-            .expect_finalize()
-            .times(1)
-            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0x3333_4444))
-            .returning(|_, _| Ok(Object::new()));
-        seeded_mock
-            .expect_finalize()
-            .times(1)
-            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0))
-            .returning(|_, _| Ok(Object::new()));
-
-        let seeded =
-            ParallelUploadSession::new(seeded_mock).with_expected_crc32c(Some(0x1111_2222));
-        let _ = seeded.finalize().send().await?;
-        let _ = seeded
-            .finalize()
-            .set_expected_crc32c(0x3333_4444)
-            .send()
-            .await?;
-        let _ = seeded.finalize().set_expected_crc32c(0).send().await?;
+        let session = ParallelUploadSession::new(mock).with_expected_crc32c(Some(expected_crc));
+        let _ = session.finalize().send().await?;
         Ok(())
     }
 }

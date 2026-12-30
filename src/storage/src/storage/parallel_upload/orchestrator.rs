@@ -2000,17 +2000,12 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test]
-    async fn send_wire_expected_crc32c_match() -> anyhow::Result<()> {
-        let payload = b"0123456789";
-        let full_crc = crc32c::crc32c(payload);
-
-        let mut mock = MockTestClient::new();
+    fn expect_session_and_segments(mock: &mut MockTestClient, seg_size: i64, count: usize) {
         mock.expect_create_object_write_session()
             .times(1)
-            .return_once(|_, _, _, _, _, _| Ok(TonicResponse::new(proto_session(4))));
+            .return_once(move |_, _, _, _, _, _| Ok(TonicResponse::new(proto_session(seg_size))));
         mock.expect_bidi_write_segment()
-            .times(3)
+            .times(count)
             .returning(|_, _, mut rx, _, _, _| {
                 let (resp_tx, resp_rx) = mpsc::channel(1);
                 tokio::spawn(async move {
@@ -2022,6 +2017,15 @@ mod tests {
                 });
                 Ok(Ok(TonicResponse::new(resp_rx)))
             });
+    }
+
+    #[tokio::test]
+    async fn send_wire_expected_crc32c_match() -> anyhow::Result<()> {
+        let payload = b"0123456789";
+        let full_crc = crc32c::crc32c(payload);
+
+        let mut mock = MockTestClient::new();
+        expect_session_and_segments(&mut mock, 4, 3);
         mock.expect_finalize_object_write_session()
             .times(1)
             .return_once(move |_, _, req, _, _, _| {
@@ -2068,22 +2072,7 @@ mod tests {
         let full_crc = crc32c::crc32c(payload);
 
         let mut mock = MockTestClient::new();
-        mock.expect_create_object_write_session()
-            .times(1)
-            .return_once(|_, _, _, _, _, _| Ok(TonicResponse::new(proto_session(4))));
-        mock.expect_bidi_write_segment()
-            .times(3)
-            .returning(|_, _, mut rx, _, _, _| {
-                let (resp_tx, resp_rx) = mpsc::channel(1);
-                tokio::spawn(async move {
-                    if let Some((num, bytes)) = read_wire_segment(&mut rx).await {
-                        let response =
-                            segment_response(num, bytes.len() as i64, crc32c::crc32c(&bytes));
-                        let _ = resp_tx.send(Ok(response)).await;
-                    }
-                });
-                Ok(Ok(TonicResponse::new(resp_rx)))
-            });
+        expect_session_and_segments(&mut mock, 4, 3);
         mock.expect_finalize_object_write_session().times(0);
         mock.expect_abort_object_write_session()
             .times(1)
@@ -2126,22 +2115,7 @@ mod tests {
         let bad_server_crc = full_crc ^ 1;
 
         let mut mock = MockTestClient::new();
-        mock.expect_create_object_write_session()
-            .times(1)
-            .return_once(|_, _, _, _, _, _| Ok(TonicResponse::new(proto_session(4))));
-        mock.expect_bidi_write_segment()
-            .times(3)
-            .returning(|_, _, mut rx, _, _, _| {
-                let (resp_tx, resp_rx) = mpsc::channel(1);
-                tokio::spawn(async move {
-                    if let Some((num, bytes)) = read_wire_segment(&mut rx).await {
-                        let response =
-                            segment_response(num, bytes.len() as i64, crc32c::crc32c(&bytes));
-                        let _ = resp_tx.send(Ok(response)).await;
-                    }
-                });
-                Ok(Ok(TonicResponse::new(resp_rx)))
-            });
+        expect_session_and_segments(&mut mock, 4, 3);
         mock.expect_finalize_object_write_session()
             .times(1)
             .return_once(move |_, _, _, _, _, _| {
