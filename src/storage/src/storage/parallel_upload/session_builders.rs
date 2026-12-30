@@ -80,9 +80,11 @@ impl FinalizeSession {
         expected_crc32c: Option<u32>,
         options: RequestOptions,
     ) -> Self {
+        let mut request = FinalizeSessionRequest::new();
+        request.expected_crc32c = expected_crc32c;
         Self {
             inner,
-            request: FinalizeSessionRequest::new().set_or_clear_expected_crc32c(expected_crc32c),
+            request,
             options,
         }
     }

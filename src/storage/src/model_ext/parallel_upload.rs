@@ -197,12 +197,6 @@ impl FinalizeSessionRequest {
         self.expected_crc32c = Some(v);
         self
     }
-
-    /// Sets or clears the expected CRC32C checksum for the complete object.
-    pub fn set_or_clear_expected_crc32c(mut self, v: Option<u32>) -> Self {
-        self.expected_crc32c = v;
-        self
-    }
 }
 
 /// Represents the parameters of a request to abort a parallel upload session.
@@ -335,10 +329,7 @@ mod tests {
 
         let finalize_with_crc = FinalizeSessionRequest::new().set_expected_crc32c(42);
         assert_eq!(finalize_with_crc.expected_crc32c, Some(42));
-        let finalize_with_crc = finalize_with_crc.set_or_clear_expected_crc32c(Some(7));
-        assert_eq!(finalize_with_crc.expected_crc32c, Some(7));
-        let finalize_cleared = finalize_with_crc.set_or_clear_expected_crc32c(None);
-        assert_eq!(finalize_cleared, FinalizeSessionRequest::default());
+        assert_eq!(finalize_with_crc.clone(), finalize_with_crc);
 
         let abort_req = AbortSessionRequest::new();
         assert_eq!(abort_req.clone(), AbortSessionRequest::default());
