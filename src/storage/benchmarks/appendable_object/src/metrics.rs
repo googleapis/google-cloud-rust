@@ -58,12 +58,25 @@ mod tests {
 
     #[test]
     fn test_empty_latencies() {
-        assert!(compute_metrics(&[]).is_none());
+        // Arrange.
+        let latencies = [];
+
+        // Act.
+        let metrics = compute_metrics(&latencies);
+
+        // Assert.
+        assert!(metrics.is_none());
     }
 
     #[test]
     fn test_compute_metrics_single_element() {
-        let metrics = compute_metrics(&[Duration::from_millis(100)]).unwrap();
+        // Arrange.
+        let latencies = [Duration::from_millis(100)];
+
+        // Act.
+        let metrics = compute_metrics(&latencies).unwrap();
+
+        // Assert.
         assert_eq!(metrics.mean, Duration::from_millis(100));
         assert_eq!(metrics.p50, Duration::from_millis(100));
         assert_eq!(metrics.p90, Duration::from_millis(100));
@@ -72,8 +85,13 @@ mod tests {
 
     #[test]
     fn test_compute_metrics_hundred_elements() {
+        // Arrange.
         let latencies: Vec<Duration> = (1..=100).map(Duration::from_millis).collect();
+
+        // Act.
         let metrics = compute_metrics(&latencies).unwrap();
+
+        // Assert.
         // 1..=100: index 0 is 1ms, index 99 is 100ms.
         // p50: (99 * 0.50).round() = 50 -> index 50 = 51ms
         // p90: (99 * 0.90).round() = 89 -> index 89 = 90ms

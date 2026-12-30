@@ -9494,6 +9494,8 @@ dependencies = [
  "google-cloud-auth",
  "google-cloud-storage",
  "rand 0.10.5",
+ "serde_json",
+ "tempfile",
  "tokio",
  "tracing-subscriber",
  "uuid",
