@@ -22,7 +22,6 @@ use google_cloud_gax::retry_policy::{AlwaysRetry, NeverRetry, RetryPolicyExt as 
 use google_cloud_storage::client::Storage;
 use prost::Message as _;
 use std::collections::HashMap;
-use std::error::Error as _;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -80,18 +79,6 @@ async fn recv_request(
         .await
         .expect(ERR_STREAM_CLOSED_PREMATURELY)
         .expect(ERR_RECV_ERROR)
-}
-
-/// Extracts the gRPC status `Code` from either a direct `google_cloud_storage::Error`
-/// or one wrapped in `Error::ser(Arc<Error>)` by the background bidi write worker.
-fn extract_status_code(err: &google_cloud_storage::Error) -> Option<Code> {
-    if let Some(status) = err.status() {
-        return Some(status.code);
-    }
-    err.source()
-        .and_then(|s| s.downcast_ref::<Arc<google_cloud_storage::Error>>())
-        .and_then(|inner| inner.status())
-        .map(|s| s.code)
 }
 
 /// Constructs an expected `Data::ChecksummedData` payload with its computed CRC32C checksum.
@@ -346,7 +333,8 @@ mod conformance {
         // =========================================================================
         // 1. After reaching the consecutive redirect limit (3 reconnect redirects),
         // the client terminates retries and surfaces Code::Aborted to the caller.
-        assert_eq!(extract_status_code(&err), Some(Code::Aborted), "{err:?}");
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(err.status().map(|s| s.code), Some(Code::Aborted), "{err:?}");
 
         // 2. Total redirect errors returned across streams is exactly 4
         // (1 mid-stream redirect + 3 consecutive reconnect redirects).
@@ -1001,12 +989,60 @@ mod conformance {
             .send()
             .await
             .expect_err("unconditioned open must not retry transient error");
+        assert!(!err.is_serialization(), "{err:?}");
         assert_eq!(
-            extract_status_code(&err),
+            err.status().map(|s| s.code),
             Some(Code::Unavailable),
             "{err:?}"
         );
         assert_eq!(*tokens.lock().expect("never poisoned"), vec![None]);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn finalize_permanent_data_loss_preserves_status() -> anyhow::Result<()> {
+        // Arrange.
+        let mut mock = MockStorage::new();
+        mock.expect_bidi_write_object()
+            .once()
+            .return_once(|request| {
+                let (_, _, mut requests) = request.into_parts();
+                let (tx, rx) = tokio::sync::mpsc::channel(4);
+                tokio::spawn(async move {
+                    let open_req = recv_request(&mut requests).await;
+                    assert_eq!(open_req.data, checksummed_data(b"ABC"));
+                    tx.send(Ok(resource_response(3, b"handle-1", false, None)))
+                        .await
+                        .expect("send open response");
+
+                    expect_finalize(&recv_request(&mut requests).await, 3);
+                    let _ = tx
+                        .send(Err(TonicStatus::data_loss("checksum mismatch")))
+                        .await;
+                });
+                Ok(TonicResponse::from(rx))
+            });
+
+        let (client, _server) = start_test_server(mock).await?;
+
+        // Act.
+        let writer = client
+            .open_appendable_object(BUCKET_NAME, OBJECT_NAME)
+            .send_and_append("ABC")
+            .await?;
+        let err = writer
+            .finalize()
+            .await
+            .expect_err("expected finalize to fail with DATA_LOSS");
+
+        // Assert.
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(
+            err.status().map(|s| s.code),
+            Some(Code::DataLoss),
+            "{err:?}"
+        );
+        assert!(err.to_string().contains("checksum mismatch"), "{err:?}");
         Ok(())
     }
 }
