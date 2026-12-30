@@ -253,9 +253,8 @@ impl AppendableObjectWriterTransport {
         mut receiver: oneshot::Receiver<BidiWriteObjectResponse>,
     ) -> Result<BidiWriteObjectResponse> {
         let response = tokio::select! {
-            biased;
             r = &mut receiver => r.ok(),
-            // The worker sends any response before dropping its receiver.
+            // The worker sends any response before closing the intent channel.
             _ = self.tx.closed() => receiver.try_recv().ok(),
         };
         match response {
