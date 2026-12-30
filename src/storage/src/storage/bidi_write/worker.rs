@@ -29,6 +29,11 @@ use tokio::sync::oneshot;
 type LoopResult<T> = std::result::Result<T, Error>;
 
 /// The intent sent from the foreground task to the background worker.
+///
+/// The `oneshot::Sender` carried by [`UploadIntent::Flush`] and [`UploadIntent::Finalize`]
+/// delivers successful server responses only. On an unrecoverable worker error, the worker
+/// exits and drops any pending senders without sending a reply, and the transport recovers
+/// the original error by awaiting the worker's `JoinHandle`.
 pub enum UploadIntent {
     Append(BidiWriteObjectRequest),
     Flush(
@@ -175,6 +180,14 @@ where
     C: Client + Clone + 'static,
     <C as Client>::Stream: TonicStreaming,
 {
+    /// Drives the bidirectional write stream until the upload completes or hits an
+    /// unrecoverable error.
+    ///
+    /// Unlike the read-side worker, this loop must return immediately on unrecoverable
+    /// errors so `requests` is dropped and the intent channel closes; keeping `requests`
+    /// open would hang waiting `flush()` and `finalize()` calls. Any successful response
+    /// to a pending `Flush` or `Finalize` must be sent before `requests` is closed or
+    /// dropped.
     pub async fn run(
         mut self,
         connection: Connection<C::Stream>,
