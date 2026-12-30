@@ -1844,6 +1844,7 @@ mod tests {
         Ok((transport, tx, req_rx))
     }
 
+    #[test_case(0; "empty_chunk")]
     #[test_case(5; "small_chunk")]
     #[test_case(MAX_WRITE_CHUNK_SIZE; "full_chunk")]
     #[tokio::test]
@@ -1937,6 +1938,40 @@ mod tests {
         Ok(())
     }
 
+    #[tokio::test]
+    async fn finalize_after_worker_error_preserves_status_and_reuse_returns_binding()
+    -> anyhow::Result<()> {
+        // Arrange & Act: finalize called after worker has already exited.
+        let (transport, tx, _req_rx) = open_live_transport().await?;
+        tx.send(Err(TonicStatus::permission_denied(
+            "denied before finalize",
+        )))
+        .await?;
+        transport.tx.closed().await;
+        let err = transport.finalize().await.unwrap_err();
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(
+            err.status().map(|s| s.code),
+            Some(Code::PermissionDenied),
+            "{err:?}"
+        );
+
+        // Arrange & Act: finalize called after an earlier error consumed worker_handle.
+        let (mut transport, tx, _req_rx) = open_live_transport().await?;
+        tx.send(Err(TonicStatus::permission_denied("denied before flush")))
+            .await?;
+        transport.tx.closed().await;
+        let first_err = transport.flush().await.unwrap_err();
+        assert_eq!(
+            first_err.status().map(|s| s.code),
+            Some(Code::PermissionDenied),
+            "{first_err:?}"
+        );
+        let reuse_err = transport.finalize().await.unwrap_err();
+        assert!(reuse_err.is_binding(), "{reuse_err:?}");
+        Ok(())
+    }
+
     #[test_case(false; "flush")]
     #[test_case(true; "finalize")]
     #[tokio::test]
@@ -2014,31 +2049,42 @@ mod tests {
     #[tokio::test]
     async fn wait_response_returns_ok_when_response_sent_before_channel_close() -> anyhow::Result<()>
     {
-        // Arrange.
-        let (tx, rx) = mpsc::channel(1);
-        let (sender, receiver) = oneshot::channel();
-        let expected = BidiWriteObjectResponse {
-            write_status: Some(WriteStatus::PersistedSize(42)),
-            ..Default::default()
-        };
-        sender.send(expected.clone()).unwrap();
-        drop(rx);
-        let worker_handle = tokio::spawn(async { Err(permanent_error()) });
-        let mut transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: 0,
-            running_crc32c: Some(0),
-            generation: 123456,
-            persisted_size: 0,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: Some(worker_handle),
-        };
+        // Run multiple iterations so non-biased `select!` exercises both arms
+        // when the oneshot reply and intent-channel closure are ready together.
+        for _ in 0..64 {
+            // Arrange.
+            let (tx, rx) = mpsc::channel(1);
+            let (sender, receiver) = oneshot::channel();
+            let expected = BidiWriteObjectResponse {
+                write_status: Some(WriteStatus::PersistedSize(42)),
+                ..Default::default()
+            };
+            sender.send(expected.clone()).unwrap();
+            drop(rx);
+            let worker_handle = tokio::spawn(async { Err(permanent_error()) });
+            let mut transport = AppendableObjectWriterTransport {
+                tx,
+                write_offset: 0,
+                running_crc32c: Some(0),
+                generation: 123456,
+                persisted_size: 0,
+                coalescing_buffer: CoalescingBuffer::new(),
+                worker_handle: Some(worker_handle),
+            };
 
-        // Act.
-        let resp = transport.wait_response(receiver).await?;
+            // Act.
+            let resp = transport.wait_response(receiver).await?;
 
-        // Assert.
-        assert_eq!(resp, expected);
+            // Assert.
+            assert_eq!(resp, expected);
+            let follow_up_err = transport.flush().await.unwrap_err();
+            assert!(!follow_up_err.is_serialization(), "{follow_up_err:?}");
+            assert_eq!(
+                follow_up_err.status(),
+                permanent_error().status(),
+                "{follow_up_err:?}"
+            );
+        }
         Ok(())
     }
 
@@ -2073,6 +2119,9 @@ mod tests {
         // Assert.
         assert!(!err.is_serialization(), "{err:?}");
         assert_eq!(err.status(), permanent_error().status(), "{err:?}");
+        // The buffered bytes remain only because `flush()` returned at the
+        // closed-channel guard before draining `coalescing_buffer`, not because
+        // `flush()` is cancel-safe on a live writer.
         assert_eq!(transport.coalescing_buffer.len(), 3);
         Ok(())
     }
