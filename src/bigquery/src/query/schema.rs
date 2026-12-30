@@ -194,6 +194,65 @@ fn arrow_field_to_table_field_with_metadata(
     }
 }
 
+const DEFAULT_ESTIMATED_ROW_BYTES: u64 = 64;
+const MIN_ESTIMATED_ROW_BYTES: u64 = 8;
+const ESTIMATED_STRING_BYTES: u64 = 48;
+const ESTIMATED_JSON_BYTES: u64 = 128;
+const ESTIMATED_REPEATED_FACTOR: u64 = 4;
+const ESTIMATED_UNKNOWN_TYPE_BYTES: u64 = 32;
+
+/// Estimates the uncompressed byte size of a single row from its BigQuery
+/// schema.
+///
+/// Used alongside `total_rows` to estimate total result-set size without an
+/// extra RPC when deciding whether to upgrade from the single `_default` job
+/// stream to a multi-stream `ReadSession`.
+pub(crate) fn estimate_row_bytes(schema: Option<&TableSchema>) -> u64 {
+    let Some(schema) = schema else {
+        return DEFAULT_ESTIMATED_ROW_BYTES;
+    };
+    if schema.fields.is_empty() {
+        return DEFAULT_ESTIMATED_ROW_BYTES;
+    }
+    let total = schema.fields.iter().fold(0_u64, |acc, field| {
+        acc.saturating_add(estimate_field_bytes(field))
+    });
+    total.max(MIN_ESTIMATED_ROW_BYTES)
+}
+
+fn estimate_field_bytes(field: &TableFieldSchema) -> u64 {
+    let base = match field.r#type.as_str() {
+        "BOOL" | "BOOLEAN" => 1,
+        "DATE" => 4,
+        "INT64" | "INTEGER" | "FLOAT64" | "FLOAT" | "TIMESTAMP" | "DATETIME" | "TIME" => 8,
+        "NUMERIC" | "INTERVAL" | "RANGE" | "UUID" => 16,
+        "BIGNUMERIC" => 32,
+        "STRING" | "BYTES" => {
+            if field.max_length > 0 {
+                (field.max_length as u64).min(ESTIMATED_STRING_BYTES)
+            } else {
+                ESTIMATED_STRING_BYTES
+            }
+        }
+        "GEOGRAPHY" => ESTIMATED_STRING_BYTES,
+        "JSON" => ESTIMATED_JSON_BYTES,
+        "RECORD" | "STRUCT" => field
+            .fields
+            .iter()
+            .fold(0_u64, |acc, child| {
+                acc.saturating_add(estimate_field_bytes(child))
+            })
+            .max(1),
+        _ => ESTIMATED_UNKNOWN_TYPE_BYTES,
+    };
+
+    if field.mode.eq_ignore_ascii_case("REPEATED") {
+        base.saturating_mul(ESTIMATED_REPEATED_FACTOR)
+    } else {
+        base
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -402,5 +461,83 @@ mod tests {
         assert_eq!(f1.r#type, expected_type);
         assert_eq!(f1.mode, "REPEATED");
         assert!(f1.fields.is_empty());
+    }
+
+    #[test]
+    fn test_estimate_row_bytes_fallback_and_minimum() {
+        assert_eq!(estimate_row_bytes(None), DEFAULT_ESTIMATED_ROW_BYTES);
+        assert_eq!(
+            estimate_row_bytes(Some(&TableSchema::new())),
+            DEFAULT_ESTIMATED_ROW_BYTES
+        );
+
+        let single_bool = TableSchema::new()
+            .set_fields([TableFieldSchema::new().set_name("flag").set_type("BOOLEAN")]);
+        assert_eq!(
+            estimate_row_bytes(Some(&single_bool)),
+            MIN_ESTIMATED_ROW_BYTES
+        );
+    }
+
+    #[test]
+    fn test_estimate_row_bytes_types_and_composites() {
+        let narrow = TableSchema::new().set_fields([
+            TableFieldSchema::new().set_name("c1").set_type("INT64"),
+            TableFieldSchema::new().set_name("c2").set_type("INTEGER"),
+        ]);
+        assert_eq!(estimate_row_bytes(Some(&narrow)), 16);
+
+        let medium = TableSchema::new().set_fields([
+            TableFieldSchema::new().set_name("id").set_type("INT64"),
+            TableFieldSchema::new().set_name("uuid").set_type("STRING"),
+            TableFieldSchema::new()
+                .set_name("payload")
+                .set_type("STRING"),
+        ]);
+        assert_eq!(estimate_row_bytes(Some(&medium)), 8 + 48 + 48);
+
+        let all_types = TableSchema::new().set_fields([
+            TableFieldSchema::new()
+                .set_name("state")
+                .set_type("STRING")
+                .set_max_length(2),
+            TableFieldSchema::new()
+                .set_name("long_text")
+                .set_type("BYTES")
+                .set_max_length(1000),
+            TableFieldSchema::new()
+                .set_name("geo")
+                .set_type("GEOGRAPHY"),
+            TableFieldSchema::new().set_name("uuid").set_type("UUID"),
+            TableFieldSchema::new().set_name("iv").set_type("INTERVAL"),
+            TableFieldSchema::new().set_name("rng").set_type("RANGE"),
+            TableFieldSchema::new().set_name("ts").set_type("TIMESTAMP"),
+            TableFieldSchema::new().set_name("dt").set_type("DATETIME"),
+            TableFieldSchema::new().set_name("tm").set_type("TIME"),
+            TableFieldSchema::new().set_name("flt").set_type("FLOAT64"),
+            TableFieldSchema::new()
+                .set_name("tags")
+                .set_type("INT64")
+                .set_mode("REPEATED"),
+            TableFieldSchema::new()
+                .set_name("meta")
+                .set_type("RECORD")
+                .set_fields([
+                    TableFieldSchema::new().set_name("d").set_type("DATE"),
+                    TableFieldSchema::new().set_name("n").set_type("NUMERIC"),
+                    TableFieldSchema::new()
+                        .set_name("bn")
+                        .set_type("BIGNUMERIC"),
+                    TableFieldSchema::new().set_name("j").set_type("JSON"),
+                ]),
+            TableFieldSchema::new()
+                .set_name("empty_rec")
+                .set_type("STRUCT"),
+            TableFieldSchema::new()
+                .set_name("future")
+                .set_type("UNKNOWN_TYPE"),
+        ]);
+        // 2 + 48 + 48 + 16 + 16 + 16 + 8 + 8 + 8 + 8 + (8 * 4) + (4 + 16 + 32 + 128) + 1 + 32 = 423
+        assert_eq!(estimate_row_bytes(Some(&all_types)), 423);
     }
 }

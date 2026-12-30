@@ -176,12 +176,17 @@ impl RowIterator {
             {
                 job_ref.location = Some(q.metadata.location.clone());
             }
+            let estimated_bytes = q.metadata.total_rows.map(|rows| {
+                let row_bytes =
+                    crate::query::schema::estimate_row_bytes(q.metadata.schema.as_ref());
+                rows.saturating_mul(row_bytes)
+            });
             ArrowReader::Storage(crate::query::storage_reader::StorageReader::new(
                 read_client.clone(),
                 q.job_service.clone(),
                 job_ref,
                 q.options.clone(),
-                q.metadata.total_rows,
+                estimated_bytes,
             ))
         })
     }
