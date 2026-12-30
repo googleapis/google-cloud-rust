@@ -26,6 +26,7 @@ mod app {
     use args::Args;
     use clap::Parser;
     use google_cloud_storage::client::Storage;
+    use reporter::MeasuredSample;
     use std::time::Duration;
     use uuid::Uuid;
 
@@ -33,53 +34,82 @@ mod app {
     // calculations (specifically P99) correspond to at least 1 discrete sample.
     const RECOMMENDED_MIN_MEASURED_ITERATIONS: usize = 100;
 
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Phase {
+        Warmup(usize),
+        Measured(usize),
+    }
+
+    impl Phase {
+        fn from_index(index: usize, warmup_iterations: usize) -> Self {
+            if index < warmup_iterations {
+                Self::Warmup(index + 1)
+            } else {
+                Self::Measured(index - warmup_iterations + 1)
+            }
+        }
+    }
+
+    fn requested_iterations_warning(measured_iterations: usize) -> Option<String> {
+        (measured_iterations < RECOMMENDED_MIN_MEASURED_ITERATIONS).then(|| {
+            format!(
+                "WARNING: Running with fewer than {RECOMMENDED_MIN_MEASURED_ITERATIONS} measured iterations ({measured_iterations}); percentiles (P50/P90/P99) may lack statistical significance."
+            )
+        })
+    }
+
+    fn completed_samples_warning(completed: usize) -> Option<String> {
+        (completed < RECOMMENDED_MIN_MEASURED_ITERATIONS).then(|| {
+            format!(
+                "WARNING: Completed {completed} successful measured iterations (fewer than {RECOMMENDED_MIN_MEASURED_ITERATIONS}); percentiles (P50/P90/P99) may lack statistical significance."
+            )
+        })
+    }
+
     #[derive(Debug, Default)]
     struct RunStats {
-        latencies: Vec<Duration>,
+        samples: Vec<MeasuredSample>,
         warmup_errors: usize,
         measured_errors: usize,
     }
 
     impl RunStats {
-        fn record(&mut self, warmup: bool, result: anyhow::Result<Duration>) {
-            match result {
-                Ok(elapsed) => {
-                    if !warmup {
-                        self.latencies.push(elapsed);
-                    }
+        fn record(&mut self, phase: Phase, result: anyhow::Result<Duration>) {
+            match (phase, result) {
+                (Phase::Warmup(_), Ok(_)) => {}
+                (Phase::Measured(iteration), Ok(latency)) => {
+                    self.samples.push(MeasuredSample { iteration, latency });
                 }
-                Err(_) => {
-                    if warmup {
-                        self.warmup_errors += 1;
-                    } else {
-                        self.measured_errors += 1;
-                    }
-                }
+                (Phase::Warmup(_), Err(_)) => self.warmup_errors += 1,
+                (Phase::Measured(_), Err(_)) => self.measured_errors += 1,
             }
         }
 
         fn finish(&self, args: &Args) -> anyhow::Result<()> {
-            let metrics = metrics::compute_metrics(&self.latencies);
-            reporter::report(
+            let latencies: Vec<Duration> = self.samples.iter().map(|s| s.latency).collect();
+            let metrics = metrics::compute_metrics(&latencies);
+            let report_result = reporter::report(
                 metrics,
-                &self.latencies,
+                &self.samples,
                 self.warmup_errors,
                 self.measured_errors,
                 args,
-            )?;
-            if self.latencies.is_empty() {
-                anyhow::bail!(
+            );
+            if self.samples.is_empty() {
+                let failure_summary = format!(
                     "all {} measured iterations failed (warmup errors: {}, measured errors: {})",
-                    args.measured_iterations,
-                    self.warmup_errors,
-                    self.measured_errors
+                    args.measured_iterations, self.warmup_errors, self.measured_errors
                 );
+                if let Err(report_err) = report_result {
+                    return Err(report_err.context(format!(
+                        "{failure_summary}; additionally failed to write benchmark report"
+                    )));
+                }
+                anyhow::bail!("{failure_summary}");
             }
-            if self.latencies.len() < RECOMMENDED_MIN_MEASURED_ITERATIONS {
-                eprintln!(
-                    "WARNING: Completed {} successful measured iterations (fewer than {RECOMMENDED_MIN_MEASURED_ITERATIONS}); percentiles (P50/P90/P99) may lack statistical significance.",
-                    self.latencies.len()
-                );
+            report_result?;
+            if let Some(warning) = completed_samples_warning(self.samples.len()) {
+                eprintln!("{warning}");
             }
             Ok(())
         }
@@ -90,6 +120,9 @@ mod app {
         let args = Args::parse();
         if args.measured_iterations == 0 {
             anyhow::bail!("Measured iterations must be greater than 0");
+        }
+        if let Some(warning) = requested_iterations_warning(args.measured_iterations) {
+            eprintln!("{warning}");
         }
 
         let credentials = google_cloud_auth::credentials::Builder::default().build()?;
@@ -117,7 +150,7 @@ mod app {
 
         let formatted_bucket = format!("projects/_/buckets/{}", args.bucket_name);
         for i in 0..total_iterations {
-            let warmup = i < args.warmup_iterations;
+            let phase = Phase::from_index(i, args.warmup_iterations);
             let object_name = format!("benchmark-appendable-object-{}", Uuid::new_v4());
             let result = scenarios::scenario_1_basic_steady_state(
                 client,
@@ -127,30 +160,17 @@ mod app {
                 args.chunk_size,
             )
             .await;
-            match &result {
-                Ok(elapsed) => {
-                    if warmup {
-                        println!("Warmup {:>2}: {:?}", i + 1, elapsed);
-                    } else {
-                        println!(
-                            "Measured {:>2}: {:?}",
-                            i - args.warmup_iterations + 1,
-                            elapsed
-                        );
-                    }
+            match (phase, &result) {
+                (Phase::Warmup(n), Ok(elapsed)) => println!("Warmup {n:>2}: {elapsed:?}"),
+                (Phase::Measured(n), Ok(elapsed)) => println!("Measured {n:>2}: {elapsed:?}"),
+                (Phase::Warmup(n), Err(err)) => {
+                    eprintln!("Error during warmup iteration {n}: {err:#}")
                 }
-                Err(err) => {
-                    if warmup {
-                        eprintln!("Error during warmup iteration {}: {err:#}", i + 1);
-                    } else {
-                        eprintln!(
-                            "Error during measured iteration {}: {err:#}",
-                            i - args.warmup_iterations + 1
-                        );
-                    }
+                (Phase::Measured(n), Err(err)) => {
+                    eprintln!("Error during measured iteration {n}: {err:#}")
                 }
             }
-            stats.record(warmup, result);
+            stats.record(phase, result);
         }
 
         stats.finish(args)
@@ -174,15 +194,34 @@ mod app {
         }
 
         #[test]
+        fn phase_from_index_splits_warmup_and_measured() {
+            // Arrange & Act & Assert.
+            assert_eq!(Phase::from_index(0, 2), Phase::Warmup(1));
+            assert_eq!(Phase::from_index(1, 2), Phase::Warmup(2));
+            assert_eq!(Phase::from_index(2, 2), Phase::Measured(1));
+            assert_eq!(Phase::from_index(3, 2), Phase::Measured(2));
+            assert_eq!(Phase::from_index(0, 0), Phase::Measured(1));
+        }
+
+        #[test]
+        fn low_sample_warnings_enforce_recommended_threshold() {
+            // Arrange & Act & Assert.
+            assert!(requested_iterations_warning(99).is_some());
+            assert!(requested_iterations_warning(100).is_none());
+            assert!(completed_samples_warning(99).is_some());
+            assert!(completed_samples_warning(100).is_none());
+        }
+
+        #[test]
         fn warmup_only_failure_succeeds() -> anyhow::Result<()> {
             // Arrange.
             let dir = tempfile::tempdir()?;
             let args = test_args(Some(dir.path().to_string_lossy().into_owned()));
             let mut stats = RunStats::default();
-            stats.record(true, Err(anyhow::anyhow!("warmup error")));
-            stats.record(true, Ok(Duration::from_millis(50)));
-            stats.record(false, Ok(Duration::from_millis(20)));
-            stats.record(false, Ok(Duration::from_millis(40)));
+            stats.record(Phase::Warmup(1), Err(anyhow::anyhow!("warmup error")));
+            stats.record(Phase::Warmup(2), Ok(Duration::from_millis(50)));
+            stats.record(Phase::Measured(1), Ok(Duration::from_millis(20)));
+            stats.record(Phase::Measured(2), Ok(Duration::from_millis(40)));
 
             // Act.
             let result = stats.finish(&args);
@@ -192,8 +231,17 @@ mod app {
             assert_eq!(stats.warmup_errors, 1);
             assert_eq!(stats.measured_errors, 0);
             assert_eq!(
-                stats.latencies,
-                vec![Duration::from_millis(20), Duration::from_millis(40)]
+                stats.samples,
+                vec![
+                    MeasuredSample {
+                        iteration: 1,
+                        latency: Duration::from_millis(20),
+                    },
+                    MeasuredSample {
+                        iteration: 2,
+                        latency: Duration::from_millis(40),
+                    },
+                ]
             );
             let json_path = find_single_file(dir.path(), "_summary.json");
             let parsed: Value = serde_json::from_str(&std::fs::read_to_string(json_path)?)?;
@@ -211,10 +259,10 @@ mod app {
             let dir = tempfile::tempdir()?;
             let args = test_args(Some(dir.path().to_string_lossy().into_owned()));
             let mut stats = RunStats::default();
-            stats.record(true, Err(anyhow::anyhow!("warmup error")));
-            stats.record(false, Ok(Duration::from_millis(10)));
-            stats.record(false, Err(anyhow::anyhow!("measured error")));
-            stats.record(false, Ok(Duration::from_millis(30)));
+            stats.record(Phase::Warmup(1), Err(anyhow::anyhow!("warmup error")));
+            stats.record(Phase::Measured(1), Ok(Duration::from_millis(10)));
+            stats.record(Phase::Measured(2), Err(anyhow::anyhow!("measured error")));
+            stats.record(Phase::Measured(3), Ok(Duration::from_millis(30)));
 
             // Act.
             let result = stats.finish(&args);
@@ -224,8 +272,17 @@ mod app {
             assert_eq!(stats.warmup_errors, 1);
             assert_eq!(stats.measured_errors, 1);
             assert_eq!(
-                stats.latencies,
-                vec![Duration::from_millis(10), Duration::from_millis(30)]
+                stats.samples,
+                vec![
+                    MeasuredSample {
+                        iteration: 1,
+                        latency: Duration::from_millis(10),
+                    },
+                    MeasuredSample {
+                        iteration: 3,
+                        latency: Duration::from_millis(30),
+                    },
+                ]
             );
             let json_path = find_single_file(dir.path(), "_summary.json");
             let parsed: Value = serde_json::from_str(&std::fs::read_to_string(json_path)?)?;
@@ -236,7 +293,7 @@ mod app {
             let csv_path = find_single_file(dir.path(), "_raw.csv");
             assert_eq!(
                 std::fs::read_to_string(csv_path)?,
-                "iteration,latency_ms\n0,10\n1,30\n"
+                "iteration,latency_ms\n1,10\n3,30\n"
             );
             Ok(())
         }
@@ -247,11 +304,11 @@ mod app {
             let dir = tempfile::tempdir()?;
             let args = test_args(Some(dir.path().to_string_lossy().into_owned()));
             let mut stats = RunStats::default();
-            stats.record(true, Ok(Duration::from_millis(15)));
-            stats.record(true, Err(anyhow::anyhow!("warmup error")));
-            stats.record(false, Err(anyhow::anyhow!("measured error 1")));
-            stats.record(false, Err(anyhow::anyhow!("measured error 2")));
-            stats.record(false, Err(anyhow::anyhow!("measured error 3")));
+            stats.record(Phase::Warmup(1), Ok(Duration::from_millis(15)));
+            stats.record(Phase::Warmup(2), Err(anyhow::anyhow!("warmup error")));
+            stats.record(Phase::Measured(1), Err(anyhow::anyhow!("measured error 1")));
+            stats.record(Phase::Measured(2), Err(anyhow::anyhow!("measured error 2")));
+            stats.record(Phase::Measured(3), Err(anyhow::anyhow!("measured error 3")));
 
             // Act.
             let result = stats.finish(&args);
@@ -264,7 +321,7 @@ mod app {
             );
             assert_eq!(stats.warmup_errors, 1);
             assert_eq!(stats.measured_errors, 3);
-            assert!(stats.latencies.is_empty());
+            assert!(stats.samples.is_empty());
 
             let json_path = find_single_file(dir.path(), "_summary.json");
             let parsed: Value = serde_json::from_str(&std::fs::read_to_string(json_path)?)?;
@@ -276,6 +333,37 @@ mod app {
 
             let csv_path = find_single_file(dir.path(), "_raw.csv");
             assert_eq!(std::fs::read_to_string(csv_path)?, "iteration,latency_ms\n");
+            Ok(())
+        }
+
+        #[test]
+        fn all_measured_failures_with_report_io_error_preserves_counts() -> anyhow::Result<()> {
+            // Arrange.
+            let file = tempfile::NamedTempFile::new()?;
+            let invalid_dir = file.path().to_string_lossy().into_owned();
+            let args = test_args(Some(invalid_dir.clone()));
+            let mut stats = RunStats::default();
+            stats.record(Phase::Warmup(1), Err(anyhow::anyhow!("warmup error")));
+            stats.record(Phase::Measured(1), Err(anyhow::anyhow!("measured error 1")));
+            stats.record(Phase::Measured(2), Err(anyhow::anyhow!("measured error 2")));
+            stats.record(Phase::Measured(3), Err(anyhow::anyhow!("measured error 3")));
+
+            // Act.
+            let result = stats.finish(&args);
+
+            // Assert.
+            let err = result.expect_err("expected combined error");
+            let full = format!("{err:#}");
+            assert!(
+                full.contains(
+                    "all 3 measured iterations failed (warmup errors: 1, measured errors: 3)"
+                ),
+                "missing failure counts in error: {full}"
+            );
+            assert!(
+                full.contains(&invalid_dir),
+                "missing invalid output path in error: {full}"
+            );
             Ok(())
         }
     }
