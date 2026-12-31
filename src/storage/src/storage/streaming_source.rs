@@ -325,8 +325,8 @@ impl Seek for IterSource {
                     0
                 }
                 (o, n) if o >= n => o - n,
-                (o, n) => {
-                    current.push_back(b.clone().split_off(n - o));
+                (o, _) => {
+                    current.push_back(b.slice(o..));
                     0
                 }
             }
@@ -570,7 +570,7 @@ pub(crate) mod tests {
 
         // test_case() is not appropriate here: we want to verify seek() works
         // multiple times over the *same* stream.
-        for offset in [0, N / 2, 0, N, 0, 2 * N + N / 2] {
+        for offset in [0, N / 2, 0, N, 0, 2 * N + N / 2, 1, N + N / 4, 3 * N] {
             stream.seek(offset as u64).await?;
             let got = collect_mut(&mut stream).await?;
             assert_eq!(got[..], b[offset..(3 * N)]);
