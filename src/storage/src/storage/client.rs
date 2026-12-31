@@ -989,18 +989,20 @@ pub(crate) fn enc(value: &str) -> String {
     percent_encoding::utf8_percent_encode(value, &ENCODED_CHARS).to_string()
 }
 
-/// Extracts and percent-encodes the bucket ID from a `projects/_/buckets/{bucket}` resource name.
+/// Expected prefix for bucket resource names (`projects/_/buckets/{bucket}`).
+pub(crate) const BUCKET_NAME_PREFIX: &str = "projects/_/buckets/";
+
+/// Extracts the bucket ID from a `projects/_/buckets/{bucket}` resource name.
 ///
 /// Returns a binding error if the name lacks the `projects/_/buckets/` prefix, or
 /// if the bucket ID is empty, `.`, `..`, or contains `/`. This is a path-building
 /// check rather than service-side bucket validation: URL parsers resolve `.` and
 /// `..` (including percent-encoded forms) as dot segments, and a bucket ID segment
-/// in `projects/_/buckets/{bucket}` cannot be empty or contain `/`. Remaining
-/// special characters are percent-encoded via [`enc`].
-pub(crate) fn encoded_bucket_id(bucket: &str) -> crate::Result<String> {
-    let bucket_id = bucket.strip_prefix("projects/_/buckets/").ok_or_else(|| {
+/// in `projects/_/buckets/{bucket}` cannot be empty or contain `/`.
+pub(crate) fn bucket_id(bucket: &str) -> crate::Result<&str> {
+    let bucket_id = bucket.strip_prefix(BUCKET_NAME_PREFIX).ok_or_else(|| {
         crate::Error::binding(format!(
-            "malformed bucket name, it must start with `projects/_/buckets/`: {bucket}"
+            "malformed bucket name, it must start with `{BUCKET_NAME_PREFIX}`: {bucket}"
         ))
     })?;
     if bucket_id.is_empty() || matches!(bucket_id, "." | "..") || bucket_id.contains('/') {
@@ -1008,7 +1010,15 @@ pub(crate) fn encoded_bucket_id(bucket: &str) -> crate::Result<String> {
             "malformed bucket name, bucket ID must be non-empty, must not be `.` or `..`, and must not contain `/`: {bucket}"
         )));
     }
-    Ok(enc(bucket_id))
+    Ok(bucket_id)
+}
+
+/// Extracts and percent-encodes the bucket ID from a `projects/_/buckets/{bucket}` resource name.
+///
+/// See [`bucket_id`] for the path-building checks applied before percent-encoding
+/// remaining special characters via [`enc`].
+pub(crate) fn encoded_bucket_id(bucket: &str) -> crate::Result<String> {
+    bucket_id(bucket).map(enc)
 }
 
 /// Percent-encodes an object name for use as a single URL path segment.
