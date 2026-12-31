@@ -225,21 +225,42 @@ impl AppendableObjectWriterTransport {
     }
 
     /// If the background worker task exits early, e.g. due to a gRPC error,
-    /// stream disconnection, or panicking, the local `tx` channels close.
-    /// Subsequent `tx.send()` calls from the foreground fail with a generic
-    /// "mpsc channel closed" error. This helper intercepts the different errors
-    /// and returns the most appropriate error to the caller.
-    async fn extract_worker_error(&mut self, default_err_message: &str) -> Error {
-        if let Some(handle) = self.worker_handle.take() {
-            match handle.await {
-                Ok(Err(worker_err)) => return worker_err,
-                Ok(Ok(())) => {
-                    return Error::io("worker terminated successfully but channel was closed");
-                }
-                Err(join_err) => return Error::io(format!("worker task error: {join_err}")),
-            }
+    /// stream disconnection, or panicking, the local `tx` channel closes. This
+    /// helper joins the worker handle to recover the original error, or returns
+    /// a binding error once the handle has already been consumed.
+    async fn extract_worker_error(&mut self) -> Error {
+        if let Some(handle) = self.worker_handle.as_mut() {
+            let res = handle.await;
+            self.worker_handle = None;
+            return match res {
+                Ok(Err(worker_err)) => worker_err,
+                Ok(Ok(())) => Error::io("worker terminated successfully but channel was closed"),
+                Err(join_err) => Error::io(format!("worker task error: {join_err}")),
+            };
         }
-        Error::io(default_err_message)
+        Error::binding("appendable object writer is no longer active; reopen the object to resume")
+    }
+
+    /// Waits for the worker to reply on `receiver`, or recovers the worker error
+    /// if the intent channel closes first.
+    ///
+    /// Watching `self.tx.closed()` prevents a hang when the worker drops its
+    /// receiver between `Sender::reserve` and `Permit::send`, which leaves the
+    /// queued intent (and its oneshot sender) parked inside the closed channel
+    /// while `self.tx` is still alive.
+    async fn wait_response(
+        &mut self,
+        mut receiver: oneshot::Receiver<BidiWriteObjectResponse>,
+    ) -> Result<BidiWriteObjectResponse> {
+        let response = tokio::select! {
+            r = &mut receiver => r.ok(),
+            // The worker sends any response before closing the intent channel.
+            _ = self.tx.closed() => receiver.try_recv().ok(),
+        };
+        match response {
+            Some(r) => Ok(r),
+            None => Err(self.extract_worker_error().await),
+        }
     }
 
     async fn drop_and_join_worker(mut self) -> Result<()> {
@@ -282,8 +303,8 @@ impl AppendableObjectWriterTransport {
             ..BidiWriteObjectRequest::default()
         };
 
-        if let Err(e) = self.tx.send(UploadIntent::Append(request)).await {
-            return Err(self.extract_worker_error(&e.to_string()).await);
+        if self.tx.send(UploadIntent::Append(request)).await.is_err() {
+            return Err(self.extract_worker_error().await);
         }
 
         self.write_offset = next_write_offset;
@@ -295,6 +316,9 @@ impl AppendableObjectWriterTransport {
 
 impl AppendableObjectWriter for AppendableObjectWriterTransport {
     async fn append(&mut self, chunk: Bytes) -> Result<()> {
+        if self.tx.is_closed() {
+            return Err(self.extract_worker_error().await);
+        }
         if chunk.is_empty() {
             return Ok(());
         }
@@ -318,6 +342,9 @@ impl AppendableObjectWriter for AppendableObjectWriterTransport {
     }
 
     async fn flush(&mut self) -> Result<i64> {
+        if self.tx.is_closed() {
+            return Err(self.extract_worker_error().await);
+        }
         if let Some(residual) = self.coalescing_buffer.flush() {
             self.append_sub_chunk(residual).await?;
         }
@@ -330,14 +357,16 @@ impl AppendableObjectWriter for AppendableObjectWriterTransport {
             ..BidiWriteObjectRequest::default()
         };
 
-        if let Err(e) = self.tx.send(UploadIntent::Flush(request, sender)).await {
-            return Err(self.extract_worker_error(&e.to_string()).await);
+        if self
+            .tx
+            .send(UploadIntent::Flush(request, sender))
+            .await
+            .is_err()
+        {
+            return Err(self.extract_worker_error().await);
         }
 
-        let response = match receiver.await {
-            Ok(res) => res?,
-            Err(e) => return Err(self.extract_worker_error(&e.to_string()).await),
-        };
+        let response = self.wait_response(receiver).await?;
         let size = persisted_size(&response)
             .ok_or_else(|| Error::io("flush response missing write_status"))?;
         if size < 0 {
@@ -351,6 +380,9 @@ impl AppendableObjectWriter for AppendableObjectWriterTransport {
     }
 
     async fn finalize(mut self) -> Result<crate::model::Object> {
+        if self.tx.is_closed() {
+            return Err(self.extract_worker_error().await);
+        }
         if let Some(residual) = self.coalescing_buffer.flush() {
             self.append_sub_chunk(residual).await?;
         }
@@ -368,14 +400,16 @@ impl AppendableObjectWriter for AppendableObjectWriterTransport {
             ..BidiWriteObjectRequest::default()
         };
 
-        if let Err(e) = self.tx.send(UploadIntent::Finalize(request, sender)).await {
-            return Err(self.extract_worker_error(&e.to_string()).await);
+        if self
+            .tx
+            .send(UploadIntent::Finalize(request, sender))
+            .await
+            .is_err()
+        {
+            return Err(self.extract_worker_error().await);
         }
 
-        let response = match receiver.await {
-            Ok(res) => res?,
-            Err(e) => return Err(self.extract_worker_error(&e.to_string()).await),
-        };
+        let response = self.wait_response(receiver).await?;
         let resource = match response.write_status {
             // An object resource alone is not proof of finalization: the service also returns one
             // as the first message of a create stream and of a handle-less takeover stream. Only
@@ -383,8 +417,7 @@ impl AppendableObjectWriter for AppendableObjectWriterTransport {
             Some(WriteStatus::Resource(r)) if r.finalize_time.is_some() => r,
             _ => return Err(Error::io("finalize did not return a finalized resource")),
         };
-        let object = FromProto::<Object>::cnv(resource)
-            .map_err(|_| Error::deser("converting resource to object"))?;
+        let object = FromProto::<Object>::cnv(resource).map_err(Error::deser)?;
 
         self.drop_and_join_worker().await?;
 
@@ -416,7 +449,11 @@ mod tests {
         BidiWriteObjectResponse, Object, bidi_write_object_response::WriteStatus,
     };
     use crate::model_ext::{OpenAppendableObjectRequest, ReopenAppendableObjectRequest};
-    use gaxi::grpc::tonic::{Response as TonicResponse, Result as TonicResult};
+    use gaxi::grpc::tonic::{
+        Response as TonicResponse, Result as TonicResult, Status as TonicStatus,
+    };
+    use google_cloud_gax::error::rpc::Code;
+    use test_case::test_case;
     use tokio::sync::mpsc;
 
     #[tokio::test]
@@ -462,7 +499,7 @@ mod tests {
                 write_status: Some(WriteStatus::PersistedSize(5)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Flush");
         }
@@ -492,7 +529,7 @@ mod tests {
                 write_status: Some(WriteStatus::Resource(object)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Finalize");
         }
@@ -521,7 +558,7 @@ mod tests {
             .append(bytes::Bytes::from(vec![1u8; MAX_WRITE_CHUNK_SIZE]))
             .await
             .unwrap_err();
-        assert!(err.is_io(), "{err:?}");
+        assert!(err.is_binding(), "{err:?}");
 
         // Assert that state was NOT modified due to the error
         assert_eq!(transport.write_offset, 0);
@@ -634,7 +671,7 @@ mod tests {
                 write_status: Some(WriteStatus::PersistedSize(5 * 1024 * 1024)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Flush");
         }
@@ -694,7 +731,7 @@ mod tests {
                 write_status: Some(WriteStatus::Resource(object)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Flush");
         }
@@ -727,7 +764,7 @@ mod tests {
                 write_status: None,
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Flush");
         }
@@ -767,7 +804,7 @@ mod tests {
                 write_status: Some(WriteStatus::PersistedSize(17)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Flush");
         }
@@ -804,7 +841,7 @@ mod tests {
                 write_status: Some(WriteStatus::PersistedSize(17)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Flush");
         }
@@ -847,7 +884,7 @@ mod tests {
                 write_status: Some(WriteStatus::Resource(object)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Finalize");
         }
@@ -856,8 +893,18 @@ mod tests {
         Ok(())
     }
 
+    #[test_case(WriteStatus::PersistedSize(5); "persisted_size")]
+    #[test_case(WriteStatus::Resource(Object {
+        bucket: "projects/_/buckets/test-bucket".into(),
+        name: "test-object".into(),
+        size: 5,
+        generation: 123456,
+        finalize_time: None,
+        ..Default::default()
+    }); "unfinalized_resource")]
     #[tokio::test]
-    async fn finalize_error() -> anyhow::Result<()> {
+    async fn finalize_error(status: WriteStatus) -> anyhow::Result<()> {
+        // Arrange.
         let (tx, mut rx) = mpsc::channel(1);
         let transport = AppendableObjectWriterTransport {
             tx,
@@ -869,25 +916,28 @@ mod tests {
             worker_handle: None,
         };
 
-        let handle = tokio::spawn(async move {
-            let transport = transport;
-            transport.finalize().await
-        });
+        // Act.
+        let handle = tokio::spawn(async move { transport.finalize().await });
 
         let intent = rx.recv().await.unwrap();
         if let UploadIntent::Finalize(_, sender) = intent {
-            // Respond with an invalid WriteStatus (not Resource)
             let resp = BidiWriteObjectResponse {
-                write_status: Some(WriteStatus::PersistedSize(5)),
+                write_status: Some(status),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Finalize");
         }
 
+        // Assert.
         let err = handle.await?.unwrap_err();
         assert!(err.is_io(), "{err:?}");
+        assert!(
+            err.to_string()
+                .contains("finalize did not return a finalized resource"),
+            "{err:?}"
+        );
 
         Ok(())
     }
@@ -925,7 +975,7 @@ mod tests {
                 write_status: Some(WriteStatus::Resource(object)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Finalize");
         }
@@ -984,7 +1034,7 @@ mod tests {
                 })),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).unwrap();
+            sender.send(resp).unwrap();
         } else {
             panic!("expected Finalize intent");
         }
@@ -997,7 +1047,7 @@ mod tests {
     #[tokio::test]
     async fn extract_worker_error() -> anyhow::Result<()> {
         let (tx, rx) = mpsc::channel(1);
-        drop(rx); // Force tx.send to fail
+        drop(rx); // Close the channel before append to exercise fail-fast error extraction.
         let worker_handle = tokio::spawn(async { Err(crate::Error::io("simulated worker crash")) });
         let mut transport = AppendableObjectWriterTransport {
             tx,
@@ -1009,7 +1059,7 @@ mod tests {
             worker_handle: Some(worker_handle),
         };
 
-        // Append 2 MiB to force channel send
+        // Append fails fast when the worker channel is already closed.
         let err = transport
             .append(bytes::Bytes::from(vec![1u8; MAX_WRITE_CHUNK_SIZE]))
             .await
@@ -1672,7 +1722,7 @@ mod tests {
                 write_status: Some(WriteStatus::PersistedSize(i64::MAX - 1)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).expect("failed to send response");
+            sender.send(resp).expect("failed to send response");
         } else {
             panic!("expected Flush");
         }
@@ -1744,7 +1794,7 @@ mod tests {
                 write_status: Some(WriteStatus::PersistedSize(-5)),
                 ..Default::default()
             };
-            sender.send(Ok(resp)).expect("failed to send response");
+            sender.send(resp).expect("failed to send response");
         } else {
             panic!("expected Flush");
         }
@@ -1752,6 +1802,361 @@ mod tests {
         let err = handle.await?.unwrap_err();
         assert!(err.is_io(), "{err:?}");
         assert!(err.to_string().contains("negative persisted_size"), "{err}");
+        Ok(())
+    }
+
+    async fn open_live_transport() -> anyhow::Result<(
+        AppendableObjectWriterTransport,
+        mpsc::Sender<TonicResult<BidiWriteObjectResponse>>,
+        mpsc::Receiver<BidiWriteObjectRequest>,
+    )> {
+        let (tx, rx) = mpsc::channel::<TonicResult<BidiWriteObjectResponse>>(5);
+        let stream = TonicResponse::from(rx);
+        let (req_rx_tx, req_rx_rx) = oneshot::channel();
+
+        let mut mock = MockTestClient::new();
+        mock.expect_start()
+            .times(1)
+            .return_once(move |_, _, req_rx, _, _, _| {
+                let _ = req_rx_tx.send(req_rx);
+                Ok(Ok(stream))
+            });
+        let connector = mock_connector(mock);
+
+        tx.send(Ok(BidiWriteObjectResponse {
+            write_status: Some(WriteStatus::Resource(Object {
+                bucket: "projects/_/buckets/test-bucket".into(),
+                name: "test-object".into(),
+                size: 0,
+                generation: 123456,
+                finalize_time: None,
+                ..Default::default()
+            })),
+            ..Default::default()
+        }))
+        .await?;
+
+        let transport =
+            AppendableObjectWriterTransport::new_open(connector, test_open_request()).await?;
+        let mut req_rx = req_rx_rx.await?;
+        // Drain the initial opening WriteObjectSpec request.
+        let _ = req_rx.recv().await.expect("initial open request");
+        Ok((transport, tx, req_rx))
+    }
+
+    #[test_case(0; "empty_chunk")]
+    #[test_case(5; "small_chunk")]
+    #[test_case(MAX_WRITE_CHUNK_SIZE; "full_chunk")]
+    #[tokio::test]
+    async fn append_after_worker_error_preserves_status_then_returns_binding(
+        first_chunk_len: usize,
+    ) -> anyhow::Result<()> {
+        // Arrange.
+        let (mut transport, tx, _req_rx) = open_live_transport().await?;
+        tx.send(Err(TonicStatus::permission_denied("denied")))
+            .await?;
+        transport.tx.closed().await;
+
+        // Act.
+        let err = transport
+            .append(Bytes::from(vec![b'a'; first_chunk_len]))
+            .await
+            .unwrap_err();
+
+        // Assert.
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(
+            err.status().map(|s| s.code),
+            Some(Code::PermissionDenied),
+            "{err:?}"
+        );
+        assert_eq!(transport.coalescing_buffer.len(), 0);
+        assert_eq!(transport.write_offset, 0);
+
+        // Subsequent small append and flush return Error::binding without buffering.
+        let reuse_append_err = transport
+            .append(Bytes::from_static(b"more"))
+            .await
+            .unwrap_err();
+        assert!(reuse_append_err.is_binding(), "{reuse_append_err:?}");
+        assert_eq!(transport.coalescing_buffer.len(), 0);
+
+        let reuse_flush_err = transport.flush().await.unwrap_err();
+        assert!(reuse_flush_err.is_binding(), "{reuse_flush_err:?}");
+        assert_eq!(transport.coalescing_buffer.len(), 0);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn flush_finalize_and_close_preserve_worker_permission_denied() -> anyhow::Result<()> {
+        // Arrange & Act: flush fails in-flight with PermissionDenied.
+        let (mut transport, tx, mut req_rx) = open_live_transport().await?;
+        let flush_handle = tokio::spawn(async move {
+            let err = transport.flush().await.unwrap_err();
+            (transport, err)
+        });
+        let req = req_rx.recv().await.expect("flush request");
+        assert!(req.flush);
+        tx.send(Err(TonicStatus::permission_denied("denied flush")))
+            .await?;
+        let (mut transport, err) = flush_handle.await?;
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(
+            err.status().map(|s| s.code),
+            Some(Code::PermissionDenied),
+            "{err:?}"
+        );
+        assert!(transport.flush().await.unwrap_err().is_binding());
+
+        // Arrange & Act: finalize fails in-flight with PermissionDenied.
+        let (transport, tx, mut req_rx) = open_live_transport().await?;
+        let finalize_handle = tokio::spawn(async move { transport.finalize().await.unwrap_err() });
+        let req = req_rx.recv().await.expect("finalize request");
+        assert!(req.finish_write);
+        tx.send(Err(TonicStatus::permission_denied("denied finalize")))
+            .await?;
+        let err = finalize_handle.await?;
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(
+            err.status().map(|s| s.code),
+            Some(Code::PermissionDenied),
+            "{err:?}"
+        );
+
+        // Arrange & Act: close fails after worker exits with PermissionDenied.
+        let (transport, tx, _req_rx) = open_live_transport().await?;
+        tx.send(Err(TonicStatus::permission_denied("denied close")))
+            .await?;
+        transport.tx.closed().await;
+        let err = transport.close().await.unwrap_err();
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(
+            err.status().map(|s| s.code),
+            Some(Code::PermissionDenied),
+            "{err:?}"
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn finalize_after_worker_error_preserves_status_and_reuse_returns_binding()
+    -> anyhow::Result<()> {
+        // Arrange & Act: finalize called after worker has already exited.
+        let (transport, tx, _req_rx) = open_live_transport().await?;
+        tx.send(Err(TonicStatus::permission_denied(
+            "denied before finalize",
+        )))
+        .await?;
+        transport.tx.closed().await;
+        let err = transport.finalize().await.unwrap_err();
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(
+            err.status().map(|s| s.code),
+            Some(Code::PermissionDenied),
+            "{err:?}"
+        );
+
+        // Arrange & Act: finalize called after an earlier error consumed worker_handle.
+        let (mut transport, tx, _req_rx) = open_live_transport().await?;
+        tx.send(Err(TonicStatus::permission_denied("denied before flush")))
+            .await?;
+        transport.tx.closed().await;
+        let first_err = transport.flush().await.unwrap_err();
+        assert_eq!(
+            first_err.status().map(|s| s.code),
+            Some(Code::PermissionDenied),
+            "{first_err:?}"
+        );
+        let reuse_err = transport.finalize().await.unwrap_err();
+        assert!(reuse_err.is_binding(), "{reuse_err:?}");
+        Ok(())
+    }
+
+    #[test_case(false; "flush")]
+    #[test_case(true; "finalize")]
+    #[tokio::test]
+    async fn worker_panic_reports_worker_task_error(is_finalize: bool) -> anyhow::Result<()> {
+        // Arrange.
+        let (tx, mut rx) = mpsc::channel(4);
+        let worker_handle = tokio::spawn(async move {
+            let _intent = rx.recv().await;
+            panic!("boom");
+        });
+        let mut transport = AppendableObjectWriterTransport {
+            tx,
+            write_offset: 0,
+            running_crc32c: Some(0),
+            generation: 123456,
+            persisted_size: 0,
+            coalescing_buffer: CoalescingBuffer::new(),
+            worker_handle: Some(worker_handle),
+        };
+
+        // Act.
+        let err = if is_finalize {
+            transport.finalize().await.unwrap_err()
+        } else {
+            transport.flush().await.unwrap_err()
+        };
+
+        // Assert.
+        assert!(err.is_io(), "{err:?}");
+        let msg = err.to_string();
+        assert!(msg.contains("worker task error"), "{msg}");
+        assert!(!msg.contains("channel closed"), "{msg}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn wait_response_recovers_error_when_sender_trapped_in_closed_channel()
+    -> anyhow::Result<()> {
+        // Arrange.
+        let (tx, rx) = mpsc::channel(1);
+        let (sender, receiver) = oneshot::channel();
+        let permit = tx.reserve().await?;
+        // Drop `rx` between `reserve` and `permit.send`, trapping `sender` in the closed channel.
+        drop(rx);
+        permit.send(UploadIntent::Flush(
+            BidiWriteObjectRequest::default(),
+            sender,
+        ));
+        let worker_handle = tokio::spawn(async { Err(permanent_error()) });
+        let mut transport = AppendableObjectWriterTransport {
+            tx,
+            write_offset: 0,
+            running_crc32c: Some(0),
+            generation: 123456,
+            persisted_size: 0,
+            coalescing_buffer: CoalescingBuffer::new(),
+            worker_handle: Some(worker_handle),
+        };
+
+        // Act.
+        let err = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            transport.wait_response(receiver),
+        )
+        .await
+        .expect("wait_response must not hang when intent is trapped in closed channel")
+        .unwrap_err();
+
+        // Assert.
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(err.status(), permanent_error().status(), "{err:?}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn wait_response_returns_ok_when_response_sent_before_channel_close() -> anyhow::Result<()>
+    {
+        // Run multiple iterations so non-biased `select!` exercises both arms
+        // when the oneshot reply and intent-channel closure are ready together.
+        for _ in 0..64 {
+            // Arrange.
+            let (tx, rx) = mpsc::channel(1);
+            let (sender, receiver) = oneshot::channel();
+            let expected = BidiWriteObjectResponse {
+                write_status: Some(WriteStatus::PersistedSize(42)),
+                ..Default::default()
+            };
+            sender.send(expected.clone()).unwrap();
+            drop(rx);
+            let worker_handle = tokio::spawn(async { Err(permanent_error()) });
+            let mut transport = AppendableObjectWriterTransport {
+                tx,
+                write_offset: 0,
+                running_crc32c: Some(0),
+                generation: 123456,
+                persisted_size: 0,
+                coalescing_buffer: CoalescingBuffer::new(),
+                worker_handle: Some(worker_handle),
+            };
+
+            // Act.
+            let resp = transport.wait_response(receiver).await?;
+
+            // Assert.
+            assert_eq!(resp, expected);
+            let follow_up_err = transport.flush().await.unwrap_err();
+            assert!(!follow_up_err.is_serialization(), "{follow_up_err:?}");
+            assert_eq!(
+                follow_up_err.status(),
+                permanent_error().status(),
+                "{follow_up_err:?}"
+            );
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn extract_worker_error_preserves_error_after_cancelled_join() -> anyhow::Result<()> {
+        use futures::FutureExt as _;
+
+        // Arrange.
+        let (tx, rx) = mpsc::channel(1);
+        let (release_tx, release_rx) = oneshot::channel::<()>();
+        let worker_handle = tokio::spawn(async move {
+            let _ = release_rx.await;
+            Err(permanent_error())
+        });
+        let mut transport = AppendableObjectWriterTransport {
+            tx,
+            write_offset: 0,
+            running_crc32c: Some(0),
+            generation: 123456,
+            persisted_size: 0,
+            coalescing_buffer: CoalescingBuffer::new(),
+            worker_handle: Some(worker_handle),
+        };
+        transport.append(Bytes::from_static(b"abc")).await?;
+        drop(rx);
+
+        // Act: Cancel `flush()` mid-join, then release the worker and retry `flush()`.
+        assert!(transport.flush().now_or_never().is_none());
+        let _ = release_tx.send(());
+        let err = transport.flush().await.unwrap_err();
+
+        // Assert.
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(err.status(), permanent_error().status(), "{err:?}");
+        // The buffered bytes remain only because `flush()` returned at the
+        // closed-channel guard before draining `coalescing_buffer`, not because
+        // `flush()` is cancel-safe on a live writer.
+        assert_eq!(transport.coalescing_buffer.len(), 3);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn append_blocked_on_full_channel_recovers_worker_error() -> anyhow::Result<()> {
+        // Arrange.
+        let (tx, rx) = mpsc::channel(1);
+        tx.send(UploadIntent::Append(BidiWriteObjectRequest::default()))
+            .await?;
+        let worker_handle = tokio::spawn(async { Err(permanent_error()) });
+        let mut transport = AppendableObjectWriterTransport {
+            tx,
+            write_offset: 0,
+            running_crc32c: Some(0),
+            generation: 123456,
+            persisted_size: 0,
+            coalescing_buffer: CoalescingBuffer::new(),
+            worker_handle: Some(worker_handle),
+        };
+
+        // Act: Park `append` on the full channel's `tx.send().await`, then drop `rx`.
+        let err = {
+            let append_fut = transport.append(Bytes::from(vec![1u8; MAX_WRITE_CHUNK_SIZE]));
+            tokio::pin!(append_fut);
+            assert!(futures::poll!(&mut append_fut).is_pending());
+            drop(rx);
+            append_fut.await.unwrap_err()
+        };
+
+        // Assert.
+        assert!(!err.is_serialization(), "{err:?}");
+        assert_eq!(err.status(), permanent_error().status(), "{err:?}");
+        assert_eq!(transport.write_offset, 0);
+        assert_eq!(transport.running_crc32c, Some(0));
         Ok(())
     }
 }

@@ -14,10 +14,21 @@
 
 use super::args::Args;
 use super::metrics::Metrics;
+use anyhow::Context;
+use std::fmt;
 use std::fs::File;
 use std::io::Write;
 use std::path::Path;
 use std::time::Duration;
+
+/// A single successful measured iteration paired with its 1-based iteration index.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MeasuredSample {
+    /// 1-based measured iteration index matching console output.
+    pub iteration: usize,
+    /// Measured latency for this iteration.
+    pub latency: Duration,
+}
 
 /// Holds the structured results and parameters for a benchmark run.
 #[derive(Debug)]
@@ -42,35 +53,33 @@ pub struct BenchmarkReport<'a> {
     pub metrics: Option<Metrics>,
 }
 
-impl BenchmarkReport<'_> {
-    /// Writes the report summary in human-readable format to a writer.
-    pub fn write_summary<W: Write>(&self, writer: &mut W) -> std::io::Result<()> {
-        writeln!(writer, "-----------------------------------------")?;
-        writeln!(writer, "Scenario:            {}", self.scenario)?;
-        writeln!(writer, "Object Size:         {} bytes", self.object_size)?;
-        writeln!(writer, "Chunk Size:          {} bytes", self.chunk_size)?;
-        writeln!(writer, "Warmup Iterations:   {}", self.warmup_iterations)?;
-        writeln!(writer, "Measured Iterations: {}", self.measured_iterations)?;
-        writeln!(writer, "Errors Recorded:     {}", self.errors)?;
-        writeln!(writer, "Warmup Errors:       {}", self.warmup_errors)?;
-        writeln!(writer, "Measured Errors:     {}", self.measured_errors)?;
+impl fmt::Display for BenchmarkReport<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(f, "-----------------------------------------")?;
+        writeln!(f, "Scenario:            {}", self.scenario)?;
+        writeln!(f, "Object Size:         {} bytes", self.object_size)?;
+        writeln!(f, "Chunk Size:          {} bytes", self.chunk_size)?;
+        writeln!(f, "Warmup Iterations:   {}", self.warmup_iterations)?;
+        writeln!(f, "Measured Iterations: {}", self.measured_iterations)?;
+        writeln!(f, "Errors Recorded:     {}", self.errors)?;
+        writeln!(f, "Warmup Errors:       {}", self.warmup_errors)?;
+        writeln!(f, "Measured Errors:     {}", self.measured_errors)?;
         if let Some(m) = &self.metrics {
-            writeln!(writer, "Mean Latency:         {:?}", m.mean)?;
-            writeln!(writer, "P50 (Median) Latency: {:?}", m.p50)?;
-            writeln!(writer, "P90 Latency:          {:?}", m.p90)?;
-            writeln!(writer, "P99 Latency:          {:?}", m.p99)?;
+            writeln!(f, "Mean Latency:         {:?}", m.mean)?;
+            writeln!(f, "P50 (Median) Latency: {:?}", m.p50)?;
+            writeln!(f, "P90 Latency:          {:?}", m.p90)?;
+            writeln!(f, "P99 Latency:          {:?}", m.p99)?;
         } else {
-            writeln!(writer, "No metrics to report")?;
+            writeln!(f, "No metrics to report")?;
         }
-        writeln!(writer, "-----------------------------------------")
+        writeln!(f, "-----------------------------------------")
     }
+}
 
+impl BenchmarkReport<'_> {
     /// Prints the report summary to standard output.
     pub fn print_stdout(&self) {
-        let mut buf = Vec::new();
-        if self.write_summary(&mut buf).is_ok() {
-            print!("{}", String::from_utf8_lossy(&buf));
-        }
+        print!("{self}");
     }
 
     /// Writes the report summary in JSON format to a writer.
@@ -105,10 +114,15 @@ impl BenchmarkReport<'_> {
 }
 
 /// Writes raw per-iteration latencies in CSV format to a writer.
-pub fn write_csv<W: Write>(writer: &mut W, latencies: &[Duration]) -> std::io::Result<()> {
+pub fn write_csv<W: Write>(writer: &mut W, samples: &[MeasuredSample]) -> std::io::Result<()> {
     writeln!(writer, "iteration,latency_ms")?;
-    for (i, l) in latencies.iter().enumerate() {
-        writeln!(writer, "{},{}", i, l.as_millis())?;
+    for sample in samples {
+        writeln!(
+            writer,
+            "{},{}",
+            sample.iteration,
+            sample.latency.as_millis()
+        )?;
     }
     Ok(())
 }
@@ -116,7 +130,7 @@ pub fn write_csv<W: Write>(writer: &mut W, latencies: &[Duration]) -> std::io::R
 /// Formats and outputs the benchmark metrics to stdout and optionally to output files.
 pub fn report(
     metrics: Option<Metrics>,
-    latencies: &[Duration],
+    samples: &[MeasuredSample],
     warmup_errors: usize,
     measured_errors: usize,
     args: &Args,
@@ -142,15 +156,22 @@ pub fn report(
             .map(|d| d.as_secs())
             .unwrap_or(0);
         let output_dir = Path::new(dir_str);
-        std::fs::create_dir_all(output_dir)?;
+        std::fs::create_dir_all(output_dir).with_context(|| {
+            format!(
+                "failed to create output directory '{}'",
+                output_dir.display()
+            )
+        })?;
 
         // Write raw per-iteration latencies CSV.
         let csv_path = output_dir.join(format!(
             "scenario1_s{}_c{}_{}_raw.csv",
             args.object_size, args.chunk_size, timestamp
         ));
-        let mut csv_file = File::create(&csv_path)?;
-        write_csv(&mut csv_file, latencies)?;
+        let mut csv_file = File::create(&csv_path)
+            .with_context(|| format!("failed to create raw CSV file '{}'", csv_path.display()))?;
+        write_csv(&mut csv_file, samples)
+            .with_context(|| format!("failed to write raw CSV file '{}'", csv_path.display()))?;
         println!("Raw latencies written to {}", csv_path.display());
 
         // Write summary JSON.
@@ -158,8 +179,18 @@ pub fn report(
             "scenario1_s{}_c{}_{}_summary.json",
             args.object_size, args.chunk_size, timestamp
         ));
-        let mut json_file = File::create(&json_path)?;
-        report.write_json(&mut json_file)?;
+        let mut json_file = File::create(&json_path).with_context(|| {
+            format!(
+                "failed to create summary JSON file '{}'",
+                json_path.display()
+            )
+        })?;
+        report.write_json(&mut json_file).with_context(|| {
+            format!(
+                "failed to write summary JSON file '{}'",
+                json_path.display()
+            )
+        })?;
         println!("Metrics summary written to {}", json_path.display());
     }
 
@@ -278,7 +309,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn write_summary_includes_split_error_counts() -> anyhow::Result<()> {
+    fn display_includes_split_error_counts_without_metrics() {
         // Arrange.
         let report = BenchmarkReport {
             scenario: "scenario1_basic_steady_state",
@@ -291,45 +322,85 @@ pub(super) mod tests {
             measured_errors: 2,
             metrics: None,
         };
-        let mut buf = Vec::new();
 
         // Act.
-        report.write_summary(&mut buf)?;
+        let output = report.to_string();
 
         // Assert.
-        let output = String::from_utf8(buf)?;
         assert!(output.contains("Errors Recorded:     3\n"), "{output}");
         assert!(output.contains("Warmup Errors:       1\n"), "{output}");
         assert!(output.contains("Measured Errors:     2\n"), "{output}");
         assert!(output.contains("No metrics to report\n"), "{output}");
-        Ok(())
     }
 
     #[test]
-    fn write_csv_with_latencies() -> anyhow::Result<()> {
+    fn display_includes_metrics_when_present() {
         // Arrange.
-        let latencies = [Duration::from_millis(12), Duration::from_millis(34)];
+        let report = BenchmarkReport {
+            scenario: "scenario1_basic_steady_state",
+            object_size: 4096,
+            chunk_size: 1024,
+            warmup_iterations: 5,
+            measured_iterations: 10,
+            errors: 1,
+            warmup_errors: 1,
+            measured_errors: 0,
+            metrics: Some(Metrics {
+                mean: Duration::from_millis(12),
+                p50: Duration::from_millis(10),
+                p90: Duration::from_millis(18),
+                p99: Duration::from_millis(25),
+            }),
+        };
+
+        // Act.
+        let output = report.to_string();
+
+        // Assert.
+        assert!(output.contains("Errors Recorded:     1\n"), "{output}");
+        assert!(output.contains("Warmup Errors:       1\n"), "{output}");
+        assert!(output.contains("Measured Errors:     0\n"), "{output}");
+        assert!(output.contains("Mean Latency:         12ms\n"), "{output}");
+        assert!(output.contains("P50 (Median) Latency: 10ms\n"), "{output}");
+        assert!(output.contains("P90 Latency:          18ms\n"), "{output}");
+        assert!(output.contains("P99 Latency:          25ms\n"), "{output}");
+        assert!(!output.contains("No metrics to report"), "{output}");
+    }
+
+    #[test]
+    fn write_csv_preserves_sample_iteration_indices() -> anyhow::Result<()> {
+        // Arrange.
+        let samples = [
+            MeasuredSample {
+                iteration: 1,
+                latency: Duration::from_millis(12),
+            },
+            MeasuredSample {
+                iteration: 3,
+                latency: Duration::from_millis(34),
+            },
+        ];
         let mut buf = Vec::new();
 
         // Act.
-        write_csv(&mut buf, &latencies)?;
+        write_csv(&mut buf, &samples)?;
 
         // Assert.
         assert_eq!(
             String::from_utf8(buf)?,
-            "iteration,latency_ms\n0,12\n1,34\n"
+            "iteration,latency_ms\n1,12\n3,34\n"
         );
         Ok(())
     }
 
     #[test]
-    fn write_csv_empty_latencies() -> anyhow::Result<()> {
+    fn write_csv_empty_samples() -> anyhow::Result<()> {
         // Arrange.
-        let latencies: [Duration; 0] = [];
+        let samples: [MeasuredSample; 0] = [];
         let mut buf = Vec::new();
 
         // Act.
-        write_csv(&mut buf, &latencies)?;
+        write_csv(&mut buf, &samples)?;
 
         // Assert.
         assert_eq!(String::from_utf8(buf)?, "iteration,latency_ms\n");
@@ -341,7 +412,16 @@ pub(super) mod tests {
         // Arrange.
         let dir = tempfile::tempdir()?;
         let args = test_args(Some(dir.path().to_string_lossy().into_owned()));
-        let latencies = [Duration::from_millis(10), Duration::from_millis(30)];
+        let samples = [
+            MeasuredSample {
+                iteration: 1,
+                latency: Duration::from_millis(10),
+            },
+            MeasuredSample {
+                iteration: 3,
+                latency: Duration::from_millis(30),
+            },
+        ];
         let metrics = Some(Metrics {
             mean: Duration::from_millis(20),
             p50: Duration::from_millis(30),
@@ -350,13 +430,13 @@ pub(super) mod tests {
         });
 
         // Act.
-        report(metrics, &latencies, 1, 2, &args)?;
+        report(metrics, &samples, 1, 2, &args)?;
 
         // Assert.
         let csv_path = find_single_file(dir.path(), "_raw.csv");
         assert_eq!(
             std::fs::read_to_string(csv_path)?,
-            "iteration,latency_ms\n0,10\n1,30\n"
+            "iteration,latency_ms\n1,10\n3,30\n"
         );
         let json_path = find_single_file(dir.path(), "_summary.json");
         let parsed: Value = serde_json::from_str(&std::fs::read_to_string(json_path)?)?;
@@ -387,6 +467,25 @@ pub(super) mod tests {
         assert_eq!(parsed.get("measured_errors"), Some(&json!(10)));
         assert_eq!(parsed.get("metrics"), Some(&Value::Null));
         assert_eq!(parsed.get("mean_latency_ms"), None);
+        Ok(())
+    }
+
+    #[test]
+    fn report_includes_path_on_io_error() -> anyhow::Result<()> {
+        // Arrange.
+        let file = tempfile::NamedTempFile::new()?;
+        let invalid_dir = file.path().to_string_lossy().into_owned();
+        let args = test_args(Some(invalid_dir.clone()));
+
+        // Act.
+        let result = report(None, &[], 0, 1, &args);
+
+        // Assert.
+        let err = result.expect_err("expected error when output_dir is a file");
+        assert!(
+            err.to_string().contains(&invalid_dir),
+            "expected path '{invalid_dir}' in error: {err:#}"
+        );
         Ok(())
     }
 }

@@ -1454,6 +1454,249 @@ mod tests {
         Ok(())
     }
 
+    #[cfg(google_cloud_unstable_storage_bidi)]
+    #[tokio::test]
+    async fn appendable_object_tracing_formats_csek() -> anyhow::Result<()> {
+        use crate::csek_test_helpers::{assert_telemetry_omits_key, default_debug_targets};
+        use crate::model::{CommonObjectRequestParams, Object, WriteObjectSpec};
+        use crate::model_ext::{OpenAppendableObjectRequest, ReopenAppendableObjectRequest};
+        use crate::storage::bidi_write::MAX_WRITE_CHUNK_SIZE;
+        use crate::storage::stub::Storage as _;
+        use bytes::Bytes;
+        use gaxi::grpc::tonic::{
+            Response as TonicResponse, Result as TonicResult, Status as TonicStatus,
+        };
+        use google_cloud_gax::retry_policy::NeverRetry;
+        use google_cloud_test_utils::test_layer::TestLayerGuard;
+        use storage_grpc_mock::google::storage::v2::{
+            BidiWriteObjectResponse, Object as ProtoObject, bidi_write_object_response::WriteStatus,
+        };
+        use storage_grpc_mock::{MockStorage, start};
+
+        const PAYLOAD_SENTINEL: &str = "appendable-object-payload-sentinel";
+
+        #[track_caller]
+        fn assert_telemetry_omits_payload(
+            spans: &[CapturedSpan],
+            events: &[CapturedEvent],
+            payload: &str,
+        ) {
+            for span in spans {
+                for (field, val) in &span.recorded_attributes {
+                    if let Some(rendered) = val.as_str() {
+                        assert!(
+                            !rendered.contains(payload),
+                            "unexpected payload bytes in span `{}` field `{field}`:\n{rendered}",
+                            span.name
+                        );
+                    }
+                }
+            }
+            for event in events {
+                for (field, val) in &event.recorded_attributes {
+                    if let Some(rendered) = val.as_str() {
+                        assert!(
+                            !rendered.contains(payload),
+                            "unexpected payload bytes in event `{}` field `{field}`:\n{rendered}",
+                            event.target
+                        );
+                    }
+                }
+            }
+        }
+
+        #[track_caller]
+        fn check_error_omits_key(err: &crate::Error) {
+            assert_key_absent(&format!("{err}"));
+            assert_key_absent(&format!("{err:?}"));
+        }
+
+        #[track_caller]
+        fn check_call_telemetry(
+            guard: &TestLayerGuard,
+            span_name: &'static str,
+            event_field: &'static str,
+        ) -> CapturedEvent {
+            let spans = TestLayer::capture(guard);
+            let events = TestLayer::capture_events(guard);
+            check_debug_log(&spans, span_name);
+            check_debug_event(&events, event_field);
+
+            let matching_spans: Vec<_> = spans.iter().filter(|s| s.name == span_name).collect();
+            assert_eq!(
+                matching_spans.len(),
+                1,
+                "expected one `{span_name}` span: {spans:#?}"
+            );
+            let span = matching_spans[0];
+            let request = span
+                .attributes
+                .get("request")
+                .and_then(AttributeValue::as_str)
+                .unwrap_or_else(|| {
+                    panic!("expected string `request` field on `{span_name}` span: {span:#?}")
+                });
+            assert!(
+                request.contains("encryption_key_bytes: \"[censored]\""),
+                "{request}"
+            );
+
+            assert_telemetry_omits_key(&spans, &events);
+            assert_telemetry_omits_payload(&spans, &events, PAYLOAD_SENTINEL);
+
+            events
+                .into_iter()
+                .find(|e| e.target == "google_cloud_storage::tracing")
+                .expect("checked by check_debug_event")
+        }
+
+        // Arrange
+        let guard = TestLayer::initialize_with_filter(default_debug_targets());
+        let params = CommonObjectRequestParams::from(KeyAes256::new(&TEST_CSEK_KEY)?);
+
+        // Each entry point fails once, then succeeds once.
+        let mut seq = mockall::Sequence::new();
+        let mut mock = MockStorage::new();
+        mock.expect_bidi_write_object()
+            .times(3)
+            .in_sequence(&mut seq)
+            .returning(|_| Err(TonicStatus::not_found("not here")));
+        mock.expect_bidi_write_object()
+            .times(3)
+            .in_sequence(&mut seq)
+            .returning(|req| {
+                let (tx, rx) =
+                    tokio::sync::mpsc::channel::<TonicResult<BidiWriteObjectResponse>>(4);
+                let mut stream = req.into_inner();
+                tokio::spawn(async move {
+                    let _ = tx
+                        .send(Ok(BidiWriteObjectResponse {
+                            write_status: Some(WriteStatus::Resource(ProtoObject {
+                                bucket: "projects/_/buckets/test-bucket".into(),
+                                name: "test-object".into(),
+                                generation: 42,
+                                ..ProtoObject::default()
+                            })),
+                            ..BidiWriteObjectResponse::default()
+                        }))
+                        .await;
+                    // Keep the stream open so the worker does not reconnect and
+                    // consume another mocked response.
+                    while let Some(Ok(_)) = stream.recv().await {}
+                });
+                Ok(TonicResponse::new(rx))
+            });
+        let (endpoint, _server) = start("127.0.0.1:0", mock).await?;
+
+        // Public appendable builders set `params: None`, so call the transport
+        // directly with hand-built requests.
+        let builder = crate::client::Storage::builder()
+            .with_credentials(Anonymous::new().build())
+            .with_endpoint(endpoint)
+            .with_retry_policy(NeverRetry)
+            .with_tracing();
+        let inner = crate::storage::client::tests::test_inner_client(builder).await;
+        let options = inner.options.clone();
+        let transport = Storage::new(inner, true);
+
+        let open_req = OpenAppendableObjectRequest {
+            spec: WriteObjectSpec::new().set_appendable(true).set_resource(
+                Object::new()
+                    .set_bucket("projects/_/buckets/test-bucket")
+                    .set_name("test-object"),
+            ),
+            params: Some(params.clone()),
+        };
+        let reopen_req = ReopenAppendableObjectRequest {
+            bucket: "projects/_/buckets/test-bucket".into(),
+            object: "test-object".into(),
+            generation: 42,
+            params: Some(params),
+            ..ReopenAppendableObjectRequest::default()
+        };
+
+        // Act & Assert
+        // Exercise the error paths and check that returned errors omit the key.
+        let err = transport
+            .open_appendable_object(open_req.clone(), options.clone())
+            .await
+            .unwrap_err();
+        check_error_omits_key(&err);
+        check_call_telemetry(&guard, "open_appendable_object", "error");
+
+        let err = transport
+            .open_appendable_object_and_append(
+                open_req.clone(),
+                Bytes::from_static(PAYLOAD_SENTINEL.as_bytes()),
+                options.clone(),
+            )
+            .await
+            .unwrap_err();
+        check_error_omits_key(&err);
+        // `open_appendable_object_and_append` shares the
+        // `open_appendable_object` span name.
+        check_call_telemetry(&guard, "open_appendable_object", "error");
+
+        let err = transport
+            .reopen_appendable_object(reopen_req.clone(), options.clone())
+            .await
+            .unwrap_err();
+        check_error_omits_key(&err);
+        check_call_telemetry(&guard, "reopen_appendable_object", "error");
+
+        // Exercise the success paths across open, open-and-append, append, and
+        // reopen.
+        let _open_writer = transport
+            .open_appendable_object(open_req.clone(), options.clone())
+            .await?;
+        check_call_telemetry(&guard, "open_appendable_object", "return");
+
+        // Put the sentinel in both the opening chunk and past
+        // `MAX_WRITE_CHUNK_SIZE`. The trailing bytes stay buffered in
+        // `CoalescingBuffer` when `ret` runs.
+        let mut large_payload = vec![b'x'; MAX_WRITE_CHUNK_SIZE];
+        large_payload[..PAYLOAD_SENTINEL.len()].copy_from_slice(PAYLOAD_SENTINEL.as_bytes());
+        large_payload.extend_from_slice(PAYLOAD_SENTINEL.as_bytes());
+        let mut append_writer = transport
+            .open_appendable_object_and_append(
+                open_req,
+                Bytes::from(large_payload),
+                options.clone(),
+            )
+            .await?;
+        let return_event = check_call_telemetry(&guard, "open_appendable_object", "return");
+        // Matching the buffered length proves the trailing sentinel was still
+        // buffered when `ret` ran.
+        let expected_buffer = format!("CoalescingBuffer {{ len: {},", PAYLOAD_SENTINEL.len());
+        let rendered = return_event
+            .attributes
+            .get("return")
+            .and_then(AttributeValue::as_str)
+            .unwrap_or_else(|| {
+                panic!("expected string `return` field on event: {return_event:#?}")
+            });
+        assert!(
+            rendered.contains(&expected_buffer),
+            "expected coalescing buffer summary `{expected_buffer}` in `ret` event: {rendered}"
+        );
+
+        append_writer
+            .append(Bytes::from_static(PAYLOAD_SENTINEL.as_bytes()))
+            .await?;
+        let spans = TestLayer::capture(&guard);
+        let events = TestLayer::capture_events(&guard);
+        check_bidi_write_span_attributes(&spans, "append", 42, Some(PAYLOAD_SENTINEL.len() as i64));
+        assert_telemetry_omits_key(&spans, &events);
+        assert_telemetry_omits_payload(&spans, &events, PAYLOAD_SENTINEL);
+
+        let _reopen_writer = transport
+            .reopen_appendable_object(reopen_req, options)
+            .await?;
+        check_call_telemetry(&guard, "reopen_appendable_object", "return");
+
+        Ok(())
+    }
+
     #[cfg(google_cloud_unstable_storage_parallel_upload)]
     mod parallel_upload {
         use super::*;

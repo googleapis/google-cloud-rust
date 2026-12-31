@@ -29,6 +29,7 @@ crates=(
     "google-cloud-gax-internal"
     "google-cloud-lro"
     "google-cloud-test-utils"
+    "storage-benchmark-appendable-object"
 )
 for crate in "${crates[@]}"; do
   echo "==== ${crate} (UNSTABLE - No Default Features) ===="

@@ -74,7 +74,9 @@ disk, pass `--output-dir=/path/to/dir`:
 
 If all measured iterations fail, the benchmark still writes a header-only CSV
 file and a summary JSON file with `"metrics": null` to `--output-dir`, then
-exits with a non-zero status.
+exits with a non-zero status. Because `run_all.sh` runs with `set -e`, a
+non-zero exit also stops the sweep at the first chunk size where all measured
+iterations fail.
 
 ### Running a Single Configuration
 
