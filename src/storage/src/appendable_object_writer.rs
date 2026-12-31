@@ -199,6 +199,116 @@ mod tests {
     use super::*;
     use bytes::Bytes;
     use mockall::mock;
+    use static_assertions::assert_impl_all;
+
+    #[test]
+    fn traits() {
+        // Arrange.
+        fn assert_send<T: Send>(_val: &T) {}
+        fn assert_static<T: 'static>(_val: &T) {}
+
+        // Act & Assert.
+        assert_impl_all!(AppendableObjectWriter: std::fmt::Debug, Send, Sync);
+        let mut writer = AppendableObjectWriter::new(MockWriter::new());
+        assert_static(&writer);
+
+        {
+            let append_fut = writer.append("test");
+            assert_send(&append_fut);
+        }
+        {
+            let flush_fut = writer.flush();
+            assert_send(&flush_fut);
+        }
+
+        let finalize_fut = writer.finalize();
+        assert_send(&finalize_fut);
+        assert_static(&finalize_fut);
+
+        let close_fut = AppendableObjectWriter::new(MockWriter::new()).close();
+        assert_send(&close_fut);
+        assert_static(&close_fut);
+    }
+
+    #[derive(Debug)]
+    struct MinimalStub;
+    impl crate::stub::AppendableObjectWriter for MinimalStub {}
+
+    #[test]
+    fn partial_stub_overrides_single_method() {
+        // Arrange.
+        #[derive(Debug)]
+        struct GenerationOnlyStub;
+        impl crate::stub::AppendableObjectWriter for GenerationOnlyStub {
+            fn generation(&self) -> i64 {
+                42
+            }
+        }
+        let writer = AppendableObjectWriter::new(GenerationOnlyStub);
+
+        // Act & Assert.
+        assert_eq!(writer.generation(), 42);
+    }
+
+    #[tokio::test]
+    #[should_panic(expected = "not implemented")]
+    async fn minimal_stub_append_panics() {
+        // Arrange.
+        let mut writer = AppendableObjectWriter::new(MinimalStub);
+
+        // Act & Assert.
+        let _ = writer.append("test").await;
+    }
+
+    #[tokio::test]
+    #[should_panic(expected = "not implemented")]
+    async fn minimal_stub_flush_panics() {
+        // Arrange.
+        let mut writer = AppendableObjectWriter::new(MinimalStub);
+
+        // Act & Assert.
+        let _ = writer.flush().await;
+    }
+
+    #[tokio::test]
+    #[should_panic(expected = "not implemented")]
+    async fn minimal_stub_finalize_panics() {
+        // Arrange.
+        let writer = AppendableObjectWriter::new(MinimalStub);
+
+        // Act & Assert.
+        let _ = writer.finalize().await;
+    }
+
+    #[tokio::test]
+    #[should_panic(expected = "not implemented")]
+    async fn minimal_stub_close_panics() {
+        // Arrange.
+        let writer = AppendableObjectWriter::new(MinimalStub);
+
+        // Act & Assert.
+        let _ = writer.close().await;
+    }
+
+    #[test]
+    #[should_panic(expected = "not implemented")]
+    fn minimal_stub_generation_panics() {
+        // Arrange.
+        let writer = AppendableObjectWriter::new(MinimalStub);
+
+        // Act & Assert.
+        let _ = writer.generation();
+    }
+
+    #[test]
+    #[should_panic(expected = "not implemented")]
+    fn minimal_stub_persisted_size_panics() {
+        // Arrange.
+        let writer = AppendableObjectWriter::new(MinimalStub);
+
+        // Act & Assert.
+        let _ = writer.persisted_size();
+    }
 
     #[tokio::test]
     async fn test_appendable_object_writer_delegates() -> crate::Result<()> {
