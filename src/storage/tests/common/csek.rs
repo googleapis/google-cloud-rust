@@ -111,6 +111,40 @@ pub(crate) fn assert_debug_omits_key(v: &dyn std::fmt::Debug) {
     }
 }
 
+/// Asserts that `{}`, `{:#}`, `{:?}`, and `{:#?}` omit `TEST_CSEK_KEY`.
+#[track_caller]
+pub(crate) fn assert_error_omits_key(err: &(impl std::fmt::Display + std::fmt::Debug + ?Sized)) {
+    for output in [
+        format!("{err}"),
+        format!("{err:#}"),
+        format!("{err:?}"),
+        format!("{err:#?}"),
+    ] {
+        assert_key_absent(&output);
+    }
+}
+
+/// Asserts that `span` records a string `request` field omitting `TEST_CSEK_KEY`
+/// and showing `encryption_key_bytes: "[censored]"`.
+#[track_caller]
+pub(crate) fn assert_span_request_omits_key(span: &CapturedSpan) {
+    let request = span
+        .attributes
+        .get("request")
+        .and_then(AttributeValue::as_str)
+        .unwrap_or_else(|| {
+            panic!(
+                "missing string `request` field on `{}`: {span:#?}",
+                span.name
+            )
+        });
+    assert_key_absent(request);
+    assert!(
+        request.contains("encryption_key_bytes: \"[censored]\""),
+        "{request}"
+    );
+}
+
 /// Builds a `Targets` filter capped at `DEBUG`. It excludes the listed
 /// transport crates at all levels so their warnings and errors don't count
 /// as SDK output.
