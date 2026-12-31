@@ -456,10 +456,8 @@ mod tests {
     use test_case::test_case;
     use tokio::sync::mpsc;
 
-    #[tokio::test]
-    async fn success() -> anyhow::Result<()> {
-        let (tx, mut rx) = mpsc::channel(10);
-        let transport = AppendableObjectWriterTransport {
+    fn test_transport(tx: Sender<UploadIntent>) -> AppendableObjectWriterTransport {
+        AppendableObjectWriterTransport {
             tx,
             write_offset: 0,
             running_crc32c: Some(0),
@@ -467,7 +465,13 @@ mod tests {
             persisted_size: 0,
             coalescing_buffer: CoalescingBuffer::new(),
             worker_handle: None,
-        };
+        }
+    }
+
+    #[tokio::test]
+    async fn success() -> anyhow::Result<()> {
+        let (tx, mut rx) = mpsc::channel(10);
+        let transport = test_transport(tx);
 
         let handle = tokio::spawn(async move {
             let mut transport = transport;
@@ -541,15 +545,7 @@ mod tests {
     #[tokio::test]
     async fn append_error() -> anyhow::Result<()> {
         let (tx, rx) = mpsc::channel(1);
-        let mut transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: 0,
-            running_crc32c: Some(0),
-            generation: 123456,
-            persisted_size: 0,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: None,
-        };
+        let mut transport = test_transport(tx);
 
         // Simulate an early stream closure, e.g. worker dying.
         drop(rx);
@@ -570,15 +566,8 @@ mod tests {
     #[tokio::test]
     async fn append_without_running_checksum() -> anyhow::Result<()> {
         let (tx, mut rx) = mpsc::channel(1);
-        let mut transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: 0,
-            running_crc32c: None, // No running crc
-            generation: 123456,
-            persisted_size: 0,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: None,
-        };
+        let mut transport = test_transport(tx);
+        transport.running_crc32c = None;
 
         let handle = tokio::spawn(async move {
             transport
@@ -602,15 +591,7 @@ mod tests {
     #[tokio::test]
     async fn append_splits_large_chunks() -> anyhow::Result<()> {
         let (tx, mut rx) = mpsc::channel(10);
-        let mut transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: 0,
-            running_crc32c: Some(0),
-            generation: 123456,
-            persisted_size: 0,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: None,
-        };
+        let mut transport = test_transport(tx);
 
         // Create a payload larger than 2 MiB (e.g. 5 MiB = 5 * 1024 * 1024 bytes)
         let large_payload = bytes::Bytes::from(vec![0x42u8; 5 * 1024 * 1024]);
@@ -685,15 +666,7 @@ mod tests {
     #[tokio::test]
     async fn append_empty_chunk_noop() -> anyhow::Result<()> {
         let (tx, mut rx) = mpsc::channel(1);
-        let mut transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: 0,
-            running_crc32c: Some(0),
-            generation: 123456,
-            persisted_size: 0,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: None,
-        };
+        let mut transport = test_transport(tx);
 
         transport.append(bytes::Bytes::new()).await?;
         assert_eq!(transport.write_offset, 0);
@@ -705,15 +678,7 @@ mod tests {
     #[tokio::test]
     async fn flush_resource_response() -> anyhow::Result<()> {
         let (tx, mut rx) = mpsc::channel(1);
-        let mut transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: 0,
-            running_crc32c: Some(0),
-            generation: 123456,
-            persisted_size: 0,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: None,
-        };
+        let mut transport = test_transport(tx);
 
         let handle = tokio::spawn(async move { transport.flush().await });
 
@@ -745,15 +710,7 @@ mod tests {
     #[tokio::test]
     async fn flush_missing_status_error() -> anyhow::Result<()> {
         let (tx, mut rx) = mpsc::channel(1);
-        let mut transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: 0,
-            running_crc32c: Some(0),
-            generation: 123456,
-            persisted_size: 0,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: None,
-        };
+        let mut transport = test_transport(tx);
 
         let handle = tokio::spawn(async move { transport.flush().await });
 
@@ -784,15 +741,8 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(1);
         let worker_handle = tokio::spawn(async { Ok(()) });
 
-        let transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: 0,
-            running_crc32c: Some(0),
-            generation: 123456,
-            persisted_size: 0,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: Some(worker_handle),
-        };
+        let mut transport = test_transport(tx);
+        transport.worker_handle = Some(worker_handle);
 
         let handle = tokio::spawn(async move { transport.close().await });
 
@@ -821,15 +771,8 @@ mod tests {
         let worker_handle =
             tokio::spawn(async { Err(crate::Error::io("trailing metadata EOF error!")) });
 
-        let transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: 0,
-            running_crc32c: Some(0),
-            generation: 123456,
-            persisted_size: 0,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: Some(worker_handle),
-        };
+        let mut transport = test_transport(tx);
+        transport.worker_handle = Some(worker_handle);
 
         let handle = tokio::spawn(async move { transport.close().await });
 
@@ -857,15 +800,8 @@ mod tests {
     #[tokio::test]
     async fn finalize_without_running_checksum() -> anyhow::Result<()> {
         let (tx, mut rx) = mpsc::channel(1);
-        let transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: 0,
-            running_crc32c: None,
-            generation: 123456,
-            persisted_size: 0,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: None,
-        };
+        let mut transport = test_transport(tx);
+        transport.running_crc32c = None;
 
         let handle = tokio::spawn(async move { transport.finalize().await });
 
@@ -906,15 +842,7 @@ mod tests {
     async fn finalize_error(status: WriteStatus) -> anyhow::Result<()> {
         // Arrange.
         let (tx, mut rx) = mpsc::channel(1);
-        let transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: 0,
-            running_crc32c: Some(0),
-            generation: 123456,
-            persisted_size: 0,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: None,
-        };
+        let transport = test_transport(tx);
 
         // Act.
         let handle = tokio::spawn(async move { transport.finalize().await });
@@ -948,15 +876,8 @@ mod tests {
         let worker_handle =
             tokio::spawn(async { Err(crate::Error::io("trailing metadata EOF error!")) });
 
-        let transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: 0,
-            running_crc32c: Some(0),
-            generation: 123456,
-            persisted_size: 0,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: Some(worker_handle),
-        };
+        let mut transport = test_transport(tx);
+        transport.worker_handle = Some(worker_handle);
 
         let handle = tokio::spawn(async move { transport.finalize().await });
 
@@ -992,15 +913,7 @@ mod tests {
     async fn finalize_with_coalesced_residual() -> anyhow::Result<()> {
         // Arrange: Transport with 1 MiB residual in the coalescing buffer.
         let (tx, mut rx) = mpsc::channel(10);
-        let mut transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: 0,
-            running_crc32c: Some(0),
-            generation: 123456,
-            persisted_size: 0,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: None,
-        };
+        let mut transport = test_transport(tx);
 
         // Act: Append partial data (< 2 MiB) and finalize.
         let handle = tokio::spawn(async move {
@@ -1049,15 +962,8 @@ mod tests {
         let (tx, rx) = mpsc::channel(1);
         drop(rx); // Close the channel before append to exercise fail-fast error extraction.
         let worker_handle = tokio::spawn(async { Err(crate::Error::io("simulated worker crash")) });
-        let mut transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: 0,
-            running_crc32c: Some(0),
-            generation: 123456,
-            persisted_size: 0,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: Some(worker_handle),
-        };
+        let mut transport = test_transport(tx);
+        transport.worker_handle = Some(worker_handle);
 
         // Append fails fast when the worker channel is already closed.
         let err = transport
@@ -1081,15 +987,7 @@ mod tests {
             .return_once(move |_, _, _, _, _, _| Ok(Ok(stream1)));
         let connector = mock_connector(mock);
 
-        let mut req = OpenAppendableObjectRequest {
-            spec: Default::default(),
-            params: None,
-        };
-        req.spec.resource = Some(
-            crate::model::Object::default()
-                .set_bucket("projects/_/buckets/test-bucket")
-                .set_name("test-object"),
-        );
+        let req = test_open_request();
 
         // Creating a new appendable object's initial response returns a Resource with the newly
         // generated object metadata, including generation, and an empty finalize_time.
@@ -1123,15 +1021,7 @@ mod tests {
         mock.expect_start()
             .return_once(move |_, _, _, _, _, _| Err(permanent_error()));
         let connector = mock_connector(mock);
-        let mut req = OpenAppendableObjectRequest {
-            spec: Default::default(),
-            params: None,
-        };
-        req.spec.resource = Some(
-            crate::model::Object::default()
-                .set_bucket("projects/_/buckets/test-bucket")
-                .set_name("test-object"),
-        );
+        let req = test_open_request();
 
         let err = AppendableObjectWriterTransport::new_open(connector, req)
             .await
@@ -1150,16 +1040,7 @@ mod tests {
             .return_once(move |_, _, _, _, _, _| Ok(Ok(stream1)));
         let connector = mock_connector(mock);
 
-        let req = ReopenAppendableObjectRequest {
-            bucket: "projects/_/buckets/test-bucket".into(),
-            object: "test-object".into(),
-            generation: 123456,
-            if_metageneration_match: None,
-            if_metageneration_not_match: None,
-            routing_token: None,
-            write_handle: None,
-            params: None,
-        };
+        let req = reopen_request(123456);
 
         let initial_response = BidiWriteObjectResponse {
             write_status: Some(WriteStatus::PersistedSize(1024)),
@@ -1190,16 +1071,7 @@ mod tests {
             .return_once(move |_, _, _, _, _, _| Ok(Ok(stream1)));
         let connector = mock_connector(mock);
 
-        let req = ReopenAppendableObjectRequest {
-            bucket: "projects/_/buckets/test-bucket".into(),
-            object: "test-object".into(),
-            generation: 123456,
-            if_metageneration_match: None,
-            if_metageneration_not_match: None,
-            routing_token: None,
-            write_handle: None,
-            params: None,
-        };
+        let req = reopen_request(123456);
 
         let initial_response = BidiWriteObjectResponse {
             write_status: Some(WriteStatus::PersistedSize(1024)),
@@ -1222,16 +1094,7 @@ mod tests {
         mock.expect_start()
             .return_once(move |_, _, _, _, _, _| Err(permanent_error()));
         let connector = mock_connector(mock);
-        let req = ReopenAppendableObjectRequest {
-            bucket: "projects/_/buckets/test-bucket".into(),
-            object: "test-object".into(),
-            generation: 123,
-            if_metageneration_match: None,
-            if_metageneration_not_match: None,
-            routing_token: None,
-            write_handle: None,
-            params: None,
-        };
+        let req = reopen_request(123);
 
         let err = AppendableObjectWriterTransport::new_reopen(connector, req)
             .await
@@ -1250,16 +1113,7 @@ mod tests {
             .return_once(move |_, _, _, _, _, _| Ok(Ok(stream1)));
         let connector = mock_connector(mock);
 
-        let req = ReopenAppendableObjectRequest {
-            bucket: "projects/_/buckets/test-bucket".into(),
-            object: "test-object".into(),
-            generation: 123456,
-            if_metageneration_match: None,
-            if_metageneration_not_match: None,
-            routing_token: None,
-            write_handle: None,
-            params: None,
-        };
+        let req = reopen_request(123456);
 
         let initial_response = BidiWriteObjectResponse {
             write_status: Some(WriteStatus::Resource(Object {
@@ -1287,16 +1141,22 @@ mod tests {
     const THREE_MIB: usize = MAX_WRITE_CHUNK_SIZE + ONE_MIB;
 
     fn test_open_request() -> OpenAppendableObjectRequest {
-        let mut req = OpenAppendableObjectRequest {
-            spec: Default::default(),
-            params: None,
-        };
+        let mut req = OpenAppendableObjectRequest::default();
         req.spec.resource = Some(
             crate::model::Object::default()
                 .set_bucket("projects/_/buckets/test-bucket")
                 .set_name("test-object"),
         );
         req
+    }
+
+    fn reopen_request(generation: i64) -> ReopenAppendableObjectRequest {
+        ReopenAppendableObjectRequest {
+            bucket: "projects/_/buckets/test-bucket".into(),
+            object: "test-object".into(),
+            generation,
+            ..Default::default()
+        }
     }
 
     async fn setup_mock_open_transport_connector(
@@ -1611,16 +1471,7 @@ mod tests {
             .return_once(move |_, _, _, _, _, _| Ok(Ok(stream1)));
         let connector = mock_connector(mock);
 
-        let req = ReopenAppendableObjectRequest {
-            bucket: "projects/_/buckets/test-bucket".into(),
-            object: "test-object".into(),
-            generation: 123456,
-            if_metageneration_match: None,
-            if_metageneration_not_match: None,
-            routing_token: None,
-            write_handle: None,
-            params: None,
-        };
+        let req = reopen_request(123456);
 
         let initial_response = BidiWriteObjectResponse {
             write_status: Some(WriteStatus::PersistedSize(-1)),
@@ -1670,15 +1521,9 @@ mod tests {
     #[tokio::test]
     async fn append_write_offset_overflow_error() -> anyhow::Result<()> {
         let (tx, mut rx) = mpsc::channel(4);
-        let mut transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: i64::MAX - 4,
-            running_crc32c: Some(0),
-            generation: 123456,
-            persisted_size: i64::MAX - 4,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: None,
-        };
+        let mut transport = test_transport(tx);
+        transport.write_offset = i64::MAX - 4;
+        transport.persisted_size = i64::MAX - 4;
 
         // Buffer 3 bytes within the remaining 4-byte headroom below `i64::MAX`.
         transport.append(bytes::Bytes::from_static(b"abc")).await?;
@@ -1776,15 +1621,7 @@ mod tests {
     #[tokio::test]
     async fn flush_negative_persisted_size_error() -> anyhow::Result<()> {
         let (tx, mut rx) = mpsc::channel(1);
-        let mut transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: 0,
-            running_crc32c: Some(0),
-            generation: 123456,
-            persisted_size: 0,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: None,
-        };
+        let mut transport = test_transport(tx);
 
         let handle = tokio::spawn(async move { transport.flush().await });
 
@@ -1982,15 +1819,8 @@ mod tests {
             let _intent = rx.recv().await;
             panic!("boom");
         });
-        let mut transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: 0,
-            running_crc32c: Some(0),
-            generation: 123456,
-            persisted_size: 0,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: Some(worker_handle),
-        };
+        let mut transport = test_transport(tx);
+        transport.worker_handle = Some(worker_handle);
 
         // Act.
         let err = if is_finalize {
@@ -2021,15 +1851,8 @@ mod tests {
             sender,
         ));
         let worker_handle = tokio::spawn(async { Err(permanent_error()) });
-        let mut transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: 0,
-            running_crc32c: Some(0),
-            generation: 123456,
-            persisted_size: 0,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: Some(worker_handle),
-        };
+        let mut transport = test_transport(tx);
+        transport.worker_handle = Some(worker_handle);
 
         // Act.
         let err = tokio::time::timeout(
@@ -2062,15 +1885,8 @@ mod tests {
             sender.send(expected.clone()).unwrap();
             drop(rx);
             let worker_handle = tokio::spawn(async { Err(permanent_error()) });
-            let mut transport = AppendableObjectWriterTransport {
-                tx,
-                write_offset: 0,
-                running_crc32c: Some(0),
-                generation: 123456,
-                persisted_size: 0,
-                coalescing_buffer: CoalescingBuffer::new(),
-                worker_handle: Some(worker_handle),
-            };
+            let mut transport = test_transport(tx);
+            transport.worker_handle = Some(worker_handle);
 
             // Act.
             let resp = transport.wait_response(receiver).await?;
@@ -2099,15 +1915,8 @@ mod tests {
             let _ = release_rx.await;
             Err(permanent_error())
         });
-        let mut transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: 0,
-            running_crc32c: Some(0),
-            generation: 123456,
-            persisted_size: 0,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: Some(worker_handle),
-        };
+        let mut transport = test_transport(tx);
+        transport.worker_handle = Some(worker_handle);
         transport.append(Bytes::from_static(b"abc")).await?;
         drop(rx);
 
@@ -2133,15 +1942,8 @@ mod tests {
         tx.send(UploadIntent::Append(BidiWriteObjectRequest::default()))
             .await?;
         let worker_handle = tokio::spawn(async { Err(permanent_error()) });
-        let mut transport = AppendableObjectWriterTransport {
-            tx,
-            write_offset: 0,
-            running_crc32c: Some(0),
-            generation: 123456,
-            persisted_size: 0,
-            coalescing_buffer: CoalescingBuffer::new(),
-            worker_handle: Some(worker_handle),
-        };
+        let mut transport = test_transport(tx);
+        transport.worker_handle = Some(worker_handle);
 
         // Act: Park `append` on the full channel's `tx.send().await`, then drop `rx`.
         let err = {
