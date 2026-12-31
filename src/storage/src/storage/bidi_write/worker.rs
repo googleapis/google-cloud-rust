@@ -717,14 +717,18 @@ mod tests {
 
     #[tokio::test]
     async fn run_append() -> anyhow::Result<()> {
+        // Arrange.
         let (handle, tx, mut request_rx, response_tx) = spawn_test_worker();
 
         let append_request = BidiWriteObjectRequest {
             write_offset: 10,
             ..Default::default()
         };
+
+        // Act.
         tx.send(UploadIntent::Append(append_request)).await?;
 
+        // Assert.
         let stream_req = request_rx.recv().await.unwrap();
         assert_eq!(stream_req.write_offset, 10);
 
@@ -1077,9 +1081,14 @@ mod tests {
 
     #[tokio::test]
     async fn run_stop_on_closed_requests() -> anyhow::Result<()> {
+        // Arrange.
         let (handle, tx, mut request_rx, response_tx) = spawn_test_worker();
+
+        // Act.
         half_close(tx, &mut request_rx).await?;
         drop(response_tx);
+
+        // Assert.
         join_worker(handle).await??;
         Ok(())
     }
@@ -1322,6 +1331,7 @@ mod tests {
 
     #[tokio::test]
     async fn run_panic_on_flush_missing_state_lookup() {
+        // Arrange.
         let (handle, tx, _request_rx, _response_tx) = spawn_test_worker();
         let (flush_tx, _flush_rx) = oneshot::channel();
         let flush_request = BidiWriteObjectRequest {
@@ -1329,12 +1339,17 @@ mod tests {
             state_lookup: false, // Invalid
             ..Default::default()
         };
+
+        // Act.
         let _ = tx.send(UploadIntent::Flush(flush_request, flush_tx)).await;
+
+        // Assert.
         assert!(handle.await.unwrap_err().is_panic());
     }
 
     #[tokio::test]
     async fn run_panic_on_flush_missing_flush() {
+        // Arrange.
         let (handle, tx, _request_rx, _response_tx) = spawn_test_worker();
         let (flush_tx, _flush_rx) = oneshot::channel();
         let flush_request = BidiWriteObjectRequest {
@@ -1342,12 +1357,17 @@ mod tests {
             state_lookup: true,
             ..Default::default()
         };
+
+        // Act.
         let _ = tx.send(UploadIntent::Flush(flush_request, flush_tx)).await;
+
+        // Assert.
         assert!(handle.await.unwrap_err().is_panic());
     }
 
     #[tokio::test]
     async fn run_panic_on_finalize_missing_finish_write() {
+        // Arrange.
         let (handle, tx, _request_rx, _response_tx) = spawn_test_worker();
         let (finalize_tx, _finalize_rx) = oneshot::channel();
         let finalize_request = BidiWriteObjectRequest {
@@ -1355,14 +1375,19 @@ mod tests {
             flush: true,
             ..Default::default()
         };
+
+        // Act.
         let _ = tx
             .send(UploadIntent::Finalize(finalize_request, finalize_tx))
             .await;
+
+        // Assert.
         assert!(handle.await.unwrap_err().is_panic());
     }
 
     #[tokio::test]
     async fn run_panic_on_finalize_missing_flush() {
+        // Arrange.
         let (handle, tx, _request_rx, _response_tx) = spawn_test_worker();
         let (finalize_tx, _finalize_rx) = oneshot::channel();
         let finalize_request = BidiWriteObjectRequest {
@@ -1370,9 +1395,13 @@ mod tests {
             flush: false, // Invalid
             ..Default::default()
         };
+
+        // Act.
         let _ = tx
             .send(UploadIntent::Finalize(finalize_request, finalize_tx))
             .await;
+
+        // Assert.
         assert!(handle.await.unwrap_err().is_panic());
     }
 
