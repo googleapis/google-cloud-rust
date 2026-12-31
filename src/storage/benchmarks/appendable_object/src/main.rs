@@ -58,14 +58,6 @@ mod app {
         })
     }
 
-    fn completed_samples_warning(completed: usize) -> Option<String> {
-        (completed < RECOMMENDED_MIN_MEASURED_ITERATIONS).then(|| {
-            format!(
-                "WARNING: Completed {completed} successful measured iterations (fewer than {RECOMMENDED_MIN_MEASURED_ITERATIONS}); percentiles (P50/P90/P99) may lack statistical significance."
-            )
-        })
-    }
-
     #[derive(Debug, Default)]
     struct RunStats {
         samples: Vec<MeasuredSample>,
@@ -74,6 +66,14 @@ mod app {
     }
 
     impl RunStats {
+        fn completed_samples_warning(&self) -> Option<String> {
+            let completed = self.samples.len();
+            (completed < RECOMMENDED_MIN_MEASURED_ITERATIONS).then(|| {
+                format!(
+                    "WARNING: Completed {completed} successful measured iterations (fewer than {RECOMMENDED_MIN_MEASURED_ITERATIONS}); percentiles (P50/P90/P99) may lack statistical significance."
+                )
+            })
+        }
         fn record(&mut self, phase: Phase, result: anyhow::Result<Duration>) {
             match (phase, result) {
                 (Phase::Warmup(_), Ok(_)) => {}
@@ -108,7 +108,7 @@ mod app {
                 anyhow::bail!("{failure_summary}");
             }
             report_result?;
-            if let Some(warning) = completed_samples_warning(self.samples.len()) {
+            if let Some(warning) = self.completed_samples_warning() {
                 eprintln!("{warning}");
             }
             Ok(())
@@ -205,11 +205,30 @@ mod app {
 
         #[test]
         fn low_sample_warnings_enforce_recommended_threshold() {
-            // Arrange & Act & Assert.
+            // Arrange.
+            let mut stats = RunStats::default();
+            for i in 1..RECOMMENDED_MIN_MEASURED_ITERATIONS {
+                stats.record(Phase::Measured(i), Ok(Duration::from_millis(1)));
+            }
+            stats.record(
+                Phase::Measured(RECOMMENDED_MIN_MEASURED_ITERATIONS),
+                Err(anyhow::anyhow!("measured error")),
+            );
+
+            // Act & Assert.
             assert!(requested_iterations_warning(99).is_some());
             assert!(requested_iterations_warning(100).is_none());
-            assert!(completed_samples_warning(99).is_some());
-            assert!(completed_samples_warning(100).is_none());
+            assert!(
+                stats
+                    .completed_samples_warning()
+                    .is_some_and(|w| w.contains("Completed 99"))
+            );
+
+            stats.record(
+                Phase::Measured(RECOMMENDED_MIN_MEASURED_ITERATIONS + 1),
+                Ok(Duration::from_millis(1)),
+            );
+            assert!(stats.completed_samples_warning().is_none());
         }
 
         #[test]
