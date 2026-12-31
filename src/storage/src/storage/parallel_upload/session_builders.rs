@@ -96,8 +96,9 @@ impl FinalizeSession {
     ///
     /// # Errors
     ///
-    /// Returns an error if segment validation fails, the expected checksum does
-    /// not match the uploaded data, or the finalize RPC fails.
+    /// Returns an error if segment validation fails, the expected checksum set
+    /// via [`ParallelUpload::with_expected_crc32c`][crate::builder::storage::ParallelUpload::with_expected_crc32c]
+    /// does not match the uploaded data, or the finalize RPC fails.
     pub async fn send(self) -> Result<Object> {
         self.inner.finalize(self.request, self.options).await
     }

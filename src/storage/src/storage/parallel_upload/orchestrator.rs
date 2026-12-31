@@ -19,8 +19,8 @@ use crate::model::Object;
 use crate::model_ext::Segment;
 use crate::parallel_upload_session::ParallelUploadSession;
 use crate::{Error, Result};
+use gaxi::as_inner::as_inner;
 use google_cloud_gax::retry_policy::{NeverRetry, RetryPolicyExt};
-use std::error::Error as _;
 use std::future::Future;
 use std::time::Duration;
 use tokio::task::{JoinError, JoinSet};
@@ -206,10 +206,7 @@ where
 
         let result = session.finalize().send().await;
         if let Err(err) = &result
-            && err
-                .source()
-                .and_then(|e| e.downcast_ref::<ExpectedChecksumMismatch>())
-                .is_some()
+            && as_inner::<ExpectedChecksumMismatch, _>(err).is_some()
         {
             // Only abort when verification failed strictly before the finalize
             // RPC was sent; RPC failures may have already committed the object
@@ -248,6 +245,7 @@ mod tests {
     use google_cloud_gax::error::rpc::Code;
     use google_cloud_gax::retry_state::RetryState;
     use std::collections::BTreeMap;
+    use std::error::Error as _;
     use std::fmt;
     use std::io::{Error as IoError, ErrorKind};
     use std::pin::Pin;

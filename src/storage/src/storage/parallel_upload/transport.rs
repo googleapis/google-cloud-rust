@@ -70,23 +70,12 @@ struct CompletedSegment {
 /// Returned as the `source()` of an `Error::ser` before the
 /// `FinalizeObjectWriteSession` RPC is sent, allowing the managed upload
 /// path to distinguish a known uncommitted failure from post-RPC errors.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[error("object checksum mismatch: computed 0x{computed:08x}, expected 0x{expected:08x}")]
 pub(crate) struct ExpectedChecksumMismatch {
     pub(crate) computed: u32,
     pub(crate) expected: u32,
 }
-
-impl std::fmt::Display for ExpectedChecksumMismatch {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "object checksum mismatch: computed 0x{:08x}, expected 0x{:08x}",
-            self.computed, self.expected
-        )
-    }
-}
-
-impl std::error::Error for ExpectedChecksumMismatch {}
 
 /// Implements [crate::stub::ParallelUploadSession] using gRPC.
 ///
