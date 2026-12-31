@@ -26,8 +26,9 @@
 //! - Proactive background cache synchronization via `CacheSubscriber`.
 
 use crate::RequestOptions;
-use crate::client::{Spanner, SpannerBuilderExt};
+use crate::client::{Channel, Spanner, SpannerBuilderExt};
 use crate::database_client::DatabaseClient;
+use crate::generated::gapic_dataplane::stub::Spanner as SpannerStub;
 use crate::key;
 use crate::key::KeySet;
 use crate::model::directed_read_options::replica_selection::Type as ReplicaType;
@@ -50,16 +51,22 @@ use crate::omni::{InstanceType, TlsConfig};
 use crate::read::ReadRequest;
 use crate::read_write_transaction::ReadWriteTransaction;
 use crate::retry_delay::{ProtoRetryInfo, extract_status_code_from_error};
+use crate::routing::connection_cache::ConnectionCache;
 use crate::routing::directed_read::select_eligible_tablets_for_directed_read;
 use crate::routing::key_range_cache::RangeMode;
 use crate::routing::location_router::RoutingContext;
+use crate::routing::server_connection::ServerConnection;
 use crate::statement::Statement;
+use crate::test::test_client_config;
 use bytes::Bytes;
 use gaxi::grpc::tonic::transport::server::TcpIncoming;
-use gaxi::grpc::tonic::transport::{Certificate, Identity, Server, ServerTlsConfig};
+use gaxi::grpc::tonic::transport::{
+    Certificate, ClientTlsConfig, Identity, Server, ServerTlsConfig,
+};
 use gaxi::grpc::tonic::{Code as TonicCode, MetadataMap, Response, Status as TonicStatus};
 use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
 use google_cloud_gax::error::rpc::Code;
+use google_cloud_gax::options::RequestOptionsBuilder as _;
 use google_cloud_gax::retry_policy::NeverRetry;
 use google_cloud_test_macros::tokio_test_no_panics;
 use mockall::Sequence;
@@ -70,10 +77,12 @@ use spanner_grpc_mock::google::rpc::Status;
 use spanner_grpc_mock::google::spanner::v1 as mock_v1;
 use spanner_grpc_mock::google::spanner::v1::spanner_server::SpannerServer;
 use spanner_grpc_mock::start;
+use std::error::Error as StdError;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
+use tokio::task::JoinHandle;
 
 #[tokio_test_no_panics]
 async fn single_use_query_ingests_inline_cache_update_and_populates_caches() -> anyhow::Result<()> {
@@ -5931,6 +5940,223 @@ async fn end_to_end_routed_connection_with_omni_mtls_and_explicit_domain_overrid
         !gateway_called.load(Ordering::SeqCst),
         "gateway mock must NOT receive the second query once tablet connection is cached"
     );
+
+    Ok(())
+}
+
+#[tokio_test_no_panics]
+async fn routed_connection_with_ip_default_rejects_mismatched_hostname_certificate()
+-> anyhow::Result<()> {
+    #[derive(Debug)]
+    struct NoopSpannerStub;
+    impl SpannerStub for NoopSpannerStub {}
+
+    struct AbortOnDrop(JoinHandle<()>);
+    impl Drop for AbortOnDrop {
+        fn drop(&mut self) {
+            self.0.abort();
+        }
+    }
+
+    fn collect_error_chain(error: &(dyn StdError + 'static)) -> String {
+        let mut messages = vec![error.to_string()];
+        let mut current = error.source();
+        while let Some(source) = current {
+            messages.push(source.to_string());
+            current = source.source();
+        }
+        messages.join(" -> ")
+    }
+
+    let mut mock_tablet = MockSpanner::new();
+    let tablet_calls = Arc::new(AtomicUsize::new(0));
+    let tablet_calls_clone = Arc::clone(&tablet_calls);
+    mock_tablet
+        .expect_create_session()
+        .times(3)
+        .returning(move |_request| {
+            tablet_calls_clone.fetch_add(1, Ordering::SeqCst);
+            Ok(Response::new(mock_v1::Session {
+                name: "projects/test-project/instances/test-instance/databases/test-db/sessions/s1"
+                    .to_string(),
+                ..Default::default()
+            }))
+        });
+
+    let (tablet_address, tablet_server) = start_mock_with_mtls(mock_tablet).await?;
+    let _tablet_server_guard = AbortOnDrop(tablet_server);
+    let tablet_port = tablet_address
+        .rsplit_once(':')
+        .expect("mock tablet address must include port")
+        .1;
+    // The mock certificate carries only `DNS:localhost` (no IP SAN). With an IP-literal default
+    // endpoint and no explicit override, dialing `localhost:<port>` must stay pinned to the
+    // default IP and reject the certificate before sending the RPC.
+    let routed_hostname_address = format!("localhost:{tablet_port}");
+    let ipv4_default = "https://127.0.0.1:1";
+    let ipv6_default = "https://[::1]:1";
+    let database_name = "projects/test-project/instances/test-instance/databases/test-db";
+
+    let omni_tls = TlsConfig::new()
+        .with_root_certificate_pem(SAMPLE_CA_PEM)
+        .with_client_certificate_pem(SAMPLE_CERT_PEM, SAMPLE_KEY_PEM);
+    let raw_tonic_tls = ClientTlsConfig::new()
+        .ca_certificate(Certificate::from_pem(SAMPLE_CA_PEM))
+        .identity(Identity::from_pem(SAMPLE_CERT_PEM, SAMPLE_KEY_PEM));
+
+    let mut omni_only_config = test_client_config();
+    omni_only_config.extensions.insert(omni_tls.clone());
+
+    let mut factory_built_omni_config = test_client_config();
+    factory_built_omni_config
+        .extensions
+        .insert(omni_tls.clone());
+    factory_built_omni_config.extensions.insert(
+        omni_tls
+            .to_tonic_client_tls_config()
+            .expect("omni mTLS config must convert to ClientTlsConfig"),
+    );
+
+    let mut raw_tonic_config = test_client_config();
+    raw_tonic_config.extensions.insert(raw_tonic_tls.clone());
+
+    let mut raw_tonic_with_domain_config = test_client_config();
+    raw_tonic_with_domain_config
+        .extensions
+        .insert(raw_tonic_tls.clone().domain_name("localhost"));
+
+    let mut empty_omni_with_raw_tonic_config = test_client_config();
+    empty_omni_with_raw_tonic_config
+        .extensions
+        .insert(TlsConfig::new());
+    empty_omni_with_raw_tonic_config
+        .extensions
+        .insert(raw_tonic_tls);
+
+    for (label, default_address, expected_pinned_host, client_config) in [
+        (
+            "TlsConfig without override (IPv4 default)",
+            ipv4_default,
+            "127.0.0.1",
+            omni_only_config.clone(),
+        ),
+        (
+            "TlsConfig + ClientTlsConfig runtime shape (IPv4 default)",
+            ipv4_default,
+            "127.0.0.1",
+            factory_built_omni_config,
+        ),
+        (
+            "raw ClientTlsConfig (IPv4 default)",
+            ipv4_default,
+            "127.0.0.1",
+            raw_tonic_config.clone(),
+        ),
+        (
+            "raw ClientTlsConfig with pre-set domain_name overwritten (IPv4 default)",
+            ipv4_default,
+            "127.0.0.1",
+            raw_tonic_with_domain_config,
+        ),
+        (
+            "empty TlsConfig + custom ClientTlsConfig (IPv4 default)",
+            ipv4_default,
+            "127.0.0.1",
+            empty_omni_with_raw_tonic_config.clone(),
+        ),
+        (
+            "TlsConfig without override (IPv6 default)",
+            ipv6_default,
+            "::1",
+            omni_only_config,
+        ),
+        (
+            "raw ClientTlsConfig (IPv6 default)",
+            ipv6_default,
+            "::1",
+            raw_tonic_config.clone(),
+        ),
+    ] {
+        let default_connection = ServerConnection::new_default(
+            default_address.to_string(),
+            Channel::new_for_test(NoopSpannerStub),
+        );
+        let cache = ConnectionCache::new(default_connection);
+        let connection = cache.get(&routed_hostname_address, &client_config).await?;
+        let error = connection
+            .channel()
+            .inner
+            .create_session()
+            .set_database(database_name)
+            .with_retry_policy(NeverRetry)
+            .send()
+            .await
+            .expect_err("TLS handshake must reject mismatched hostname certificate");
+        let error_chain = collect_error_chain(&error);
+        let error_chain_lowercase = error_chain.to_ascii_lowercase();
+        assert!(
+            error_chain_lowercase.contains("not valid for name")
+                && error_chain_lowercase.contains(expected_pinned_host),
+            "expected certificate name mismatch for pinned host '{expected_pinned_host}' ({label}), got: {error_chain}"
+        );
+        assert_eq!(
+            tablet_calls.load(Ordering::SeqCst),
+            0,
+            "mock tablet must not receive an RPC after certificate verification fails ({label})"
+        );
+    }
+
+    // Control 1: configuring an explicit `domain_name_override("localhost")` allows the IP-default
+    // routed connection to succeed over mTLS.
+    let mut override_config = test_client_config();
+    override_config
+        .extensions
+        .insert(omni_tls.with_domain_name_override("localhost"));
+
+    // Controls 2 & 3: dialing the IP tablet address (`127.0.0.1:<port>`) from a `localhost`
+    // default endpoint with raw `ClientTlsConfig` (alone and alongside an empty `TlsConfig::new()`)
+    // succeeds only when both the custom root CA and mTLS client identity are preserved alongside
+    // the pinned `localhost` server identity.
+    for (expected_calls, default_address, routed_address, client_config) in [
+        (
+            1,
+            ipv4_default,
+            routed_hostname_address.as_str(),
+            override_config,
+        ),
+        (
+            2,
+            "https://localhost:1",
+            tablet_address.as_str(),
+            raw_tonic_config,
+        ),
+        (
+            3,
+            "https://localhost:1",
+            tablet_address.as_str(),
+            empty_omni_with_raw_tonic_config,
+        ),
+    ] {
+        let default_connection = ServerConnection::new_default(
+            default_address.to_string(),
+            Channel::new_for_test(NoopSpannerStub),
+        );
+        let cache = ConnectionCache::new(default_connection);
+        let connection = cache.get(routed_address, &client_config).await?;
+        connection
+            .channel()
+            .inner
+            .create_session()
+            .set_database(database_name)
+            .with_retry_policy(NeverRetry)
+            .send()
+            .await?;
+        assert_eq!(
+            tablet_calls.load(Ordering::SeqCst),
+            expected_calls,
+            "mock tablet must receive the mTLS RPC for control case #{expected_calls}"
+        );
+    }
 
     Ok(())
 }
