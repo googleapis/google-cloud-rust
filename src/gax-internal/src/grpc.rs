@@ -14,6 +14,7 @@
 
 //! Implements the common features of all gRPC-based client.
 
+mod endpoint;
 pub mod from_status;
 mod grpc_helpers;
 #[cfg(google_cloud_unstable_grpc_rust)]
@@ -28,11 +29,11 @@ pub use grpc_rust::{GrpcRustClient, GrpcRustStreaming};
 pub use tracing_attributes::TracingAttributes;
 
 use crate::attempt_interceptor::AttemptInterceptor;
-use crate::universe_domain::DEFAULT_UNIVERSE_DOMAIN;
 use ::tonic::client::Grpc;
 use ::tonic::metadata::MetadataMap;
 use ::tonic::transport::Channel;
 use ::tonic::{Request as TonicRequest, Response as TonicResponse};
+use endpoint::ResolvedEndpoint;
 use from_status::to_gax_error;
 use futures::TryFutureExt;
 use google_cloud_auth::credentials::Credentials;
@@ -576,17 +577,19 @@ impl Client {
         instrumentation: Option<&'static crate::options::InstrumentationClientInfo>,
     ) -> ClientBuilderResult<(InnerClient, Option<TracingAttributes>)> {
         use ::tonic::transport::{Channel, channel::Change};
-        let endpoint = Self::make_endpoint(
-            config.endpoint.clone(),
+        let resolved = endpoint::resolve_endpoint(
+            config.endpoint.as_deref(),
             default_endpoint,
             universe_domain,
+        )?;
+        let endpoint = Self::make_endpoint(
+            &resolved,
             config.grpc_max_header_list_size,
             config
                 .extensions
                 .get::<::tonic::transport::ClientTlsConfig>()
                 .cloned(),
-        )
-        .await?;
+        )?;
         let (channel, tx) = Channel::balance_channel(
             config
                 .grpc_request_buffer_capacity
@@ -597,53 +600,21 @@ impl Client {
             let _ = tx.send(Change::Insert(i, endpoint.clone())).await;
         }
 
-        let default_uri = default_endpoint
-            .parse::<::tonic::transport::Uri>()
-            .map_err(BuilderError::transport)?;
-        let default_host = default_uri.host().unwrap_or("").to_string();
-
-        let uri = endpoint.uri();
-        let host = uri.host().unwrap_or("").to_string();
-        let port = uri.port_u16().or_else(|| match uri.scheme_str() {
-            Some("https") => Some(443),
-            Some("http") => Some(80),
-            _ => None,
-        });
-
-        let attrs = TracingAttributes {
-            server_address: host,
-            server_port: port.map(|p| p as i64),
-            url_domain: default_host.clone(),
-            instrumentation,
-        };
-
+        let tracing_attributes =
+            tracing_enabled.then(|| resolved.tracing_attributes(instrumentation));
         let inner_client = InnerClient::new(channel).max_decoding_message_size(usize::MAX);
-        if tracing_enabled {
-            Ok((inner_client, Some(attrs)))
-        } else {
-            Ok((inner_client, None))
-        }
+        Ok((inner_client, tracing_attributes))
     }
 
-    async fn make_endpoint(
-        endpoint: Option<String>,
-        default_endpoint: &str,
-        universe_domain: &str,
+    fn make_endpoint(
+        resolved: &ResolvedEndpoint,
         grpc_max_header_list_size: Option<u32>,
         tls_config: Option<::tonic::transport::ClientTlsConfig>,
     ) -> ClientBuilderResult<::tonic::transport::Endpoint> {
         use ::tonic::transport::{ClientTlsConfig, Endpoint};
 
-        let service_endpoint = default_endpoint.replace(DEFAULT_UNIVERSE_DOMAIN, universe_domain);
-        let origin = crate::host::origin(endpoint.as_deref(), default_endpoint, universe_domain)
-            .map_err(|e| e.client_builder())?;
-        let target_endpoint = endpoint.unwrap_or(service_endpoint);
-        let endpoint = Endpoint::from_shared(target_endpoint).map_err(BuilderError::transport)?;
-        let endpoint = if endpoint
-            .uri()
-            .scheme()
-            .is_some_and(|s| s == &http::uri::Scheme::HTTPS)
-        {
+        let endpoint = Endpoint::from(resolved.target.clone());
+        let endpoint = if resolved.use_tls {
             let tls_config =
                 tls_config.unwrap_or_else(|| ClientTlsConfig::new().with_enabled_roots());
             endpoint
@@ -656,7 +627,9 @@ impl Client {
         } else {
             endpoint
         };
-        let mut endpoint = endpoint.origin(origin).concurrency_limit(100);
+        let mut endpoint = endpoint
+            .origin(resolved.origin.clone())
+            .concurrency_limit(100);
         if let Some(limit) = grpc_max_header_list_size {
             endpoint = endpoint.http2_max_header_list_size(limit);
         }
@@ -695,45 +668,20 @@ where
 mod tests {
     use super::*;
     use crate::options::InstrumentationClientInfo;
+    use crate::universe_domain::DEFAULT_UNIVERSE_DOMAIN;
     use ::tonic::transport::ClientTlsConfig;
-    use test_case::test_case;
 
     type TestResult = anyhow::Result<()>;
 
-    #[tokio::test]
-    #[test_case(None, DEFAULT_UNIVERSE_DOMAIN, "https://test.googleapis.com/"; "default GDU")]
-    #[test_case(None, "my-custom-universe.com", "https://test.my-custom-universe.com/"; "default custom universe domain")]
-    #[test_case(Some("https://test.googleapis.com/"), DEFAULT_UNIVERSE_DOMAIN, "https://test.googleapis.com/"; "GDU override")]
-    #[test_case(Some("https://another-custom-universe.com/"), "my-custom-universe.com", "https://another-custom-universe.com/"; "custom endpoint override with universe domain")]
-    #[test_case(Some("https://test.us-central1.rep.googleapis.com/"), "my-custom-universe.com", "https://test.us-central1.rep.googleapis.com/"; "regional endpoint with universe domain")]
-    #[test_case(Some("http://www.my-custom-universe.com/"), "my-custom-universe.com", "http://www.my-custom-universe.com/"; "global custom universe")]
-    #[test_case(Some("http://private.my-custom-universe.com/"), "my-custom-universe.com", "http://private.my-custom-universe.com/"; "VPC-SC private custom universe")]
-    #[test_case(Some("http://restricted.my-custom-universe.com/"), "my-custom-universe.com", "http://restricted.my-custom-universe.com/"; "VPC-SC restricted custom universe")]
-    #[test_case(Some("http://test-my-private-ep.p.my-custom-universe.com/"), "my-custom-universe.com", "http://test-my-private-ep.p.my-custom-universe.com/"; "PSC custom endpoint custom universe")]
-    #[test_case(Some("https://us-central1-test.my-custom-universe.com/"), "my-custom-universe.com", "https://us-central1-test.my-custom-universe.com/"; "locational custom universe")]
-    #[test_case(Some("https://us-central1-test.googleapis.com/"), "my-custom-universe.com", "https://us-central1-test.googleapis.com/"; "locational endpoint with universe domain")]
-    #[test_case(Some("https://us-central1-test.googleapis.com/"), DEFAULT_UNIVERSE_DOMAIN, "https://us-central1-test.googleapis.com/"; "locational GDU")]
-    #[test_case(Some("https://test.us-central1.rep.my-custom-universe.com/"), "my-custom-universe.com", "https://test.us-central1.rep.my-custom-universe.com/"; "regional custom universe")]
-    #[test_case(Some("https://test.us-central1.rep.googleapis.com/"), DEFAULT_UNIVERSE_DOMAIN, "https://test.us-central1.rep.googleapis.com/"; "regional GDU")]
-
-    async fn make_endpoint_with_universe_domain(
-        endpoint_override: Option<&str>,
-        universe_domain: &str,
-        expected_uri: &str,
-    ) -> TestResult {
-        let default_endpoint = "https://test.googleapis.com";
-        let endpoint = Client::make_endpoint(
-            endpoint_override.map(String::from),
-            default_endpoint,
-            universe_domain,
-            None,
-            None,
-        )
-        .await?;
-
-        assert_eq!(endpoint.uri().to_string(), expected_uri);
-
-        Ok(())
+    /// Resolves the `endpoint` override and builds the Tonic endpoint for it.
+    fn make_test_endpoint(
+        endpoint: &str,
+        tls_config: Option<ClientTlsConfig>,
+    ) -> ClientBuilderResult<::tonic::transport::Endpoint> {
+        let default_endpoint = "https://default.endpoint.com";
+        let resolved =
+            endpoint::resolve_endpoint(Some(endpoint), default_endpoint, DEFAULT_UNIVERSE_DOMAIN)?;
+        Client::make_endpoint(&resolved, None, tls_config)
     }
 
     #[tokio::test]
@@ -767,17 +715,9 @@ mod tests {
         // but this verifies the method exists and runs.
     }
 
-    #[tokio::test]
-    async fn make_endpoint_with_custom_tls_config() -> TestResult {
-        let custom_tls = ClientTlsConfig::new().domain_name("custom.domain");
-        let endpoint = Client::make_endpoint(
-            Some("https://custom.endpoint.com:15000".to_string()),
-            "https://default.endpoint.com",
-            DEFAULT_UNIVERSE_DOMAIN,
-            None,
-            Some(custom_tls),
-        )
-        .await?;
+    #[test]
+    fn make_endpoint_with_default_tls_config() -> TestResult {
+        let endpoint = make_test_endpoint("https://custom.endpoint.com:15000", None)?;
         assert_eq!(
             endpoint.uri().to_string(),
             "https://custom.endpoint.com:15000/"
@@ -785,33 +725,30 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test]
-    async fn make_endpoint_plaintext_with_tls_config_fails() {
+    #[test]
+    fn make_endpoint_with_custom_tls_config() -> TestResult {
         let custom_tls = ClientTlsConfig::new().domain_name("custom.domain");
-        let result = Client::make_endpoint(
-            Some("http://localhost:15000".to_string()),
-            "https://default.endpoint.com",
-            DEFAULT_UNIVERSE_DOMAIN,
-            None,
-            Some(custom_tls),
-        )
-        .await;
+        let endpoint = make_test_endpoint("https://custom.endpoint.com:15000", Some(custom_tls))?;
+        assert_eq!(
+            endpoint.uri().to_string(),
+            "https://custom.endpoint.com:15000/"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn make_endpoint_plaintext_with_tls_config_fails() {
+        let custom_tls = ClientTlsConfig::new().domain_name("custom.domain");
+        let result = make_test_endpoint("http://localhost:15000", Some(custom_tls));
         assert!(
             result.is_err(),
             "expected error when combining plaintext endpoint with TLS configuration"
         );
     }
 
-    #[tokio::test]
-    async fn make_endpoint_plaintext_without_tls_config_succeeds() -> TestResult {
-        let endpoint = Client::make_endpoint(
-            Some("http://localhost:15000".to_string()),
-            "https://default.endpoint.com",
-            DEFAULT_UNIVERSE_DOMAIN,
-            None,
-            None,
-        )
-        .await?;
+    #[test]
+    fn make_endpoint_plaintext_without_tls_config_succeeds() -> TestResult {
+        let endpoint = make_test_endpoint("http://localhost:15000", None)?;
         assert_eq!(endpoint.uri().to_string(), "http://localhost:15000/");
         Ok(())
     }
