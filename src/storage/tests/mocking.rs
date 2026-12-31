@@ -474,7 +474,7 @@ mod tests {
         manual_session
             .expect_finalize()
             .times(1)
-            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0x1111_2222))
+            .withf(|req, _| req == &FinalizeSessionRequest::new().with_expected_crc32c(0x1111_2222))
             .return_once(|_, _| Ok(Object::new()));
 
         let mut managed_session = MockParallelUploadSession::new();
@@ -488,7 +488,7 @@ mod tests {
         managed_session
             .expect_finalize()
             .times(1)
-            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0))
+            .withf(|req, _| req == &FinalizeSessionRequest::new().with_expected_crc32c(0))
             .return_once(|_, _| Ok(Object::new().set_name("obj")));
 
         let mut mock_storage = MockStorage::new();
@@ -504,14 +504,14 @@ mod tests {
         let client = gcs::client::Storage::from_stub(mock_storage);
         let session = client
             .parallel_upload("projects/_/buckets/my-bucket", "my-object")
-            .set_expected_crc32c(0x1111_2222)
+            .with_expected_crc32c(0x1111_2222)
             .create_session()
             .await?;
         let _ = session.finalize().send().await?;
 
         let obj = client
             .parallel_upload("projects/_/buckets/my-bucket", "my-object")
-            .set_expected_crc32c(0)
+            .with_expected_crc32c(0)
             .send(b"hello")
             .await?;
         assert_eq!(obj.name, "obj");

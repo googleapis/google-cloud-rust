@@ -113,23 +113,6 @@ impl<S> ParallelUpload<S> {
         self
     }
 
-    /// Sets the expected CRC32C checksum for the complete object.
-    ///
-    /// Finalization fails before sending the RPC if the checksum computed from
-    /// the uploaded segments does not match this value. Applies to both
-    /// [`send`][Self::send] and [`create_session`][Self::create_session].
-    ///
-    /// Unlike [`WriteObject::with_known_crc32c`][crate::builder::storage::WriteObject::with_known_crc32c],
-    /// this does not skip computing the checksum in the client library. The
-    /// library always computes it and compares the result with this value.
-    ///
-    /// When using [`create_session`][Self::create_session], set this value before
-    /// creating the session. It cannot be changed afterwards.
-    pub fn set_expected_crc32c(mut self, v: u32) -> Self {
-        self.expected_crc32c = Some(v);
-        self
-    }
-
     /// Sets the customer-supplied AES-256 encryption key for this object.
     pub fn set_key(mut self, v: KeyAes256) -> Self {
         self.request.params = Some(v.into());
@@ -195,6 +178,23 @@ impl<S> ParallelUpload<S> {
     /// Enables or disables hedging for segment uploads.
     pub fn with_enable_hedging(mut self, enable_hedging: bool) -> Self {
         self.enable_hedging = enable_hedging;
+        self
+    }
+
+    /// Configures the expected CRC32C checksum for the complete object.
+    ///
+    /// Unlike [`WriteObject::with_known_crc32c`][known], this option keeps
+    /// client-side checksum computation enabled. The client compares the CRC32C
+    /// computed from the uploaded segments with this value. If they differ,
+    /// finalization fails before the client sends the finalize RPC.
+    ///
+    /// Set this option before calling [`send`][Self::send] or
+    /// [`create_session`][Self::create_session]. The expected checksum cannot
+    /// be changed after session creation.
+    ///
+    /// [known]: crate::builder::storage::WriteObject::with_known_crc32c
+    pub fn with_expected_crc32c(mut self, v: u32) -> Self {
+        self.expected_crc32c = Some(v);
         self
     }
 
@@ -342,7 +342,6 @@ mod tests {
             )]))
             .set_custom_time(custom_time)
             .set_event_based_hold(true)
-            .set_expected_crc32c(0x1234_5678)
             .set_key(key)
             .set_kms_key(
                 "projects/test-project/locations/us-central1/keyRings/test-ring/cryptoKeys/test-key",
@@ -394,6 +393,7 @@ mod tests {
         builder
             .with_max_concurrency(8)
             .with_enable_hedging(true)
+            .with_expected_crc32c(0x1234_5678)
             .with_user_agent("test-agent")
             .with_quota_project("override-project")
             .with_retry_policy(MockRetryPolicy::new())
@@ -437,11 +437,9 @@ mod tests {
             builder.request.preferred_segment_size_bytes,
             64 * 1024 * 1024
         );
-        assert_eq!(builder.expected_crc32c, Some(0x1234_5678));
 
         let want_resource = want_test_object(custom_time, retain_until);
         assert_eq!(builder.request.resource, Some(want_resource));
-        assert_eq!(builder.set_expected_crc32c(0).expected_crc32c, Some(0));
         Ok(())
     }
 
@@ -482,7 +480,9 @@ mod tests {
             Some(1)
         );
         assert!(builder.enable_hedging);
+        assert_eq!(builder.expected_crc32c, Some(0x1234_5678));
         assert_test_options(&builder.options);
+        assert_eq!(builder.with_expected_crc32c(0).expected_crc32c, Some(0));
 
         Ok(())
     }
@@ -503,7 +503,7 @@ mod tests {
         session_mock
             .expect_finalize()
             .times(1)
-            .withf(|req, _| req == &FinalizeSessionRequest::new().set_expected_crc32c(0x1234_5678))
+            .withf(|req, _| req == &FinalizeSessionRequest::new().with_expected_crc32c(0x1234_5678))
             .returning(|_, got_options| {
                 assert_test_options(&got_options);
                 Ok(crate::model::Object::new())

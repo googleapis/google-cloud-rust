@@ -192,8 +192,8 @@ impl FinalizeSessionRequest {
         Self::default()
     }
 
-    /// Sets the expected CRC32C checksum for the complete object.
-    pub fn set_expected_crc32c(mut self, v: u32) -> Self {
+    /// Configures the expected CRC32C for the client to check before finalization.
+    pub fn with_expected_crc32c(mut self, v: u32) -> Self {
         self.expected_crc32c = Some(v);
         self
     }
@@ -323,11 +323,11 @@ mod tests {
         assert_eq!(finalize_req.clone(), FinalizeSessionRequest::default());
         assert!(format!("{finalize_req:?}").contains("FinalizeSessionRequest"));
 
-        let finalize_zero = FinalizeSessionRequest::new().set_expected_crc32c(0);
+        let finalize_zero = FinalizeSessionRequest::new().with_expected_crc32c(0);
         assert_eq!(finalize_zero.expected_crc32c, Some(0));
         assert_ne!(finalize_zero, FinalizeSessionRequest::default());
 
-        let finalize_with_crc = FinalizeSessionRequest::new().set_expected_crc32c(42);
+        let finalize_with_crc = FinalizeSessionRequest::new().with_expected_crc32c(42);
         assert_eq!(finalize_with_crc.expected_crc32c, Some(42));
         assert_eq!(finalize_with_crc.clone(), finalize_with_crc);
 

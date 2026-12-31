@@ -164,7 +164,7 @@ where
     /// creation fails, if the service returns a zero segment size, if the
     /// payload requires more than `i32::MAX` segments, if any segment upload
     /// fails, if the uploaded data does not match the checksum set via
-    /// [`set_expected_crc32c`][Self::set_expected_crc32c], or if finalization
+    /// [`with_expected_crc32c`][Self::with_expected_crc32c], or if finalization
     /// fails.
     pub fn send<P>(self, payload: P) -> impl Future<Output = Result<Object>> + Send + 'static
     where
@@ -2007,7 +2007,7 @@ mod tests {
         let client = storage_over_transport(mock);
         let obj = client
             .parallel_upload(BUCKET, OBJECT)
-            .set_expected_crc32c(full_crc)
+            .with_expected_crc32c(full_crc)
             .send(payload)
             .await?;
         assert_eq!(obj.size, payload.len() as i64);
@@ -2048,7 +2048,7 @@ mod tests {
         let client = storage_over_transport(mock);
         let err = client
             .parallel_upload(BUCKET, OBJECT)
-            .set_expected_crc32c(expected_crc)
+            .with_expected_crc32c(expected_crc)
             .send(payload)
             .await
             .unwrap_err();
@@ -2087,7 +2087,7 @@ mod tests {
         let client = storage_over_transport(mock);
         let err = client
             .parallel_upload(BUCKET, OBJECT)
-            .set_expected_crc32c(full_crc)
+            .with_expected_crc32c(full_crc)
             .send(payload)
             .await
             .unwrap_err();

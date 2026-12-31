@@ -1564,7 +1564,7 @@ mod tests {
         let transport = transport(mock, SESSION, &segments);
         let got = transport
             .finalize(
-                FinalizeSessionRequest::new().set_expected_crc32c(expected_crc),
+                FinalizeSessionRequest::new().with_expected_crc32c(expected_crc),
                 test_options(),
             )
             .await?;
@@ -1606,7 +1606,7 @@ mod tests {
         let transport = transport(mock, SESSION, segments);
         let err = transport
             .finalize(
-                FinalizeSessionRequest::new().set_expected_crc32c(expected_crc),
+                FinalizeSessionRequest::new().with_expected_crc32c(expected_crc),
                 test_options(),
             )
             .await

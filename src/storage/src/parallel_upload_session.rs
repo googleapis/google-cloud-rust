@@ -309,7 +309,7 @@ mod tests {
         mock.expect_finalize()
             .times(1)
             .withf(move |req, _| {
-                req == &FinalizeSessionRequest::new().set_expected_crc32c(expected_crc)
+                req == &FinalizeSessionRequest::new().with_expected_crc32c(expected_crc)
             })
             .returning(|_, _| Ok(Object::new()));
 
