@@ -600,6 +600,7 @@ mod tests {
     use super::{Storage, StorageInner};
     use crate::csek_test_helpers::{
         TEST_CSEK_KEY, assert_debug_omits_key, assert_span_request_omits_key,
+        assert_telemetry_omits_key,
     };
     use crate::model_ext::KeyAes256;
     use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
@@ -736,13 +737,15 @@ mod tests {
 
         // Assert
         let captured = TestLayer::capture(&guard);
+        let events = TestLayer::capture_events(&guard);
         check_debug_log(&captured, "read_object");
-        check_debug_event(&TestLayer::capture_events(&guard), "return");
+        check_debug_event(&events, "return");
         let span = captured
             .iter()
             .find(|s| s.name == "read_object")
             .unwrap_or_else(|| panic!("missing `read_object` span in capture: {captured:#?}"));
         assert_span_request_omits_key(span);
+        assert_telemetry_omits_key(&captured, &events);
 
         assert_debug_omits_key(&response);
         Ok(())
@@ -1508,9 +1511,7 @@ mod tests {
     #[cfg(google_cloud_unstable_storage_bidi)]
     #[tokio::test]
     async fn appendable_object_tracing_formats_csek() -> anyhow::Result<()> {
-        use crate::csek_test_helpers::{
-            assert_error_omits_key, assert_telemetry_omits_key, default_debug_targets,
-        };
+        use crate::csek_test_helpers::{assert_error_omits_key, default_debug_targets};
         use crate::model::{CommonObjectRequestParams, Object, WriteObjectSpec};
         use crate::model_ext::{OpenAppendableObjectRequest, ReopenAppendableObjectRequest};
         use crate::storage::bidi_write::MAX_WRITE_CHUNK_SIZE;

@@ -20,7 +20,7 @@ use base64::{
     Engine,
     prelude::{BASE64_STANDARD, BASE64_STANDARD_NO_PAD, BASE64_URL_SAFE, BASE64_URL_SAFE_NO_PAD},
 };
-use google_cloud_test_utils::test_layer::{AttributeValue, TestLayer};
+use google_cloud_test_utils::test_layer::{AttributeValue, TestLayer, TestLayerGuard};
 use tracing_subscriber::filter::LevelFilter;
 
 #[test]
@@ -188,38 +188,72 @@ fn assert_recorded_key_panics(source: &str, field: &str, emit: impl FnOnce()) {
 fn assert_error_omits_key_checks_display_and_debug() {
     struct DualFormatError {
         display: String,
+        alt_display: String,
         debug: String,
+        alt_debug: String,
     }
     impl std::fmt::Display for DualFormatError {
         fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.write_str(&self.display)
+            f.write_str(if f.alternate() {
+                &self.alt_display
+            } else {
+                &self.display
+            })
         }
     }
     impl std::fmt::Debug for DualFormatError {
         fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.write_str(&self.debug)
+            f.write_str(if f.alternate() {
+                &self.alt_debug
+            } else {
+                &self.debug
+            })
         }
     }
 
     // Arrange
     let encoded = BASE64_STANDARD.encode(TEST_CSEK_KEY);
-    let ok_err = DualFormatError {
+    let ok_err = || DualFormatError {
         display: "request failed".into(),
+        alt_display: "request failed: inner cause".into(),
         debug: "DualFormatError { code: 404 }".into(),
+        alt_debug: "DualFormatError {\n    code: 404,\n}".into(),
     };
-    let display_key_err = DualFormatError {
-        display: format!("key={encoded}"),
-        debug: "DualFormatError { code: 404 }".into(),
-    };
-    let debug_key_err = DualFormatError {
-        display: "request failed".into(),
-        debug: format!("DualFormatError {{ key: \"{encoded}\" }}"),
-    };
+    let cases = [
+        (
+            "Display",
+            DualFormatError {
+                display: format!("key={encoded}"),
+                ..ok_err()
+            },
+        ),
+        (
+            "alternate Display",
+            DualFormatError {
+                alt_display: format!("request failed: key={encoded}"),
+                ..ok_err()
+            },
+        ),
+        (
+            "Debug",
+            DualFormatError {
+                debug: format!("DualFormatError {{ key: \"{encoded}\" }}"),
+                ..ok_err()
+            },
+        ),
+        (
+            "alternate Debug",
+            DualFormatError {
+                alt_debug: format!("DualFormatError {{\n    key: \"{encoded}\",\n}}"),
+                ..ok_err()
+            },
+        ),
+    ];
 
     // Act & Assert
-    assert_error_omits_key(&ok_err);
+    assert_error_omits_key(&ok_err());
 
-    for (label, err) in [("Display", display_key_err), ("Debug", debug_key_err)] {
+    for (label, err) in cases {
         let panic = std::panic::catch_unwind(|| assert_error_omits_key(&err))
             .expect_err("assert_error_omits_key should panic");
         let msg = panic
@@ -231,6 +265,22 @@ fn assert_error_omits_key_checks_display_and_debug() {
 
 #[test]
 fn assert_span_request_omits_key_validates_request_field() {
+    #[track_caller]
+    fn assert_request_panics(guard: &TestLayerGuard, expected: &[&str], emit: impl FnOnce()) {
+        emit();
+        let spans = TestLayer::capture(guard);
+        let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            assert_span_request_omits_key(&spans[0])
+        }))
+        .expect_err("assert_span_request_omits_key should panic");
+        let msg = panic
+            .downcast_ref::<String>()
+            .expect("assert_span_request_omits_key should panic with a formatted String");
+        for needle in expected {
+            assert!(msg.contains(needle), "expected `{needle}` in: {msg}");
+        }
+    }
+
     let encoded = BASE64_STANDARD.encode(TEST_CSEK_KEY);
     let guard = TestLayer::initialize_with_filter(default_debug_targets());
 
@@ -243,53 +293,28 @@ fn assert_span_request_omits_key_validates_request_field() {
     assert_span_request_omits_key(&spans[0]);
 
     // 2. Missing `request` field panics.
-    let _span = tracing::debug_span!("missing_request_span");
-    let spans = TestLayer::capture(&guard);
-    let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        assert_span_request_omits_key(&spans[0])
-    }))
-    .expect_err("missing request field should panic");
-    let msg = panic
-        .downcast_ref::<String>()
-        .expect("missing request field should panic with a formatted String");
-    assert!(msg.contains("missing string `request` field"), "{msg}");
-    assert!(msg.contains("missing_request_span"), "{msg}");
+    assert_request_panics(
+        &guard,
+        &["missing string `request` field", "missing_request_span"],
+        || {
+            let _span = tracing::debug_span!("missing_request_span");
+        },
+    );
 
     // 3. Non-string `request` field panics.
-    let _span = tracing::debug_span!("non_string_request_span", request = 42_i64);
-    let spans = TestLayer::capture(&guard);
-    let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        assert_span_request_omits_key(&spans[0])
-    }))
-    .expect_err("non-string request field should panic");
-    let msg = panic
-        .downcast_ref::<String>()
-        .expect("non-string request field should panic with a formatted String");
-    assert!(msg.contains("missing string `request` field"), "{msg}");
+    assert_request_panics(&guard, &["missing string `request` field"], || {
+        let _span = tracing::debug_span!("non_string_request_span", request = 42_i64);
+    });
 
     // 4. Key present in `request` panics even when the placeholder is present.
     let with_key =
         format!("Request {{ encryption_key_bytes: \"[censored]\", extra: \"{encoded}\" }}");
-    let _span = tracing::debug_span!("key_in_request_span", request = %with_key);
-    let spans = TestLayer::capture(&guard);
-    let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        assert_span_request_omits_key(&spans[0])
-    }))
-    .expect_err("key in request field should panic");
-    let msg = panic
-        .downcast_ref::<String>()
-        .expect("key in request field should panic with a formatted String");
-    assert!(msg.contains("key substring"), "{msg}");
+    assert_request_panics(&guard, &["key substring"], || {
+        let _span = tracing::debug_span!("key_in_request_span", request = %with_key);
+    });
 
     // 5. Missing placeholder panics.
-    let _span = tracing::debug_span!("no_placeholder_span", request = "Request {}");
-    let spans = TestLayer::capture(&guard);
-    let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        assert_span_request_omits_key(&spans[0])
-    }))
-    .expect_err("missing placeholder should panic");
-    let msg = panic
-        .downcast_ref::<String>()
-        .expect("missing placeholder should panic with a formatted String");
-    assert!(msg.contains("Request {}"), "{msg}");
+    assert_request_panics(&guard, &["Request {}"], || {
+        let _span = tracing::debug_span!("no_placeholder_span", request = "Request {}");
+    });
 }
