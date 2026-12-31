@@ -589,8 +589,7 @@ impl Client {
                 .extensions
                 .get::<::tonic::transport::ClientTlsConfig>()
                 .cloned(),
-        )
-        .await?;
+        )?;
         let (channel, tx) = Channel::balance_channel(
             config
                 .grpc_request_buffer_capacity
@@ -607,7 +606,7 @@ impl Client {
         Ok((inner_client, tracing_attributes))
     }
 
-    async fn make_endpoint(
+    fn make_endpoint(
         resolved: &ResolvedEndpoint,
         grpc_max_header_list_size: Option<u32>,
         tls_config: Option<::tonic::transport::ClientTlsConfig>,
@@ -675,14 +674,14 @@ mod tests {
     type TestResult = anyhow::Result<()>;
 
     /// Resolves the `endpoint` override and builds the Tonic endpoint for it.
-    async fn make_test_endpoint(
+    fn make_test_endpoint(
         endpoint: &str,
         tls_config: Option<ClientTlsConfig>,
     ) -> ClientBuilderResult<::tonic::transport::Endpoint> {
         let default_endpoint = "https://default.endpoint.com";
         let resolved =
             endpoint::resolve_endpoint(Some(endpoint), default_endpoint, DEFAULT_UNIVERSE_DOMAIN)?;
-        Client::make_endpoint(&resolved, None, tls_config).await
+        Client::make_endpoint(&resolved, None, tls_config)
     }
 
     #[tokio::test]
@@ -716,11 +715,9 @@ mod tests {
         // but this verifies the method exists and runs.
     }
 
-    #[tokio::test]
-    async fn make_endpoint_with_custom_tls_config() -> TestResult {
-        let custom_tls = ClientTlsConfig::new().domain_name("custom.domain");
-        let endpoint =
-            make_test_endpoint("https://custom.endpoint.com:15000", Some(custom_tls)).await?;
+    #[test]
+    fn make_endpoint_with_default_tls_config() -> TestResult {
+        let endpoint = make_test_endpoint("https://custom.endpoint.com:15000", None)?;
         assert_eq!(
             endpoint.uri().to_string(),
             "https://custom.endpoint.com:15000/"
@@ -728,19 +725,30 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test]
-    async fn make_endpoint_plaintext_with_tls_config_fails() {
+    #[test]
+    fn make_endpoint_with_custom_tls_config() -> TestResult {
         let custom_tls = ClientTlsConfig::new().domain_name("custom.domain");
-        let result = make_test_endpoint("http://localhost:15000", Some(custom_tls)).await;
+        let endpoint = make_test_endpoint("https://custom.endpoint.com:15000", Some(custom_tls))?;
+        assert_eq!(
+            endpoint.uri().to_string(),
+            "https://custom.endpoint.com:15000/"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn make_endpoint_plaintext_with_tls_config_fails() {
+        let custom_tls = ClientTlsConfig::new().domain_name("custom.domain");
+        let result = make_test_endpoint("http://localhost:15000", Some(custom_tls));
         assert!(
             result.is_err(),
             "expected error when combining plaintext endpoint with TLS configuration"
         );
     }
 
-    #[tokio::test]
-    async fn make_endpoint_plaintext_without_tls_config_succeeds() -> TestResult {
-        let endpoint = make_test_endpoint("http://localhost:15000", None).await?;
+    #[test]
+    fn make_endpoint_plaintext_without_tls_config_succeeds() -> TestResult {
+        let endpoint = make_test_endpoint("http://localhost:15000", None)?;
         assert_eq!(endpoint.uri().to_string(), "http://localhost:15000/");
         Ok(())
     }
