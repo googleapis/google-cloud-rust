@@ -598,7 +598,10 @@ impl super::stub::Storage for Storage {
 #[cfg(test)]
 mod tests {
     use super::{Storage, StorageInner};
-    use crate::csek_test_helpers::{TEST_CSEK_KEY, assert_debug_omits_key, assert_key_absent};
+    use crate::csek_test_helpers::{
+        TEST_CSEK_KEY, assert_debug_omits_key, assert_span_request_omits_key,
+        assert_telemetry_omits_key,
+    };
     use crate::model_ext::KeyAes256;
     use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
     use google_cloud_test_utils::test_layer::AttributeValue;
@@ -734,22 +737,15 @@ mod tests {
 
         // Assert
         let captured = TestLayer::capture(&guard);
+        let events = TestLayer::capture_events(&guard);
         check_debug_log(&captured, "read_object");
-        check_debug_event(&TestLayer::capture_events(&guard), "return");
+        check_debug_event(&events, "return");
         let span = captured
             .iter()
             .find(|s| s.name == "read_object")
             .unwrap_or_else(|| panic!("missing `read_object` span in capture: {captured:#?}"));
-        let request = span
-            .attributes
-            .get("request")
-            .and_then(AttributeValue::as_string)
-            .unwrap_or_else(|| panic!("missing string `request` attribute in span: {span:#?}"));
-        assert_key_absent(&request);
-        assert!(
-            request.contains("encryption_key_bytes: \"[censored]\""),
-            "{request}"
-        );
+        assert_span_request_omits_key(span);
+        assert_telemetry_omits_key(&captured, &events);
 
         assert_debug_omits_key(&response);
         Ok(())
@@ -825,6 +821,64 @@ mod tests {
         check_debug_event(&TestLayer::capture_events(&guard), "error");
 
         client_request_span(&captured, "write_object", "404", "http");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn write_object_success() -> anyhow::Result<()> {
+        // Arrange
+        let body = serde_json::json!({
+            "name": "test-object",
+            "bucket": "test-bucket",
+            "generation": "123456",
+        });
+        let want = crate::model::Object::from(
+            serde_json::from_value::<crate::storage::v1::Object>(body.clone())?,
+        );
+        let server = Server::run();
+        server.expect(
+            Expectation::matching(all_of![
+                request::method_path("POST", "/upload/storage/v1/b/test-bucket/o"),
+                request::query(url_decoded(contains(("uploadType", "multipart")))),
+            ])
+            .times(2)
+            .respond_with(
+                httptest::responders::json_encoded(body)
+                    .append_header("content-type", "application/json"),
+            ),
+        );
+
+        let client = crate::client::Storage::builder()
+            .with_endpoint(format!("http://{}", server.addr()))
+            .with_credentials(Anonymous::new().build())
+            .with_tracing()
+            .build()
+            .await?;
+        let guard = TestLayer::initialize();
+
+        // Act & Assert
+        let got = client
+            .write_object("projects/_/buckets/test-bucket", "test-object", "payload")
+            .send_buffered()
+            .await?;
+        assert_eq!(got, want);
+        let captured = TestLayer::capture(&guard);
+        check_debug_log(&captured, "write_object_buffered");
+        check_debug_event(&TestLayer::capture_events(&guard), "return");
+
+        let got = client
+            .write_object("projects/_/buckets/test-bucket", "test-object", "payload")
+            .send_unbuffered()
+            .await?;
+        assert_eq!(got, want);
+        let captured = TestLayer::capture(&guard);
+        assert!(
+            !captured.iter().any(|s| s.name == "write_object_buffered"),
+            "previous call span should have been drained: {captured:#?}"
+        );
+        check_debug_log(&captured, "write_object_unbuffered");
+        check_debug_event(&TestLayer::capture_events(&guard), "return");
 
         Ok(())
     }
@@ -1457,7 +1511,7 @@ mod tests {
     #[cfg(google_cloud_unstable_storage_bidi)]
     #[tokio::test]
     async fn appendable_object_tracing_formats_csek() -> anyhow::Result<()> {
-        use crate::csek_test_helpers::{assert_telemetry_omits_key, default_debug_targets};
+        use crate::csek_test_helpers::{assert_error_omits_key, default_debug_targets};
         use crate::model::{CommonObjectRequestParams, Object, WriteObjectSpec};
         use crate::model_ext::{OpenAppendableObjectRequest, ReopenAppendableObjectRequest};
         use crate::storage::bidi_write::MAX_WRITE_CHUNK_SIZE;
@@ -1506,12 +1560,6 @@ mod tests {
         }
 
         #[track_caller]
-        fn check_error_omits_key(err: &crate::Error) {
-            assert_key_absent(&format!("{err}"));
-            assert_key_absent(&format!("{err:?}"));
-        }
-
-        #[track_caller]
         fn check_call_telemetry(
             guard: &TestLayerGuard,
             span_name: &'static str,
@@ -1528,18 +1576,7 @@ mod tests {
                 1,
                 "expected one `{span_name}` span: {spans:#?}"
             );
-            let span = matching_spans[0];
-            let request = span
-                .attributes
-                .get("request")
-                .and_then(AttributeValue::as_str)
-                .unwrap_or_else(|| {
-                    panic!("expected string `request` field on `{span_name}` span: {span:#?}")
-                });
-            assert!(
-                request.contains("encryption_key_bytes: \"[censored]\""),
-                "{request}"
-            );
+            assert_span_request_omits_key(matching_spans[0]);
 
             assert_telemetry_omits_key(&spans, &events);
             assert_telemetry_omits_payload(&spans, &events, PAYLOAD_SENTINEL);
@@ -1621,7 +1658,7 @@ mod tests {
             .open_appendable_object(open_req.clone(), options.clone())
             .await
             .unwrap_err();
-        check_error_omits_key(&err);
+        assert_error_omits_key(&err);
         check_call_telemetry(&guard, "open_appendable_object", "error");
 
         let err = transport
@@ -1632,7 +1669,7 @@ mod tests {
             )
             .await
             .unwrap_err();
-        check_error_omits_key(&err);
+        assert_error_omits_key(&err);
         // `open_appendable_object_and_append` shares the
         // `open_appendable_object` span name.
         check_call_telemetry(&guard, "open_appendable_object", "error");
@@ -1641,7 +1678,7 @@ mod tests {
             .reopen_appendable_object(reopen_req.clone(), options.clone())
             .await
             .unwrap_err();
-        check_error_omits_key(&err);
+        assert_error_omits_key(&err);
         check_call_telemetry(&guard, "reopen_appendable_object", "error");
 
         // Exercise the success paths across open, open-and-append, append, and
