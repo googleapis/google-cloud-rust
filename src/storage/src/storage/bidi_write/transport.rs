@@ -470,9 +470,11 @@ mod tests {
 
     #[tokio::test]
     async fn success() -> anyhow::Result<()> {
+        // Arrange.
         let (tx, mut rx) = mpsc::channel(10);
         let transport = test_transport(tx);
 
+        // Act.
         let handle = tokio::spawn(async move {
             let mut transport = transport;
             transport.append(bytes::Bytes::from("hello")).await.unwrap();
@@ -480,7 +482,8 @@ mod tests {
             transport.finalize().await.unwrap();
         });
 
-        // Assert append.
+        // Assert.
+        // The append carries the data and its checksum.
         let intent = rx.recv().await.unwrap();
         if let UploadIntent::Append(req) = intent {
             assert_eq!(req.write_offset, 0);
@@ -495,7 +498,7 @@ mod tests {
             panic!("expected Append");
         }
 
-        // Assert flush.
+        // Acknowledge the flush before waiting for finalization.
         let intent = rx.recv().await.unwrap();
         if let UploadIntent::Flush(req, sender) = intent {
             assert!(req.flush);
@@ -508,7 +511,7 @@ mod tests {
             panic!("expected Flush");
         }
 
-        // Assert finalize.
+        // Finalization includes the checksum for the whole object.
         let intent = rx.recv().await.unwrap();
         if let UploadIntent::Finalize(req, sender) = intent {
             assert!(req.finish_write);
@@ -544,19 +547,23 @@ mod tests {
 
     #[tokio::test]
     async fn append_error() -> anyhow::Result<()> {
+        // Arrange.
         let (tx, rx) = mpsc::channel(1);
         let mut transport = test_transport(tx);
 
-        // Simulate an early stream closure, e.g. worker dying.
+        // Close the channel before the transport can send any data.
         drop(rx);
-        // Append full 2 MiB to force flush to channel
+
+        // Act.
         let err = transport
             .append(bytes::Bytes::from(vec![1u8; MAX_WRITE_CHUNK_SIZE]))
             .await
             .unwrap_err();
+
+        // Assert.
         assert!(err.is_binding(), "{err:?}");
 
-        // Assert that state was NOT modified due to the error
+        // A failed append must not advance the offset or checksum.
         assert_eq!(transport.write_offset, 0);
         assert_eq!(transport.running_crc32c, Some(0));
 
@@ -565,10 +572,12 @@ mod tests {
 
     #[tokio::test]
     async fn append_without_running_checksum() -> anyhow::Result<()> {
+        // Arrange.
         let (tx, mut rx) = mpsc::channel(1);
         let mut transport = test_transport(tx);
         transport.running_crc32c = None;
 
+        // Act.
         let handle = tokio::spawn(async move {
             transport
                 .append(bytes::Bytes::from(vec![1u8; MAX_WRITE_CHUNK_SIZE]))
@@ -577,6 +586,8 @@ mod tests {
             transport
         });
 
+        // Assert.
+        // The append still reaches the worker without a running checksum.
         let intent = rx.recv().await.unwrap();
         if let UploadIntent::Append(_) = intent {
         } else {
@@ -590,13 +601,15 @@ mod tests {
 
     #[tokio::test]
     async fn append_splits_large_chunks() -> anyhow::Result<()> {
+        // Arrange.
         let (tx, mut rx) = mpsc::channel(10);
         let mut transport = test_transport(tx);
 
-        // Create a payload larger than 2 MiB (e.g. 5 MiB = 5 * 1024 * 1024 bytes)
+        // Two full chunks leave 1 MiB for the flush.
         let large_payload = bytes::Bytes::from(vec![0x42u8; 5 * 1024 * 1024]);
         let expected_total_crc = crc32c::crc32c(&large_payload);
 
+        // Act.
         let handle = tokio::spawn(async move {
             transport.append(large_payload).await.unwrap();
             // Flushing drains the remaining 1 MiB residual
@@ -604,6 +617,7 @@ mod tests {
             transport
         });
 
+        // Assert.
         // First chunk (2 MiB)
         let intent1 = rx.recv().await.unwrap();
         if let UploadIntent::Append(req) = intent1 {
@@ -665,10 +679,15 @@ mod tests {
 
     #[tokio::test]
     async fn append_empty_chunk_noop() -> anyhow::Result<()> {
+        // Arrange.
         let (tx, mut rx) = mpsc::channel(1);
         let mut transport = test_transport(tx);
 
+        // Act.
         transport.append(bytes::Bytes::new()).await?;
+
+        // Assert.
+        // An empty append must not queue an intent.
         assert_eq!(transport.write_offset, 0);
         assert!(rx.try_recv().is_err());
 
@@ -677,11 +696,15 @@ mod tests {
 
     #[tokio::test]
     async fn flush_resource_response() -> anyhow::Result<()> {
+        // Arrange.
         let (tx, mut rx) = mpsc::channel(1);
         let mut transport = test_transport(tx);
 
+        // Act.
         let handle = tokio::spawn(async move { transport.flush().await });
 
+        // Assert.
+        // Use the size from the returned object rather than a persisted size response.
         let intent = rx.recv().await.unwrap();
         if let UploadIntent::Flush(req, sender) = intent {
             assert!(req.flush);
@@ -709,11 +732,15 @@ mod tests {
 
     #[tokio::test]
     async fn flush_missing_status_error() -> anyhow::Result<()> {
+        // Arrange.
         let (tx, mut rx) = mpsc::channel(1);
         let mut transport = test_transport(tx);
 
+        // Act.
         let handle = tokio::spawn(async move { transport.flush().await });
 
+        // Assert.
+        // The worker replies without a write status.
         let intent = rx.recv().await.unwrap();
         if let UploadIntent::Flush(req, sender) = intent {
             assert!(req.flush);
@@ -738,15 +765,18 @@ mod tests {
 
     #[tokio::test]
     async fn close_success() -> anyhow::Result<()> {
+        // Arrange.
         let (tx, mut rx) = mpsc::channel(1);
         let worker_handle = tokio::spawn(async { Ok(()) });
 
         let mut transport = test_transport(tx);
         transport.worker_handle = Some(worker_handle);
 
+        // Act.
         let handle = tokio::spawn(async move { transport.close().await });
 
-        // Assert flush intent triggered by close.
+        // Assert.
+        // Close must flush before returning the persisted size.
         let intent = rx.recv().await.unwrap();
         if let UploadIntent::Flush(req, sender) = intent {
             assert!(req.flush);
@@ -767,6 +797,7 @@ mod tests {
 
     #[tokio::test]
     async fn close_trailing_error() -> anyhow::Result<()> {
+        // Arrange.
         let (tx, mut rx) = mpsc::channel(1);
         let worker_handle =
             tokio::spawn(async { Err(crate::Error::io("trailing metadata EOF error!")) });
@@ -774,9 +805,11 @@ mod tests {
         let mut transport = test_transport(tx);
         transport.worker_handle = Some(worker_handle);
 
+        // Act.
         let handle = tokio::spawn(async move { transport.close().await });
 
-        // Assert flush intent triggered by close.
+        // Assert.
+        // Acknowledge the flush so close can join the failed worker.
         let intent = rx.recv().await.unwrap();
         if let UploadIntent::Flush(req, sender) = intent {
             assert!(req.flush);
@@ -799,12 +832,16 @@ mod tests {
 
     #[tokio::test]
     async fn finalize_without_running_checksum() -> anyhow::Result<()> {
+        // Arrange.
         let (tx, mut rx) = mpsc::channel(1);
         let mut transport = test_transport(tx);
         transport.running_crc32c = None;
 
+        // Act.
         let handle = tokio::spawn(async move { transport.finalize().await });
 
+        // Assert.
+        // Without a running checksum, finalize must omit the object checksums.
         let intent = rx.recv().await.unwrap();
         if let UploadIntent::Finalize(req, sender) = intent {
             assert!(req.object_checksums.is_none());
@@ -872,6 +909,7 @@ mod tests {
 
     #[tokio::test]
     async fn finalize_trailing_error() -> anyhow::Result<()> {
+        // Arrange.
         let (tx, mut rx) = mpsc::channel(1);
         let worker_handle =
             tokio::spawn(async { Err(crate::Error::io("trailing metadata EOF error!")) });
@@ -879,8 +917,11 @@ mod tests {
         let mut transport = test_transport(tx);
         transport.worker_handle = Some(worker_handle);
 
+        // Act.
         let handle = tokio::spawn(async move { transport.finalize().await });
 
+        // Assert.
+        // A finalized resource must not hide the worker error.
         let intent = rx.recv().await.unwrap();
         if let UploadIntent::Finalize(req, sender) = intent {
             assert!(req.flush);
@@ -911,22 +952,22 @@ mod tests {
 
     #[tokio::test]
     async fn finalize_with_coalesced_residual() -> anyhow::Result<()> {
-        // Arrange: Transport with 1 MiB residual in the coalescing buffer.
+        // Arrange.
         let (tx, mut rx) = mpsc::channel(10);
         let mut transport = test_transport(tx);
 
-        // Act: Append partial data (< 2 MiB) and finalize.
+        // Act.
         let handle = tokio::spawn(async move {
-            // Append 1 MiB (< 2 MiB) into coalescing buffer
+            // Buffer less than one full chunk.
             transport
                 .append(bytes::Bytes::from(vec![1u8; ONE_MIB]))
                 .await
                 .unwrap();
-            // Finalize should drain the 1 MiB residual and then send Finalize intent
             transport.finalize().await.unwrap()
         });
 
-        // Assert: First intent is Append for the drained 1 MiB residual.
+        // Assert.
+        // The buffered data must reach the worker before the finalize intent.
         let intent1 = rx.recv().await.unwrap();
         if let UploadIntent::Append(req) = intent1 {
             assert_eq!(req.write_offset, 0);
@@ -934,7 +975,7 @@ mod tests {
             panic!("expected Append intent for residual");
         }
 
-        // Assert: Second intent is Finalize at write_offset 1 MiB.
+        // Finalization starts at the end of the drained chunk.
         let intent2 = rx.recv().await.unwrap();
         if let UploadIntent::Finalize(req, sender) = intent2 {
             assert_eq!(req.write_offset, ONE_MIB as i64);
@@ -959,17 +1000,21 @@ mod tests {
 
     #[tokio::test]
     async fn extract_worker_error() -> anyhow::Result<()> {
+        // Arrange.
         let (tx, rx) = mpsc::channel(1);
         drop(rx); // Close the channel before append to exercise fail-fast error extraction.
         let worker_handle = tokio::spawn(async { Err(crate::Error::io("simulated worker crash")) });
         let mut transport = test_transport(tx);
         transport.worker_handle = Some(worker_handle);
 
+        // Act.
         // Append fails fast when the worker channel is already closed.
         let err = transport
             .append(bytes::Bytes::from(vec![1u8; MAX_WRITE_CHUNK_SIZE]))
             .await
             .unwrap_err();
+
+        // Assert.
         assert!(
             err.to_string().contains("simulated worker crash"),
             "{err:?}"
@@ -979,6 +1024,7 @@ mod tests {
 
     #[tokio::test]
     async fn open_initial_state() -> anyhow::Result<()> {
+        // Arrange.
         let (tx1, rx1) = tokio::sync::mpsc::channel::<TonicResult<BidiWriteObjectResponse>>(5);
         let stream1 = TonicResponse::from(rx1);
 
@@ -1004,8 +1050,10 @@ mod tests {
         };
         tx1.send(Ok(initial_response)).await?;
 
+        // Act.
         let transport = AppendableObjectWriterTransport::new_open(connector, req).await?;
 
+        // Assert.
         assert_eq!(transport.generation(), 987654321);
         assert_eq!(transport.persisted_size(), 0);
         assert_eq!(transport.write_offset, 0);
@@ -1017,21 +1065,27 @@ mod tests {
 
     #[tokio::test]
     async fn open_connect_error() -> anyhow::Result<()> {
+        // Arrange.
         let mut mock = MockTestClient::new();
         mock.expect_start()
             .return_once(move |_, _, _, _, _, _| Err(permanent_error()));
         let connector = mock_connector(mock);
         let req = test_open_request();
 
+        // Act.
         let err = AppendableObjectWriterTransport::new_open(connector, req)
             .await
             .unwrap_err();
+
+        // Assert.
+        // Preserve the status from the failed connection.
         assert_eq!(err.status(), permanent_error().status(), "{err:?}");
         Ok(())
     }
 
     #[tokio::test]
     async fn reopen_initial_state() -> anyhow::Result<()> {
+        // Arrange.
         let (tx1, rx1) = tokio::sync::mpsc::channel::<TonicResult<BidiWriteObjectResponse>>(5);
         let stream1 = TonicResponse::from(rx1);
 
@@ -1042,6 +1096,7 @@ mod tests {
 
         let req = reopen_request(123456);
 
+        // Resume at the persisted offset with the checksum of the existing bytes.
         let initial_response = BidiWriteObjectResponse {
             write_status: Some(WriteStatus::PersistedSize(1024)),
             persisted_data_checksums: Some(ObjectChecksums {
@@ -1052,8 +1107,10 @@ mod tests {
         };
         tx1.send(Ok(initial_response)).await?;
 
+        // Act.
         let transport = AppendableObjectWriterTransport::new_reopen(connector, req).await?;
 
+        // Assert.
         assert_eq!(transport.generation(), 123456);
         assert_eq!(transport.persisted_size(), 1024);
         assert_eq!(transport.write_offset, 1024);
@@ -1063,6 +1120,7 @@ mod tests {
 
     #[tokio::test]
     async fn reopen_server_does_not_return_checksum() -> anyhow::Result<()> {
+        // Arrange.
         let (tx1, rx1) = tokio::sync::mpsc::channel::<TonicResult<BidiWriteObjectResponse>>(5);
         let stream1 = TonicResponse::from(rx1);
 
@@ -1080,8 +1138,10 @@ mod tests {
         };
         tx1.send(Ok(initial_response)).await?;
 
+        // Act.
         let transport = AppendableObjectWriterTransport::new_reopen(connector, req).await?;
 
+        // Assert.
         assert_eq!(transport.generation(), 123456);
         assert_eq!(transport.persisted_size(), 1024);
         assert_eq!(transport.running_crc32c, None);
@@ -1090,21 +1150,27 @@ mod tests {
 
     #[tokio::test]
     async fn reopen_connect_error() -> anyhow::Result<()> {
+        // Arrange.
         let mut mock = MockTestClient::new();
         mock.expect_start()
             .return_once(move |_, _, _, _, _, _| Err(permanent_error()));
         let connector = mock_connector(mock);
         let req = reopen_request(123);
 
+        // Act.
         let err = AppendableObjectWriterTransport::new_reopen(connector, req)
             .await
             .unwrap_err();
+
+        // Assert.
+        // Preserve the status from the failed connection.
         assert_eq!(err.status(), permanent_error().status(), "{err:?}");
         Ok(())
     }
 
     #[tokio::test]
     async fn reopen_object_already_finalized_error() -> anyhow::Result<()> {
+        // Arrange.
         let (tx1, rx1) = tokio::sync::mpsc::channel::<TonicResult<BidiWriteObjectResponse>>(5);
         let stream1 = TonicResponse::from(rx1);
 
@@ -1115,6 +1181,7 @@ mod tests {
 
         let req = reopen_request(123456);
 
+        // The finalize time marks the object as no longer appendable.
         let initial_response = BidiWriteObjectResponse {
             write_status: Some(WriteStatus::Resource(Object {
                 bucket: "projects/_/buckets/test-bucket".into(),
@@ -1128,10 +1195,12 @@ mod tests {
         };
         tx1.send(Ok(initial_response)).await?;
 
+        // Act.
         let err = AppendableObjectWriterTransport::new_reopen(connector, req)
             .await
             .unwrap_err();
 
+        // Assert.
         assert!(err.is_io(), "{err:?}");
         assert!(err.to_string().contains("object is already finalized"));
         Ok(())
@@ -1242,12 +1311,12 @@ mod tests {
 
     #[tokio::test]
     async fn open_and_append_initial_state() -> anyhow::Result<()> {
-        // Arrange: Small payload to establish baseline state on open.
+        // Arrange.
         let connector = setup_mock_open_transport_connector(987654321).await?;
         let chunk = bytes::Bytes::from_static(b"hello world");
         let expected_crc = crc32c::crc32c(&chunk);
 
-        // Act: Open with small initial payload.
+        // Act.
         let transport = AppendableObjectWriterTransport::new_open_and_append(
             connector,
             test_open_request(),
@@ -1255,7 +1324,8 @@ mod tests {
         )
         .await?;
 
-        // Assert: Write offset initialized with payload length and computed CRC.
+        // Assert.
+        // The opening payload seeds both the offset and the checksum.
         assert_eq!(transport.generation(), 987654321);
         assert_eq!(transport.persisted_size(), 0);
         assert_eq!(transport.write_offset, chunk.len() as i64);
@@ -1265,10 +1335,10 @@ mod tests {
 
     #[tokio::test]
     async fn open_and_append_empty_payload() -> anyhow::Result<()> {
-        // Arrange: Empty payload.
+        // Arrange.
         let connector = setup_mock_open_transport_connector(987654321).await?;
 
-        // Act: Open with empty payload (delegates to new_open without attaching data).
+        // Act.
         let transport = AppendableObjectWriterTransport::new_open_and_append(
             connector,
             test_open_request(),
@@ -1276,7 +1346,8 @@ mod tests {
         )
         .await?;
 
-        // Assert: Write offset remains 0 and running CRC starts at 0 for a new object.
+        // Assert.
+        // An empty payload leaves the writer in the same state as a plain open.
         assert_eq!(transport.generation(), 987654321);
         assert_eq!(transport.persisted_size(), 0);
         assert_eq!(transport.write_offset, 0);
@@ -1286,12 +1357,12 @@ mod tests {
 
     #[tokio::test]
     async fn open_and_append_exact_max_chunk_size() -> anyhow::Result<()> {
-        // Arrange: Exact 2 MiB payload (MAX_WRITE_CHUNK_SIZE).
+        // Arrange.
         let connector = setup_mock_open_transport_connector(987654321).await?;
         let chunk = bytes::Bytes::from(vec![0xAAu8; MAX_WRITE_CHUNK_SIZE]);
         let expected_crc = crc32c::crc32c(&chunk);
 
-        // Act: Open with 2 MiB payload (fits completely in the initial opening request).
+        // Act.
         let transport = AppendableObjectWriterTransport::new_open_and_append(
             connector,
             test_open_request(),
@@ -1299,7 +1370,8 @@ mod tests {
         )
         .await?;
 
-        // Assert: Offset is advanced to 2 MiB; no trailing append calls needed.
+        // Assert.
+        // The entire chunk fits in the opening request.
         assert_eq!(transport.generation(), 987654321);
         assert_eq!(transport.persisted_size(), 0);
         assert_eq!(transport.write_offset, MAX_WRITE_CHUNK_SIZE as i64);
@@ -1309,15 +1381,13 @@ mod tests {
 
     #[tokio::test]
     async fn open_and_append_exceeding_max_chunk_size() -> anyhow::Result<()> {
-        // Arrange: 3 MiB payload. The first 2 MiB (MAX_WRITE_CHUNK_SIZE) will be sent
-        // in the initial opening request, and the remaining 1 MiB will be dispatched
-        // via transport.append() into the coalescing buffer.
+        // Arrange.
         let connector = setup_mock_open_transport_connector(987654321).await?;
         let chunk = bytes::Bytes::from(vec![0xBBu8; THREE_MIB]);
         let first_chunk = chunk.slice(0..MAX_WRITE_CHUNK_SIZE);
         let expected_first_crc = crc32c::crc32c(&first_chunk);
 
-        // Act: Open with 3 MiB payload.
+        // Act.
         let transport = AppendableObjectWriterTransport::new_open_and_append(
             connector,
             test_open_request(),
@@ -1325,7 +1395,8 @@ mod tests {
         )
         .await?;
 
-        // Assert: 2 MiB was sent in the opening request; the remaining 1 MiB is held in the coalescing buffer.
+        // Assert.
+        // Only the first 2 MiB count towards the offset and checksum until the buffer drains.
         assert_eq!(transport.generation(), 987654321);
         assert_eq!(transport.persisted_size(), 0);
         assert_eq!(transport.write_offset, MAX_WRITE_CHUNK_SIZE as i64);
@@ -1463,6 +1534,7 @@ mod tests {
 
     #[tokio::test]
     async fn reopen_negative_persisted_size_error() -> anyhow::Result<()> {
+        // Arrange.
         let (tx1, rx1) = tokio::sync::mpsc::channel::<TonicResult<BidiWriteObjectResponse>>(5);
         let stream1 = TonicResponse::from(rx1);
 
@@ -1473,15 +1545,19 @@ mod tests {
 
         let req = reopen_request(123456);
 
+        // The server reports a negative offset instead of a usable starting point.
         let initial_response = BidiWriteObjectResponse {
             write_status: Some(WriteStatus::PersistedSize(-1)),
             ..Default::default()
         };
         tx1.send(Ok(initial_response)).await?;
 
+        // Act.
         let err = AppendableObjectWriterTransport::new_reopen(connector, req)
             .await
             .unwrap_err();
+
+        // Assert.
         assert!(err.is_io(), "{err:?}");
         assert!(err.to_string().contains("negative persisted_size"), "{err}");
         Ok(())
@@ -1489,6 +1565,7 @@ mod tests {
 
     #[tokio::test]
     async fn open_negative_resource_size_error() -> anyhow::Result<()> {
+        // Arrange.
         let (tx1, rx1) = tokio::sync::mpsc::channel::<TonicResult<BidiWriteObjectResponse>>(5);
         let stream1 = TonicResponse::from(rx1);
 
@@ -1497,6 +1574,7 @@ mod tests {
             .return_once(move |_, _, _, _, _, _| Ok(Ok(stream1)));
         let connector = mock_connector(mock);
 
+        // A resource response can also carry an invalid size.
         let initial_response = BidiWriteObjectResponse {
             write_status: Some(WriteStatus::Resource(Object {
                 bucket: "projects/_/buckets/test-bucket".into(),
@@ -1510,9 +1588,12 @@ mod tests {
         };
         tx1.send(Ok(initial_response)).await?;
 
+        // Act.
         let err = AppendableObjectWriterTransport::new_open(connector, test_open_request())
             .await
             .unwrap_err();
+
+        // Assert.
         assert!(err.is_io(), "{err:?}");
         assert!(err.to_string().contains("negative persisted_size"), "{err}");
         Ok(())
@@ -1520,6 +1601,7 @@ mod tests {
 
     #[tokio::test]
     async fn append_write_offset_overflow_error() -> anyhow::Result<()> {
+        // Arrange.
         let (tx, mut rx) = mpsc::channel(4);
         let mut transport = test_transport(tx);
         transport.write_offset = i64::MAX - 4;
@@ -1530,11 +1612,14 @@ mod tests {
         assert_eq!(transport.coalescing_buffer.len(), 3);
         assert_eq!(transport.write_offset, i64::MAX - 4);
 
-        // Appending 2 more bytes (`3 + 2 = 5 > 4`) must fail before mutating `coalescing_buffer`.
+        // Act.
+        // Two more bytes would overflow the offset.
         let err = transport
             .append(bytes::Bytes::from_static(b"de"))
             .await
             .expect_err("expected write_offset overflow");
+
+        // Assert.
         assert!(err.is_io(), "{err:?}");
         assert!(err.to_string().contains("write_offset overflow"), "{err}");
         assert_eq!(transport.coalescing_buffer.len(), 3);
@@ -1580,6 +1665,7 @@ mod tests {
 
     #[tokio::test]
     async fn open_and_append_excessive_persisted_size_error() -> anyhow::Result<()> {
+        // Arrange.
         let (tx1, rx1) = tokio::sync::mpsc::channel::<TonicResult<BidiWriteObjectResponse>>(5);
         let stream1 = TonicResponse::from(rx1);
 
@@ -1589,6 +1675,7 @@ mod tests {
         let connector = mock_connector(mock);
 
         let chunk = bytes::Bytes::from_static(b"hello");
+        // The server claims to have persisted one byte more than the opening payload.
         let initial_response = BidiWriteObjectResponse {
             write_status: Some(WriteStatus::Resource(Object {
                 bucket: "projects/_/buckets/test-bucket".into(),
@@ -1602,6 +1689,7 @@ mod tests {
         };
         tx1.send(Ok(initial_response)).await?;
 
+        // Act.
         let err = AppendableObjectWriterTransport::new_open_and_append(
             connector,
             test_open_request(),
@@ -1609,6 +1697,8 @@ mod tests {
         )
         .await
         .expect_err("expected error when persisted_size exceeds initial chunk length");
+
+        // Assert.
         assert!(err.is_io(), "{err:?}");
         assert!(
             err.to_string()
@@ -1620,11 +1710,14 @@ mod tests {
 
     #[tokio::test]
     async fn flush_negative_persisted_size_error() -> anyhow::Result<()> {
+        // Arrange.
         let (tx, mut rx) = mpsc::channel(1);
         let mut transport = test_transport(tx);
 
+        // Act.
         let handle = tokio::spawn(async move { transport.flush().await });
 
+        // Reply with a negative persisted size.
         let intent = rx.recv().await.expect("expected an upload intent");
         if let UploadIntent::Flush(_, sender) = intent {
             let resp = BidiWriteObjectResponse {
@@ -1636,6 +1729,7 @@ mod tests {
             panic!("expected Flush");
         }
 
+        // Assert.
         let err = handle.await?.unwrap_err();
         assert!(err.is_io(), "{err:?}");
         assert!(err.to_string().contains("negative persisted_size"), "{err}");
@@ -1726,8 +1820,11 @@ mod tests {
 
     #[tokio::test]
     async fn flush_finalize_and_close_preserve_worker_permission_denied() -> anyhow::Result<()> {
-        // Arrange & Act: flush fails in-flight with PermissionDenied.
+        // Arrange.
+        // Fail the stream while flush is waiting for a response.
         let (mut transport, tx, mut req_rx) = open_live_transport().await?;
+
+        // Act.
         let flush_handle = tokio::spawn(async move {
             let err = transport.flush().await.unwrap_err();
             (transport, err)
@@ -1737,6 +1834,8 @@ mod tests {
         tx.send(Err(TonicStatus::permission_denied("denied flush")))
             .await?;
         let (mut transport, err) = flush_handle.await?;
+
+        // Assert.
         assert!(!err.is_serialization(), "{err:?}");
         assert_eq!(
             err.status().map(|s| s.code),
@@ -1745,14 +1844,19 @@ mod tests {
         );
         assert!(transport.flush().await.unwrap_err().is_binding());
 
-        // Arrange & Act: finalize fails in-flight with PermissionDenied.
+        // Arrange.
+        // Fail the stream while finalize is waiting for a response.
         let (transport, tx, mut req_rx) = open_live_transport().await?;
+
+        // Act.
         let finalize_handle = tokio::spawn(async move { transport.finalize().await.unwrap_err() });
         let req = req_rx.recv().await.expect("finalize request");
         assert!(req.finish_write);
         tx.send(Err(TonicStatus::permission_denied("denied finalize")))
             .await?;
         let err = finalize_handle.await?;
+
+        // Assert.
         assert!(!err.is_serialization(), "{err:?}");
         assert_eq!(
             err.status().map(|s| s.code),
@@ -1760,12 +1864,17 @@ mod tests {
             "{err:?}"
         );
 
-        // Arrange & Act: close fails after worker exits with PermissionDenied.
+        // Arrange.
+        // Let the worker exit before close starts.
         let (transport, tx, _req_rx) = open_live_transport().await?;
         tx.send(Err(TonicStatus::permission_denied("denied close")))
             .await?;
         transport.tx.closed().await;
+
+        // Act.
         let err = transport.close().await.unwrap_err();
+
+        // Assert.
         assert!(!err.is_serialization(), "{err:?}");
         assert_eq!(
             err.status().map(|s| s.code),
@@ -1778,14 +1887,19 @@ mod tests {
     #[tokio::test]
     async fn finalize_after_worker_error_preserves_status_and_reuse_returns_binding()
     -> anyhow::Result<()> {
-        // Arrange & Act: finalize called after worker has already exited.
+        // Arrange.
+        // Let the worker exit before finalize starts.
         let (transport, tx, _req_rx) = open_live_transport().await?;
         tx.send(Err(TonicStatus::permission_denied(
             "denied before finalize",
         )))
         .await?;
         transport.tx.closed().await;
+
+        // Act.
         let err = transport.finalize().await.unwrap_err();
+
+        // Assert.
         assert!(!err.is_serialization(), "{err:?}");
         assert_eq!(
             err.status().map(|s| s.code),
@@ -1793,7 +1907,8 @@ mod tests {
             "{err:?}"
         );
 
-        // Arrange & Act: finalize called after an earlier error consumed worker_handle.
+        // Arrange.
+        // Have flush consume the worker error before finalize starts.
         let (mut transport, tx, _req_rx) = open_live_transport().await?;
         tx.send(Err(TonicStatus::permission_denied("denied before flush")))
             .await?;
@@ -1804,7 +1919,11 @@ mod tests {
             Some(Code::PermissionDenied),
             "{first_err:?}"
         );
+
+        // Act.
         let reuse_err = transport.finalize().await.unwrap_err();
+
+        // Assert.
         assert!(reuse_err.is_binding(), "{reuse_err:?}");
         Ok(())
     }
@@ -1920,7 +2039,8 @@ mod tests {
         transport.append(Bytes::from_static(b"abc")).await?;
         drop(rx);
 
-        // Act: Cancel `flush()` mid-join, then release the worker and retry `flush()`.
+        // Act.
+        // Cancel `flush()` mid-join, then release the worker and retry.
         assert!(transport.flush().now_or_never().is_none());
         let _ = release_tx.send(());
         let err = transport.flush().await.unwrap_err();
@@ -1945,7 +2065,8 @@ mod tests {
         let mut transport = test_transport(tx);
         transport.worker_handle = Some(worker_handle);
 
-        // Act: Park `append` on the full channel's `tx.send().await`, then drop `rx`.
+        // Act.
+        // Wait until the full channel blocks `append`, then drop the receiver.
         let err = {
             let append_fut = transport.append(Bytes::from(vec![1u8; MAX_WRITE_CHUNK_SIZE]));
             tokio::pin!(append_fut);
