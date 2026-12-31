@@ -542,8 +542,19 @@ mod tests {
     use gaxi::grpc::tonic::Response as TonicResponse;
     use gaxi::grpc::tonic::Result as TonicResult;
     use gaxi::grpc::tonic::Status;
+    use std::time::Duration;
     use tokio::sync::mpsc;
     use tokio::sync::oneshot;
+
+    /// A [`Worker::run`] future that is not spawned, so a test controls when it is polled.
+    type WorkerFuture = futures::future::BoxFuture<'static, LoopResult<()>>;
+
+    type UnspawnedWorkerContext = (
+        WorkerFuture,
+        mpsc::Sender<UploadIntent>,
+        mpsc::Receiver<BidiWriteObjectRequest>,
+        mpsc::Sender<TonicResult<BidiWriteObjectResponse>>,
+    );
 
     type TestWorkerContext = (
         tokio::task::JoinHandle<LoopResult<()>>,
@@ -560,6 +571,9 @@ mod tests {
         mpsc::Receiver<mpsc::Receiver<BidiWriteObjectRequest>>,
         mpsc::Sender<TonicResult<BidiWriteObjectResponse>>,
     );
+
+    /// Bounds each wait on the worker, so a broken worker fails the test instead of hanging it.
+    const TEST_TIMEOUT: Duration = Duration::from_secs(10);
 
     /// Defines the payload size of the synthetic appends used in the watermark tests.
     const TEST_CHUNK_SIZE: usize = 512;
@@ -580,13 +594,13 @@ mod tests {
         }
     }
 
-    /// Wires `mock` into a connector and spawns a worker over fresh request, response, and intent
+    /// Wires `mock` into a connector and creates a worker over fresh request, response, and intent
     /// channels. `spec_state`, when set, is what the connector uses on reconnect.
-    fn spawn_worker(
+    fn new_worker(
         mock: MockTestClient,
         capacity: usize,
         spec_state: Option<AppendObjectSpecState>,
-    ) -> TestWorkerContext {
+    ) -> UnspawnedWorkerContext {
         let (request_tx, request_rx) = mpsc::channel(10);
         let (response_tx, response_rx) = mpsc::channel(10);
         let (intent_tx, intent_rx) = mpsc::channel(10);
@@ -597,9 +611,30 @@ mod tests {
             connector.set_spec_state(state);
         }
         let worker = Worker::with_replay_buffer(connector, ReplayBuffer::with_capacity(capacity));
-        let handle = tokio::spawn(worker.run(connection, intent_rx));
+        let run = Box::pin(worker.run(connection, intent_rx));
 
-        (handle, intent_tx, request_rx, response_tx)
+        (run, intent_tx, request_rx, response_tx)
+    }
+
+    /// Creates a worker with [`new_worker`] and spawns it.
+    fn spawn_worker(
+        mock: MockTestClient,
+        capacity: usize,
+        spec_state: Option<AppendObjectSpecState>,
+    ) -> TestWorkerContext {
+        let (run, intent_tx, request_rx, response_tx) = new_worker(mock, capacity, spec_state);
+        (tokio::spawn(run), intent_tx, request_rx, response_tx)
+    }
+
+    /// Creates a worker that must never reconnect.
+    fn new_test_worker_with_capacity(capacity: usize) -> UnspawnedWorkerContext {
+        let mut mock = MockTestClient::new();
+        mock.expect_start().never();
+        new_worker(mock, capacity, None)
+    }
+
+    fn new_test_worker() -> UnspawnedWorkerContext {
+        new_test_worker_with_capacity(DEFAULT_REPLAY_BUFFER_SIZE)
     }
 
     fn spawn_test_worker() -> TestWorkerContext {
@@ -607,9 +642,41 @@ mod tests {
     }
 
     fn spawn_test_worker_with_capacity(capacity: usize) -> TestWorkerContext {
-        let mut mock = MockTestClient::new();
-        mock.expect_start().never();
-        spawn_worker(mock, capacity, None)
+        let (run, intent_tx, request_rx, response_tx) = new_test_worker_with_capacity(capacity);
+        (tokio::spawn(run), intent_tx, request_rx, response_tx)
+    }
+
+    /// Polls an unspawned worker until it has handled all available input and waits for more.
+    ///
+    /// A worker that sleeps before it reconnects also counts as idle.
+    ///
+    /// `unconstrained` disables the cooperative scheduling budget. Otherwise the worker could
+    /// return `Pending` while input is still queued.
+    async fn poll_until_idle(run: &mut WorkerFuture) {
+        let poll = tokio::task::unconstrained(async { futures::poll!(run) }).await;
+        assert!(poll.is_pending(), "the worker exited early: {poll:?}");
+    }
+
+    /// Closes the intent channel and waits until the worker half-closes the request stream.
+    ///
+    /// The worker drops its request sender only after it observes the closed intent channel, so
+    /// any response sent after this returns is handled by `wait_for_server_completion`. The caller
+    /// must keep the response sender alive until then. Panics if the worker sends another request.
+    async fn half_close(
+        tx: mpsc::Sender<UploadIntent>,
+        rx: &mut mpsc::Receiver<BidiWriteObjectRequest>,
+    ) -> anyhow::Result<()> {
+        drop(tx);
+        let request = tokio::time::timeout(TEST_TIMEOUT, rx.recv()).await?;
+        assert!(request.is_none(), "unexpected request: {request:?}");
+        Ok(())
+    }
+
+    /// Waits for a spawned worker to exit and returns its result.
+    async fn join_worker(
+        handle: tokio::task::JoinHandle<LoopResult<()>>,
+    ) -> anyhow::Result<LoopResult<()>> {
+        Ok(tokio::time::timeout(TEST_TIMEOUT, handle).await??)
     }
 
     fn append_intent(write_offset: i64, len: usize) -> UploadIntent {
@@ -650,7 +717,7 @@ mod tests {
 
     #[tokio::test]
     async fn run_append() -> anyhow::Result<()> {
-        let (handle, tx, mut request_rx, _response_tx) = spawn_test_worker();
+        let (handle, tx, mut request_rx, response_tx) = spawn_test_worker();
 
         let append_request = BidiWriteObjectRequest {
             write_offset: 10,
@@ -661,34 +728,35 @@ mod tests {
         let stream_req = request_rx.recv().await.unwrap();
         assert_eq!(stream_req.write_offset, 10);
 
-        drop(tx);
-        tokio::task::yield_now().await;
-        drop(_response_tx);
-        handle.await??;
+        half_close(tx, &mut request_rx).await?;
+        drop(response_tx);
+        join_worker(handle).await??;
         Ok(())
     }
 
     #[tokio::test]
     async fn run_flush() -> anyhow::Result<()> {
         // Arrange.
-        let (handle, tx, mut request_rx, response_tx) = spawn_test_worker();
+        let (mut run, tx, mut request_rx, response_tx) = new_test_worker();
 
         let (intent, mut flush_rx) = flush_intent(100);
         tx.send(intent).await?;
+        poll_until_idle(&mut run).await;
 
-        let stream_req = request_rx.recv().await.unwrap();
+        let stream_req = request_rx.try_recv()?;
         assert!(stream_req.flush);
         assert!(stream_req.state_lookup);
 
         // Act.
         // An ack below `target_offset` (50 < 100) leaves the flush pending.
         response_tx.send(Ok(persisted_size_response(50))).await?;
-        tokio::task::yield_now().await;
+        poll_until_idle(&mut run).await;
         assert!(matches!(
             flush_rx.try_recv(),
             Err(oneshot::error::TryRecvError::Empty)
         ));
 
+        let handle = tokio::spawn(run);
         let server_resp = persisted_size_response(100);
         response_tx.send(Ok(server_resp.clone())).await?;
 
@@ -696,10 +764,9 @@ mod tests {
         let received_resp = flush_rx.await?;
         assert_eq!(received_resp.write_status, server_resp.write_status);
 
-        drop(tx);
-        tokio::task::yield_now().await;
+        half_close(tx, &mut request_rx).await?;
         drop(response_tx);
-        handle.await??;
+        join_worker(handle).await??;
         Ok(())
     }
 
@@ -777,8 +844,7 @@ mod tests {
         let _ = finalize_rx.await?;
 
         // Close the intent channel first, so `wait_for_server_completion` sees the error.
-        drop(tx);
-        tokio::task::yield_now().await;
+        half_close(tx, &mut request_rx).await?;
 
         // Act.
         response_tx
@@ -786,18 +852,19 @@ mod tests {
             .await?;
 
         // Assert.
-        handle.await??;
+        join_worker(handle).await??;
         Ok(())
     }
 
     #[tokio::test]
     async fn run_finalize_ignores_resource_without_finalize_time() -> anyhow::Result<()> {
         // Arrange.
-        let (handle, tx, mut request_rx, response_tx) = spawn_test_worker();
+        let (mut run, tx, mut request_rx, response_tx) = new_test_worker();
 
         let (intent, mut finalize_rx) = finalize_intent(100);
         tx.send(intent).await?;
-        let _ = request_rx.recv().await.unwrap();
+        poll_until_idle(&mut run).await;
+        let _ = request_rx.try_recv()?;
 
         // Act.
         // A bare resource is what a create or handle-less takeover stream returns as its first
@@ -813,7 +880,7 @@ mod tests {
                 ..Default::default()
             }))
             .await?;
-        tokio::task::yield_now().await;
+        poll_until_idle(&mut run).await;
 
         // Assert.
         // The caller is still waiting, rather than being told the upload finalized.
@@ -823,14 +890,14 @@ mod tests {
         ));
 
         // A genuinely finalized resource completes it.
+        let handle = tokio::spawn(run);
         response_tx.send(Ok(finalized_response(100))).await?;
         let got = finalize_rx.await?;
         assert!(is_finalized(&got), "{got:?}");
 
-        drop(tx);
-        tokio::task::yield_now().await;
+        half_close(tx, &mut request_rx).await?;
         drop(response_tx);
-        handle.await??;
+        join_worker(handle).await??;
         Ok(())
     }
 
@@ -841,6 +908,26 @@ mod tests {
     }
 
     fn spawn_reconnecting_worker_with_capacity(capacity: usize) -> ReconnectingWorkerContext {
+        let (mock, captured_stream2_req_rx, stream2_resp_tx) = reconnecting_mock();
+        let (handle, intent_tx, stream1_rx, stream1_resp_tx) =
+            spawn_worker(mock, capacity, Some(test_spec_state()));
+        (
+            handle,
+            intent_tx,
+            stream1_rx,
+            stream1_resp_tx,
+            captured_stream2_req_rx,
+            stream2_resp_tx,
+        )
+    }
+
+    /// Creates a mock whose only `start()` call opens a second stream. Also returns the receiver
+    /// that yields the request half of that stream, and the sender for its responses.
+    fn reconnecting_mock() -> (
+        MockTestClient,
+        mpsc::Receiver<mpsc::Receiver<BidiWriteObjectRequest>>,
+        mpsc::Sender<TonicResult<BidiWriteObjectResponse>>,
+    ) {
         let (captured_stream2_req_tx, captured_stream2_req_rx) =
             mpsc::channel::<mpsc::Receiver<BidiWriteObjectRequest>>(1);
         let (stream2_resp_tx, stream2_resp_rx) = mpsc::channel(10);
@@ -854,16 +941,7 @@ mod tests {
                 Ok(Ok(stream2))
             });
 
-        let (handle, intent_tx, stream1_rx, stream1_resp_tx) =
-            spawn_worker(mock, capacity, Some(test_spec_state()));
-        (
-            handle,
-            intent_tx,
-            stream1_rx,
-            stream1_resp_tx,
-            captured_stream2_req_rx,
-            stream2_resp_tx,
-        )
+        (mock, captured_stream2_req_rx, stream2_resp_tx)
     }
 
     #[tokio::test]
@@ -939,10 +1017,9 @@ mod tests {
             Err(mpsc::error::TryRecvError::Empty)
         ));
 
-        drop(intent_tx);
-        tokio::task::yield_now().await;
+        half_close(intent_tx, &mut stream2_req_rx).await?;
         drop(stream2_resp_tx);
-        handle.await??;
+        join_worker(handle).await??;
         Ok(())
     }
 
@@ -972,7 +1049,6 @@ mod tests {
                 ..Default::default()
             }))
             .await?;
-        tokio::task::yield_now().await;
 
         // Stream 1 breaks; the reconnect handshake reports nothing persisted.
         drop(stream1_resp_tx);
@@ -993,20 +1069,18 @@ mod tests {
         assert_eq!(replayed.write_offset, 0);
         assert!(replayed.data.is_some(), "{replayed:?}");
 
-        drop(intent_tx);
-        tokio::task::yield_now().await;
+        half_close(intent_tx, &mut stream2_req_rx).await?;
         drop(stream2_resp_tx);
-        handle.await??;
+        join_worker(handle).await??;
         Ok(())
     }
 
     #[tokio::test]
     async fn run_stop_on_closed_requests() -> anyhow::Result<()> {
-        let (handle, tx, _request_rx, _response_tx) = spawn_test_worker();
-        drop(tx);
-        tokio::task::yield_now().await;
-        drop(_response_tx);
-        handle.await??;
+        let (handle, tx, mut request_rx, response_tx) = spawn_test_worker();
+        half_close(tx, &mut request_rx).await?;
+        drop(response_tx);
+        join_worker(handle).await??;
         Ok(())
     }
 
@@ -1021,32 +1095,30 @@ mod tests {
         // Act.
         // Close the intent channel first so the worker drains the stream in
         // `wait_for_server_completion`, then deliver one late response.
-        drop(tx);
-        tokio::task::yield_now().await;
+        half_close(tx, &mut request_rx).await?;
         response_tx.send(Ok(persisted_size_response(10))).await?;
         drop(response_tx);
 
         // Assert.
-        handle.await??;
+        join_worker(handle).await??;
         Ok(())
     }
 
     #[tokio::test]
     async fn run_fails_on_stream_error_after_intents_close() -> anyhow::Result<()> {
         // Arrange.
-        let (handle, tx, _request_rx, response_tx) = spawn_test_worker();
+        let (handle, tx, mut request_rx, response_tx) = spawn_test_worker();
 
         // Act.
         // Once the intent channel is closed the worker no longer reconnects, so a stream error
         // while draining is terminal.
-        drop(tx);
-        tokio::task::yield_now().await;
+        half_close(tx, &mut request_rx).await?;
         response_tx
             .send(Err(Status::unavailable("try again")))
             .await?;
 
         // Assert.
-        let err = handle.await?.unwrap_err().to_string();
+        let err = join_worker(handle).await?.unwrap_err().to_string();
         assert!(err.contains("try again"), "{err}");
         Ok(())
     }
@@ -1197,14 +1269,15 @@ mod tests {
         // appends so `is_full()` becomes true and the `run()` `tokio::select!` guard disables the
         // `requests.recv()` branch. Queue a fourth append while the buffer is full, then send a
         // server ack that drains the buffer and verify the fourth append is picked up and sent.
-        let (handle, tx, mut request_rx, response_tx) =
-            spawn_test_worker_with_capacity(MIN_REPLAY_BUFFER_SIZE);
+        let (mut run, tx, mut request_rx, response_tx) =
+            new_test_worker_with_capacity(MIN_REPLAY_BUFFER_SIZE);
 
         let chunk_len = MAX_WRITE_CHUNK_SIZE;
         for i in 0..3_i64 {
             tx.send(append_intent(i * chunk_len as i64, chunk_len))
                 .await?;
-            let dispatched = request_rx.recv().await.expect("chunk must be dispatched");
+            poll_until_idle(&mut run).await;
+            let dispatched = request_rx.try_recv().expect("chunk must be dispatched");
             assert_eq!(dispatched.write_offset, i * chunk_len as i64);
             // With `MIN_REPLAY_BUFFER_SIZE` the watermark is 1 byte, so the first append crosses
             // it and carries the `flush + state_lookup` probe. Later appends do not repeat it
@@ -1220,15 +1293,16 @@ mod tests {
         let fourth_offset = 3 * chunk_len as i64;
         tx.send(append_intent(fourth_offset, TEST_CHUNK_SIZE))
             .await?;
-        tokio::task::yield_now().await;
+        poll_until_idle(&mut run).await;
         assert!(
-            request_rx.try_recv().is_err(),
+            matches!(request_rx.try_recv(), Err(mpsc::error::TryRecvError::Empty)),
             "fourth append must remain gated in the intent channel while replay_buffer.is_full()"
         );
 
         // Act.
         // Acknowledge all 6 MiB so `replay_buffer.ack()` drains the buffer and re-enables the
         // intent branch in the next loop iteration.
+        let handle = tokio::spawn(run);
         response_tx
             .send(Ok(persisted_size_response(fourth_offset)))
             .await?;
@@ -1240,10 +1314,9 @@ mod tests {
             .expect("fourth append must be dispatched once the buffer drains");
         assert_eq!(fourth.write_offset, fourth_offset);
 
-        drop(tx);
-        tokio::task::yield_now().await;
+        half_close(tx, &mut request_rx).await?;
         drop(response_tx);
-        handle.await??;
+        join_worker(handle).await??;
         Ok(())
     }
 
@@ -1326,10 +1399,9 @@ mod tests {
         assert!(second.flush, "{second:?}");
         assert!(second.state_lookup, "{second:?}");
 
-        drop(tx);
-        tokio::task::yield_now().await;
+        half_close(tx, &mut request_rx).await?;
         drop(response_tx);
-        handle.await??;
+        join_worker(handle).await??;
         Ok(())
     }
 
@@ -1357,10 +1429,9 @@ mod tests {
         assert!(!third.flush, "{third:?}");
         assert!(!third.state_lookup, "{third:?}");
 
-        drop(tx);
-        tokio::task::yield_now().await;
+        half_close(tx, &mut request_rx).await?;
         drop(response_tx);
-        handle.await??;
+        join_worker(handle).await??;
         Ok(())
     }
 
@@ -1398,7 +1469,7 @@ mod tests {
         });
 
         // Act.
-        let result = tokio::time::timeout(std::time::Duration::from_secs(10), async move {
+        let result = tokio::time::timeout(TEST_TIMEOUT, async move {
             for i in 0..APPEND_COUNT {
                 let write_offset = (i * MAX_WRITE_CHUNK_SIZE) as i64;
                 tx.send(append_intent(write_offset, MAX_WRITE_CHUNK_SIZE))
@@ -1465,10 +1536,9 @@ mod tests {
         assert!(watermark_req.state_lookup, "{watermark_req:?}");
         assert_eq!(watermark_req.write_offset, (2 * TEST_CHUNK_SIZE) as i64);
 
-        drop(intent_tx);
-        tokio::task::yield_now().await;
+        half_close(intent_tx, &mut stream2_req_rx).await?;
         drop(stream2_resp_tx);
-        handle.await??;
+        join_worker(handle).await??;
         Ok(())
     }
 
@@ -1545,10 +1615,9 @@ mod tests {
         let got = finalize_rx.await?;
         assert!(is_finalized(&got), "{got:?}");
 
-        drop(intent_tx);
-        tokio::task::yield_now().await;
+        half_close(intent_tx, &mut stream2_req_rx).await?;
         drop(stream2_resp_tx);
-        handle.await??;
+        join_worker(handle).await??;
         Ok(())
     }
 
@@ -1588,10 +1657,9 @@ mod tests {
         assert!(initial_req.first_message.is_some());
         assert!(stream2_req_rx.try_recv().is_err());
 
-        drop(intent_tx);
-        tokio::task::yield_now().await;
+        half_close(intent_tx, &mut stream2_req_rx).await?;
         drop(stream2_resp_tx);
-        handle.await??;
+        join_worker(handle).await??;
         Ok(())
     }
 
@@ -1652,10 +1720,9 @@ mod tests {
         let got = flush_rx.await?;
         assert_eq!(got.write_status, server_resp.write_status);
 
-        drop(intent_tx);
-        tokio::task::yield_now().await;
+        half_close(intent_tx, &mut stream2_req_rx).await?;
         drop(stream2_resp_tx);
-        handle.await??;
+        join_worker(handle).await??;
         Ok(())
     }
 
@@ -1699,35 +1766,42 @@ mod tests {
             Err(mpsc::error::TryRecvError::Empty)
         ));
 
-        drop(intent_tx);
-        tokio::task::yield_now().await;
+        half_close(intent_tx, &mut stream2_req_rx).await?;
         drop(stream2_resp_tx);
-        handle.await??;
+        join_worker(handle).await??;
         Ok(())
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn run_send_error_defers_reconnect_to_rx_and_replays_chunk() -> anyhow::Result<()> {
         // Arrange.
-        let (
-            handle,
-            intent_tx,
-            stream1_rx,
-            stream1_resp_tx,
-            mut captured_stream2_req_rx,
-            stream2_resp_tx,
-        ) = spawn_reconnecting_worker();
+        let (mock, mut captured_stream2_req_rx, stream2_resp_tx) = reconnecting_mock();
+        let (mut run, intent_tx, stream1_rx, stream1_resp_tx) =
+            new_worker(mock, DEFAULT_REPLAY_BUFFER_SIZE, Some(test_spec_state()));
 
         // Prepare Stream 2's initial handshake response (`PersistedSize(0)`).
         stream2_resp_tx.send(Ok(persisted_size_response(0))).await?;
 
         // Act.
         // Drop Stream 1's request receiver so `tx.send(request).await` fails after
-        // `process_intent` buffers the chunk, then deliver a transient gRPC status on Stream 1's
-        // response half so `rx.next_message()` drives `reconnect`.
+        // `process_intent` buffers the chunk. The intent is the only input available, so the
+        // worker must handle it before it sees the stream error below.
         drop(stream1_rx);
         intent_tx.send(append_intent(0, 16)).await?;
-        tokio::task::yield_now().await;
+        poll_until_idle(&mut run).await;
+
+        // The failed send alone does not reconnect. Advance the clock past any reconnect backoff,
+        // which would otherwise also leave the worker idle.
+        tokio::time::advance(Duration::from_secs(1)).await;
+        poll_until_idle(&mut run).await;
+        assert!(matches!(
+            captured_stream2_req_rx.try_recv(),
+            Err(mpsc::error::TryRecvError::Empty)
+        ));
+
+        // Deliver a transient gRPC status on Stream 1's response half so `rx.next_message()` drives
+        // `reconnect`.
+        let handle = tokio::spawn(run);
         stream1_resp_tx
             .send(Err(Status::unavailable("stream broken")))
             .await?;
@@ -1746,10 +1820,9 @@ mod tests {
         };
         assert_eq!(cd.content.len(), 16);
 
-        drop(intent_tx);
-        tokio::task::yield_now().await;
+        half_close(intent_tx, &mut stream2_req_rx).await?;
         drop(stream2_resp_tx);
-        handle.await??;
+        join_worker(handle).await??;
         Ok(())
     }
 
@@ -1780,10 +1853,9 @@ mod tests {
         assert!(rearmed.state_lookup, "{rearmed:?}");
         assert_eq!(rearmed.write_offset, (2 * TEST_CHUNK_SIZE) as i64);
 
-        drop(tx);
-        tokio::task::yield_now().await;
+        half_close(tx, &mut request_rx).await?;
         drop(response_tx);
-        handle.await??;
+        join_worker(handle).await??;
         Ok(())
     }
 
@@ -1791,18 +1863,20 @@ mod tests {
     async fn run_response_missing_write_status_does_not_trip_regression_or_flush()
     -> anyhow::Result<()> {
         // Arrange.
-        let (handle, tx, mut request_rx, response_tx) = spawn_test_worker();
+        let (mut run, tx, mut request_rx, response_tx) = new_test_worker();
 
         tx.send(append_intent(0, 10)).await?;
-        let _ = request_rx.recv().await.unwrap();
+        poll_until_idle(&mut run).await;
+        let _ = request_rx.try_recv()?;
 
         // Acknowledge 10 bytes first so worker.persisted_size = 10.
         response_tx.send(Ok(persisted_size_response(10))).await?;
-        tokio::task::yield_now().await;
+        poll_until_idle(&mut run).await;
 
         let (intent, mut flush_rx) = flush_intent(10);
         tx.send(intent).await?;
-        let _ = request_rx.recv().await.unwrap();
+        poll_until_idle(&mut run).await;
+        let _ = request_rx.try_recv()?;
 
         // Act.
         // Send a response with write_status: None (e.g. write_handle refresh only). It must not be
@@ -1814,7 +1888,7 @@ mod tests {
                 ..Default::default()
             }))
             .await?;
-        tokio::task::yield_now().await;
+        poll_until_idle(&mut run).await;
 
         // Assert.
         assert!(matches!(
@@ -1822,13 +1896,13 @@ mod tests {
             Err(oneshot::error::TryRecvError::Empty)
         ));
 
+        let handle = tokio::spawn(run);
         response_tx.send(Ok(persisted_size_response(10))).await?;
         flush_rx.await?;
 
-        drop(tx);
-        tokio::task::yield_now().await;
+        half_close(tx, &mut request_rx).await?;
         drop(response_tx);
-        handle.await??;
+        join_worker(handle).await??;
         Ok(())
     }
 
@@ -1851,7 +1925,6 @@ mod tests {
         stream1_resp_tx
             .send(Ok(persisted_size_response(15)))
             .await?;
-        tokio::task::yield_now().await;
 
         // Act.
         // Stream 1 breaks; Stream 2 claims only 10 bytes persisted (< 15 already trimmed).
@@ -1971,8 +2044,7 @@ mod tests {
 
         tx.send(append_intent(0, 10)).await?;
         let _ = request_rx.recv().await.unwrap();
-        drop(tx);
-        tokio::task::yield_now().await;
+        half_close(tx, &mut request_rx).await?;
 
         // Act.
         // Server returns a finalized Object resource while draining in
@@ -1980,7 +2052,7 @@ mod tests {
         response_tx.send(Ok(finalized_response(10))).await?;
 
         // Assert.
-        let err = handle.await?.unwrap_err();
+        let err = join_worker(handle).await?.unwrap_err();
         assert!(
             err.to_string().contains("object is already finalized"),
             "{err:?}"
