@@ -90,6 +90,63 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn response_header_timeout_expires_before_headers() -> anyhow::Result<()> {
+        let (endpoint, _server) = start_echo_server_with_paused_time().await?;
+        let timeout = Duration::from_secs(1);
+        let client = builder(endpoint)
+            .with_credentials(test_credentials())
+            .with_extension(grpc::ChannelOptions {
+                response_header_timeout: Some(timeout),
+                ..Default::default()
+            })
+            .build()
+            .await?;
+        let start = tokio::time::Instant::now();
+        let error = send_request(client, RequestOptions::default(), "echo", Some(2 * timeout))
+            .await
+            .expect_err("the server delays its response headers");
+        assert!(error.is_timeout(), "{error:?}");
+        assert_eq!(start.elapsed(), timeout);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn response_header_timeout_allows_slow_streams() -> anyhow::Result<()> {
+        use google::test::v1::{EchoRequest, EchoResponse};
+
+        let (endpoint, _server) = grpc_server::start_echo_server().await?;
+        let client = builder(endpoint)
+            .with_credentials(test_credentials())
+            .with_extension(grpc::ChannelOptions {
+                response_header_timeout: Some(Duration::from_secs(30)),
+                ..Default::default()
+            })
+            .build()
+            .await?;
+        let response = client
+            .server_streaming::<EchoRequest, EchoResponse>(
+                tonic::Extensions::new(),
+                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Expand"),
+                EchoRequest {
+                    message: "slow".into(),
+                    delay_ms: Some(60_000),
+                },
+                RequestOptions::default(),
+                "test-only-api-client/1.0",
+                "resource=test",
+            )
+            .await?;
+
+        // Expand sends headers immediately and delays the first message.
+        tokio::time::pause();
+        let mut stream = response.into_inner();
+        let row = stream.message().await?.expect("a delayed response");
+        assert_eq!(row.message, "slow");
+        assert!(!row.metadata.contains_key("grpc-timeout"));
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn test_effective_timeout() -> anyhow::Result<()> {
         let (endpoint, _server) = start_echo_server_with_paused_time().await?;
         let client = test_client(endpoint).await?;

@@ -162,6 +162,14 @@ impl GrpcChannelOptions {
         self
     }
 
+    /// Limits how long each dispatched RPC waits for HTTP response headers.
+    /// This local timeout sends no deadline to the server. It stops on receipt
+    /// of the headers, even if the first message has yet to arrive.
+    pub fn with_response_header_timeout(mut self, timeout: std::time::Duration) -> Self {
+        self.0.response_header_timeout = Some(timeout);
+        self
+    }
+
     /// Enables HTTP/2 keepalive pings at this interval. Choose an interval
     /// supported by the service's [keepalive policy](https://grpc.io/docs/guides/keepalive/).
     pub fn with_keep_alive_interval(mut self, interval: std::time::Duration) -> Self {
@@ -229,6 +237,7 @@ pub trait SpannerBuilderExt: sealed::SpannerBuilderExt {
     /// # async fn sample() -> anyhow::Result<()> {
     /// let options = GrpcChannelOptions::default()
     ///     .with_connect_timeout(Duration::from_secs(10))
+    ///     .with_response_header_timeout(Duration::from_secs(30))
     ///     .with_keep_alive_interval(Duration::from_secs(120))
     ///     .with_keep_alive_timeout(Duration::from_secs(20));
     /// let client = Spanner::builder().with_grpc_channel_options(options).build().await?;

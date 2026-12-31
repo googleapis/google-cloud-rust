@@ -57,6 +57,7 @@ const DEFAULT_REQUEST_BUFFER_CAPACITY: usize = 1024;
 #[derive(Clone, Debug, Default)]
 pub struct ChannelOptions {
     pub connect_timeout: Option<Duration>,
+    pub response_header_timeout: Option<Duration>,
     pub keep_alive_interval: Option<Duration>,
     pub keep_alive_timeout: Option<Duration>,
     pub keep_alive_while_idle: Option<bool>,
@@ -66,6 +67,9 @@ impl ChannelOptions {
     fn apply(&self, mut endpoint: ::tonic::transport::Endpoint) -> ::tonic::transport::Endpoint {
         if let Some(timeout) = self.connect_timeout {
             endpoint = endpoint.connect_timeout(timeout);
+        }
+        if let Some(timeout) = self.response_header_timeout {
+            endpoint = endpoint.timeout(timeout);
         }
         if let Some(interval) = self.keep_alive_interval {
             endpoint = endpoint.http2_keep_alive_interval(interval);
