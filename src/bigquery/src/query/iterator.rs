@@ -17,7 +17,7 @@ use crate::error::RowError;
 use crate::query::arrow::{ArrowReader, ArrowResponseReader, RecordBatchSource};
 use crate::query::query_handle::CachedData;
 use crate::query::{CompleteQuery, Row, Schema};
-use arrow::record_batch::RecordBatch;
+use arrow_array::RecordBatch;
 use google_cloud_bigquery_v2::client::JobService;
 use google_cloud_bigquery_v2::model::{GetQueryResultsRequest, JobReference, TableSchema};
 use std::collections::VecDeque;
@@ -729,9 +729,9 @@ mod tests {
 
     #[tokio::test]
     async fn test_row_iterator_cached_arrow_multiple_batches() -> TestResult {
-        use arrow::array::{Int64Array, StringArray};
-        use arrow::datatypes::{DataType, Field, Schema as ArrowSchema};
-        use arrow::ipc::writer::StreamWriter;
+        use arrow_array::{Int64Array, StringArray};
+        use arrow_ipc::writer::StreamWriter;
+        use arrow_schema::{DataType, Field, Schema as ArrowSchema};
 
         let arrow_schema = Arc::new(ArrowSchema::new(vec![
             Field::new("col", DataType::Utf8, false),
@@ -800,9 +800,9 @@ mod tests {
 
     #[tokio::test]
     async fn test_row_iterator_cached_arrow_then_fetch_page() -> TestResult {
-        use arrow::array::StringArray;
-        use arrow::datatypes::{DataType, Field, Schema as ArrowSchema};
-        use arrow::ipc::writer::StreamWriter;
+        use arrow_array::StringArray;
+        use arrow_ipc::writer::StreamWriter;
+        use arrow_schema::{DataType, Field, Schema as ArrowSchema};
 
         let mut mock = MockJobService::new();
         mock.expect_get_query_results()
@@ -906,8 +906,8 @@ mod tests {
     }
 
     fn create_test_arrow_schema_bytes() -> bytes::Bytes {
-        use arrow::datatypes::{DataType, Field, Schema as ArrowSchema};
-        use arrow::ipc::writer::StreamWriter;
+        use arrow_ipc::writer::StreamWriter;
+        use arrow_schema::{DataType, Field, Schema as ArrowSchema};
 
         let arrow_schema = Arc::new(ArrowSchema::new(vec![Field::new(
             "col",
@@ -975,9 +975,9 @@ mod tests {
     async fn test_row_iterator_storage_read_success() -> TestResult {
         use crate::model::{ArrowRecordBatch, ArrowSchema};
         use crate::query::tests::MockRead;
-        use arrow::array::Int64Array;
-        use arrow::datatypes::{DataType, Field, Schema as ArrowSchemaDef};
-        use arrow::ipc::writer::StreamWriter;
+        use arrow_array::Int64Array;
+        use arrow_ipc::writer::StreamWriter;
+        use arrow_schema::{DataType, Field, Schema as ArrowSchemaDef};
         use google_cloud_gax::streaming::ResponseStream;
         use tokio::sync::mpsc;
 

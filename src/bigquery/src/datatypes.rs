@@ -562,12 +562,12 @@ mod tests {
         use super::*;
         use crate::query::SqlValue;
         use crate::query::from_sql::ArrowCell;
-        use arrow::array::{
+        use arrow_array::{
             ArrayRef, BooleanArray, Date32Array, Int64Array, IntervalMonthDayNanoArray,
             StructArray, TimestampMicrosecondArray,
         };
-        use arrow::buffer::NullBuffer;
-        use arrow::datatypes::{DataType, Field, Fields, IntervalMonthDayNano};
+        use arrow_buffer::{IntervalMonthDayNano, NullBuffer};
+        use arrow_schema::{DataType, Field, Fields};
         use google_cloud_type::model::{Date, DateTime};
         use std::sync::Arc;
         use test_case::test_case;

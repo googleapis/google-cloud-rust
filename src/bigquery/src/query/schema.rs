@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use arrow_ipc::reader::StreamReader;
+use arrow_schema::{DataType, Field, Metadata, Schema as ArrowSchema};
 use google_cloud_bigquery_v2::model::{TableFieldSchema, TableSchema};
 use std::collections::HashMap;
 
@@ -40,7 +42,7 @@ impl Schema {
         table_schema_from_arrow_bytes(schema_bytes).map(Self::new)
     }
 
-    pub(crate) fn from_arrow_schema_ref(arrow_schema: &arrow::datatypes::Schema) -> Self {
+    pub(crate) fn from_arrow_schema_ref(arrow_schema: &ArrowSchema) -> Self {
         Self::new(table_schema_from_arrow_schema(arrow_schema))
     }
 
@@ -64,13 +66,13 @@ impl Schema {
 pub(crate) fn table_schema_from_arrow_bytes(
     schema_bytes: &[u8],
 ) -> Result<TableSchema, crate::error::RowError> {
-    let reader = arrow::ipc::reader::StreamReader::try_new(schema_bytes, None).map_err(|e| {
+    let reader = StreamReader::try_new(schema_bytes, None).map_err(|e| {
         crate::error::RowError::InvalidRowFormat(format!("failed to decode arrow schema: {e}"))
     })?;
     Ok(table_schema_from_arrow_schema(&reader.schema()))
 }
 
-fn table_schema_from_arrow_schema(arrow_schema: &arrow::datatypes::Schema) -> TableSchema {
+fn table_schema_from_arrow_schema(arrow_schema: &ArrowSchema) -> TableSchema {
     let fields: Vec<TableFieldSchema> = arrow_schema
         .fields()
         .iter()
@@ -90,7 +92,7 @@ pub(crate) enum ArrowExtension {
 }
 
 impl ArrowExtension {
-    pub(crate) fn from_metadata(metadata: &arrow::datatypes::Metadata) -> Option<Self> {
+    pub(crate) fn from_metadata(metadata: &Metadata) -> Option<Self> {
         if metadata.get("google:sqlType").map(String::as_str) == Some("range") {
             return Some(Self::Range);
         }
@@ -104,7 +106,7 @@ impl ArrowExtension {
         }
     }
 
-    pub(crate) fn from_field(field: &arrow::datatypes::Field) -> Option<Self> {
+    pub(crate) fn from_field(field: &Field) -> Option<Self> {
         Self::from_metadata(field.metadata())
     }
 
@@ -120,16 +122,14 @@ impl ArrowExtension {
     }
 }
 
-fn arrow_field_to_table_field(field: &arrow::datatypes::Field) -> TableFieldSchema {
+fn arrow_field_to_table_field(field: &Field) -> TableFieldSchema {
     arrow_field_to_table_field_with_metadata(field, None)
 }
 
 fn arrow_field_to_table_field_with_metadata(
-    field: &arrow::datatypes::Field,
-    inherited_metadata: Option<&arrow::datatypes::Metadata>,
+    field: &Field,
+    inherited_metadata: Option<&Metadata>,
 ) -> TableFieldSchema {
-    use arrow::datatypes::DataType;
-
     let tf = TableFieldSchema::new().set_name(field.name().clone());
     let mode = if field.is_nullable() {
         "NULLABLE"
@@ -197,9 +197,8 @@ fn arrow_field_to_table_field_with_metadata(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use arrow::datatypes::{
-        DataType, Field, Fields, IntervalUnit, Schema as ArrowSchema, TimeUnit,
-    };
+    use arrow_ipc::writer::StreamWriter;
+    use arrow_schema::{Fields, IntervalUnit, TimeUnit};
     use std::sync::Arc;
 
     #[test]
@@ -253,7 +252,7 @@ mod tests {
         ]);
 
         let mut schema_bytes = Vec::new();
-        let _ = arrow::ipc::writer::StreamWriter::try_new(&mut schema_bytes, &arrow_schema)
+        let _ = StreamWriter::try_new(&mut schema_bytes, &arrow_schema)
             .expect("valid test arrow schema");
 
         let schema = Schema::from_arrow_schema(&schema_bytes).expect("valid arrow schema");
@@ -386,7 +385,7 @@ mod tests {
 
         let arrow_schema = ArrowSchema::new(vec![scalar_field, repeated_field]);
         let mut schema_bytes = Vec::new();
-        let _ = arrow::ipc::writer::StreamWriter::try_new(&mut schema_bytes, &arrow_schema)
+        let _ = StreamWriter::try_new(&mut schema_bytes, &arrow_schema)
             .expect("valid test arrow schema");
 
         let schema = Schema::from_arrow_schema(&schema_bytes).expect("valid arrow schema");
