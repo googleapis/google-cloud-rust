@@ -90,6 +90,63 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn response_header_timeout_expires_before_headers() -> anyhow::Result<()> {
+        let (endpoint, _server) = start_echo_server_with_paused_time().await?;
+        let timeout = Duration::from_secs(1);
+        let client = builder(endpoint)
+            .with_credentials(test_credentials())
+            .with_extension(grpc::ChannelOptions {
+                response_header_timeout: Some(timeout),
+                ..Default::default()
+            })
+            .build()
+            .await?;
+        let start = tokio::time::Instant::now();
+        let error = send_request(client, RequestOptions::default(), "echo", Some(2 * timeout))
+            .await
+            .expect_err("the server delays its response headers");
+        assert!(error.is_timeout(), "{error:?}");
+        assert_eq!(start.elapsed(), timeout);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn response_header_timeout_allows_slow_streams() -> anyhow::Result<()> {
+        use google::test::v1::{EchoRequest, EchoResponse};
+
+        let (endpoint, _server) = grpc_server::start_echo_server().await?;
+        let client = builder(endpoint)
+            .with_credentials(test_credentials())
+            .with_extension(grpc::ChannelOptions {
+                response_header_timeout: Some(Duration::from_secs(30)),
+                ..Default::default()
+            })
+            .build()
+            .await?;
+        let response = client
+            .server_streaming::<EchoRequest, EchoResponse>(
+                tonic::Extensions::new(),
+                http::uri::PathAndQuery::from_static("/google.test.v1.EchoService/Expand"),
+                EchoRequest {
+                    message: "slow".into(),
+                    delay_ms: Some(60_000),
+                },
+                RequestOptions::default(),
+                "test-only-api-client/1.0",
+                "resource=test",
+            )
+            .await?;
+
+        // Expand sends headers immediately and delays the first message.
+        tokio::time::pause();
+        let mut stream = response.into_inner();
+        let row = stream.message().await?.expect("a delayed response");
+        assert_eq!(row.message, "slow");
+        assert!(!row.metadata.contains_key("grpc-timeout"));
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn test_effective_timeout() -> anyhow::Result<()> {
         let (endpoint, _server) = start_echo_server_with_paused_time().await?;
         let client = test_client(endpoint).await?;
@@ -143,6 +200,52 @@ mod tests {
         let elapsed = start.elapsed();
         assert_eq!(elapsed, overall_timeout);
 
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn keep_alive_detects_a_silent_connection() -> anyhow::Result<()> {
+        use anyhow::Context;
+        use grpc_server::start_echo_server;
+        use tokio::net::{TcpListener, TcpStream};
+
+        let (endpoint, _server) = start_echo_server().await?;
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let client = builder(format!("http://{}", listener.local_addr()?))
+            .with_credentials(test_credentials())
+            .with_extension(grpc::ChannelOptions {
+                keep_alive_interval: Some(Duration::from_millis(100)),
+                keep_alive_timeout: Some(Duration::from_millis(300)),
+                ..Default::default()
+            })
+            .build()
+            .await?;
+
+        let warm = tokio::spawn(send_request(
+            client.clone(),
+            RequestOptions::default(),
+            "warm",
+            Some(Duration::from_secs(1)),
+        ));
+        let (mut downstream, _) = listener.accept().await?;
+        let address = endpoint
+            .strip_prefix("http://")
+            .context("expected an HTTP endpoint from the echo server")?;
+        let mut upstream = TcpStream::connect(address).await?;
+        tokio::select! {
+            response = warm => assert_eq!(response??.message, "warm"),
+            result = tokio::io::copy_bidirectional(&mut downstream, &mut upstream) =>
+                anyhow::bail!("relay closed during warmup: {result:?}"),
+        }
+
+        // Both TCP sockets remain open, but the relay stops forwarding HTTP/2 frames.
+        let mut options = RequestOptions::default();
+        options.set_retry_policy(google_cloud_gax::retry_policy::NeverRetry);
+        let request = send_request(client, options, "lost", None);
+        let err = tokio::time::timeout(Duration::from_secs(10), request)
+            .await?
+            .unwrap_err();
+        assert!(err.is_transport(), "{err:?}");
         Ok(())
     }
 
