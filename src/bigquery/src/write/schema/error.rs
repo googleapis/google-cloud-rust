@@ -16,22 +16,24 @@
 
 use crate::model::table_field_schema::{Mode, Type};
 
-/// An error encountered when a BigQuery [`TableSchema`][crate::model::TableSchema]
-/// cannot be converted for the JSON writer.
+/// An error encountered when a BigQuery [`TableSchema`] cannot be converted for
+/// the JSON writer.
 ///
-/// Use [`Display`][std::fmt::Display] to inspect the offending column path and
-/// reason.
+/// Use [`Display`][std::fmt::Display] to inspect the details (such as the
+/// offending column path and reason).
+///
+/// [`TableSchema`]: crate::model::TableSchema
 #[derive(thiserror::Error, Debug)]
 #[cfg_attr(test, derive(Clone, PartialEq))]
 #[error(transparent)]
-pub(crate) struct SchemaError {
+pub struct SchemaError {
     #[from]
-    pub(crate) kind: SchemaErrorKind,
+    pub(super) kind: SchemaErrorKind,
 }
 
 #[derive(thiserror::Error, Debug)]
 #[cfg_attr(test, derive(Clone, PartialEq))]
-pub(crate) enum SchemaErrorKind {
+pub(super) enum SchemaErrorKind {
     /// The field did not declare a supported BigQuery data type.
     #[error("invalid or unspecified type '{field_type}' for field '{field}'")]
     InvalidFieldType { field: String, field_type: Type },
