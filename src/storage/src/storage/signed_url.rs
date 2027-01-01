@@ -12,7 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{error::SigningError, signed_url::UrlStyle, storage::client::ENCODED_CHARS};
+use crate::{
+    error::SigningError,
+    signed_url::UrlStyle,
+    storage::client::{BUCKET_NAME_PREFIX, ENCODED_CHARS},
+};
 use google_cloud_auth::signer::Signer;
 use jiff::Timestamp;
 use percent_encoding::{AsciiSet, utf8_percent_encode};
@@ -202,9 +206,6 @@ impl SigningScope {
         format!("{bucket_endpoint}{uri}")
     }
 }
-
-/// Expected prefix for bucket resource names (`projects/_/buckets/{bucket_id}`).
-const BUCKET_NAME_PREFIX: &str = "projects/_/buckets/";
 
 /// Validates that `bucket` has the `projects/_/buckets/{bucket_id}` format
 /// with a URL-safe bucket ID and returns the stripped `bucket_id`.
