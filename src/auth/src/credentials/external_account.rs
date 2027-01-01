@@ -506,7 +506,9 @@ impl TokenProvider for ExternalAccountTokenProvider {
         let token = Token {
             token: token_res.access_token,
             token_type: token_res.token_type,
-            expires_at: Some(Instant::now() + Duration::from_secs(token_res.expires_in)),
+            // An `expires_in` too large to represent means the token does not
+            // expire.
+            expires_at: Instant::now().checked_add(Duration::from_secs(token_res.expires_in)),
             metadata: None,
         };
         Ok(token)
@@ -1978,6 +1980,35 @@ mod tests {
             }
             CacheableResource::NotModified => panic!("Expected new headers"),
         }
+    }
+
+    #[tokio::test]
+    async fn token_provider_expires_in_overflow() -> anyhow::Result<()> {
+        let sts_server = Server::run();
+        sts_server.expect(
+            Expectation::matching(request::method_path("POST", "/token")).respond_with(
+                json_encoded(json!({
+                    "access_token": "sts-only-token",
+                    "issued_token_type": "urn:ietf:params:oauth:token-type:access_token",
+                    "token_type": "Bearer",
+                    "expires_in": u64::MAX,
+                })),
+            ),
+        );
+
+        let (config, _, _) = ProgrammaticBuilder::new(Arc::new(TestSubjectTokenProvider))
+            .with_audience("test-audience")
+            .with_subject_token_type("test-token-type")
+            .with_token_url(sts_server.url("/token").to_string())
+            .build_components()?;
+        let tp = ExternalAccountTokenProvider {
+            subject_token_provider: Box::new(TestSubjectTokenProvider),
+            config,
+        };
+        let token = tp.token().await?;
+        assert_eq!(token.token, "sts-only-token");
+        assert_eq!(token.expires_at, None);
+        Ok(())
     }
 
     #[tokio::test]

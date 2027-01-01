@@ -493,9 +493,11 @@ impl TokenProvider for UserTokenProvider {
         let token = Token {
             token,
             token_type: response.token_type,
+            // An `expires_in` too large to represent means the token does not
+            // expire.
             expires_at: response
                 .expires_in
-                .map(|d| Instant::now() + Duration::from_secs(d)),
+                .and_then(|d| Instant::now().checked_add(Duration::from_secs(d))),
             metadata: None,
         };
         Ok(token)
@@ -1060,6 +1062,36 @@ mod tests {
             now,
             token.expires_at
         );
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn token_provider_expires_in_overflow() -> TestResult {
+        let server = Server::run();
+        let response = Oauth2RefreshResponse {
+            access_token: "test-access-token".to_string(),
+            id_token: None,
+            expires_in: Some(u64::MAX),
+            refresh_token: None,
+            scope: None,
+            token_type: "test-token-type".to_string(),
+        };
+        server.expect(
+            Expectation::matching(request::path("/token")).respond_with(json_encoded(response)),
+        );
+
+        let tp = UserTokenProvider {
+            client_id: "test-client-id".to_string(),
+            client_secret: "test-client-secret".to_string(),
+            refresh_token: "test-refresh-token".to_string(),
+            endpoint: server.url("/token").to_string(),
+            scopes: None,
+            source: UserTokenSource::AccessToken,
+        };
+        let token = tp.token().await?;
+        assert_eq!(token.token, "test-access-token");
+        assert_eq!(token.expires_at, None);
 
         Ok(())
     }
