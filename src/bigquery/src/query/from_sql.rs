@@ -13,13 +13,13 @@
 // limitations under the License.
 
 pub(crate) use super::arrow::ArrowCell;
+use crate::error::ConvertError;
 use crate::query::schema::ArrowExtension;
+use arrow::datatypes::DataType;
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 #[allow(unused_imports)]
 use wkt::{Struct, Timestamp, Value};
-
-use crate::error::ConvertError;
 
 pub(crate) const BIGQUERY_DATE_FORMAT: &[time::format_description::FormatItem<'static>] =
     time::macros::format_description!("[year]-[month]-[day]");
@@ -185,24 +185,18 @@ impl FromSql for wkt::Value {
                 if cell.is_null() {
                     return Ok(wkt::Value::Null);
                 }
-                use arrow::datatypes::DataType;
                 match cell.data_type() {
                     DataType::Null => wkt::Value::Null,
                     DataType::Boolean => wkt::Value::Bool(cell.as_bool()?),
-                    DataType::Int64 => wkt::Value::Number(serde_json::Number::from(cell.as_i64()?)),
-                    DataType::Float64 => {
+                    DataType::Int32 | DataType::Int64 => {
+                        wkt::Value::Number(serde_json::Number::from(cell.as_i64()?))
+                    }
+                    DataType::Float32 | DataType::Float64 => {
                         let val = cell.as_f64()?;
                         if let Some(n) = serde_json::Number::from_f64(val) {
                             wkt::Value::Number(n)
                         } else {
-                            let s = if val.is_nan() {
-                                "NaN"
-                            } else if val.is_sign_positive() {
-                                "Infinity"
-                            } else {
-                                "-Infinity"
-                            };
-                            wkt::Value::String(s.to_string())
+                            wkt::Value::String(format_non_finite_f64(val).to_string())
                         }
                     }
                     DataType::Utf8
@@ -241,6 +235,16 @@ impl FromSql for wkt::Value {
                 }
             }
         })
+    }
+}
+
+fn format_non_finite_f64(val: f64) -> &'static str {
+    if val.is_nan() {
+        "NaN"
+    } else if val.is_sign_positive() {
+        "Infinity"
+    } else {
+        "-Infinity"
     }
 }
 
@@ -560,6 +564,27 @@ impl FromSql for google_cloud_type::model::DateTime {
     }
 }
 
+enum ArrowNumeric {
+    Decimal(ArrowCell),
+    Int(i64),
+    Float(f64),
+}
+
+fn extract_arrow_numeric(cell: ArrowCell) -> Result<ArrowNumeric, ConvertError> {
+    if cell.is_null() {
+        return Err(ConvertError::NotNull);
+    }
+    match cell.data_type() {
+        DataType::Decimal128(_, _) | DataType::Decimal256(_, _) => Ok(ArrowNumeric::Decimal(cell)),
+        DataType::Int32 | DataType::Int64 => Ok(ArrowNumeric::Int(cell.as_i64()?)),
+        DataType::Float32 | DataType::Float64 => Ok(ArrowNumeric::Float(cell.as_f64()?)),
+        _ => Err(ConvertError::type_mismatch(
+            "Decimal128Array, Decimal256Array, Int64Array, Int32Array, Float64Array, or Float32Array",
+            &SqlValueInner::Arrow(cell),
+        )),
+    }
+}
+
 impl FromSql for google_cloud_type::model::Decimal {
     fn from_value(value: SqlValue) -> Result<Self, ConvertError> {
         match value.inner {
@@ -568,9 +593,16 @@ impl FromSql for google_cloud_type::model::Decimal {
                 Ok(google_cloud_type::model::Decimal::new().set_value(n.to_string()))
             }
             SqlValueInner::Null => Err(ConvertError::NotNull),
-            SqlValueInner::Arrow(cell) => cell
-                .as_decimal_str()
-                .map(|s| google_cloud_type::model::Decimal::new().set_value(s)),
+            SqlValueInner::Arrow(cell) => {
+                let s = match extract_arrow_numeric(cell)? {
+                    ArrowNumeric::Decimal(c) => c.as_decimal_str()?,
+                    ArrowNumeric::Int(i) => i.to_string(),
+                    ArrowNumeric::Float(val) => serde_json::Number::from_f64(val)
+                        .map(|n| n.to_string())
+                        .unwrap_or_else(|| format_non_finite_f64(val).to_string()),
+                };
+                Ok(google_cloud_type::model::Decimal::new().set_value(s))
+            }
             other => Err(ConvertError::type_mismatch("string or number", &other)),
         }
     }
@@ -595,17 +627,22 @@ impl FromSql for rust_decimal::Decimal {
                 }
             }
             SqlValueInner::Null => Err(ConvertError::NotNull),
-            SqlValueInner::Arrow(cell) => {
-                if let Some((val, scale)) = cell.as_decimal128_with_scale()
-                    && let Ok(d) = rust_decimal::Decimal::try_from_i128_with_scale(val, scale)
-                {
-                    return Ok(d.normalize());
+            SqlValueInner::Arrow(cell) => match extract_arrow_numeric(cell)? {
+                ArrowNumeric::Decimal(c) => {
+                    if let Some((val, scale)) = c.as_decimal128_with_scale()
+                        && let Ok(d) = rust_decimal::Decimal::try_from_i128_with_scale(val, scale)
+                    {
+                        return Ok(d.normalize());
+                    }
+                    c.as_decimal_str()?
+                        .parse::<rust_decimal::Decimal>()
+                        .map(|d| d.normalize())
+                        .map_err(|e| ConvertError::Convert(Box::new(e)))
                 }
-                cell.as_decimal_str()?
-                    .parse::<rust_decimal::Decimal>()
-                    .map(|d| d.normalize())
-                    .map_err(|e| ConvertError::Convert(Box::new(e)))
-            }
+                ArrowNumeric::Int(i) => Ok(rust_decimal::Decimal::from(i)),
+                ArrowNumeric::Float(f) => rust_decimal::Decimal::try_from(f)
+                    .map_err(|e| ConvertError::Convert(Box::new(e))),
+            },
             other => Err(ConvertError::type_mismatch("string or number", &other)),
         }
     }
@@ -1186,7 +1223,9 @@ mod tests {
         #[test_case(Arc::new(Int64Array::from(vec![None])) => Ok(wkt::Value::Null) ; "value from null cell")]
         #[test_case(Arc::new(BooleanArray::from(vec![Some(true)])) => Ok(wkt::Value::Bool(true)) ; "value from BooleanArray")]
         #[test_case(Arc::new(Int64Array::from(vec![Some(42)])) => Ok(wkt::Value::Number(42.into())) ; "value from Int64Array")]
+        #[test_case(Arc::new(Int32Array::from(vec![Some(7)])) => Ok(wkt::Value::Number(7.into())) ; "value from Int32Array")]
         #[test_case(Arc::new(Float64Array::from(vec![Some(3.25)])) => Ok(wkt::Value::Number(serde_json::Number::from_f64(3.25).unwrap())) ; "value from Float64Array")]
+        #[test_case(Arc::new(Float32Array::from(vec![Some(1.5_f32)])) => Ok(wkt::Value::Number(serde_json::Number::from_f64(1.5).unwrap())) ; "value from Float32Array")]
         #[test_case(Arc::new(Float64Array::from(vec![Some(f64::NAN)])) => Ok(wkt::Value::String("NaN".to_string())) ; "value from Float64Array NaN")]
         #[test_case(Arc::new(Float64Array::from(vec![Some(f64::INFINITY)])) => Ok(wkt::Value::String("Infinity".to_string())) ; "value from Float64Array Infinity")]
         #[test_case(Arc::new(Float64Array::from(vec![Some(f64::NEG_INFINITY)])) => Ok(wkt::Value::String("-Infinity".to_string())) ; "value from Float64Array negative Infinity")]
@@ -1219,7 +1258,6 @@ mod tests {
         ]))) ; "value from StructArray")]
         #[test_case(sample_list_i64(vec![Some(10), Some(20)], None) => Ok(wkt::Value::Array(vec![wkt::Value::Number(10.into()), wkt::Value::Number(20.into())])) ; "value from ListArray")]
         #[test_case(sample_large_list_i64(vec![Some(30), None]) => Ok(wkt::Value::Array(vec![wkt::Value::Number(30.into()), wkt::Value::Null])) ; "value from LargeListArray")]
-        #[test_case(Arc::new(Int32Array::from(vec![Some(1)])) => Err(TestConvertError::type_mismatch("supported arrow value")) ; "value from unsupported Int32Array")]
         #[test_case(Arc::new(IntervalYearMonthArray::from(vec![Some(12)])) => Err(TestConvertError::type_mismatch("supported arrow value")) ; "value from unsupported IntervalYearMonthArray")]
         fn test_from_sql_arrow_value(arr: ArrayRef) -> Result<wkt::Value, TestConvertError> {
             wkt::Value::from_value(arrow_val(arr, 0)).map_err(TestConvertError::from)
@@ -1243,23 +1281,29 @@ mod tests {
         }
 
         #[test_case(Arc::new(Int64Array::from(vec![Some(42)])) => Ok(42) ; "i64 valid")]
+        #[test_case(Arc::new(Int32Array::from(vec![Some(7)])) => Ok(7) ; "i64 from Int32Array")]
         #[test_case(Arc::new(Int64Array::from(vec![None])) => Err(TestConvertError::NotNull) ; "i64 null")]
-        #[test_case(Arc::new(BooleanArray::from(vec![true])) => Err(TestConvertError::type_mismatch("Int64Array")) ; "i64 type mismatch")]
+        #[test_case(Arc::new(BooleanArray::from(vec![true])) => Err(TestConvertError::type_mismatch("Int64Array or Int32Array")) ; "i64 type mismatch")]
         fn test_from_sql_arrow_i64(arr: ArrayRef) -> Result<i64, TestConvertError> {
             i64::from_value(arrow_val(arr, 0)).map_err(TestConvertError::from)
         }
 
         #[test_case(Arc::new(Float32Array::from(vec![Some(1.5_f32)])) => Ok(1.5) ; "f32 from Float32Array")]
         #[test_case(Arc::new(Float64Array::from(vec![Some(2.5_f64)])) => Ok(2.5) ; "f32 from Float64Array")]
+        #[test_case(Arc::new(Int64Array::from(vec![Some(42)])) => Ok(42.0) ; "f32 from Int64Array")]
+        #[test_case(Arc::new(Int32Array::from(vec![Some(7)])) => Ok(7.0) ; "f32 from Int32Array")]
         #[test_case(Arc::new(Float32Array::from(vec![None])) => Err(TestConvertError::NotNull) ; "f32 null")]
-        #[test_case(Arc::new(Int64Array::from(vec![1])) => Err(TestConvertError::type_mismatch("Float64Array or Float32Array")) ; "f32 type mismatch")]
+        #[test_case(Arc::new(BooleanArray::from(vec![true])) => Err(TestConvertError::type_mismatch("Float32Array, Float64Array, Int64Array, or Int32Array")) ; "f32 type mismatch")]
         fn test_from_sql_arrow_f32(arr: ArrayRef) -> Result<f32, TestConvertError> {
             f32::from_value(arrow_val(arr, 0)).map_err(TestConvertError::from)
         }
 
         #[test_case(Arc::new(Float64Array::from(vec![Some(3.25)])) => Ok(3.25) ; "f64 valid")]
+        #[test_case(Arc::new(Float32Array::from(vec![Some(1.5_f32)])) => Ok(1.5) ; "f64 from Float32Array")]
+        #[test_case(Arc::new(Int64Array::from(vec![Some(42)])) => Ok(42.0) ; "f64 from Int64Array")]
+        #[test_case(Arc::new(Int32Array::from(vec![Some(7)])) => Ok(7.0) ; "f64 from Int32Array")]
         #[test_case(Arc::new(Float64Array::from(vec![None])) => Err(TestConvertError::NotNull) ; "f64 null")]
-        #[test_case(Arc::new(Int64Array::from(vec![1])) => Err(TestConvertError::type_mismatch("Float64Array")) ; "f64 type mismatch")]
+        #[test_case(Arc::new(BooleanArray::from(vec![true])) => Err(TestConvertError::type_mismatch("Float64Array, Float32Array, Int64Array, or Int32Array")) ; "f64 type mismatch")]
         fn test_from_sql_arrow_f64(arr: ArrayRef) -> Result<f64, TestConvertError> {
             f64::from_value(arrow_val(arr, 0)).map_err(TestConvertError::from)
         }
@@ -1305,9 +1349,15 @@ mod tests {
         #[test_case(decimal128_array(vec![Some(123_456)], 10, 3) => Ok(Decimal::new().set_value("123.456")) ; "decimal from Decimal128Array")]
         #[test_case(decimal128_array(vec![Some(-123_456)], 10, 3) => Ok(Decimal::new().set_value("-123.456")) ; "decimal negative from Decimal128Array")]
         #[test_case(decimal256_array(vec![Some(i256::from_i128(789_012))], 20, 3) => Ok(Decimal::new().set_value("789.012")) ; "decimal from Decimal256Array")]
+        #[test_case(Arc::new(Int64Array::from(vec![Some(42)])) => Ok(Decimal::new().set_value("42")) ; "decimal from Int64Array")]
+        #[test_case(Arc::new(Int32Array::from(vec![Some(-7)])) => Ok(Decimal::new().set_value("-7")) ; "decimal from Int32Array")]
+        #[test_case(Arc::new(Float64Array::from(vec![Some(1.85)])) => Ok(Decimal::new().set_value("1.85")) ; "decimal from Float64Array")]
+        #[test_case(Arc::new(Float32Array::from(vec![Some(1.5_f32)])) => Ok(Decimal::new().set_value("1.5")) ; "decimal from Float32Array")]
+        #[test_case(Arc::new(Float64Array::from(vec![Some(f64::NAN)])) => Ok(Decimal::new().set_value("NaN")) ; "decimal from Float64Array NaN")]
         #[test_case(decimal128_array(vec![None], 10, 3) => Err(TestConvertError::NotNull) ; "decimal null Decimal128Array")]
         #[test_case(decimal256_array(vec![None], 20, 3) => Err(TestConvertError::NotNull) ; "decimal null Decimal256Array")]
-        #[test_case(Arc::new(Int64Array::from(vec![1])) => Err(TestConvertError::type_mismatch("Decimal128Array or Decimal256Array")) ; "decimal type mismatch")]
+        #[test_case(Arc::new(Int64Array::from(vec![None])) => Err(TestConvertError::NotNull) ; "decimal null Int64Array")]
+        #[test_case(Arc::new(BooleanArray::from(vec![true])) => Err(TestConvertError::type_mismatch("Decimal128Array, Decimal256Array, Int64Array, Int32Array, Float64Array, or Float32Array")) ; "decimal type mismatch")]
         fn test_from_sql_arrow_decimal(arr: ArrayRef) -> Result<Decimal, TestConvertError> {
             Decimal::from_value(arrow_val(arr, 0)).map_err(TestConvertError::from)
         }
@@ -1321,9 +1371,16 @@ mod tests {
         #[test_case(decimal256_array(vec![Some(i256::from_string("4200000000000000000000000000000000000000").unwrap())], 76, 38) => Ok(RustDecimal::from(42)) ; "rust_decimal from Decimal256Array integer with trailing zeros")]
         #[test_case(decimal256_array(vec![Some(i256::from_i128(12))], 20, -2) => Ok(RustDecimal::from(1200)) ; "rust_decimal from Decimal256Array without decimal point")]
         #[test_case(decimal256_array(vec![Some(i256::MAX)], 76, 38) => Err(TestConvertError::Convert) ; "rust_decimal overflow from Decimal256Array")]
+        #[test_case(Arc::new(Int64Array::from(vec![Some(42)])) => Ok(RustDecimal::from(42)) ; "rust_decimal from Int64Array")]
+        #[test_case(Arc::new(Int32Array::from(vec![Some(-7)])) => Ok(RustDecimal::from(-7)) ; "rust_decimal from Int32Array")]
+        #[test_case(Arc::new(Float64Array::from(vec![Some(1.85)])) => Ok(RustDecimal::from_str_exact("1.85").unwrap()) ; "rust_decimal from Float64Array")]
+        #[test_case(Arc::new(Float32Array::from(vec![Some(1.5_f32)])) => Ok(RustDecimal::from_str_exact("1.5").unwrap()) ; "rust_decimal from Float32Array")]
+        #[test_case(Arc::new(Float64Array::from(vec![Some(f64::NAN)])) => Err(TestConvertError::Convert) ; "rust_decimal NaN from Float64Array")]
+        #[test_case(Arc::new(Float64Array::from(vec![Some(f64::INFINITY)])) => Err(TestConvertError::Convert) ; "rust_decimal Infinity from Float64Array")]
         #[test_case(decimal128_array(vec![None], 10, 3) => Err(TestConvertError::NotNull) ; "rust_decimal null Decimal128Array")]
         #[test_case(decimal256_array(vec![None], 20, 3) => Err(TestConvertError::NotNull) ; "rust_decimal null Decimal256Array")]
-        #[test_case(Arc::new(Int64Array::from(vec![1])) => Err(TestConvertError::type_mismatch("Decimal128Array or Decimal256Array")) ; "rust_decimal type mismatch")]
+        #[test_case(Arc::new(Int64Array::from(vec![None])) => Err(TestConvertError::NotNull) ; "rust_decimal null Int64Array")]
+        #[test_case(Arc::new(BooleanArray::from(vec![true])) => Err(TestConvertError::type_mismatch("Decimal128Array, Decimal256Array, Int64Array, Int32Array, Float64Array, or Float32Array")) ; "rust_decimal type mismatch")]
         fn test_from_sql_arrow_rust_decimal(
             arr: ArrayRef,
         ) -> Result<RustDecimal, TestConvertError> {
@@ -1352,7 +1409,7 @@ mod tests {
 
         #[test_case(Arc::new(Int64Array::from(vec![Some(42)])) => Ok(Some(42)) ; "option some i64")]
         #[test_case(Arc::new(Int64Array::from(vec![None])) => Ok(None) ; "option null")]
-        #[test_case(Arc::new(BooleanArray::from(vec![Some(true)])) => Err(TestConvertError::type_mismatch("Int64Array")) ; "option type mismatch")]
+        #[test_case(Arc::new(BooleanArray::from(vec![Some(true)])) => Err(TestConvertError::type_mismatch("Int64Array or Int32Array")) ; "option type mismatch")]
         fn test_from_sql_arrow_option(arr: ArrayRef) -> Result<Option<i64>, TestConvertError> {
             Option::<i64>::from_value(arrow_val(arr, 0)).map_err(TestConvertError::from)
         }

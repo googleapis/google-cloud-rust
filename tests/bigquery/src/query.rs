@@ -222,7 +222,19 @@ pub async fn query_client_datatypes(format: QueryResultsFormat) -> Result<()> {
 
     assert_eq!(row.get::<String>("name")?, expected.name);
     assert_eq!(row.get::<i64>("age")?, expected.age);
+    assert_eq!(row.get::<f64>("age")?, 30.0);
+    assert_eq!(row.get::<f32>("age")?, 30.0_f32);
+    assert_eq!(row.get::<Decimal>("age")?, Decimal::new().set_value("30"));
+    assert_eq!(row.get::<RustDecimal>("age")?, RustDecimal::from(30));
     assert_eq!(row.get::<f64>("height")?, expected.height);
+    assert_eq!(
+        row.get::<Decimal>("height")?,
+        Decimal::new().set_value("1.85")
+    );
+    assert_eq!(
+        row.get::<RustDecimal>("height")?,
+        RustDecimal::from_str_exact("1.85").expect("valid decimal")
+    );
     assert_eq!(row.get::<bool>("active")?, expected.active);
     assert_eq!(row.get::<Vec<i64>>("numbers")?, expected.numbers);
     assert_eq!(
