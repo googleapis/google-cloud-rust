@@ -1240,4 +1240,306 @@ mod conformance {
 
         Ok(())
     }
+
+    /// Verifies that shutting down the worker runtime after partial delivery causes
+    /// an incomplete range to return an interruption error instead of silent EOF,
+    /// while a completed range (`range_end: true`) still finishes with EOF.
+    #[test]
+    fn worker_drop_after_partial_delivery_is_error() -> anyhow::Result<()> {
+        use std::time::Duration;
+
+        let worker_rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+
+        let (_descriptor, mut partial_reader, mut completed_reader, _server) =
+            worker_rt.block_on(async {
+                let mut mock = MockStorage::new();
+                mock.expect_bidi_read_object().return_once(|request| {
+                    let (_, _, mut requests) = request.into_parts();
+                    let (tx, rx) = tokio::sync::mpsc::channel(4);
+
+                    tokio::spawn(async move {
+                        let open = recv_request(&mut requests).await;
+                        assert!(open.read_object_spec.is_some());
+                        tx.send(Ok(initial_response()))
+                            .await
+                            .expect("failed to send initial response");
+
+                        let mut seen = Vec::new();
+                        while seen.len() < 2 {
+                            let req = recv_request(&mut requests).await;
+                            seen.extend(req.read_ranges);
+                        }
+                        let partial = seen[0];
+                        let complete = seen[1];
+
+                        tx.send(Ok(BidiReadObjectResponse {
+                            object_data_ranges: vec![
+                                ObjectRangeData {
+                                    read_range: Some(ProtoRange {
+                                        read_id: partial.read_id,
+                                        read_offset: partial.read_offset,
+                                        read_length: 4,
+                                    }),
+                                    range_end: false,
+                                    checksummed_data: Some(ChecksummedData {
+                                        content: OBJECT_CONTENT[0..4].to_vec(),
+                                        crc32c: None,
+                                    }),
+                                },
+                                ObjectRangeData {
+                                    read_range: Some(ProtoRange {
+                                        read_id: complete.read_id,
+                                        read_offset: complete.read_offset,
+                                        read_length: 4,
+                                    }),
+                                    range_end: true,
+                                    checksummed_data: Some(ChecksummedData {
+                                        content: OBJECT_CONTENT[10..14].to_vec(),
+                                        crc32c: None,
+                                    }),
+                                },
+                            ],
+                            ..BidiReadObjectResponse::default()
+                        }))
+                        .await
+                        .expect("failed to send partial/complete data");
+
+                        // Keep the mock stream open until the worker runtime shuts down.
+                        std::future::pending::<()>().await;
+                    });
+
+                    Ok(TonicResponse::from(rx))
+                });
+
+                let (client, server) = start_test_server(mock).await?;
+                let descriptor = client.open_object(BUCKET_NAME, OBJECT_NAME).send().await?;
+                let mut partial_reader = descriptor.read_range(ReadRange::segment(0, 200)).await;
+                let mut completed_reader = descriptor.read_range(ReadRange::segment(10, 4)).await;
+
+                let got_partial = partial_reader.next().await.transpose()?;
+                assert_eq!(got_partial.as_deref(), Some(&OBJECT_CONTENT[0..4]));
+                let got_completed = completed_reader.next().await.transpose()?;
+                assert_eq!(got_completed.as_deref(), Some(&OBJECT_CONTENT[10..14]));
+                tokio::task::yield_now().await;
+
+                anyhow::Ok((descriptor, partial_reader, completed_reader, server))
+            })?;
+
+        worker_rt.shutdown_timeout(Duration::from_secs(5));
+
+        let reader_rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        reader_rt.block_on(async {
+            let err = partial_reader
+                .next()
+                .await
+                .transpose()
+                .expect_err("incomplete range must error after worker runtime drops");
+            assert!(err.is_io(), "{err:?}");
+            let read_err = err
+                .source()
+                .and_then(|e| e.downcast_ref::<ReadError>())
+                .expect("expected ReadError source");
+            assert!(
+                matches!(read_err, ReadError::UnrecoverableBidiReadInterrupt(e) if e.is_io()),
+                "{read_err:?}"
+            );
+            assert!(partial_reader.next().await.is_none());
+
+            assert!(completed_reader.next().await.transpose()?.is_none());
+
+            anyhow::Ok(())
+        })
+    }
+
+    /// Verifies that dropping a full reader unblocks a waiting sibling reader and
+    /// prevents the dropped range from being resent on reconnect.
+    #[tokio::test]
+    async fn dropping_full_reader_unblocks_sibling_and_excludes_from_reconnect()
+    -> anyhow::Result<()> {
+        use std::time::Duration;
+
+        const OVERFLOW_CHUNKS: usize = 102;
+        let (resumed_tx, mut resumed_rx) = tokio::sync::mpsc::channel::<BidiReadObjectRequest>(1);
+        let (continue_tx, continue_rx) = tokio::sync::oneshot::channel::<()>();
+        let continue_rx = Arc::new(tokio::sync::Mutex::new(Some(continue_rx)));
+
+        let mut mock = MockStorage::new();
+        let mut seq = mockall::Sequence::new();
+
+        mock.expect_bidi_read_object()
+            .once()
+            .in_sequence(&mut seq)
+            .returning(move |request| {
+                let (_, _, mut requests) = request.into_parts();
+                let (tx, rx) = tokio::sync::mpsc::channel(4);
+                let continue_rx = continue_rx.clone();
+
+                tokio::spawn(async move {
+                    let open = recv_request(&mut requests).await;
+                    assert!(open.read_object_spec.is_some());
+                    tx.send(Ok(initial_response()))
+                        .await
+                        .expect("failed to send initial response");
+
+                    let mut seen = Vec::new();
+                    while seen.len() < 2 {
+                        let req = recv_request(&mut requests).await;
+                        seen.extend(req.read_ranges);
+                    }
+                    let range_a = seen[0];
+                    let range_b = seen[1];
+
+                    // Send 102 chunks for A (1 consumed by client to confirm receipt of the
+                    // batch + 100 filling A's bounded queue + 1 pending) followed by 4 bytes for B.
+                    let mut data: Vec<ObjectRangeData> = (0..OVERFLOW_CHUNKS)
+                        .map(|i| ObjectRangeData {
+                            read_range: Some(ProtoRange {
+                                read_id: range_a.read_id,
+                                read_offset: range_a.read_offset + i as i64,
+                                read_length: 1,
+                            }),
+                            range_end: false,
+                            checksummed_data: Some(ChecksummedData {
+                                content: vec![b'a'],
+                                crc32c: None,
+                            }),
+                        })
+                        .collect();
+                    data.push(ObjectRangeData {
+                        read_range: Some(ProtoRange {
+                            read_id: range_b.read_id,
+                            read_offset: range_b.read_offset,
+                            read_length: 4,
+                        }),
+                        range_end: false,
+                        checksummed_data: Some(ChecksummedData {
+                            content: OBJECT_CONTENT[10..14].to_vec(),
+                            crc32c: None,
+                        }),
+                    });
+                    tx.send(Ok(BidiReadObjectResponse {
+                        object_data_ranges: data,
+                        ..BidiReadObjectResponse::default()
+                    }))
+                    .await
+                    .expect("failed to send overflow batch");
+
+                    // Wait for client test to drop A and consume B's first chunk.
+                    let rx_gate = continue_rx.lock().await.take().unwrap();
+                    let _ = rx_gate.await;
+
+                    // Send a late frame for cancelled A and then fail the stream to force reconnect.
+                    tx.send(Ok(BidiReadObjectResponse {
+                        object_data_ranges: vec![ObjectRangeData {
+                            read_range: Some(ProtoRange {
+                                read_id: range_a.read_id,
+                                read_offset: range_a.read_offset + OVERFLOW_CHUNKS as i64,
+                                read_length: 1,
+                            }),
+                            range_end: false,
+                            checksummed_data: Some(ChecksummedData {
+                                content: vec![b'a'],
+                                crc32c: None,
+                            }),
+                        }],
+                        ..BidiReadObjectResponse::default()
+                    }))
+                    .await
+                    .expect("failed to send late cancelled frame");
+                    tx.send(Err(TonicStatus::unavailable("force reconnect")))
+                        .await
+                        .expect("failed to send transient error");
+                });
+
+                Ok(TonicResponse::from(rx))
+            });
+
+        mock.expect_bidi_read_object()
+            .once()
+            .in_sequence(&mut seq)
+            .returning(move |request| {
+                let (_, _, mut requests) = request.into_parts();
+                let (tx, rx) = tokio::sync::mpsc::channel(2);
+                let resumed_tx = resumed_tx.clone();
+
+                tokio::spawn(async move {
+                    let first = recv_request(&mut requests).await;
+                    let range = first
+                        .read_ranges
+                        .iter()
+                        .copied()
+                        .find(|r| r.read_id == 1)
+                        .expect("expected range B in resumed request");
+                    resumed_tx
+                        .send(first)
+                        .await
+                        .expect("failed to record resumed request");
+
+                    tx.send(Ok(initial_response_with_data(
+                        range,
+                        slice_range(OBJECT_CONTENT, &range).to_vec(),
+                        true,
+                    )))
+                    .await
+                    .expect("failed to send resumed data");
+                });
+
+                Ok(TonicResponse::from(rx))
+            });
+
+        let (client, _server) = start_test_server(mock).await?;
+        let descriptor = client.open_object(BUCKET_NAME, OBJECT_NAME).send().await?;
+
+        let mut reader_a = descriptor.read_range(ReadRange::segment(0, 200)).await;
+        let mut reader_b = descriptor.read_range(ReadRange::segment(10, 8)).await;
+
+        // Read the first chunk of A to deterministically synchronize that the server
+        // received both range requests and the client worker is actively processing the
+        // 102-chunk batch (leaving 101 chunks > 100-slot capacity, parking before B).
+        let first_a = tokio::time::timeout(Duration::from_secs(2), reader_a.next())
+            .await
+            .expect("A should receive its first chunk")
+            .transpose()?;
+        assert_eq!(first_a.as_deref(), Some(b"a".as_slice()));
+
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), reader_b.next())
+                .await
+                .is_err(),
+            "B must wait while A is full and alive"
+        );
+
+        drop(reader_a);
+        let first_b = tokio::time::timeout(Duration::from_secs(2), reader_b.next())
+            .await
+            .expect("dropping A must unblock B")
+            .transpose()?;
+        assert_eq!(first_b.as_deref(), Some(&OBJECT_CONTENT[10..14]));
+
+        let _ = continue_tx.send(());
+
+        let rest_b = tokio::time::timeout(Duration::from_secs(2), read_all_bytes(reader_b))
+            .await
+            .expect("B should finish after reconnect")?;
+        assert_eq!(rest_b, &OBJECT_CONTENT[14..18]);
+
+        let resumed = resumed_rx
+            .recv()
+            .await
+            .context("expected resumed stream request")?;
+        assert_eq!(
+            resumed.read_ranges,
+            [ProtoRange {
+                read_id: 1,
+                read_offset: 14,
+                read_length: 4,
+            }]
+        );
+
+        Ok(())
+    }
 }
