@@ -31,7 +31,7 @@ const HTTP_PORT: u16 = 80;
 const HTTPS_PORT: u16 = 443;
 
 tokio::task_local! {
-    static RECORDER: RequestRecorder;
+    static RECORDER: Option<RequestRecorder>;
 }
 
 /// Capture telemetry information for a typical client request.
@@ -99,7 +99,12 @@ impl RequestRecorder {
     where
         F: Future<Output = Result<R, Error>>,
     {
-        RECORDER.scope(self, future)
+        RECORDER.scope(Some(self), future)
+    }
+
+    /// Runs `future` with no active [`RequestRecorder`] in the current task.
+    pub(crate) fn clear_scope<F: Future>(future: F) -> impl Future<Output = F::Output> {
+        RECORDER.scope(None, future)
     }
 
     /// Returns the current scope.
@@ -118,7 +123,7 @@ impl RequestRecorder {
     /// }
     /// ```
     pub fn current() -> Option<Self> {
-        RECORDER.try_get().ok()
+        RECORDER.try_get().ok().flatten()
     }
 
     /// Returns the data captured for the client layer.

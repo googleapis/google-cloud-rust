@@ -32,6 +32,9 @@ pub use with_transport_logging::WithTransportLogging;
 pub use with_transport_metric::WithTransportMetric;
 pub use with_transport_span::WithTransportSpan;
 
+#[cfg(test)]
+pub(crate) use tests::SignalProviders;
+
 /// Creates a [Span] and decorated future for a client request.
 ///
 /// # Parameters
@@ -835,6 +838,14 @@ mod tests {
             self.logs_provider.force_flush()?;
             self.metric_provider.force_flush()?;
             Ok(())
+        }
+
+        pub(crate) fn has_attempt_metric(metrics: &[ResourceMetrics]) -> bool {
+            metrics
+                .iter()
+                .flat_map(|r| r.scope_metrics())
+                .flat_map(|s| s.metrics())
+                .any(|m| m.name() == "gcp.client.attempt.duration")
         }
     }
 
