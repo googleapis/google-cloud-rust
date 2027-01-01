@@ -18,6 +18,14 @@ use google_cloud_spanner::key::KeySet;
 use google_cloud_spanner::read::ReadRequest;
 use google_cloud_spanner::statement::Statement;
 
+/// Executes a SQL query and a Read API call in one multi-use read-only
+/// transaction so both observe the same point-in-time snapshot without locks.
+///
+/// The SQL query has no `ORDER BY` clause (arbitrary order); the key read
+/// returns rows in primary-key order. `read_only_transaction().build()` uses
+/// `InlineBegin` by default (no RPC until the first read); for parallel initial
+/// reads or to continue after a failed first read, configure
+/// `BeginTransactionOption::ExplicitBegin`.
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let transaction = client.read_only_transaction().build().await?;
 
@@ -26,9 +34,9 @@ pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let mut result_set = transaction.execute_query(statement).await?;
     println!("Results from query:");
     while let Some(row) = result_set.next().await.transpose()? {
-        let singer_id: i64 = row.get(0)?;
-        let album_id: i64 = row.get(1)?;
-        let album_title: String = row.get(2)?;
+        let singer_id: i64 = row.get("SingerId")?;
+        let album_id: i64 = row.get("AlbumId")?;
+        let album_title: String = row.get("AlbumTitle")?;
         println!("{singer_id} {album_id} {album_title}");
     }
 
@@ -39,9 +47,9 @@ pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let mut result_set = transaction.execute_read(read_request).await?;
     println!("Results from read:");
     while let Some(row) = result_set.next().await.transpose()? {
-        let singer_id: i64 = row.get(0)?;
-        let album_id: i64 = row.get(1)?;
-        let album_title: String = row.get(2)?;
+        let singer_id: i64 = row.get("SingerId")?;
+        let album_id: i64 = row.get("AlbumId")?;
+        let album_title: String = row.get("AlbumTitle")?;
         println!("{singer_id} {album_id} {album_title}");
     }
 

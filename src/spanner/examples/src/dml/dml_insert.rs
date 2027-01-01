@@ -16,10 +16,19 @@
 use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::statement::Statement;
 
+/// Inserts rows into `Singers` using one atomic GoogleSQL DML statement inside
+/// a read-write transaction.
+///
+/// `TransactionRunner::run` retries the closure on `ABORTED`, so output is
+/// printed only after the transaction commits.
+///
+/// # Errors
+/// Returns `Code::AlreadyExists` if any row already exists; no rows are
+/// inserted.
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let runner = client.read_write_transaction().build();
 
-    runner
+    let result = runner
         .run(async |transaction| {
             let sql = r#"INSERT INTO Singers (SingerId, FirstName, LastName) VALUES
                        (12, 'Melissa', 'Garcia'),
@@ -28,11 +37,11 @@ pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
                        (15, 'Dylan', 'Shaw')"#;
             let statement = Statement::builder(sql).build();
             let row_count = transaction.execute_update(statement).await?;
-            println!("{row_count} records inserted.");
-            Ok(())
+            Ok(row_count)
         })
         .await?;
 
+    println!("{} records inserted.", result.result);
     Ok(())
 }
 // [END spanner_dml_getting_started_insert]

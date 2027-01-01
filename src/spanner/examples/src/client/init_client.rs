@@ -16,6 +16,20 @@
 use google_cloud_spanner::client::{DatabaseClient, Spanner};
 use google_cloud_spanner_admin_database_v1::client::DatabaseAdmin;
 
+/// Creates long-lived [`DatabaseClient`] and [`DatabaseAdmin`] handles for an
+/// existing Spanner database.
+///
+/// Create `Spanner`, `DatabaseClient`, and `DatabaseAdmin` once at application
+/// startup and reuse them (cloning `Spanner` and `DatabaseClient` is cheap
+/// because they share internal channels and the multiplexed session via `Arc`).
+/// To create a database first, call
+/// `client.database_admin_builder().build().await?` before calling
+/// `database_client(...)`.
+///
+/// # Errors
+/// Returns `Code::NotFound` if `database_name` does not exist yet, because
+/// `database_client(...).build()` eagerly runs a `CreateSession` RPC before
+/// `DatabaseAdmin` is built.
 pub async fn sample(database_name: &str) -> anyhow::Result<(DatabaseClient, DatabaseAdmin)> {
     // The builder automatically handles SPANNER_EMULATOR_HOST if set in the environment.
     let client = Spanner::builder().build().await?;

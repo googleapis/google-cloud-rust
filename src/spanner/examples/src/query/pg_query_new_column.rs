@@ -16,6 +16,12 @@
 use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::statement::Statement;
 
+/// Queries `singerid`, `albumid`, and nullable `marketingbudget` from `albums`
+/// on a PostgreSQL-dialect database.
+///
+/// Decodes `MarketingBudget` as `Option<i64>` because decoding `NULL` as `i64`
+/// fails with `RowError::TypeConversion`. Because the query has no `ORDER BY`
+/// clause, rows can be returned in any order.
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let statement = Statement::builder(
         r#"SELECT singerid as "SingerId", albumid as "AlbumId", marketingbudget as "MarketingBudget"

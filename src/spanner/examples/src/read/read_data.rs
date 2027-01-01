@@ -17,6 +17,10 @@ use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::key::KeySet;
 use google_cloud_spanner::read::ReadRequest;
 
+/// Reads all rows from `Albums` using the Read API in a single-use read-only
+/// transaction.
+///
+/// Key reads return rows in primary-key order (`SingerId`, then `AlbumId`).
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     // Build a read request to read all rows in the Albums table
     let read_request = ReadRequest::builder("Albums", ["SingerId", "AlbumId", "AlbumTitle"])

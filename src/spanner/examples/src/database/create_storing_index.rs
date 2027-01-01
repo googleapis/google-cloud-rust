@@ -16,6 +16,11 @@
 use google_cloud_lro::Poller;
 use google_cloud_spanner_admin_database_v1::client::DatabaseAdmin;
 
+/// Creates the `AlbumsByAlbumTitle2` storing index on `Albums(AlbumTitle)` and
+/// waits for the DDL operation to finish.
+///
+/// `STORING` copies `MarketingBudget` into the index so index reads via the
+/// Read API can return it.
 pub async fn sample(admin_client: &DatabaseAdmin, database_name: &str) -> anyhow::Result<()> {
     let statements =
         vec!["CREATE INDEX AlbumsByAlbumTitle2 ON Albums(AlbumTitle) STORING (MarketingBudget)"];

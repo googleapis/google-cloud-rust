@@ -16,6 +16,11 @@
 use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::statement::Statement;
 
+/// Queries rows from `Albums` using a single-use read-only transaction.
+///
+/// Because the query has no `ORDER BY` clause, rows can be returned in any
+/// order. Use `read_only_transaction` instead of `single_use` when multiple
+/// reads must share a consistent snapshot.
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let statement = Statement::builder("SELECT SingerId, AlbumId, AlbumTitle FROM Albums").build();
     let transaction = client.single_use().build();

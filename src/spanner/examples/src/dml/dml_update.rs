@@ -16,13 +16,31 @@
 use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::statement::Statement;
 
+/// Transfers marketing budget between two albums in one atomic GoogleSQL DML
+/// read-write transaction.
+///
+/// `TransactionRunner::run` commits on `Ok`, rolls back on `Err`, and retries
+/// the closure on `ABORTED`. Unlike mutations, DML changes are visible to later
+/// reads in the same transaction.
+///
+/// # Errors
+/// Returns an error if either album row is missing, has insufficient budget, or
+/// has a `NULL` `MarketingBudget` (which fails decoding as `i64` with
+/// `RowError::TypeConversion` and rolls back the transaction).
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
+    enum TransferOutcome {
+        Transferred,
+        MissingAlbum { singer_id: i64, album_id: i64 },
+        InsufficientBudget { have: i64, need: i64 },
+    }
+
     let runner = client.read_write_transaction().build();
 
-    runner
+    let outcome = runner
         .run(async |transaction| {
             // Transfer marketing budget from one album to another. We do it in a transaction to
-            // ensure that the transfer is atomic.
+            // ensure that the transfer is atomic. Returning Ok(...) still commits, so early
+            // validation returns are only safe before any write.
             let select_statement1 = Statement::builder(
                 r#"SELECT MarketingBudget
                  FROM Albums
@@ -30,14 +48,21 @@ pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
             )
             .build();
             let mut result_set1 = transaction.execute_query(select_statement1).await?;
-            let mut album2_budget = 0i64;
-            if let Some(row) = result_set1.next().await.transpose()? {
-                album2_budget = row.get("MarketingBudget")?;
-            }
+            let Some(row) = result_set1.next().await.transpose()? else {
+                return Ok(TransferOutcome::MissingAlbum {
+                    singer_id: 2,
+                    album_id: 2,
+                });
+            };
+            // Decode as i64 so a NULL budget returns Err and rolls back the transaction.
+            let mut album2_budget: i64 = row.get("MarketingBudget")?;
 
             let transfer = 200000i64;
             if album2_budget < transfer {
-                return Ok(());
+                return Ok(TransferOutcome::InsufficientBudget {
+                    have: album2_budget,
+                    need: transfer,
+                });
             }
 
             let select_statement2 = Statement::builder(
@@ -47,10 +72,13 @@ pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
             )
             .build();
             let mut result_set2 = transaction.execute_query(select_statement2).await?;
-            let mut album1_budget = 0i64;
-            if let Some(row) = result_set2.next().await.transpose()? {
-                album1_budget = row.get("MarketingBudget")?;
-            }
+            let Some(row) = result_set2.next().await.transpose()? else {
+                return Ok(TransferOutcome::MissingAlbum {
+                    singer_id: 1,
+                    album_id: 1,
+                });
+            };
+            let mut album1_budget: i64 = row.get("MarketingBudget")?;
 
             album1_budget += transfer;
             album2_budget -= transfer;
@@ -73,10 +101,19 @@ pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
             .build();
             transaction.execute_update(update_statement2).await?;
 
-            Ok(())
+            Ok(TransferOutcome::Transferred)
         })
         .await?;
 
-    Ok(())
+    match outcome.result {
+        TransferOutcome::Transferred => Ok(()),
+        TransferOutcome::MissingAlbum {
+            singer_id,
+            album_id,
+        } => anyhow::bail!("Album (SingerId={singer_id}, AlbumId={album_id}) not found"),
+        TransferOutcome::InsufficientBudget { have, need } => {
+            anyhow::bail!("insufficient MarketingBudget: have {have}, need {need}")
+        }
+    }
 }
 // [END spanner_dml_getting_started_update]

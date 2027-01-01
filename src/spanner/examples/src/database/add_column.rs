@@ -16,6 +16,10 @@
 use google_cloud_lro::Poller;
 use google_cloud_spanner_admin_database_v1::client::DatabaseAdmin;
 
+/// Adds a nullable `MarketingBudget` column to `Albums` on a GoogleSQL-dialect
+/// database and waits for the DDL operation to finish.
+///
+/// Existing rows receive `NULL` for the new column.
 pub async fn sample(admin_client: &DatabaseAdmin, database_name: &str) -> anyhow::Result<()> {
     let statements = vec!["ALTER TABLE Albums ADD COLUMN MarketingBudget INT64"];
 

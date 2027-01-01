@@ -17,8 +17,14 @@ use google_cloud_spanner::client::DatabaseClient;
 use google_cloud_spanner::key::KeySet;
 use google_cloud_spanner::read::ReadRequest;
 
+/// Reads `albumid` and `albumtitle` from `albums` using the
+/// `albumsbyalbumtitle` secondary index on a PostgreSQL-dialect database.
+///
+/// `ReadRequest::with_index` can only read index-key, primary-key, or `INCLUDE`
+/// columns, and returns rows in index-key order (`albumtitle`). To read other
+/// columns through an index, create an `INCLUDE` index.
 pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
-    let read_request = ReadRequest::builder("Albums", ["AlbumId", "AlbumTitle"])
+    let read_request = ReadRequest::builder("albums", ["albumid", "albumtitle"])
         .with_index("AlbumsByAlbumTitle", KeySet::all())
         .build();
 
@@ -26,8 +32,8 @@ pub async fn sample(client: &DatabaseClient) -> anyhow::Result<()> {
     let mut result_set = transaction.execute_read(read_request).await?;
 
     while let Some(row) = result_set.next().await.transpose()? {
-        let album_id: i64 = row.get(0)?;
-        let album_title: String = row.get(1)?;
+        let album_id: i64 = row.get("albumid")?;
+        let album_title: String = row.get("albumtitle")?;
         println!("{album_id} {album_title}");
     }
 
