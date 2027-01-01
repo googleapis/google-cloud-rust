@@ -38,7 +38,8 @@ mod client_signals;
 
 #[cfg(any(feature = "_internal-http-client", feature = "_internal-grpc-client"))]
 pub use client_signals::{
-    ClientRequestAttributes, DurationMetric, RequestRecorder, TransportMetric, WithClientLogging,
+    ClientRequestAttributes, DestinationAttributes, DestinationBackfill, DestinationResolver,
+    DurationMetric, RequestRecorder, ResourceDestination, TransportMetric, WithClientLogging,
     WithClientMetric, WithClientSpan, WithTransportLogging, WithTransportMetric, WithTransportSpan,
 };
 

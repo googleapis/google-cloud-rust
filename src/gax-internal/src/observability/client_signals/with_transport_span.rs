@@ -16,7 +16,7 @@
 //!
 //! This is a private module, it is not exposed in the public API.
 
-use super::RequestRecorder;
+use super::{DestinationBackfill, RequestRecorder};
 use crate::observability::attributes::keys::*;
 use crate::observability::attributes::otel_status_codes;
 use crate::observability::errors::ErrorType;
@@ -39,6 +39,8 @@ pub struct WithTransportSpan<F> {
     inner: F,
     span: Span,
     completed: bool,
+    // Drops after `inner` and keeps the span open until the destination is recorded.
+    backfill: Option<DestinationBackfill>,
 }
 
 impl<F, R> WithTransportSpan<F>
@@ -50,7 +52,13 @@ where
             inner,
             span,
             completed: false,
+            backfill: None,
         }
+    }
+
+    pub(crate) fn with_backfill(mut self, backfill: Option<DestinationBackfill>) -> Self {
+        self.backfill = backfill;
+        self
     }
 }
 
@@ -70,7 +78,7 @@ where
         };
         let snapshot = recorder.client_snapshot();
 
-        if let Some(rn) = snapshot.resource_name() {
+        if let Some(rn) = snapshot.fallback_resource_name() {
             span.record(GCP_RESOURCE_DESTINATION_ID, rn);
         }
 
@@ -176,7 +184,7 @@ mod tests {
 
         let request = reqwest::Client::new().get(&url).build()?;
         let options = RequestOptions::default();
-        let span = create_http_attempt_span(&request, &options, Some(&TEST_INFO), 0);
+        let (span, _) = create_http_attempt_span(&request, &options, Some(&TEST_INFO), 0);
 
         let recorder = RequestRecorder::new(TEST_INFO);
         recorder.on_http_request(&request);
@@ -233,7 +241,7 @@ mod tests {
 
         let request = reqwest::Client::new().get(&url).build()?;
         let options = RequestOptions::default();
-        let span = create_http_attempt_span(&request, &options, Some(&TEST_INFO), 0);
+        let (span, _) = create_http_attempt_span(&request, &options, Some(&TEST_INFO), 0);
 
         let recorder = RequestRecorder::new(TEST_INFO);
         recorder.on_http_request(&request);
@@ -293,7 +301,7 @@ mod tests {
 
         let request = reqwest::Client::new().get(&url).build()?;
         let options = RequestOptions::default();
-        let span = create_http_attempt_span(&request, &options, Some(&TEST_INFO), 1);
+        let (span, _) = create_http_attempt_span(&request, &options, Some(&TEST_INFO), 1);
 
         let recorder = RequestRecorder::new(TEST_INFO);
         recorder.on_http_request(&request);
@@ -354,7 +362,7 @@ mod tests {
 
         let request = reqwest::Client::new().get(&url).build()?;
         let options = RequestOptions::default();
-        let span = create_http_attempt_span(&request, &options, Some(&TEST_INFO), 0);
+        let (span, _) = create_http_attempt_span(&request, &options, Some(&TEST_INFO), 0);
 
         let client = reqwest::Client::new();
         let pending = async move {

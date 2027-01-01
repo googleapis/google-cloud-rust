@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+mod destination;
 mod duration_metric;
 mod recorder;
 mod transport_metric;
@@ -22,6 +23,9 @@ mod with_transport_logging;
 mod with_transport_metric;
 mod with_transport_span;
 
+pub use destination::{
+    DestinationAttributes, DestinationBackfill, DestinationResolver, ResourceDestination,
+};
 pub use duration_metric::DurationMetric;
 pub use recorder::{ClientRequestAttributes, RequestRecorder};
 pub use transport_metric::TransportMetric;
@@ -34,15 +38,47 @@ pub use with_transport_span::WithTransportSpan;
 
 /// Creates a [Span] and decorated future for a client request.
 ///
+/// # Example
+/// ```
+/// # use google_cloud_gax_internal::observability::{DestinationAttributes, DurationMetric};
+/// # use google_cloud_gax_internal::options::InstrumentationClientInfo;
+/// # let info = InstrumentationClientInfo::default();
+/// # let request = std::future::ready(google_cloud_gax::Result::Ok(()));
+/// let (span, backfill, pending) = google_cloud_gax_internal::client_request_signals!(
+///     metric: DurationMetric::new(&info),
+///     info: info,
+///     method: "Client::echo",
+///     destination: DestinationAttributes::Known(Default::default()),
+///     request
+/// );
+/// ```
+///
+/// With just `info:` and `method:`, returns a span. The `metric:` form returns
+/// the span and a future. Adding `destination:` to that form returns the span,
+/// an optional shared guard, and the future.
+///
+/// Only an enabled client span with a deferred destination gets a guard.
+/// A missing guard does not mean the destination is known. Transport attempts
+/// receive the destination even if the client span is disabled.
+/// See [`DestinationAttributes::backfill`] for filtering details.
+///
+/// The future holds a clone of the guard when present. Dropping the last clone
+/// resolves the destination and releases the guard's reference to the span.
+///
+/// For unary calls, you can drop the returned guard immediately. For streaming
+/// calls, keep it with the reader. Otherwise the lookup runs when the request
+/// future drops, which can be before the stream ends.
+///
 /// # Parameters
 /// * `metric`: a handle to [DurationMetric] used to measure the request duration.
-/// * `info`: a reference to the [InstrumentationClientInfo] structure for this
-///   client.
+/// * `info`: the client's [InstrumentationClientInfo], passed by value in the `metric:` form.
 /// * `method` (`&' static str`): the name of the **Rust** method.
 ///   Examples:
 ///   - `"client::SecretManagerService::create_secret"`
 ///   - `"client::Storage::open_object"`
 ///   - `"client::PredictionService::predict"`
+/// * `destination`: optional [DestinationAttributes] or `Option<DestinationAttributes>`.
+///   An explicit destination disables the resource name fallback even if it has no ID.
 /// * `inner` (`impl Future<Output = google_cloud_gax::Result<T>>`): the pending RPC.
 ///
 /// This is typically used in the body of the `Tracing` stub, to simplify the
@@ -73,21 +109,46 @@ pub use with_transport_span::WithTransportSpan;
 #[macro_export]
 macro_rules! client_request_signals {
     (metric: $metric:expr, info: $info:expr, method: $method:literal, $inner:expr) => {{
-        use ::tracing::instrument::Instrument;
-        let span = $crate::client_request_signals!(info: $info, method: $method);
-        let recorder = $crate::observability::RequestRecorder::new($info);
-        let pending = recorder
-            .scope($crate::observability::WithClientSpan::new(
-                span.clone(),
-                $crate::observability::WithClientMetric::new(
-                    $metric,
-                    $crate::observability::WithClientLogging::new($inner),
-                ),
-            ))
-            .instrument(span.clone());
+        let (span, _, pending) = $crate::client_request_signals!(
+            metric: $metric, info: $info, method: $method,
+            destination: ::core::option::Option::None, $inner
+        );
         (span, pending)
     }};
+    (metric: $metric:expr, info: $info:expr, method: $method:literal,
+     destination: $d:expr, $inner:expr $(,)?) => {{
+        use ::tracing::instrument::Instrument;
+        let info = $info;
+        let destination: ::core::option::Option<$crate::observability::DestinationAttributes> =
+            ($d).into();
+        let known = destination.as_ref().and_then(|d| d.known());
+        let span = $crate::client_request_signals!(
+            @span info: info, method: $method,
+            id: known.and_then(|d| d.id()), location: known.and_then(|d| d.location())
+        );
+        let recorder = $crate::observability::RequestRecorder::new(info);
+        let backfill = destination.and_then(|d| {
+            let guard = d.backfill(&span).map(::std::sync::Arc::new);
+            // An attempt span can be enabled even if the client span is disabled.
+            recorder.on_resource_destination(d);
+            guard
+        });
+        let pending = $crate::observability::WithClientMetric::new(
+            $metric,
+            $crate::observability::WithClientLogging::new($inner),
+        );
+        let pending = $crate::observability::WithClientSpan::new(span.clone(), pending)
+            .with_backfill(backfill.clone());
+        let pending = recorder.scope(pending).instrument(span.clone());
+        (span, backfill, pending)
+    }};
     (info: $info:expr, method: $method:literal) => {{
+        $crate::client_request_signals!(
+            @span info: $info, method: $method,
+            id: ::tracing::field::Empty, location: ::tracing::field::Empty
+        )
+    }};
+    (@span info: $info:expr, method: $method:literal, id: $id:expr, location: $location:expr) => {{
         use ::tracing::field::Empty;
         // We use string literals for all the field names because it narrows the public API for
         // `google-cloud-gax-internal`. The exception are these values, which we expect may change
@@ -104,6 +165,8 @@ macro_rules! client_request_signals {
              "gcp.client.version"                 = $info.client_version,
              "gcp.schema.url"                     = SCHEMA_URL_VALUE,
              "otel.status_code"                   = "UNSET",
+             "gcp.resource.destination.id"        = $id,
+             "gcp.resource.destination.location"  = $location,
              // Fields to be recorded later
              "rpc.method"                         = Empty,
              "otel.status_description"            = Empty,
@@ -116,7 +179,6 @@ macro_rules! client_request_signals {
              "http.request.method"                = Empty,
              "http.request.resend_count"          = Empty,
              "http.response.status_code"          = Empty,
-             "gcp.resource.destination.id"        = Empty,
              "gcp.longrunning.poll_attempt_count" = Empty,
              "gcp.longrunning.done"               = Empty,
              "gcp.longrunning.status_code"        = Empty,
