@@ -363,6 +363,7 @@ impl From<Timestamp> for String {
 /// assert_eq!(ts.nanos(), 500_000_000);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
+#[allow(clippy::try_from_instead_of_from_str)] // Kept for semver compatibility.
 impl TryFrom<&str> for Timestamp {
     type Error = TimestampError;
     fn try_from(value: &str) -> Result<Self, Self::Error> {
