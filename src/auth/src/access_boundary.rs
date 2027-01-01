@@ -83,14 +83,14 @@ impl BoundaryValue {
 }
 
 impl AccessBoundary {
-    fn new<T>(provider: T) -> Self
+    fn new<T>(provider: T) -> Option<Self>
     where
         T: AccessBoundaryProvider + 'static,
     {
         if !Self::is_enabled() {
-            return Self::new_no_op();
+            return None;
         }
-        Self::new_enabled(provider)
+        Some(Self::new_enabled(provider))
     }
 
     fn new_enabled<T>(provider: T) -> Self
@@ -106,14 +106,6 @@ impl AccessBoundary {
         }
     }
 
-    pub(crate) fn new_no_op() -> Self {
-        let (_, rx_header) = watch::channel(None);
-        Self {
-            rx_header,
-            no_boundary_tag: EntityTag::new(),
-            refresh_task: None,
-        }
-    }
     fn is_enabled() -> bool {
         #[cfg(google_cloud_unstable_trust_boundaries)]
         {
@@ -144,7 +136,7 @@ pub(crate) struct CredentialsWithAccessBoundary<T>
 where
     T: dynamic::AccessTokenCredentialsProvider + 'static,
 {
-    access_boundary: Arc<AccessBoundary>,
+    access_boundary: Option<Arc<AccessBoundary>>,
     credentials: Arc<T>,
     cache: Arc<Mutex<EntityTagCache>>,
 }
@@ -247,7 +239,7 @@ where
             credentials: Arc::downgrade(&credentials),
             url: access_boundary_url,
         };
-        let access_boundary = Arc::new(AccessBoundary::new(provider));
+        let access_boundary = AccessBoundary::new(provider).map(Arc::new);
         Self {
             credentials,
             access_boundary,
@@ -267,7 +259,7 @@ where
             iam_endpoint_override,
             url: OnceLock::new(),
         };
-        let access_boundary = Arc::new(AccessBoundary::new(provider));
+        let access_boundary = AccessBoundary::new(provider).map(Arc::new);
         Self {
             credentials,
             access_boundary,
@@ -278,14 +270,17 @@ where
     pub(crate) fn new_no_op(credentials: T) -> Self {
         Self {
             credentials: Arc::new(credentials),
-            access_boundary: Arc::new(AccessBoundary::new_no_op()),
+            access_boundary: None,
             cache: Arc::new(Mutex::new(EntityTagCache::new())),
         }
     }
 
-    #[cfg(all(test, google_cloud_unstable_trust_boundaries))]
+    #[cfg(test)]
     pub(crate) async fn wait_for_boundary(&self) {
-        let mut rx = self.access_boundary.rx_header.clone();
+        let Some(access_boundary) = &self.access_boundary else {
+            return;
+        };
+        let mut rx = access_boundary.rx_header.clone();
         if rx.borrow().is_some() {
             return;
         }
@@ -313,11 +308,10 @@ where
     }
 
     fn query_boundary(
-        &self,
+        access_boundary: &AccessBoundary,
         inner_tag: &Option<EntityTag>,
     ) -> CacheableResource<Option<HeaderValue>> {
-        let (boundary_value, boundary_tag) =
-            self.access_boundary.latest_header_value_and_entity_tag();
+        let (boundary_value, boundary_tag) = access_boundary.latest_header_value_and_entity_tag();
         match inner_tag {
             Some(tag) if tag.eq(&boundary_tag) => CacheableResource::NotModified,
             _ => CacheableResource::New {
@@ -334,9 +328,9 @@ where
     T: dynamic::AccessTokenCredentialsProvider + 'static,
 {
     async fn headers(&self, extensions: Extensions) -> Result<CacheableResource<HeaderMap>> {
-        if !AccessBoundary::is_enabled() {
+        let Some(access_boundary) = &self.access_boundary else {
             return self.credentials.headers(extensions).await;
-        }
+        };
 
         let tag = extensions.get::<EntityTag>();
         let mut guard = self.cache.lock().await;
@@ -344,7 +338,7 @@ where
         let creds_resource = self
             .query_credentials(&guard.creds_tag, extensions.clone())
             .await?;
-        let boundary_resource = self.query_boundary(&guard.boundary_tag);
+        let boundary_resource = Self::query_boundary(access_boundary, &guard.boundary_tag);
 
         let new = match (tag, creds_resource, boundary_resource) {
             (Some(tag), CacheableResource::NotModified, CacheableResource::NotModified)
@@ -724,7 +718,6 @@ pub(crate) mod tests {
     use http::header::HeaderValue;
     use http::{Extensions, HeaderMap};
     use httptest::{Expectation, Server, cycle, matchers::*, responders::*};
-    #[cfg(google_cloud_unstable_trust_boundaries)]
     use mockall::Sequence;
     use serde_json::json;
     use serial_test::parallel;
@@ -1256,7 +1249,6 @@ pub(crate) mod tests {
 
     #[tokio::test(start_paused = true)]
     #[parallel]
-    #[cfg(google_cloud_unstable_trust_boundaries)]
     async fn test_entity_tag_caching_behavior() -> TestResult {
         let mut mock_creds = MockCredentials::new();
         let latest_token_etag = Arc::new(std::sync::RwLock::new(EntityTag::new()));
@@ -1286,7 +1278,7 @@ pub(crate) mod tests {
         let access_boundary = AccessBoundary::new_with_mock_provider(mock_boundary);
         let creds = CredentialsWithAccessBoundary {
             credentials: Arc::new(mock_creds),
-            access_boundary: Arc::new(access_boundary),
+            access_boundary: Some(Arc::new(access_boundary)),
             cache: Arc::new(tokio::sync::Mutex::new(EntityTagCache::new())),
         };
 
@@ -1760,14 +1752,12 @@ pub(crate) mod tests {
         tokio::task::yield_now().await;
     }
 
-    #[cfg(google_cloud_unstable_trust_boundaries)]
     fn ext_with_etag(tag: &EntityTag) -> Extensions {
         let mut ext = Extensions::new();
         ext.insert(tag.clone());
         ext
     }
 
-    #[cfg(google_cloud_unstable_trust_boundaries)]
     #[track_caller]
     fn expect_new_headers(res: CacheableResource<HeaderMap>) -> (EntityTag, HeaderMap) {
         match res {
@@ -1776,14 +1766,12 @@ pub(crate) mod tests {
         }
     }
 
-    #[cfg(google_cloud_unstable_trust_boundaries)]
     fn test_auth_headers() -> HeaderMap {
         HeaderMap::from_iter([(AUTHORIZATION, HeaderValue::from_static("Bearer test-token"))])
     }
 
     #[tokio::test(start_paused = true)]
     #[parallel]
-    #[cfg(google_cloud_unstable_trust_boundaries)]
     async fn unchanged_boundary_refresh_preserves_etag() -> TestResult {
         let token_tag = EntityTag::new();
         let mut seq = Sequence::new();
@@ -1816,7 +1804,9 @@ pub(crate) mod tests {
 
         let creds = CredentialsWithAccessBoundary {
             credentials: Arc::new(mock_creds),
-            access_boundary: Arc::new(AccessBoundary::new_with_mock_provider(mock_boundary)),
+            access_boundary: Some(Arc::new(AccessBoundary::new_with_mock_provider(
+                mock_boundary,
+            ))),
             cache: Arc::new(Mutex::new(EntityTagCache::new())),
         };
 
@@ -1846,7 +1836,6 @@ pub(crate) mod tests {
 
     #[tokio::test(start_paused = true)]
     #[parallel]
-    #[cfg(google_cloud_unstable_trust_boundaries)]
     async fn expired_boundary_clears_header_and_recovers() -> TestResult {
         let token_tag = EntityTag::new();
         let mut seq = Sequence::new();
@@ -1885,7 +1874,7 @@ pub(crate) mod tests {
         };
         let creds = CredentialsWithAccessBoundary {
             credentials: Arc::new(mock_creds),
-            access_boundary: Arc::new(access_boundary),
+            access_boundary: Some(Arc::new(access_boundary)),
             cache: Arc::new(Mutex::new(EntityTagCache::new())),
         };
 
@@ -1918,6 +1907,24 @@ pub(crate) mod tests {
             headers.get(TRUST_BOUNDARY_HEADER),
             Some(&HeaderValue::from_static("0x123"))
         );
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn new_no_op_forwards_headers_directly() -> TestResult {
+        let caller_tag = EntityTag::new();
+        let expected_tag = caller_tag.clone();
+        let mut mock_creds = MockCredentials::new();
+        mock_creds
+            .expect_headers()
+            .times(1)
+            .withf(move |ext| ext.get::<EntityTag>() == Some(&expected_tag))
+            .returning(|_| Ok(CacheableResource::NotModified));
+
+        let creds = CredentialsWithAccessBoundary::new_no_op(mock_creds);
+        let res = creds.headers(ext_with_etag(&caller_tag)).await?;
+        assert!(matches!(res, CacheableResource::NotModified), "{res:?}");
         Ok(())
     }
 
