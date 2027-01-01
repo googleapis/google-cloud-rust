@@ -227,7 +227,10 @@ where
             handle_polling_error(state, operation_name)
         }
         Ok(o) if o.done() => (None, PollingResult::Completed(Ok(o))),
-        Ok(o) => handle_polling_success(o),
+        Ok(o) => match error_policy.on_in_progress(state, &operation_name) {
+            Ok(()) => handle_polling_success(o),
+            Err(e) => (None, PollingResult::Completed(Err(e))),
+        },
     }
 }
 
@@ -259,7 +262,10 @@ mod tests {
     use crate::Error;
     use google_cloud_gax::error::rpc::{Code, Status};
     use google_cloud_gax::exponential_backoff::{ExponentialBackoff, ExponentialBackoffBuilder};
-    use google_cloud_gax::polling_error_policy::{Aip194Strict, AlwaysContinue};
+    use google_cloud_gax::polling_error_policy::{
+        Aip194Strict, AlwaysContinue, Exhausted, PollingErrorPolicyExt,
+    };
+    use std::error::Error as _;
     use std::time::Duration;
 
     use tracing::Instrument;
@@ -305,6 +311,52 @@ mod tests {
                 })
             ),
             "{got:?}"
+        );
+    }
+
+    #[test]
+    fn handle_poll_in_progress_exhausted() {
+        let op = TestOperation {
+            name: Some("test-name".into()),
+            ..TestOperation::default()
+        };
+        let (name, poll) = handle_poll(
+            Arc::new(AlwaysContinue.with_attempt_limit(3)),
+            &PollingState::default().set_attempt_count(5_u32),
+            "test-name".to_string(),
+            Ok(op),
+        );
+        assert_eq!(name, None);
+        match poll {
+            PollingResult::Completed(Err(error)) => {
+                assert!(
+                    error
+                        .source()
+                        .and_then(|e| e.downcast_ref::<Exhausted>())
+                        .is_some(),
+                    "{error:?}"
+                );
+            }
+            _ => panic!("{poll:?}"),
+        };
+    }
+
+    #[test]
+    fn handle_poll_in_progress_continue() {
+        let op = TestOperation {
+            name: Some("test-name".into()),
+            ..TestOperation::default()
+        };
+        let (name, poll) = handle_poll(
+            Arc::new(AlwaysContinue.with_attempt_limit(3)),
+            &PollingState::default().set_attempt_count(1_u32),
+            "test-name".to_string(),
+            Ok(op),
+        );
+        assert_eq!(name.as_deref(), Some("test-name"));
+        assert!(
+            matches!(poll, PollingResult::InProgress(Some(_))),
+            "{poll:?}"
         );
     }
 
