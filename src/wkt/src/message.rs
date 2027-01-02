@@ -155,16 +155,7 @@ pub(crate) fn from_object<T>(map: &Map) -> Result<T, Error>
 where
     T: Message,
 {
-    let map = map
-        .iter()
-        .filter_map(|(k, v)| {
-            if k == "@type" {
-                return None;
-            }
-            Some((k.clone(), v.clone()))
-        })
-        .collect();
-    serde_json::from_value::<T>(serde_json::Value::Object(map)).map_err(Error::deser)
+    T::deserialize(FilteredMapDeserializer(map)).map_err(Error::deser)
 }
 
 /// The analog of `to_json_other()`
@@ -173,9 +164,93 @@ where
     T: Message,
 {
     map.get("value")
-        .map(|v| serde_json::from_value::<T>(v.clone()))
+        .map(T::deserialize)
         .ok_or_else(missing_value_field)?
         .map_err(Error::deser)
+}
+
+/// Deserializes directly from a borrowed `serde_json::Map` while skipping the
+/// `@type` discriminator field, avoiding a deep clone of the map and its values.
+struct FilteredMapDeserializer<'a>(&'a Map);
+
+impl<'de> serde::de::Deserializer<'de> for FilteredMapDeserializer<'de> {
+    type Error = serde_json::Error;
+
+    fn deserialize_any<V>(self, visitor: V) -> Result<V::Value, Self::Error>
+    where
+        V: serde::de::Visitor<'de>,
+    {
+        visitor.visit_map(FilteredMapAccess {
+            iter: self.0.iter(),
+            value: None,
+        })
+    }
+
+    fn deserialize_option<V>(self, visitor: V) -> Result<V::Value, Self::Error>
+    where
+        V: serde::de::Visitor<'de>,
+    {
+        visitor.visit_some(self)
+    }
+
+    fn deserialize_newtype_struct<V>(
+        self,
+        _name: &'static str,
+        visitor: V,
+    ) -> Result<V::Value, Self::Error>
+    where
+        V: serde::de::Visitor<'de>,
+    {
+        visitor.visit_newtype_struct(self)
+    }
+
+    fn deserialize_ignored_any<V>(self, visitor: V) -> Result<V::Value, Self::Error>
+    where
+        V: serde::de::Visitor<'de>,
+    {
+        visitor.visit_unit()
+    }
+
+    serde::forward_to_deserialize_any! {
+        bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string
+        bytes byte_buf unit unit_struct seq tuple tuple_struct map struct enum
+        identifier
+    }
+}
+
+struct FilteredMapAccess<'a> {
+    iter: serde_json::map::Iter<'a>,
+    value: Option<&'a serde_json::Value>,
+}
+
+impl<'de> serde::de::MapAccess<'de> for FilteredMapAccess<'de> {
+    type Error = serde_json::Error;
+
+    fn next_key_seed<K>(&mut self, seed: K) -> Result<Option<K::Value>, Self::Error>
+    where
+        K: serde::de::DeserializeSeed<'de>,
+    {
+        for (k, v) in self.iter.by_ref() {
+            if k == "@type" {
+                continue;
+            }
+            self.value = Some(v);
+            return seed
+                .deserialize(serde::de::value::StrDeserializer::new(k.as_str()))
+                .map(Some);
+        }
+        Ok(None)
+    }
+
+    fn next_value_seed<V>(&mut self, seed: V) -> Result<V::Value, Self::Error>
+    where
+        V: serde::de::DeserializeSeed<'de>,
+    {
+        match self.value.take() {
+            Some(v) => seed.deserialize(v),
+            None => Err(serde::de::Error::custom("value is missing")),
+        }
+    }
 }
 
 pub(crate) fn missing_value_field() -> Error {
@@ -216,5 +291,51 @@ mod tests {
         let test = serializer.deserialize_from_map(&map).unwrap();
 
         assert!(test._unknown_fields.get("@type").is_none(), "{test:?}");
+    }
+
+    #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct StrictPayload {
+        alpha: String,
+        nested: std::collections::BTreeMap<String, Vec<i32>>,
+        #[serde(default)]
+        optional: Option<String>,
+    }
+
+    impl Message for StrictPayload {
+        fn typename() -> &'static str {
+            "type.googleapis.com/test.StrictPayload"
+        }
+    }
+
+    #[test]
+    fn from_object_skips_type_field_without_cloning() {
+        let mut map = Map::new();
+        map.insert("alpha".to_string(), json!("hello"));
+        map.insert(
+            "@type".to_string(),
+            json!("type.googleapis.com/test.StrictPayload"),
+        );
+        map.insert("nested".to_string(), json!({"a": [1, 2, 3], "b": []}));
+        let got: StrictPayload = from_object(&map).expect("deserialize");
+        assert_eq!(got.alpha, "hello");
+        assert_eq!(got.nested.get("a"), Some(&vec![1, 2, 3]));
+        assert_eq!(got.optional, None);
+    }
+
+    #[test]
+    fn from_other_deserializes_borrowed_value_and_errors_when_missing() {
+        let mut map = Map::new();
+        map.insert(
+            "@type".to_string(),
+            json!("type.googleapis.com/google.protobuf.Struct"),
+        );
+        map.insert("value".to_string(), json!({"k": [1, true, "v"]}));
+        let got: crate::Struct = from_other(&map).expect("deserialize struct");
+        assert_eq!(got.get("k"), Some(&json!([1, true, "v"])));
+
+        let empty = Map::new();
+        let err = from_other::<crate::Struct>(&empty).unwrap_err();
+        assert!(matches!(err, Error::Deserialization(_)));
     }
 }
