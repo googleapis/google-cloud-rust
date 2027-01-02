@@ -479,10 +479,7 @@ impl TokenProvider for UserTokenProvider {
             let err = errors::from_http_response(resp, MSG).await;
             return Err(err);
         }
-        let response = resp.json::<Oauth2RefreshResponse>().await.map_err(|e| {
-            let retryable = !e.is_decode();
-            CredentialsError::from_source(retryable, e)
-        })?;
+        let response = errors::json_from_response::<Oauth2RefreshResponse>(resp, MSG).await?;
 
         let token = match self.source {
             UserTokenSource::AccessToken => Ok(response.access_token),
@@ -609,7 +606,7 @@ mod tests {
     use crate::credentials::tests::{
         find_source_error, get_headers_from_cache, get_mock_auth_retry_policy,
         get_mock_backoff_policy, get_mock_retry_throttler, get_token_from_headers,
-        get_token_type_from_headers,
+        get_token_type_from_headers, is_body_read_error, truncated_body_server,
     };
     use crate::errors::CredentialsError;
     use crate::token::tests::MockTokenProvider;
@@ -1440,6 +1437,17 @@ mod tests {
         let uc = Builder::new(authorized_user).build()?;
         let e = uc.headers(Extensions::new()).await.err().unwrap();
         assert!(!e.is_transient(), "{e}");
+
+        Ok(())
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn token_provider_truncated_response_is_retryable() -> TestResult {
+        let base_url = truncated_body_server().await;
+        let uc = Builder::new(authorized_user_json(format!("{base_url}/token"))).build()?;
+        let e = uc.headers(Extensions::new()).await.err().unwrap();
+        assert!(e.is_transient(), "{e:?}");
+        assert!(is_body_read_error(&e), "{e:?}");
 
         Ok(())
     }

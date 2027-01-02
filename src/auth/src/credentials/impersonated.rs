@@ -97,7 +97,7 @@ use crate::credentials::{
     AccessToken, AccessTokenCredentials, CacheableResource, Credentials, build_credentials,
     extract_credential_type,
 };
-use crate::errors::{self, CredentialsError};
+use crate::errors;
 use crate::headers_util::{
     self, ACCESS_TOKEN_REQUEST_TYPE, AuthHeadersBuilder, metrics_header_value,
 };
@@ -1058,13 +1058,8 @@ impl GenerateAccessTokenClient {
         .await
         .map_err(|e| errors::from_gax_error(e, MSG))?;
 
-        let token_response = response
-            .json::<GenerateAccessTokenResponse>()
-            .await
-            .map_err(|e| {
-                let retryable = !e.is_decode();
-                CredentialsError::from_source(retryable, e)
-            })?;
+        let token_response =
+            errors::json_from_response::<GenerateAccessTokenResponse>(response, MSG).await?;
 
         let parsed_dt = OffsetDateTime::parse(
             &token_response.expire_time,

@@ -308,7 +308,7 @@ impl AwsSourcedCredentials {
             let token = response
                 .text()
                 .await
-                .map_err(|e| errors::from_http_error(e, "failed to read IMDSv2 token body"))?;
+                .map_err(|e| errors::from_body_read_error(e, "failed to read IMDSv2 token body"))?;
 
             return Ok(Some(token));
         }
@@ -354,7 +354,7 @@ impl AwsSourcedCredentials {
             let zone = response
                 .text()
                 .await
-                .map_err(|e| errors::from_http_error(e, "failed to read AWS region body"))?;
+                .map_err(|e| errors::from_body_read_error(e, "failed to read AWS region body"))?;
             if let Some(region) = parse_region_from_zone(&zone) {
                 return Ok(region.to_string());
             }
@@ -375,10 +375,9 @@ impl AwsSourcedCredentials {
                 .get_with_imdsv2_token(client, url, imdsv2_token, "could not resolve AWS role name")
                 .await?;
 
-            let role_name = response
-                .text()
-                .await
-                .map_err(|e| errors::from_http_error(e, "failed to read AWS role name body"))?;
+            let role_name = response.text().await.map_err(|e| {
+                errors::from_body_read_error(e, "failed to read AWS role name body")
+            })?;
 
             return Ok(role_name.trim().to_string());
         }
@@ -405,11 +404,7 @@ impl AwsSourcedCredentials {
                 )
                 .await?;
 
-            let creds = response
-                .json()
-                .await
-                .map_err(|e| errors::from_http_error(e, "failed to parse AWS credentials JSON"))?;
-            return Ok(creds);
+            return errors::json_from_response(response, "failed to read AWS credentials").await;
         }
         Err(CredentialsError::from_msg(
             false,
@@ -582,6 +577,39 @@ mod tests {
             Some("TOKEN_IMDS".to_string()),
             "{resolved:?}"
         );
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn imds_truncated_responses_are_retryable() -> TestResult {
+        use crate::credentials::tests::{is_body_read_error, truncated_body_server};
+
+        let base_url = truncated_body_server().await;
+        let creds = AwsSourcedCredentials::new(
+            Some(format!("{base_url}/zone")),
+            Some(format!("{base_url}/role")),
+            Some("sts.{region}.amazonaws.com".into()),
+            Some(format!("{base_url}/token")),
+            "aud".into(),
+        );
+        let client = Client::new();
+
+        let err = creds.resolve_imdsv2_token(&client).await.unwrap_err();
+        assert!(err.is_transient(), "{err:?}");
+        assert!(is_body_read_error(&err), "{err:?}");
+        let err = creds.resolve_region(&client, None).await.unwrap_err();
+        assert!(err.is_transient(), "{err:?}");
+        assert!(is_body_read_error(&err), "{err:?}");
+        let err = creds.resolve_role_name(&client, None).await.unwrap_err();
+        assert!(err.is_transient(), "{err:?}");
+        assert!(is_body_read_error(&err), "{err:?}");
+        let err = creds
+            .resolve_role_credentials(&client, "my-role", None)
+            .await
+            .unwrap_err();
+        assert!(err.is_transient(), "{err:?}");
+        assert!(is_body_read_error(&err), "{err:?}");
         Ok(())
     }
 

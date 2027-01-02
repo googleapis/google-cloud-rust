@@ -509,13 +509,8 @@ impl GenerateIdTokenClient {
         .await
         .map_err(|e| errors::from_gax_error(e, MSG))?;
 
-        let token_response = response
-            .json::<GenerateIdTokenResponse>()
-            .await
-            .map_err(|e| {
-                let retryable = !e.is_decode();
-                CredentialsError::from_source(retryable, e)
-            })?;
+        let token_response =
+            errors::json_from_response::<GenerateIdTokenResponse>(response, MSG).await?;
 
         parse_id_token_from_str(token_response.token)
     }

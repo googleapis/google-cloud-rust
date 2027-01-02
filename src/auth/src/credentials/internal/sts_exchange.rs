@@ -133,11 +133,7 @@ impl STSHandler {
             let err = errors::from_http_response(res, MSG).await;
             return Err(err);
         }
-        let token_res = res
-            .json::<TokenResponse>()
-            .await
-            .map_err(|err| CredentialsError::from_source(false, err))?;
-        Ok(token_res)
+        errors::json_from_response::<TokenResponse>(res, MSG).await
     }
 }
 
@@ -402,6 +398,27 @@ mod tests {
             matches!(source, Some(e) if e.status() == Some(StatusCode::BAD_REQUEST)),
             "{err:?}"
         );
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn exchange_token_truncated_response_is_retryable() -> TestResult {
+        use crate::credentials::tests::{is_body_read_error, truncated_body_server};
+
+        let base_url = truncated_body_server().await;
+        let token_req = ExchangeTokenRequest {
+            url: format!("{base_url}/token"),
+            subject_token: "an_example_token".to_string(),
+            subject_token_type: JWT_TOKEN_TYPE.to_string(),
+            ..ExchangeTokenRequest::default()
+        };
+        let err = STSHandler::default()
+            .exchange_token(token_req)
+            .await
+            .unwrap_err();
+        assert!(err.is_transient(), "{err:?}");
+        assert!(is_body_read_error(&err), "{err:?}");
 
         Ok(())
     }
