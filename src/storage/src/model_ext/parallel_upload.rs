@@ -181,12 +181,21 @@ impl WriteSegmentRequest {
 /// Represents the parameters of a request to finalize a parallel upload session.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
-pub struct FinalizeSessionRequest {}
+pub struct FinalizeSessionRequest {
+    /// An optional expected CRC32C checksum for the complete object.
+    pub expected_crc32c: Option<u32>,
+}
 
 impl FinalizeSessionRequest {
     /// Creates a new instance.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Configures the expected CRC32C for the client to check before finalization.
+    pub fn with_expected_crc32c(mut self, v: u32) -> Self {
+        self.expected_crc32c = Some(v);
+        self
     }
 }
 
@@ -310,8 +319,17 @@ mod tests {
         assert!(format!("{write_req:?}").contains("WriteSegmentRequest"));
 
         let finalize_req = FinalizeSessionRequest::new();
+        assert_eq!(finalize_req.expected_crc32c, None);
         assert_eq!(finalize_req.clone(), FinalizeSessionRequest::default());
         assert!(format!("{finalize_req:?}").contains("FinalizeSessionRequest"));
+
+        let finalize_zero = FinalizeSessionRequest::new().with_expected_crc32c(0);
+        assert_eq!(finalize_zero.expected_crc32c, Some(0));
+        assert_ne!(finalize_zero, FinalizeSessionRequest::default());
+
+        let finalize_with_crc = FinalizeSessionRequest::new().with_expected_crc32c(42);
+        assert_eq!(finalize_with_crc.expected_crc32c, Some(42));
+        assert_eq!(finalize_with_crc.clone(), finalize_with_crc);
 
         let abort_req = AbortSessionRequest::new();
         assert_eq!(abort_req.clone(), AbortSessionRequest::default());

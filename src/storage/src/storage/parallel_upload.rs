@@ -213,6 +213,23 @@ pub(crate) mod tests {
         }
     }
 
+    pub(super) fn proto_checksums(crc32c: u32) -> v2::ObjectChecksums {
+        v2::ObjectChecksums {
+            crc32c: Some(crc32c),
+            ..v2::ObjectChecksums::default()
+        }
+    }
+
+    pub(super) fn proto_object(size: i64, checksums: Option<v2::ObjectChecksums>) -> v2::Object {
+        v2::Object {
+            bucket: BUCKET.to_string(),
+            name: OBJECT.to_string(),
+            size,
+            checksums,
+            ..v2::Object::default()
+        }
+    }
+
     pub(super) fn segment_response(
         segment_number: u32,
         size_bytes: i64,

@@ -75,19 +75,30 @@ pub struct FinalizeSession {
 }
 
 impl FinalizeSession {
-    pub(crate) fn new(inner: Arc<dyn ParallelUploadSessionStub>, options: RequestOptions) -> Self {
+    pub(crate) fn new(
+        inner: Arc<dyn ParallelUploadSessionStub>,
+        expected_crc32c: Option<u32>,
+        options: RequestOptions,
+    ) -> Self {
         Self {
             inner,
-            request: FinalizeSessionRequest::new(),
+            request: FinalizeSessionRequest { expected_crc32c },
             options,
         }
     }
 
     /// Sends the finalize request and returns the created object metadata.
     ///
+    /// If the expected checksum does not match, the finalize RPC is not sent and
+    /// the session stays open. Call
+    /// [`ParallelUploadSession::abort`][crate::parallel_upload_session::ParallelUploadSession::abort]
+    /// to discard the uploaded segments.
+    ///
     /// # Errors
     ///
-    /// Returns an error if segment validation fails or the finalize RPC fails.
+    /// Returns an error if segment validation fails, the expected checksum set
+    /// via [`ParallelUpload::with_expected_crc32c`][crate::builder::storage::ParallelUpload::with_expected_crc32c]
+    /// does not match the uploaded data, or the finalize RPC fails.
     pub async fn send(self) -> Result<Object> {
         self.inner.finalize(self.request, self.options).await
     }

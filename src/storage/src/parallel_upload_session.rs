@@ -31,6 +31,7 @@ pub use crate::storage::parallel_upload::segment_payload::SegmentPayload;
 #[derive(Clone, Debug)]
 pub struct ParallelUploadSession {
     inner: Arc<dyn ParallelUploadSessionStub>,
+    expected_crc32c: Option<u32>,
     options: RequestOptions,
 }
 
@@ -68,7 +69,11 @@ impl ParallelUploadSession {
     ///
     /// Call [`FinalizeSession::send`] to execute the finalize RPC.
     pub fn finalize(&self) -> FinalizeSession {
-        FinalizeSession::new(self.inner.clone(), self.options.clone())
+        FinalizeSession::new(
+            self.inner.clone(),
+            self.expected_crc32c,
+            self.options.clone(),
+        )
     }
 
     /// Starts a request to abort the parallel upload session and discard any
@@ -89,8 +94,14 @@ impl ParallelUploadSession {
     {
         Self {
             inner: Arc::new(inner),
+            expected_crc32c: None,
             options: RequestOptions::new(),
         }
+    }
+
+    pub(crate) fn with_expected_crc32c(mut self, expected_crc32c: Option<u32>) -> Self {
+        self.expected_crc32c = expected_crc32c;
+        self
     }
 
     pub(crate) fn with_options(mut self, options: RequestOptions) -> Self {
@@ -116,6 +127,7 @@ mod tests {
     use bytes::Bytes;
     use static_assertions::assert_impl_all;
     use std::time::Duration;
+    use test_case::test_case;
 
     fn assert_default_options(options: &RequestOptions) {
         assert_eq!(options.idempotency, None);
@@ -286,6 +298,23 @@ mod tests {
         let _ = session.write_segment(1, "hello").send().await?;
         let _ = session.finalize().send().await?;
         let _ = session.abort().send().await?;
+        Ok(())
+    }
+
+    #[test_case(0x1111_2222; "non-zero")]
+    #[test_case(0; "explicit zero")]
+    #[tokio::test]
+    async fn session_finalize_expected_crc32c(expected_crc: u32) -> anyhow::Result<()> {
+        let mut mock = MockSession::new();
+        mock.expect_finalize()
+            .times(1)
+            .withf(move |req, _| {
+                req == &FinalizeSessionRequest::new().with_expected_crc32c(expected_crc)
+            })
+            .returning(|_, _| Ok(Object::new()));
+
+        let session = ParallelUploadSession::new(mock).with_expected_crc32c(Some(expected_crc));
+        let _ = session.finalize().send().await?;
         Ok(())
     }
 }

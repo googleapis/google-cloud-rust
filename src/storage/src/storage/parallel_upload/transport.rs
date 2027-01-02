@@ -65,6 +65,18 @@ struct CompletedSegment {
     crc32c: u32,
 }
 
+/// Pre-finalize mismatch between the computed and caller-supplied CRC32C.
+///
+/// Returned as the `source()` of an `Error::ser` before the
+/// `FinalizeObjectWriteSession` RPC is sent, allowing the managed upload
+/// path to distinguish a known uncommitted failure from post-RPC errors.
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[error("object checksum mismatch: computed 0x{computed:08x}, expected 0x{expected:08x}")]
+pub(crate) struct ExpectedChecksumMismatch {
+    pub(crate) computed: u32,
+    pub(crate) expected: u32,
+}
+
 /// Implements [crate::stub::ParallelUploadSession] using gRPC.
 ///
 /// # Parameters
@@ -341,11 +353,18 @@ where
 
     async fn finalize(
         &self,
-        _req: FinalizeSessionRequest,
+        req: FinalizeSessionRequest,
         options: RequestOptions,
     ) -> Result<Object> {
-        // TODO: apply `FinalizeSessionRequest` fields once setters are added.
         let (total_segment_count, full_object_crc) = self.validated_finalization()?;
+        if let Some(expected) = req.expected_crc32c
+            && full_object_crc != expected
+        {
+            return Err(Error::ser(ExpectedChecksumMismatch {
+                computed: full_object_crc,
+                expected,
+            }));
+        }
         let request = v2::FinalizeObjectWriteSessionRequest {
             name: self.session_name.clone(),
             common_object_request_params: self.params.clone(),
@@ -476,8 +495,8 @@ fn session_request_params(name: &str) -> Result<String> {
 mod tests {
     use super::super::mocks::{MockStream, MockTestClient, SharedMockClient};
     use super::super::tests::{
-        BUCKET, OBJECT, ROUTING, SESSION, permanent_error, proto_session, segment_response,
-        test_options, transient_status,
+        BUCKET, OBJECT, ROUTING, SESSION, permanent_error, proto_checksums, proto_object,
+        proto_session, segment_response, test_options, transient_status,
     };
     use super::*;
     use crate::error::ChecksumMismatch;
@@ -536,23 +555,6 @@ mod tests {
             encryption_algorithm: "AES256".to_string(),
             encryption_key_bytes: Bytes::from_static(b"test-only-key"),
             ..v2::CommonObjectRequestParams::default()
-        }
-    }
-
-    fn proto_checksums(crc32c: u32) -> v2::ObjectChecksums {
-        v2::ObjectChecksums {
-            crc32c: Some(crc32c),
-            ..v2::ObjectChecksums::default()
-        }
-    }
-
-    fn proto_object(size: i64, checksums: Option<v2::ObjectChecksums>) -> v2::Object {
-        v2::Object {
-            bucket: BUCKET.to_string(),
-            name: OBJECT.to_string(),
-            size,
-            checksums,
-            ..v2::Object::default()
         }
     }
 
@@ -1515,6 +1517,105 @@ mod tests {
         let transport = transport(mock, SESSION, &[(1, 5, 42)]);
         let err = finalize(&transport).await.unwrap_err();
         assert_eq!(err.status(), permanent_error().status(), "{err:?}");
+    }
+
+    #[test_case(
+        &[(1, b"hello".as_slice()), (2, b"world".as_slice())],
+        crc32c::crc32c(b"helloworld");
+        "multi-segment real data"
+    )]
+    #[test_case(&[(1, b"".as_slice())], 0; "single empty segment with explicit zero")]
+    #[tokio::test]
+    async fn finalize_expected_crc32c_match(
+        segment_data: &[(u32, &[u8])],
+        expected_crc: u32,
+    ) -> anyhow::Result<()> {
+        let segments: Vec<_> = segment_data
+            .iter()
+            .map(|&(num, data)| (num, data.len() as u64, crc32c::crc32c(data)))
+            .collect();
+        let total_size: i64 = segment_data.iter().map(|&(_, d)| d.len() as i64).sum();
+
+        let mut mock = MockTestClient::new();
+        mock.expect_finalize_object_write_session()
+            .times(1)
+            .return_once(move |_, _, request, _, _, _| {
+                assert_eq!(
+                    request.final_object_checksums.and_then(|c| c.crc32c),
+                    Some(expected_crc)
+                );
+                Ok(TonicResponse::new(proto_object(
+                    total_size,
+                    Some(proto_checksums(expected_crc)),
+                )))
+            });
+
+        let transport = transport(mock, SESSION, &segments);
+        let got = transport
+            .finalize(
+                FinalizeSessionRequest::new().with_expected_crc32c(expected_crc),
+                test_options(),
+            )
+            .await?;
+        assert_eq!(got.size, total_size);
+        assert_eq!(
+            got.checksums.as_ref().and_then(|c| c.crc32c),
+            Some(expected_crc)
+        );
+        Ok(())
+    }
+
+    #[test_case(
+        &[(1, 5, crc32c::crc32c(b"hello"))],
+        crc32c::crc32c(b"hello"),
+        crc32c::crc32c(b"hello") ^ 1;
+        "non-zero expected mismatch"
+    )]
+    #[test_case(
+        &[(1, 5, crc32c::crc32c(b"hello"))],
+        crc32c::crc32c(b"hello"),
+        0;
+        "explicit zero expected mismatch"
+    )]
+    #[test_case(&[(1, 0, 0)], 0, 1; "empty segment with non-zero expected mismatch")]
+    #[tokio::test]
+    async fn finalize_expected_crc32c_mismatch(
+        segments: &[(u32, u64, u32)],
+        want_computed: u32,
+        expected_crc: u32,
+    ) {
+        use crate::retry_policy::RetryableErrors;
+        use google_cloud_gax::retry_policy::RetryPolicy as _;
+        use google_cloud_gax::retry_state::RetryState;
+
+        let mut mock = MockTestClient::new();
+        mock.expect_finalize_object_write_session().never();
+        mock.expect_abort_object_write_session().never();
+
+        let transport = transport(mock, SESSION, segments);
+        let err = transport
+            .finalize(
+                FinalizeSessionRequest::new().with_expected_crc32c(expected_crc),
+                test_options(),
+            )
+            .await
+            .unwrap_err();
+        assert!(err.is_serialization(), "{err:?}");
+        assert!(err.to_string().contains("checksum mismatch"), "{err:?}");
+        assert_eq!(
+            err.source()
+                .and_then(|e| e.downcast_ref::<ExpectedChecksumMismatch>()),
+            Some(&ExpectedChecksumMismatch {
+                computed: want_computed,
+                expected: expected_crc,
+            }),
+            "{err:?}"
+        );
+        assert!(
+            RetryableErrors
+                .on_error(&RetryState::new(true), err)
+                .is_permanent()
+        );
     }
 
     #[tokio::test]

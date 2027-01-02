@@ -14,10 +14,12 @@
 
 use super::builder::ParallelUpload;
 use super::source::{ParallelUploadSource, Payload, ResolvedSource};
+use super::transport::ExpectedChecksumMismatch;
 use crate::model::Object;
 use crate::model_ext::Segment;
 use crate::parallel_upload_session::ParallelUploadSession;
 use crate::{Error, Result};
+use gaxi::as_inner::as_inner;
 use google_cloud_gax::retry_policy::{NeverRetry, RetryPolicyExt};
 use std::future::Future;
 use std::time::Duration;
@@ -59,6 +61,24 @@ fn unpack_worker_result(res: std::result::Result<Result<Segment>, JoinError>) ->
         Ok(Ok(_segment)) => Ok(()),
         Ok(Err(err)) => Err(err),
         Err(join_err) => Err(Error::io(join_err)),
+    }
+}
+
+async fn abort_best_effort(session: &ParallelUploadSession) {
+    let abort_policy = NeverRetry.with_time_limit(ABORT_TIMEOUT);
+    match tokio::time::timeout(
+        ABORT_TIMEOUT,
+        session.abort().with_retry_policy(abort_policy).send(),
+    )
+    .await
+    {
+        Ok(Ok(_)) => {}
+        Ok(Err(abort_err)) => {
+            tracing::debug!("best-effort abort of parallel upload session failed: {abort_err:?}");
+        }
+        Err(_) => {
+            tracing::debug!("best-effort session abort timed out after {ABORT_TIMEOUT:?}");
+        }
     }
 }
 
@@ -128,20 +148,24 @@ where
     /// Splits `payload` into server-sized segments, uploads them concurrently
     /// up to [`with_max_concurrency`][Self::with_max_concurrency], and
     /// finalizes the session once all segments complete. If segment count
-    /// validation, slicing, or uploading a segment fails, in-flight segment
-    /// tasks are cancelled and a bounded, best-effort abort is issued without
-    /// retries before returning the original error. Failures during finalization or a
-    /// zero segment size do not abort the session: finalization may have
-    /// already committed the object on the server, and a zero segment size
-    /// indicates a malformed session response. Dropping the returned future
-    /// cancels in-flight segment tasks without aborting the session.
+    /// validation, slicing, uploading a segment, or pre-finalization
+    /// expected checksum verification fails, in-flight segment tasks (if any)
+    /// are cancelled and a bounded, best-effort abort is issued without
+    /// retries before returning the original error. Failures during or
+    /// after the finalize RPC, or a zero segment size, do not abort the session:
+    /// finalization may have already committed the object on the server, and a
+    /// zero segment size indicates a malformed session response. Dropping the
+    /// returned future cancels in-flight segment tasks without aborting the
+    /// session.
     ///
     /// # Errors
     ///
     /// Returns an error if `payload` cannot be opened or read, if session
     /// creation fails, if the service returns a zero segment size, if the
-    /// payload requires more than `i32::MAX` segments, or if any segment
-    /// upload or finalization RPC fails.
+    /// payload requires more than `i32::MAX` segments, if any segment upload
+    /// fails, if the uploaded data does not match the checksum set via
+    /// [`with_expected_crc32c`][Self::with_expected_crc32c], or if finalization
+    /// fails.
     pub fn send<P>(self, payload: P) -> impl Future<Output = Result<Object>> + Send + 'static
     where
         P: Into<Payload>,
@@ -176,29 +200,20 @@ where
             upload_segments(&session, source, seg_size, concurrency, &mut join_set).await
         {
             join_set.shutdown().await;
-            let abort_policy = NeverRetry.with_time_limit(ABORT_TIMEOUT);
-            match tokio::time::timeout(
-                ABORT_TIMEOUT,
-                session.abort().with_retry_policy(abort_policy).send(),
-            )
-            .await
-            {
-                Ok(Ok(_)) => {}
-                Ok(Err(abort_err)) => {
-                    tracing::debug!(
-                        "best-effort abort of parallel upload session failed: {abort_err:?}"
-                    );
-                }
-                Err(_) => {
-                    tracing::debug!("best-effort session abort timed out after {ABORT_TIMEOUT:?}");
-                }
-            }
+            abort_best_effort(&session).await;
             return Err(err);
         }
 
-        // Do not abort on finalize failure: the RPC may have already committed
-        // the object on the server.
-        session.finalize().send().await
+        let result = session.finalize().send().await;
+        if let Err(err) = &result
+            && as_inner::<ExpectedChecksumMismatch, _>(err).is_some()
+        {
+            // Only abort when verification failed strictly before the finalize
+            // RPC was sent; RPC failures may have already committed the object
+            // on the server.
+            abort_best_effort(&session).await;
+        }
+        result
     }
 }
 
@@ -210,8 +225,8 @@ mod tests {
     };
     use super::super::source::BytesParallelUploadSource;
     use super::super::tests::{
-        BUCKET, OBJECT, ROUTING, SESSION, permanent_error, proto_session, segment_response,
-        transient_error,
+        BUCKET, OBJECT, ROUTING, SESSION, permanent_error, proto_checksums, proto_object,
+        proto_session, segment_response, transient_error,
     };
     use super::super::transport::ParallelUploadSessionTransport;
     use super::*;
@@ -1945,5 +1960,146 @@ mod tests {
             Some(b"0123".as_slice())
         );
         Ok(())
+    }
+
+    fn expect_session_and_segments(mock: &mut MockTestClient, seg_size: i64, count: usize) {
+        mock.expect_create_object_write_session()
+            .times(1)
+            .return_once(move |_, _, _, _, _, _| Ok(TonicResponse::new(proto_session(seg_size))));
+        mock.expect_bidi_write_segment()
+            .times(count)
+            .returning(|_, _, mut rx, _, _, _| {
+                let (resp_tx, resp_rx) = mpsc::channel(1);
+                tokio::spawn(async move {
+                    if let Some((num, bytes)) = read_wire_segment(&mut rx).await {
+                        let response =
+                            segment_response(num, bytes.len() as i64, crc32c::crc32c(&bytes));
+                        let _ = resp_tx.send(Ok(response)).await;
+                    }
+                });
+                Ok(Ok(TonicResponse::new(resp_rx)))
+            });
+    }
+
+    #[tokio::test]
+    async fn send_wire_expected_crc32c_match() -> anyhow::Result<()> {
+        let payload = b"0123456789";
+        let full_crc = crc32c::crc32c(payload);
+
+        let mut mock = MockTestClient::new();
+        expect_session_and_segments(&mut mock, 4, 3);
+        mock.expect_finalize_object_write_session()
+            .times(1)
+            .return_once(move |_, _, req, _, _, _| {
+                assert_eq!(
+                    req.final_object_checksums.as_ref().and_then(|c| c.crc32c),
+                    Some(full_crc)
+                );
+                Ok(TonicResponse::new(proto_object(
+                    payload.len() as i64,
+                    Some(proto_checksums(full_crc)),
+                )))
+            });
+        mock.expect_abort_object_write_session().times(0);
+
+        let client = storage_over_transport(mock);
+        let obj = client
+            .parallel_upload(BUCKET, OBJECT)
+            .with_expected_crc32c(full_crc)
+            .send(payload)
+            .await?;
+        assert_eq!(obj.size, payload.len() as i64);
+        assert_eq!(
+            obj.checksums.as_ref().and_then(|c| c.crc32c),
+            Some(full_crc)
+        );
+        Ok(())
+    }
+
+    #[test_case(crc32c::crc32c(b"0123456789") ^ 1, true; "mismatch with abort succeeding")]
+    #[test_case(0, true; "explicit zero mismatch with abort succeeding")]
+    #[test_case(crc32c::crc32c(b"0123456789") ^ 1, false; "mismatch with abort failing")]
+    #[tokio::test]
+    async fn send_wire_expected_crc32c_mismatch_aborts_session(
+        expected_crc: u32,
+        abort_succeeds: bool,
+    ) {
+        let payload = b"0123456789";
+        let full_crc = crc32c::crc32c(payload);
+
+        let mut mock = MockTestClient::new();
+        expect_session_and_segments(&mut mock, 4, 3);
+        mock.expect_finalize_object_write_session().times(0);
+        mock.expect_abort_object_write_session()
+            .times(1)
+            .return_once(move |_, _, req, options, _, routing| {
+                assert_bounded_never_retry(&options);
+                assert_eq!(routing, ROUTING);
+                assert_eq!(req.name, SESSION);
+                if abort_succeeds {
+                    Ok(TonicResponse::new(()))
+                } else {
+                    Err(permanent_error())
+                }
+            });
+
+        let client = storage_over_transport(mock);
+        let err = client
+            .parallel_upload(BUCKET, OBJECT)
+            .with_expected_crc32c(expected_crc)
+            .send(payload)
+            .await
+            .unwrap_err();
+        assert!(err.is_serialization(), "{err:?}");
+        assert_eq!(
+            err.source()
+                .and_then(|e| e.downcast_ref::<ExpectedChecksumMismatch>()),
+            Some(&ExpectedChecksumMismatch {
+                computed: full_crc,
+                expected: expected_crc,
+            }),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn send_wire_post_finalize_checksum_mismatch_does_not_abort() {
+        use crate::error::{ChecksumMismatch, WriteError};
+
+        let payload = b"0123456789";
+        let full_crc = crc32c::crc32c(payload);
+        let bad_server_crc = full_crc ^ 1;
+
+        let mut mock = MockTestClient::new();
+        expect_session_and_segments(&mut mock, 4, 3);
+        mock.expect_finalize_object_write_session()
+            .times(1)
+            .return_once(move |_, _, _, _, _, _| {
+                Ok(TonicResponse::new(proto_object(
+                    payload.len() as i64,
+                    Some(proto_checksums(bad_server_crc)),
+                )))
+            });
+        mock.expect_abort_object_write_session().times(0);
+
+        let client = storage_over_transport(mock);
+        let err = client
+            .parallel_upload(BUCKET, OBJECT)
+            .with_expected_crc32c(full_crc)
+            .send(payload)
+            .await
+            .unwrap_err();
+        assert!(err.is_serialization(), "{err:?}");
+        let source = err.source().and_then(|e| e.downcast_ref::<WriteError>());
+        assert!(
+            matches!(
+                source,
+                Some(WriteError::ChecksumMismatch {
+                    mismatch: ChecksumMismatch::Crc32c { got, want },
+                    ..
+                }) if *got == bad_server_crc && *want == full_crc
+            ),
+            "{err:?}"
+        );
     }
 }

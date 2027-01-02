@@ -25,6 +25,7 @@ use std::sync::Arc;
 pub struct ParallelUpload<S = crate::storage::transport::Storage> {
     pub(crate) stub: Arc<S>,
     pub(crate) request: CreateObjectWriteSessionRequest,
+    pub(crate) expected_crc32c: Option<u32>,
     pub(crate) max_concurrency: Option<usize>,
     pub(crate) enable_hedging: bool,
     pub(crate) options: RequestOptions,
@@ -47,6 +48,7 @@ impl<S> ParallelUpload<S> {
         Self {
             stub,
             request,
+            expected_crc32c: None,
             max_concurrency: None,
             enable_hedging: false,
             options,
@@ -179,6 +181,23 @@ impl<S> ParallelUpload<S> {
         self
     }
 
+    /// Configures the expected CRC32C checksum for the complete object.
+    ///
+    /// Unlike [`WriteObject::with_known_crc32c`][known], this option keeps
+    /// client-side checksum computation enabled. The client compares the CRC32C
+    /// computed from the uploaded segments with this value. If they differ,
+    /// finalization fails before the client sends the finalize RPC.
+    ///
+    /// Set this option before calling [`send`][Self::send] or
+    /// [`create_session`][Self::create_session]. The expected checksum cannot
+    /// be changed after session creation.
+    ///
+    /// [known]: crate::builder::storage::WriteObject::with_known_crc32c
+    pub fn with_expected_crc32c(mut self, v: u32) -> Self {
+        self.expected_crc32c = Some(v);
+        self
+    }
+
     /// Sets the maximum number of concurrent segment uploads.
     ///
     /// Values of `0` are clamped to `1`.
@@ -239,7 +258,9 @@ where
             .stub
             .create_object_write_session(self.request, self.options.clone())
             .await?;
-        Ok(session.with_options(self.options))
+        Ok(session
+            .with_expected_crc32c(self.expected_crc32c)
+            .with_options(self.options))
     }
 }
 
@@ -248,6 +269,7 @@ mod tests {
     use super::*;
     use crate::client::Storage;
     use crate::model::{CommonObjectRequestParams, ObjectCustomContextPayload, object::retention};
+    use crate::model_ext::{AbortSessionResponse, FinalizeSessionRequest, Segment};
     use crate::storage::client::tests::{MockBackoffPolicy, MockRetryPolicy, MockRetryThrottler};
     use google_cloud_auth::credentials::anonymous::Builder as Anonymous;
     use static_assertions::assert_impl_all;
@@ -280,6 +302,7 @@ mod tests {
         assert!(builder.request.predefined_acl.is_empty());
         assert_eq!(builder.request.params, None);
         assert_eq!(builder.request.preferred_segment_size_bytes, 0);
+        assert_eq!(builder.expected_crc32c, None);
         assert_eq!(builder.max_concurrency, None);
         assert!(!builder.enable_hedging);
 
@@ -370,6 +393,7 @@ mod tests {
         builder
             .with_max_concurrency(8)
             .with_enable_hedging(true)
+            .with_expected_crc32c(0x1234_5678)
             .with_user_agent("test-agent")
             .with_quota_project("override-project")
             .with_retry_policy(MockRetryPolicy::new())
@@ -456,7 +480,9 @@ mod tests {
             Some(1)
         );
         assert!(builder.enable_hedging);
+        assert_eq!(builder.expected_crc32c, Some(0x1234_5678));
         assert_test_options(&builder.options);
+        assert_eq!(builder.with_expected_crc32c(0).expected_crc32c, Some(0));
 
         Ok(())
     }
@@ -472,11 +498,12 @@ mod tests {
             .times(1)
             .returning(|_, _, got_options| {
                 assert_test_options(&got_options);
-                Ok(crate::model_ext::Segment::new())
+                Ok(Segment::new())
             });
         session_mock
             .expect_finalize()
             .times(1)
+            .withf(|req, _| req == &FinalizeSessionRequest::new().with_expected_crc32c(0x1234_5678))
             .returning(|_, got_options| {
                 assert_test_options(&got_options);
                 Ok(crate::model::Object::new())
@@ -486,7 +513,7 @@ mod tests {
             .times(1)
             .returning(|_, got_options| {
                 assert_test_options(&got_options);
-                Ok(crate::model_ext::AbortSessionResponse::new())
+                Ok(AbortSessionResponse::new())
             });
 
         let key = KeyAes256::new(&[0x42; 32])?;
