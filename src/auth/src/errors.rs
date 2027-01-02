@@ -204,6 +204,7 @@ mod tests {
         assert_eq!(cred_err.is_transient(), expected);
     }
 
+    #[test_case(StatusCode::NOT_MODIFIED ; "304 not modified")]
     #[test_case(StatusCode::FOUND ; "302 found")]
     #[test_case(StatusCode::TEMPORARY_REDIRECT ; "307 temporary redirect")]
     #[tokio::test]
@@ -235,6 +236,10 @@ mod tests {
         let display = err.to_string();
         assert!(display.contains("failed to fetch"), "{display}");
         assert!(display.contains(&status.to_string()), "{display}");
-        assert!(display.contains("redirect body"), "{display}");
+        if status != StatusCode::NOT_MODIFIED {
+            assert!(display.contains("redirect body"), "{display}");
+        } else {
+            assert!(display.contains("body=<>"), "{display}");
+        }
     }
 }
