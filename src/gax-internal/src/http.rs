@@ -384,7 +384,7 @@ impl ReqwestClient {
                 Err(e) => recorder.on_http_error(e),
             }
         }
-        result.record_http(&span)
+        result.record_http(&span, self.instrumentation.map(|info| info.service_name))
     }
 
     async fn execute_http_inner(&self, mut request: reqwest::Request) -> Result<reqwest::Response> {
