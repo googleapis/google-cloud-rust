@@ -89,9 +89,7 @@ use google_cloud_gax::error::{CredentialsError, Error as GaxError};
 use google_cloud_gax::exponential_backoff::ExponentialBackoff;
 use google_cloud_gax::retry_loop_internal::retry_loop;
 use google_cloud_gax::retry_policy::{Aip194Strict, RetryPolicy, RetryPolicyArg, RetryPolicyExt};
-use google_cloud_gax::retry_throttler::{
-    AdaptiveThrottler, RetryThrottlerArg, SharedRetryThrottler,
-};
+use google_cloud_gax::retry_throttler::{NeverThrottle, RetryThrottlerArg, SharedRetryThrottler};
 use http::{Extensions, HeaderMap};
 use reqwest::Client;
 use serde_json::Value;
@@ -277,9 +275,8 @@ impl Builder {
     ///
     /// Advanced applications may want to configure a retry throttler to
     /// [Address Cascading Failures] and when [Handling Overload] conditions.
-    /// The authentication library throttles its retry loop, using a policy to
-    /// control the throttling algorithm. Use this method to fine tune or
-    /// customize the default retry throttler.
+    /// By default, the authentication library does not throttle its retry loop
+    /// ([NeverThrottle]). Use this method to opt in to a retry throttler.
     ///
     /// [Handling Overload]: https://sre.google/sre-book/handling-overload/
     /// [Address Cascading Failures]: https://sre.google/sre-book/addressing-cascading-failures/
@@ -485,7 +482,7 @@ impl GenerateIdTokenClient {
         };
 
         let sleep = async |d| tokio::time::sleep(d).await;
-        let retry_throttler: RetryThrottlerArg = AdaptiveThrottler::default().into();
+        let retry_throttler: RetryThrottlerArg = NeverThrottle.into();
         let retry_throttler: SharedRetryThrottler = retry_throttler.into();
         let url = self.url;
         let source_headers = self.source_headers;

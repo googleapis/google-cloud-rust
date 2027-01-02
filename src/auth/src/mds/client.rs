@@ -21,9 +21,7 @@ use google_cloud_gax::error::Error as GaxError;
 use google_cloud_gax::exponential_backoff::ExponentialBackoff;
 use google_cloud_gax::retry_loop_internal::retry_loop;
 use google_cloud_gax::retry_policy::{NeverRetry, RetryPolicyArg};
-use google_cloud_gax::retry_throttler::{
-    AdaptiveThrottler, RetryThrottlerArg, SharedRetryThrottler,
-};
+use google_cloud_gax::retry_throttler::{NeverThrottle, RetryThrottlerArg, SharedRetryThrottler};
 use reqwest::{Client as ReqwestClient, RequestBuilder};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -215,7 +213,7 @@ impl Default for RetryConfig {
         Self {
             retry_policy: NeverRetry.into(),
             backoff_policy: ExponentialBackoff::default().into(),
-            retry_throttler: Arc::new(Mutex::new(AdaptiveThrottler::default())),
+            retry_throttler: Arc::new(Mutex::new(NeverThrottle)),
         }
     }
 }

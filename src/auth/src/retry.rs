@@ -21,9 +21,7 @@ use google_cloud_gax::backoff_policy::{BackoffPolicy, BackoffPolicyArg};
 use google_cloud_gax::exponential_backoff::ExponentialBackoff;
 use google_cloud_gax::retry_loop_internal::retry_loop;
 use google_cloud_gax::retry_policy::{AlwaysRetry, RetryPolicy, RetryPolicyArg, RetryPolicyExt};
-use google_cloud_gax::retry_throttler::{
-    AdaptiveThrottler, RetryThrottlerArg, SharedRetryThrottler,
-};
+use google_cloud_gax::retry_throttler::{NeverThrottle, RetryThrottlerArg, SharedRetryThrottler};
 use std::error::Error;
 use std::panic::{RefUnwindSafe, UnwindSafe};
 use std::sync::{Arc, Mutex};
@@ -88,7 +86,7 @@ impl Builder {
         };
         let retry_throttler: SharedRetryThrottler = match self.retry_throttler {
             Some(p) => p.into(),
-            None => Arc::new(Mutex::new(AdaptiveThrottler::default())),
+            None => Arc::new(Mutex::new(NeverThrottle)),
         };
 
         let retry_policy = self
@@ -173,7 +171,7 @@ mod tests {
     use google_cloud_gax::retry_policy::RetryPolicy;
     use google_cloud_gax::retry_result::RetryResult;
     use google_cloud_gax::retry_state::RetryState;
-    use google_cloud_gax::retry_throttler::RetryThrottler;
+    use google_cloud_gax::retry_throttler::{AdaptiveThrottler, RetryThrottler};
     use mockall::{Sequence, mock};
     use static_assertions::assert_impl_all;
     use std::error::Error;
@@ -413,7 +411,7 @@ mod tests {
     )]
     #[test_case(
         false,
-        &["LimitedAttemptCount", "ExponentialBackoff", "AdaptiveThrottler", "factor: 2.0"];
+        &["LimitedAttemptCount", "ExponentialBackoff", "NeverThrottle"];
         "with_default_values"
     )]
     fn test_builder(use_custom_config: bool, expected_substrings: &[&str]) {

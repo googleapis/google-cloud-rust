@@ -19,9 +19,7 @@ use google_cloud_gax::backoff_policy::BackoffPolicy;
 use google_cloud_gax::exponential_backoff::ExponentialBackoff;
 use google_cloud_gax::retry_loop_internal::retry_loop;
 use google_cloud_gax::retry_policy::{Aip194Strict, RetryPolicy, RetryPolicyExt};
-use google_cloud_gax::retry_throttler::{
-    AdaptiveThrottler, RetryThrottlerArg, SharedRetryThrottler,
-};
+use google_cloud_gax::retry_throttler::{NeverThrottle, RetryThrottlerArg, SharedRetryThrottler};
 use http::{Extensions, HeaderMap};
 use reqwest::Client;
 use std::sync::Arc;
@@ -151,7 +149,7 @@ async fn sign_blob_call_with_retry(
 ) -> Result<reqwest::Response> {
     let sleep = async |d| tokio::time::sleep(d).await;
 
-    let retry_throttler: RetryThrottlerArg = AdaptiveThrottler::default().into();
+    let retry_throttler: RetryThrottlerArg = NeverThrottle.into();
     let retry_throttler: SharedRetryThrottler = retry_throttler.into();
 
     retry_loop(
