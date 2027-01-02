@@ -164,10 +164,12 @@ impl RowIterator {
 
         let has_remaining_rows = q.page_token.is_some()
             || (!Self::has_cached_data(q) && q.metadata.total_rows.unwrap_or(0) > 0);
-        let exceeds_rest_threshold = q
-            .metadata
-            .total_rows
-            .is_none_or(|r| r > crate::query::storage_reader::rest_row_threshold());
+        let estimated_bytes = q.metadata.total_rows.map(|rows| {
+            let row_bytes = crate::query::schema::estimate_row_bytes(q.metadata.schema.as_ref());
+            rows.saturating_mul(row_bytes)
+        });
+        let exceeds_rest_threshold = estimated_bytes
+            .is_none_or(|bytes| bytes > crate::query::storage_reader::rest_bytes_threshold());
 
         (has_remaining_rows && exceeds_rest_threshold).then(|| {
             let mut job_ref = job_ref.clone();
@@ -181,7 +183,7 @@ impl RowIterator {
                 q.job_service.clone(),
                 job_ref,
                 q.options.clone(),
-                q.metadata.total_rows,
+                estimated_bytes,
             ))
         })
     }
@@ -971,8 +973,14 @@ mod tests {
         let _ = check;
     }
 
+    #[test_case::test_case("STRING", "NULLABLE", 25_000; "string over 1 MiB")]
+    #[test_case::test_case("JSON", "REPEATED", 3_000; "wide repeated json under 10k rows")]
     #[tokio::test]
-    async fn test_row_iterator_storage_read_success() -> TestResult {
+    async fn test_row_iterator_storage_read_success(
+        field_type: &str,
+        field_mode: &str,
+        total_rows: u64,
+    ) -> TestResult {
         use crate::model::{ArrowRecordBatch, ArrowSchema};
         use crate::query::tests::MockRead;
         use arrow::array::Int64Array;
@@ -1052,7 +1060,13 @@ mod tests {
             Some("rest_page_token".to_string()),
         );
         q.read_client = Some(read_client);
-        q.metadata.total_rows = Some(20_000);
+        q.metadata.schema = Some(
+            TableSchema::new().set_fields([TableFieldSchema::new()
+                .set_name("col")
+                .set_type(field_type)
+                .set_mode(field_mode)]),
+        );
+        q.metadata.total_rows = Some(total_rows);
 
         let mut iter = q.read();
         let row1 = iter.next().await.expect("row 1")?;
@@ -1124,7 +1138,7 @@ mod tests {
             Some("rest_page_token".to_string()),
         );
         q.read_client = Some(read_client);
-        q.metadata.total_rows = Some(20_000);
+        q.metadata.total_rows = Some(25_000);
 
         let mut iter = q.read();
         let err = iter
@@ -1142,24 +1156,32 @@ mod tests {
         Ok(())
     }
 
-    #[test_case::test_case(Some("cached_rest_row"), Some("rest_token_1"); "with cached row and token")]
-    #[test_case::test_case(None, None; "missing page token")]
+    #[test_case::test_case(Some("cached_rest_row"), Some("rest_token_1"), "STRING", 5_000; "with cached row and token")]
+    #[test_case::test_case(None, None, "STRING", 5_000; "missing page token")]
+    #[test_case::test_case(None, Some("rest_token_narrow"), "INT64", 50_000; "narrow over 10k rows under 1 MiB")]
     #[tokio::test]
     async fn test_row_iterator_storage_read_under_threshold_uses_rest(
         cached_row: Option<&'static str>,
         page_token: Option<&'static str>,
+        field_type: &'static str,
+        total_rows: u64,
     ) -> TestResult {
         use crate::query::tests::MockRead;
 
         let mut mock_job = MockJobService::new();
         let expected_token = page_token.unwrap_or("");
+        let fetched_val = if field_type == "INT64" {
+            "42"
+        } else {
+            "from_json_rest"
+        };
         mock_job
             .expect_get_query_results()
             .times(1)
             .returning(move |req, _| {
                 assert_eq!(req.page_token, expected_token);
                 let res = GetQueryResultsResponse::new()
-                    .set_rows(vec![create_test_row("from_json_rest")])
+                    .set_rows(vec![create_test_row(fetched_val)])
                     .set_page_token("");
                 Ok(Response::from(res))
             });
@@ -1178,7 +1200,13 @@ mod tests {
             page_token.map(str::to_string),
         );
         q.read_client = Some(read_client);
-        q.metadata.total_rows = Some(5_000); // under 10,000 threshold
+        q.metadata.schema = Some(
+            TableSchema::new().set_fields([TableFieldSchema::new()
+                .set_name("col")
+                .set_type(field_type)
+                .set_mode("NULLABLE")]),
+        );
+        q.metadata.total_rows = Some(total_rows);
 
         let mut iter = q.read();
         if let Some(expected) = cached_row {
@@ -1186,14 +1214,24 @@ mod tests {
             assert_eq!(row.get::<String>("col")?, expected);
         }
         let row = iter.next().await.expect("fetched row")?;
-        assert_eq!(row.get::<String>("col")?, "from_json_rest");
+        if field_type == "INT64" {
+            assert_eq!(row.get::<i64>("col")?, 42);
+        } else {
+            assert_eq!(row.get::<String>("col")?, "from_json_rest");
+        }
         assert!(iter.next().await.is_none(), "{iter:?}");
 
         Ok(())
     }
 
+    #[test_case::test_case("STRING", "NULLABLE", 10_000_000; "string over 64 MiB")]
+    #[test_case::test_case("JSON", "REPEATED", 200_000; "wide repeated json under 1M rows")]
     #[tokio::test]
-    async fn test_row_iterator_storage_read_multi_stream_session() -> TestResult {
+    async fn test_row_iterator_storage_read_multi_stream_session(
+        field_type: &str,
+        field_mode: &str,
+        total_rows: u64,
+    ) -> TestResult {
         use crate::model::{ArrowSchema, ReadSession, ReadStream};
         use crate::query::storage_reader::tests::{
             arrow_batch_response, encode_int64_schema_and_batch, job_with_dest_table,
@@ -1253,7 +1291,13 @@ mod tests {
             Some("rest_page_token".to_string()),
         );
         q.read_client = Some(Arc::new(crate::client::Read::from_stub(mock_read)));
-        q.metadata.total_rows = Some(10_000_000);
+        q.metadata.schema = Some(
+            TableSchema::new().set_fields([TableFieldSchema::new()
+                .set_name("col")
+                .set_type(field_type)
+                .set_mode(field_mode)]),
+        );
+        q.metadata.total_rows = Some(total_rows);
 
         let mut iter = q.read();
         let mut got = Vec::new();
@@ -1467,7 +1511,7 @@ mod tests {
             Some("tok_1".to_string()),
         );
         q_eu.metadata.location = "EU".to_string();
-        q_eu.metadata.total_rows = Some(20_000);
+        q_eu.metadata.total_rows = Some(25_000);
         q_eu.read_client = Some(Arc::new(crate::client::Read::from_stub(mock_read)));
 
         let mut iter = q_eu.read();

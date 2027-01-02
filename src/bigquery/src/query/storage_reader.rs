@@ -29,29 +29,36 @@ use single_stream::SingleStreamReader;
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
-/// Default threshold below which queries stick to REST pagination.
-pub(crate) const DEFAULT_REST_ROW_THRESHOLD: u64 = 10_000;
+/// Default estimated result-set size (in bytes) below which queries stick to
+/// REST pagination.
+pub(crate) const DEFAULT_REST_BYTES_THRESHOLD: u64 = 1024 * 1024;
 
-/// Default threshold above which queries upgrade from the single `_default` job
-/// stream to a `ReadSession` against the job's destination table.
-pub(crate) const DEFAULT_MULTI_STREAM_THRESHOLD: u64 = 5_000_000;
+/// Default estimated result-set size (in bytes) above which queries upgrade
+/// from the single `_default` job stream to a multi-stream `ReadSession`.
+pub(crate) const DEFAULT_MULTI_STREAM_BYTES_THRESHOLD: u64 = 64 * 1024 * 1024;
 
 // TODO(#7038): remove environment variable override once benchmarks establish the optimal threshold.
-pub(crate) fn rest_row_threshold() -> u64 {
-    std::env::var("GOOGLE_CLOUD_RUST_BIGQUERY_REST_THRESHOLD")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(DEFAULT_REST_ROW_THRESHOLD)
+pub(crate) fn rest_bytes_threshold() -> u64 {
+    static THRESHOLD: LazyLock<u64> = LazyLock::new(|| {
+        std::env::var("GOOGLE_CLOUD_RUST_BIGQUERY_REST_BYTES_THRESHOLD")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(DEFAULT_REST_BYTES_THRESHOLD)
+    });
+    *THRESHOLD
 }
 
 // TODO(#7041): remove environment variable override once benchmarks establish the optimal threshold.
-pub(crate) fn multi_stream_threshold() -> u64 {
-    std::env::var("GOOGLE_CLOUD_RUST_BIGQUERY_MULTI_STREAM_THRESHOLD")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(DEFAULT_MULTI_STREAM_THRESHOLD)
+pub(crate) fn multi_stream_bytes_threshold() -> u64 {
+    static THRESHOLD: LazyLock<u64> = LazyLock::new(|| {
+        std::env::var("GOOGLE_CLOUD_RUST_BIGQUERY_MULTI_STREAM_BYTES_THRESHOLD")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(DEFAULT_MULTI_STREAM_BYTES_THRESHOLD)
+    });
+    *THRESHOLD
 }
 
 #[derive(Debug)]
@@ -60,15 +67,15 @@ struct Unopened {
     job_service: Arc<JobService>,
     job_ref: JobReference,
     options: RequestOptions,
-    total_rows: Option<u64>,
-    multi_stream_threshold: u64,
+    estimated_bytes: Option<u64>,
+    multi_stream_bytes_threshold: u64,
 }
 
 impl Unopened {
     async fn open(self) -> Result<ReaderState, RowError> {
         if self
-            .total_rows
-            .is_some_and(|r| r > self.multi_stream_threshold)
+            .estimated_bytes
+            .is_some_and(|bytes| bytes > self.multi_stream_bytes_threshold)
             && let Some(session) = try_create_read_session(
                 &self.read_client,
                 &self.job_service,
@@ -155,8 +162,8 @@ impl fmt::Debug for ReaderState {
 /// Reads query results via the BigQuery Storage Read API.
 ///
 /// Uses the query job's `_default` stream by default and upgrades to a
-/// `ReadSession` against the job's destination table when `total_rows` exceeds
-/// `multi_stream_threshold`.
+/// `ReadSession` against the job's destination table when estimated result
+/// size exceeds `multi_stream_bytes_threshold`.
 #[derive(Debug)]
 pub(crate) struct StorageReader {
     state: ReaderState,
@@ -168,7 +175,7 @@ impl StorageReader {
         job_service: Arc<JobService>,
         job_ref: JobReference,
         options: RequestOptions,
-        total_rows: Option<u64>,
+        estimated_bytes: Option<u64>,
     ) -> Self {
         Self {
             state: ReaderState::Unopened(Box::new(Unopened {
@@ -176,18 +183,10 @@ impl StorageReader {
                 job_service,
                 job_ref,
                 options,
-                total_rows,
-                multi_stream_threshold: multi_stream_threshold(),
+                estimated_bytes,
+                multi_stream_bytes_threshold: multi_stream_bytes_threshold(),
             })),
         }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn with_multi_stream_threshold(mut self, threshold: u64) -> Self {
-        if let ReaderState::Unopened(unopened) = &mut self.state {
-            unopened.multi_stream_threshold = threshold;
-        }
-        self
     }
 }
 
@@ -256,6 +255,15 @@ pub(super) mod tests {
     use tokio::sync::mpsc;
 
     pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    impl StorageReader {
+        fn with_multi_stream_bytes_threshold(mut self, threshold: u64) -> Self {
+            if let ReaderState::Unopened(unopened) = &mut self.state {
+                unopened.multi_stream_bytes_threshold = threshold;
+            }
+            self
+        }
+    }
 
     pub(in crate::query) fn job_with_dest_table(
         project_id: &str,
@@ -557,7 +565,7 @@ pub(super) mod tests {
             options,
             Some(100),
         )
-        .with_multi_stream_threshold(50);
+        .with_multi_stream_bytes_threshold(50);
 
         let mut got_values: Vec<i64> = Vec::new();
         while let Some(batch) = reader.next_record_batch().await? {
@@ -610,7 +618,7 @@ pub(super) mod tests {
             RequestOptions::default(),
             Some(100),
         )
-        .with_multi_stream_threshold(50);
+        .with_multi_stream_bytes_threshold(50);
 
         let batch = reader
             .next_record_batch()
@@ -687,7 +695,7 @@ pub(super) mod tests {
             RequestOptions::default(),
             Some(100),
         )
-        .with_multi_stream_threshold(50);
+        .with_multi_stream_bytes_threshold(50);
 
         let err = reader
             .next_record_batch()
@@ -757,7 +765,7 @@ pub(super) mod tests {
             RequestOptions::default(),
             Some(100),
         )
-        .with_multi_stream_threshold(50);
+        .with_multi_stream_bytes_threshold(50);
 
         // Cancel `next_record_batch()` while `open()` is suspended inside `get_job`.
         let timed_out =
