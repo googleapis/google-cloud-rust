@@ -451,6 +451,7 @@ dependencies = [
  "clap",
  "google-cloud-auth",
  "google-cloud-bigquery",
+ "google-cloud-bigquery-v2",
  "integration-tests-o11y",
  "jiff 1.1.1",
  "opentelemetry",

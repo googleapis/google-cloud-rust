@@ -77,6 +77,11 @@ async fn main() -> anyhow::Result<()> {
         client_builder = client_builder.with_project_id(project_id);
     }
 
+    #[cfg(google_cloud_unstable_bigquery_storage_read)]
+    {
+        client_builder = client_builder.with_storage_read(args.storage_read);
+    }
+
     let client = client_builder.build().await?;
     let otel_metrics = OtelMetrics::new(scenario.name);
 
