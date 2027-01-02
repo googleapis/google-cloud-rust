@@ -1210,4 +1210,11 @@ mod tests {
 
         Ok(())
     }
+
+    #[tokio::test]
+    async fn requires_secure_transport_is_true() -> TestResult {
+        let credentials = Builder::new(get_mock_service_key()).build()?;
+        assert!(credentials.requires_secure_transport());
+        Ok(())
+    }
 }

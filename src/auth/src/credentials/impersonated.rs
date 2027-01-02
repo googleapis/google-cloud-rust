@@ -1140,6 +1140,7 @@ struct GenerateAccessTokenResponse {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::credentials::anonymous;
     use crate::credentials::tests::MockCredentials;
     use crate::credentials::tests::PKCS8_PK;
     use crate::credentials::tests::{
@@ -3730,6 +3731,15 @@ mod tests {
             "should be 0x5678 but found: {access_boundary:?}"
         );
 
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn requires_secure_transport_is_true() -> TestResult {
+        let credentials = Builder::from_source_credentials(anonymous::Builder::new().build())
+            .with_target_principal("test-principal@example.iam.gserviceaccount.com")
+            .build()?;
+        assert!(credentials.requires_secure_transport());
         Ok(())
     }
 }

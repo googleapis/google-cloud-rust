@@ -63,6 +63,11 @@ impl CredentialsProvider for AnonymousCredentials {
         // Anonymous credentials are not tied to any universe domain.
         Ok(None)
     }
+
+    fn requires_secure_transport(&self) -> bool {
+        // Anonymous credentials never emit authentication headers.
+        false
+    }
 }
 
 #[cfg(test)]
@@ -96,5 +101,11 @@ mod tests {
         let creds = Builder::new().build();
         assert_eq!(creds.try_universe_domain().await?, None);
         Ok(())
+    }
+
+    #[test]
+    fn requires_secure_transport_is_false() {
+        let credentials = Builder::new().build();
+        assert!(!credentials.requires_secure_transport());
     }
 }

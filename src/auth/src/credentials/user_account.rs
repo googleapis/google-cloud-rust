@@ -1457,4 +1457,18 @@ mod tests {
 
         Ok(())
     }
+
+    #[tokio::test]
+    async fn requires_secure_transport_is_true() -> TestResult {
+        let authorized_user = serde_json::json!({
+            "client_id": "test-client-id",
+            "client_secret": "test-client-secret",
+            "refresh_token": "test-refresh-token",
+            "type": "authorized_user",
+        });
+
+        let credentials = Builder::new(authorized_user).build()?;
+        assert!(credentials.requires_secure_transport());
+        Ok(())
+    }
 }
