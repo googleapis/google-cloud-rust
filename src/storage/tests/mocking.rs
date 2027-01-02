@@ -32,6 +32,8 @@ mod tests {
     use google_cloud_storage as gcs;
     use pastey::paste;
 
+    #[cfg(google_cloud_unstable_storage_bidi)]
+    use gcs::appendable_object_writer::AppendableObjectWriter;
     #[cfg(google_cloud_unstable_storage_parallel_upload)]
     use gcs::{
         builder::storage::{AbortSession, FinalizeSession, WriteSegment},
@@ -68,6 +70,13 @@ mod tests {
             async fn open_appendable_object(
                 &self,
                 _request: gcs::model_ext::OpenAppendableObjectRequest,
+                _options: RequestOptions,
+            ) -> Result<gcs::appendable_object_writer::AppendableObjectWriter>;
+            #[cfg(google_cloud_unstable_storage_bidi)]
+            async fn open_appendable_object_and_append(
+                &self,
+                _request: gcs::model_ext::OpenAppendableObjectRequest,
+                _chunk: bytes::Bytes,
                 _options: RequestOptions,
             ) -> Result<gcs::appendable_object_writer::AppendableObjectWriter>;
             #[cfg(google_cloud_unstable_storage_bidi)]
@@ -108,6 +117,20 @@ mod tests {
                 req: AbortSessionRequest,
                 options: RequestOptions,
             ) -> Result<AbortSessionResponse>;
+        }
+    }
+
+    #[cfg(google_cloud_unstable_storage_bidi)]
+    mockall::mock! {
+        #[derive(Debug)]
+        Writer {}
+        impl gcs::stub::AppendableObjectWriter for Writer {
+            async fn append(&mut self, chunk: bytes::Bytes) -> Result<()>;
+            async fn flush(&mut self) -> Result<i64>;
+            async fn finalize(self) -> Result<Object>;
+            async fn close(self) -> Result<i64>;
+            fn generation(&self) -> i64;
+            fn persisted_size(&self) -> i64;
         }
     }
 
@@ -200,34 +223,245 @@ mod tests {
     #[tokio::test]
     #[cfg(google_cloud_unstable_storage_bidi)]
     async fn mock_open_appendable_object_fail() {
+        // Arrange.
         let status = Status::default().set_code(Code::Aborted);
         let want = status.clone();
         let mut mock = MockStorage::new();
         mock.expect_open_appendable_object()
+            .once()
             .return_once(move |_, _| Err(Error::service(status)));
         let client = gcs::client::Storage::from_stub(mock);
+
+        // Act.
         let err = client
             .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
             .send()
             .await
             .unwrap_err();
+
+        // Assert.
         assert_eq!(err.status(), Some(&want), "{err:?}");
     }
+
+    #[tokio::test]
+    #[cfg(google_cloud_unstable_storage_bidi)]
+    async fn mock_open_appendable_object_and_append_fail() {
+        // Arrange.
+        let status = Status::default().set_code(Code::Aborted);
+        let want = status.clone();
+        let mut mock = MockStorage::new();
+        mock.expect_open_appendable_object_and_append()
+            .once()
+            .return_once(move |_, _, _| Err(Error::service(status)));
+        let client = gcs::client::Storage::from_stub(mock);
+
+        // Act.
+        let err = client
+            .open_appendable_object("projects/_/buckets/my-bucket", "my-object")
+            .send_and_append("hello")
+            .await
+            .unwrap_err();
+
+        // Assert.
+        assert_eq!(err.status(), Some(&want), "{err:?}");
+    }
+
     #[tokio::test]
     #[cfg(google_cloud_unstable_storage_bidi)]
     async fn mock_reopen_appendable_object_fail() {
+        // Arrange.
         let status = Status::default().set_code(Code::Aborted);
         let want = status.clone();
         let mut mock = MockStorage::new();
         mock.expect_reopen_appendable_object()
+            .once()
             .return_once(move |_, _| Err(Error::service(status)));
         let client = gcs::client::Storage::from_stub(mock);
+
+        // Act.
         let err = client
             .reopen_appendable_object("projects/_/buckets/my-bucket", "my-object", 1234)
             .send()
             .await
             .unwrap_err();
+
+        // Assert.
         assert_eq!(err.status(), Some(&want), "{err:?}");
+    }
+
+    #[tokio::test]
+    #[cfg(google_cloud_unstable_storage_bidi)]
+    async fn mock_open_appendable_object_success() -> anyhow::Result<()> {
+        // Arrange.
+        const BUCKET: &str = "projects/_/buckets/my-bucket";
+        const OBJECT: &str = "my-object";
+
+        let (req_tx, req_rx) = std::sync::mpsc::channel();
+        let mut mock_writer = MockWriter::new();
+        mock_writer.expect_generation().once().return_const(42);
+        mock_writer
+            .expect_append()
+            .once()
+            .with(mockall::predicate::eq(bytes::Bytes::from_static(b"hello")))
+            .return_once(|_| Ok(()));
+        mock_writer.expect_flush().once().return_once(|| Ok(5));
+        mock_writer.expect_persisted_size().once().return_const(5);
+        mock_writer.expect_finalize().once().return_once(|| {
+            Ok(Object::new()
+                .set_bucket(BUCKET)
+                .set_name(OBJECT)
+                .set_generation(42)
+                .set_size(5))
+        });
+
+        let mut mock = MockStorage::new();
+        mock.expect_open_appendable_object()
+            .once()
+            .return_once(move |req, _| {
+                req_tx.send(req).expect("receiver alive");
+                Ok(AppendableObjectWriter::new(mock_writer))
+            });
+        let client = gcs::client::Storage::from_stub(mock);
+
+        // Act.
+        let mut writer = client
+            .open_appendable_object(BUCKET, OBJECT)
+            .set_if_generation_match(0)
+            .send()
+            .await?;
+        let generation = writer.generation();
+        writer.append("hello").await?;
+        let flushed = writer.flush().await?;
+        let persisted = writer.persisted_size();
+        let object = writer.finalize().await?;
+
+        // Assert.
+        assert_eq!(generation, 42);
+        assert_eq!(flushed, 5);
+        assert_eq!(persisted, 5);
+        assert_eq!(object.bucket, BUCKET);
+        assert_eq!(object.name, OBJECT);
+        assert_eq!(object.generation, 42);
+        assert_eq!(object.size, 5);
+
+        let req = req_rx.try_recv()?;
+        assert_eq!(req.spec.appendable, Some(true));
+        assert_eq!(req.spec.if_generation_match, Some(0));
+        let resource = req.spec.resource.expect("resource set");
+        assert_eq!(resource.bucket, BUCKET);
+        assert_eq!(resource.name, OBJECT);
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[cfg(google_cloud_unstable_storage_bidi)]
+    async fn mock_open_appendable_object_and_append_success() -> anyhow::Result<()> {
+        // Arrange.
+        const BUCKET: &str = "projects/_/buckets/my-bucket";
+        const OBJECT: &str = "my-object";
+
+        let (call_tx, call_rx) = std::sync::mpsc::channel();
+        let mut mock_writer = MockWriter::new();
+        mock_writer.expect_generation().once().return_const(99);
+        mock_writer
+            .expect_append()
+            .once()
+            .with(mockall::predicate::eq(bytes::Bytes::from_static(b"world")))
+            .return_once(|_| Ok(()));
+        mock_writer.expect_finalize().once().return_once(|| {
+            Ok(Object::new()
+                .set_bucket(BUCKET)
+                .set_name(OBJECT)
+                .set_generation(99)
+                .set_size(11))
+        });
+
+        let mut mock = MockStorage::new();
+        mock.expect_open_appendable_object_and_append()
+            .once()
+            .return_once(move |req, chunk, _| {
+                call_tx.send((req, chunk)).expect("receiver alive");
+                Ok(AppendableObjectWriter::new(mock_writer))
+            });
+        let client = gcs::client::Storage::from_stub(mock);
+
+        // Act.
+        let mut writer = client
+            .open_appendable_object(BUCKET, OBJECT)
+            .set_if_generation_match(0)
+            .send_and_append("hello ")
+            .await?;
+        let generation = writer.generation();
+        writer.append("world").await?;
+        let object = writer.finalize().await?;
+
+        // Assert.
+        assert_eq!(generation, 99);
+        assert_eq!(object.bucket, BUCKET);
+        assert_eq!(object.name, OBJECT);
+        assert_eq!(object.generation, 99);
+        assert_eq!(object.size, 11);
+
+        let (req, chunk) = call_rx.try_recv()?;
+        assert_eq!(chunk, bytes::Bytes::from_static(b"hello "));
+        assert_eq!(req.spec.appendable, Some(true));
+        assert_eq!(req.spec.if_generation_match, Some(0));
+        let resource = req.spec.resource.expect("resource set");
+        assert_eq!(resource.bucket, BUCKET);
+        assert_eq!(resource.name, OBJECT);
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[cfg(google_cloud_unstable_storage_bidi)]
+    async fn mock_reopen_appendable_object_success() -> anyhow::Result<()> {
+        // Arrange.
+        const BUCKET: &str = "projects/_/buckets/my-bucket";
+        const OBJECT: &str = "my-object";
+
+        let (req_tx, req_rx) = std::sync::mpsc::channel();
+        let mut mock_writer = MockWriter::new();
+        mock_writer.expect_generation().once().return_const(1234);
+        mock_writer.expect_persisted_size().once().return_const(6);
+        mock_writer
+            .expect_append()
+            .once()
+            .with(mockall::predicate::eq(bytes::Bytes::from_static(b"world")))
+            .return_once(|_| Ok(()));
+        mock_writer.expect_close().once().return_once(|| Ok(11));
+
+        let mut mock = MockStorage::new();
+        mock.expect_reopen_appendable_object()
+            .once()
+            .return_once(move |req, _| {
+                req_tx.send(req).expect("receiver alive");
+                Ok(AppendableObjectWriter::new(mock_writer))
+            });
+        let client = gcs::client::Storage::from_stub(mock);
+
+        // Act.
+        let mut writer = client
+            .reopen_appendable_object(BUCKET, OBJECT, 1234)
+            .set_if_metageneration_match(7)
+            .send()
+            .await?;
+        let generation = writer.generation();
+        let initial_persisted = writer.persisted_size();
+        writer.append("world").await?;
+        let closed_persisted = writer.close().await?;
+
+        // Assert.
+        assert_eq!(generation, 1234);
+        assert_eq!(initial_persisted, 6);
+        assert_eq!(closed_persisted, 11);
+
+        let req = req_rx.try_recv()?;
+        assert_eq!(req.bucket, BUCKET);
+        assert_eq!(req.object, OBJECT);
+        assert_eq!(req.generation, 1234);
+        assert_eq!(req.if_metageneration_match, Some(7));
+        assert_eq!(req.if_metageneration_not_match, None);
+        Ok(())
     }
 
     #[tokio::test]

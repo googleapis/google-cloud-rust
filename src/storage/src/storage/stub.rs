@@ -171,7 +171,9 @@ pub trait ObjectDescriptor: std::fmt::Debug + Send + Sync {
 /// Defines the trait used to implement [crate::appendable_object_writer::AppendableObjectWriter].
 ///
 /// Application developers may need to implement this trait to mock
-/// `AppendableObjectWriter`. In other use-cases, application developers
+/// `AppendableObjectWriter`. All methods provide default implementations that
+/// panic if called, so mock authors only need to implement the methods
+/// exercised by their tests. In other use-cases, application developers
 /// should use `AppendableObjectWriter` directly, and need not be concerned
 /// with this trait or its implementations.
 #[cfg(google_cloud_unstable_storage_bidi)]
@@ -180,25 +182,43 @@ pub trait AppendableObjectWriter: std::fmt::Debug + Send + Sync {
     /// The implementation for [AppendableObjectWriter::append][crate::appendable_object_writer::AppendableObjectWriter::append].
     fn append(
         &mut self,
-        chunk: Bytes,
-    ) -> impl std::future::Future<Output = crate::Result<()>> + Send;
+        _chunk: Bytes,
+    ) -> impl std::future::Future<Output = crate::Result<()>> + Send {
+        unimplemented_stub::<()>()
+    }
 
     /// The implementation for [AppendableObjectWriter::flush][crate::appendable_object_writer::AppendableObjectWriter::flush].
-    fn flush(&mut self) -> impl std::future::Future<Output = crate::Result<i64>> + Send;
+    fn flush(&mut self) -> impl std::future::Future<Output = crate::Result<i64>> + Send {
+        unimplemented_stub::<i64>()
+    }
 
     /// The implementation for [AppendableObjectWriter::finalize][crate::appendable_object_writer::AppendableObjectWriter::finalize].
     fn finalize(
         self,
-    ) -> impl std::future::Future<Output = crate::Result<crate::model::Object>> + Send;
+    ) -> impl std::future::Future<Output = crate::Result<crate::model::Object>> + Send
+    where
+        Self: Sized,
+    {
+        unimplemented_stub::<crate::model::Object>()
+    }
 
     /// The implementation for [AppendableObjectWriter::close][crate::appendable_object_writer::AppendableObjectWriter::close].
-    fn close(self) -> impl std::future::Future<Output = crate::Result<i64>> + Send;
+    fn close(self) -> impl std::future::Future<Output = crate::Result<i64>> + Send
+    where
+        Self: Sized,
+    {
+        unimplemented_stub::<i64>()
+    }
 
     /// The implementation for [AppendableObjectWriter::generation][crate::appendable_object_writer::AppendableObjectWriter::generation].
-    fn generation(&self) -> i64;
+    fn generation(&self) -> i64 {
+        unimplemented!("{UNIMPLEMENTED}")
+    }
 
     /// The implementation for [AppendableObjectWriter::persisted_size][crate::appendable_object_writer::AppendableObjectWriter::persisted_size].
-    fn persisted_size(&self) -> i64;
+    fn persisted_size(&self) -> i64 {
+        unimplemented!("{UNIMPLEMENTED}")
+    }
 }
 
 /// Defines the trait used to implement [crate::parallel_upload_session::ParallelUploadSession].
